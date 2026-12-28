@@ -22,7 +22,8 @@
 //                                             the revision the owner last looked at; since, a proposal's diff from that
 //                                             revision to this one
 //     GET  /constraints[?blueprint=]          { constraints }: each blueprint's constraints
-//     POST /edits { blueprint?, kind?, text, reason, by?, base? }   an agent's change (owner or editor): a spec's
+//     POST /edits { blueprint?, kind?, text, reason, by?, base? }   an agent's change (owner or editor), base: the version it
+//                                             was written from, needed for a blueprint that is there: a spec's
 //                                             applies at once, a philosophy's waits; a new one names its kind
 //     POST /constraints { blueprint, id?, text?, remove?, was?, reason?, by? }   a constraint made, changed or removed:
 //                                             the owner in person's at once, an agent's a proposal (with a reason);
@@ -56,7 +57,7 @@
 //   declares (alto.mcp).
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite, fileEvents, type FileEvents } from "@alto-os/sdk/statewire";
-import { blueprintsHost, callerNow, eventOf } from "./mcp";
+import { blueprintsHost, callerNow, eventOf, forAgent } from "./mcp";
 import { ID, Refusal, STATUSES, Store, byOf, ruleText, seenOf, titleOf, type Change, type Proposal, type Sql, type Status } from "./store";
 import { unified } from "./diff";
 import { Reviews, UNWRITTEN, lineOf, principleKey } from "./reviews";
@@ -113,7 +114,7 @@ export class Blueprints extends DurableObject<Env> {
       run,
       (change) => {
         const event = eventOf(change);
-        if (event) this.#events.emit(event, change as unknown as Record<string, unknown>, callerNow());
+        if (event) this.#events.emit(event, forAgent(change) as unknown as Record<string, unknown>, callerNow());
         for (const l of this.#changed) l(change);
       },
     );

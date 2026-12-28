@@ -46,9 +46,8 @@ import { useEffect } from "react";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { notDone } from "alto-ui/as-seen";
-import { Refusal, STATUSES, byOf, type Blueprint, type Change, type Proposal, type Status, type Store } from "./store";
-import { REVIEW_SCHEMA, type Reviews } from "./reviews";
+import { Refusal, STATUSES, byOf, type Change, type Proposal, type Status, type Store, type VersionMeta } from "./store";
+import { REVIEW_SCHEMA, type Review, type Reviews } from "./reviews";
 
 /** The file as the MCP server reads and writes it. Blueprints (index.ts) gives it. */
 interface BlueprintsFile {
@@ -64,6 +63,27 @@ interface BlueprintsFile {
   review(id: number): Record<string, unknown> | undefined;
 }
 
+
+// A version lets an agent write over a blueprint (edit's base), so it is a receipt for having read it: an agent gets it only
+// with the whole text it is of (alto-ui/as-seen). What names one without its text goes through one of these.
+
+/** A change as lists carry it. */
+const bare = ({ text: _text, version: _version, base: _base, ...p }: Proposal) => p;
+/** A row of the change feed, as an agent's event. */
+export function forAgent(c: Change): Change {
+  const { version: _version, base: _base, ...data } = c.data;
+  return { ...c, data };
+}
+/** A review: of the philosophy it judged against it says which, not the version. */
+const bareReview = ({ philosophy: judged, ...r }: { philosophy: object }): Record<string, unknown> => {
+  const { version: _version, ...philosophy } = judged as { version?: number };
+  return { ...r, philosophy };
+};
+/** A blueprint's history as it stood at version `v`, the one whose text goes along; `newer`: more have come since (not how many: that would tell the newest one's number). */
+const historyTo = (v: number, all: VersionMeta[]) => {
+  const history = all.filter((h) => h.version <= v);
+  return { history, ...(history.length < all.length && { newer: true }) };
+};
 
 /** The caller of the command whose store call runs now: the store tells of its changes synchronously, inside it. */
 let caller: StatewireHost.Caller | undefined;
@@ -100,7 +120,7 @@ const CHANGE = {
     kind: { type: "string", description: "applied (an edit), proposed, revised, returned (the owner commented), acknowledged, rejected, withdrawn or replied." },
     blueprint: { type: "string" },
     proposal: { type: "integer" },
-    data: { type: "object", description: "reason, by, status, revision, base; comment for returned or rejected; version for applied, acknowledged and a returned edit." },
+    data: { type: "object", description: "reason, by, status, revision; comment for returned or rejected. Not the version: read_blueprint has that, with its text." },
   },
   required: ["seq", "at", "kind", "blueprint", "proposal", "data"],
 } as const;
@@ -136,7 +156,9 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change blueprints here.", { code: "forbidden" });
       return run(() => {
         const p = file.store.edit({ blueprint, kind, text, reason, base, by: byOf(by, "an agent"), via: "mcp" });
-        return { proposal: p.id, status: p.status, ...(p.version !== undefined && { version: p.version }) };
+        if (p.version === undefined) return { proposal: p.id, status: p.status };
+        // Laid over a newer version than it read, the one it makes has words in it that the agent hasn't seen.
+        return { proposal: p.id, status: p.status, ...(p.version === (base ?? 0) + 1 ? { version: p.version } : { merged: true, note: "Somebody had changed other lines since: they stay. Read it before you edit it again." }) };
       }, this.caller);
     },
     revise(id: number, text: string, reason: string, by?: string, base?: number) {
@@ -176,13 +198,6 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
     },
   });
 
-  /**
-   * An agent's new text goes only over the one it read, named by its version (alto-ui/as-seen). The app's other door (/edits,
-   * which nomOS's command line uses) still takes the version there is where none is named.
-   */
-  const asRead = (bp: Blueprint | undefined, base: unknown) => {
-    if (bp && base == null) throw new StatewireReject(notDone({ what: bp.id, named: undefined, now: bp.version, by: "version", text: bp.text, why: `${bp.id} is there already, and this call has no base, the version you wrote it against.` }), { code: "stale" });
-  };
   const id = { type: "integer", description: "The proposal's number." } as const;
   const by = { type: "string", description: "Who you are, in a word or two (gardener, nom): the owner reads it next to the change." } as const;
   const mcp = useMcpServer({
@@ -194,7 +209,7 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
         description: "Every blueprint (its id, title, kind, the code it describes, how many changes wait) and the changes still open. read_blueprint has a text, and the version that edit asks for.",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ blueprints: file.store.list().map(({ version: _v, ...bp }) => bp), open: file.store.proposals({ status: "open" }).map(({ text: _t, ...p }) => p) }),
+        execute: () => ({ blueprints: file.store.list().map(({ version: _v, ...bp }) => bp), open: file.store.proposals({ status: "open" }).map(bare) }),
       }),
       read_blueprint: tool({
         description: "A blueprint's text as it is now (or an older version), its constraints, its open changes and its history.",
@@ -203,23 +218,24 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
         execute: ({ id: name, version }, { caller }) =>
           run(() => {
             const bp = file.store.get(name);
-            const open = file.store.proposals({ status: "open", blueprint: name }).map(({ text: _t, ...p }) => p);
+            const open = file.store.proposals({ status: "open", blueprint: name }).map(bare);
             if (!bp) {
               if (open.length) return { id: name, version: 0, text: "", open, history: [] };
               throw new Refusal(404, "not-found", `No blueprint ${name}.`);
             }
             const v = version ?? bp.version;
             const text = file.store.versionText(name, v);
-            if (text === undefined || v < 1) throw new Refusal(404, "no-version", `${name} has versions 1 to ${bp.version}.`);
+            if (text === undefined || v < 1) throw new Refusal(404, "no-version", `${name} has no version ${v}.`);
             if (version === undefined && canWrite({ caller } as StatewireHost.Ctx)) file.store.read(name);
-            return { id: name, title: bp.title, kind: bp.kind, version: v, ...(v !== bp.version && { older: true }), text, ...(!bp.text && { removed: true }), constraints: file.store.constraints(name).map(({ id: n, text: rule }) => ({ id: n, text: rule })), code: bp.code, open, history: file.store.history(name), ...(bp.garden && { garden: bp.garden }) };
+            // The gardener's record names the version it last looked at, so it goes only with the text as it is now.
+            return { id: name, title: bp.title, kind: bp.kind, version: v, text, ...(!bp.text && { removed: true }), constraints: file.store.constraints(name).map(({ id: n, text: rule }) => ({ id: n, text: rule })), code: bp.code, open, ...historyTo(v, file.store.history(name)), ...(v === bp.version && bp.garden && { garden: bp.garden }) };
           }),
       }),
       list_proposals: tool({
         description: "Changes, newest first: open ones (pending: a proposal waiting for the owner; returned: back with the owner's comment) unless a status is named (applied: edits in effect).",
         parameters: { type: "object", properties: { status: { type: "string", enum: ["open", "all", ...STATUSES] }, blueprint: { type: "string" } } },
         annotations: { readOnlyHint: true },
-        execute: ({ status, blueprint }) => ({ proposals: file.store.proposals({ status: (status ?? "open") as Status, blueprint }).map(({ text: _t, ...p }) => p) }),
+        execute: ({ status, blueprint }) => ({ proposals: file.store.proposals({ status: (status ?? "open") as Status, blueprint }).map(bare) }),
       }),
       read_proposal: tool({
         description: "One change: its whole text, its conversation (the owner's comments, your replies), and its unified diff (an edit's: what it changed; a proposal's: what acknowledging it now would change).",
@@ -229,7 +245,10 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
           run(() => {
             const p = file.store.proposal(n);
             if (!p) throw new Refusal(404, "not-found", `No proposal ${n}.`);
-            return file.view(p) as Record<string, unknown>;
+            const view = file.view(p) as Record<string, unknown> & { landing?: unknown };
+            const { text, version, base } = p;
+            // Its version where this is that version's text, and its base where the landing has the text of that.
+            return { ...view, proposal: { ...bare(p), text, ...(version !== undefined && file.store.versionText(p.blueprint, version) === text && { version }), ...(view.landing !== undefined && { base }) } };
           }),
       }),
       edit: tool({
@@ -246,14 +265,7 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
           },
           required: ["text", "reason"],
         },
-        execute: async ({ blueprint, kind, text, reason, by: who, base }, { caller }) => {
-          const bp = file.store.changedBy(blueprint, text);
-          asRead(bp, base);
-          const now = bp?.version;
-          const { version, ...made } = await commands.as(caller).edit(blueprint, kind, text, reason, who, base);
-          // Laid over a newer version than it read: the one it makes has words in it that the agent hasn't seen.
-          return version === undefined ? made : bp && base !== now ? { ...made, merged: true, note: "Somebody had changed other lines since: they stay. Read it before you edit it again." } : { ...made, version };
-        },
+        execute: ({ blueprint, kind, text, reason, by: who, base }, { caller }) => commands.as(caller).edit(blueprint, kind, text, reason, who, base),
       }),
       propose_constraint: tool({
         description: "Proposes one of a blueprint's constraints, a hard rule in a line: a new one (no id), a new wording of one (its id and text), or its removal (its id and remove). It waits for the owner: only an acknowledged proposal, or the owner directly, makes or changes one. Answers its number.",
@@ -283,11 +295,7 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
           properties: { id, text: { type: "string" }, reason: { type: "string", description: "Why, in one line: what changed since." }, by, base: { type: "integer", description: "The version you wrote it against, as read_blueprint answered it. A returned edit needs it; a proposal's is its own unless you send one." } },
           required: ["id", "text", "reason"],
         },
-        execute: ({ id: n, text, reason, by: who, base }, { caller }) => {
-          const p = file.store.proposal(n);
-          if (p?.edit) asRead(file.store.get(p.blueprint), base);
-          return commands.as(caller).revise(n, text, reason, who, base);
-        },
+        execute: ({ id: n, text, reason, by: who, base }, { caller }) => commands.as(caller).revise(n, text, reason, who, base),
       }),
       reply: tool({
         description: "Words on a change, for the owner (an answer to their comment); its text stays as it is, and a returned change is answered.",
@@ -317,7 +325,7 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
         execute: ({ id: name, code }, { caller }) => commands.as(caller).setCode(name, code),
       }),
       set_garden: tool({
-        description: "The gardener's own record of its last look at a blueprint (what it read, when, at which commit), as an object it shapes itself; read_blueprint answers it. Replaces what was set. Never part of the text.",
+        description: "The gardener's own record of its last look at a blueprint (what it read, when, at which commit), as an object it shapes itself; read_blueprint answers it with the text as it is now. Replaces what was set. Never part of the text.",
         parameters: { type: "object", properties: { id: { type: "string", description: "The blueprint's id (harvest)." }, garden: { type: "object" } }, required: ["id", "garden"] },
         annotations: { idempotentHint: true },
         execute: ({ id: name, garden }, { caller }) => commands.as(caller).setGarden(name, garden),
@@ -336,7 +344,7 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
           run(() => {
             const review = file.review(n);
             if (!review) throw new Refusal(404, "not-found", `No review ${n}.`);
-            return review;
+            return { ...review, review: bareReview(review.review as Review) };
           }),
       }),
       file_review: tool({

@@ -26,6 +26,7 @@
 //                 the next version (merged onto a newer version when they don't touch the same lines), the constraint
 //                 it names, or the removal; reject closes it; a comment returns it to its author, who revises it or
 //                 replies (pending again) or withdraws it.
+import { notDone } from "alto-ui/as-seen";
 import { merge3 } from "./diff";
 
 const KINDS = ["philosophy", "spec"] as const;
@@ -191,6 +192,10 @@ const tidy = (text: string) =>
 
 /** The first `# ` heading; a closing run of #s goes only after a space (`# Build C#` keeps its #). */
 export const titleOf = (text: string): string | undefined => /^#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/m.exec(text)?.[1]?.trim() || undefined;
+
+/** Why a new text for a blueprint that is there is refused where it names no version: with the text there is, or to be read. */
+const noBase = (bp: Blueprint): string =>
+  notDone({ what: bp.id, named: undefined, now: bp.version, by: "version", text: bp.text, why: `${bp.id} is there already, and this names no version it was written from (base).` });
 
 /** A line that names itself a constraint (a list item too): how constraints were written before they were records. */
 const CONSTRAINT_LINE = /^[ \t]*(?:[-*+][ \t]+)?Constraint:[ \t]+(.*)$/gm;
@@ -590,18 +595,9 @@ export class Store {
 
   // Writes. Each is one synchronous turn, so it commits whole.
 
-  /** The blueprint that an edit of `text` changes, by its id or, without one, by its title's; undefined for a new one, and for one that was removed. */
-  changedBy(blueprint: unknown, text: unknown): Blueprint | undefined {
-    const title = typeof text === "string" ? titleOf(text) : undefined;
-    const named = typeof blueprint === "string" && blueprint.trim() ? blueprint.trim().toLowerCase() : undefined;
-    const id = named ?? (title && idOf(title));
-    const bp = id ? this.get(id) : undefined;
-    // Another title that makes the same id is no edit of it: edit says so.
-    return bp?.text && (named || (titleOf(bp.text) ?? bp.title) === title) ? bp : undefined;
-  }
-
   /**
-   * An agent's change: a whole text, a reason and who, written against `base` (default: the version there is now). A
+   * An agent's change: a whole text, a reason and who, written against `base`, the version it read: needed for
+   * a blueprint that is there, or a line that somebody changed since would go unread (alto-ui/as-seen). A
    * spec's applies at once as its next version (merged onto a newer version when they don't touch the same lines); a
    * philosophy's waits for the owner as a proposal. A new blueprint names its kind.
    */
@@ -619,16 +615,17 @@ export class Store {
     if (o.kind !== undefined && o.kind !== null && !(KINDS as readonly unknown[]).includes(o.kind)) refuse(400, "bad-kind", `kind is ${KINDS.join(" or ")}.`);
     const kind = bp?.kind ?? (o.kind as Kind | undefined) ?? refuse(400, "no-kind", `${id} is a new blueprint: say its kind, philosophy (only the owner changes it) or spec (agents edit it).`);
     if (bp && o.kind != null && o.kind !== bp.kind) refuse(400, "bad-kind", `${id} is a ${bp.kind}; an edit doesn't change its kind.`);
-    const base = o.base === undefined || o.base === null ? (bp?.version ?? 0) : Number(o.base);
+    if (bp && (o.base === undefined || o.base === null)) refuse(409, "no-base", noBase(bp));
+    const base = Number(o.base ?? 0);
     if (!bp && base !== 0) refuse(404, "not-found", `There is no blueprint ${id} yet: send it whole, with base 0.`);
-    if (!Number.isSafeInteger(base) || base < 0 || base > (bp?.version ?? 0)) refuse(400, "bad-base", `base is a version of ${id} (1 to ${bp?.version ?? 0}), or 0 for a new blueprint.`);
+    if (!Number.isSafeInteger(base) || base < 0 || base > (bp?.version ?? 0)) refuse(400, "bad-base", `base is the version of ${id} you wrote this from, as you read it with its text.`);
     if (!bp && this.#count() >= MAX_BLUEPRINTS) refuse(507, "full", `This file holds at most ${MAX_BLUEPRINTS} blueprints.`);
     if (this.versionText(id, base) === text) refuse(400, "no-change", `That is ${id} as it is${base ? ` in version ${base}` : ""}: nothing would change.`);
     if (kind === "spec") {
       const current = bp?.text ?? "";
       const merged = !bp || base === bp.version ? text : merge3(this.versionText(id, base) ?? "", current, text);
       if (merged === null) refuse(409, "conflict", `This was written against version ${base}, and a newer version changed the same lines. Read it again, then edit against the version you read.`);
-      if (merged === current) refuse(400, "no-change", `Version ${bp!.version} of ${id} already says that: nothing would change.`);
+      if (merged === current) refuse(400, "no-change", `${id} already says that: nothing would change.`);
       this.room("proposals");
       const [row] = this.#sql(
         `INSERT INTO proposals (blueprint, kind, edit, base, text, reason, by, via, status, revision, created, updated) VALUES (?, ?, 1, ?, ?, ?, ?, ?, 'applied', 1, ?, ?) RETURNING *`,
@@ -670,11 +667,12 @@ export class Store {
     const bp = this.get(p.blueprint);
     const current = bp?.version ?? 0;
     if (p.edit) {
-      const base = o.base === undefined || o.base === null ? current : Number(o.base);
-      if (!Number.isSafeInteger(base) || base < 1 || base > current) refuse(400, "bad-base", `base is a version of ${p.blueprint} (1 to ${current}).`);
+      if (o.base === undefined || o.base === null) refuse(409, "no-base", noBase(bp!));
+      const base = Number(o.base);
+      if (!Number.isSafeInteger(base) || base < 1 || base > current) refuse(400, "bad-base", `base is the version of ${p.blueprint} you wrote this from, as you read it with its text.`);
       const merged = base === current ? text : merge3(this.versionText(p.blueprint, base) ?? "", bp!.text, text);
       if (merged === null) refuse(409, "conflict", `This was written against version ${base}, and a newer version changed the same lines. Read it again, then revise against the version you read.`);
-      if (merged === bp!.text) refuse(400, "no-change", `Version ${current} already says that. If nothing should change, reply to the owner's comment instead.`);
+      if (merged === bp!.text) refuse(400, "no-change", `${p.blueprint} already says that. If nothing should change, reply to the owner's comment instead.`);
       const [row] = this.#sql(`UPDATE proposals SET text = ?, reason = ?, base = ?, status = 'applied', revision = revision + 1, updated = ? WHERE id = ? RETURNING *`, merged, reason, current, now, id);
       const next = this.#apply(proposalOf(row!), merged as string, now);
       this.#revision(next, merged as string);
@@ -683,7 +681,7 @@ export class Store {
       return next;
     }
     const base = o.base === undefined || o.base === null ? p.base : Number(o.base);
-    if (!Number.isSafeInteger(base) || base < 0 || base > current) refuse(400, "bad-base", `base is a version of ${p.blueprint} (0 to ${current}).`);
+    if (!Number.isSafeInteger(base) || base < 0 || base > current) refuse(400, "bad-base", `base is the version of ${p.blueprint} you wrote this from, as you read it with its text.`);
     if (base === p.base && text === p.text) refuse(400, "no-change", "That is the proposal's text already.");
     return this.#revised(p, { text, reason, base, by: o.by }, { title }, now);
   }
