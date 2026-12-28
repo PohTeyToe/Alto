@@ -758,6 +758,7 @@ export interface CloudTrashed {
   app: AppRef;
   people?: number;
   link?: true;
+  othersWork?: true;
 }
 
 /** An agent session in the person's Trash (GET /actors' `trashedSessions`): it is no app's. */

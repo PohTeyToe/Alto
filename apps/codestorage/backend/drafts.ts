@@ -236,9 +236,10 @@ export class Drafts {
   sweep(people: ReadonlySet<string>, now = Date.now()): void {
     this.transaction(() => {
       this.sql.exec(`DELETE FROM _private_parts WHERE at < ?`, now - PARTS_MS);
-      const have = this.#rows(`SELECT user FROM _private_files UNION SELECT user FROM _private_notes UNION SELECT user FROM _private_parts UNION SELECT user FROM _private_left`).map((r) => String(r.user));
-      for (const user of have) {
-        if (user === NEXT) continue;
+      const theirs = `SELECT user FROM _private_files UNION SELECT user FROM _private_notes UNION SELECT user FROM _private_parts`;
+      // With their last unfinished upload gone, nothing of theirs is left to wait for: no row stays under them.
+      this.sql.exec(`DELETE FROM _private_left WHERE user <> ? AND user NOT IN (${theirs})`, NEXT);
+      for (const user of this.#rows(theirs).map((r) => String(r.user))) {
         const since = this.#rows(`SELECT since FROM _private_left WHERE user = ?`, user)[0]?.since;
         if (people.has(user)) this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, user);
         else if (since === undefined) this.sql.exec(`INSERT INTO _private_left (user, since) VALUES (?, ?)`, user, now);

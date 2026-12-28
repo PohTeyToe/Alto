@@ -547,6 +547,8 @@ export interface TrashFile {
   /** Who can open it again once it is put back (TrashEntry): every list of these says so (alto-ui/files sharesAgain). */
   people: number | undefined;
   link: true | undefined;
+  /** Others may have work in it that only they can see (TrashEntry): every question before it is deleted for good says so (alto-ui/files goesForGood). */
+  othersWork?: true;
   /** Its app isn't on this device: `app` is a stand-in. Restore and Delete now need no app. */
   install?: AppRef;
   /** An agent session, by its id: `app` is a stand-in, and its page in Agents shows it. `why`: it ended, though nobody ended it. */
@@ -562,11 +564,11 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
   const out: TrashFile[] = [];
   for (const [appId, entries] of trash) {
     const app = byId.get(appId);
-    if (app) for (const e of entries) out.push({ key: e.id, app, ...titled(e.title, app), deleted: e.deleted, people: e.people, link: e.link });
+    if (app) for (const e of entries) out.push({ key: e.id, app, ...titled(e.title, app), deleted: e.deleted, people: e.people, link: e.link, othersWork: e.othersWork });
   }
   for (const e of elsewhere) {
     const app = { id: "", key: e.app.did, bundleId: e.app.did, name: NOT_HERE, size: 0, addedAt: 0 } as AppSummary;
-    out.push({ key: e.id, app, ...titled(e.title, app, "Untitled"), deleted: e.deleted, people: e.people, link: e.link, install: e.app });
+    out.push({ key: e.id, app, ...titled(e.title, app, "Untitled"), deleted: e.deleted, people: e.people, link: e.link, othersWork: e.othersWork, install: e.app });
   }
   for (const s of sessions) {
     const app = { id: "", key: SESSION_APP, bundleId: SESSION_APP, name: "Agent session", icon: "/icons/agents.svg", size: 0, addedAt: 0 } as AppSummary;

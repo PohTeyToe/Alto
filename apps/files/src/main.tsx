@@ -34,7 +34,7 @@ import { memo, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { nameParts } from "alto-ui/file-kinds";
-import { canMove, canShare, daysLeft, dropMoves, fileKind, formatSize, isDraft, ownsFile, pathTo, sharesAgain, type BackTo } from "alto-ui/files";
+import { canMove, canShare, daysLeft, dropMoves, fileKind, formatSize, goesForGood, isDraft, ownsFile, pathTo, sharesAgain, type BackTo } from "alto-ui/files";
 import { fileMeta, fileSearch, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
 
@@ -254,7 +254,8 @@ async function emptyTrash() {
   // Only what the person was shown goes.
   const shown = trash;
   const n = shown.length;
-  if (!(await confirmIt("Empty Trash?", `${n} ${n === 1 ? "file is" : "files are"} deleted for good, for everyone who had access. This can't be undone.`, "Empty Trash"))) return;
+  const { text, action } = goesForGood(shown, `${n} ${n === 1 ? "file is" : "files are"} deleted for good, for everyone who had access.`, "Empty Trash");
+  if (!(await confirmIt("Empty Trash?", text, action))) return;
   await run(() => alto.files.emptyTrash(shown), "Couldn't empty Trash");
   await loadTrash();
 }
@@ -780,7 +781,8 @@ function Trash({ v }: { v: typeof shown }) {
             variant="destructive"
             size="sm"
             onClick={async () => {
-              if (!(await confirmIt(`Delete ${t.title} forever?`, "It's deleted for good, for everyone who had access. This can't be undone.", "Delete forever"))) return;
+              const { text, action } = goesForGood([t], "It's deleted for good, for everyone who had access.", "Delete forever");
+              if (!(await confirmIt(`Delete ${t.title} forever?`, text, action))) return;
               // As it was shown: put back and deleted again meanwhile, it stays.
               await run(() => alto.files.emptyTrash([t]), `Couldn't delete ${t.title}`);
               await loadTrash();

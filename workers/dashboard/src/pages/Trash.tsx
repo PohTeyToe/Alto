@@ -1,7 +1,7 @@
 // Trash (/trash): the files the person deleted, and their agent sessions that ended, each with its days left, a page of the shell's own as well
 // as a place in Browse. A row has Put back and Delete now; Empty Trash deletes them all. Only the Alto cloud keeps a
 // Trash, for 30 days (lib/live-workers/model.ts). "trash" is a reserved handle.
-import { sharesAgain } from "alto-ui/files";
+import { goesForGood, sharesAgain } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button, IconButton, ghostButton } from "../components/Button";
@@ -129,8 +129,11 @@ export function Trash() {
         <ConfirmDialog
           key={asking.all ? "all" : asking.files[0]!.key}
           title={asking.all ? "Empty Trash?" : `Delete ${asking.files[0]!.title} now?`}
-          text={asking.all ? `${asking.files.length === 1 ? "The item shown is" : `The ${asking.files.length} items shown are`} deleted for good, for everyone who had access. This can't be undone.` : asking.files[0]!.session ? "Its transcript and its log are deleted for good. This can't be undone." : "It's deleted for good, for everyone who had access. This can't be undone."}
-          action={asking.all ? "Empty Trash" : "Delete now"}
+          {...goesForGood(
+            asking.files,
+            asking.all ? `${asking.files.length === 1 ? "The item shown is" : `The ${asking.files.length} items shown are`} deleted for good, for everyone who had access.` : asking.files[0]!.session ? "Its transcript and its log are deleted for good." : "It's deleted for good, for everyone who had access.",
+            asking.all ? "Empty Trash" : "Delete now",
+          )}
           busy="Deleting"
           onClose={() => setAsking(null)}
           onConfirm={async () => {

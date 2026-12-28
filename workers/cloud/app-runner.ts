@@ -1604,8 +1604,10 @@ export class AppRunner extends DurableObject<Env> {
    * every file in Trash. The index says yes until a look has ended with no: nothing deleted for good comes back.
    */
   async #othersWork(meta: Meta): Promise<boolean> {
-    // Being deleted for good: to look would stop the app while its sign-ins end (#purge), and nobody asks any more.
-    if (this.#meta()?.purging) return true;
+    // Deleted for good, or about to be, and nobody asks any more: to look would stop the app while its sign-ins end (#purge), or
+    // start the copier on a file that is gone.
+    const now = this.#meta();
+    if (!now || now.purging) return true;
     // An owner the app never heard of has none there: then all of it is others'.
     const own = this.#appIds()[meta.owner] ?? "";
     return this.#asCopier((copier) => copier.others(own));

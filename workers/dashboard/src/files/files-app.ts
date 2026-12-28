@@ -789,8 +789,8 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     if (op === "trash") {
       const agents = trash.some((t) => t.session) ? await sessionIcon() : undefined;
       // `opens`: an agent session is read in Trash too, on its page in Agents. Read by Browse alone, in no SDK type yet.
-      // So are `people` and `link` (TrashFile), which Browse and Files say by Put back.
-      const list: (TrashedFile & Pick<TrashFile, "people" | "link"> & { opens?: true })[] = trash
+      // So are `people` and `link` (TrashFile), which Browse and Files say by Put back, and `othersWork`, which they say before it goes for good.
+      const list: (TrashedFile & Pick<TrashFile, "people" | "link" | "othersWork"> & { opens?: true })[] = trash
         .filter((t) => t.app.bundleId !== self)
         .map((t) => ({
           key: t.key,
@@ -802,6 +802,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
           purgeAt: purgeAt(t.deleted),
           people: t.people,
           link: t.link,
+          ...(t.othersWork ? { othersWork: t.othersWork } : {}),
         }));
       // Said with the list (alto.files.trash() gives the app this very array), in no SDK type yet: Browse and Files read it.
       return { files: sessionsUnread ? Object.assign(list, { sessionsUnread: SESSIONS_UNREAD }) : list };

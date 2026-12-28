@@ -16,7 +16,7 @@ import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, type AnyIcon, IconB
 import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
-import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { canMove, dropMoves, goesForGood, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { choosesAll } from "alto-ui/marquee";
@@ -1282,8 +1282,7 @@ function App() {
         asks({
           kind: "confirm",
           title: `Delete ${entry.name} forever?`,
-          text: opensInTrash(entry) ? "Its transcript and its log are deleted for good. This can't be undone." : "It is deleted for good, for everyone who had access. This can't be undone.",
-          action: "Delete forever",
+          ...goesForGood([entry.file], opensInTrash(entry) ? "Its transcript and its log are deleted for good." : "It is deleted for good, for everyone who had access.", "Delete forever"),
           // As it was shown: put back and deleted again meanwhile, it stays.
           done: () => run(() => alto.files.emptyTrash([entry.file]), `Couldn't delete ${entry.name}.`),
         });
@@ -1306,14 +1305,15 @@ function App() {
       const word = index && dropWordOf(index, entries);
       if (!word) return;
       const failing = `Couldn't ${word.toLowerCase()} them all.`;
-      if (word === "Delete forever")
+      if (word === "Delete forever") {
+        const files = entries.flatMap((e) => (e.kind === "trashed" ? [e.file] : []));
         return asks({
           kind: "confirm",
           title: `Delete ${items(entries.length)} forever?`,
-          text: "They are deleted for good, for everyone who had access. This can't be undone.",
-          action: "Delete forever",
-          done: () => run(() => alto.files.emptyTrash(entries.flatMap((e) => (e.kind === "trashed" ? [e.file] : []))), failing),
+          ...goesForGood(files, "They are deleted for good, for everyone who had access.", "Delete forever"),
+          done: () => run(() => alto.files.emptyTrash(files), failing),
         });
+      }
       const keys = entries.flatMap((e) => (e.kind === "app" ? [e.app.key] : e.kind === "file" ? [e.file.key] : []));
       // The deepest first, so one goes before the one it is in.
       const folders = entries.flatMap((e) => (e.kind === "folder" ? [e.folder] : [])).sort((a, c) => pathTo(index, c.host, c.id).length - pathTo(index, a.host, a.id).length);
@@ -1431,8 +1431,7 @@ function App() {
       asks({
         kind: "confirm",
         title: "Empty Trash?",
-        text: `${items(shown.length)} ${shown.length === 1 ? "is" : "are"} deleted for good, for everyone who had access. This can't be undone.`,
-        action: "Empty Trash",
+        ...goesForGood(shown, `${items(shown.length)} ${shown.length === 1 ? "is" : "are"} deleted for good, for everyone who had access.`, "Empty Trash"),
         done: () => run(() => alto.files.emptyTrash(shown), "Couldn't empty Trash."),
       });
     },

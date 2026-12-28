@@ -821,6 +821,8 @@ export interface TrashEntry {
   /** Who can open it again once it is put back: how many people besides its owner, and anyone with a link that still works. An older cloud doesn't say. */
   people?: number;
   link?: true;
+  /** Others may have work in it that only they can see, and it goes with it (workers/cloud/app-runner.ts #othersWork). */
+  othersWork?: true;
 }
 
 /** A new LiveWorker of this app on the default host, made by the shell (`home`: its home file there; `draft`: unsaved draft; `once`: hosts.ts createLiveWorker). Throws the host's refusal. */

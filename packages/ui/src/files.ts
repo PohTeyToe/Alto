@@ -124,3 +124,24 @@ export function sharesAgain(files: readonly BackTo[]): string | undefined {
   const { people, link } = shared[0]!;
   return `Put back also shares it again with ${[people && `${people} ${people === 1 ? "person" : "people"}`, link && "anyone with the link"].filter(Boolean).join(" and ")}`;
 }
+
+/** A file in Trash as Alto lists it, before it is deleted for good. `othersWork`: others may have work in it that only they can see. */
+export interface ForGood {
+  title: string;
+  othersWork?: true;
+}
+/** How many files the question names; it counts the others. */
+const NAMED = 5;
+/**
+ * The question before these files in Trash are deleted for good: `lead` says what goes, `action` what the button says. Where
+ * others have work in one that only they can see (the owner can't tell by looking), it says so, of several files by name,
+ * and the button says who loses something.
+ */
+export function goesForGood(files: readonly ForGood[], lead: string, action: string): { text: string; action: string } {
+  const theirs = files.filter((f) => f.othersWork);
+  const more = theirs.length > NAMED + 1 ? theirs.length - NAMED : 0;
+  const names = theirs.slice(0, more ? NAMED : undefined).map((f) => `“${f.title}”`);
+  const which = files.length === 1 ? "this file" : new Intl.ListFormat("en").format([...names, ...(more ? [`${more} more files`] : [])]);
+  const work = theirs.length ? `Other people have work in ${which} that only they can see. It will be deleted, too.` : "";
+  return { text: [lead, work, "This can't be undone."].filter(Boolean).join(" "), action: work ? "Delete for everyone" : action };
+}
