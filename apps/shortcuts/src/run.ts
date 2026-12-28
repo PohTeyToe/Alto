@@ -181,8 +181,11 @@ function numbers(text: string) {
   return found.concat(text.slice(start).match(phoneOrAmount) ?? []);
 }
 
+const emailLocal = String.raw`(?<![\p{L}\p{N}._%+-]|[\p{L}\p{N}]['’])[\p{L}\p{N}._%+-]+(?:['’][\p{L}\p{N}._%+-]+)*`;
+const emailDomain = String.raw`(?:[\p{L}\p{N}-]+\.)+(?:\p{L}{2,}|[Xx][Nn]--[A-Za-z0-9-]*[A-Za-z0-9])`;
 const patterns = {
-  emails: /(?<![\p{L}\p{N}._%+-]|[\p{L}\p{N}]['’])[\p{L}\p{N}._%+-]+(?:['’][\p{L}\p{N}._%+-]+)*@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
+  // A period can end a sentence, but neither .xn in .xn--p1ai nor .com in .com.123 ends the address.
+  emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!\.*[\p{L}\p{M}\p{N}_@-])`, "gu"),
   tags: /(?<![\p{L}\p{N}_&/#?=])#[\p{L}_][\p{L}\p{N}_-]*/gu,
   mentions: /(?<![\p{L}\p{N}_.@/])@[\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)?/gu,
 };
