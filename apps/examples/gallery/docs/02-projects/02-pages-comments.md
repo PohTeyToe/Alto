@@ -22,6 +22,8 @@ Once you’ve agreed on an entrance, update the sentence. Choose **Resolve** in 
 
 ## Work at the same time
 
+To take back an edit, choose [**Undo**](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit) beside the page name while the page is still open.
+
 Take different paragraphs or checklist items. If two people edit the same paragraph, the **last change to reach the file** can replace the other one.
 
 Suppose you add *Platform 2* to the meeting time while your train is offline. A friend adds *Look for the blue bag* to that paragraph a minute later. When you [reconnect](../01-start-here/04-devices.md#if-you-go-offline), your version can replace your friend’s, even though you typed first. Put the meeting time and what to look for on separate lines with **Enter**.

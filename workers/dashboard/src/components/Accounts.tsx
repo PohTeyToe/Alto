@@ -184,7 +184,7 @@ function CloseAccount() {
           <ul>
             <li>
               First save what you want to keep: in Library, open a file's menu and choose Export data (.zip). Some apps' files can't be exported.{" "}
-              <a href="/docs/copies-and-trash" target="_blank" rel="noopener">How to export</a>
+              <a href="/docs/copies-and-trash#export-data-zip" target="_blank" rel="noopener">How to export</a>
             </li>
             <li>Files you shared go for everyone on them. Copies others made stay, and so does what you wrote in their files.</li>
             <li>Apps you published can leave the store, but aren't deleted: other people's files run on them.</li>

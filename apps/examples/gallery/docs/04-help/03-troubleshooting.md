@@ -5,6 +5,7 @@ If the latest version of your work is still on screen, **copy it somewhere else 
 | What happened? | Start here |
 | --- | --- |
 | A file or app vanished | [Find a file](#my-file-is-missing) or [bring back an app](#an-app-disappeared-from-home) |
+| I erased part of a file | [Undo an edit](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit) before closing it |
 | Edits aren’t showing up | [Check the save](#i-can-t-save) or [compare files](#someone-can-t-see-my-edits) |
 | Storage is full | [Check which limit you reached](../01-start-here/05-accounts.md#see-what-takes-up-space) |
 | I can’t get in | [Sign-in help](../01-start-here/02-sign-in.md#when-sign-in-stops) or [check an invitation](#a-link-won-t-open) |
@@ -13,7 +14,7 @@ If the latest version of your work is still on screen, **copy it somewhere else 
 
 ## My file is missing
 
-Closing a tab doesn’t delete a saved file. To find yesterday’s work, start on the device you used then.
+If the file is open but you deleted something inside it, [try Undo before closing it](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit). To find a saved file after closing a tab, start on the device you used then.
 
 1. Check **Recents**. In **Library**, choose **Search** and enter part of the file or folder name. Open a matching folder to see the files inside. For an unnamed file, look for *Untitled* or [a draft](../02-apps-and-files/02-files-and-drafts.md#find-an-unnamed-draft). If all you remember is drawing a board, open **Canvas** and check its **Files**.
 2. In **Manage accounts**, check the account and host. If you made the file signed out, try the original device, browser and profile.

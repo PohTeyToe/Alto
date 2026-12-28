@@ -1,20 +1,34 @@
 # Keep a copy or recover a file
 
-Use **Duplicate** to try a change on a second file in Alto. Use **Export data (.zip)** to keep its data outside Alto. If a file disappeared, check its location before creating a replacement.
+If you deleted the whole file, [look in Trash](#restore-from-trash). Before a big change, [make an editable copy](#make-a-working-copy).
 
-## Export data (.zip)
+## Undo an edit
 
-1. In **Library**, right-click a file you own in **Alto cloud**, or touch and hold it. Choose **Export data (.zip)**, then **Export**.
-2. Wait for the ZIP file to finish downloading. Open it and read `README.txt`. Check for any attachments you expected before deleting the original.
-3. Store the ZIP somewhere private. It can include data the app doesn’t normally display, including contributions from other people.
+Changed the wrong paragraph or deleted a sticky note? **Keep the file open.** In **Pages** or **Canvas**, choose **Undo** in the top bar or press **⌘Z** on Mac or **Ctrl+Z** on Windows. **Redo** puts the change back. On a shared file, everyone sees the result.
 
-The archive holds the app’s stored data for that file, which can include a database, key-value data and attachments. It leaves out sign-ins, sharing settings, links and agent connections. It’s a data export. Uploading the ZIP to Library won’t recreate the original file.
-
-Some apps that connect to outside services can’t export their data this way. For those the menu says **Not for this app yet**. If you want a format you can edit elsewhere, check the app’s own export options, or copy the content you need.
+Closing or reloading the file clears those undo steps. Library doesn’t keep a version history you can restore. Some apps have their own recovery options, like [restoring a deck after an agent edit](../02-projects/04-slides-deck.md#share-the-deck).
 
 ## Make a working copy
 
-Choose **Duplicate** in the file’s Library menu when it’s available. Give the copy a different name. Open it and check its contents and sharing before inviting people. Changes to one file won’t follow into the other.
+1. In **Library**, right-click a file you own in **Alto cloud**, or touch and hold it. Choose **Duplicate**.
+2. Look for the numbered copy beside the original, like *Saturday route (2)*. Open it to check the contents. Choose **Rename…** in its menu to change the name.
+3. **Only you have access to the copy.** People with the old link still open the original. To work together on the copy, [share it separately](03-sharing.md#invite-someone).
+
+The file’s data and attachments come with it. Sign-ins, schedules and agent connections stay with the original. Changes to either file won’t appear in the other.
+
+**Can’t find Duplicate or Export?** Only the owner can use them in Alto cloud. If someone shared a file with you, ask them for a copy.
+
+## Export data (.zip)
+
+A ZIP is an archive of a file you select. **Uploading it won’t restore the file or your account.** You can also [request a copy of your account information](../04-help/02-your-data.md#request-your-account-data).
+
+1. In **Library**, right-click a file you own in **Alto cloud**, or touch and hold it. Choose **Export data (.zip)**, then **Export**.
+2. Open the ZIP and read `README.txt`. Check for any attachments you expected before deleting the original.
+3. Store the ZIP somewhere private. It can include data the app doesn’t normally display, including contributions from other people.
+
+The archive can include a database, key-value data and attachments. It leaves out sign-ins, sharing settings, links and agent connections.
+
+Some apps that connect to outside services can’t export their data this way. If the menu says **Not for this app yet** or you want a format you can edit elsewhere, check the app’s own export options.
 
 ## Find a missing file
 
@@ -31,4 +45,4 @@ Alto cloud keeps deleted files for **30 days**. You can put a file back even whe
 
 **Delete now** in a file’s **…** menu and **Empty Trash** are permanent. They delete files for everyone. Check the list carefully. It can also include ended agent sessions.
 
-Files kept only on a device or another host don’t have Alto cloud’s Trash. If a confirmation says the data will be deleted for good, make a copy first. Deleting a note inside a board is also different from deleting the file. Check the app for **Undo** straight away.
+Files kept only on a device or another host don’t have Alto cloud’s Trash. If a confirmation says the data will be deleted for good, make a copy first.

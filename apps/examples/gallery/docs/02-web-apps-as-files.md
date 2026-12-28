@@ -34,7 +34,7 @@ Alto checks a signed bundle against its app identity, called a **DID**. That’s
 
 - To give Jo a new **Undo** button, [send the updated app](02-apps-and-files/06-send-an-app.md).
 - To let Jo count guests, give Jo **Editor** access to *Festival*.
-- To keep a record of tonight’s count, [export a snapshot](02-apps-and-files/04-copies-and-trash.md). Later arrivals won’t appear there.
+- To keep a record of tonight’s count, [export a snapshot](02-apps-and-files/04-copies-and-trash.md#export-data-zip). Later arrivals won’t appear there.
 
 ## Who do you rely on?
 

@@ -25,7 +25,7 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 A private cloud file still needs your account to open it. When you sign out, its name leaves the tabs, Recents, search and Home. This browser keeps it for when you sign in again.
 
-1. [Move your boards](../01-start-here/02-sign-in.md#bring-a-board-with-you) and check your latest changes in **Library → Alto cloud** or on another device. Take [copies of your local files](../02-apps-and-files/04-copies-and-trash.md) with you.
+1. [Move your boards](../01-start-here/02-sign-in.md#bring-a-board-with-you) and check your latest changes in **Library → Alto cloud** or on another device. For anything still under **This device**, use the app’s own download option if it has one, or copy out the content you need.
 2. If you made an app, open it in **Library → App drafts**. Choose **Show code → Download zip**. [Try the ZIP on your own computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). It gives you the code for a new app. Only the original draft can update the app you already published.
 3. In **Settings → AI & voice**, choose **Remove from this device** beside your ElevenLabs key or your local Anthropic key. Both can remain after sign-out. Leave other people’s keys alone. **Keep your account key** if you use it on your own devices. [Check the labels](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key).
 4. In the account menu, choose **Sign out**. This ends your Alto and assistant-ui session in this browser. Your other devices stay signed in. If you added other hosts, sign out of them in **Manage accounts** too.
@@ -35,12 +35,18 @@ A private cloud file still needs your account to open it. When you sign out, its
 
 On a computer you no longer have, [check access from another device](../01-start-here/04-devices.md#if-you-lose-a-device).
 
+## Request your account data
+
+Alto handles data requests by email. Write to [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com) from your account email and ask for a copy of your information. You can do this without signing in or closing your account. There’s no way to import that copy back into Alto.
+
+To keep working on another device, [sign in to the same account](../01-start-here/04-devices.md). To keep a record of a particular file, [export its data from Library](../02-apps-and-files/04-copies-and-trash.md#export-data-zip).
+
 ## Close your account
 
-1. [Export the data you need](../02-apps-and-files/04-copies-and-trash.md), save your local app drafts and check what you’ve shared. Closing your account removes your files for everyone who uses them.
+1. [Export the files you need](../02-apps-and-files/04-copies-and-trash.md#export-data-zip), save your local app drafts and check what you’ve shared. Closing your account removes your files for everyone who uses them.
 2. Open **Manage accounts → Close account**. Read the details and choose **Write to privacy@assistant-ui.com**.
 3. Send the request from your account email to [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com). Say whether you’d like to keep the assistant-ui sign-in you use for other products. The team processes the request by hand.
 
-**Can’t sign in?** You can email the same address directly to request a copy of your information or close the account.
+**Can’t sign in?** Email the same address directly to request closure.
 
 Closing the account can’t recall other people’s copies. Alto keeps published builds so other people’s files can still run. The [privacy policy](https://alto-os.com/privacy) explains what Alto keeps, for how long and how to make a data request.

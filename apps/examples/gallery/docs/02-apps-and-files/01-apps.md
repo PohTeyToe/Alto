@@ -36,7 +36,7 @@ On Home, right-click the app or touch and hold it. Choose **App info**. Apps wit
 
 When you see **Update ready**, save your work, close the app’s tab and open it again from Home. Check the version in **App info**.
 
-**Download** on the app’s menu saves the app bundle. [Send an app file](06-send-an-app.md#send-a-working-copy) to give someone a copy. To keep a copy of a document, [duplicate it or export its data from Library](04-copies-and-trash.md).
+**Download** on the app’s menu saves the app bundle. [Send an app file](06-send-an-app.md#send-a-working-copy) to give someone a copy. To keep a copy of a document, [duplicate it or export its data from Library](04-copies-and-trash.md#make-a-working-copy).
 
 ## Hide or remove an app
 

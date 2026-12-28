@@ -13,7 +13,7 @@ On a computer, choose the zoom percentage at the top, then **Zoom to fit** to se
 
 ## Mark a meeting point
 
-Choose **Shapes** and draw a circle around the station. Use **Text** for a label, **Pen** to trace the walk and **Highlighter** to mark the last part. **Undo** in the top bar takes back your last change.
+Choose **Shapes** and draw a circle around the station. Use **Text** for a label, **Pen** to trace the walk and **Highlighter** to mark the last part. [**Undo**](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit) in the top bar takes back your last change.
 
 - To change how the next stroke looks, choose a tool and open the color dot at the end of the toolbar.
 - To change something you’ve drawn, choose **Select** and click or tap it. **Duplicate** makes a second copy. With a note selected, press Enter to edit its text.
