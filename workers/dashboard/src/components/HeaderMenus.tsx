@@ -144,8 +144,8 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
           value={shown}
           options={THEMES}
           size={14}
-          className="theme-toggle flex gap-0.5 p-0.5 rounded-full bg-muted"
-          choice="w-7 h-6 rounded-full text-ink-subtle focus:bg-transparent focus:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-1 aria-checked:bg-popover aria-checked:text-ink aria-checked:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)]"
+          className="theme-toggle relative isolate flex gap-0.5 p-0.5 rounded-full bg-muted [view-transition-name:account-theme] before:absolute before:-z-1 before:pointer-events-none before:inset-y-0.5 before:left-0.5 before:w-7 before:rounded-full before:bg-popover before:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] has-[>:nth-child(2)[aria-checked=true]]:before:translate-x-7.5 has-[>:nth-child(3)[aria-checked=true]]:before:translate-x-15 motion-safe:not-has-focus-visible:before:[transition:translate_240ms_var(--kit-ease)]"
+          choice="w-7 h-6 rounded-full text-ink-subtle focus:bg-transparent focus:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-1 aria-checked:text-ink"
           onChange={setTheme}
         />
       </div>

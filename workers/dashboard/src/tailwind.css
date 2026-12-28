@@ -598,6 +598,21 @@ select:disabled {
   animation-duration: 300ms;
   animation-timing-function: ease-in-out;
 }
+
+/* Keep the picker live over the page fade, with its own ground and no old pill left behind. */
+:root:has(.theme-toggle)::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(account-theme) {
+  background: var(--kit-surface);
+  border-radius: var(--radius-full);
+}
+::view-transition-old(account-theme) {
+  display: none;
+}
+::view-transition-new(account-theme) {
+  animation: none;
+}
 }
 @keyframes tips-count-in {
   from {
