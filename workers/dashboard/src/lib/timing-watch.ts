@@ -11,7 +11,7 @@ import { OPEN_LIVE_FILE } from "./sandbox";
 import { OPEN_DRAFT } from "./shell-actions";
 import { NEW_TAB_ID, isStartId } from "./tab-ids";
 import { getTabInfo } from "./tabs";
-import { appPlace, timingRows, type NETS, type Part, type Timing } from "./timings";
+import { appPlace, timingRows, type NETS, type Part, type Timing, type What } from "./timings";
 
 const PAGE: Readonly<Record<string, string>> = { "": "home", agents: "agents", library: "library", trash: "trash", explore: "explore", docs: "docs", mac: "docs", privacy: "docs", terms: "docs", chat: "chat", dev: "dev", settings: "settings", accounts: "settings", oauth: "consent", dbcr: "consent" };
 
@@ -288,11 +288,20 @@ export function watchTimings(spots: { wasAway: typeof away; largestPaint: () => 
     loaded = true;
     const nav = performance.getEntriesByType("navigation")[0] as (PerformanceNavigationTiming & { activationStart?: number }) | undefined;
     const from = nav?.activationStart ?? 0;
-    const add = (what: "first-byte" | "first-paint" | "largest-paint", ms: number | undefined, path: string) => ms !== undefined && ms > 0 && ms < 60_000 && !away(0, ms) && rows.add(what, placeOf(path), undefined, Math.max(0, ms - from));
-    add("first-byte", nav?.responseStart, landed);
-    add("first-paint", performance.getEntriesByName("first-contentful-paint")[0]?.startTime, landed);
+    const add = (what: What, ms: number | undefined, path: string, start = from) => {
+      if (ms !== undefined && ms > 0 && ms < 60_000 && !away(0, ms)) rows.add(what, placeOf(path), undefined, Math.max(0, ms - start));
+    };
+    const paint = performance.getEntriesByName("first-contentful-paint")[0]?.startTime;
     const largest = spots.largestPaint();
+    add("first-byte", nav?.responseStart, landed);
+    add("first-paint", paint, landed);
     if (largest) add("largest-paint", largest.ms, largest.route);
+    if (landed === "/" && nav && nav.responseStart > 0 && nav.responseStart >= from) {
+      const byte = nav.responseStart;
+      if (nav.requestStart > 0 && nav.requestStart >= from && nav.requestStart <= byte) add("request-byte", byte, landed, nav.requestStart);
+      if (paint !== undefined && paint >= byte) add("byte-paint", paint, landed, byte);
+      if (largest?.route === landed && largest.ms >= byte) add("byte-largest", largest.ms, landed, byte);
+    }
   };
   const flush = () => {
     countLoad();
