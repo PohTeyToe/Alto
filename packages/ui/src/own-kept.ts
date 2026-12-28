@@ -16,7 +16,7 @@
 // it keeps is only in the page, for as long as that is there. And nothing is written over that the page hasn't seen: what
 // the person had there from before waits until the page has dropped its own, and then comes back.
 import { backend, CloudError } from "@alto-os/sdk";
-import { forget, keep, kept } from "./kept";
+import { forget, keep, keysOf, kept } from "./kept";
 import { NOBODY, OWN } from "./kept-names";
 
 export type Own = {
@@ -26,6 +26,8 @@ export type Own = {
   change<T>(key: string, to: (was: T | undefined) => T | undefined): void;
   /** As alto-ui/kept's. */
   keep(key: string, value: unknown, now?: "now"): void;
+  /** The keys that start with `prefix` and have something of theirs, without it: from before too, once it is known who it is. */
+  keys(prefix: string): string[];
 };
 /** How an app follows, with what it shows. `kept` answers for whoever it is by then. */
 export type Follow = {
@@ -101,6 +103,11 @@ function open() {
       // What was there went along in it.
       seen.add(key);
       own.keep(key, next);
+    },
+    keys: (prefix) => {
+      const has = [...here].flatMap(([key, value]) => (value !== undefined && key.startsWith(prefix) ? [key.slice(prefix.length)] : []));
+      if (at) has.push(...keysOf(at + prefix), ...keysOf(at + LATER + prefix));
+      return [...new Set(has)];
     },
   };
 

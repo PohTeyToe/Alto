@@ -193,6 +193,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const cant = loading && connection.degraded;
   /** Counts the times a message went back to its box, or out of it, or an idea was put there: the box starts again with what is in it. */
   const [boxes, setBoxes] = useState(0);
+  /** Counts the times it became known whose words are kept here: the box on the page takes up what is in it. */
+  const [known, setKnown] = useState(0);
   const go = useCallback((id: string | undefined) => {
     setOpen(id);
     history.replaceState(null, "", id ? `/c/${id}` : "/");
@@ -208,6 +210,34 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     }, 0);
     return () => clearTimeout(gone);
   }, [loading, open, head, runs, go]);
+  /** The conversations this page deleted, or is deleting: what is written in their boxes goes with them. */
+  const removed = useRef(new Set<string>()).current;
+  // The same for each other one: what was written there and not sent could never be found again. One may have been deleted
+  // while no page was open.
+  useEffect(() => {
+    if (loading || !worker.roles.includes("owner")) return;
+    let current = true;
+    const missing = () => {
+      const { state, held, runs } = now.current;
+      const there = new Set(["new", named(), ...state.chats.map((c) => c.id), ...unsent().flatMap((m) => (m.text === undefined ? [] : [m.chat])), ...removed]);
+      return [...new Set([...mine.keys("text:"), ...attached.keys()])].filter((box) => !there.has(box) && !runs[box] && held[box]?.rev !== 0);
+    };
+    // Later: another page here may be sending the first message of one. And the list can be behind: the file knows, and
+    // where it can't be asked, the words stay for the next look.
+    const look = setTimeout(async () => {
+      const none = await Promise.all(missing().map((box) => readChat(worker, box).then(({ head, messages }) => (head || messages.length ? [] : [box]), () => [])));
+      if (!current) return;
+      const still = missing();
+      const gone = none.flat().filter((box) => still.includes(box) && boxGoes(box));
+      if (!gone.length) return;
+      setBoxes((n) => n + 1);
+      setToasts([{ id: Date.now(), text: `${gone.length === 1 ? "A conversation was" : "Conversations were"} deleted since, so what you were writing there is in the box of a new one.` }]);
+    }, 1500);
+    return () => {
+      current = false;
+      clearTimeout(look);
+    };
+  }, [loading, state.chats, known, worker]);
 
   const running: Run | undefined = open ? (runs[open] ?? (others[open] && { now: others[open], stop: () => tellPages({ stop: open }) })) : undefined;
   useEffect(() => {
@@ -330,8 +360,6 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     setRuns(({ [chat]: _, ...rest }) => rest);
   }
 
-  /** Counts the times it became known whose words are kept here: the box on the page takes up what is in it. */
-  const [known, setKnown] = useState(0);
   /** Puts an idea in the box of a new conversation, to read and send. What is attached there stays. */
   const fill = (idea: Idea) => (putIn("new", idea.ask, []), setBoxes((n) => n + 1));
   /** The idea to take the place of what the person typed, once they say so. */
@@ -438,11 +466,15 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     const { turn = null, original = null } = now.current.state.chats.find((c) => c.id === chat.id) ?? chat;
     const own = [...(sent.current[chat.id]?.keys() ?? []), ...unsent().flatMap((m) => (m.chat === chat.id ? [m.id] : []))];
     const wasOpen = chat.id === open;
+    removed.add(chat.id);
     if (wasOpen) go(undefined);
     try {
       await commands.remove(chat.id, { turn, original, own });
+      putIn(chat.id, "", []);
+      attached.delete(chat.id);
       setHeld(({ [chat.id]: _, ...rest }) => rest);
     } catch (e) {
+      removed.delete(chat.id);
       if (wasOpen && refusedAs(e) === "changed" && !named()) go(chat.id);
       problem(e);
     }

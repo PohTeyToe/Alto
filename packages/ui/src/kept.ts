@@ -53,6 +53,17 @@ export function keep(key: string, value: unknown, now?: "now") {
   });
 }
 
+/** The keys that start with `prefix` and have something kept under them, without it. */
+export function keysOf(prefix: string): string[] {
+  const all = [...due].flatMap(([key, { value }]) => (value === undefined ? [] : [key]));
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(KEPT)) all.push(key.slice(KEPT.length));
+  } catch {
+    /* storage blocked */
+  }
+  return [...new Set(all)].flatMap((key) => (key.startsWith(prefix) ? [key.slice(prefix.length)] : []));
+}
+
 /** Drops all that is kept under a key that `is` says, at once. */
 export function forget(is: (key: string) => boolean) {
   for (const key of [...due.keys()]) if (is(key)) keep(key, undefined);
