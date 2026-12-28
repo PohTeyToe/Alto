@@ -76,6 +76,8 @@ export interface FilesOptions {
   setWake: (file: string, at: number | null) => void;
   /** Files whose schedules still need to be read on a retry or when the file opens. */
   unarmed: Set<string>;
+  /** For files restored from a build we lack, the error if the selected build is still older. */
+  restores: Map<string, (record: Deployed) => FileError | undefined>;
   /** The file's box started and is up to date. */
   onStarted?: (file: string) => void;
   /**
@@ -265,7 +267,11 @@ function noteData(db: DatabaseSync, store: Store, build: string): DataNote {
  * from another time or host, and the note is right. When they are the same but the builds aren't, the row was changed by
  * what knows no note (an older altod's update), and the row is right. Undefined: the file never ran.
  */
-function settleBuild(db: DatabaseSync, store: Store, row: FileRow): DataNote | undefined {
+function settleBuild(
+  db: DatabaseSync,
+  { store, restores }: Pick<FilesOptions, "store" | "restores">,
+  row: FileRow,
+): DataNote | undefined {
   db.exec(NOTE_TABLES);
   let note = db.prepare("SELECT build, version, number, mark FROM data_note").get() as DataNote | undefined;
   // An altod from before the note left this when it was cut off after an update: it is as sure as one.
@@ -284,19 +290,22 @@ function settleBuild(db: DatabaseSync, store: Store, row: FileRow): DataNote | u
   // A restore can leave the selected build behind the data. Reconcile it here because the
   // host checks the build's classes before starting a box.
   const selected = row.build !== ran ? store.build(row.build) : undefined;
-  if (
-    selected &&
-    releaseLess(releaseOf(selected.record), { version: note.version, build: note.number })
-  ) {
-    if (store.build(ran)?.did !== row.did)
-      throw new FileError(
+  const olderThanData = (record: Deployed) =>
+    releaseLess(releaseOf(record), { version: note.version, build: note.number });
+  if (selected && olderThanData(selected.record)) {
+    if (store.build(ran)?.did !== row.did) {
+      const error = new FileError(
         "build-gone",
         "This file's data is from a newer build of the app than this host has. Open it from an Alto that runs that build; it sends the build.",
         409,
       );
+      restores.set(row.id, (record) => (olderThanData(record) ? error : undefined));
+      throw error;
+    }
     store.setBuild(row.id, ran);
     row.build = ran;
   }
+  restores.delete(row.id);
   return note;
 }
 
@@ -305,7 +314,7 @@ function settleBuild(db: DatabaseSync, store: Store, row: FileRow): DataNote | u
  * and a stale build can fail the class check before the wake opens the file.
  */
 export async function armSchedules(
-  o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "onLog">,
+  o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "restores" | "onLog">,
   file: FileRow,
   timeoutMs?: number,
 ): Promise<void> {
@@ -324,7 +333,7 @@ export async function armSchedules(
   const db = openHostDb(path, timeoutMs);
   try {
     try {
-      settleBuild(db, o.store, file);
+      settleBuild(db, o, file);
     } catch (e) {
       if (isRetryableScheduleReadError(e)) throw e;
       o.onLog?.(id, `Could not note which build its data is from; its next call tries again: ${messageOf(e)}`);
@@ -603,7 +612,7 @@ function openFile(o: FilesOptions) {
       return run;
     };
 
-    const finishUpgrade = (row: FileRow) => settleBuild(db, o.store, row);
+    const finishUpgrade = (row: FileRow) => settleBuild(db, o, row);
 
     /** Save twice the committed size on the first try. Retries add it to the owner's current limit. */
     const updateRoom = async (build: string, recovering: boolean) => {

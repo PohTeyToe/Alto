@@ -13,7 +13,7 @@ import { withPlainCookies } from "./cookies.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
-import { AGENT_HEADER, CAPACITY_REFUSAL, DEFAULT_STORAGE_MB, REFUSAL_HEADER, armSchedules, boxDir, boxLog, fileObject, hostDir, type ActiveFile, type BoxLimits } from "./files.ts";
+import { AGENT_HEADER, CAPACITY_REFUSAL, DEFAULT_STORAGE_MB, REFUSAL_HEADER, armSchedules, boxDir, boxLog, fileObject, hostDir, type ActiveFile, type BoxLimits, type FilesOptions } from "./files.ts";
 import {
   APP_HEADER,
   BLOB_LIMITS,
@@ -178,6 +178,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const activeFiles = new Map<string, ActiveFile>();
   const deletions = new Map<string, Promise<void>>();
   const unarmed = new Set<string>();
+  const restores: FilesOptions["restores"] = new Map();
   const wakes = createWakes({
     now,
     atOnce: Math.max(1, Math.min(WAKES_AT_ONCE, maxBoxes - 1)),
@@ -194,6 +195,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (!parseHostLiveWorkerId(id)) throw new Error("Invalid file id in the deletion queue.");
     wakes.gone(id);
     unarmed.delete(id);
+    restores.delete(id);
     await activeFiles.get(id)?.close();
     await rm(boxDir(dataDir, id), { recursive: true, force: true });
     await rm(hostDir(dataDir, id), { recursive: true, force: true });
@@ -246,6 +248,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           onScheduleError: options.onLog ?? scheduleError,
           setWake: wakes.set,
           unarmed,
+          restores,
           onStarted: wakes.started,
           appOrigins: (did) => [...(appOrigins.get(did) ?? [])].sort(),
         }),
@@ -266,7 +269,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   });
   startup.defer(() => worker.close());
   worker.start();
-  const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, onLog };
+  const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, restores, onLog };
   for (const file of store.files()) {
     const failed = await readSchedules(file);
     if (failed) wakes.retryRead(file.id, failed);
@@ -361,6 +364,13 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (!row) return fail(404, "no-actor", "There's no such live file here.");
     const record = store.build(row.build)?.record;
     if (record?.backend?.classes.includes(row.className)) return undefined;
+    const restoreError = restores.get(id);
+    if (restoreError && record) {
+      const error = restoreError(record);
+      if (error) return fail(error.status, error.code, error.message);
+      // The owner selected a build at least as new as the missing one.
+      restores.delete(id);
+    }
     return fail(404, "no-class", `This app's backend has no class ${row.className}.`);
   }
 
