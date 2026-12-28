@@ -32,6 +32,10 @@ export const HAND_OVER = {
   waitingFromOne: 200,
   /** After a no, the same person isn't asked for the same file again for this long. */
   declinedMs: 7 * 86400_000,
+  /** How long after it was accepted the file changes hands: until then either of them can stop it. 0: at once. */
+  waitMs: 0,
+  /** One that is due and can't be done just now is tried again after this. */
+  againMs: 60_000,
   /** How long accepting waits for what the owner is doing in the file at that moment. */
   settleMs: 10_000,
 } as const;
@@ -43,6 +47,10 @@ export interface HandOver {
   to: string;
   at: number;
   expiresAt: number;
+  /** Accepted, and the file changes hands then. */
+  due?: number;
+  /** It stays open to the web, as they said when they accepted. */
+  keepOpen?: true;
 }
 /** What is still to be told of one that happened: gone once all of it is. The file keeps a list: it may change hands again before. */
 export interface Handed {
@@ -70,7 +78,7 @@ export interface HandOverAsk extends HandOver {
 export type No = { error: string; message: string; status: number };
 /** What Alto shows before either of them presses. */
 export interface HandOverLook {
-  ask?: Pick<HandOver, "id" | "to" | "at" | "expiresAt">;
+  ask?: Pick<HandOver, "id" | "to" | "at" | "expiresAt" | "due">;
   /** Why it can't be handed over, whoever asks. */
   cant?: string;
   bytes: number;
@@ -107,6 +115,8 @@ function fileNotice(f: About, what: string, who: Who, words: (who: string) => Pi
   return { app: f.app, key: `handover ${what} ${f.app} ${f.file}`, ...words(at(who.handle)), path: `/a/${encodeURIComponent(f.app)}/${encodeURIComponent(f.file)}`, at: f.at, person: { id: who.id, gone: words(at(null)) } };
 }
 export const handedNotice = (f: About, to: Who) => fileNotice(f, "answer", to, (who) => ({ title: `${who} owns ${named(f.title)} now`, body: "You're an editor. Its address changed; invite links still work." }));
+export const acceptedNotice = (f: About, to: Who) => fileNotice(f, "answer", to, (who) => ({ title: `${who} accepted ${named(f.title)}`, body: "It's theirs in a day. Until then you can take it back in Share." }));
+export const stoppedNotice = (f: About, other: Who, why: string) => fileNotice(f, "answer", other, () => ({ title: `${named(f.title)[0]!.toUpperCase()}${named(f.title).slice(1)} wasn't handed over`, body: why }));
 export const declinedNotice = (f: About, to: Who) => fileNotice(f, "answer", to, (who) => ({ title: `${who} declined to take over ${named(f.title)}`, body: "It's still yours." }));
 export const yoursNotice = (f: About, from: Who) => fileNotice(f, "answer", from, (who) => ({ title: `${named(f.title)[0]!.toUpperCase()}${named(f.title).slice(1)} is yours now`, body: `${who} handed it over and is an editor.` }));
 export const agentsNotice = (f: About, to: Who) => fileNotice(f, "agents", to, (who) => ({ title: `Connect your agents to ${named(f.title)} again`, body: `${who} owns it now, so its address changed.` }));
@@ -139,7 +149,7 @@ export async function handOverRoute(request: Request, path: string, user: string
   if (op === "ask") return typeof b!.to === "string" && b!.to ? answer(await runner.platformHandOverAsk(user, b!.to)) : fail("bad-request", "Say who is to have it: { to }.", 400);
   const id = b!.id;
   if (typeof id !== "string" || !id || (op !== "back" && op !== "decline" && op !== "accept")) return fail("bad-request", "Send { op, app, file, id }.", 400);
-  const r: { ok: true } | No = op === "accept" ? await runner.platformHandOverAccept(user, id, b!.keepOpen === true) : await runner.platformHandOverEnd(user, id, op);
+  const r: { ok: true; due?: number } | No = op === "accept" ? await runner.platformHandOverAccept(user, id, b!.keepOpen === true) : await runner.platformHandOverEnd(user, id, op);
   // Over at the file: gone from their Home too.
   if ("error" in r && r.error === "no-ask") await exports.Inbox.getByName(user).dropHandOver(kept, b!.file as string, id);
   return answer(r);
