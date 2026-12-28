@@ -11,10 +11,11 @@ import "../../explore/docs.css?scoped";
 import "../../../../apps/examples/gallery/diagram.css?scoped";
 import "../../explore/dark.css?scoped";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { goToPlace, keepPlaces } from "alto-ui/places";
+import { keepPlaces, type Places } from "alto-ui/places";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, GUEST_APPS } from "../../explore/Explore";
+import { PlacesHere } from "../../explore/places";
 import type { App } from "../../explore/AppDetails";
 import { listApps, showOnHome } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
@@ -64,11 +65,17 @@ export function Explore() {
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
   // Each of them starts at its top, but at a heading its link names, or on the way back where it was left: the shell's page is what scrolls. Drawn for its tab's picture (components/LiveTab.tsx) it is in no page.
   const root = useRef<HTMLDivElement>(null);
+  const places = useRef<Places>(null);
   useLayoutEffect(() => {
     const main = root.current?.closest(".main");
-    return main ? keepPlaces({ key: "alto:explore-places", page: () => location.pathname, scroller: main }) : undefined;
+    if (!main) return;
+    const kept = (places.current = keepPlaces({ key: "alto:explore-places", page: () => location.pathname, scroller: main }));
+    return () => {
+      places.current = null;
+      kept.stop();
+    };
   }, []);
-  useEffect(() => void (goToPlace() || location.hash || root.current?.closest(".main")?.scrollTo(0, 0)), [path]);
+  useEffect(() => void (places.current?.goToPlace() || location.hash || root.current?.closest(".main")?.scrollTo(0, 0)), [path]);
   return (
     // The shell's .main scrolls. self-start lets the page grow past the viewport so its background reaches the footer.
     // Mirror the shell's top and bottom padding so the background also covers the header and the phone's safe area.
@@ -79,7 +86,9 @@ export function Explore() {
         data-ds-root
         data-theme={dark ? "dark" : "light"}
       >
-        <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
+        <PlacesHere value={places}>
+          <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
+        </PlacesHere>
       </div>
       <BesidePage name="explore-app" title="Info" label={info?.app?.name ?? "App"} open={opened} onClose={close} onOpen={() => info && show(info)}>
         {info && (

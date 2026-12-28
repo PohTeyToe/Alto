@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type MouseEvent } from "react";
-import { goToPlace, leavePlace } from "alto-ui/places";
+import { useContext, useEffect, useLayoutEffect, useMemo, useState, type MouseEvent } from "react";
 import docs from "virtual:docs";
 import { FreshDocLink } from "./FreshDocLink";
 import legal from "virtual:legal";
@@ -16,6 +15,7 @@ import { keywordsFor } from "./doc-terms";
 import { SearchPreview, type Found } from "./SearchPreview";
 import { docAt, isLegal, pageAt, type PAGES } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
+import { PlacesHere } from "./places";
 import { leave, signIn } from "../src/lib/sign-in";
 import { FOR_GUESTS } from "../src/lib/public-apps";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
@@ -97,6 +97,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   /** What search finds, by the id of its row in the dialog. */
   const found = useMemo(() => new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app }] as const), ...docs.map((doc) => [`doc-${doc.slug}`, { doc }] as const)]), [apps]);
   const go = (path: string) => (shell ? shell.go(path) : leave(path));
+  const places = useContext(PlacesHere);
   /**
    * Home for a member (the shell's page alone has one), else sign-in, which comes back to Home. The sign-in drops a
    * #fragment (a link's key), so it is kept for the shell to put back as it starts (src/lib/sign-in.ts).
@@ -134,19 +135,24 @@ export function Explore({ shell }: { shell?: InShell }) {
   const [focusOnOpen, setFocusOnOpen] = useState(false);
   /** To another of them, without a page load. */
   const turnTo = (to: string, replace = false) => {
-    leavePlace();
+    const state = places.current?.leavePlace() ?? null;
     if (!shell && page !== "docs") setFocusOnOpen(!replace && pageAt(to) === "docs");
     // When only the anchor changes the reader stays mounted. Other anchors are handled by the new page.
     if (to.includes("#") && to.split("#")[0] === path) toHeading(to.slice(to.indexOf("#")));
     if (shell) return shell.go(to, replace);
-    history[replace ? "replaceState" : "pushState"](null, "", to);
+    try {
+      history[replace ? "replaceState" : "pushState"](state, "", to);
+    } catch {
+      // Safari takes 100 of these in 10 seconds. A page load is always open.
+      return location.assign(to);
+    }
     setOwnLocation(new URL(location.href));
     if (!location.hash) scrollTo({ top: 0, behavior: "instant" });
   };
   // Back on one of them. In the shell its page does this (src/pages/Explore.tsx), as it is what scrolls.
   useLayoutEffect(() => {
-    if (!shell) goToPlace();
-  }, [path, shell]);
+    if (!shell) places.current?.goToPlace();
+  }, [path, shell, places]);
   useEffect(() => {
     const linked = page === "explore" && docsLink();
     if (linked) turnTo(linked, true);

@@ -1,7 +1,6 @@
 // Guides and examples in the standalone site and the Alto shell. Only this reader loads the articles.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { escapes } from "alto-ui/keys";
-import { goToPlace } from "alto-ui/places";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
 import { FreshDocLink } from "./FreshDocLink";
@@ -10,6 +9,7 @@ import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";
 import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon, IconButton } from "./ds";
+import { PlacesHere } from "./places";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 
 type Go = (path: string) => void;
@@ -319,6 +319,7 @@ function decorateBlock(el: Element, i: number): ReactNode {
 
 /** The article's text, once its chapter is here. */
 function Body({ doc, chapter, onDrawn }: { doc: Doc; chapter: ReturnType<typeof readChapter>; onDrawn: (doc: Doc) => void }) {
+  const places = useContext(PlacesHere);
   const pages = useDownload(chapter);
   const from = useRef<Element | null>(null);
   useLayoutEffect(() => {
@@ -329,9 +330,9 @@ function Body({ doc, chapter, onDrawn }: { doc: Doc; chapter: ReturnType<typeof 
     // With a cached chapter there was no wait. Focus is still on the control that opened the section.
     toHeading(location.hash, from.current ?? document.activeElement);
     // Back here, it goes on where it was left.
-    goToPlace();
+    places.current?.goToPlace();
     onDrawn(doc);
-  }, [doc, onDrawn, pages]);
+  }, [doc, onDrawn, pages, places]);
   return pages ? <ArticleBody html={pages[doc.slug]!} enhance={decorateBlock} /> : <Waiting />;
 }
 
@@ -400,6 +401,7 @@ function Article({ doc, chapter, retry, go }: Reading & { go: Go }) {
 }
 
 export default function Docs({ article, go, missing, focusOnOpen }: { article?: Reading; go: Go; missing: boolean; focusOnOpen: boolean }) {
+  const places = useContext(PlacesHere);
   const root = useRef<HTMLDivElement>(null);
   const doc = article?.doc;
   const previous = useRef(focusOnOpen ? null : doc);
@@ -422,11 +424,11 @@ export default function Docs({ article, go, missing, focusOnOpen }: { article?: 
       const top = document.getElementById(location.hash.slice(1))?.getBoundingClientRect().top ?? -1;
       if ((top < 0 || top > innerHeight) && document.activeElement !== document.body) return;
       toHeading(location.hash);
-      goToPlace();
+      places.current?.goToPlace();
     };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
-  }, [doc]);
+  }, [doc, places]);
   function follow(e: MouseEvent) {
     const href = plainPress(e) && (e.target as Element).closest("a[data-doc]")?.getAttribute("href");
     if (!href) return;
