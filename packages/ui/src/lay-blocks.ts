@@ -147,13 +147,23 @@ function went<B extends { id: string }>(was: B, order: readonly string[], blocks
     return into.length === 1 ? [blocks[into[0]!]!] : undefined;
   }
   const at = order.indexOf(was.id);
+  // Whether a block has all of its words still, whatever somebody wrote in between.
+  const has = (b: B) => {
+    const theirs = of.words(b);
+    return !!words && words.length > 2 && theirs !== undefined && theirs.length < 2 * words.length + 40 && hunksOf(words.split(""), theirs.split("")).every((h) => h.from === h.to);
+  };
   // More than one can be beside it, right below.
-  for (let i = at + 1; order[i]?.startsWith(besideOf(was.id)); i++) if (of.says(blocks[order[i]!]!) === says) return [blocks[order[i]!]!];
+  for (let i = at + 1; order[i]?.startsWith(besideOf(was.id)); i++) {
+    const beside = blocks[order[i]!]!;
+    if (of.says(beside) === says || (has(beside) && !has(now))) return [beside];
+  }
   if (words === undefined || of.words(now) === undefined) return undefined;
   // Cut by an Enter or more, and maybe written on where it was cut: all its words are still there, in order.
   const cut = [now];
   for (let i = at + 1; i < at + 8; i++) {
     const b = blocks[order[i] ?? ""];
+    // Another version of it is no piece of it, however alike they end ("ten." and "eleven.").
+    if (b?.id.startsWith(besideOf(was.id))) continue;
     if (!b || of.words(b) === undefined) return undefined;
     cut.push(b);
     const all = cut.map((piece) => of.words(piece)!);
