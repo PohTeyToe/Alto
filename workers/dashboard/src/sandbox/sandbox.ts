@@ -43,7 +43,7 @@ import { openApp } from "../lib/files";
 import { tellRefused } from "../lib/guest";
 import { DAY_OVER } from "../lib/guest-calls";
 import { startWork } from "../lib/work";
-import { assistantNow, toggleChat, type Front } from "../lib/assistant";
+import { assistantNow, closeChat, toggleChat, type Front } from "../lib/assistant";
 import { requestStorage } from "../lib/storage";
 import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "../lib/agent-start";
 import { listDevApps } from "../lib/dev-store";
@@ -1810,10 +1810,13 @@ export function launch(
         // From the app's page (inject.ts): ⌘. or Ctrl+. that the app did nothing with. An app may say it falsely: with
         // no press in its frame it is dropped, as the save key is, and the assistant itself never opens its panel with
         // it, from there or from a tab of its own. In the panel it closes it.
+        // Open, the panel says which app and file are in front. So where the browser says where a press was, only one in this
+        // app opens it; any other, and one from a page with an older inject.ts, only closes it. Safari and Firefox don't
+        // say: there a likely press opens it, or the key would do nothing for the seconds that the press on an app's icon counts.
         if (embed || !clickedIn(iframe)) break;
         countKey(event);
         if (assistantNow()?.did === app.bundleId) onAssistantKey?.();
-        else if (assistantNow()) void showing(toggleChat).catch(() => {});
+        else if (assistantNow()) void showing(!TELLS_PRESS || (event as MessageEvent & { userActivation?: { isActive: boolean } | null }).userActivation?.isActive ? toggleChat : closeChat).catch(() => {});
         break;
       case "alto:hold":
         visibility.hold(data.hold);
