@@ -25,7 +25,7 @@ import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER,
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { DAY_OVER, GUEST, GUEST_COST, GUEST_NO_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
-import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, no, stoppedNotice, yoursNotice, type HandOver, type HandOverLook, type Handed, type No } from "./hand-over";
+import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, no, stoppedNotice, willingNotice, yoursNotice, type HandOver, type HandOverLook, type Handed, type No } from "./hand-over";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
@@ -3730,12 +3730,15 @@ export class AppRunner extends DurableObject<Env> {
     if (await this.#shut()) return no("restoring", RESTORING, 503);
     const meta = this.#meta();
     const h = this.#handOver();
-    if (!meta || !this.#isHere() || (meta.owner !== user && h?.to !== user)) return meta?.owner === user ? no("no-file", "That file is in Trash.", 404) : NO_ASK;
-    const bytes = await this.#stored();
+    const declined = this.#declined(user);
+    if (!meta || !this.#isHere() || (meta.owner !== user && h?.to !== user && !declined)) return meta?.owner === user ? no("no-file", "That file is in Trash.", 404) : NO_ASK;
+    const [bytes, path] = await Promise.all([this.#stored(), this.#addressPath(meta).catch(() => undefined)]);
     const cant = this.#cantHandOver();
     return {
-      ...(h ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt, ...(h.due === undefined ? {} : { due: h.due }) } } : {}),
+      ...(h && !declined ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt, ...(h.due === undefined ? {} : { due: h.due }) } } : {}),
+      ...(declined ? { declined } : {}),
       ...(cant ? { cant: cant.message } : {}),
+      ...(path ? { path } : {}),
       bytes,
       people: 1 + Object.keys(this.#grants().grants).length,
       openWeb: this.#kv.get("open-web") !== undefined,
@@ -3762,8 +3765,7 @@ export class AppRunner extends DurableObject<Env> {
       if (!this.#grants().grants[to]) return no("not-member", "Share the file with them first.");
       const open = this.#handOver();
       if (open && open.to !== to) return no("asked", "Somebody else is asked already. Take that back first.");
-      const declined = this.#kv.get<Record<string, number>>("hand-declined")?.[to] ?? 0;
-      return Date.now() < declined + HAND_OVER.declinedMs ? no("declined", "They declined it. You can ask them again a week after that.") : undefined;
+      return this.#declined(to) ? no("declined", "They declined it. You can ask them again a week after that.") : undefined;
     };
     const first = refused();
     if (first) return first;
@@ -3790,6 +3792,23 @@ export class AppRunner extends DurableObject<Env> {
     }
     log("hand-over-asked", { app: meta.app });
     return { id: h.id, expiresAt: h.expiresAt };
+  }
+
+  /** Whether `user`, still on the file, declined it less than HAND_OVER.declinedMs ago. */
+  #declined(user: string): true | undefined {
+    const at = this.#kv.get<Record<string, number>>("hand-declined")?.[user];
+    return at !== undefined && Date.now() < at + HAND_OVER.declinedMs && this.#grants().grants[user] ? true : undefined;
+  }
+
+  /** Who declined would take it after all: they may be asked again, and the owner, who read that it stays theirs, decides. */
+  async platformHandOverWilling(user: string): Promise<{ ok: true } | No> {
+    if (await this.#shut()) return no("restoring", RESTORING, 503);
+    const meta = this.#meta();
+    if (!meta || !this.#isHere() || !this.#declined(user)) return NO_ASK;
+    const { [user]: _, ...rest } = this.#kv.get<Record<string, number>>("hand-declined") ?? {};
+    this.#kv.put("hand-declined", rest);
+    await this.#sayHandOver(meta.owner, user, willingNotice);
+    return { ok: true };
   }
 
   /** The owner takes the ask back, or who is asked says no. */

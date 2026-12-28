@@ -17,7 +17,7 @@ import { shareCall, type FileApp } from "../lib/backend";
 import { CloudError, personByHandle, shareLink, useAccount } from "../lib/cloud";
 import { leaveAsk } from "../lib/delete-question";
 import { fileApp } from "../lib/files";
-import { handOvers, lookHandOver, takeBackHandOver, type HandOverLook } from "../lib/hand-over";
+import { handOvers, lookHandOver, takeBackHandOver, wouldTakeOver, type HandOverLook } from "../lib/hand-over";
 import { appHash } from "../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../lib/live-files";
 import { fileName } from "../lib/shown-name";
@@ -81,7 +81,7 @@ interface State {
   invited: Record<string, { role: GrantRole; expiresAt: number; handle?: string; name?: string }>;
   people: Person[];
   links: ShareLinkRow[];
-  /** Its owner can hand it over here, and may have asked somebody. Undefined: not here, not theirs, or it couldn't be read. */
+  /** Its owner can hand it over here, and may have asked somebody; who declined it lately sees that. Undefined: not here, nothing to them, or it couldn't be read. */
   handOver?: HandOverLook;
   /** The names of the folders it lies in, from the top: whoever has a role here reads them in its address. Empty at the top. */
   folders: string[];
@@ -152,13 +152,11 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
       shareCall<{ people: Person[] }>(b, liveWorker, "_people"),
       cloud ? shareCall<{ agents: Agent[] }>(b, liveWorker, "_agents").then((r) => r.agents, () => undefined) : Promise.resolve([]),
     ]);
-    const [links, handOver] = info.isOwner
-      ? await Promise.all([
-          shareCall<{ links: ShareLinkRow[] }>(b, liveWorker, "_links").then((r) => r.links),
-          // The sheet is the same without it.
-          cloud ? handOvers().then((r) => (r.on ? lookHandOver({ app: app.bundleId, file: liveWorker }) : undefined)).catch(() => undefined) : undefined,
-        ])
-      : [[], undefined];
+    const [links, handOver] = await Promise.all([
+      info.isOwner ? shareCall<{ links: ShareLinkRow[] }>(b, liveWorker, "_links").then((r) => r.links) : [],
+      // The sheet is the same without it.
+      cloud ? handOvers().then((r) => (r.on ? lookHandOver({ app: app.bundleId, file: liveWorker }) : undefined)).catch(() => undefined) : undefined,
+    ]);
     // Opened by an app (alto.share): the file's name as this device knows it.
     if (!given) setTitle(liveFileTitle((await liveFilesOf(app.id)).find((g) => g.actor === liveWorker) ?? {}, app));
     return {
@@ -544,6 +542,25 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
                 );
               })}
             </ul>
+          )}
+          {!state.isOwner && state.handOver?.declined && (
+            <div className={sharingLeave}>
+              <p className={sharingQuiet}>You declined to take this file over.</p>
+              <button
+                type="button"
+                className={sharingSecondary}
+                disabled={busy}
+                onClick={() =>
+                  void run({
+                    make: () => wouldTakeOver({ app: app.bundleId, file: liveWorker }),
+                    done: (now) => !now.handOver?.declined,
+                    said: () => `${nameOf(state.owner)} knows, and can ask you again.`,
+                  })
+                }
+              >
+                I'd take it after all
+              </button>
+            </div>
           )}
           {!state.isOwner && (
             <div className={sharingLeave}>

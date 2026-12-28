@@ -60,6 +60,8 @@ async function press<T>(f: Pick<OwnedFile, "app" | "file">, body: object): Promi
 export const askHandOver = (f: OwnedFile, to: string) => press<{ id: string; expiresAt: number }>(f, { op: "ask", to });
 export const takeBackHandOver = (f: OwnedFile, id: string) => press<{ ok: true }>(f, { op: "back", id });
 export const declineHandOver = (a: HandOverAsk) => press<{ ok: true }>(a, { op: "decline", id: a.id });
+/** They would take it after all: the owner hears so, and can ask them again. */
+export const wouldTakeOver = (f: Pick<OwnedFile, "app" | "file">) => press<{ ok: true }>(f, { op: "willing" });
 /** `due`: when it takes effect, if that isn't now. */
 export const acceptHandOver = (a: HandOverAsk, keepOpen: boolean) => press<{ ok: true; due?: number }>(a, { op: "accept", id: a.id, ...(keepOpen ? { keepOpen } : {}) });
 

@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Skeleton, SkeletonWait } from "./SkeletonReveal";
 import { amount } from "../../../cloud/person-storage";
+import { appWithBundleId } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
 import { acceptHandOver, askHandOver, declineHandOver, filePeople, handOvers, lookHandOver, sharedFilesOwned, takeBackHandOver, type FilePerson, type HandOverAsk, type HandOverLook, type OwnedFile } from "../lib/hand-over";
 import { initials } from "../lib/share-access";
+import { shownName } from "../lib/shown-name";
 import { Avatar } from "./Avatar";
 import { ghostButton } from "./Button";
 import { Dialog } from "./Dialog";
@@ -110,7 +112,7 @@ export function HandOverDialog({ file, to: given, onClose, onAsked }: { file: Ow
       )}
       {person && !cant && state && (
         <ul className={points}>
-          <li>{who} gets everything in it, also what only you could see. An app can keep keys Alto can't see.</li>
+          <li>{who} gets everything in it, also what only you could see. An app can keep things in it that Alto can't see, such as keys.</li>
           <li>Its address changes. People on it who open the old one get to the new one.</li>
           {state.look.openWeb && <li>It closes to the web, unless {who} keeps it open.</li>}
           {state.look.invites > 0 && <li>Invites nobody answered end.</li>}
@@ -205,6 +207,7 @@ export function SharedFilesOwned() {
 /** What taking `ask`'s file over means, and the yes to it. */
 export function TakeOverDialog({ ask, onClose, onTaken, onDeclined }: { ask: HandOverAsk; onClose: () => void; onTaken: () => void; onDeclined: () => void }) {
   const [look, setLook] = useState<HandOverLook>();
+  const [app, setApp] = useState<string>();
   const [keepOpen, setKeepOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -212,6 +215,8 @@ export function TakeOverDialog({ ask, onClose, onTaken, onDeclined }: { ask: Han
   useEffect(() => {
     let live = true;
     lookHandOver(ask).then((l) => live && setLook(l), (e: unknown) => live && setError(said(e)));
+    // Its app's name, where that is on this device.
+    void appWithBundleId(ask.app).then((a) => live && a && setApp(shownName(a.name, ask.app)), () => {});
     return () => void (live = false);
   }, [ask]);
   const from = ask.byHandle ? `@${ask.byHandle}` : "The owner";
@@ -227,10 +232,14 @@ export function TakeOverDialog({ ask, onClose, onTaken, onDeclined }: { ask: Han
       onCancel={(e) => busy && e.preventDefault()}
       onClose={onClose}
       heading={`Take over ${ask.title ?? "this file"}?`}
-      description={look && <p>You become its owner. It uses {size(look.bytes)} of your Alto storage, and you decide who is on it. {look.people} people are on it. {from} stays as an editor. Not sure what's in it? Open it first.</p>}
+      description={look && <p>You become its owner: it counts toward your Alto storage, and you decide who is on it. {from} stays as an editor.</p>}
       actions={
         <>
-          <button type="button" className={ghostButton} disabled={busy} onClick={() => press(declineHandOver(ask), onDeclined)}>
+          {/* First, so that Enter as this opens answers nothing. */}
+          <button className={ghostButton} autoFocus disabled={busy}>
+            Not now
+          </button>
+          <button type="button" className={ghostButton} disabled={!armed || busy} onClick={() => armed && press(declineHandOver(ask), onDeclined)}>
             Decline
           </button>
           <button type="button" disabled={!look || !armed || busy} aria-busy={busy} onClick={() => armed && press(acceptHandOver(ask, !!look?.openWeb && keepOpen), onTaken)}>
@@ -240,6 +249,22 @@ export function TakeOverDialog({ ask, onClose, onTaken, onDeclined }: { ask: Han
       }
     >
       {!look && !error && <Reading />}
+      {look && (
+        <ul className={points}>
+          <li>
+            {app ? `A file of ${app}` : "A file of an app that isn't on this device"}, {size(look.bytes)}, with {look.people} people on it.
+          </li>
+          <li>An app can keep things in it that Alto can't see.</li>
+          {look.path && (
+            <li>
+              Not sure what's in it?{" "}
+              <a className="text-foreground underline underline-offset-2" href={look.path} target="_blank" rel="noopener">
+                Open it first
+              </a>
+            </li>
+          )}
+        </ul>
+      )}
       {look?.openWeb && (
         <label className="mt-3 flex items-start gap-2 text-ui">
           <input type="checkbox" className="flex-none mt-0.5 accent-foreground" checked={keepOpen} disabled={busy} onChange={(e) => setKeepOpen(e.target.checked)} />
