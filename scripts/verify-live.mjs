@@ -6,10 +6,10 @@
 //      build, and it and every script, preloaded module and stylesheet it names answers 200, whole, with its type. For
 //      some seconds after a promote some of Cloudflare's machines still run the version before, and one answer can fail
 //      by itself, so each address is asked again for up to ASK_MS from its first try (ask()): one that answers in the
-//      end leaves a line here, and only one that doesn't is a problem. A 404 for a built file names the version that
-//      answered (Alto-Version, worker.ts), and this deploy's is ALTO_VERSION_ID: another's is "not-everywhere-yet",
-//      this one's "asset-missing", asked again for OWN_MS alone, as waiting won't bring it.
-//      A 5xx, and a page that names no build, have those OWN_MS too. No answer at all counts only while another host answers (elsewhere()).
+//      end leaves a line here, and only one that doesn't is a problem. A built file's 404, or its 503 when the
+//      bucket of older files didn't answer, names the version that answered (Alto-Version, worker.ts), and this deploy's
+//      is ALTO_VERSION_ID: another's is "not-everywhere-yet", this one's "asset-missing", asked again for OWN_MS alone,
+//      as waiting won't bring it. A 5xx that names no version, and a page that names no build, have those OWN_MS too. No answer at all counts only while another host answers (elsewhere()).
 //   2. In a headless Chromium, when there is one (ALTO_VERIFY_CHROMIUM, else /usr/bin/chromium as the deploy runner's
 //      image has it, else Playwright's own): each page loads, throws nothing (an uncaught error or rejection) and draws
 //      its own content (a page of the shell that crashes leaves the shell up, and may throw nothing here). A page has
@@ -66,10 +66,12 @@ const PAGES = {
 const buildOf = (html) => (/<script\b[^>]*\bsrc="\/explore\/assets\//.test(html) ? "landing" : "shell");
 /** How long an address is asked again: the version before may still answer somewhere, and 15 s wasn't enough once in 135 deploys (ER-3932). */
 const ASK_MS = 60_000;
-/** The same for a 404 by the version this deploy put live, for a 5xx and for a page that names no build. */
+/** The same for a failed answer by the version this deploy put live, for a 5xx that names no version and for a page that names no build. */
 const OWN_MS = 15_000;
 /** The dashboard version this deploy put live. */
 const VERSION = process.env.ALTO_VERSION_ID;
+/** Whether a failed answer, whatever its status, is another version's than this deploy's: its Alto-Version alone says so. */
+const byAnother = (version) => !!VERSION && !!version && version !== VERSION;
 const started = Date.now();
 const problems = [];
 /** Pages nothing could be said of: this machine or its network was too slow, or the browser didn't start or broke. */
@@ -127,7 +129,9 @@ async function ask(page, url, faultOf) {
       return got.text;
     }
     failed ??= `${fault}: ${words(got)}`;
-    if (got.status >= 500 || fault === "build-mismatch" || (got.status === 404 && VERSION && got.version === VERSION)) own ??= Date.now();
+    // Whose failed answer it is, by the version it names. One that names none is this deploy's when it is a 5xx (a Worker that throws names none).
+    const ours = !got.ok && VERSION && got.version ? !byAnother(got.version) : got.status >= 500;
+    if (ours || fault === "build-mismatch") own ??= Date.now();
     if (Date.now() + pause > Math.min(first + ASK_MS, (own ?? Infinity) + OWN_MS, DEADLINE - 10_000)) {
       if (got.status || Number.isFinite(await elsewhere())) problem(page, fault, `${url} answered ${words(got)} after ${took}`);
       console.log(`verify ${page}: unsure: ${url} gave no answer after ${took} (${got.error}), and no other host does: this machine's network`);
@@ -161,14 +165,12 @@ for (const [page, text] of Object.entries(html)) {
   if (!refs.some(([, type]) => type === "javascript")) problem(page, "no-script", "the page names no script");
   for (const [href, type] of refs) assets.set(new URL(href, SITE + page).href, { page, type });
 }
-/** A 404 for a built file by another version than this deploy's (one from before Alto-Version names none). */
-const byAnother = (status, version) => status === 404 && !!VERSION && version !== VERSION;
 // Its path and answer go in the problem, so a real miss says which file.
 await Promise.all(
   [...assets].map(([url, { page, type }]) =>
     ask(page, url, (got) => {
       const { pathname } = new URL(url);
-      if (!got.ok) return `${byAnother(got.status, got.version) ? "not-everywhere-yet" : "asset-missing"} ${pathname} ${got.status || "unreachable"}`;
+      if (!got.ok) return `${byAnother(got.version) ? "not-everywhere-yet" : "asset-missing"} ${pathname} ${got.status || "unreachable"}`;
       return got.type.includes(type) ? undefined : `asset-type ${pathname} ${got.type || "untyped"}`;
     }),
   ),
@@ -266,7 +268,7 @@ function control() {
  * One signed-out load of `page` in a fresh context, which goes on until it passed, failed for good (it threw) or
  * `stop()`. What it came to is in the object it returns at once: `state` ("opening", "loading", "loaded", "drawn",
  * "passed", "failed"), what it threw, `silent` since when the page answers nothing, and `lagged`, its built files that
- * a machine of another version answered 404 (the page loads itself again then, entry-retry.ts).
+ * a machine of another version didn't have (the page loads itself again then, entry-retry.ts).
  */
 function load(page, n) {
   const { program, draws, next, then } = PAGES[page];
@@ -305,7 +307,7 @@ function load(page, n) {
       if (r.status() < 400) return;
       const version = r.headers()["alto-version"];
       bad.push(`${r.url()} ${r.status()}${version ? ` (version ${version})` : ""}`);
-      if (/\/assets\//.test(new URL(r.url()).pathname) && byAnother(r.status(), version)) l.lagged++;
+      if (/\/assets\//.test(new URL(r.url()).pathname) && byAnother(version)) l.lagged++;
     });
     l.state = "loading";
     await tab.goto(SITE + page, { waitUntil: "commit", timeout: 0 });
