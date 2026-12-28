@@ -31,6 +31,7 @@ import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, dec
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
+import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadWorked, startFailed, unread } from "./loads";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
@@ -2773,6 +2774,7 @@ export class AppRunner extends DurableObject<Env> {
       // nothing attached yet. (It can also start again without asking here: runtime.ts FACET_UNATTACHED.)
       if (this.#attached) this.#guestLost();
       this.#attached = false;
+      const ended = this.#ended;
       // One isolate per file: two files of one build never share one, so nothing one keeps in memory reaches another
       // (another owner's, too).
       // The app's server secrets (`alto secrets`, workers/cloud/secrets.ts), as its server gets them: what a service
@@ -2793,20 +2795,30 @@ export class AppRunner extends DurableObject<Env> {
         this.#secretsRetryWait = SECRETS_RECHECK_MS;
         this.#secretsRetryAt = 0;
       }
-      const worker = this.env.LOADER.get(`alto:${build}:${secrets.rev}:${this.ctx.id.toString()}`, async () => {
-        const stored: { record: Deployed; code: string } | null = await this.#store(this.#meta()!.app).code(running.bundleHash);
-        if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
-          throw new Error("The stored backend does not match its verified hash.");
+      // After a load that failed, under another one (loads.ts).
+      const name = `alto:${build}:${secrets.rev}:${this.ctx.id.toString()}`;
+      const load = loadId(name);
+      // One that was ended meanwhile, whose secrets came late, says nothing of the one that starts now.
+      if (this.#ended === ended) this.#load = { name, id: load };
+      const worker = this.env.LOADER.get(load, async () => {
+        loadAsked(name);
+        try {
+          const code = await within(LOAD_MS, this.#code(running));
+          // Before any of it runs, and for good: tables stay when a later build has none (#forgetPrivate).
+          if (namesPrivate(code)) this.#kv.put("private", true);
+          loadWorked(name, load);
+          return {
+            ...config(code),
+            // The facet's link to its own attach (runtime.ts FACET_ATTACHER): for what reaches it without this supervisor.
+            env: { ...secrets.values, [FACET_ATTACHER]: this.ctx.exports.FacetAttach({ props: { name: this.#name() } }) },
+            globalOutbound: this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }),
+            tails: [this.ctx.exports.Tail({ props: { app: running.did } })],
+          };
+        } catch (e) {
+          loadFailed(name, load);
+          log("load-failed", { app: running.did, message: e instanceof Error ? e.message : String(e) });
+          throw unread(e);
         }
-        // Before any of it runs, and for good: tables stay when a later build has none (#forgetPrivate).
-        if (namesPrivate(stored.code)) this.#kv.put("private", true);
-        return {
-          ...config(stored.code),
-          // The facet's link to its own attach (runtime.ts FACET_ATTACHER): for what reaches it without this supervisor.
-          env: { ...secrets.values, [FACET_ATTACHER]: this.ctx.exports.FacetAttach({ props: { name: this.#name() } }) },
-          globalOutbound: this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }),
-          tails: [this.ctx.exports.Tail({ props: { app: running.did } })],
-        };
       });
       // With an update due, the constructor has its room too, for this start alone (runtime.ts ROOM_MS).
       const room = this.#updateDue(running) ? this.#updateRoom(running) : 0;
@@ -2815,6 +2827,18 @@ export class AppRunner extends DurableObject<Env> {
     if (!this.#attached) await this.#attach(facet);
     return facet;
   }
+
+  /** The app's backend code, as its store has it and its record says. */
+  async #code(running: Deployed): Promise<string> {
+    const stored: { record: Deployed; code: string } | null = await this.#store(this.#meta()!.app).code(running.bundleHash);
+    if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
+      throw new Error("The stored backend does not match its verified hash.");
+    }
+    return stored.code;
+  }
+
+  /** What the facet's code was last loaded under (loads.ts). */
+  #load?: { name: string; id: string };
 
   /** The secrets' revision the facet started with (-1: they didn't open), and when it was last compared with the store's. */
   #secretsRev?: number;
@@ -2856,8 +2880,10 @@ export class AppRunner extends DurableObject<Env> {
         try {
           answer = await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), info);
         } catch (e) {
+          // The loader may have kept a failure from before this isolate, which knows nothing of it.
+          if (this.#load && this.#ended === ended) startFailed(this.#load.name, this.#load.id, e);
           // An update's constructor threw, and may have filled the file first.
-          if (this.#updateDue(running) && !isRestart(e)) await this.#measureUpdate(undefined, true);
+          if (this.#updateDue(running) && !isRestart(e) && !isUnread(e)) await this.#measureUpdate(undefined, true);
           throw e;
         }
         if (this.#ended !== ended) {

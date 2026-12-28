@@ -55,6 +55,9 @@ function isDropped(e: unknown): boolean {
 export const FACET_UPGRADED = "upgraded";
 export const FACET_RESTARTED = "The LiveWorker restarted; try again.";
 
+/** What a load of an app's code fails with when a reset or a dropped connection cut it off (loads.ts). */
+export const LOAD_CUT = "Alto was interrupted as it loaded this app's code; try again.";
+
 /** A call that reached no code of the app: its object starts anew, and the call may be made again, whatever it does. */
 export class CallUnrun extends Error {
   constructor() {
@@ -62,8 +65,8 @@ export class CallUnrun extends Error {
   }
 }
 
-/** The runner's own ends of a facet. */
-const OWN_ENDS = new Set([FACET_UPGRADED, FACET_RESTARTED]);
+/** The runner's own words: its ends of a facet, and a load that was cut off. */
+const OWN_ENDS = new Set([FACET_UPGRADED, FACET_RESTARTED, LOAD_CUT]);
 
 /**
  * A reset, a dropped connection, or the runner's own replacement of its facet, cut this request off. The one question
