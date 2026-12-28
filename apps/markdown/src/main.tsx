@@ -16,7 +16,7 @@ import { useMoveIn, type MoveIn, type MoveWords, type Part } from "alto-ui/move-
 import { MoveNotes } from "alto-ui/move-notes";
 import { holds, rebase } from "alto-ui/rebase";
 import { Unsaved } from "alto-ui/unsaved";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { render, titleOf } from "./render";
 import { channel, currentFile, deleteDoc, loadDoc, saveDoc } from "./store";
@@ -658,11 +658,22 @@ function Markdown() {
               onInput={(e) => typed(e.currentTarget.value)}
             />
           ) : (
-            // render() escapes raw HTML and keeps only safe links (render.ts).
-            <article className="doc prose" dangerouslySetInnerHTML={{ __html: render(v.text) }} />
+            <Page text={v.text} />
           ))}
       </main>
     </div>
+  );
+}
+
+/** The document as a page. render() escapes raw HTML and keeps only safe links (render.ts). */
+function Page({ text }: { text: string }) {
+  const html = useMemo(() => render(text), [text]);
+  if (html !== undefined) return <article className="doc prose" dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <article className="doc prose">
+      <p>This is too much to show as a page. This is its text.</p>
+      <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">{text}</p>
+    </article>
   );
 }
 

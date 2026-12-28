@@ -3,6 +3,7 @@
 // A remote image would tell its host who read the document and when, so it
 // shows as a link to it; only data: images show inline.
 import { Lexer, Marked, type Token, type Tokens } from "marked";
+import { htmlTooMuch, tooMuch } from "alto-ui/markdown-limits";
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -18,7 +19,9 @@ const slug = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "") || "section";
 
-export function render(source: string): string {
+/** Undefined for a document that is too much to draw: the page shows its text. */
+export function render(source: string): string | undefined {
+  if (tooMuch(source)) return undefined;
   /** The ids given so far, and the next suffix to try for each base. */
   const used = new Set<string>();
   const ids = new Map<string, number>();
@@ -63,15 +66,28 @@ export function render(source: string): string {
       },
     },
   });
-  return md.parse(source, { async: false });
+  try {
+    const html = md.parse(source, { async: false });
+    return htmlTooMuch(html) ? undefined : html;
+  } catch {
+    // marked ran out of stack.
+    return undefined;
+  }
 }
 
 /** The document's title: its first H1 as plain text, if it has one. Only that heading's text is read inline. */
 export function titleOf(source: string): string | undefined {
-  const lexer = new Lexer({ gfm: true });
-  const h1 = lexer.blockTokens(source.replace(/\r\n?/g, "\n")).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
-  const title = h1 && plain(lexer.inlineTokens(h1.text)).replace(/\s+/g, " ").trim();
-  return title || undefined;
+  // One that isn't drawn has the first line that begins as one.
+  const written = () => /^ {0,3}#[ \t]+(\S.{0,200})/m.exec(source)?.[1]!.trim();
+  if (tooMuch(source)) return written();
+  try {
+    const lexer = new Lexer({ gfm: true });
+    const h1 = lexer.blockTokens(source.replace(/\r\n?/g, "\n")).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
+    const title = h1 && plain(lexer.inlineTokens(h1.text)).replace(/\s+/g, " ").trim();
+    return title || undefined;
+  } catch {
+    return written();
+  }
 }
 
 function plain(tokens: Token[]): string {
