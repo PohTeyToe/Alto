@@ -7,16 +7,17 @@
 // on the ground, the controls floating over them.
 import "./styles.css";
 import { Add01Icon, ColorsIcon, Delete02Icon, DragDropHorizontalIcon, StickyNote02Icon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
+import { beginning, draftOf, keptBegun, madeForKept, startsHere, useBegun, type Begun } from "alto-ui/begun";
 import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useDraft, useNarrow, type Toast } from "alto-ui/kit";
 import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, type Color, type Note, type State } from "../backend/src/board";
@@ -48,11 +49,25 @@ function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { 
   if (command.method === "move") Object.assign(note, place(command.params[1], command.params[2]));
 }
 
-/** The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it (movesOf). */
-function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, getState, commands, invoke, outbox, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+/**
+ * The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it
+ * (movesOf). `begun`: the file isn't made before the first change to it (alto-ui/begun); `first`: the stickies a page before
+ * this one in the tab put up and couldn't save.
+ */
+function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: State }) {
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options));
+  const { state, getState, commands, invoke, outbox, connection: line } = useStatewire<State | undefined, Commands>({ transport, optimistic, ...(first && { initialState: first }) });
   const sendMove = useMoveSend({ invoke, outbox });
+  const sent = useRef(false);
+  const send = useRef<Send>(commands);
+  send.current = begun ? noting(commands, sent) : commands;
+  const changed = useCallback(() => sent.current, []);
+  const { connection, note, onCloseNote } = useBegun(begun, file, line, changed, useCallback(() => JSON.stringify(getState()), [getState]));
+  useEffect(() => {
+    for (const { id, color, x, y, text } of first?.notes ?? []) void send.current.add(id, color, x, y, text).catch(() => {});
+    // Once, for what the page before this one couldn't save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const canEdit = useCanWrite(worker);
   const moved = useMoveIn(!!state, () => movesOf(moveIn, worker.id, getState as () => State, (...note) => sendMove("add", ...note)), MOVE_WORDS);
   if (!state)
@@ -64,11 +79,17 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
     );
   return (
     <>
-      <Board state={state} send={commands} canEdit={canEdit} connection={connection} note={moved.toast} onCloseNote={moved.close} />
+      <Board state={state} send={send.current} canEdit={canEdit} connection={connection} note={moved.toast ?? note} onCloseNote={(id) => (onCloseNote(id), moved.close(id))} />
       <MoveQuestion question={moved.question} />
     </>
   );
 }
+
+/** `commands`, noting in `sent` that one was sent. */
+const noting = (commands: Send, sent: { current: boolean }): Send => {
+  const noted = <A extends unknown[]>(send: (...args: A) => Promise<unknown>) => (...args: A) => ((sent.current = true), send(...args));
+  return { add: noted(commands.add), write: noted(commands.write), paint: noted(commands.paint), move: noted(commands.move), remove: noted(commands.remove) };
+};
 
 /** Where this browser keeps a board: the one made signed out, or a file's while it is on this device. */
 const LOCAL_KEY = "stickies";
@@ -353,10 +374,10 @@ function Bar({ viewOnly, onAdd }: { viewOnly?: boolean; onAdd?: () => void }) {
   );
 }
 
-type Shown = { worker?: LiveWorker; local?: string; problem?: string; moveIn?: string[] };
+type Shown = { worker?: LiveWorker; file?: string; local?: string; problem?: string; moveIn?: string[]; begun?: Begun; first?: State };
 
-function Page({ worker, local, problem, moveIn = [] }: Shown) {
-  if (worker) return <LiveBoard worker={worker} moveIn={moveIn} />;
+function Page({ worker, file, local, problem, moveIn = [], begun, first }: Shown) {
+  if (worker) return <LiveBoard worker={worker} file={file} moveIn={moveIn} begun={begun} first={first} />;
   if (local) return <LocalBoard key={local} storage={local} />;
   return (
     <>
@@ -368,6 +389,12 @@ function Page({ worker, local, problem, moveIn = [] }: Shown) {
   );
 }
 
+/** What a page before this one in the tab had for `file`, and couldn't save before it went. */
+function leftOf(file: LiveFile | undefined, worker: LiveWorker): Pick<Shown, "begun" | "first"> {
+  const first = file && boardIn(keptBegun(file.id) ?? "");
+  return first ? { begun: beginning(file, "Stickies", worker), first } : {};
+}
+
 /**
  * The file Alto opened the app on, or the person's home file; signed out with no file, a board kept in this browser. Alto moves a
  * file on this device to the person's host as soon as one takes it (the manifest's alto.movesIn), and what this
@@ -376,11 +403,19 @@ function Page({ worker, local, problem, moveIn = [] }: Shown) {
 async function start(): Promise<Shown> {
   const signedOut = (e: unknown) => e instanceof CloudError && e.code === "signed-out";
   let id: string | undefined;
+  let file: LiveFile | undefined;
   try {
-    const file = await alto.liveFile();
+    file = await alto.liveFile();
+    // Alto makes the file at the first change to it (alto-ui/begun), but for a board this browser keeps from before.
+    if (startsHere(file) && !kept(localKey(file.id))) {
+      const begun = beginning(file, "Stickies");
+      return { worker: begun.worker, file: file.id, begun, first: boardIn(keptBegun(file.id, true) ?? "") ?? { notes: [] } };
+    }
     // A file on this device has no LiveWorker behind it yet: its board stays in this browser until it does.
-    if (file && !file.actor) return { local: localKey(file.id) };
-    id = file?.actor ?? (await alto.files.open({ kind: "Stickies" }))?.ids[0];
+    const made = startsHere(file) ? await madeForKept(file, "Stickies") : undefined;
+    if (made) id = made;
+    else if (file && !file.actor) return { local: localKey(file.id) };
+    id ??= file?.actor ?? (await alto.files.open({ kind: "Stickies" }))?.ids[0];
   } catch (e) {
     if (signedOut(e)) return { local: localKey() };
     return { problem: `Open Stickies from Alto. (${errorText(e)})` };
@@ -389,8 +424,8 @@ async function start(): Promise<Shown> {
   try {
     const worker = await alto.liveWorkers.open(id);
     // Every board this browser kept (made signed out, with no file or on a file on this device) goes into the
-    // person's own board, never one shared with them: a person has one board.
-    return { worker, moveIn: worker.roles.includes("owner") ? Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)) : [] };
+    // person's own board, never one shared with them: a person has one board. Nor a draft made without an account, which is deleted soon.
+    return { worker, file: draftOf(file), moveIn: worker.roles.includes("owner") && !draftOf(file) ? Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)) : [], ...leftOf(file, worker) };
   } catch (e) {
     // Signed out too: a board kept here in its place would pass for the file. In a tab Alto says so over the page, with
     // Sign in.

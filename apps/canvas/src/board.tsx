@@ -88,7 +88,7 @@ const DEMO_PROMPTS = [
 
 const NOBODY: readonly Other[] = [];
 
-export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, movingOut, here, peers = NOBODY, onPresence, onShare, note, onCloseNote }: {
+export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, begun, movingOut, here, peers = NOBODY, onPresence, onShare, note, onCloseNote }: {
   state: State;
   send: Send;
   canEdit: boolean;
@@ -98,6 +98,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   keepPicture: (id: string, data: string) => Promise<unknown>;
   /** The most characters a picture's data may be, where the board takes less than a file's does (link.ts). */
   pictureMax?: number;
+  /** Whether anybody changed the board yet, for one that isn't made before that (alto-ui/begun): drawing it is no change. */
+  begun?: () => boolean;
   /** Whether the board is on its way out of this browser (alto-ui/move-in): words still being typed then wait until they are done. */
   movingOut?: () => boolean;
   /** How many have the board open by its link, this page among them: said in the bar once there are others. */
@@ -790,7 +792,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const onFit = useEvent((item: Item, need: number) => {
     // Not one that is being drawn, that anyone has in hand, or that is on its way (stage.tsx): only as the board has it.
     if (!canEdit || gesture.current || preview || drawing.parts.has(item.id) || real.get(item.id) !== item) return;
-    if (Math.abs(need - item.h) < 1) return;
+    if (Math.abs(need - item.h) < 1 || begun?.() === false) return;
     if (need > item.h || (item.kind === "text" && touched.current.has(item.id))) send.change([{ id: item.id, h: need }]).catch(() => {});
   });
 

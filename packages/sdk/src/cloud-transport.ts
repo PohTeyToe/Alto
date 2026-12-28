@@ -17,18 +17,20 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
   options: Omit<HttpOptions, "url" | "fetch"> = {},
 ) {
   const send = statewireFetch(liveWorker);
+  const url = `${liveWorker.path}/sw`;
   /** The file's host said that the file was deleted. */
   let deleted = false;
   return StatewireHttp<TState, TCommands>({
     refusalGraceMs: REFUSAL_GRACE_MS,
     ...options,
-    // A backend path, not a URL: only the LiveWorker understands it.
-    url: `${liveWorker.path}/sw`,
+    // A backend path, not a URL: only the LiveWorker understands it. The one it had here: a file that is still to be made
+    // when its page starts (alto-ui/begun) has another by the time the page connects.
+    url,
     fetch: async (input: RequestInfo | URL, init: RequestInit = {}) => {
       // Statewire passes `${url}/stream` and `${url}/frames`: backend paths under the LiveWorker's. LiveWorker.fetch
       // gives sign-in, update and approval problems the SDK's own sheets, for this LiveWorker.
-      if (typeof input !== "string" || !input.startsWith(`${liveWorker.path}/`)) throw new TypeError("cloudTransport sends the LiveWorker's backend paths only.");
-      const res = await send(input.slice(liveWorker.path.length), init);
+      if (typeof input !== "string" || !input.startsWith(`${url}/`)) throw new TypeError("cloudTransport sends the LiveWorker's backend paths only.");
+      const res = await send(`/sw${input.slice(url.length)}`, init);
       if (res.status === 404) deleted = ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error === "no-actor";
       return res;
     },

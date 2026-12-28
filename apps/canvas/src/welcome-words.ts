@@ -12,6 +12,16 @@ export const NOTES = [
   { fill: "green-soft", text: "On Home\n\nIn Library, right-click a file or a folder and choose Add to Home. On Home, its menu shows it as a widget." },
   { fill: "pink-soft", text: "Yours to keep\n\nSigned out, a board stays in this browser, which may clear it. Sign in and it moves to your account, to keep and to share." },
 ] as const;
+/** The last note where the board begins in its page and is a draft from the first change on (alto-ui/begun): Alto's Home and this app both go by lib/guest.ts's switch. */
+const DRAFT = "Yours to keep\n\nOnce you change this board it's a draft, deleted 24 hours after it was last open. Sign in to keep it, and to share it.";
+/** The notes as they read now: `draft`, where the board becomes a draft. */
+export const notes = (draft: boolean) => NOTES.map((note) => ({ ...note, text: draft && note.fill === "pink-soft" ? DRAFT : note.text }));
+/** What the notes said in earlier builds, for a board one of them kept in a browser. */
+export const EARLIER: readonly string[] = [
+  "Files\n\nWhat you make in an app is a file, like this board. Browse, in the dock, lists them all.",
+  "Files\n\nWhat you make in an app is a file, like this board. Browse, on Home, lists them all.",
+  "On Home\n\nIn Browse, right-click a file or a folder and choose Add to Home. On Home, its menu shows it as a widget.",
+];
 export const SIDE = 220;
 export const STEP = SIDE + 60;
 export const ROW = 190;

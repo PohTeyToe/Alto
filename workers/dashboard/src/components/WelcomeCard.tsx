@@ -3,7 +3,8 @@
 // Canvas's font, sizes and colors (its items.tsx and styles.css), so that nothing moves as its frame comes over this.
 import { useLayoutEffect, useRef, useState } from "react";
 import geist from "../../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";
-import { ABOUT, NOTES, ROW, SIDE, STEP, TITLE, WIDE } from "../../../../apps/canvas/src/welcome-words";
+import { ABOUT, NOTES, notes, ROW, SIDE, STEP, TITLE, WIDE } from "../../../../apps/canvas/src/welcome-words";
+import { guestDraftsOn } from "../lib/guest";
 
 const FONT = "Alto Welcome";
 let font: Promise<unknown> | undefined;
@@ -54,7 +55,7 @@ export function WelcomeCard({ scale }: { scale: number }) {
           style={{ width: `${100 / scale}%`, height: `${100 / scale}%`, transform: `scale(${scale})`, backgroundSize: `${step}px ${step}px`, backgroundPosition: `${view.x}px ${view.y}px`, fontFamily: `"${FONT}"` }}
         >
           <span className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
-            {NOTES.map((note, i) => (
+            {notes(guestDraftsOn()).map((note, i) => (
               <span
                 key={note.fill}
                 className={`${words} ${PAPER[note.fill]} p-4 rounded-[12px] text-[length:16px] [box-shadow:0_0_0_0.5px_light-dark(#00000018,#ffffff24),0_4px_16px_light-dark(#0000000d,#00000047)]`}
