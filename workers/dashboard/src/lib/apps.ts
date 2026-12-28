@@ -402,14 +402,13 @@ async function prepare(bytes: Uint8Array, reuseKey?: string, verified?: Verified
   const { inner, identity, manifest } = verified ?? (await verifySigned(bundle));
   // A did:key app whose key this device holds (a promoted dev app).
   if (!signedHere && identity.method === "key" && (await hasKey(identity.id))) signedHere = identity.id;
+  const data = toBuffer(bundle);
+  const { name, icon } = readMetaOrThrow(inner);
+  const [key, hash] = await Promise.all([labelForId(identity.id), sha256Hex(data)]);
   return {
-    bundle: toBuffer(bundle),
-    bundleId: identity.id,
-    label: await labelForId(identity.id),
-    signedHere,
-    /** The input was unsigned and this device signed it. */
+    fields: { key, bundleId: identity.id, signedHere, bundle: data, hash, size: data.byteLength, icon, ...manifestFields(manifest) },
     signedNow: !isSigned(bytes),
-    meta: readMetaOrThrow(inner),
+    name,
     manifest,
   };
 }
@@ -473,28 +472,21 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { ope
     const moved = await movedFrom(id);
     if (moved) return moved;
   }
-  const ready = await prepare(input);
+  const { fields, signedNow, name, manifest } = await prepare(input);
   const app: InstalledApp = {
     id: crypto.randomUUID(),
-    key: ready.label,
-    bundleId: ready.bundleId,
-    signedHere: ready.signedHere,
-    provenance: ready.signedNow
+    ...fields,
+    provenance: signedNow
       ? provenanceFor(source)
-      : ready.bundleId.startsWith("did:key:") && (source.kind === "push" || source.kind === "dev")
+      : fields.bundleId.startsWith("did:key:") && (source.kind === "push" || source.kind === "dev")
         ? "created"
         : undefined,
-    name: ready.meta.name ?? fileName(source),
-    icon: ready.meta.icon,
+    name: name ?? fileName(source),
     // A file this device signed stays a file: dropping the same one again finds it (alreadyHere).
-    source: ready.signedHere ? source : didSource(source, ready.bundleId, ready.manifest.update),
-    size: ready.bundle.byteLength,
+    source: fields.signedHere ? source : didSource(source, fields.bundleId, manifest.update),
     addedAt: Date.now(),
     install: crypto.randomUUID(),
-    ...(opened ? broughtMarks(await getHomeLayout(), ready.bundleId, opened) : {}),
-    bundle: ready.bundle,
-    hash: await sha256Hex(ready.bundle),
-    ...manifestFields(ready.manifest),
+    ...(opened ? broughtMarks(await getHomeLayout(), fields.bundleId, opened) : {}),
   };
   Object.assign(app, await (await import("./origins")).newPlacement(app));
   // Another install of this DID got here first (a second open, another tab): this build updates that app instead.
@@ -582,49 +574,41 @@ export async function replaceBundle(
   const refused = isSigned(input) ? pinRefuses(existing, parseSignedBundle(input)) : undefined;
   if (refused) throw new Error(refused);
   if (over !== undefined && existing.hash !== over) throw new Error(`${existing.name} got another build meanwhile; it keeps that one.`);
-  const ready = await prepare(input, existing.signedHere, staged);
+  const { fields, signedNow, name, manifest } = await prepare(input, existing.signedHere, staged);
   // A build of a DID it moved from (one signed just before the move) would put it back on the copy it left.
-  if (movedFromOf(existing).includes(ready.bundleId) || (existing.moving?.to === existing.bundleId && existing.moving.from === ready.bundleId)) {
+  if (movedFromOf(existing).includes(fields.bundleId) || (existing.moving?.to === existing.bundleId && existing.moving.from === fields.bundleId)) {
     throw new Error(`${existing.name} moved to a new identity, and this build is signed as its old one.`);
   }
-  if (ready.bundleId === existing.bundleId && (await sha256Hex(ready.bundle)) !== existing.hash) {
+  if (fields.bundleId === existing.bundleId && fields.hash !== existing.hash) {
     // Another build of the app: only one its copy may run (its floor, from alto.minimumBuild, and one bundle per build
     // number that ran there), which the copy says; the Dev page's promotions, each a new build, and a feed update the
     // copy staged go in without asking again. One installed before builds (build 0) takes any build.
     if (existing.build !== undefined && source?.kind !== "dev" && !staged) {
-      await (await import("../updates/updates")).copyTakes(existing, ready.bundle).catch((error: unknown) => {
-        throw new Error(`${existing.name} ${releaseLabel(ready.manifest)} can't replace ${releaseLabel(existing)}: ${error instanceof Error ? error.message : String(error)}`);
+      await (await import("../updates/updates")).copyTakes(existing, fields.bundle).catch((error: unknown) => {
+        throw new Error(`${existing.name} ${releaseLabel(manifest)} can't replace ${releaseLabel(existing)}: ${error instanceof Error ? error.message : String(error)}`);
       });
     }
   }
-  const hash = await sha256Hex(ready.bundle);
   // Read before the transaction it is written in, which no other wait may come into.
   const home = opened && (await getHomeLayout());
   /** The app as this build makes it, over its record `base`: its settings (updates' mode, trust) are the record's. */
   const of = (base: InstalledApp): InstalledApp => ({
     ...base,
     // Another id is another app, on another origin (placed below).
-    ...(ready.bundleId !== base.bundleId ? { runsOn: undefined, trust: undefined } : {}),
-    key: ready.label,
-    bundleId: ready.bundleId,
-    signedHere: ready.signedHere,
+    ...(fields.bundleId !== base.bundleId ? { runsOn: undefined, trust: undefined } : {}),
+    ...fields,
     provenance:
       base.provenance ??
-      (ready.signedNow ? provenanceFor(source ?? base.source) : undefined),
-    name: ready.meta.name ?? base.name,
-    icon: ready.meta.icon,
-    source: source ? (ready.signedHere ? source : keepPin(base.source, didSource(source, ready.bundleId, ready.manifest.update))) : base.source,
-    size: ready.bundle.byteLength,
-    ...(installing ? { install: crypto.randomUUID(), ...(home ? broughtMarks(home, ready.bundleId, opened!, base) : { fromLink: undefined, brought: undefined }) } : {}),
-    bundle: ready.bundle,
-    hash,
+      (signedNow ? provenanceFor(source ?? base.source) : undefined),
+    name: name ?? base.name,
+    source: source ? (fields.signedHere ? source : keepPin(base.source, didSource(source, fields.bundleId, manifest.update))) : base.source,
+    ...(installing ? { install: crypto.randomUUID(), ...(home ? broughtMarks(home, fields.bundleId, opened!, base) : { fromLink: undefined, brought: undefined }) } : {}),
     sandbox: undefined,
     problem: undefined,
-    ...manifestFields(ready.manifest),
     // A re-push or a newer install supersedes what updates had found.
-    updates: (base.updates || followChannel(base, ready.manifest)) && {
+    updates: (base.updates || followChannel(base, manifest)) && {
       ...base.updates,
-      ...followChannel(base, ready.manifest),
+      ...followChannel(base, manifest),
       available: undefined,
       newest: undefined,
       pending: undefined,
@@ -636,7 +620,7 @@ export async function replaceBundle(
     followsUrl: undefined,
     manifest: undefined,
   });
-  const placement = ready.bundleId !== existing.bundleId ? await (await import("./origins")).newPlacement(of(existing)) : undefined;
+  const placement = fields.bundleId !== existing.bundleId ? await (await import("./origins")).newPlacement(of(existing)) : undefined;
   // Written over the record as it is now, in one transaction: one removed meanwhile stays removed, one another build
   // replaced meanwhile keeps that build, and a setting changed meanwhile (updates Off) stays.
   const write = async () => {

@@ -34,6 +34,7 @@ import {
   getApp,
   listApps,
   replaceBundle,
+  sameInstall,
   updateApp,
   verifySigned,
   sandboxTrust,
@@ -52,7 +53,7 @@ import { askNetworkUpdate } from "../lib/network-question";
 import { shownName } from "../lib/shown-name";
 import { asTrust, followedFeed, PublisherUnavailableError } from "../../../../packages/app-bundle/src/swbn/identity";
 import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "../../../../packages/app-bundle/src/swbn/verify";
-import { sha256Hex, sha512Hex } from "../../../../packages/app-bundle/src/swbn/digest";
+import { sha512Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "../lib/sandbox-frame";
 import { bootTarget } from "../lib/origins";
 import { DEV_ORIGINS } from "../lib/remote-apps";
@@ -378,8 +379,12 @@ async function apply(app: InstalledApp, entry: UpdateEntry, defer = false): Prom
     if (moved) return moved;
   }
   const bundle = await download(app, entry);
-  const staged = await stage(app, bundle, !defer);
-  if (defer) return queueUpdate(app, { ...releaseOf(staged), hash: staged.hash }, readBundleMeta(staged.verified.inner), bundle);
+  return applyBundle(app, bundle, !defer);
+}
+
+async function applyBundle(app: InstalledApp, bundle: ArrayBuffer, applyNow: boolean): Promise<CheckResult> {
+  const staged = await stage(app, bundle, applyNow);
+  if (!applyNow) return queueUpdate(app, { ...releaseOf(staged), hash: staged.hash }, readBundleMeta(staged.verified.inner), bundle);
   await swapIn(app, bundle, staged);
   return { status: "updated", version: staged.version, build: staged.build };
 }
@@ -405,15 +410,14 @@ async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean)
  */
 async function swapIn(app: InstalledApp, bundle: ArrayBuffer, staged: Staged) {
   // The copy checked it against its floor and stored it (stage): not asked again.
-  await replaceBundle(app.id, bundle, app.source, { staged: staged.verified });
-  const hash = await sha256Hex(bundle);
+  const installed = await replaceBundle(app.id, bundle, app.source, { staged: staged.verified, over: app.hash });
+  const { hash } = installed;
   const build = await bundleHash(bundle);
   const trust = await confirmTrust(app.bundleId, (await getApp(app.id))?.trust ?? app.trust, asTrust(staged.trust));
-  const named = staged.hash === hash && staged.bundleHash === build && trust?.identity;
+  const named = hash && staged.hash === hash && staged.bundleHash === build && trust?.identity;
   await updateApp(
     app.id,
     {
-      hash,
       ...(trust ? { trust } : {}),
       sandbox: named
         ? { origin: staged.origin, hash, primaryPath: staged.primaryPath, identity: identitySummary(trust.identity!) as VerifiedSummary, bundleHash: build }
@@ -427,11 +431,9 @@ async function swapIn(app: InstalledApp, bundle: ArrayBuffer, staged: Staged) {
           at: Date.now(),
         },
         lastError: undefined,
-        available: undefined,
-        pending: undefined,
       },
     },
-    { notify: true },
+    { notify: true, when: (current) => sameInstall(current, installed) && current.hash === hash && current.bundleId === installed.bundleId },
   );
 }
 
@@ -703,11 +705,7 @@ function installHostBuild(id: string, url: string, now: () => boolean): Promise<
       }
       await checkBundle(bytes, app, { from: "host", src: url });
       const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-      const swapNow = now();
-      const staged = await stage(app, bundle, swapNow);
-      if (!swapNow) return queueUpdate(app, { ...releaseOf(staged), hash: staged.hash }, readBundleMeta(staged.verified.inner), bundle);
-      await swapIn(app, bundle, staged);
-      return { status: "updated", version: staged.version, build: staged.build };
+      return await applyBundle(app, bundle, now());
     } catch (error) {
       return recordFailure(id, error);
     }
@@ -827,9 +825,7 @@ function applyPending(id: string, action: "launch" | "explicit" = "explicit"): P
       if (addedHosts(appManifest(fresh).network, next.network).length && !fresh.updates?.held?.allowed) {
         throw new UpdateError(`${releaseLabel(releaseOf(next))} wants to reach ${hostsText(addedHosts(appManifest(fresh).network, next.network))}: it waits for your OK.`);
       }
-      const staged = await stage(fresh, bundle, true);
-      await swapIn(fresh, bundle, staged);
-      return { status: "updated", version: staged.version, build: staged.build };
+      return await applyBundle(fresh, bundle, true);
     } catch (error) {
       // Queued before builds that add hosts were held: held now, and asked about as the app next opens.
       if (error instanceof NetworkHeld) {
