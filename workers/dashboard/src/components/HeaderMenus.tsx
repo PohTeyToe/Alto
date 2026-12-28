@@ -11,8 +11,9 @@ import { shownName } from "../lib/shown-name";
 import { applyUpdate, usePwa } from "../lib/pwa";
 import { openSettings } from "../settings/open";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
-import { PRODUCT_NAME, PRODUCT_VERSION, SOURCE, SOURCE_OPEN } from "../name";
-import { GitHubMark } from "./GitHubMark";
+import { PRODUCT_NAME, PRODUCT_VERSION, SOURCE } from "../name";
+import { Icon as KitIcon } from "alto-ui/kit/icons";
+import { GithubLogo } from "alto-ui/kit/logos";
 import { Avatar } from "./Avatar";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuWords } from "./Menu";
 import type { GooeyAction } from "./GooeyPlus";
@@ -128,11 +129,9 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
           Terms
         </MenuItem>
       </MenuSub>
-      {SOURCE_OPEN && (
-        <MenuItem media={<GitHubMark />} onClick={() => void window.open(SOURCE, "_blank", "noopener,noreferrer")}>
-          GitHub
-        </MenuItem>
-      )}
+      <MenuItem media={<KitIcon name={GithubLogo} size={16} />} onClick={() => void window.open(SOURCE, "_blank", "noopener,noreferrer")}>
+        GitHub
+      </MenuItem>
       <MenuSeparator />
       {cloud.status === "signed-in" && <Notifications open={navigate} />}
       {/* The version, and the theme beside it. */}

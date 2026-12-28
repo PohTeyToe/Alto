@@ -11,13 +11,14 @@ import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, 
 import { Button, CodeBlock, Icon, IconButton } from "./ds";
 import { PlacesHere } from "./places";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
-import { GitHubMark } from "../src/components/GitHubMark";
-import { SOURCE, SOURCE_OPEN } from "../src/name";
+import { Icon as KitIcon } from "alto-ui/kit/icons";
+import { GithubLogo } from "alto-ui/kit/logos";
+import { SOURCE } from "../src/name";
 
 type Go = (path: string) => void;
 
 /** Alto's source, over every page of the docs. */
-const Source = () => SOURCE_OPEN && <a className="ex-source" href={SOURCE} target="_blank" rel="noopener" aria-label="Alto on GitHub"><GitHubMark size={18} /><span>GitHub</span></a>;
+const Source = () => <a className="ex-source" href={SOURCE} target="_blank" rel="noopener" aria-label="Alto on GitHub"><KitIcon name={GithubLogo} size={18} /><span>GitHub</span></a>;
 
 const sections = (Object.keys(SECTIONS) as Category[]).map((key) => {
   const groups = new Map<string, Doc[]>();

@@ -19,7 +19,7 @@ import { PlacesHere } from "./places";
 import { leave, signIn } from "../src/lib/sign-in";
 import { FOR_GUESTS } from "../src/lib/public-apps";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
-import { SOURCE, SOURCE_OPEN, STORE_NAME } from "../src/name";
+import { SOURCE, STORE_NAME } from "../src/name";
 
 let reader: ReturnType<typeof download<typeof import("./Docs")>> | undefined;
 function loadReader() {
@@ -294,7 +294,7 @@ export function Explore({ shell }: { shell?: InShell }) {
             <a href="/terms" onClick={shell && link("/terms", t.terms).onClick}>
               {t.terms}
             </a>
-            {SOURCE_OPEN && <a href={SOURCE}>GitHub</a>}
+            <a href={SOURCE}>GitHub</a>
           </>
         }
         cookies={{

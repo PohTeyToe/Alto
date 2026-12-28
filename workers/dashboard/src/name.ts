@@ -10,8 +10,7 @@ export const EXAMPLES_APP = "/a/did:web:appos.assistant-ui.workers.dev:mint:assi
 /** Alto's docs, readable signed out (explore/Docs.tsx); agents read them from /llms.txt. */
 export const DOCS = "/docs";
 export const DOCS_NAME = "Help & docs";
-/** Whether Alto's repository is open: on, the links to SOURCE show (Help, and the foot of Explore). */
-export const SOURCE_OPEN: boolean = true;
+/** Alto's source: in its menu, over the docs and at the foot of Explore. */
 export const SOURCE = "https://github.com/assistant-ui/alto";
 /** What Alto's daily AI limits hold, and what the provider bills. */
 export const AI_BILLING_DOCS = `${DOCS}/ai-and-voice#control-spending`;
