@@ -6,9 +6,15 @@ export type Kind = typeof kinds[number];
 const dimensions = z.number().int().min(64).max(4096);
 const coord = z.number().int().min(-1_000_000).max(1_000_000);
 const position = z.strictObject({ x: coord, y: coord, width: dimensions, height: dimensions });
-const styleNames = new Set(("display flex flexDirection flexWrap flexGrow flexShrink flexBasis alignSelf alignItems alignContent justifyContent gap rowGap columnGap padding paddingTop paddingRight paddingBottom paddingLeft margin marginTop marginBottom marginLeft marginRight width height minWidth minHeight maxWidth maxHeight background backgroundColor color borderRadius border borderWidth borderStyle borderColor opacity boxShadow fontSize fontFamily fontWeight fontStyle textAlign textTransform textDecoration lineHeight letterSpacing whiteSpace objectFit aspectRatio overflow").split(" "));
+const styleNames = new Set([
+  "display flex flexDirection flexWrap flexGrow flexShrink flexBasis alignSelf alignItems alignContent justifyContent gap rowGap columnGap",
+  "padding paddingTop paddingRight paddingBottom paddingLeft paddingInline paddingBlock margin marginTop marginBottom marginLeft marginRight marginInline marginBlock",
+  "width height minWidth minHeight maxWidth maxHeight position top right bottom left inset zIndex rotate boxSizing",
+  "background backgroundColor backgroundImage backgroundPosition backgroundSize backgroundRepeat backdropFilter color borderRadius border borderWidth borderStyle borderColor opacity boxShadow",
+  "fontSize fontFamily fontWeight fontStyle fontSynthesis WebkitFontSmoothing MozOsxFontSmoothing textAlign textTransform textDecoration lineHeight letterSpacing whiteSpace objectFit aspectRatio overflow overflowWrap wordBreak",
+].flatMap((line) => line.split(" ")));
 const cssFunctions = new Set([
-  "calc", "min", "max", "clamp", "fit-content",
+  "calc", "min", "max", "clamp", "fit-content", "blur",
   "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
 ]);
@@ -20,13 +26,23 @@ const css = z.union([
 ]);
 const styleKey = z.string().refine((k) => styleNames.has(k));
 const style = z.record(styleKey, css);
-const picture = z.string().max(400000).regex(/^data:image\/(png|jpeg|webp|gif);base64,[\w+/]+=*$/);
+export const maxScreenshot = 850_000;
+export const picture = z.string().max(400000).regex(/^data:image\/(png|jpeg|webp|gif);base64,[\w+/]+=*$/);
+const reference = z.string().regex(/^asset-\d+$/);
+const image = z.union([reference, picture]);
+const font = z.string().max(400000).regex(/^data:font\/woff2;base64,d09GM[g-v][\w+/]+=*$/);
+const family = z.string().trim().regex(/^[\p{L}\d][\p{L}\d _-]{0,63}$/u);
+const weight = z.string().regex(/^[1-9]00$/);
+const asset = z.union([picture, font]);
 const fields = z.strictObject({
   name: z.string().trim().min(1).max(100),
   text: z.string().max(16000),
-  src: picture.optional(),
+  src: image.optional(),
+  fill: image.optional(),
   frame: position.optional(),
   component: z.boolean().optional(),
+  hidden: z.boolean().optional(),
+  locked: z.boolean().optional(),
   source: key.optional(),
   bind: key.optional(),
   to: key.optional(),
@@ -46,11 +62,30 @@ const design = z.strictObject({
   boards: z.array(node).max(100),
   tokens: z.record(key, css),
   data: values,
+  assets: z.record(reference, asset).default({}),
+  fonts: z.record(family, z.record(weight, z.union([reference, font]))).default({}),
 });
 export type Design = z.infer<typeof design>;
-export const blank = (): Design => ({ boards: [], tokens: {}, data: {} });
+export const blank = (): Design => ({ boards: [], tokens: {}, data: {}, assets: {}, fonts: {} });
 export const uid = () => crypto.randomUUID();
 export const layers = (nodes: Layer[]): Layer[] => nodes.flatMap((n) => [n, ...layers(n.children)]);
+export const canLink = (n: Layer) => ["box", "image", "text", "button"].includes(n.kind);
+
+export function lockedBy(doc: Design, id: string) {
+  const find = (n: Layer, ancestor?: Layer): Layer | undefined => {
+    const lock = ancestor ?? (n.locked ? n : undefined);
+    if (n.id === id) return lock;
+    for (const child of n.children) {
+      const match = find(child, lock);
+      if (match) return match;
+    }
+  };
+  for (const board of doc.boards) {
+    const lock = find(board);
+    if (lock) return lock;
+  }
+}
+
 export function locate(doc: Design, id: string) {
   const board = doc.boards.find((n) => n.id === id || layers(n.children).some((c) => c.id === id));
   if (!board) throw new Error("Layer not found. Read the design again.");
@@ -58,6 +93,18 @@ export function locate(doc: Design, id: string) {
   const siblings = parent?.children ?? doc.boards;
   const index = siblings.findIndex((n) => n.id === id);
   return { board, parent, siblings, index, node: siblings[index]! };
+}
+
+export function moveTo(doc: Design, id: string, target: string, side: "before" | "after" | "inside"): Op | undefined {
+  if (target === id || lockedBy(doc, id)) return;
+  const from = locate(doc, id);
+  const dest = locate(doc, target);
+  const parent = side === "inside" ? dest.node : dest.parent;
+  if (parent && (!container(parent) || lockedBy(doc, parent.id) || layers([from.node]).some((n) => n.id === parent.id))) return;
+  if (!!from.parent !== !!parent) return;
+  if (side === "inside") return { type: "move", id, parent: target };
+  const index = dest.index + Number(side === "after") - Number(from.parent?.id === parent?.id && from.index < dest.index);
+  return { type: "move", id, parent: parent?.id ?? null, index };
 }
 
 export function make(kind: Kind, name: string, props: Partial<Layer> = {}): Layer {
@@ -94,23 +141,59 @@ const op = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("move"), id: key, ...place }),
   z.strictObject({ type: z.literal("remove"), id: key }),
   z.strictObject({ type: z.literal("style"), id: key, style: z.record(styleKey, css.nullable()) }),
-  z.strictObject({ type: z.literal("set"), id: key, fields: fields.partial().extend({ bind: key.nullish(), to: key.nullish() }) }),
+  z.strictObject({ type: z.literal("asset"), ref: reference, data: picture }),
+  z.strictObject({ type: z.literal("set"), id: key, fields: fields.partial().extend({ bind: key.nullish(), to: key.nullish(), fill: image.nullish() }) }),
+  z.strictObject({ type: z.literal("font"), family, weight, value: font.nullable() }),
   z.strictObject({ type: z.literal("token"), key, value: css.nullable() }),
   z.strictObject({ type: z.literal("data"), values }),
 ]);
 export type Op = z.infer<typeof op>;
+export function drawing(request: string, ops: Op[]) {
+  const added = ops.flatMap((op) => op.type === "insert" ? [op.node.id] : []);
+  const changed = ops.flatMap((op) => "id" in op && op.type !== "remove" ? [op.id] : []);
+  return { request, added, changed };
+}
+
 const batch = z.array(op).min(1).max(200);
 const maxBytes = 750_000;
 
-function checkSize(value: unknown) {
-  if (new TextEncoder().encode(JSON.stringify(value)).length > maxBytes) throw new Error("The design or change exceeds 750 KB. Use smaller images or fewer layers.");
+export function checkSize(value: unknown) {
+  if (new TextEncoder().encode(JSON.stringify(value)).length > maxBytes) throw new Error("The layout or edit exceeds 750 KB. Import fewer layers at a time.");
+}
+
+function collectAssets(doc: Design, list: Layer[]) {
+  const used: Design["assets"] = {};
+  const refs = new Map<string, string>();
+  let next = 1, total = 0;
+  function take(value: string, kind: "image" | "font") {
+    const data = value.startsWith("data:") ? value : doc.assets[value];
+    if (!data?.startsWith("data:" + kind + "/")) throw new Error("Missing " + kind + ". Include its data in this edit.");
+    const known = refs.get(data);
+    if (known) return known;
+    total += data.length;
+    if (total > 3_000_000) throw new Error("Images and fonts take more than 3 MB. Remove unused assets or use smaller files.");
+    while (doc.assets["asset-" + next] || used["asset-" + next]) next++;
+    const ref = value.startsWith("data:") ? "asset-" + next++ : value;
+    refs.set(data, ref);
+    used[ref] = data;
+    return ref;
+  }
+  for (const n of list) {
+    if (n.src) n.src = take(n.src, "image");
+    if (n.fill) n.fill = take(n.fill, "image");
+  }
+  for (const faces of Object.values(doc.fonts)) {
+    for (const [w, value] of Object.entries(faces)) faces[w] = take(value, "font");
+  }
+  doc.assets = used;
 }
 
 export function readDesign(input: unknown): Design {
-  checkSize(input);
   const doc = design.parse(input);
   const list = layers(doc.boards);
   if (list.length > 1000) throw new Error("A design holds up to 1,000 layers.");
+  collectAssets(doc, list);
+  checkSize({ ...doc, assets: {} });
   const byId = new Map(list.map((n) => [n.id, n]));
   if (byId.size !== list.length) throw new Error("Every layer needs a unique ID.");
   let rendered = 0;
@@ -118,19 +201,23 @@ export function readDesign(input: unknown): Design {
   function visit(n: Layer, depth: number) {
     if (depth > 20) throw new Error("Too many nested layers or circular instances.");
     if (n.kind !== "instance" && ++rendered > 2500) throw new Error("A design can display up to 2,500 layers including component contents.");
-    characters -= (n.src?.length ?? 0) + (n.bind ? doc.data[n.bind]?.length ?? 0 : n.text.length);
+    characters -= n.bind ? doc.data[n.bind]?.length ?? 0 : n.text.length;
     if (characters < 0) throw new Error("Too much repeated content. Use fewer instances or smaller images.");
     if ((depth === 0) !== (n.kind === "board") || (n.kind === "board") !== !!n.frame) throw new Error("Only artboards go on the canvas.");
     if (!container(n) && n.children.length) throw new Error("Add children to an artboard or container.");
     if (container(n) && (n.text || n.bind)) throw new Error("Add a text layer inside this container.");
     if (n.input && n.kind !== "input") throw new Error("An input type belongs on an input layer.");
     if ((n.kind === "image") !== !!n.src) throw new Error("Choose a PNG, WebP, GIF or JPEG for the image.");
-    if (n.to && (n.kind !== "button" || byId.get(n.to)?.kind !== "board")) throw new Error("Choose an existing artboard for the button.");
+    if (n.to && (!canLink(n) || byId.get(n.to)?.kind !== "board")) throw new Error("Choose an existing artboard for the interaction.");
     if (n.bind && !Object.hasOwn(doc.data, n.bind)) throw new Error("This data field is in use or missing.");
     if (n.component && (n.kind === "board" || n.kind === "instance")) throw new Error("Choose a layer as the component.");
     if ((n.kind === "instance") !== !!n.source) throw new Error("Only instances have a component source.");
-    for (const v of Object.values(n.style)) {
+    for (const [prop, v] of Object.entries(n.style)) {
       if (typeof v === "string" && v.startsWith("$") && !Object.hasOwn(doc.tokens, v.slice(1))) throw new Error("This design token is in use or missing.");
+      const resolved = typeof v === "string" && v.startsWith("$") ? doc.tokens[v.slice(1)] : v;
+      if (prop === "backgroundImage" && resolved !== "none" && !/^(?:repeating-)?(?:linear|radial|conic)-gradient\(/.test(String(resolved))) throw new Error("Choose an image fill or a gradient.");
+      if (prop === "position" && resolved !== "relative" && resolved !== "absolute" && resolved !== "static") throw new Error("Position must be relative, absolute or static.");
+      if (prop === "backdropFilter" && resolved !== "none" && !/^blur\((?:[0-9]|1[0-9]|20)px\)$/.test(String(resolved))) throw new Error("Use a backdrop blur of 0 to 20px.");
     }
     if (n.source) {
       const source = byId.get(n.source);
@@ -145,10 +232,29 @@ export function readDesign(input: unknown): Design {
 
 export function apply(doc: Design, changes: Op[]): Design {
   checkSize(changes);
-  const next: Design = JSON.parse(JSON.stringify(doc));
+  const next: Design = { ...JSON.parse(JSON.stringify({ ...doc, assets: {} })), assets: { ...doc.assets } };
   for (const change of batch.parse(changes)) {
+    const parent = "parent" in change && change.parent;
+    if (parent && lockedBy(next, parent)) throw new Error("Unlock the destination first.");
+    if ("id" in change) {
+      const lock = lockedBy(next, change.id);
+      const unlocking = change.type === "set" && change.fields.locked === false && Object.keys(change.fields).length === 1;
+      if (lock && !(lock.id === change.id && unlocking)) throw new Error("Unlock " + lock.name + " first.");
+      if (change.type === "remove" && layers(locate(next, change.id).node.children).some((child) => child.locked)) {
+        throw new Error("Unlock the layers inside before deleting this group.");
+      }
+    }
     if (change.type === "data") next.data = change.values;
-    else if (change.type === "token") {
+    else if (change.type === "asset") {
+      if (next.assets[change.ref] && next.assets[change.ref] !== change.data) throw new Error("This image reference is already in use.");
+      next.assets[change.ref] = change.data;
+    } else if (change.type === "font") {
+      const faces = { ...next.fonts[change.family] };
+      if (change.value === null) delete faces[change.weight];
+      else faces[change.weight] = change.value;
+      if (Object.keys(faces).length) next.fonts[change.family] = faces;
+      else delete next.fonts[change.family];
+    } else if (change.type === "token") {
       if (change.value === null) delete next.tokens[change.key];
       else next.tokens[change.key] = change.value;
     } else if (change.type === "insert" || change.type === "move") {
@@ -161,7 +267,9 @@ export function apply(doc: Design, changes: Op[]): Design {
       const { node, siblings, index } = locate(next, change.id);
       if (change.type === "remove") siblings.splice(index, 1);
       else if (change.type === "set") {
-        const { bind, to, ...rest } = change.fields;
+        const { bind, to, fill, ...rest } = change.fields;
+        if (fill === null) delete node.fill;
+        else if (fill) node.fill = fill;
         Object.assign(node, rest);
         if (bind === null) delete node.bind;
         else if (bind) node.bind = bind;

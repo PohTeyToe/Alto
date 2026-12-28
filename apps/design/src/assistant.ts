@@ -1,12 +1,13 @@
 import { Assistant, tagged, tooling, type Job, type Part, type Turn } from "alto-ui/assistant";
 import { apply, artboard, duplicate, type Design, type Op } from "./model";
-import { parseJsx, syntax } from "./jsx";
+import { parseJsx, prepare, syntax } from "./jsx";
+import { importPicture } from "./pictures";
 
 type Desk = { doc: Design; revision: number; selected?: string; write?: (changes: Op[], revision: number, request: string) => Promise<{ revision: number }> };
 type Action = { type: "artboard"; name: string; width?: number; height?: number; jsx?: string }
   | { type: "append"; id: string; jsx: string } | { type: "duplicate"; id: string } | Op;
 
-const summary = (doc: Design) => JSON.stringify(doc, (k, v) => k === "src" ? "(image)" : v);
+const summary = (doc: Design) => JSON.stringify(doc, (k, v) => k === "assets" ? Object.keys(v) : v);
 export class DesignAssistant extends Assistant {
   desk?: Desk;
 
@@ -31,12 +32,14 @@ export class DesignAssistant extends Assistant {
             const ops: Op[] = [];
             for (const action of actions) {
               let edits: Op[];
+              const nodes = (action.type === "artboard" || action.type === "append") && action.jsx ? parseJsx(action.jsx) : [];
+              const assets = nodes.length ? await prepare(next, nodes, {}, (url) => importPicture(url)) : [];
               switch (action.type) {
                 case "artboard":
-                  edits = [{ type: "insert", parent: null, node: artboard(next, action.name, action.width, action.height, action.jsx ? parseJsx(action.jsx) : []) }];
+                  edits = [{ type: "insert", parent: null, node: artboard(next, action.name, action.width, action.height, nodes) }];
                   break;
                 case "append":
-                  edits = parseJsx(action.jsx).map((node) => ({ type: "insert", parent: action.id, node }));
+                  edits = nodes.map((node) => ({ type: "insert", parent: action.id, node }));
                   break;
                 case "duplicate": edits = [duplicate(next, action.id)]; break;
                 case "set":
@@ -44,6 +47,7 @@ export class DesignAssistant extends Assistant {
                 case "style": edits = [action]; break;
                 default: throw new Error("Unsupported action.");
               }
+              edits.unshift(...assets);
               next = apply(next, edits);
               ops.push(...edits);
             }

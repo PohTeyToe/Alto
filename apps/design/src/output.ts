@@ -1,20 +1,71 @@
-import { layers, type Design, type Layer, type Style } from "./model";
+import { layers, type Design, type Layer, type Op, type Style } from "./model";
 
-export type View = { instance?: boolean; id: string; kind: Layer["kind"]; style: Style; text: string; src?: string; input?: string; to?: string; children: View[] };
+export type View = { instance?: boolean; id: string; kind: Layer["kind"]; style: Style; text: string; fill?: string; src?: string; input?: string; to?: string; children: View[] };
 
-export function resolve(doc: Design, root: Layer): View {
+export function fontRules(doc: Design) {
+  return Object.entries(doc.fonts).flatMap(([name, weights]) =>
+    Object.entries(weights).map(([weight, ref]) =>
+      '@font-face{font-family:"Design ' + name + '";font-weight:' + weight + ';font-display:swap;src:url("' + doc.assets[ref] + '") format("woff2")}')
+  ).join("\n");
+}
+
+export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: "style" }>): View {
   const all = new Map(layers(doc.boards).map((node) => [node.id, node]));
   function visit(layer: Layer): View {
     const n = layer.source ? all.get(layer.source)! : layer;
     const style: Style = { boxSizing: "border-box", minWidth: 0, overflowWrap: "anywhere" };
-    if (n.frame) Object.assign(style, { fontFamily: "system-ui, sans-serif", fontSize: 16, lineHeight: 1.4 });
+    if (n.frame) Object.assign(style, { position: "relative", fontFamily: "system-ui, sans-serif", fontSize: 16, lineHeight: 1.4 });
     if (n.kind === "text") Object.assign(style, { whiteSpace: "pre-wrap" });
     if (n.kind === "image") Object.assign(style, { maxWidth: "100%", objectFit: "cover" });
-    if (n.kind === "button" || n.kind === "input") Object.assign(style, { font: "inherit", border: "none" });
+    if (n.kind === "button" || n.kind === "input") {
+      Object.assign(style, { fontFamily: "inherit", fontSize: "inherit", fontWeight: "inherit", lineHeight: "inherit" });
+      if (!n.style.border && !layer.style.border) style.borderStyle = n.style.borderWidth || layer.style.borderWidth ? "solid" : "none";
+    }
     for (const [k, v] of Object.entries({ ...n.style, ...layer.style })) style[k] = typeof v === "string" && v.startsWith("$") ? doc.tokens[v.slice(1)]! : v;
+    if (preview?.id === layer.id) {
+      for (const [key, value] of Object.entries(preview.style)) {
+        if (value === null) delete style[key]; else style[key] = value;
+      }
+    }
+    const fill = layer.fill ?? n.fill;
+    if (fill) {
+      style.backgroundPosition ??= "center";
+      style.backgroundSize ??= "cover";
+      style.backgroundRepeat ??= "no-repeat";
+    }
+    if (style.backdropFilter) style.WebkitBackdropFilter = style.backdropFilter;
+    if (typeof style.fontFamily === "string") {
+      const name = style.fontFamily.split(",")[0]!.trim().replace(/^['"]|['"]$/g, "");
+      if (Object.hasOwn(doc.fonts, name)) style.fontFamily = '"Design ' + name + '", ' + style.fontFamily;
+    }
+    if ((style.width || style.display === "flex") && style.position !== "absolute") style.maxWidth ??= "100%";
+    if (n.kind === "button") style.whiteSpace ??= "normal";
+    const children = n.children.map(visit);
+    if (children.some((c) => c.style.position === "absolute")) style.position ??= "relative";
+    const row = style.display === "flex" && !String(style.flexDirection).startsWith("column");
+    const flow = children.filter((c) => c.style.position !== "absolute");
+    if (row && !style.flexWrap && flow.length > 1 && flow.every((c) => /^\d+(\.\d+)?(px)?$/.test(String(c.style.width)))) {
+      const cells = flow.every((c) => c.style.height && c.style.width === flow[0]!.style.width);
+      if (cells) {
+        for (const child of flow) {
+          child.style.flexShrink = 1;
+          child.style.containerType = "inline-size";
+          for (const label of child.children) {
+            const size = label.style.fontSize;
+            if (label.kind === "text" && size && /^\d+(?:px)?$/.test(String(size))) {
+              label.style.fontSize = "min(" + parseFloat(String(size)) + "px, 100cqi)";
+            }
+          }
+        }
+      } else {
+        style.flexWrap = "wrap";
+      }
+    }
+    if (layer.hidden || n.hidden) style.display = "none";
+    if (n.to) style.cursor = "pointer";
     const binding = layer.bind ?? n.bind;
     const text = binding ? doc.data[binding]! : layer.text || n.text;
-    return { instance: !!layer.source, id: layer.id, kind: n.kind, style, text, src: n.src, input: n.input, to: n.to, children: n.children.map(visit) };
+    return { instance: !!layer.source, id: layer.id, kind: n.kind, style, text, fill: fill && doc.assets[fill], src: n.src ? doc.assets[n.src] : undefined, input: n.input, to: n.to, children };
   }
   return visit(root);
 }
@@ -24,26 +75,39 @@ export function exportJsx(doc: Design, root: Layer, bundled = false) {
   const pages = new Map([[root.id, 0]]);
   const imports = new Set<string>();
   const screens: string[] = [];
+  const fonts = fontRules(doc);
   let date = false;
+  const images = new Map<string, string>();
+  function image(data: string) {
+    if (!images.has(data)) images.set(data, "image" + (images.size + 1));
+    return images.get(data)!;
+  }
   function element(v: View, depth: number): string {
     const pad = "  ".repeat(depth);
-    const defaults = v.kind === "board" ? { minHeight: "100dvh", width: "100%", colorScheme: "light" }
-      : v.kind === "button" && !bundled ? { padding: "0 14px", borderRadius: 999, height: 32, background: "#191922", color: "#ffffff", cursor: "pointer" }
+    const defaults: Style = v.kind === "board" ? { minHeight: "100dvh", width: "100%", colorScheme: "light" }
+      : v.kind === "button" && !bundled ? { ...Object.keys(v.style).some((key) => key.startsWith("padding")) ? {} : { padding: "0 14px" },
+          borderRadius: 999, height: 32, backgroundColor: "#191922", color: "#ffffff", cursor: "pointer" }
       : {};
-    const style = ' style=' + literal({ ...defaults, ...v.style });
+    if (v.style.background) delete defaults.backgroundColor;
+    const props = JSON.stringify({ ...defaults, ...v.style });
+    const background = v.fill ? ', "backgroundImage": "url(" + ' + image(v.fill) + ' + ")"' : "";
+    const style = " style={" + props.slice(0, -1) + background + "}}";
+    if (v.to && !pages.has(v.to)) pages.set(v.to, pages.size);
+    const to = v.to && pages.get(v.to);
+    const action = to === undefined ? "" : " onClick={(event) => { event.stopPropagation(); go(" + to + "); }}";
+    const link = !v.to ? "" : ' role="link" tabIndex={0}' + action + ' onKeyDown={(event) => { if (event.key === "Enter") { event.stopPropagation(); go(' + to + '); } }}';
     const text = literal(v.text);
     const children = v.children.map((c) => element(c, depth + 1));
     switch (v.kind) {
       case "board":
       case "box":
-        return pad + "<div" + style + ">" + (children.length ? "\n" + children.join("\n") + "\n" + pad : "") + "</div>";
+        return pad + "<div" + style + link + ">" + (children.length ? "\n" + children.join("\n") + "\n" + pad : "") + "</div>";
       case "image":
-        return pad + "<img" + style + " src=" + literal(v.src) + " alt=" + text + " />";
+        return pad + "<img" + style + link + " src={" + image(v.src!) + "} alt=" + text + " />";
       case "input":
         return pad + "<input" + style + ' autoComplete="off" type=' + literal(v.input || "text") + " aria-label=" + text + " placeholder=" + text + " />";
       case "button":
-        if (v.to && !pages.has(v.to)) pages.set(v.to, pages.size);
-        return pad + '<button type="button"' + (bundled ? ' className="solid-btn"' : "") + style + (v.to ? " onClick={() => go(" + pages.get(v.to) + ")}" : "") + ">" + text + "</button>";
+        return pad + '<button type="button"' + (bundled ? ' className="solid-btn"' : "") + style + action + ">" + text + "</button>";
       case "popover":
         imports.add("Pop");
         return pad + '<div' + style + '><Pop label=' + text + ' trigger={<button type="button" className="outline-btn">' + text + '</button>}><p>' + text + "</p></Pop></div>";
@@ -54,12 +118,13 @@ export function exportJsx(doc: Design, root: Layer, bundled = false) {
         imports.add(name);
         return pad + "<div" + style + "><Day Picker={" + name + "} label=" + text + " /></div>";
       }
-      default: return pad + "<span" + style + ">" + text + "</span>";
+      default: return pad + "<span" + style + link + ">" + text + "</span>";
     }
   }
   for (const [id] of pages) {
     const page = id === root.id ? root : doc.boards.find((b) => b.id === id)!;
-    screens.push(element(resolve(doc, page), 2));
+    const body = element(resolve(doc, page), 2);
+    screens.push(fonts ? "    <>\n      <style>{fonts}</style>\n" + body + "\n    </>" : body);
   }
   const kit = [...imports];
   const kitNames = kit.length ? ", " + kit.join(", ") : "";
@@ -67,6 +132,8 @@ export function exportJsx(doc: Design, root: Layer, bundled = false) {
     bundled ? 'import { React, createRoot' + kitNames + ' } from "./kit.js";' : 'import React from "react";',
     !bundled && kit.length ? 'import { ' + kit.join(", ") + ' } from "alto-ui/kit";' : "",
     !bundled && kit.length ? 'import "alto-ui/kit.css";' : "",
+    fonts ? "const fonts = " + JSON.stringify(fonts) + ";" : "",
+    ...[...images].map(([data, name]) => "const " + name + " = " + JSON.stringify(data) + ";"),
     date ? '\nfunction Day({ Picker, label }) {\n  const [day, change] = React.useState(null);\n  return <Picker label={label} value={day} onChange={change} />;\n}' : "",
     "\nexport default function App() {",
     pages.size > 1 || screens.some((s) => s.includes("onClick=")) ? "  const [page, go] = React.useState(0);" : "",

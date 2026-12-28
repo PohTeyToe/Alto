@@ -1,5 +1,5 @@
 import { Calendar, DatePicker, Pop, Segments } from "alto-ui/kit";
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { resolve, type View } from "./output";
 import type { Design, Layer } from "./model";
 
@@ -9,12 +9,19 @@ function Day({ view }: { view: View }) {
   return <Picker label={view.text || "Date"} value={value} onChange={onChange} />;
 }
 
-export function Content({ view, go, nested }: { view: View; go?: (id: string) => void; nested?: boolean }) {
+export const Content = memo(function Content({ view, go, nested }: { view: View; go?: (id: string) => void; nested?: boolean }) {
   const { kind, text, id } = view;
-  const attrs = { "data-layer": nested || go ? undefined : id, style: view.style as CSSProperties };
+  const style = view.style as CSSProperties;
+  const activate = (event: MouseEvent | KeyboardEvent) => {
+    if (!go || !view.to) return;
+    event.stopPropagation();
+    go(view.to);
+  };
+  const link = view.to && go && kind !== "button" ? { role: "link", tabIndex: 0, onClick: activate, onKeyDown: (e: KeyboardEvent) => { if (e.key === "Enter") activate(e); } } : {};
+  const attrs = { ...link, "data-layer": nested || go ? undefined : id, style: view.fill ? { ...style, backgroundImage: 'url("' + view.fill + '")' } : style };
   switch (kind) {
     case "button":
-      return <button {...attrs} className="solid-btn" type="button" tabIndex={go ? undefined : -1} onClick={() => view.to && go?.(view.to)}>{text}</button>;
+      return <button {...attrs} className="solid-btn" type="button" tabIndex={go ? undefined : -1} onClick={activate}>{text}</button>;
     case "input":
       return <input {...attrs} aria-label={text} placeholder={text} type={view.input ?? "text"} readOnly={!go} tabIndex={go ? undefined : -1} autoComplete="off" />;
     case "text":
@@ -29,7 +36,7 @@ export function Content({ view, go, nested }: { view: View; go?: (id: string) =>
     default:
       return <div {...attrs}>{view.children.map((child) => <Content key={child.id} view={child} go={go} nested={nested || view.instance} />)}</div>;
   }
-}
+});
 
 export function Preview({ doc, board }: { doc: Design; board: Layer }) {
   const [size, setSize] = useState("Original");
