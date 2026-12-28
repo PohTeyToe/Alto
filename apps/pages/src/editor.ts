@@ -59,7 +59,7 @@ import {
   type SerializedLexicalNode,
   type TextFormatType,
 } from "lexical";
-import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
+import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
@@ -418,7 +418,7 @@ export interface EditorOptions {
   page(): Page;
   /** The person changed the page: what changed. */
   onChange(edit: Edit): void;
-  /** A paste failed before changing the page. */
+  /** What was pasted, or was to fill the page, can't be kept: nothing was drawn. */
   onProblem(error: unknown): void;
   /** What is selected, or the "/" or "@" being typed after, changed. */
   onSelect(): void;
@@ -612,22 +612,40 @@ export class Editor {
 
   // The tree back into blocks
 
+  /** The tree's rows as blocks, and which block each row is. */
+  #read(): { blocks: Block[]; ids: Map<NodeKey, string> } {
+    const rows = $rows();
+    const kept = new Set(rows.flatMap((row) => this.#ids.get(row.key) ?? []));
+    const ids = new Map<NodeKey, string>();
+    const blocks = rows.map((row, i) => {
+      // A row Lexical made in another's place (a paragraph turned heading) is the same block: it keeps its id.
+      const was = this.blocks[i]?.id;
+      const id = this.#ids.get(row.key) ?? (was && !kept.has(was) ? was : this.#opts.id());
+      kept.add(id);
+      ids.set(row.key, id);
+      return { id, ...row.block };
+    });
+    return { blocks, ids };
+  }
+
+  /** Whether the file would keep the page with these blocks, and with `page` changed: asked before they are drawn. If not, it is said why. */
+  #keeps(next: Block[], page: Edit = {}): boolean {
+    try {
+      readEdit({ ...page, ...diff(this.#phantom ? [] : this.blocks, next) }, this.#opts.page());
+      return true;
+    } catch (e) {
+      this.#opts.onProblem(e);
+      return false;
+    }
+  }
+
   /** After every change Lexical made or was given: the rows read back, marked, and what this person changed handed on. */
   #updated(tags: Set<string>, changed: boolean) {
     const prev = this.blocks;
     this.#editor.getEditorState().read(() => {
       if (changed) {
-        const rows = $rows();
-        const kept = new Set(rows.flatMap((row) => this.#ids.get(row.key) ?? []));
-        const ids = new Map<NodeKey, string>();
-        this.blocks = rows.map((row, i) => {
-          // A row Lexical made in another's place (a paragraph turned heading) is the same block: it keeps its id.
-          const was = prev[i]?.id;
-          const id = this.#ids.get(row.key) ?? (was && !kept.has(was) ? was : this.#opts.id());
-          kept.add(id);
-          ids.set(row.key, id);
-          return { id, ...row.block };
-        });
+        const { blocks, ids } = this.#read();
+        this.blocks = blocks;
         this.#ids = ids;
         this.#keys = new Map([...ids].map(([key, id]) => [id, key]));
       }
@@ -1010,6 +1028,7 @@ export class Editor {
   fill(blocks: Loose[], page: Edit = {}) {
     if (!this.#editable || !blocks.length) return;
     const next = blocks.map((b) => ({ id: this.#opts.id(), ...b }));
+    if (!this.#keeps(next, page)) return;
     this.#both(page, this.#opts.page(), () => this.#rebuild(next, SOLIDS.includes(next[0]!.kind) ? undefined : caret(next[0]!.id, 0)));
   }
 
@@ -1287,7 +1306,13 @@ export class Editor {
     }
     if (!pasted.length) return false;
     e.preventDefault();
+    const [anchor, focus] = [this.#pos(s.anchor), this.#pos(s.focus)];
     s.insertNodes($nodes(pasted));
+    // Still in Lexical's update: what the file wouldn't keep goes before the page is drawn.
+    if (!this.#keeps(this.#read().blocks)) {
+      this.#build(this.blocks);
+      if (!anchor || !focus || !this.#select({ anchor, focus })) $setSelection(null);
+    }
     return true;
   }
 

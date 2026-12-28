@@ -507,6 +507,8 @@ export function readEdit(input: unknown, page: Page): Edit {
     if (typeof e[flag] !== "boolean") throw new Error(`${flag} is true or false.`);
     edit[flag] = e[flag];
   }
+  const full = `A page holds at most ${MAX.blocks.toLocaleString("en-US")} blocks.`;
+  if (Array.isArray(e.put) && e.put.length > MAX.blocks) throw new Error(full);
   const put = list(e.put, "put").map(block);
   const place = list(e.place, "place").map((p) => {
     const { id: which, after } = (typeof p === "object" && p ? p : {}) as { id?: unknown; after?: unknown };
@@ -516,7 +518,7 @@ export function readEdit(input: unknown, page: Page): Edit {
   const made = new Set(put.filter((b) => !page.blocks[b.id]).map((b) => b.id));
   // One that adds none is let through: two versions kept can bring a page past MAX.blocks.
   const more = made.size - new Set(remove.filter((r) => page.blocks[r])).size;
-  if (more > 0 && page.order.length + more > MAX.blocks) throw new Error(`A page holds at most ${MAX.blocks.toLocaleString("en-US")} blocks.`);
+  if (more > 0 && page.order.length + more > MAX.blocks) throw new Error(full);
   if (put.length) edit.put = put;
   if (place.length) edit.place = place;
   if (remove.length) edit.remove = remove;
