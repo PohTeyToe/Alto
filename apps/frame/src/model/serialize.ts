@@ -13,7 +13,7 @@ const vec = z.object({ x: finite, y: finite });
 // newId()'s ids only: nodes are keys of a plain object, where an id like "__proto__" would replace its prototype.
 const nodeId = z.string().regex(/^[0-9a-z]{16}$/);
 // Caps far past anything drawn by hand, so one node stays small. The file's total is the backend's (host.ts MAX_SIZE).
-const MAX_TEXT = 100_000;
+export const MAX_TEXT = 100_000;
 const MAX_POINTS = 10_000;
 const MAX_PAINTS = 100;
 const MAX_LABEL = 1000;
@@ -69,7 +69,7 @@ const propsSchema = z.strictObject({ ...painted, ...frameProps, ...pathProps, ..
 const opSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("create"), node: nodeSchema }),
   z.object({ type: z.literal("delete"), id: nodeId }),
-  z.object({ type: z.literal("set"), id: nodeId, props: propsSchema }),
+  z.object({ type: z.literal("set"), id: nodeId, props: propsSchema, was: z.string().max(MAX_TEXT).optional() }),
 ]);
 
 const viewportSchema = z.object({ x: finite, y: finite, zoom: z.number().positive() });

@@ -1,3 +1,4 @@
+import { lay } from "alto-ui/lay";
 import { ancestorsOf, boundsOfPoints, invert, IDENTITY, makeNode, newId, nextName, placementIn, samplePath, topIndex, transformPoint, worldMatrix, type Matrix, type PathPoint, type SceneNode, type TextNode, type Vec } from "../model";
 import type { Editor, Tool } from "../state/editor";
 import { measureText } from "./measure";
@@ -73,15 +74,18 @@ export function commitTextEdit(editor: Editor, content?: string) {
     return;
   }
   const node = isNew ? textEdit.node : (current as TextNode);
-  const size = measureText({ ...node, content: text });
+  // What someone else wrote in it meanwhile is measured with it.
+  const both = isNew ? text : lay(textEdit.node.content, text, node.content).text;
+  const size = measureText({ ...node, content: both });
   if (isNew) {
     if (text.trim()) editor.commit([{ type: "create", node: { ...node, content: text, name: text.slice(0, 40), ...size } }], [node.id]);
     editor.setTool("move");
     return;
   }
-  if (!text.trim()) {
+  // Emptied: gone with its layer, unless someone else has written in it since.
+  if (!both.trim()) {
     editor.commit([{ type: "delete", id: node.id }], []);
     return;
   }
-  if (text !== textEdit.node.content) editor.commit([{ type: "set", id: node.id, props: { content: text, ...size } }]);
+  if (text !== textEdit.node.content) editor.commit([{ type: "set", id: node.id, props: { content: both, ...size }, was: node.content }]);
 }

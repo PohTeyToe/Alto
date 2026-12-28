@@ -119,7 +119,8 @@ export interface Doc {
 export type Op =
   | { type: "create"; node: SceneNode }
   | { type: "delete"; id: string }
-  | { type: "set"; id: string; props: NodeProps };
+  /** `was`: the words a text's new `content` was changed from, so what someone else wrote in it since stays (alto-ui/lay). */
+  | { type: "set"; id: string; props: NodeProps; was?: string };
 
 export interface Rect {
   x: number;

@@ -1,3 +1,6 @@
+import { lay } from "alto-ui/lay";
+import { MAX_TEXT } from "./serialize";
+import { estimateTextWidth, textHeight } from "./text";
 import type { Doc, NodeProps, Op, SceneNode } from "./types";
 
 interface ApplyResult {
@@ -30,7 +33,18 @@ export function apply(doc: Doc, ops: readonly Op[]): ApplyResult {
     }
     const next: Record<string, unknown> = { ...prev };
     const old: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(op.props)) {
+    const props = { ...op.props } as Record<string, unknown>;
+    // Too long together: the writer's own stand, as without `was`.
+    if (op.was !== undefined && typeof props.content === "string" && "content" in prev) {
+      const both = lay(op.was, props.content, prev.content).text;
+      if (both.length <= MAX_TEXT && both !== props.content) {
+        props.content = both;
+        // The op's box was measured for the writer's own words: with somebody else's too it is as high as they are, and about as wide.
+        props.height = textHeight(both, prev.fontSize);
+        props.width = Math.max(Number(props.width ?? 0), Math.ceil(estimateTextWidth(both, prev.fontSize)));
+      }
+    }
+    for (const [key, value] of Object.entries(props)) {
       const was = (prev as unknown as Record<string, unknown>)[key];
       // Only what changes goes in the inverse: undoing a width change leaves the height someone set after it.
       if (Object.is(was, value)) continue;
@@ -40,7 +54,7 @@ export function apply(doc: Doc, ops: readonly Op[]): ApplyResult {
     }
     if (!Object.keys(old).length) continue;
     nodes[op.id] = next as unknown as SceneNode;
-    inverse.push({ type: "set", id: op.id, props: old as NodeProps });
+    inverse.push({ type: "set", id: op.id, props: old as NodeProps, ...(typeof old.content === "string" && { was: props.content as string }) });
   }
   inverse.reverse();
   return { doc: { ...doc, nodes }, inverse };
