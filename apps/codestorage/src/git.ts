@@ -80,7 +80,16 @@ export interface FileChange {
 /** Whether a changed path is a submodule: a commit, not a blob, on a side it has. */
 export const isSubmodule = (f: FileChange) => (!f.before && f.status !== "added") || (!f.after && f.status !== "deleted");
 
-export type Commit = ReadCommitResult;
+/** A commit. git writes who made it and who committed it, but a push may bring one with neither: madeBy says who, whichever it has. */
+export type Commit = Omit<ReadCommitResult, "commit"> & { commit: Omit<CommitObject, "author" | "committer"> & Partial<Pick<CommitObject, "author" | "committer">> };
+
+/** Who made a commit: its author, else its committer, else nobody ("", ""); and when (ms), undefined where it doesn't say. */
+export function madeBy(c: Commit): { name: string; email: string; time?: number } {
+  const a = c.commit.author ?? c.commit.committer;
+  const at = a?.timestamp;
+  // Over the server's JSON, a time that is no number comes as null.
+  return { name: a?.name ?? "", email: a?.email ?? "", ...(Number.isFinite(at) && { time: at! * 1000 }) };
+}
 
 /** A commit as a list sends it: without its raw text or signature, which the pages don't show (two thirds of the bytes). */
 export const leanCommit = (c: Commit): Commit => ({ oid: c.oid, commit: { ...c.commit, gpgsig: undefined }, payload: "" });
@@ -91,16 +100,17 @@ export interface CommitInfo {
   subject: string;
   author: string;
   email: string;
-  time: number;
+  /** None: it doesn't say. */
+  time?: number;
 }
 
 export interface Contributor {
   name: string;
   email: string;
   commits: number;
-  /** Their oldest and newest commit, ms. */
-  first: number;
-  last: number;
+  /** Their oldest and newest commit, ms; none where no commit of theirs says when. */
+  first?: number;
+  last?: number;
 }
 
 /** Who made a branch's history and when. */
@@ -221,13 +231,12 @@ interface FolderAt {
 }
 
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-const infoOf = (c: Commit): CommitInfo => ({
-  oid: c.oid,
-  subject: c.commit.message.trim().split("\n")[0] ?? "",
-  author: c.commit.author.name,
-  email: c.commit.author.email,
-  time: c.commit.author.timestamp * 1000,
-});
+const infoOf = (c: Commit): CommitInfo => {
+  const { name, ...rest } = madeBy(c);
+  return { oid: c.oid, subject: c.commit.message.trim().split("\n")[0] ?? "", author: name, ...rest };
+};
+/** When it was committed, for the order of a walk: one that doesn't say comes last. */
+const committed = (c: Commit) => c.commit.committer?.timestamp || 0;
 /** One person across their commits: by email, else by name. */
 const personKey = (a: { name: string; email: string }) => a.email.trim().toLowerCase() || a.name;
 const splitPath = (path: string) => {
@@ -314,7 +323,13 @@ export class Repo<F extends GitFs = GitFs> {
   async log(branch: string, depth = 300, path?: string): Promise<Commit[]> {
     const head = await this.head(branch);
     if (!head) return [];
-    if (!path) return git.log({ ...this.o, ref: `refs/heads/${branch}`, depth });
+    if (!path) {
+      // One that can't be read throws: the branch isn't without commits.
+      await this.readCommit(head);
+      const out: Commit[] = [];
+      for await (const c of this.walk(head, depth)) out.push(c);
+      return out;
+    }
     return this.remember(`log2:${head}:${depth}:${path}`, async () => {
       const [dir, name] = splitPath(path);
       const folder = this.folders(dir);
@@ -429,18 +444,18 @@ export class Repo<F extends GitFs = GitFs> {
       let more = false;
       const count = (c: Commit, newer: boolean) => {
         commits++;
-        const a = c.commit.author;
-        const t = a.timestamp * 1000;
+        const a = madeBy(c);
+        const t = a.time;
         const id = personKey(a);
         const p = people.get(id);
         if (p) {
           p.commits++;
-          p.first = Math.min(p.first, t);
-          p.last = Math.max(p.last, t);
+          if (t !== undefined) Object.assign(p, { first: Math.min(p.first ?? t, t), last: Math.max(p.last ?? t, t) });
           // A person keeps the name they use now.
           if (newer) Object.assign(p, { name: a.name, email: a.email });
         } else people.set(id, { name: a.name, email: a.email, commits: 1, first: t, last: t });
-        const day = Math.floor(a.timestamp / 86400);
+        if (t === undefined) return;
+        const day = Math.floor(t / 86_400_000);
         days.set(day, (days.get(day) ?? 0) + 1);
       };
       // An earlier commit's counts plus the commits since, when they all fit.
@@ -463,7 +478,7 @@ export class Repo<F extends GitFs = GitFs> {
       return {
         commits,
         more,
-        contributors: [...people.values()].sort((x, y) => y.commits - x.commits || y.last - x.last),
+        contributors: [...people.values()].sort((x, y) => y.commits - x.commits || (y.last ?? 0) - (x.last ?? 0)),
         days: [...days].sort((x, y) => x[0] - y[0]),
       };
     });
@@ -552,7 +567,7 @@ export class Repo<F extends GitFs = GitFs> {
       pop: (): Commit | undefined => {
         if (!items.length) return undefined;
         let i = 0;
-        for (let j = 1; j < items.length; j++) if (items[j].commit.committer.timestamp > items[i].commit.committer.timestamp) i = j;
+        for (let j = 1; j < items.length; j++) if (committed(items[j]) > committed(items[i])) i = j;
         const [c] = items.splice(i, 1);
         queued.delete(c.oid);
         return c;
@@ -618,8 +633,28 @@ export class Repo<F extends GitFs = GitFs> {
     return got;
   }
 
-  readCommit(oid: string): Promise<Commit> {
-    return git.readCommit({ ...this.o, oid });
+  async readCommit(oid: string): Promise<Commit> {
+    try {
+      return await git.readCommit({ ...this.o, oid });
+    } catch (e) {
+      // isomorphic-git gives up on a commit whose author is written in no way it knows ("author nobody"): it has none, then.
+      const { type, bytes } = await this.readObject(oid);
+      if (type !== "commit") throw e;
+      const text = new TextDecoder().decode(bytes);
+      const end = text.indexOf("\n\n");
+      const heads = (end < 0 ? text : text.slice(0, end)).split("\n");
+      const tree = /^tree ([0-9a-f]{40})$/.exec(heads[0]!)?.[1];
+      if (!tree) throw e;
+      const parent = heads.flatMap((h) => /^parent ([0-9a-f]{40})$/.exec(h)?.[1] ?? []);
+      const who = (key: string) => {
+        const m = new RegExp(`^${key} (?:(.*) )?<(.*)> (\\d+) ([-+]\\d{4})$`).exec(heads.find((h) => h.startsWith(`${key} `)) ?? "");
+        if (!m) return undefined;
+        const [, name = "", email, at, zone] = m;
+        // As git counts it: minutes behind UTC.
+        return { name, email: email!, timestamp: Number(at), timezoneOffset: -Number(`${zone![0]}1`) * (Number(zone!.slice(1, 3)) * 60 + Number(zone!.slice(3))) };
+      };
+      return { oid, commit: { tree, parent, author: who("author"), committer: who("committer"), message: end < 0 ? "" : text.slice(end + 2) }, payload: "" };
+    }
   }
 
   /** The tree `oid` is, or the one of the commit it is: its id and entries (tree.ts). */

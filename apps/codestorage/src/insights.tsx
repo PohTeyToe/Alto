@@ -7,7 +7,7 @@ import { showMarks } from "alto-ui/hidden-marks";
 import { formatSize } from "./content";
 import type { Activity, Contributor, LanguageBytes } from "./git";
 import { languageColor } from "./languages";
-import { Avatar, plural, When } from "./ui";
+import { Avatar, plural, When, whoOf } from "./ui";
 
 const DAY = 86_400_000;
 const NOTE = "text-meta text-muted-foreground";
@@ -219,7 +219,7 @@ export function ContributorsList({ people, total, limit = Infinity, detailed = f
           {detailed && <span className="w-7 text-meta text-muted-foreground tabular-nums">{`#${i + 1}`}</span>}
           <Avatar name={p.name} email={p.email} size={detailed ? 32 : 24} />
           <span className="grid min-w-0 flex-1">
-            <span className="truncate font-medium">{showMarks(p.name)}</span>
+            <span className="truncate font-medium">{whoOf(p)}</span>
             {detailed && <span className="truncate text-meta text-muted-foreground">{showMarks(p.email)}</span>}
           </span>
           {detailed && (

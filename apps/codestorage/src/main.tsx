@@ -88,7 +88,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { openAtFirst } from "alto-ui/diff-counts";
 import { fileDiff } from "./file-diff";
 import type { RepoFs } from "./fs";
-import { cleanPath, DEFAULT_BRANCH, isSubmodule, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "./git";
+import { cleanPath, DEFAULT_BRANCH, isSubmodule, madeBy, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "./git";
 import { highlight } from "alto-ui/highlight";
 import { ownKept, type Own } from "alto-ui/own-kept";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
@@ -101,7 +101,7 @@ import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock
 import { ago } from "alto-ui/ago";
 import { Boundary } from "alto-ui/boundary";
 import { hasMarks, MARKS_NOTE, showMarks } from "alto-ui/hidden-marks";
-import { Avatar, dayOf, fullDate, isTime, plural, When } from "./ui";
+import { Avatar, dayOf, fullDate, isTime, plural, When, whoOf } from "./ui";
 
 type View = "code" | "history" | "branches" | "insights" | "clone" | "repos";
 /** Changes not committed yet: a path's new bytes, or null for deleted. */
@@ -990,11 +990,11 @@ function LatestLine({ target, file = false }: { target: string; file?: boolean }
     </Button>
   );
   if (!last) return history;
-  const a = last.commit.author;
+  const a = madeBy(last);
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <Avatar name={a.name} email={a.email} />
-      <span className="shrink-0 font-medium">{showMarks(a.name)}</span>
+      <span className="shrink-0 font-medium">{whoOf(a)}</span>
       <button type="button" className={cn(LINK, "min-w-0 truncate text-muted-foreground hover:text-foreground")} title={showMarks(last.commit.message.trim())} onClick={() => openCommit(last.oid)}>
         {summary(last)}
       </button>
@@ -1004,7 +1004,7 @@ function LatestLine({ target, file = false }: { target: string; file?: boolean }
           {last.oid.slice(0, 7)}
         </button>
         <Dot />
-        <When ms={a.timestamp * 1000} />
+        <When ms={a.time} />
       </span>
       {history}
     </span>
@@ -2034,15 +2034,15 @@ function FileDiff({ f, oid }: { f: FileChange; oid: string }) {
 
 /** Who made a commit, and when. */
 function By({ c }: { c: Commit }) {
-  const a = c.commit.author;
+  const a = madeBy(c);
   return (
     <>
       <Avatar name={a.name} email={a.email} />
       <span className="font-medium text-foreground" title={showMarks(a.email)}>
-        {showMarks(a.name)}
+        {whoOf(a)}
       </span>
       <span>
-        committed <When ms={a.timestamp * 1000} />
+        committed <When ms={a.time} />
       </span>
     </>
   );
@@ -2108,7 +2108,7 @@ async function commitView(oid: string): Promise<ReactNode> {
 }
 
 function CommitRow({ c }: { c: Commit }) {
-  const a = c.commit.author;
+  const a = madeBy(c);
   const body = c.commit.message.trim().split("\n").slice(1).join("\n").trim();
   return (
     <li className={cn(ITEM, ITEM_CLICK)} onClick={(e) => !(e.target as Element).closest("button") && openCommit(c.oid)}>
@@ -2125,7 +2125,7 @@ function CommitRow({ c }: { c: Commit }) {
         </span>
         <span className={META}>
           <Avatar name={a.name} email={a.email} size={16} />
-          <strong className="font-medium text-foreground">{showMarks(a.name)}</strong> committed <When ms={a.timestamp * 1000} />
+          <strong className="font-medium text-foreground">{whoOf(a)}</strong> committed <When ms={a.time} />
         </span>
       </span>
       <span className="flex items-center gap-0.5">
@@ -2166,8 +2166,7 @@ async function historyView(): Promise<ReactNode> {
     );
   const days: { day: string; commits: Commit[] }[] = [];
   for (const c of log) {
-    // A pushed commit may have no author at all: its row says that it can't be shown.
-    const day = dayOf((c.commit.author?.timestamp ?? NaN) * 1000);
+    const day = dayOf(madeBy(c).time);
     if (days.at(-1)?.day !== day) days.push({ day, commits: [] });
     days.at(-1)!.commits.push(c);
   }
@@ -2201,7 +2200,7 @@ async function branchesView(): Promise<ReactNode> {
   const names = await repo.branches();
   const row = async (b: string) => {
     const [top] = await repo.log(b, 1);
-    const a = top?.commit.author;
+    const a = top && madeBy(top);
     return (
       <li key={b} className={ITEM}>
         <span className="grid min-w-0 flex-1 gap-1">
@@ -2223,7 +2222,7 @@ async function branchesView(): Promise<ReactNode> {
           {top && a ? (
             <span className={META}>
               <Avatar name={a.name} email={a.email} size={16} />
-              Updated <When ms={a.timestamp * 1000} /> {showMarks(`by ${a.name}`)}
+              Updated <When ms={a.time} /> {`by ${whoOf(a)}`}
               <Dot />
               <span className="min-w-0 truncate">{summary(top)}</span>
             </span>
@@ -2348,8 +2347,8 @@ async function insightsView(): Promise<ReactNode> {
       </div>
     );
   const [act, langs] = await Promise.all([repo.activity(head), repo.languages(head)]);
-  const first = act.contributors.reduce((m, p) => Math.min(m, p.first), Infinity);
-  const last = act.contributors.reduce((m, p) => Math.max(m, p.last), 0);
+  const first = act.contributors.reduce((m, p) => Math.min(m, p.first ?? Infinity), Infinity);
+  const last = act.contributors.reduce((m, p) => Math.max(m, p.last ?? 0), 0);
   const tile = (label: string, value: string, note?: ReactNode) => (
     <div className={cn(PANEL, "grid gap-0.5")}>
       <span className="text-meta font-medium text-muted-foreground">{label}</span>
