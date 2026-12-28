@@ -1350,7 +1350,6 @@ const CommunityHost = resource((file: CommunityFile) => {
       const c = state.channels.find((ch) => ch.id === id);
       if (!c) return { deleted: String(id) };
       if (c.id === state.community.welcome) reject(`#${c.name} is where new members land, so it stays.`, "welcome");
-      // Read before the list changes: `c` is its place in the list, which another channel has then.
       const { category } = c;
       const streams = [id, ...state.threads.filter((t) => t.channel === id).map((t) => t.id)];
       file.store.removeChannel(id);

@@ -6,6 +6,12 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## Unreleased
+
+- Install `statewire` 0.38.3 beside it: before 0.38.2, sorting, reversing or moving objects in a host's state list could
+  leave one there twice and lose another. An element of a list that has moved or gone can't be written to any more: read
+  it again after changing the list. Pages and hosts on 0.38.1 and 0.38.3 work with each other.
+
 ## 0.0.12
 
 - `withAlto` and `alto({ server })`: inside Alto, a route that answers a redirect works, for the page's `fetch` and for a
