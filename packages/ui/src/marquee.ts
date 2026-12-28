@@ -2,7 +2,7 @@
 // Home (workers/dashboard/src/pages/Dashboard.tsx) and in Browse (apps/browse/src/pane.tsx). A drag that starts on the
 // ground draws a band, and the things it touches are picked; Shift or ⌘ with a press on one takes it in or lets it go.
 // A touch scrolls instead.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 /** How far the mouse moves before a press on the ground is a drag. */
 const SLOP = 4;
@@ -32,36 +32,70 @@ export function useMarquee(picked: string[], onPick: (ids: string[]) => void, bo
   latest.current = { picked, onPick, boxes };
   const [rect, setRect] = useState<Marquee | null>(null);
   const stop = useRef<(() => void) | undefined>(undefined);
-  useEffect(() => () => stop.current?.(), []);
+  useLayoutEffect(() => () => stop.current?.(), []);
 
   /** Attach to the ground's pointerdown, for presses that land on the ground itself. */
   function onPointerDown(e: ReactPointerEvent) {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     stop.current?.();
-    const x0 = e.clientX;
-    const y0 = e.clientY;
+    const { pointerId, clientX: x0, clientY: y0 } = e;
     const turns = chooses(e);
     const before = turns ? latest.current.picked : [];
+    const kept = new Set(before);
+    let lastHits: string[] | undefined;
     let dragging = false;
-    const move = (ev: PointerEvent) => {
-      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < SLOP) return;
-      dragging = true;
-      // The drag picks things, not the page's text.
-      ev.preventDefault();
-      getSelection()?.removeAllRanges();
-      const at: Marquee = { left: Math.min(x0, ev.clientX), top: Math.min(y0, ev.clientY), width: Math.abs(ev.clientX - x0), height: Math.abs(ev.clientY - y0) };
-      setRect(at);
+    let x = x0;
+    let y = y0;
+    let frame: number | undefined;
+    const pick = (show: boolean) => {
+      const at: Marquee = { left: Math.min(x0, x), top: Math.min(y0, y), width: Math.abs(x - x0), height: Math.abs(y - y0) };
       const ids: string[] = [];
       for (const box of latest.current.boxes()) {
         const r = box.getBoundingClientRect();
         if (r.right > at.left && r.left < at.left + at.width && r.bottom > at.top && r.top < at.top + at.height) ids.push(box.dataset.id!);
       }
-      latest.current.onPick(turns ? [...before.filter((id) => !ids.includes(id)), ...ids.filter((id) => !before.includes(id))] : ids);
+      if (show) setRect((prev) => prev && prev.left === at.left && prev.top === at.top && prev.width === at.width && prev.height === at.height ? prev : at);
+      if (lastHits && lastHits.length === ids.length && lastHits.every((id, i) => id === ids[i])) return;
+      lastHits = ids;
+      if (!turns) return latest.current.onPick(ids);
+      const hits = new Set(ids);
+      latest.current.onPick([...before.filter((id) => !hits.has(id)), ...ids.filter((id) => !kept.has(id))]);
+    };
+    const schedule = () => {
+      if (!dragging) return;
+      frame ??= requestAnimationFrame(() => {
+        frame = undefined;
+        pick(true);
+      });
+    };
+    const track = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return false;
+      // A panel separator's hit area extends into the page beside it.
+      if (!dragging && document.querySelector('[data-separator="active"]')) {
+        end();
+        return false;
+      }
+      x = ev.clientX;
+      y = ev.clientY;
+      dragging ||= Math.hypot(x - x0, y - y0) >= SLOP;
+      return true;
+    };
+    const move = (ev: PointerEvent) => {
+      if (!track(ev)) return;
+      if (!dragging) return;
+      // The drag picks things, not the page's text.
+      ev.preventDefault();
+      const selection = getSelection();
+      if (selection?.rangeCount) selection.removeAllRanges();
+      schedule();
     };
     // It may start on what can be dragged itself (a row in Browse, beside its name): the band is the drag then.
     const still = (d: DragEvent) => (d.preventDefault(), d.stopPropagation());
     const end = () => {
       stop.current = undefined;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("resize", schedule);
       window.removeEventListener("dragstart", still, true);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -69,10 +103,12 @@ export function useMarquee(picked: string[], onPick: (ids: string[]) => void, bo
       window.removeEventListener("keydown", key, true);
       setRect(null);
     };
-    const up = () => {
+    const up = (ev: PointerEvent) => {
+      if (!track(ev)) return;
       end();
-      // Where the drag ended is no click.
       if (dragging) {
+        pick(false);
+        // Where the drag ended is no click.
         const swallow = (c: MouseEvent) => c.stopPropagation();
         window.addEventListener("click", swallow, true);
         setTimeout(() => window.removeEventListener("click", swallow, true));
@@ -80,7 +116,8 @@ export function useMarquee(picked: string[], onPick: (ids: string[]) => void, bo
       // A click on the ground with nothing picked changes nothing: no new empty list, which would draw the page again.
       if (!dragging && !turns && latest.current.picked.length) latest.current.onPick([]);
     };
-    const cancel = () => {
+    const cancel = (ev?: PointerEvent) => {
+      if (ev && ev.pointerId !== pointerId) return;
       end();
       if (dragging) latest.current.onPick(before);
     };
@@ -91,6 +128,8 @@ export function useMarquee(picked: string[], onPick: (ids: string[]) => void, bo
       cancel();
     };
     stop.current = end;
+    window.addEventListener("scroll", schedule, true);
+    window.addEventListener("resize", schedule);
     window.addEventListener("dragstart", still, true);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
