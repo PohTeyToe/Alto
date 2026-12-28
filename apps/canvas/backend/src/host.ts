@@ -25,7 +25,7 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { markOf, notAsRead } from "alto-ui/as-seen";
+import { markOf, mayGo, notAsRead } from "alto-ui/as-seen";
 
 import { endsOf, middle, turn, type Pt } from "../../src/geometry";
 import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type AgentNames, type Patch, type Peer, type Presence, type Settings, type State } from "./board";
@@ -343,7 +343,7 @@ const CanvasHost = resource((file: CanvasFile) => {
   const asRead = (named: { id: string; rev?: unknown; text?: unknown }[]) => {
     const stale = named.flatMap(({ id, rev, text: to }) => {
       const item = state.items.find((i) => i.id === id);
-      return item && "text" in item && item.text && item.text !== to && rev !== markOf(item.text) ? [{ id, rev, text: item.text }] : [];
+      return item && "text" in item && item.text && !mayGo({ text: item.text, rev: markOf(item.text) }, rev, typeof to === "string" ? to : undefined) ? [{ id, rev, text: item.text }] : [];
     });
     if (stale.length) throw new StatewireReject(`Nothing was done. ${stale.map(({ id, rev, text }) => notAsRead(`Item ${id}`, rev, markOf(text), text)).join("\n\n")}`, { code: "stale" });
   };

@@ -23,7 +23,7 @@ import { StatewireReject, useStatewireCommands, useStatewireState } from "statew
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { asSeen, markOf, notAsRead } from "alto-ui/as-seen";
+import { asSeen, markOf, mayGo, notAsRead } from "alto-ui/as-seen";
 import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, written, type Color, type Note, type State } from "./board";
 
 export type { State };
@@ -180,7 +180,7 @@ const StickiesHost = resource((file: StickiesFile) => {
   /** An agent's change of a sticky's words, or its removal: only over the words it read (`rev`). `to`: what it writes; words that are there already are its own call, sent again. */
   const asRead = (id: string, rev: string | undefined, to?: string) => {
     const text = state.notes.find((n) => n.id === id)?.text;
-    if (text && text !== to && rev !== markOf(text)) throw new StatewireReject(`Nothing was done. ${notAsRead("That sticky", rev, markOf(text), text)}`, { code: "stale" });
+    if (text && !mayGo({ text, rev: markOf(text) }, rev, to === undefined ? undefined : words(to))) throw new StatewireReject(`Nothing was done. ${notAsRead("That sticky", rev, markOf(text), text)}`, { code: "stale" });
   };
   const mcp = useMcpServer({
     name: "stickies",

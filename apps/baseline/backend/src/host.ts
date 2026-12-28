@@ -25,7 +25,7 @@ import { lay } from "alto-ui/lay";
 import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { notAsRead } from "alto-ui/as-seen";
+import { mayGo, notAsRead } from "alto-ui/as-seen";
 import { revOf, sameNote, samePicture, type Saw } from "./saw";
 import { place } from "./order";
 
@@ -231,8 +231,9 @@ const BaselineHost = resource((file: BaselineFile) => {
   /** An agent's change of a note's words, or its removal: only over the note it read (`rev`). `to`: what it writes; words that are there already are its own call, sent again. */
   const asRead = (id: number, rev: string | undefined, to?: string) => {
     const there = state.notes.find((n) => n.id === id);
-    if (!there || there.text === to || (!there.text && there.picture === undefined)) return;
-    if (rev !== revOf(there)) throw new StatewireReject(`Nothing was done. ${notAsRead("That note", rev, revOf(there), there.text)}`, { code: "stale" });
+    if (!there) return;
+    const more = there.picture !== undefined;
+    if (!mayGo({ text: there.text, rev: revOf(there), more }, rev, to === undefined ? undefined : words(to, more))) throw new StatewireReject(`Nothing was done. ${notAsRead("That note", rev, revOf(there), there.text)}`, { code: "stale" });
   };
   const mcp = useMcpServer({
     name: "baseline",

@@ -37,6 +37,7 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
+import { mayGo } from "alto-ui/as-seen";
 import { SEPARATOR, slideRevs, split, titleOf } from "./deck";
 
 /**
@@ -252,8 +253,9 @@ const SlidesHost = resource((file: SlidesFile) => {
     mustWrite(ctx);
     if (typeof text !== "string") reject("Send the deck's Markdown as `text`.", "invalid");
     if (text.length > MAX_CHARS) reject(`A deck is at most ${MAX_CHARS} characters. Split it into two files.`, "too-long");
-    if (rev !== undefined && rev !== state.rev) reject(`The deck is at revision ${state.rev} now, not ${rev}: read it again, then write.`, "conflict");
+    // First: an agent's write sent again after its answer was lost is done, whatever revision it names.
     if (text === state.text) return { rev: state.rev };
+    if (rev !== undefined && rev !== state.rev) reject(`The deck is at revision ${state.rev} now, not ${rev}: read it again, then write.`, "conflict");
     const was = { text: state.text, rev: state.rev };
     const saved = file.deck.put(text);
     state.text = saved.text;
@@ -346,8 +348,8 @@ const SlidesHost = resource((file: SlidesFile) => {
   const asRead = (slide: number, rev: string, to?: string) => {
     const slides = split(state.text);
     const revs = slideRevs(slides, state.rev);
-    // What it writes is there already: its own call, sent again.
-    if (rev === revs[slide - 1] || (to !== undefined && slides[slide - 1]?.text === split(to)[0]?.text)) return;
+    const there = slides[slide - 1];
+    if (there && mayGo({ text: there.text, rev: revs[slide - 1]!, more: true }, rev, to === undefined ? undefined : split(to)[0]?.text)) return;
     const at = revs.indexOf(rev) + 1;
     const mine = at ? ` The one you read is slide ${at} now.` : "";
     if (!Number.isSafeInteger(slide) || slide < 1 || slide > slides.length) reject(`There is no slide ${slide}: the deck has ${slides.length}, numbered from 1.${mine}`, at ? "stale" : "not-found");

@@ -55,3 +55,10 @@ export const beginning = (text: string, most = 4000): string => (text.length > m
 export const whyNot = (what: string, named: unknown, by: "rev" | "version" = "rev"): string => (named === undefined ? `${what} may have changed since you read it, and this call has no ${by}.` : `${what} isn't as you read it: somebody has changed it since.`);
 /** The same, with what there is now and its rev, so the agent can go on without another read. */
 export const notAsRead = (what: string, named: unknown, now: string, text: string): string => `${whyNot(what, named)} It has rev ${now} now, and says:\n\n${beginning(text)}`;
+
+/**
+ * Whether an agent's change of a thing may go: nothing can be lost there (no `text`, nor `more` than that), or `rev` is the
+ * one it has, so it was read as it is. Or its words are there already: its own call, sent again after its answer was lost.
+ * `kept`: those words as the app would keep them, not as they were sent (it may trim them).
+ */
+export const mayGo = (there: { text: string; rev: string; more?: boolean }, rev: unknown, kept?: string): boolean => (!there.text && !there.more) || there.text === kept || there.rev === rev;
