@@ -30,6 +30,10 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
   (which says why there are two), with no script until the person presses Run.
   With an `App.tsx` it is a React app: `apps/shared/sandbox/react.ts` compiles its files in the
   page, and `apps/shared/sandbox/packages.ts` serves the frame and the packages they may import.
+  When you import Markdown or paste plain text, adjacent code fences labeled
+  with paths like `js sandbox src/main.js` form one sandbox. If a path is invalid
+  or repeated, or the group has more than 24 files, Pages shows the line number
+  and leaves the page unchanged.
 - **Sandbox pages.** A page with files of its own (`Page.files`) is a sandbox
   page: its Code tab shows them, and each example block (`src/example.tsx`) is
   one of their components, live. A design system written as a document.

@@ -1,7 +1,11 @@
 // Blocks in and out as text: lines of Markdown pasted alone read as blocks, and blocks written as Markdown and as HTML,
 // for a copy of whole blocks and for Copy as Markdown. What is pasted with its HTML is Lexical's to read (editor.ts).
 import { TABLE } from "alto-ui/file-rules";
-import type { SandboxFile } from "../../shared/sandbox/files";
+import {
+  pathProblem,
+  SANDBOX as SANDBOX_LIMITS,
+  type SandboxFile,
+} from "../../shared/sandbox/files";
 import { appPage, CODES, GRID, gridRows, gridText, LISTS, MAX, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind } from "../backend/src/doc";
 import { BIT, fromMarkdown, isTag, plain, toMarkdown, type Color, type Run } from "./inline";
 
@@ -46,7 +50,8 @@ export function filesOf(text: string): SandboxFile[] {
 /**
  * The fence that starts at line `i` as a block, and the line it closes on: plain code, or a sandbox. A sandbox of
  * several files is a fence a file, one right after another, each naming its file's path after the word sandbox; one
- * with no path is a sandbox of one page. Undefined where the fence never closes.
+ * with no path is a sandbox of one page. Undefined where the fence never closes. Throws if the named files can't
+ * all be kept in one sandbox.
  */
 export function fenceAt(lines: string[], i: number): { block: Loose; end: number } | undefined {
   const shut = (from: number) => {
@@ -83,19 +88,27 @@ export function fenceAt(lines: string[], i: number): { block: Loose; end: number
   if (!path) return { block: { kind: fenceKind(lines[i]!), text: fenceKind(lines[i]!) === "sandbox" ? sandboxText(filesOf(held(i, close))) : held(i, close) }, end: close };
   const files: SandboxFile[] = [];
   for (let at = i, next: string | undefined = path; next; ) {
-    if (!files.some((f) => f.path === next)) files.push({ path: next, text: held(at, close) });
+    if (files.length === SANDBOX_LIMITS.files) {
+      throw new Error(
+        `Split the sandbox starting on line ${i + 1}. Each sandbox can have up to ${SANDBOX_LIMITS.files} files.`,
+      );
+    }
+    const problem = pathProblem(next);
+    if (problem) throw new Error(`Rename the sandbox file on line ${at + 1}. ${problem}`);
+    if (files.some((f) => f.path === next)) {
+      const name = next.length > 20 ? `…${next.slice(-20)}` : next;
+      throw new Error(
+        `Rename ${name} on line ${at + 1}. This sandbox already has a file at that path.`,
+      );
+    }
+    files.push({ path: next, text: held(at, close) });
     at = close + 1;
     next = SANDBOX.exec(lines[at] ?? "")?.[1];
     const then = next ? shut(at) : -1;
     if (then < 0) break;
     close = then;
   }
-  try {
-    return { block: { kind: "sandbox", text: sandboxText(sandboxFiles(sandboxText(files))) }, end: close };
-  } catch {
-    // Paths a sandbox can't hold: the first file alone, as its one page.
-    return { block: { kind: "sandbox", text: sandboxText([{ path: "index.html", text: files[0]!.text }]) }, end: close };
-  }
+  return { block: { kind: "sandbox", text: sandboxText(files) }, end: close };
 }
 
 /** A fence longer than any run of backticks in the text, so the text can't close it. */
