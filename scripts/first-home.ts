@@ -2,8 +2,8 @@
 // components draw it (workers/dashboard/src/first-home.tsx); the Worker answers a browser with it that has no sign-in
 // (workers/dashboard/worker.ts firstHome). Every build draws it, so nobody keeps a copy of anything: Home in each look,
 // the rules it uses of the shell's own stylesheet, and its icons. The whole stylesheet comes after it, so on a slow line
-// Home shows some seconds before the shell's scripts and styles are here. In front of it is Welcome
-// (workers/dashboard/src/components/Welcome.tsx), the first thing in the page, so it shows while the rest still comes.
+// Home shows some seconds before the shell's scripts and styles are here. Over it is Welcome
+// (workers/dashboard/src/components/Welcome.tsx), opened right after Home is drawn, so the first picture has both.
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,7 +64,7 @@ export function rulesFor(css: string, html: string): string {
   };
   const used = (selector: string) => {
     const s = outer(selector);
-    if (/:(?:hover|active|focus|focus-visible|focus-within|checked|open|popover-open|modal)\b|::(?:backdrop|selection|placeholder|file-selector-button|-webkit-(?!scrollbar))/.test(s.replace(/\\./g, ""))) return false;
+    if (/:(?:hover|active|focus|focus-visible|focus-within|checked|open|popover-open|modal)\b|::(?:selection|placeholder|file-selector-button|-webkit-(?!scrollbar))/.test(s.replace(/\\./g, ""))) return false;
     for (const [, name] of s.matchAll(/\.((?:\\[0-9a-f]{1,6}\s?|\\.|[\w-]|[^\x00-\x7f])+)/gi))
       if (!classes.has(name!.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/\\(.)/g, "$1"))) return false;
     // A selector of tags alone (a reset's) goes when none of them is there.
@@ -97,7 +97,7 @@ export function rulesFor(css: string, html: string): string {
 /** A press shows on what was pressed until the shell opens it; the shell itself stays out of the way until it takes over. */
 const OWN_CSS = `#first{position:fixed;inset:0;z-index:1}#first [aria-busy]{opacity:.5}#first~#root{visibility:hidden}`;
 /** Welcome where no script runs: its words and Sign in, which are plain HTML. */
-const NO_SCRIPT = `<noscript><style>#welcome{display:flex!important}#welcome [data-guest]{display:none}</style></noscript>`;
+const NO_SCRIPT = `<noscript><style>#welcome{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;height:fit-content;padding:0}#welcome :is([type=submit],[data-close]){display:none}</style></noscript>`;
 /** The Welcome board's font comes after the picture, in the page too, and its words wait for it: in another they would stand elsewhere. The link to the stylesheet comes last, so it says that the whole font is there. */
 const FONT_CSS = `#first:not(:has(~link)) [data-welcome] *{color:transparent!important}`;
 
@@ -153,7 +153,7 @@ export function firstHome(): Plugin {
           const rules = rulesFor(css, welcome + pages.join("")) + OWN_CSS + FONT_CSS;
           const page = index
             .replace(link[0], () => `<style>${rules}</style>`)
-            .replace('<div id="root"></div>', () => `${welcome}${NO_SCRIPT}<script data-first-home>${welcomeScript}</script>${pages.map((html, i) => `<template data-first="${LOOKS[i]!.name}">${html}</template>`).join("")}<div id="root"></div><script data-first-home>${script}</script><style data-first-font>${face}</style>${link[0]}`);
+            .replace('<div id="root"></div>', () => `${pages.map((html, i) => `<template data-first="${LOOKS[i]!.name}">${html}</template>`).join("")}<div id="root"></div><script data-first-home>${script}</script>${welcome}${NO_SCRIPT}<script data-first-home>${welcomeScript}</script><style data-first-font>${face}</style>${link[0]}`);
           if (!page.includes("data-first-home")) throw new Error("first-home: index.html has no root");
           this.emitFile({ type: "asset", fileName: "first-home.html", source: page });
           // The Worker answers with it compressed: our pages say no-transform, so Cloudflare compresses none of them.

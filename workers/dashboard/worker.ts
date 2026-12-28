@@ -502,7 +502,7 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
   }
 }
 
-/** Home in the page itself, as the build drew it (scripts/first-home.ts), and the hashes of its scripts, which show it and Welcome in front of it, for the page's policy. */
+/** Home in the page itself, as the build drew it (scripts/first-home.ts), and the hashes of its scripts, which show it and Welcome over it, for the page's policy. */
 let firstPage: (CachedAsset & { scripts: string }) | undefined;
 async function loadFirstPage(env: Env, url: string) {
   if (firstPage) return firstPage;

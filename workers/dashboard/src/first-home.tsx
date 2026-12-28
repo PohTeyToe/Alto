@@ -31,7 +31,7 @@ export async function draw(): Promise<string> {
 
 /** The page's own script, which shows it. */
 export const script = `(${showFirst})(${welcomeView}, ${JSON.stringify(WELCOME_ROOM)}, ${JSON.stringify(WELCOME_KEY)});`;
-/** What stands in front of Home until it is answered, the same in every look, and the script that says who sees it. */
+/** The dialog over Home until it is answered, the same in every look, and the script that says who sees it. */
 export const welcome = renderToString(<Welcome />);
 export const welcomeScript = `(${showWelcome})(${JSON.stringify(WELCOME_KEY)}, ${JSON.stringify(PRESSED)});`;
 export const font = { name: FONT, file: WELCOME_FONT_FILE };

@@ -2,7 +2,7 @@
 export const WELCOME_KEY = "alto:welcome";
 
 /**
- * Shows Welcome in front of Home, or takes it out of the page, before the page is first painted. The page has this
+ * Opens Welcome over Home, or takes it out of the page, before the page is first painted. The page has this
  * function in it as it is written here (scripts/first-home.ts), so it uses nothing but what it is handed. The Worker
  * sends it only to Home itself and a browser without a sign-in (worker.ts mayBeFirst). Of those it is for whoever has
  * nothing of Alto's here yet, or saw it and hasn't answered. Not for an installed Alto or Alto for Mac: they had it
@@ -26,14 +26,18 @@ export function showWelcome(key: string, pressed: string): void {
       /* blocked */
     }
   };
-  // As a guest, with the button or Escape: Home is under it.
+  // As a guest: with its button, which submits the dialog's own form, the X, Escape or a click beside it.
   page.addEventListener("close", () => {
     answered();
     page.remove();
   });
-  page.querySelector("[data-guest]")!.addEventListener("click", () => page.close());
+  page.querySelector("[data-close]")!.addEventListener("click", () => page.close());
+  page.addEventListener("click", (e) => {
+    const { left, right, top, bottom } = page.getBoundingClientRect();
+    if (e.target === page && (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom)) page.close();
+  });
   // A file dragged in is for Home, which opens it.
-  addEventListener("dragenter", (e) => e.dataTransfer?.types.includes("Files") && page.open && page.close(), true);
+  addEventListener("dragenter", (e) => void ((e as DragEvent).dataTransfer?.types.includes("Files") && page.open && page.close()), true);
   // One sign-in for a double tap (lib/sign-in.ts leave), until the page comes back.
   const signIn = page.querySelector<HTMLElement>("[data-sign-in]")!;
   signIn.addEventListener("click", (e) => {
@@ -47,7 +51,7 @@ export function showWelcome(key: string, pressed: string): void {
       /* blocked */
     }
   });
-  addEventListener("pageshow", (e) => e.persisted && signIn.removeAttribute("aria-busy"));
+  addEventListener("pageshow", (e) => (e as PageTransitionEvent).persisted && signIn.removeAttribute("aria-busy"));
   const video = page.querySelector<HTMLElement>("[data-video]");
   video?.addEventListener("click", () => {
     const player = Object.assign(document.createElement("video"), { src: video.dataset.video, controls: true, autoplay: true, playsInline: true, className: video.className });
