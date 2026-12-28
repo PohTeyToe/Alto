@@ -36,12 +36,19 @@ function Slide({ text, onOverflow }: { text: string; onOverflow?: (overflows: bo
     const b = box.current;
     const content = body.current;
     if (!onOverflow || !b || !content) return;
-    const measure = () => onOverflow(content.scrollHeight > b.clientHeight + 1);
+    const measure = () =>
+      onOverflow(b.scrollWidth > b.clientWidth || content.scrollHeight > b.clientHeight + 1);
     measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(b);
+    observer.observe(content);
     // An image that loads after the slide is drawn makes it longer with no render of its own.
     content.addEventListener("load", measure, true);
-    return () => content.removeEventListener("load", measure, true);
-  });
+    return () => {
+      observer.disconnect();
+      content.removeEventListener("load", measure, true);
+    };
+  }, [text, onOverflow]);
   return (
     <div ref={box} className={cn("slide", isTitle(text) && "slide-title")}>
       <div ref={body} className="slide-body">

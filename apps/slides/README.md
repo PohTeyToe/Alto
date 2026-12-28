@@ -5,7 +5,7 @@ for everyone on the file and for their agents. A line of `---` with a blank line
 Marp and reveal.js; without the blank line it is a setext heading, as in any Markdown, and inside a fenced code block it
 is code. A slide whose only lines are an h1 and up to two short lines is a title slide, centered.
 
-- **The page** (`src/main.tsx`): every slide small, with a "Too long" mark on one that doesn't fit; Edit, the Markdown
+- **The page** (`src/main.tsx`) marks a thumbnail "Too long" if its content is too wide or too tall. Edit shows the Markdown
   beside the slide the caret is in; Present, one slide filling the frame (arrows, Space, Page Up and Down, Home, End,
   Escape; a tap on the left third goes back), asking the browser to keep the screen on. Slides are alto-ui's Markdown,
   sized to the slide's width (`cqw`), so a thumbnail and the full frame show the same slide.
