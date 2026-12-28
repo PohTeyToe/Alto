@@ -44,7 +44,7 @@ import { FILES_MAX, SqlFs } from "./sqlfs";
 const PACK_AT = 10_000;
 const PACK_BATCH = 2_000;
 const PACK_BATCH_BYTES = 16 * 1024 * 1024;
-import { DraftRefused, Drafts, readChange, readFrame, readPart, readPath } from "./drafts";
+import { DraftRefused, Drafts, readChange, readFrame, readPart, readPath, readKnown } from "./drafts";
 import { PackIntake, UNFINISHED_MS } from "./intake";
 import { bundleHead, parseBundleHead } from "../shared/bundle";
 
@@ -455,6 +455,8 @@ export class Repo extends DurableObject<Env> {
       // Each call says whose the page takes them for: another account may have signed in in the browser while it was on its
       // way. It is only compared: whose they are is the caller.
       if (readFrame(body).head.as !== user) return error(409, "another-person", "Somebody else is signed in now.");
+      // A restore took the repository back to before: what the page misses here isn't gone, and is to be sent again.
+      if (!this.#drafts.wasLast(readKnown(body))) return error(409, "taken-back", "This repository was restored to an earlier time.");
       if (call === "read") return json(this.#drafts.read(user));
       if (call === "file") {
         const there = this.#drafts.file(user, readPath(body));
@@ -467,15 +469,16 @@ export class Repo extends DurableObject<Env> {
         this.#drafts.forget(user);
         return json(this.#drafts.read(user));
       }
-      // Somebody who may only read still sees, takes and discards what they had, but changes nothing here.
-      if (!canWrite(caller.roles)) return error(403, "forbidden", "Viewers can't change this repository.");
+      // Somebody who may only read still sees, takes and drops what they had, but adds nothing here.
+      const change = call === "save" ? readChange(body) : undefined;
+      if (!canWrite(caller.roles) && (!change || change.put.length || change.message?.text)) return error(403, "forbidden", "Viewers can't change this repository.");
       if (call === "part") {
         const { id, n, data } = readPart(body);
         this.#drafts.part(user, id, n, data);
         return json({ ok: true });
       }
-      if (call === "save") {
-        const now = this.#drafts.save(user, readChange(body));
+      if (change) {
+        const now = this.#drafts.save(user, change);
         await this.#sweepLater();
         return json(now);
       }

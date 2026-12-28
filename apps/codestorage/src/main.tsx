@@ -101,7 +101,7 @@ import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, hasRepo, loadFiles, openFs, putMeta, type RepoMeta } from "./store";
 import { together } from "./there";
 import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, since, unclaimed, write, type Kept, type Staged } from "./staged";
-import { same } from "./versions";
+import { beside, same } from "./versions";
 import { ago } from "alto-ui/ago";
 import { Boundary } from "alto-ui/boundary";
 import { hasMarks, MARKS_NOTE, showMarks } from "alto-ui/hidden-marks";
@@ -424,7 +424,9 @@ async function bringTogether() {
   if (!server || !whose) return;
   if (there === "saved") there = "saving";
   const slow = setTimeout(() => of === era && there === "saving" && sayThere("slow"), 2000);
-  const run = () => together(server!, id, at, whose!.slice(whose!.indexOf(" ") + 1), canWrite);
+  // Whose it is and where it is kept go together, whoever is there once it is its turn.
+  const as = whose.slice(whose.indexOf(" ") + 1);
+  const run = async () => (of === era ? together(server!, id, at, as, canWrite) : undefined);
   thereRun = (async () => {
     try {
       // Two windows of theirs would each send the same.
@@ -439,6 +441,11 @@ async function bringTogether() {
       if (code === "draft-full" || code === "draft-file") return sayThere("full");
       // Somebody else is signed in: Alto starts the page again.
       if (code === "another-person") return;
+      if (code === "forbidden" && canWrite) {
+        // Made a viewer while this was open.
+        canWrite = (await server!.refs(true).catch(() => undefined))?.role !== "viewer";
+        if (!canWrite) return (togetherSoon(1000), await render());
+      }
       sayThere("offline");
       togetherSoon(code === "access-changed" ? 1000 : 30_000);
     } finally {
@@ -1813,7 +1820,13 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
       // Back at the text it began from (a text box reads CRLF as LF): nothing to stage, and a save still finishing
       // stages nothing either, as with Cancel; a draft another window kept meanwhile stands. A later edit came first: it stands.
       if (value === from()) edits++;
-      else if (!(await stageText(p, value, data))) return;
+      else {
+        // Theirs from another window or device, come in while this was typed: it stays, beside this one.
+        const other = changes.get(p);
+        const its = other && new TextDecoder().decode(other).replace(/\r\n?/g, "\n");
+        if (other && its !== from() && its !== value) put(beside(p, "other device", changes), other, null);
+        if (!(await stageText(p, value, data))) return;
+      }
       keepEdit(on, p);
       editing = false;
       await render();
@@ -2651,62 +2664,80 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
                   <button type="button" className={cn(LINK, "min-w-0 flex-1 truncate font-mono text-meta")} onClick={() => openPath(c.path, true)}>
                     {showMarks(c.path)}
                   </button>
-                  <Button variant="ghost" size="xs" title="Undo this change" className="text-muted-foreground" onClick={() => void undo(c.path)}>
-                    Undo
-                  </Button>
+                  {canWrite ? (
+                    <Button variant="ghost" size="xs" title="Undo this change" className="text-muted-foreground" onClick={() => void undo(c.path)}>
+                      Undo
+                    </Button>
+                  ) : (
+                    changes.get(c.path) && (
+                      <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => download(baseName(c.path), changes.get(c.path)!)}>
+                        Download
+                      </Button>
+                    )
+                  )}
                 </li>
               ))}
             </ul>
           </Boundary>
           {more > 0 && <p className={NOTE}>{`and ${more} more`}</p>}
         </details>
-        <div className={cn("flex flex-wrap gap-2", asking ? "items-start" : "items-center")}>
-          <Input
-            data-commit-message
-            defaultValue={message}
-            placeholder="Commit message"
-            aria-label="Commit message"
-            className="h-control-lg min-w-48 flex-1"
-            onChange={(e) => {
-              message = e.target.value;
-              draftSoon(300);
-            }}
-            onKeyDown={enter}
-          />
-          {asking ? (
-            <div className="grid gap-1">
-              <span className="flex flex-wrap gap-2">
-                <Input ref={name} placeholder="Your name" aria-label="Author name" defaultValue={author?.name ?? ""} autoComplete="name" className="h-control-lg w-40" onKeyDown={enter} />
-                <Input ref={email} type="email" placeholder="Email" aria-label="Author email" defaultValue={author?.email ?? ""} autoComplete="email" aria-describedby="email-seen" className="h-control-lg w-48" onKeyDown={enter} />
+        {canWrite ? (
+          <div className={cn("flex flex-wrap gap-2", asking ? "items-start" : "items-center")}>
+            <Input
+              data-commit-message
+              defaultValue={message}
+              placeholder="Commit message"
+              aria-label="Commit message"
+              className="h-control-lg min-w-48 flex-1"
+              onChange={(e) => {
+                message = e.target.value;
+                draftSoon(300);
+              }}
+              onKeyDown={enter}
+            />
+            {asking ? (
+              <div className="grid gap-1">
+                <span className="flex flex-wrap gap-2">
+                  <Input ref={name} placeholder="Your name" aria-label="Author name" defaultValue={author?.name ?? ""} autoComplete="name" className="h-control-lg w-40" onKeyDown={enter} />
+                  <Input ref={email} type="email" placeholder="Email" aria-label="Author email" defaultValue={author?.email ?? ""} autoComplete="email" aria-describedby="email-seen" className="h-control-lg w-48" onKeyDown={enter} />
+                </span>
+                <span id="email-seen" className={NOTE}>
+                  {openWeb ? "This repository is open to the web, so anyone can see it." : "Everyone who can open this repository sees it."}
+                </span>
+              </div>
+            ) : (
+              <span className={META}>
+                <Avatar name={author.name} email={author.email} />
+                {`as ${author.name}`}
+                <Button variant="link" size="xs" className="px-1" onClick={() => ((editingAuthor = true), void readBar().then(redraw))}>
+                  Change
+                </Button>
               </span>
-              <span id="email-seen" className={NOTE}>
-                {openWeb ? "This repository is open to the web, so anyone can see it." : "Everyone who can open this repository sees it."}
-              </span>
-            </div>
-          ) : (
-            <span className={META}>
-              <Avatar name={author.name} email={author.email} />
-              {`as ${author.name}`}
-              <Button variant="link" size="xs" className="px-1" onClick={() => ((editingAuthor = true), void readBar().then(redraw))}>
-                Change
+            )}
+            <span className="flex gap-2 max-sm:w-full">
+              <Button
+                variant="outline"
+                size="lg"
+                title="Drop every change"
+                className="max-sm:flex-1"
+                onClick={() =>
+                  askDiscard()
+                }
+              >
+                Discard
               </Button>
+              <Button size="lg" className="max-sm:flex-1" disabled={committing} onClick={run}>{showMarks(`Commit to ${branch}`)}</Button>
             </span>
-          )}
-          <span className="flex gap-2 max-sm:w-full">
-            <Button
-              variant="outline"
-              size="lg"
-              title="Drop every change"
-              className="max-sm:flex-1"
-              onClick={() =>
-                askDiscard()
-              }
-            >
+          </div>
+        ) : (
+          // They were an editor: what they had is theirs still, to take along or drop.
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className={NOTE}>You can only view this repository now, so you can't commit these. Download what you want to keep.</p>
+            <Button variant="outline" size="lg" title="Drop every change" onClick={askDiscard}>
               Discard
             </Button>
-            <Button size="lg" className="max-sm:flex-1" disabled={committing} onClick={run}>{showMarks(`Commit to ${branch}`)}</Button>
-          </span>
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -39,8 +39,16 @@ const uploadId = () => `u${crypto.randomUUID().replace(/-/g, "")}`;
 
 /** What the server has of a person's uncommitted changes (backend/drafts.ts DraftState). */
 export interface DraftThere {
+  /** The last number of the person's own; 0 where nothing is left. What this device says it knows at its next call. */
+  v: number;
   message: { text: string; v: number };
   files: { path: string; v: number; base?: string | null; size: number | null }[];
+}
+/** What a device changed since the server last had it. `was`: the version it was changed over; `oid`: the bytes' blob id. */
+export interface DraftSend {
+  put: { path: string; was?: number; base?: string | null; data: Uint8Array | null; oid: string | null }[];
+  drop: { path: string; was: number }[];
+  message?: { text: string; was?: number };
 }
 /** The most bytes of files in one call: Alto carries 1 MB in all. */
 const DRAFT_CALL = 800 * 1024;
@@ -80,11 +88,8 @@ export class ServerRepo {
     for (const p of parts) (body.set(p, at), (at += p.byteLength));
     return this.res(`/draft/${call}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body }, missing);
   }
-  async draftRead(as: string): Promise<DraftThere> {
-    return (await this.draft("read", { as })).json() as Promise<DraftThere>;
-  }
-  async draftDiscard(as: string): Promise<DraftThere> {
-    return (await this.draft("discard", { as })).json() as Promise<DraftThere>;
+  async draftRead(as: string, known: number): Promise<DraftThere> {
+    return (await this.draft("read", { as, known })).json() as Promise<DraftThere>;
   }
   /** One changed file's bytes and version; undefined where it is gone. */
   async draftFile(as: string, path: string): Promise<{ data: Uint8Array; v: number } | undefined> {
@@ -92,29 +97,39 @@ export class ServerRepo {
     if (res.status === 404) return undefined;
     return { data: new Uint8Array(await res.arrayBuffer()), v: Number(res.headers.get("x-draft-v")) };
   }
-  /** Saves a change, in as many calls as it takes, and answers what is there after the last. */
-  async draftSave(as: string, { put, drop, message }: { put: { path: string; was?: number; base?: string | null; data: Uint8Array | null }[]; drop: { path: string; was: number }[]; message?: { text: string; was?: number } }): Promise<DraftThere> {
-    let answer: DraftThere | undefined;
+  /**
+   * Saves a change, in as many calls as it takes. Answers what is there after the last, and which version each file of the
+   * change got in its own call: one that has another by then was changed by another device in between.
+   */
+  async draftSave(as: string, known: number, { put, drop, message }: DraftSend): Promise<{ there: DraftThere; got: Map<string, number> }> {
+    const got = new Map<string, number>();
+    let there: DraftThere | undefined;
     let head: Record<string, unknown>[] = [];
     let parts: Uint8Array[] = [];
     let size = 0;
-    const send = async (last = false) => {
-      answer = (await (await this.draft("save", { as, put: head, ...(last ? { drop, message } : {}) }, parts)).json()) as DraftThere;
+    const send = async (more: Partial<DraftSend> = {}) => {
+      there = (await (await this.draft("save", { as, known, put: head, ...more }, parts)).json()) as DraftThere;
+      known = there.v;
+      for (const f of there.files) if (head.some((h) => h.path === f.path)) got.set(f.path, f.v);
       [head, parts, size] = [[], [], 0];
     };
-    for (const { data, ...p } of put) {
-      if (data && data.byteLength > DRAFT_CALL) {
-        const id = crypto.randomUUID();
-        for (let n = 0; n * DRAFT_CALL < data.byteLength; n++) await this.draft("part", { as, id, n }, [data.subarray(n * DRAFT_CALL, (n + 1) * DRAFT_CALL)]);
-        head.push({ ...p, upload: id });
+    // First, so what comes has their room.
+    if (drop.length) await send({ drop });
+    for (const { data, oid, ...p } of put) {
+      const big = !!data && data.byteLength > DRAFT_CALL;
+      if (head.length && (big || size + (data?.byteLength ?? 0) > DRAFT_CALL || head.length >= 500)) await send();
+      if (big) {
+        // Under what it is: tried again, it goes on with the same upload.
+        for (let n = 0; n * DRAFT_CALL < data.byteLength; n++) await this.draft("part", { as, known, id: oid, n }, [data.subarray(n * DRAFT_CALL, (n + 1) * DRAFT_CALL)]);
+        head.push({ ...p, upload: oid });
+        await send();
         continue;
       }
-      if (head.length && (size + (data?.byteLength ?? 0) > DRAFT_CALL || head.length >= 500)) await send();
       head.push({ ...p, size: data && data.byteLength });
       if (data) (parts.push(data), (size += data.byteLength));
     }
-    await send(true);
-    return answer!;
+    if (head.length || message || !there) await send({ message });
+    return { there: there!, got };
   }
 
   /** Branches, the default one, the name and the caller's role, read once until something changes. */

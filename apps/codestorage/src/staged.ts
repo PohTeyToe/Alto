@@ -32,7 +32,7 @@ const put = (all: Map<string, Draft>, id: string, { changes, bases, message }: K
 /** What a page changed since it last read `was`: only that is written, so two windows' changes come together. */
 export function since(was: Kept, now: Kept) {
   return {
-    put: [...now.changes].filter(([p, data]) => !was.changes.has(p) || !same(was.changes.get(p), data) || was.bases.get(p) !== now.bases.get(p)).map(([p, data]) => [p, data, now.bases.get(p)] as const),
+    put: [...now.changes].filter(([p, data]) => !was.changes.has(p) || !same(was.changes.get(p), data) || was.bases.get(p) !== now.bases.get(p)).map(([p, data]) => [p, data, now.bases.get(p), was.changes.get(p)] as const),
     /** With what was there: another window's later change to one stays. */
     drop: [...was.changes].filter(([p]) => !now.changes.has(p)),
     message: now.message !== was.message ? now.message : undefined,
@@ -62,7 +62,14 @@ export const write = (repo: string, at: string, change: Since): Promise<Kept> =>
     const now = whole(all, at);
     if (isNothing(change) && all.size === had) return now;
     for (const [p, data] of change.drop) if (same(now.changes.get(p), data)) now.changes.delete(p);
-    for (const [p, data, base] of change.put) {
+    for (const [p, data, base, before] of change.put) {
+      // Another window's, or another device's (there.ts), that this page hasn't seen yet: it stays beside this one.
+      const other = now.changes.get(p);
+      if (other && !same(other, data) && !same(other, before)) {
+        const to = beside(p, "other device", now.changes);
+        now.changes.set(to, other);
+        now.bases.set(to, null);
+      }
       now.changes.set(p, data);
       if (base === undefined) now.bases.delete(p);
       else now.bases.set(p, base);

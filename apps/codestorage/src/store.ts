@@ -35,6 +35,8 @@ export interface Sent {
   /** Each path's version there, with the blob id it had (null: deleted) and its base's (undefined: not known). */
   files: [string, { v: number; oid: string | null; base?: string | null }][];
   message: { text: string; v: number };
+  /** The last number it gave then: where it doesn't know it any more, it was taken back to before, and what is missing there isn't gone. */
+  last: number;
 }
 
 let dbPromise: Promise<IDBDatabase> | undefined;

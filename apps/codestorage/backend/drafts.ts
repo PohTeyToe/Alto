@@ -35,8 +35,10 @@ const UPLOADS = 8;
 /** How often it is looked who is off the file, and how long after its time a look counts as lost. */
 const SWEEP_MS = 24 * 3600_000;
 const SWEEP_LATE_MS = 10 * 60_000;
-/** In a person's place in _private_left: when the next look is. There, and not in the app's own storage, so that no copy has it. */
+/** In a person's place in _private_left: when the next look is; in _private_last: each number that was the last one given. There, and not in the app's own storage, so that no copy has it. */
 const NEXT = "";
+/** So many of those are kept. A device that knows only an older one sends all of its person's again: it isn't lost, at worst it is back. */
+const LASTS = 20_000;
 /** How long those of somebody taken off the file stay, in case they come back. */
 export const LEFT_MS = 30 * 24 * 3600_000;
 
@@ -59,7 +61,7 @@ export interface DraftFile {
   size: number | null;
 }
 export interface DraftState {
-  /** The newest version of anything of theirs. */
+  /** Of a save, the last number it gave; else that of their last one, 0 where nothing of theirs is left. What a device says it knows (wasLast). Never anybody else's: that they save is theirs to know, too. */
   v: number;
   message: { text: string; v: number };
   files: DraftFile[];
@@ -71,10 +73,10 @@ export interface DraftChange {
   message?: { text: string; was?: number };
 }
 
-export class Drafts {
-  /** The last number given (`v`) since this started: two saves in one millisecond, with a discard between, get different ones. */
-  #last = 0;
+/** Everybody who has something here. */
+const THEIRS = `SELECT user FROM _private_files UNION SELECT user FROM _private_notes UNION SELECT user FROM _private_parts`;
 
+export class Drafts {
   constructor(
     private readonly sql: Sql,
     private readonly transaction: <T>(fn: () => T) => T,
@@ -84,6 +86,7 @@ export class Drafts {
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_notes (user TEXT PRIMARY KEY, v INTEGER NOT NULL, message TEXT NOT NULL, message_v INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_parts (user TEXT NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user, id, n))`);
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_left (user TEXT PRIMARY KEY, since INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS _private_last (user TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY (user, v))`);
   }
 
   #rows(query: string, ...bindings: unknown[]) {
@@ -121,10 +124,16 @@ export class Drafts {
     return all;
   }
 
+  /** Uploads nobody finished go. With somebody's last one gone, nothing of theirs is left to wait for (sweep): no row stays under them. */
+  #expire(now: number) {
+    this.sql.exec(`DELETE FROM _private_parts WHERE at < ?`, now - PARTS_MS);
+    this.sql.exec(`DELETE FROM _private_left WHERE user <> ? AND user NOT IN (${THEIRS})`, NEXT);
+  }
+
   /** Part `n` of a file too big for one call, until a change names its `id`. */
   part(user: string, id: string, n: number, data: Uint8Array, now = Date.now()): void {
     this.transaction(() => {
-      this.sql.exec(`DELETE FROM _private_parts WHERE at < ?`, now - PARTS_MS);
+      this.#expire(now);
       if (Number(this.#rows(`SELECT COUNT(DISTINCT id) AS n FROM _private_parts WHERE user = ? AND id <> ?`, user, id)[0]!.n) >= UPLOADS) throw new DraftRefused("draft-full", "Too many files are on their way at once. Try again in a moment.");
       const { size } = this.#rows(`SELECT COALESCE(SUM(LENGTH(data)), 0) AS size FROM _private_parts WHERE user = ? AND id = ? AND n <> ?`, user, id, n)[0]!;
       if (Number(size) + data.byteLength > DRAFT_LIMITS.fileBytes) throw new DraftRefused("draft-file", `A file is at most ${DRAFT_LIMITS.fileBytes / MB} MB here.`);
@@ -145,11 +154,23 @@ export class Drafts {
     return all;
   }
 
+  /** The last number given to anything here, whoever's: never told. */
+  #last(): number {
+    return Number(this.#rows(`SELECT MAX(v) AS v FROM _private_last WHERE user = ?`, NEXT)[0]?.v ?? 0);
+  }
+  /**
+   * Whether `v` was the last number at some time. One it wasn't, though a device heard so, is from after the moment a restore took
+   * the repository back to, however much was saved since: what that device misses here isn't gone. So are the oldest, after LASTS.
+   */
+  wasLast(v: number): boolean {
+    return v === 0 || this.#rows(`SELECT 1 FROM _private_last WHERE user = ? AND v = ?`, NEXT, v).length > 0;
+  }
+
   /** Keeps a change of theirs, whole or not at all, and answers what they have then. */
   save(user: string, change: DraftChange, now = Date.now()): DraftState {
     return this.transaction(() => {
       const was = this.read(user);
-      let v = Math.max(was.v, now * 1000, this.#last);
+      let v = Math.max(was.v, now * 1000, this.#last());
       const there = new Map(was.files.map((f) => [f.path, f]));
       for (const p of change.put) {
         const bytes = p.upload === undefined ? (p.bytes ?? null) : this.#upload(user, p.upload);
@@ -184,8 +205,9 @@ export class Drafts {
         this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, user);
       }
       this.#room(user);
-      this.#last = v;
-      return this.read(user);
+      this.sql.exec(`INSERT OR REPLACE INTO _private_last (user, v) VALUES (?, ?)`, NEXT, v);
+      this.sql.exec(`DELETE FROM _private_last WHERE user = ? AND v <= (SELECT v FROM _private_last WHERE user = ? ORDER BY v DESC LIMIT 1 OFFSET ?)`, NEXT, NEXT, LASTS);
+      return { ...this.read(user), v };
     });
   }
 
@@ -235,11 +257,8 @@ export class Drafts {
    */
   sweep(people: ReadonlySet<string>, now = Date.now()): void {
     this.transaction(() => {
-      this.sql.exec(`DELETE FROM _private_parts WHERE at < ?`, now - PARTS_MS);
-      const theirs = `SELECT user FROM _private_files UNION SELECT user FROM _private_notes UNION SELECT user FROM _private_parts`;
-      // With their last unfinished upload gone, nothing of theirs is left to wait for: no row stays under them.
-      this.sql.exec(`DELETE FROM _private_left WHERE user <> ? AND user NOT IN (${theirs})`, NEXT);
-      for (const user of this.#rows(theirs).map((r) => String(r.user))) {
+      this.#expire(now);
+      for (const user of this.#rows(THEIRS).map((r) => String(r.user))) {
         const since = this.#rows(`SELECT since FROM _private_left WHERE user = ?`, user)[0]?.since;
         if (people.has(user)) this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, user);
         else if (since === undefined) this.sql.exec(`INSERT INTO _private_left (user, since) VALUES (?, ?)`, user, now);
@@ -317,6 +336,13 @@ export function readPart(body: Uint8Array): { id: string; n: number; data: Uint8
   const { head, rest } = readFrame(body);
   if (!isId(head.id) || !isV(head.n) || (head.n as number) >= Math.ceil(DRAFT_LIMITS.fileBytes / (64 * 1024)) || !rest.byteLength || rest.byteLength > CHUNK) throw bad();
   return { id: head.id as string, n: head.n as number, data: rest.slice() };
+}
+
+/** The last number the page heard of here (Drafts.wasLast), 0 where it heard of none. */
+export function readKnown(body: Uint8Array): number {
+  const { known = 0 } = readFrame(body).head;
+  if (!isV(known)) throw bad();
+  return known;
 }
 
 /** What POST /api/draft/file asks for. */
