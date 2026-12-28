@@ -45,8 +45,12 @@ export default function Music({ songs, onAsk }: { songs?: Song[]; onAsk?: (words
     setAsking(true);
     try {
       const next = onAsk ? await onAsk(words) : made(words);
-      // After the songs there are now: the app may have given others meanwhile.
-      setAll((was) => (setAt(was.length), [...was, next]));
+      // After the songs there are now, where the app hasn't put it there itself.
+      setAll((was) => {
+        const there = was.findIndex((one) => one.title === next.title && one.src === next.src);
+        setAt(there < 0 ? was.length : there);
+        return there < 0 ? [...was, next] : was;
+      });
       if (!player.playing) player.toggle();
     } catch {
       // It stays on the song it had.

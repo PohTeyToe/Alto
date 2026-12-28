@@ -22,14 +22,16 @@ export type ChatPanelProps = {
   critter?: CritterName;
   /** The critter's color, its own without one. */
   color?: string;
-  /** What was said so far. Another one is a new talk: an answer on its way to the one before is not added to it, so an app that keeps the talk adds it itself. */
+  /** The talk's own id. With another one it is a new talk, and an answer still on its way to the one before is dropped. */
+  talk?: string;
+  /** What was said so far. An app that saves each message gives them all back here, the answer too; one that keeps nothing leaves it as it was. */
   start?: Said[];
   /** Takes what was asked and all that was said before, and gives back the answer. */
   onSend?: (text: string, before: Said[]) => Promise<string>;
   onCall?: (calling: boolean) => void;
 };
 
-export default function ChatPanel({ name = "Iggy", critter = "orb", color, start, onSend, onCall }: ChatPanelProps) {
+export default function ChatPanel({ name = "Iggy", critter = "orb", color, talk: id, start, onSend, onCall }: ChatPanelProps) {
   const [said, setSaid] = useGiven(start, undefined, START);
   const [writing, setWriting] = useState(false);
   const [seconds, setSeconds] = useState<number>();
@@ -40,7 +42,10 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, start
   useLayoutEffect(() => {
     talk.current++;
     setWriting(false);
-  }, [JSON.stringify(start)]);
+    setSaid(() => start ?? START);
+  }, [id]);
+  const given = useRef("");
+  given.current = JSON.stringify(start);
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
   }, [said, writing]);
@@ -51,19 +56,22 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, start
   }, [calling]);
 
   const send = async (text: string) => {
-    const mine = talk.current;
+    const [mine, before] = [talk.current, given.current];
     const count = said.filter((one) => one.mine).length;
     setSaid(() => [...said, { id: `you ${said.length}`, mine: true, text }]);
     setWriting(true);
     let answer: string;
+    let failed = false;
     try {
       answer = onSend ? await onSend(text, said) : await new Promise((done) => setTimeout(done, 1500, SAMPLE[count % SAMPLE.length]));
     } catch {
+      failed = true;
       answer = "That didn't go through. Try again in a moment.";
     }
     if (talk.current !== mine) return;
     setWriting(false);
-    setSaid((was) => [...was, { id: `them ${was.length}`, text: answer }]);
+    // An app that has saved the question since saves the answer too.
+    if (failed || given.current === before) setSaid((was) => [...was, { id: `them ${was.length}`, text: answer }]);
   };
 
   return (
