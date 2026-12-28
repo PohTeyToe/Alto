@@ -643,23 +643,20 @@ export class Repo<F extends GitFs = GitFs> {
   }
 
   /**
-   * `path` as a change to the tree `base` means it. A page cleans what is typed or uploaded, so one with a backslash is of a
-   * file or folder that was there under that name (`a\b`): the part of it that is there keeps its name. Where that is gone
-   * it throws: cleaned, it would be another file's (a/b), written over or deleted unasked.
+   * `path` as a change to the tree `base` means it. A page cleans what is typed or uploaded, so one cleanPath would change is
+   * of a file or folder that was there under that name (`a\b`, or one a push made named "."): it is meant as it is. Where that
+   * is gone it throws: cleaned, it would be another file's (a/b), written over or deleted unasked.
    */
   private async pathIn(base: string | undefined, path: string): Promise<string | undefined> {
-    if (!path.includes("\\")) return cleanPath(path);
+    const clean = cleanPath(path);
+    if (clean === undefined || clean === path) return clean;
     const names = path.split("/");
     for (let n = names.length; base && n > 0; n--) {
       const rest = names.slice(n).join("/");
-      if (rest.includes("\\")) break;
-      const there = names.slice(0, n).join("/");
-      if (!(await this.entryAt(base, there))) continue;
-      if (!rest) return path;
-      const clean = cleanPath(rest);
-      return clean && `${there}/${clean}`;
+      if (n < names.length && cleanPath(rest) !== rest) break;
+      if (await this.entryAt(base, names.slice(0, n).join("/"))) return path;
     }
-    throw new Error(`"${path}" can't be committed: what it was in isn't on this branch any more, and Forge makes no name with a backslash.`);
+    throw new Error(`"${path}" can't be committed: what it was in isn't on this branch any more, and Forge makes no such name.`);
   }
 
   /** The folder `dir` ("" is the root) of a tree or commit; undefined when it has none there. */
