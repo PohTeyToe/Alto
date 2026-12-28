@@ -1912,6 +1912,9 @@ export function launch(
       case "alto:painted":
         painted = true;
         asked.clear();
+        // The page after one that crashed empty: its load event may wait long for a picture. A page that said it is empty
+        // says this only once it has drawn something (blank.ts).
+        if (blank) notBlank();
         if (!isExploreApp(app.bundleId)) onDrawn?.(true);
         settle();
         break;
