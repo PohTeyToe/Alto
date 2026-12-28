@@ -27,16 +27,19 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { ID, MAX_CHARS, MAX_MESSAGES, MAX_THREADS, MAX_TITLE, titleFrom, type Message, type State, type Thread, type ThreadSession } from "./inbox";
+import { asSeen } from "alto-ui/as-seen";
+import { ID, MAX_CHARS, MAX_MESSAGES, MAX_THREADS, MAX_TITLE, allSeen, titleFrom, type Message, type State, type Thread, type ThreadSession } from "./inbox";
 
 export type { State };
 export type Commands = {
   newThread(id: string): { id: string };
-  remove(id: string): { removed: string };
-  archive(id: string): { id: string };
+  /** `saw`, here and in archive: what the page showed of the thread (seenIn); one with a message nobody saw there stays. */
+  remove(id: string, saw?: string[]): { removed: string };
+  archive(id: string, saw?: string[]): { id: string };
   unarchive(id: string): { id: string };
-  bind(thread: string, session: ThreadSession): { id: string };
-  unbind(thread: string): { id: string };
+  /** `saw`, here and in unbind: the id of the session the thread had on the page, "" for none; it keeps another one it got since. */
+  bind(thread: string, session: ThreadSession, saw?: string): { id: string };
+  unbind(thread: string, saw?: string): { id: string };
   settle(live: string[]): { unbound: string[] };
   ended(session: string): { unbound: string[] };
   say(thread: string, id: string, text: string): { id: string };
@@ -232,6 +235,14 @@ const InboxHost = resource((file: InboxFile) => {
     delete thread.session;
     file.store.setThread(thread);
   };
+  /** Refuses what was pressed before somebody wrote in the thread: a delete or an archive goes by what was seen (alto-ui/as-seen). */
+  const unchanged = (id: string, saw?: string[]) => {
+    if (!allSeen(state, id, saw)) throw new StatewireReject("Something new came in that thread since, so it stays.", { code: "changed" });
+  };
+  /** The same for a thread's session: it keeps one it got since. */
+  const sameSession = (thread: Thread, saw?: string) => {
+    if (thread.session && !asSeen(thread.session.id, saw)) throw new StatewireReject("That thread got another session since, so it keeps it.", { code: "changed" });
+  };
   /** The person's own call: the page or a CLI, never an agent session. */
   const person = (ctx: StatewireHost.Ctx, what: string) => {
     if (!canWrite(ctx) || sessionOf(ctx.caller)) throw new StatewireReject(`Only the inbox's person ${what}.`, { code: "forbidden" });
@@ -250,19 +261,21 @@ const InboxHost = resource((file: InboxFile) => {
       state.threads.unshift(thread);
       return { id };
     },
-    remove(id: string) {
+    remove(id: string, saw?: string[]) {
       person(this, "deletes a thread");
       // A thread already gone answers as removed.
       if (typeof id !== "string" || !state.threads.some((t) => t.id === id)) return { removed: String(id) };
+      unchanged(id, saw);
       file.store.removeThread(id);
       state.threads = state.threads.filter((t) => t.id !== id);
       state.messages = state.messages.filter((m) => m.thread !== id);
       return { removed: id };
     },
-    archive(threadId: string) {
+    archive(threadId: string, saw?: string[]) {
       person(this, "archives a thread");
       const thread = find(threadId);
       if (thread.archived) return { id: thread.id };
+      unchanged(thread.id, saw);
       // An archived thread has no session: the page ended or let go of it first.
       thread.archived = Date.now();
       delete thread.session;
@@ -278,12 +291,13 @@ const InboxHost = resource((file: InboxFile) => {
       file.store.setThread(thread);
       return { id: thread.id };
     },
-    bind(threadId: string, session: ThreadSession) {
+    bind(threadId: string, session: ThreadSession, saw?: string) {
       person(this, "picks a thread's session");
       const thread = live(find(threadId));
       const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
       if (!session || typeof session.id !== "string" || !/^as_[A-Za-z0-9_-]{22}$/.test(session.id)) throw new StatewireReject("Send the session alto.agents gave.", { code: "bad-session" });
       const handed = thread.session?.id !== session.id;
+      if (handed) sameSession(thread, saw);
       thread.session = { id: session.id, name: str(session.name, 80), host: str(session.host, 80), provider: str(session.provider, 80), by: String(this.caller.auth), at: Date.now() };
       delete thread.endedSession;
       file.store.setThread(thread);
@@ -291,10 +305,11 @@ const InboxHost = resource((file: InboxFile) => {
       if (handed) file.events.emit("thread.bound", { thread: thread.id, title: thread.title, at: Date.now(), session: session.id }, this.caller);
       return { id: thread.id };
     },
-    unbind(threadId: string) {
+    unbind(threadId: string, saw?: string) {
       person(this, "unbinds a thread");
       const thread = find(threadId);
       if (!thread.session) return { id: thread.id };
+      sameSession(thread, saw);
       delete thread.session;
       file.store.setThread(thread);
       return { id: thread.id };

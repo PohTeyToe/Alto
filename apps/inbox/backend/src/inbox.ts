@@ -18,6 +18,22 @@ export type Message = { id: string; thread: string; at: number; from: "person" |
 /** Threads as they were made, newest first; messages oldest first. */
 export type State = { threads: Thread[]; messages: Message[] };
 
+/** How many of a thread's newest messages a page names: with fewer, it named them all. */
+const NAMED = 20;
+/** What a page saw of a thread, for a delete or an archive (alto-ui/as-seen): the ids of its newest messages, oldest first. */
+export const seenIn = (state: Pick<State, "messages">, thread: string): string[] => state.messages.filter((m) => m.thread === thread).slice(-NAMED).map((m) => m.id);
+
+/**
+ * Whether somebody who saw it as `saw` saw all of a thread. Every message from the first of those on is one of them, or
+ * every one where they named them all: not only the newest, since their own words, sent with the press, can land after an
+ * answer they didn't see.
+ */
+export function allSeen(state: Pick<State, "messages">, thread: string, saw: unknown): boolean {
+  if (!Array.isArray(saw)) return true;
+  const ids = state.messages.filter((m) => m.thread === thread).map((m) => m.id);
+  return ids.slice(saw.length < NAMED ? 0 : Math.max(0, ids.indexOf(saw[0]))).every((id) => saw.includes(id));
+}
+
 /** The most threads and messages a file keeps (the page holds them all), and the longest message and title. */
 export const MAX_THREADS = 200;
 export const MAX_MESSAGES = 5000;
