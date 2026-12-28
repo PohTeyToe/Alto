@@ -12,6 +12,8 @@ export const RETURN_HASH = "alto:return-hash";
  * stopped.
  */
 let leaving = false;
+/** How long taps don't count once the page is on its way out, which may be stopped. Welcome in the page of a first visit goes by it too (welcome-page.ts). */
+export const LEAVING_MS = 10_000;
 addEventListener("pageshow", (e) => {
   leaving = false;
   // Back, from a sign-in that was left.
@@ -20,7 +22,7 @@ addEventListener("pageshow", (e) => {
 export function leave(url: string) {
   if (leaving) return;
   leaving = true;
-  setTimeout(() => (leaving = false), 10_000);
+  setTimeout(() => (leaving = false), LEAVING_MS);
   location.assign(url);
 }
 
@@ -158,7 +160,7 @@ const HANDOFF_PAGE = "/api/auth/handoff";
 function handOff(back: string) {
   if (leaving) return;
   leaving = true;
-  setTimeout(() => (leaving = false), 10_000);
+  setTimeout(() => (leaving = false), LEAVING_MS);
   const h = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const here = inDesktop() ? `${HANDOFF_PAGE}/failed?return=${encodeURIComponent(back)}` : `/api/auth/login?return=${encodeURIComponent(back)}`;
   const started = fetch(`${HANDOFF_PAGE}/start`, { method: "POST", keepalive: true, credentials: "same-origin", body: new URLSearchParams({ h, return: back, ...(inDesktop() && { desktop: "1" }) }) });

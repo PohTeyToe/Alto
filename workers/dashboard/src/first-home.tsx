@@ -11,7 +11,7 @@ import { loadAccount } from "./lib/cloud";
 import { Welcome } from "./components/Welcome";
 import { showFirst } from "./first-home-page";
 import { WELCOME_KEY, showWelcome } from "./welcome-page";
-import { PRESSED } from "./lib/sign-in";
+import { LEAVING_MS, PRESSED } from "./lib/sign-in";
 import { FOR_GUESTS } from "./lib/public-apps";
 
 /** The page's markup, in the look the stand-ins of the browser's own say (scripts/first-home.ts). */
@@ -33,7 +33,7 @@ export async function draw(): Promise<string> {
 export const script = `(${showFirst})(${welcomeView}, ${JSON.stringify(WELCOME_ROOM)}, ${JSON.stringify(WELCOME_KEY)});`;
 /** The dialog over Home until it is answered, the same in every look, and the script that says who sees it. */
 export const welcome = renderToString(<Welcome />);
-export const welcomeScript = `(${showWelcome})(${JSON.stringify(WELCOME_KEY)}, ${JSON.stringify(PRESSED)});`;
+export const welcomeScript = `(${showWelcome})(${JSON.stringify(WELCOME_KEY)}, ${JSON.stringify(PRESSED)}, ${LEAVING_MS});`;
 export const font = { name: FONT, file: WELCOME_FONT_FILE };
 /** The icons on it, which the page has in itself. */
 export const icons = FOR_GUESTS.map((e) => `/apps/${e.icon}`);
