@@ -356,7 +356,8 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
 
   // Calls. The answers themselves are untouched, but for Statewire's stream (readAnswers): the browser's own record of a
   // load says when a streamed one ended.
-  const calls = new Set<{ url: string; at: number }>();
+  type Load = { url: string; at: number; signal?: AbortSignal | null; aborted?: () => void };
+  const calls = new Set<Load>();
   /**
    * What the page waits for, of every kind that can bring it something (`loading`):
    *   fetch           until the browser's record of the load says that its answer ended, it is aborted, or RECORD_MAX_MS
@@ -366,8 +367,19 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
    * Only until the page has painted: nobody asks after that, and a page that runs for hours keeps nothing here.
    */
   const awaited = new Set<object>();
-  const bodies = new Set<{ url: string; at: number }>();
+  const bodies = new Set<Load>();
   let recorded = false;
+  /** Nothing more is waited for from it (`loading`); a call may still run. */
+  const came = (load: Load) => {
+    awaited.delete(load);
+    bodies.delete(load);
+  };
+  /** A load is over, wherever it is kept: its record came, it failed, or the page aborted it. */
+  const ended = (load: Load) => {
+    came(load);
+    calls.delete(load);
+    if (load.aborted) load.signal?.removeEventListener("abort", load.aborted);
+  };
   const waitFor = (what: object) => {
     if (!painted()) return void awaited.add(what);
     awaited.clear();
@@ -378,14 +390,8 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
   try {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        for (const open of [calls, bodies]) {
-          for (const call of open) {
-            if (call.url !== entry.name || entry.startTime + 1 < call.at) continue;
-            open.delete(call);
-            awaited.delete(call);
-            break;
-          }
-        }
+        const load = [...calls, ...bodies].find((l) => l.url === entry.name && entry.startTime + 1 >= l.at);
+        if (load) ended(load);
       }
     }).observe({ type: "resource" });
     recorded = true;
@@ -395,21 +401,24 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
   window.fetch = new Proxy(window.fetch, {
     apply(target, self, args: Parameters<typeof fetch>) {
       const answer = Reflect.apply(target, self, args) as Promise<Response>;
-      const load: { url: string; at: number; signal?: AbortSignal | null } = { url: "", at: performance.now() };
-      const over = () => {
-        awaited.delete(load);
-        bodies.delete(load);
-      };
+      const load: Load = { url: "", at: performance.now() };
       waitFor(load);
       answer.then(
         (res) => {
-          const { url, signal } = load;
-          if (!awaited.has(load) || !recorded || !/^https?:/.test(url) || !res.body || signal?.aborted || /event-stream|ndjson/i.test(res.headers.get("content-type") ?? "")) return over();
-          bodies.add(load);
-          signal?.addEventListener("abort", over, { once: true });
-          setTimeout(over, RECORD_MAX_MS);
+          const type = res.headers.get("content-type") ?? "";
+          if (awaited.has(load) && recorded && /^https?:/.test(load.url) && res.body && !/event-stream|ndjson/i.test(type)) {
+            bodies.add(load);
+            setTimeout(() => (calls.has(load) ? came(load) : ended(load)), RECORD_MAX_MS);
+          } else came(load);
+          if (!res.body || !/event-stream|ndjson|text\/plain|octet-stream/i.test(type)) calls.delete(load);
+          // WebKit keeps no record of an aborted load. The page gets nothing more of it, and can't send it again: what it
+          // carried is saved or not as its answer said (carries), and moving the page changes nothing at its host.
+          if (load.signal?.aborted) return ended(load);
+          if (!bodies.has(load) && !calls.has(load)) return;
+          load.aborted = () => ended(load);
+          load.signal?.addEventListener("abort", load.aborted);
         },
-        over,
+        () => ended(load),
       );
       try {
         const [input, init] = args;
@@ -418,14 +427,13 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
         const url = new URL(req ? req.url : String(input), document.baseURI);
         url.hash = "";
         load.url = url.href;
-        load.signal = init?.signal ?? req?.signal;
+        load.signal = init?.signal === undefined ? req?.signal : init.signal;
         // A call to a file's host has the app's token (@alto-os/sdk's directFetch).
         const headers = new Headers(init?.headers ?? req?.headers);
         const toHost = headers.has("authorization");
         // Statewire's stream stays open for as long as the page does.
         const stream = url.pathname.endsWith("/sw/stream");
         const counts = method !== "GET" && method !== "HEAD" && !stream;
-        const call = counts ? { url: url.href, at: performance.now() } : undefined;
         // Its frames are carried by their commands' answers, never by the call's own.
         const frames = url.pathname.endsWith("/sw/frames");
         const arrived = counts && !frames ? carries(init?.body) : undefined;
@@ -433,16 +441,13 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
         const commands = stream ? (clients.get(id) ?? commandsOf()) : frames ? leases.get(headers.get("Statewire-Lease") ?? "") : undefined;
         const body = commands && init?.body;
         commands?.sent(body instanceof ArrayBuffer || ArrayBuffer.isView(body) ? new TextDecoder().decode(body as BufferSource) : body);
-        if (call) calls.add(call);
+        if (counts) calls.add(load);
         answer.then(
           (res) => {
             if (toHost) lost = undefined;
             if (res.ok) arrived?.();
-            const type = res.headers.get("content-type") ?? "";
-            if (call && (!res.body || !/event-stream|ndjson|text\/plain|octet-stream/i.test(type))) calls.delete(call);
           },
           (error: unknown) => {
-            if (call) calls.delete(call);
             if (toHost && (error as { name?: unknown } | null)?.name === "TypeError") lost ??= performance.now();
           },
         );
@@ -561,7 +566,7 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
     }
     for (const call of calls) {
       if (now - call.at < CALL_MAX_MS) return "call";
-      calls.delete(call);
+      ended(call);
     }
     for (const m of document.querySelectorAll<HTMLMediaElement>("audio, video")) if (!m.paused && !m.ended && !m.muted && m.volume > 0) return "playing";
     // Last, what the app itself may know better (alto.onRestart): none of the above hides behind it.
