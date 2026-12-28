@@ -395,7 +395,7 @@ async function undo(p: string) {
 
 function discard() {
   edits++;
-  keepEdit(undefined);
+  keepEdits(listOf(own.kept<KeptEdits>(editKey())).filter((k) => !isOf(undefined)(k)));
   changes = new Map();
   message = "";
   editing = false;
@@ -1415,7 +1415,7 @@ async function fileView(p: string): Promise<ReactNode> {
   );
 }
 
-/** The file being edited and its text, kept for the person alone (alto-ui/own-kept) until Done or Cancel: one per repository. */
+/** The files being edited and their text, kept for the person alone (alto-ui/own-kept) until Done or Cancel: a repository's together, the last one typed in first. */
 const own: Own = ownKept({
   left() {
     if (!started) return;
@@ -1424,8 +1424,9 @@ const own: Own = ownKept({
     void render();
   },
   // One left open before: its editor again, unless they have gone to another file.
-  known(_, now) {
-    if (!started || now.has(editKey())) return;
+  known(before, now) {
+    if (now.has(editKey())) return keepEdits([...listOf(now.get(editKey()) as KeptEdits), ...listOf(before<KeptEdits>(editKey()))]);
+    if (!started) return;
     const left = keptEdit();
     if (!left || (path && left.path !== path)) return;
     path = left.path;
@@ -1435,10 +1436,17 @@ const own: Own = ownKept({
 });
 type KeptEdit = { branch: string; path: string; was: string; text: string };
 const editKey = () => `codestorage:edit:${id}`;
-const keepEdit = (edit: KeptEdit | undefined) => own.keep(editKey(), edit);
-function keptEdit(p?: string): KeptEdit | undefined {
-  const k = own.kept<KeptEdit>(editKey());
-  return k && k.branch === branch && (p === undefined || k.path === p) ? k : undefined;
+/** One alone is from before there were several (Dec 28, 2026). None is left after January 28, 2027 (alto-ui/kept KEEP_DAYS). */
+type KeptEdits = KeptEdit | KeptEdit[];
+const listOf = (kept: KeptEdits | undefined) => [kept ?? []].flat();
+const isOf = (p: string | undefined) => (k: KeptEdit) => k.branch === branch && (p === undefined || k.path === p);
+const keepEdits = (all: KeptEdit[]) => own.keep(editKey(), all.length ? all : undefined);
+const keptEdit = (p?: string) => listOf(own.kept<KeptEdits>(editKey())).find(isOf(p));
+/** Of the file `p` on this branch; none: it is done with. */
+function keepEdit(p: string, edit?: Omit<KeptEdit, "branch" | "path">) {
+  const all = listOf(own.kept<KeptEdits>(editKey()));
+  const was = all.find(isOf(p));
+  keepEdits([...(edit ? [{ branch, path: p, ...edit }] : []), ...all.filter((k) => k !== was)]);
 }
 
 /**
@@ -1479,7 +1487,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
       // stages nothing either, as with Cancel; a draft another window kept meanwhile stands. A later edit came first: it stands.
       if (value === from()) edits++;
       else if (!(await stageText(p, value, data))) return;
-      keepEdit(undefined);
+      keepEdit(p);
       editing = false;
       await render();
     };
@@ -1496,7 +1504,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
             </Editing>
             <Grow />
             {left && left.was !== text.replace(/\r\n?/g, "\n") && <span className={NOTE}>The file changed since you began this edit.</span>}
-            <Button variant="ghost" size="sm" onClick={() => (edits++, keepEdit(undefined), (editing = false), void render())}>
+            <Button variant="ghost" size="sm" onClick={() => (edits++, keepEdit(p), (editing = false), void render())}>
               Cancel
             </Button>
             <Button size="sm" title="Keep this edit with your changes (Ctrl/Cmd+S)" onClick={() => void done(area?.value ?? text)}>
@@ -1513,7 +1521,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
           text={left?.text ?? text}
           label={`Edit ${p}`}
           onDone={done}
-          onInput={(value) => keepEdit({ branch, path: p, was: from(), text: value })}
+          onInput={(value) => keepEdit(p, { was: from(), text: value })}
         />
       </Box>
     );

@@ -688,8 +688,14 @@ let said = 0;
 /** Where the person was, and what they looked for: theirs alone. The page is there before it is known whose it is. */
 const following: Follow = { left: () => {}, known: () => {} };
 const theirs: Own = ownKept({ left: () => following.left(), known: (...had) => following.known(...had) });
-/** A visit as this page can take it up: Alto may have opened it somewhere else since, and then only the right panel is as it was. */
-const asLeft = (visit: Visit) => ({ ...visit, here: samePlace(visit.places[visit.at]!, placeAt()) });
+/** A visit that begins at `place`. */
+const visitAt = (place: Place): Visit => ({ places: [place], at: 0, marked: [], query: "", filter: NO_FILTER, tabs: [], shown: [""], scrolled: {}, page: 0 });
+/** `visit` as this page can take it up: Alto may have opened it somewhere else since, and then only the right panel is as it was. */
+const takenUp = (visit: Visit | undefined): Visit => {
+  const at = placeAt();
+  if (!visit || samePlace(visit.places[visit.at]!, at)) return visit ?? visitAt(at);
+  return { ...visitAt(at), tabs: visit.tabs, shown: visit.shown, scrolled: { places: visit.scrolled.places } };
+};
 
 function App() {
   const [listed, setListed] = useState<FileIndex>();
@@ -700,29 +706,25 @@ function App() {
   const index = useMemo(() => listed && { ...listed, files: listed.files.filter((f) => !trash.some((t) => t.key === f.key)) }, [listed, trash]);
   const [failed, setFailed] = useState<string>();
   /** Where the person has been, for Back and Forward. */
-  const [last] = useState(() => {
-    const visit = theirs.kept<Visit>(VISIT);
-    return visit && asLeft(visit);
-  });
-  const back = last?.here ? last : undefined;
-  const [trail, setTrail] = useState<{ places: Place[]; at: number }>(back ? { places: back.places, at: back.at } : { places: [placeAt()], at: 0 });
+  const [last] = useState(() => takenUp(theirs.kept<Visit>(VISIT)));
+  const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: last.places, at: last.at });
   /** The ids of what is selected: one thing, or several that a band touched or a press with Shift or ⌘ took in. */
-  const [marked, setMarked] = useState<string[]>(back?.marked ?? []);
+  const [marked, setMarked] = useState<string[]>(last.marked);
   const setSelected = (id: string) => setMarked(id ? [id] : []);
-  const [beside, setBeside] = useState<Beside>({ tabs: [], shown: last?.shown ?? [""] });
+  const [beside, setBeside] = useState<Beside>({ tabs: [], shown: last.shown });
   /** The tabs still to come back: once their files are listed. */
-  const [coming, setComing] = useState<string[]>(last?.tabs ?? []);
+  const [coming, setComing] = useState<string[]>(last.tabs);
   /** Some are where a host or an app didn't answer: they are kept, unseen, for when it does. */
   const [missed, setMissed] = useState(false);
-  const [query, setQuery] = useState(back?.query ?? "");
+  const [query, setQuery] = useState(last.query);
   const [searching, setSearching] = useState(false);
   const [view, setView] = useKept<View>("view", ["icons", "list", "table", "columns", "gallery"], "icons");
   const [sort, setSort] = useKept<Kept>("sort", SORTS, "name");
   const [timed, setTimed] = useKept<Kept>("sort-timed", SORTS, "date");
   const [columns, setColumns] = useState(() => kept<TableColumns>("columns") ?? COLUMNS);
   const [perPage, setPerPage] = useKept<PageSize>("page-size", PAGE_SIZES, "10");
-  const [leaf, setLeaf] = useState(back?.page ?? 0);
-  const [filter, setFilter] = useState(back?.filter ?? NO_FILTER);
+  const [leaf, setLeaf] = useState(last.page);
+  const [filter, setFilter] = useState(last.filter);
   const [over, setOver] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [ask, setAsk] = useState<Ask>();
@@ -915,7 +917,7 @@ function App() {
   }, [index, coming]);
 
   /** How far each is still to be scrolled, as what is in it comes. */
-  const toScroll = useRef<Scrolled>({ places: last?.scrolled.places, pane: back?.scrolled.pane, across: back?.scrolled.across });
+  const toScroll = useRef<Scrolled>({ ...last.scrolled });
   useLayoutEffect(() => {
     for (const [of, box] of scrollers()) {
       const to = toScroll.current[of];
@@ -1015,13 +1017,22 @@ function App() {
   };
   /** The page of the list that comes with a visit: it isn't the first one of another place or search. */
   const cameWith = useRef<number>(undefined);
+  /** Puts a visit on the page, each part of it. */
+  const put: { [Part in keyof Visit]: (to: Visit) => void } = {
+    places: ({ places, at }) => setTrail({ places, at }),
+    at: () => {},
+    marked: ({ marked }) => setMarked(marked),
+    query: ({ query }) => setQuery(query),
+    filter: ({ filter }) => setFilter(filter),
+    tabs: ({ tabs }) => setComing(tabs),
+    shown: ({ shown }) => setBeside({ tabs: [], shown }),
+    scrolled: ({ scrolled }) => (toScroll.current = { ...scrolled }),
+    page: ({ page }) => (cameWith.current = page),
+  };
+  const show = (visit: Visit) => Object.values(put).forEach((part) => part(visit));
   // Signed out in another tab: the page goes on, without what they looked for.
   following.left = () => {
-    setQuery("");
-    setMarked([]);
-    setComing([]);
-    setBeside({ tabs: [], shown: [""] });
-    setTrail(({ places, at }) => ({ places: [places[at]!], at: 0 }));
+    show(visitAt(here));
     theirs.keep(VISIT, undefined);
   };
   // Their last visit comes back, unless they have begun another one by now.
@@ -1029,17 +1040,7 @@ function App() {
     const visit = before<Visit>(VISIT);
     const begun = trail.places.length > 1 || query || marked.length || filter !== NO_FILTER || beside.tabs.length || coming.length;
     if (!visit || begun) return remember.current();
-    const last = asLeft(visit);
-    setComing(last.tabs);
-    setBeside((now) => ({ ...now, shown: last.shown }));
-    toScroll.current = { places: last.scrolled.places, ...(last.here && last.scrolled) };
-    if (last.here) {
-      setTrail({ places: last.places, at: last.at });
-      setMarked(last.marked);
-      setQuery(last.query);
-      setFilter(last.filter);
-      cameWith.current = last.page;
-    }
+    show(takenUp(visit));
     theirs.keep(VISIT, visit);
   };
   useEffect(() => remember.current(), [trail, marked, query, filter, beside, coming, view, leaf, index]);

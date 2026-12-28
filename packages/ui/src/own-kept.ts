@@ -19,6 +19,7 @@ import { backend, CloudError } from "@alto-os/sdk";
 import { forget, keep, kept } from "./kept";
 
 export type Own = {
+  /** What is kept under a key, for the page to show: once read it counts as seen, and the next `keep` writes over it. */
   kept<T>(key: string): T | undefined;
   /** As alto-ui/kept's. */
   keep(key: string, value: unknown, now?: "now"): void;
