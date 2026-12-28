@@ -185,7 +185,8 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
   const close = useRef(() => {});
   close.current = () => open && onClose();
 
-  useLayoutEffect(() => (slot && layer.current ? follow(slot, layer.current) : undefined), [slot]);
+  // The panel loads as it first opens: closed again by then, its slot has just left the page.
+  useLayoutEffect(() => (slot?.isConnected && layer.current ? follow(slot, layer.current) : undefined), [slot]);
 
   // Chat isn't here yet: opening it adds it, and it is the assistant's app then. Removed while it is open, it closes: only
   // the next open adds it again.
