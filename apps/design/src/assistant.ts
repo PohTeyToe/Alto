@@ -3,7 +3,7 @@ import { apply, artboard, duplicate, type Design, type Op } from "./model";
 import { parseJsx, prepare, syntax } from "./jsx";
 import { importPicture } from "./pictures";
 
-type Desk = { doc: Design; revision: number; selected?: string; write?: (changes: Op[], revision: number, request: string) => Promise<{ revision: number }> };
+type Desk = { page: string; doc: Design; revision: number; selected?: string; write?: (changes: Op[], revision: number, request: string) => Promise<{ revision: number }> };
 type Action = { type: "artboard"; name: string; width?: number; height?: number; jsx?: string }
   | { type: "append"; id: string; jsx: string } | { type: "duplicate"; id: string } | Op;
 
@@ -25,7 +25,8 @@ export class DesignAssistant extends Assistant {
           description: 'Apply ordered actions. Use {type:"artboard",name,width,height,jsx} for a new screen, {type:"append",id,jsx} inside an existing container, {type:"duplicate",id} for a variant, {type:"style",id,style} to patch CSS, {type:"set",id,fields:{text}} to change words, {type:"move",id,parent,index} to move. Returns inserted IDs. ' + syntax,
           inputSchema: { type: "object", properties: { actions: { type: "array", items: { type: "object" } } }, required: ["actions"] },
           act: async ({ actions }: { actions: Action[] }) => {
-            const write = this.desk?.write;
+            if (this.desk?.page !== desk.page) throw new Error("Return to the original page to continue this edit.");
+            const write = desk.write && this.desk.write;
             if (!write) throw new Error("Only editors can change the design.");
             if (!Array.isArray(actions) || !actions.length || actions.length > 100) throw new Error("Send 1 to 100 actions.");
             let next = doc;

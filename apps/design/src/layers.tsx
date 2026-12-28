@@ -1,17 +1,73 @@
-import { ArrowDown01Icon, ArrowRight01Icon, Image01Icon, Layers01Icon, Search01Icon, SquareLock01Icon, SquareUnlock01Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
-import { Icon, IconButton, Panel, Segments, TextField, useNarrow } from "alto-ui/kit";
+import { MoreHorizontalIcon, ArrowDown01Icon, ArrowRight01Icon, Image01Icon, Layers01Icon, Search01Icon, SquareLock01Icon, SquareUnlock01Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
+import { Confirm, Dialog, Item, Menu, Icon, IconButton, Panel, Segments, TextField, useNarrow } from "alto-ui/kit";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Sheet, PageEdit } from "../backend/src/store";
 import { container, layers, make, moveTo, type Design, type Layer, type Op } from "./model";
 
 export type LibrarySection = "Tokens" | "Data" | "Fonts";
-type Props = {
+type PagesProps = {
+  pages: Sheet[]; page: string; choose: (id: string) => void;
+  manage?: (id: string, op: PageEdit) => Promise<boolean>;
+};
+
+function Pages({ pages, page, manage, choose }: PagesProps) {
+  const [draft, setDraft] = useState<{ id: string; type: "create" | "rename"; name: string }>();
+  const [removing, remove] = useState<Sheet>();
+  const [saving, save] = useState(false);
+  const [folded, fold] = useState(false);
+  const active = pages.find((p) => p.id === page)!;
+  const label = draft?.type === "create" ? "New page" : "Rename page";
+  return <div className="design-pages">
+    <div className="design-layer-head">
+      <button className="tb" type="button" aria-expanded={!folded} onClick={() => fold(!folded)}>
+        <Icon name={folded ? ArrowRight01Icon : ArrowDown01Icon} /><span>{folded ? active.name : "Pages"}</span>
+      </button>
+      {manage && <IconButton label="New page" icon="plus" onClick={() => setDraft({ id: page, type: "create", name: "Page " + (pages.length + 1) })} />}
+    </div>
+    {!folded && <div className="design-page-list">
+      {pages.map((p, i) => <div key={p.id} className="design-branch" data-chosen={p.id === page || undefined}>
+        <button className="design-row" type="button" aria-current={p.id === page ? "page" : undefined} onClick={() => choose(p.id)}>
+          <Icon name="rail" /><span>{p.name}</span>
+        </button>
+        {manage && <Menu label={"Options for " + p.name} trigger={<button type="button" className="ib" aria-label={"Options for " + p.name}><Icon name={MoreHorizontalIcon} /></button>}>
+          <Item onSelect={() => setDraft({ id: p.id, type: "rename", name: p.name })}>Rename page…</Item>
+          <Item onSelect={() => void manage(p.id, { type: "create", name: p.name.slice(0, 95) + " copy", copy: true })}>Duplicate page</Item>
+          {!!i && <Item onSelect={() => void manage(p.id, { type: "reorder", index: i - 1 })}>Move up</Item>}
+          {i < pages.length - 1 && <Item onSelect={() => void manage(p.id, { type: "reorder", index: i + 1 })}>Move down</Item>}
+          {pages.length > 1 && <Item onSelect={() => remove(p)}>Delete page…</Item>}
+        </Menu>}
+      </div>)}
+    </div>}
+    {draft && manage && <Dialog open title={label} onOpenChange={(v) => !v && setDraft(undefined)}>
+      <form className="design-form" onSubmit={async (e) => {
+        e.preventDefault();
+        if (saving || !draft.name.trim()) return;
+        save(true);
+        if (await manage(draft.id, { type: draft.type, name: draft.name })) { setDraft(undefined); fold(false); }
+        save(false);
+      }}>
+        <TextField autoFocus label="Page name" value={draft.name} maxLength={100} onFocus={(e) => e.target.select()} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+        <div className="design-actions">
+          <button type="button" className="muted-btn" onClick={() => setDraft(undefined)}>Cancel</button>
+          <button type="submit" className="solid-btn" disabled={!draft.name.trim() || saving}>{draft.type === "create" ? "Create" : "Rename"}</button>
+        </div>
+      </form>
+    </Dialog>}
+    <Confirm open={!!removing} onOpenChange={(v) => !v && remove(undefined)} title="Delete this page?" action="Delete"
+      onAction={() => { if (removing) void manage?.(removing.id, { type: "delete" }); remove(undefined); }}>
+      This removes {removing?.name} and all its artboards for everyone in this file.
+    </Confirm>
+  </div>;
+}
+
+type Props = PagesProps & {
   doc: Design; chosen: string[]; width: number; size: (width: number) => void;
   pick: (id: string, extend: boolean) => void; close: () => void;
   edit?: (ops: Op[]) => Promise<boolean>; library: (section: LibrarySection) => void;
   insert: (node: Layer) => void;
 };
 
-export function LayerList({ doc, chosen, width, size, pick, close, edit, library, insert }: Props) {
+export function LayerList({ doc, chosen, width, size, pick, close, edit, library, insert, ...pages }: Props) {
   const [tab, setTab] = useState("Layers");
   const [query, search] = useState("");
   const [choices, fold] = useState<Map<string, boolean>>(() => new Map());
@@ -110,6 +166,7 @@ export function LayerList({ doc, chosen, width, size, pick, close, edit, library
   return <Panel name="Layers" left width={width} onWidth={narrow ? undefined : size} onClose={close}
     actions={tab === "Layers" && edit && <button type="button" className="tb" aria-pressed={multi} onClick={() => chooseMany(!multi)}>{multi ? "Done" : "Select"}</button>}>
     <div className="design-browser">
+      <Pages {...pages} />
       <Segments label="Browse" value={tab} onChange={(tab) => { setTab(tab); search(""); }} options={["Layers","Assets"].map((value) => ({ label: value, value }))} />
       <TextField label="Search layers and assets" placeholder="Search" icon={Search01Icon} clear value={query} onChange={(e) => search(e.target.value)} />
       {tab === "Layers" ? <>
@@ -118,7 +175,7 @@ export function LayerList({ doc, chosen, width, size, pick, close, edit, library
           <button type="button" className="tb" onClick={() => fold(new Map(all.filter((n) => n.children.length).map((n) => [n.id, !folded])))}>{folded ? "Expand all" : "Collapse all"}</button>
         </div>}
         <ul className="design-tree" ref={tree}>{list}</ul>
-        {!list.length && <p>No matching layers</p>}
+        {!list.length && <p>{needle ? "No matching layers" : "No artboards on this page"}</p>}
       </> : <>
         {edit && <div className="design-actions">{(["Tokens","Fonts","Data"] as const).map((section) =>
           <button key={section} className="tb" type="button" onClick={() => library(section)}>{section}</button>)}</div>}

@@ -6,6 +6,8 @@ import type { HerePerson } from "alto-ui/here";
 import { Confirm, CreateTiles, Dialog, FileInput, Icon, IconButton, Item, Line, Menu, Sub, useNarrow } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { Viewport } from "../../frame/src/model/types";
+import type { PageEdit } from "../backend/src/store";
 import type { State } from "../backend/src/host";
 import { Bar } from "./bar";
 import { Canvas, elementOf } from "./canvas";
@@ -38,18 +40,21 @@ const items = [
 
 type Props = {
   children: ReactNode;
+  choose: (id: string) => void; manage: (target: string, op: PageEdit) => Promise<boolean>; backup: () => void;
+  importPages: (file: File) => Promise<boolean>;
+  views: Map<string, Viewport>;
   worker: LiveWorker; state: State; selected?: Layer; select: (id?: string) => void; canEdit: boolean; me?: string;
   people: HerePerson[]; edit: (changes: Op[] | "undo" | "redo", revision?: number) => Promise<boolean>;
   run: (work: () => Promise<unknown>) => Promise<boolean>;
 };
-type Modal = "Image" | "JSX" | "Preview" | "Code" | LibrarySection;
+type Modal = "Design" | "Image" | "JSX" | "Preview" | "Code" | LibrarySection;
 const shapes = [
   { name: "Rectangle", icon: SquareIcon, width: 144, height: 96, borderRadius: 8 },
   { name: "Ellipse", icon: CircleIcon, width: 96, height: 96, borderRadius: "50%" },
   { name: "Line", icon: MinusSignIcon, width: "100%", height: 1, borderRadius: 0 },
 ];
 
-export function Editor({ worker, state, selected, select, canEdit, me, people, edit, run, children }: Props) {
+export function Editor({ importPages, views, choose, manage, backup, worker, state, selected, select, canEdit, me, people, edit, run, children }: Props) {
   useDrawing(state);
   const { doc } = state;
   const narrow = useNarrow();
@@ -263,6 +268,7 @@ export function Editor({ worker, state, selected, select, canEdit, me, people, e
     {components.length > 0 && <Sub label="Instance">{components.map((node) => <Item key={node.id} onSelect={() => void add([make("instance", node.name, { source: node.id })])}>{node.name}</Item>)}</Sub>}
     <Line />
     <Item onSelect={() => open("JSX")}>Insert JSX…</Item>
+    <Item onSelect={() => open("Design")}>Import pages…</Item>
     <Item onSelect={() => open("Tokens")}>Tokens and data…</Item>
   </Menu>;
 
@@ -273,17 +279,17 @@ export function Editor({ worker, state, selected, select, canEdit, me, people, e
         <CreateTiles label="New artboard" tiles={sizes.map((s) => ({ label: s.name, icon: s.icon, color: s.color, sketch: s.sketch, onClick: () => create(s) }))} />
         <button type="button" className="muted-btn" onClick={() => open("JSX")}>Insert JSX</button>
       </>}
-    </div> : <Canvas {...{ state, people, selected, edit, focus }} canEdit={canEdit} extra={others.map((n) => n.id)} hand={hand || space} left={leftRoom} right={rightRoom} select={(id, multi) => pick(id, !narrow, multi)} inspect={() => inspect(true)} />}
-    <Bar open={{ file: worker.id, people, canEdit, run, download: () => download("Design.json", new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" })) }}
+    </div> : <Canvas {...{ state, views, people, selected, edit, focus }} canEdit={canEdit} extra={others.map((n) => n.id)} hand={hand || space} left={leftRoom} right={rightRoom} select={(id, multi) => pick(id, !narrow, multi)} inspect={() => inspect(true)} />}
+    <Bar open={{ file: worker.id, people, canEdit, run, download: backup }}
       left={<>
-        {canEdit && (board || redo) && <div className="pill design-history">
+        {canEdit && (board || undo || redo) && <div className="pill design-history">
           <IconButton icon="undo" shortcut="⌘Z" label="Undo" disabled={!undo} onClick={() => void edit("undo")} />
           <IconButton icon="redo" shortcut="⇧⌘Z" label="Redo" disabled={!redo} onClick={() => void edit("redo")} />
         </div>}
-        {(canEdit || board) && <div className="pill">
-          {board && <IconButton icon={Layers01Icon} label="Layers" shortcut="⌘B" on={left} onClick={toggleLayers} />}
+        <div className="pill">
+          <IconButton icon={Layers01Icon} label="Layers" shortcut="⌘B" on={left} onClick={toggleLayers} />
           {canEdit && insert}
-        </div>}
+        </div>
       </>}
       right={board && <div className="pill">
         {selected && <IconButton icon="panel-right" label="Properties" shortcut="⌘I" on={properties} onClick={() => inspect(!properties)} />}
@@ -302,12 +308,18 @@ export function Editor({ worker, state, selected, select, canEdit, me, people, e
         <IconButton label="Insert image" icon={Image01Icon} onClick={() => chooseImage()} />
       </>}
     </div>}
-    {board && left && <LayerList doc={doc} chosen={ids} width={leftRoom ? leftRoom - 16 : 264} size={setLeft} pick={reveal} edit={canEdit ? edit : undefined} close={() => showLayers(false)} library={library} insert={(node) => void add([node])} />}
+    {left && <LayerList pages={state.pages} page={state.page} manage={canEdit ? manage : undefined}
+      choose={(id) => { if (narrow) showLayers(false); choose(id); }} doc={doc} chosen={ids} width={leftRoom ? leftRoom - 16 : 264} size={setLeft} pick={reveal} edit={canEdit ? edit : undefined} close={() => showLayers(false)} library={library} insert={(node) => void add([node])} />}
     {properties && selected && <Inspector key={selected.id} node={selected} doc={doc} edit={edit} select={reveal}
       selected={chosen} canEdit={canEdit} lock={lock} width={rightRoom ? rightRoom - 16 : 296} size={setRight}
       group={() => void group()} ungroup={() => void ungroup()} picture={() => chooseImage(selected)}
       savePng={() => void run(png)} code={() => open("Code")} close={() => inspect(false)} duplicate={() => void copy()} remove={askRemove} library={library} />}
     {canEdit && (modal === "Tokens" || modal === "Data" || modal === "Fonts") && <Library start={modal} doc={doc} node={selected} edit={edit} close={close} />}
+    {canEdit && modal === "Design" && <Dialog open onOpenChange={(v) => !v && close()} title="Import pages" about="Add a downloaded Design JSON file. Each page is added separately. Existing pages stay in place.">
+      <FileInput label="Design JSON" accept={["application/json"]} value={[]} onChange={([file]) => {
+        if (file && !busy) { setBusy(true); void importPages(file).then((ok) => { if (ok) close(); }).finally(() => setBusy(false)); }
+      }} />
+    </Dialog>}
     {canEdit && modal === "Image" && <Dialog open onOpenChange={(v) => !v && close()} title={imageTarget ? "Replace image" : "Insert an image"}>
       <FileInput label="Image" accept={["image/png", "image/webp", "image/jpeg", "image/gif"]} value={[]} onChange={([file]) => file && image(file)} />
     </Dialog>}

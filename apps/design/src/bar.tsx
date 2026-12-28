@@ -54,7 +54,7 @@ function NameMenu({ file, download, canEdit, run }: Open) {
         width={200}
         onOpenChange={(open) => open && load()}
         trigger={
-          <button type="button" className="pill is-words pill-name">
+          <button type="button" className="pill is-words pill-name" aria-label={name}>
             <img src="/icon.svg" alt="" />
             <span>{name}</span>
             <Icon name="chevron-down" />
