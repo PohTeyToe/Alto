@@ -4,7 +4,7 @@
 /** The draft a conversation is about: its id (alto.drafts), which only the browser that made it knows, and its name. */
 export type Made = { id: string; name: string };
 /** A conversation as the sidebar lists it. `at`: when it was last added to. `rev`: counts its changes, so a page knows to read it again. */
-export type Head = { id: string; title: string; at: number; rev: number; made?: Made; /** It moved here from Alto's earlier chat, and its original is here whole (originals.ts): of when, in that browser. */ original?: number };
+export type Head = { id: string; title: string; at: number; rev: number; made?: Made; /** The newest turn in it (Saw), none in one nothing was said in since turns are counted. */ turn?: string; /** It moved here from Alto's earlier chat, and its original is here whole (originals.ts): of when, in that browser. */ original?: number };
 /** Conversations, the one added to last first. */
 export type State = { chats: Head[] };
 
@@ -20,6 +20,17 @@ export type Message =
   | { id: string; from: "person"; text: string; files?: Attached[] }
   /** `going`: it was still being written when this was kept, on the device with this id. `model`: the one that answered, where it isn't the one asked for. `again`: it took the place of an earlier answer, with its id. */
   | { id: string; from: "assistant"; parts: Part[]; going?: string; stop?: Stop; model?: string; again?: true };
+
+/**
+ * What the page saw of a conversation, for a delete that arrives after it went on somewhere else (alto-ui/as-seen): its
+ * newest turn, and its original. A turn is a question, an answer that began, or one that ended, not each step of an
+ * answer: who deletes a conversation while it is answered saw that it is. `own`: this page's turns the file hasn't
+ * answered yet, which are seen too.
+ */
+export type Saw = { turn: string | null; original: number | null; own: string[] };
+/** A question's turn is its message's id, an answer's the id of the run that writes it, and its end this. */
+export const endOf = (run: string) => `${run}:end`;
+export const beganBy = (turn: string) => turn.replace(/:end$/, "");
 
 /** Why another original isn't put in the place of the one here. */
 export const DIFFERS = "Your account has a different version of this conversation, so it was left as it is.";

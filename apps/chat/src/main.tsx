@@ -21,13 +21,14 @@ import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
 import { useCanWrite } from "alto-ui/live";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire, type StatewireClient } from "statewire";
+import { useStatewire, type Statewire, type StatewireClient } from "statewire";
 import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
 import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
 import type { Attached, Head, Linked, Made, Message, Part, State, Stop } from "../backend/src/chat";
 import type { Commands } from "../backend/src/host";
+import { markOf } from "alto-ui/as-seen";
 import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
@@ -74,9 +75,16 @@ const justMade = () => {
 
 const NONE: State = { chats: [] };
 
+/** A conversation is gone from the list as Delete is pressed, before the file answers; one that went on somewhere else since comes back. */
+function optimistic(draft: State, command: Statewire.Command<Commands>) {
+  if (command.method !== "remove") return;
+  const [id, saw] = command.params;
+  draft.chats = draft.chats.filter((c) => c.id !== id || (saw && !saw.own.length && (c.turn ?? null) !== saw.turn));
+}
+
 function Live({ worker, first }: { worker: LiveWorker; first?: First }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
   // Until the list comes, the page is there with skeletons for what it doesn't know. It stays where the list can't come:
   // what the person wrote or sent meanwhile is only in it.
@@ -183,6 +191,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const fresh = !head && !shown && !(loading && open);
   /** Nothing can come now: why is said over the box, where a narrow page shows it too. */
   const cant = loading && connection.degraded;
+  /** Counts the times a message went back to its box, or out of it, or an idea was put there: the box starts again with what is in it. */
+  const [boxes, setBoxes] = useState(0);
   const go = useCallback((id: string | undefined) => {
     setOpen(id);
     history.replaceState(null, "", id ? `/c/${id}` : "/");
@@ -193,6 +203,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     const gone = setTimeout(() => {
       if (now.current.held[open]?.rev === 0) return;
       setHeld(({ [open]: _, ...rest }) => rest);
+      if (boxGoes(open)) setBoxes((n) => n + 1);
       go(undefined);
     }, 0);
     return () => clearTimeout(gone);
@@ -229,14 +240,28 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     return () => void (current = false);
   }, [stale, open, head?.rev, worker, again]);
 
+  /** This page's turns in a conversation that the file hasn't answered (chat.ts Saw), with how many saves of each. */
+  const sent = useRef<Record<string, Map<string, number>>>({});
   /** A message of `chat` on this page, and in the file: the revision the file has then. */
   const put = (chat: string, message: Message) => setHeld((all) => {
     const messages = all[chat]?.messages ?? [];
     const next = messages.some((m) => m.id === message.id) ? messages.map((m) => (m.id === message.id ? message : m)) : [...messages, message];
     return { ...all, [chat]: { ...(all[chat] ?? { rev: 0 }), messages: next } };
   });
-  const save = async (chat: string, message: Message) => {
-    const { rev } = await commands.write(chat, message);
+  const save = async (chat: string, message: Message, how: { run?: string; over?: string } = {}) => {
+    const turn = how.run ?? message.id;
+    const own = (sent.current[chat] ??= new Map<string, number>());
+    own.set(turn, (own.get(turn) ?? 0) + 1);
+    const answered = () => void (own.get(turn)! > 1 ? own.set(turn, own.get(turn)! - 1) : own.delete(turn));
+    const there = now.current.state.chats.some((c) => c.id === chat);
+    const { rev } = await commands.write(chat, message, { ...how, ...(there && { there }) }).then(
+      (answer) => (answered(), answer),
+      (e: unknown) => {
+        // One without an answer may have arrived: it stays the page's own.
+        if (!carriedOut(e)) answered();
+        throw e;
+      },
+    );
     // Up to date still only if this was the one change since: with another's in between, it is read again.
     setHeld((all) => (all[chat]?.rev === rev - 1 ? { ...all, [chat]: { ...all[chat], rev } } : all));
     return rev;
@@ -248,8 +273,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     return held;
   };
 
-  /** Asks the model about `messages`, and keeps what it answers under `id`. */
-  async function run(chat: string, messages: Message[], id: string, about?: Head["made"], again?: true) {
+  /** Asks the model about `messages`, and keeps what it answers under `id`, in the place of `again`, the answer that was there. */
+  async function run(chat: string, messages: Message[], id: string, about?: Head["made"], again?: Message) {
     if (now.current.runs[chat]) return;
     const stop = new AbortController();
     let progress: Progress = { parts: [] };
@@ -257,22 +282,26 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       setRuns((all) => ({ ...all, [chat]: { stop: () => stop.abort(), now: progress } }));
       tellPages({ chat, now: progress });
     };
-    const message = (extra: Partial<Answer>): Answer => ({ id, from: "assistant", parts: progress.parts, ...(again && { again }), ...(progress.model && !sameModel(model, progress.model) && { model: progress.model }), ...extra });
+    const message = (extra: Partial<Answer>): Answer => ({ id, from: "assistant", parts: progress.parts, ...(again && { again: true }), ...(progress.model && !sameModel(model, progress.model) && { model: progress.model }), ...extra });
+    const how = { run: newId(), ...(again && { over: markOf(again) }) };
     // One write at a time, the newest last; a failed one is made up for by the next, and the last one says so.
     let writing: Promise<unknown> = Promise.resolve();
-    const write = (extra: Partial<Answer>) => (writing = writing.catch(() => {}).then(() => save(chat, message(extra))));
+    const write = (extra: Partial<Answer>) => (writing = writing.catch(() => {}).then(() => save(chat, message(extra), how)));
+    // Written again somewhere else, that one stays: this one needn't go on.
+    const step = () => void write({ going: DEVICE }).catch((e: unknown) => refusedAs(e) === "changed" && stop.abort());
     show();
     // So another page here knows that this one answers.
     const done = hold(chat);
-    void write({ going: DEVICE }).catch(() => {});
+    step();
     const work = {
       made: about ?? now.current.state.chats.find((c) => c.id === chat)?.made,
       make(made: { id: string; name: string }) {
+        const saw = work.made?.id ?? null;
         work.made = made;
         // Alto shows it, with the assistant's panel beside it: that page goes to this conversation.
         keep("made", { chat, at: Date.now() });
         tellPages({ look: chat });
-        void commands.about(chat, made).catch(unlessDeleted);
+        void commands.about(chat, made, saw).catch(unlessDeleted);
       },
     };
     let ended: Stop | undefined;
@@ -282,7 +311,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
         tell: (next) => {
           progress = next;
           show();
-          if (next.stepped) void write({ going: DEVICE }).catch(() => {});
+          if (next.stepped) step();
         },
       });
     } catch (e) {
@@ -291,14 +320,16 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     const last = message(ended ? { stop: ended } : {});
     put(chat, last);
     await writing.catch(() => {});
-    await save(chat, last).catch((e: unknown) => unlessDeleted(carriedOut(e) ? new Error("An answer may not be saved whole, as your account didn't confirm it. Copy it if you need it.") : e));
+    await save(chat, last, how).catch((e: unknown) => {
+      // What stays is shown.
+      if (refusedAs(e) === "changed") setHeld((all) => (all[chat] ? { ...all, [chat]: { ...all[chat], rev: -1 } } : all));
+      unlessDeleted(carriedOut(e) ? new Error("An answer may not be saved whole, as your account didn't confirm it. Copy it if you need it.") : e);
+    });
     done();
     tellPages({ chat, now: null });
     setRuns(({ [chat]: _, ...rest }) => rest);
   }
 
-  /** Counts the times a message went back to its box, or out of it, or an idea was put there: the box starts again with what is in it. */
-  const [boxes, setBoxes] = useState(0);
   /** Counts the times it became known whose words are kept here: the box on the page takes up what is in it. */
   const [known, setKnown] = useState(0);
   /** Puts an idea in the box of a new conversation, to read and send. What is attached there stays. */
@@ -334,11 +365,23 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       rev = await save(chat, message);
     } catch (e) {
       // Not kept, or nobody knows: the words go back to the box.
-      setHeld((all) => ({ ...all, [chat]: { ...all[chat]!, messages: all[chat]!.messages.flatMap((m) => (m.id !== message.id ? [m] : was ? [was] : [])) } }));
+      setHeld((all) => (all[chat] ? { ...all, [chat]: { ...all[chat], messages: all[chat].messages.flatMap((m) => (m.id !== message.id ? [m] : was ? [was] : [])) } } : all));
       if (refusedAs(e) === "went-on") {
         // What is there under this name stays, and this is a message of its own.
         note(id);
         return ask(text, own, quoted);
+      }
+      if (refusedAs(e) === "gone") {
+        // Deleted somewhere else since: the words are kept for a new conversation.
+        note(id);
+        setHeld(({ [chat]: _, ...rest }) => rest);
+        const here = named() === chat;
+        if (here) go(undefined);
+        boxGoes(chat);
+        putBack("new", text, own);
+        setBoxes((n) => n + 1);
+        setToasts([{ id: Date.now(), text: `That conversation was deleted since, so your message is back in ${here ? "the box" : "the box of a new one"}.`, problem: true }]);
+        return false;
       }
       if (chat !== open) {
         // Its conversation is none after all: what was written there meanwhile goes to the new one's box too.
@@ -360,7 +403,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     sentAfterAll();
     // A new conversation beside a draft Chat may change is about that draft.
     const made = fresh && front?.draft ? { id: front.draft, name: front.app.name } : undefined;
-    if (made) await commands.about(chat, made).catch(problem);
+    if (made) await commands.about(chat, made, null).catch(problem);
     // This page may not have heard yet of what another device added: the file's revision tells. Never answered on a part.
     if (again || before.failed || rev !== before.rev + 1)
       try {
@@ -385,17 +428,22 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     if (!all || !last || JSON.stringify(last) !== was) return;
     const before = last.from === "assistant" ? all.slice(0, -1) : all;
     if (last.from === "assistant") setHeld((h) => ({ ...h, [open!]: { ...h[open!]!, messages: before } }));
-    if (last.from === "assistant") void run(open!, before, last.id, head?.made, true);
+    if (last.from === "assistant") void run(open!, before, last.id, head?.made, last);
     else void run(open!, before, newId(), head?.made);
   };
 
   async function remove(chat: Head) {
     runs[chat.id]?.stop();
+    // What is there now, read before the stopped answer's end is on its way too.
+    const { turn = null, original = null } = now.current.state.chats.find((c) => c.id === chat.id) ?? chat;
+    const own = [...(sent.current[chat.id]?.keys() ?? []), ...unsent().flatMap((m) => (m.chat === chat.id ? [m.id] : []))];
+    const wasOpen = chat.id === open;
+    if (wasOpen) go(undefined);
     try {
-      await commands.remove(chat.id);
+      await commands.remove(chat.id, { turn, original, own });
       setHeld(({ [chat.id]: _, ...rest }) => rest);
-      if (chat.id === open) go(undefined);
     } catch (e) {
+      if (wasOpen && refusedAs(e) === "changed" && !named()) go(chat.id);
       problem(e);
     }
   }
@@ -700,7 +748,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
           {canEdit && !reading && <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
         </section>
       </Panels>
-      <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
+      <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => void remove(deleting!)}>
         It is gone on all your devices{deleting?.original !== undefined ? ", its original too" : ""}.{deleting?.made ? ` The draft of ${deleting.made.name} stays in Library.` : ""}{old?.here.some(({ id }) => idOf(id) === deleting?.id) ? " This browser keeps its copy from Alto's earlier chat, in the list." : ""}
       </Confirm>
       <Confirm open={!!replacing} onOpenChange={(on) => !on && setReplacing(undefined)} title="Replace what you typed?" action="Replace" refocus={() => atEnd(document.querySelector<TagBox>(".chat-composer > .tag-field")!)} onAction={() => fill(replacing!)}>
@@ -1208,6 +1256,16 @@ function putBack(chat: string, text: string, files: Attached[], links = files.fl
   putIn(chat, all.text, all.links);
   const own = files.filter((f) => !f.link);
   if (own.length) attached.set(chat, [...own, ...(attached.get(chat) ?? [])]);
+}
+
+/** The conversation `chat` is gone, deleted somewhere else: what was written in its box goes to a new one's. False when there was nothing. */
+function boxGoes(chat: string): boolean {
+  const [text, files, links] = [mine.kept<string>(`text:${chat}`) ?? "", attached.get(chat) ?? [], mine.kept<Named[]>(`links:${chat}`) ?? []];
+  if (!text && !files.length) return false;
+  putBack("new", text, files, links);
+  putIn(chat, "", []);
+  attached.delete(chat);
+  return true;
 }
 
 /** Takes a message out of the box it was put back in: false where it was changed there. */

@@ -8,17 +8,24 @@ import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import type { Originals } from "./originals";
-import { DIFFERS, ID, MAX_CHATS, MAX_MESSAGE, titleOf, type Head, type Made, type Message, type State } from "./chat";
+import { markOf } from "alto-ui/as-seen";
+import { beganBy, DIFFERS, endOf, ID, MAX_CHATS, MAX_MESSAGE, titleOf, type Head, type Made, type Message, type Saw, type State } from "./chat";
 
 /** A conversation from elsewhere: named, and with the time it was last added to. */
 export type Brought = Pick<Head, "id" | "title" | "at" | "made">;
 
 export type Commands = {
-  /** Keeps a message: a new one at the conversation's end, or in place of the one with its id. The person's own starts a conversation there is none of. */
-  write(chat: string, message: Message): { rev: number };
-  /** The draft the conversation is about from now on. */
-  about(chat: string, made: Made): { rev: number };
-  remove(chat: string): void;
+  /**
+   * Keeps a message: a new one at the conversation's end, or in place of the one with its id. The person's own starts a
+   * conversation there is none of, unless it was `there` for them: then it was deleted since. `run`: who writes an answer,
+   * from its beginning to its end. One that another run has written since stays; `over`: the one this run takes the place
+   * of, as a mark of how the page had it.
+   */
+  write(chat: string, message: Message, how?: { there?: boolean; run?: string; over?: string }): { rev: number };
+  /** The draft the conversation is about from now on. `saw`: the id of the one it was about for the page, null for none; another one since stays. */
+  about(chat: string, made: Made, saw?: string | null): { rev: number };
+  /** One that went on since it was seen stays. */
+  remove(chat: string, saw?: Saw): void;
   /** Takes along a conversation from Alto's own chat, in as many calls as its messages need: it is there once `last` came. One that is there already gets the messages it doesn't have, at its end. */
   bring(chat: Brought, messages: Message[], last: boolean): { had: boolean };
   /** The original of `at` is here whole, by the sums of its lines: refused unless each is what the file worked out itself. */
@@ -38,16 +45,20 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, at INTEGER NOT NULL, rev INTEGER NOT NULL, made TEXT)`);
     if (!sql(`PRAGMA table_info(chats)`).some((c) => c.name === "original")) sql(`ALTER TABLE chats ADD COLUMN original INTEGER`);
     sql(`CREATE TABLE IF NOT EXISTS messages (n INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, UNIQUE (chat, id))`);
+    // Who wrote an answer, and the turns of a conversation in their order (chat.ts Saw).
+    if (!sql(`PRAGMA table_info(messages)`).some((c) => c.name === "run")) sql(`ALTER TABLE messages ADD COLUMN run TEXT`);
+    sql(`CREATE TABLE IF NOT EXISTS turns (n INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, turn TEXT NOT NULL, UNIQUE (chat, turn))`);
   }
 
   heads(only?: string): Head[] {
-    return this.#sql(`SELECT id, title, at, rev, made, original FROM chats WHERE id = coalesce(?, id) ORDER BY at DESC`, only ?? null).map((r) => ({
+    return this.#sql(`SELECT id, title, at, rev, made, original, (SELECT turn FROM turns WHERE chat = chats.id ORDER BY n DESC LIMIT 1) AS turn FROM chats WHERE id = coalesce(?, id) ORDER BY at DESC`, only ?? null).map((r) => ({
       id: String(r.id),
       title: String(r.title),
       at: Number(r.at),
       rev: Number(r.rev),
       ...(r.made ? { made: JSON.parse(String(r.made)) as Made } : {}),
       ...(r.original != null ? { original: Number(r.original) } : {}),
+      ...(r.turn ? { turn: String(r.turn) } : {}),
     }));
   }
 
@@ -83,12 +94,29 @@ export class Store {
     );
   }
 
-  write(chat: string, id: string, body: string) {
-    this.#sql(`INSERT INTO messages (chat, id, body) VALUES (?, ?, ?) ON CONFLICT (chat, id) DO UPDATE SET body = excluded.body`, chat, id, body);
+  write(chat: string, id: string, body: string, run?: string) {
+    this.#sql(`INSERT INTO messages (chat, id, body, run) VALUES (?, ?, ?, ?) ON CONFLICT (chat, id) DO UPDATE SET body = excluded.body, run = excluded.run`, chat, id, body, run ?? null);
+  }
+
+  /** The message `id` as it is, and the run that wrote it. */
+  written(chat: string, id: string): { message: Message; run?: string } | undefined {
+    const [r] = this.#sql(`SELECT body, run FROM messages WHERE chat = ? AND id = ?`, chat, id);
+    return r && { message: JSON.parse(String(r.body)) as Message, ...(r.run ? { run: String(r.run) } : {}) };
+  }
+
+  /** The conversation took a turn. Whether it is a new one: each counts once. */
+  turn(chat: string, turn: string): boolean {
+    return !!this.#sql(`INSERT OR IGNORE INTO turns (chat, turn) VALUES (?, ?) RETURNING turn`, chat, turn).length;
+  }
+
+  /** The turns after `turn`, all of them where it isn't known. */
+  turnsAfter(chat: string, turn: string | null): string[] {
+    return this.#sql(`SELECT turn FROM turns WHERE chat = ? AND n > coalesce((SELECT n FROM turns WHERE chat = ? AND turn = ?), 0)`, chat, chat, turn).map((r) => String(r.turn));
   }
 
   remove(chat: string) {
     this.#sql(`DELETE FROM messages WHERE chat = ?`, chat);
+    this.#sql(`DELETE FROM turns WHERE chat = ?`, chat);
     this.#sql(`DELETE FROM chats WHERE id = ?`, chat);
   }
 }
@@ -97,17 +125,20 @@ const refuse = (code: string, message: string) => new StatewireReject(message, {
 function writer(who: StatewireHost.Ctx) {
   if (!canWrite(who)) throw refuse("forbidden", "Only the file's owner and editors write here.");
 }
+/** Whether a conversation is still as it was seen. */
+const sameChat = (store: Store, head: Head, { turn, original, own }: Saw) => (head.original ?? null) === (original ?? null) && store.turnsAfter(head.id, turn ?? null).every((t) => Array.isArray(own) && own.includes(beganBy(t)));
 const isId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
 
 const ChatHost = resource(({ store, originals }: { store: Store; originals: Originals }) => {
   const [state] = useStatewireState<State>(() => ({ chats: store.heads() }));
 
   /** `id` with `change` made to it, first in the list. */
-  const changed = (id: string, change: (head: Head) => void) => {
+  const changed = (id: string, change: (head: Head) => void, turn?: string) => {
     const head: Head = { ...state.chats.find((c) => c.id === id)! };
     change(head);
     head.rev++;
     head.at = Date.now();
+    if (turn && store.turn(id, turn)) head.turn = turn;
     store.keep(head);
     state.chats = [head, ...state.chats.filter((c) => c.id !== id)];
     return { rev: head.rev };
@@ -117,7 +148,7 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
   };
 
   const commands = useStatewireCommands({
-    write(chat: string, message: Message) {
+    write(chat: string, message: Message, how: { there?: boolean; run?: string; over?: string } = {}) {
       writer(this);
       if (!isId(chat) || !isId(message?.id)) throw refuse("bad-id", "A conversation and a message have an id.");
       const body = JSON.stringify(message);
@@ -125,6 +156,7 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
       if (message.from === "person") {
         if (typeof message.text !== "string") throw refuse("bad-message", "A message has words.");
         if (!state.chats.some((c) => c.id === chat)) {
+          if (how.there) there(chat);
           if (state.chats.length >= MAX_CHATS) throw refuse("full", `Chat keeps ${MAX_CHATS} conversations. Delete some to start another.`);
           state.chats = [{ id: chat, title: "", at: Date.now(), rev: 0 }, ...state.chats];
         }
@@ -132,15 +164,20 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
       } else if (message.from !== "assistant" || !Array.isArray(message.parts)) throw refuse("bad-message", "A message is the person's or the assistant's.");
       // An answer never brings back a conversation that was deleted while it was written.
       there(chat);
-      store.write(chat, message.id, body);
+      const run = message.from === "assistant" && isId(how.run) ? how.run : undefined;
+      const was = run ? store.written(chat, message.id) : undefined;
+      if (was && was.run !== run && markOf(was.message) !== how.over) throw refuse("changed", "That answer was written again somewhere else since, so the newer one stays.");
+      store.write(chat, message.id, body, run);
+      const turn = message.from === "person" ? message.id : run && (message.going ? run : endOf(run));
       return changed(chat, (head) => {
         // Named by its first message, which may be sent again, worded otherwise, before anything else is said.
         if (message.from === "person" && store.ids(chat).size === 1) head.title = titleOf(message.text);
-      });
+      }, turn);
     },
-    about(chat: string, made: Made) {
+    about(chat: string, made: Made, saw?: string | null) {
       writer(this);
       there(chat);
+      if (saw !== undefined && (state.chats.find((c) => c.id === chat)!.made?.id ?? null) !== saw) throw refuse("changed", "This conversation is about another app since, so that stays.");
       if (typeof made?.id !== "string" || typeof made.name !== "string") throw refuse("bad-draft", "A draft has an id and a name.");
       return changed(chat, (head) => (head.made = { id: made.id.slice(0, 100), name: made.name.slice(0, 200) }));
     },
@@ -154,9 +191,12 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
         // It went on in that browser after it moved: what is new comes along, and nothing here is written over.
         const has = store.ids(chat.id);
         const more = messages.filter((m) => !has.has(m.id));
-        for (const m of more) store.write(chat.id, m.id, JSON.stringify(m));
+        for (const m of more) {
+          store.write(chat.id, m.id, JSON.stringify(m));
+          store.turn(chat.id, m.id);
+        }
         if (more.length) {
-          const head: Head = { ...known, rev: known.rev + 1, at: Math.max(known.at, Math.min(Number(chat.at) || 0, Date.now())) };
+          const head: Head = { ...known, turn: more.at(-1)!.id, rev: known.rev + 1, at: Math.max(known.at, Math.min(Number(chat.at) || 0, Date.now())) };
           store.keep(head);
           state.chats = [head, ...state.chats.filter((c) => c.id !== chat.id)].sort((a, b) => b.at - a.at);
         }
@@ -183,8 +223,10 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
       store.keep(head);
       state.chats = state.chats.map((c) => (c.id === chat ? head : c));
     },
-    remove(chat: string) {
+    remove(chat: string, saw?: Saw) {
       writer(this);
+      const head = state.chats.find((c) => c.id === chat);
+      if (head && saw && !sameChat(store, head, saw)) throw refuse("changed", "That conversation has changed somewhere else since, so it stays.");
       store.remove(chat);
       originals.remove(chat);
       state.chats = state.chats.filter((c) => c.id !== chat);
