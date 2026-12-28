@@ -108,9 +108,10 @@ interface Env {
   /**
    * The bucket alto-downloads, which macDownload hands out: desktop/ holds Alto for Mac's builds and the manifest that
    * names the newest, once it is released; agentbase/ keeps Agentbase's last build, which nothing updates any more.
+   * video/ holds the videos that are too large for the repository (siteVideo).
    */
   DOWNLOADS?: {
-    get(key: string): Promise<{ body: ReadableStream; size: number; httpEtag: string; httpMetadata?: { contentType?: string }; json<T>(): Promise<T> } | null>;
+    get(key: string, options?: { range: { offset: number; length: number } }): Promise<{ body: ReadableStream; size: number; httpEtag: string; httpMetadata?: { contentType?: string }; json<T>(): Promise<T> } | null>;
     head(key: string): Promise<{ size: number; httpEtag: string; httpMetadata?: { contentType?: string } } | null>;
   };
 }
@@ -1333,6 +1334,33 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
   };
 }
 
+/** /static/video/<name>-<the start of its SHA-256>.mp4: a video of the site that is in the bucket, not in public/static/. */
+const SITE_VIDEO = /^\/static\/(video\/[a-z0-9-]+-[0-9a-f]{12}\.mp4)$/;
+
+/** GET or HEAD of one, for anyone, by the range asked for, as Safari plays no video it can't have in parts. Its name is its bytes', so it is kept for good. */
+async function siteVideo(request: Request, env: Env, key: string): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+  const notFound = () => new Response("Not found\n", { status: 404, headers: { "Cache-Control": "no-store" } });
+  const info = await env.DOWNLOADS?.head(key);
+  if (!info) return notFound();
+  const { size } = info;
+  const headers = new Headers({ "Content-Type": "video/mp4", "Accept-Ranges": "bytes", ETag: info.httpEtag, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+  // "-n" is the last n bytes; "n-" runs to the end. Anything else, several ranges too, gets the whole file.
+  const [, from, to] = (request.method === "GET" && /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") ?? "")) || [];
+  let start = 0, end = size - 1;
+  const part = !!(from || to);
+  if (part) {
+    start = from ? Number(from) : Math.max(size - Number(to), 0);
+    end = from && to ? Math.min(Number(to), size - 1) : size - 1;
+    if (start > end) return new Response(null, { status: 416, headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes */${size}` } });
+    headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+  }
+  headers.set("Content-Length", String(end - start + 1));
+  if (request.method === "HEAD") return new Response(null, { headers });
+  const object = await env.DOWNLOADS!.get(key, part ? { range: { offset: start, length: end - start + 1 } } : undefined);
+  return object ? new Response(object.body, { status: part ? 206 : 200, headers }) : notFound();
+}
+
 /** The Mac apps people download, by their folder in the site and in the bucket: Alto, and Agentbase, whose place it takes. */
 const MAC_APPS: Record<string, string> = { desktop: "Alto", agentbase: "Agentbase" };
 /** /<folder>/<name>-mac.zip or .dmg, a build's own of either, or the manifest that names the newest (each app's src/release.ts). */
@@ -1469,6 +1497,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     return new Response(null, { status: read ? 301 : 308, headers: { Location: `${ALTO_ORIGIN}${requestUrl.pathname}${requestUrl.search}` } });
   }
   const { pathname } = requestUrl;
+  const video = SITE_VIDEO.exec(pathname)?.[1];
+  if (video) return siteVideo(request, env, video);
   if (pathname.startsWith("/desktop/") || pathname.startsWith("/agentbase/")) return macDownload(request, env, pathname);
   // A CLI before 0.1.5 asks /alto-cli.json first but takes only a package named appos-cli: 404 sends it on to
   // /appos-cli.json, the same CLI under that name (packages/cli/scripts/site.mjs). Newer ones ask with ?names=alto-cli.
