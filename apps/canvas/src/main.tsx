@@ -11,7 +11,7 @@ import { CanvasIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveFile, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
-import { beginning, draftOf, draftOptions, leftOf, madeForKept, PARTS, startsHere, useBegun, useQueue, type Begun, type Sent } from "alto-ui/begun";
+import { beginning, draftOf, draftOptions, leftOf, madeForKept, openFile, PARTS, startsHere, useBegun, useQueue, type Begun, type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
 import { errorText } from "alto-ui/error-text";
 import { useProfiles } from "alto-ui/here";
@@ -186,7 +186,7 @@ const QUEUE = {
  * the file doesn't have.
  */
 function LiveBoard({ worker, file, moveIn, begun, first, left = [] }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: State; left?: Sent[] }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file)));
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file, worker)));
   const queue = useQueue<State>(file, QUEUE);
   const { state, getState, commands, invoke, outbox, connection: line, setContext } = useStatewire<State | undefined, Commands>({
     transport,
@@ -671,7 +671,7 @@ async function start(): Promise<Shown> {
   }
   if (!id) return { problem: "Open a board from Alto's Home." };
   try {
-    const worker = await alto.liveWorkers.open(id);
+    const worker = await openFile(id, draftOf(file));
     // Only into a file of the person's own, never one shared with them: what the file kept here while it was on this
     // device, then the board made signed out, with no file. Not into a draft made without an account, which is deleted soon.
     const keys = worker.roles.includes("owner") && !draftOf(file) ? [...(file ? [localKey(file.id)] : []), LOCAL_KEY] : [];

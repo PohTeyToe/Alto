@@ -113,13 +113,22 @@ const REST_MS = 5 * 60_000 + 5_000;
  * `keepCommandsOnStop` off: what had no answer as the line stopped is the queue's to send again (Queue), held against the file
  * first; from both it would go twice.
  */
-function resting() {
-  let shut = false;
+function resting(worker: Pick<LiveWorker, "info">) {
+  let refused = false;
   return {
     keepCommandsOnStop: false as const,
-    onChange: (connection: { status: string; message?: string }) => void (shut = connection.status === "retrying" && connection.message === "HTTP 429"),
+    onChange: (connection: { status: string; message?: string }) => {
+      refused = connection.status === "retrying" && connection.message === "HTTP 429";
+      if (connection.status === "connected") dayOver = false;
+    },
     rest: async () => {
-      if (!shut) return;
+      if (!refused) return;
+      refused = false;
+      // Statewire says no more than 429: the file says why. Over for the day, or too much asked in a minute.
+      const why = await worker.info().then(() => undefined, (e: unknown) => (e instanceof CloudError ? e : new CloudError("", "")));
+      dayOver = why?.code === "guest-day";
+      if (!why) return;
+      const until = typeof why.details?.until === "number" ? why.details.until - Date.now() : 0;
       await new Promise<void>((done) => {
         const over = () => {
           if (document.visibilityState !== "visible") return;
@@ -128,18 +137,35 @@ function resting() {
           document.removeEventListener("visibilitychange", over);
           done();
         };
-        const timer = setTimeout(done, REST_MS);
+        const timer = setTimeout(done, dayOver ? REST_MS : Math.min(60_000, Math.max(5_000, until)));
+        if (!dayOver) return;
         addEventListener("focus", over);
         document.addEventListener("visibilitychange", over);
       });
-      shut = false;
     },
   };
 }
-/** The same, for a draft that is made already; undefined for any other file. `file`: draftOf. */
-export function draftOptions(file: string | undefined): Pick<Begun["options"], "headers" | "onChange" | "keepCommandsOnStop"> | undefined {
+/** This page's draft is shut for the day, which Alto says over the page. */
+let dayOver = false;
+/**
+ * Opens LiveWorker `id`. The cloud may not be able to tell for a moment what a draft made without an account may do
+ * ("try-again"): nothing is wrong with it then, so it is asked again, and nothing said until that lasts. `draft`: draftOf.
+ */
+export async function openFile(id: string, draft: string | undefined): Promise<LiveWorker> {
+  const until = Date.now() + TELL_MS;
+  for (let wait = 500; ; wait = Math.min(2_000, wait * 2)) {
+    try {
+      return await alto.liveWorkers.open(id);
+    } catch (e) {
+      if (!draft || !(e instanceof CloudError) || e.code !== "try-again" || Date.now() + wait > until) throw e;
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+}
+/** cloudTransport's options (as `resting` has them) for a draft that is made already; undefined for any other file. `file`: draftOf. */
+export function draftOptions(file: string | undefined, worker: Pick<LiveWorker, "info">): Pick<Begun["options"], "headers" | "onChange" | "keepCommandsOnStop"> | undefined {
   if (!file) return undefined;
-  const { rest, ...options } = resting();
+  const { rest, ...options } = resting(worker);
   return { ...options, headers: async () => (await rest(), {}) };
 }
 
@@ -157,8 +183,8 @@ export interface Begun {
 
 /** The file `file` with nothing behind it yet, of the class `name`. */
 export function beginning(file: LiveFile, name: string): Begun {
-  const { rest, ...options } = resting();
   const worker = Object.assign(new LiveWorker(`cloud-${name}-begun`), { roles: ["owner" as const] });
+  const { rest, ...options } = resting(worker);
   let made = false;
   let problem: "refused" | "failed" | undefined;
   let making: Promise<void> | undefined;
@@ -571,7 +597,8 @@ export function useBegun<S, C>({ begun, queue: { queue, refused }, connection, c
   const waits = queue.waits !== undefined && queue.waits !== closedWait && (queue.unkept || Date.now() - queue.waits >= TELL_MS) && !connection.degraded;
   return {
     send,
-    connection: connection.status === "retrying" && !lasting ? HERE : connection,
+    // Shut for the day, which Alto says over the page.
+    connection: connection.status === "retrying" && (!lasting || dayOver) ? HERE : connection,
     onCloseNote,
     ...(said ? { note: said } : queue.full && queue.waits !== closedWait ? { note: { id: NOTE, problem: true, text: "This draft is full. Sign in for more room.", detail: "Your last changes aren't saved. Keep this page open, or delete something." } } : waits ? { note: { id: NOTE, busy: canEdit && !queue.unkept, problem: !canEdit || queue.unkept, text: canEdit && !queue.unkept ? "Saving your last changes. Keep this page open." : "Your last changes aren't saved. Keep this page open." } } : {}),
   };

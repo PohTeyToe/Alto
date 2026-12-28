@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { claimDrafts, deleteDrafts, guestDrafts, useAccount } from "../lib/cloud";
+import { leaveDrafts, leftDrafts, LEFT_DRAFTS } from "../lib/drafts-left";
 import { WELCOME_FILE, listApps } from "../lib/apps";
 import { allLiveFiles, draftsAside, liveFileTitle, onLiveFilesChanged } from "../lib/live-files";
 import { failed, say } from "../lib/say";
@@ -7,26 +8,17 @@ import { ghostButton } from "./Button";
 import { Dialog } from "./Dialog";
 import { sheetLook } from "./looks";
 
-/** The drafts somebody said "not now" about, by id, on this device: the question isn't asked of them again, and they go by themselves. */
-const LEFT = "alto:drafts-left";
-const leftIds = (): string[] => {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(LEFT) ?? "[]");
-    return Array.isArray(kept) ? kept : [];
-  } catch {
-    return [];
-  }
-};
 /** After the drafts open in the tab of the sign-in have gone to the account (lib/cloud.ts claimOpen). */
 const SETTLED_MS = 2_500;
 
 /**
  * Somebody signed in where drafts were made without an account that weren't open in the tab they signed in from: whose they
- * are, only they can say, so each is named. Asked once. Closed, they stay this browser's, and are deleted as any such draft is.
+ * are, only they can say, so each is named. Asked once of each person. Closed, they stay this browser's, and are deleted as any such draft is.
  */
 export function GuestDrafts() {
   const account = useAccount();
-  const user = account.status === "signed-in" && account.guest ? account.user.id : undefined;
+  const person = account.status === "signed-in" && account.guest ? account.user : undefined;
+  const user = person?.id;
   const [drafts, setDrafts] = useState<{ id: string; name: string; app?: string; known: boolean }[]>([]);
   const ids = drafts.map((d) => d.id);
   const setIds = (left: readonly string[]) => setDrafts((all) => all.filter((d) => left.includes(d.id)));
@@ -39,7 +31,7 @@ export function GuestDrafts() {
     const timer = setTimeout(() => {
       void guestDrafts().then(
         async (there) => {
-          const asks = there.filter((d) => !leftIds().includes(d.id));
+          const asks = there.filter((d) => !leftDrafts(user).includes(d.id));
           const [files, apps] = await Promise.all([allLiveFiles(), listApps()]);
           const welcome = files.find((g) => g.id === WELCOME_FILE && g.guest)?.actor;
           if (!live) return;
@@ -69,25 +61,21 @@ export function GuestDrafts() {
     const look = async () => {
       if (!asked.current.length) return;
       const files = await allLiveFiles();
-      const open = (d: { id: string; known: boolean }) => !leftIds().includes(d.id) && (!d.known || files.some((g) => g.actor === d.id && g.guest));
+      const open = (d: { id: string; known: boolean }) => !leftDrafts(user).includes(d.id) && (!d.known || files.some((g) => g.actor === d.id && g.guest));
       setIds(asked.current.filter(open).map((d) => d.id));
     };
     const off = onLiveFilesChanged(() => void look());
-    const stored = (e: StorageEvent) => e.key === LEFT && void look();
+    const stored = (e: StorageEvent) => e.key === LEFT_DRAFTS && void look();
     addEventListener("storage", stored);
     return () => {
       off();
       removeEventListener("storage", stored);
     };
   }, [user]);
-  if (!user || !ids.length) return null;
+  if (!person || !user || !ids.length) return null;
   const one = ids.length === 1;
   const close = () => {
-    try {
-      localStorage.setItem(LEFT, JSON.stringify([...leftIds(), ...ids].slice(-20)));
-    } catch {
-      // Asked again at the next page.
-    }
+    leaveDrafts(user, ids);
     void draftsAside(ids).then(over, failed);
   };
   /** Home shows its Welcome anew where that is one of these: it left it out till now (pages/Dashboard.tsx welcomeFile). */
@@ -129,7 +117,7 @@ export function GuestDrafts() {
           <button type="button" className="danger" disabled={busy} onClick={() => run(() => deleteDrafts(ids).then(() => say(one ? "Draft deleted" : "Drafts deleted")))}>
             {one ? "Delete it" : "Delete them"}
           </button>
-          <button type="button" disabled={busy} aria-busy={busy} onClick={() => run(() => claimDrafts(user, ids))}>
+          <button type="button" disabled={busy} aria-busy={busy} onClick={() => run(() => claimDrafts(person, ids))}>
             {one ? "Add it" : "Add them"}
           </button>
         </>

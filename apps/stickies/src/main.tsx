@@ -11,7 +11,7 @@ import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { asSeen } from "alto-ui/as-seen";
 import { AppName } from "alto-ui/app-name";
-import { beginning, draftOf, draftOptions, leftOf, madeForKept, startsHere, useBegun, useQueue, type Begun, type Sent } from "alto-ui/begun";
+import { beginning, draftOf, draftOptions, leftOf, madeForKept, openFile, startsHere, useBegun, useQueue, type Begun, type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
@@ -82,7 +82,7 @@ const wholeOf = ({ notes }: State): Sent[] => notes.map(({ id, color, x, y, text
  * to it (alto-ui/begun). `left`: what a page before this one did that the file doesn't have.
  */
 function LiveBoard({ worker, file, moveIn, begun, left = [] }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; left?: Sent[] }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file)));
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file, worker)));
   const queue = useQueue<State>(file, QUEUE);
   const { state, getState, commands, invoke, outbox, connection: line } = useStatewire<State | undefined, Commands>({
     transport,
@@ -470,7 +470,7 @@ async function start(): Promise<Shown> {
   }
   if (!id) return { problem: "Open Stickies from Alto's Home." };
   try {
-    const worker = await alto.liveWorkers.open(id);
+    const worker = await openFile(id, draftOf(file));
     // Every board this browser kept (made signed out, with no file or on a file on this device) goes into the
     // person's own board, never one shared with them: a person has one board. Nor a draft made without an account, which is deleted soon.
     // What a page before this one did, and couldn't save before it went.

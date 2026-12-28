@@ -1,7 +1,7 @@
 // A sign-in that didn't finish: aui-auth sends the browser to /?error=<code> (worker.ts errorPath), whether its own way
 // back failed or accounts sent the error. Taken out of the address as the page starts; the shell says it, with Sign in
 // (components/SignInProblem.tsx). A link can write any code, so only the words here are ever shown.
-import { backTo } from "./sign-in";
+import { backTo, cameBack } from "./sign-in";
 
 const AWAY = "Alto can't reach the sign-in service right now. Try again in a moment.";
 const WORDS: Record<string, string> = {
@@ -26,6 +26,7 @@ export const signInProblem = () => problem;
 
 /** As the page starts: puts the #fragment back that a finished sign-in's redirect dropped, or takes out that one failed. */
 export function backFromSignIn() {
+  cameBack();
   const url = new URL(location.href);
   const code = url.pathname === "/" ? url.searchParams.get("error") : null;
   const back = backTo(code !== null);

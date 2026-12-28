@@ -5,12 +5,13 @@ import { AltoFace } from "./AltoFace";
 import { Button, IconButton, pillButton } from "./Button";
 import { Dialog } from "./Dialog";
 import { Icon, type IconName } from "./Icon";
+import { guestDraftsOn } from "../lib/guest";
 
 /** What Alto is, for somebody who never heard of it: what to do here, what is special, and what trying it takes. True for a guest, or it says what needs an account. */
 const LINES: { icon: IconName; title: string; text: string }[] = [
   { icon: "computer", title: "A desktop in your browser", text: "Draw on a whiteboard, put up sticky notes, or open an app somebody sent you." },
   { icon: "file-01", title: "Every app is a file", text: "Send an app the way you send a photo. It opens like a website, with nothing to install." },
-  { icon: "user", title: "No account needed to try it", text: "Your work stays in this browser, which may clear it. Sign in to keep it and share it." },
+  { icon: "user", title: "No account needed to try it", text: guestDraftsOn() ? "What you make in Canvas and Stickies is a draft, deleted 24 hours after it was last open. Sign in to keep it." : "Your work stays in this browser, which may clear it. Sign in to keep it and share it." },
 ];
 /** On a phone, for a finger. */
 const wide = "max-xs:w-full max-xs:[&.button]:min-h-11 max-xs:[&.button]:text-body";

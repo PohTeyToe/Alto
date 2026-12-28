@@ -14,10 +14,8 @@ export const RETURN_HASH = "alto:return-hash";
 let leaving = false;
 /** How long taps don't count once the page is on its way out, which may be stopped. Welcome in the page of a first visit goes by it too (welcome-page.ts). */
 export const LEAVING_MS = 10_000;
-addEventListener("pageshow", (e) => {
+addEventListener("pageshow", () => {
   leaving = false;
-  // Back, from a sign-in that was left.
-  if ((e as PageTransitionEvent).persisted) pressedHere();
 });
 export function leave(url: string) {
   if (leaving) return;
@@ -34,6 +32,7 @@ type Kept = { path: string; hash?: string; at: number };
 /** Keeps the way back to `path` from a sign-in, its #fragment with it, which no redirect carries: for this tab (backTo), and for another without the fragment. */
 export function keepReturn(path: string) {
   const url = new URL(path, location.origin);
+  unmarked(url);
   const kept: Kept = { path: url.pathname + url.search, at: Date.now() };
   // Asked on the way there (the Discord page, explore/members-only.ts), the path has no fragment any more.
   const before = read(sessionStorageOf, RETURN_HASH);
@@ -76,21 +75,58 @@ export function backTo(failed: boolean): string | undefined {
   return kept && kept.path + (kept.hash ?? "");
 }
 
-/** In this tab: when the person pressed Alto's own Sign in here. Welcome in the page of a first visit sets it too (welcome-page.ts). */
+/**
+ * In this tab: that the person pressed Alto's own Sign in here, and the value that sign-in comes back with, in its way back
+ * (MARK). Only a page that brings the value was brought by that sign-in, not by another one while the note lies here: one
+ * that was stopped or gone back from leaves it.
+ */
 export const PRESSED = "alto:sign-in-pressed";
 const PRESSED_MS = 10 * 60_000;
+const MARK = "alto-signed-in";
+/** Whether a sign-in begun in this tab brought this page, until the first read of who is signed in. */
+let came = false;
+/** Takes the value out of an address, and says what it was. */
+function unmarked(url: URL): string | null {
+  const value = url.searchParams.get(MARK);
+  // The rest as it was written, which backTo() compares: searchParams would write it anew.
+  if (value !== null) url.search = url.search.slice(1).split("&").filter((part) => !part.startsWith(`${MARK}=`)).join("&");
+  return value;
+}
+/** As a page starts, before anything reads its address (sign-in-problem.ts backFromSignIn). */
+export function cameBack() {
+  const url = new URL(location.href);
+  const value = unmarked(url);
+  if (value === null) return;
+  history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  try {
+    const pressed = JSON.parse(sessionStorage.getItem(PRESSED) ?? "null") as { value?: unknown; at?: unknown } | null;
+    sessionStorage.removeItem(PRESSED);
+    came = !!value && pressed?.value === value && typeof pressed.at === "number" && Math.abs(Date.now() - pressed.at) < PRESSED_MS;
+  } catch {
+    // Storage blocked: asked about, then.
+  }
+}
 /**
- * Whether the sign-in that is read now is one that was begun here, by a press of Alto's own Sign in: asked once, by the next
+ * Whether the sign-in that is read now is one that was begun here, by a press of Alto's own Sign in: asked once, by the first
  * read of who is signed in. Any other may be somebody else's (a session left at accounts, a link somebody sent), and gets
  * nothing of what this browser has without a question.
  */
 export function pressedHere(): boolean {
+  const was = came;
+  came = false;
+  return was;
+}
+/** The way back to `url`, with the value of a press: to a file's page alone, the only one with a draft open (live-files.ts openDrafts). */
+function marked(url: URL, pressed: boolean): string {
+  const plain = url.pathname + url.search;
   try {
-    const at = Number(sessionStorage.getItem(PRESSED) ?? NaN);
     sessionStorage.removeItem(PRESSED);
-    return Math.abs(Date.now() - at) < PRESSED_MS;
+    if (!pressed || !(url.pathname.startsWith("/apps/") || url.searchParams.has("side"))) return plain;
+    const value = crypto.randomUUID();
+    sessionStorage.setItem(PRESSED, JSON.stringify({ value, at: Date.now() }));
+    return `${plain}${url.search ? "&" : "?"}${MARK}=${value}`;
   } catch {
-    return false;
+    return plain;
   }
 }
 
@@ -132,16 +168,11 @@ export function signIn(path = location.pathname + location.search + location.has
   noteSigningOut(undefined);
   const url = new URL(path, location.origin);
   // A step on the way (Discord's start) isn't where the person was going: the page that sends them there has kept that.
-  if (!url.pathname.startsWith("/api/auth/")) {
-    keepReturn(path);
-    try {
-      if (pressed) sessionStorage.setItem(PRESSED, String(Date.now()));
-      else sessionStorage.removeItem(PRESSED);
-    } catch {
-      /* storage blocked: asked about, then */
-    }
-  }
-  const back = url.pathname + url.search;
+  const step = url.pathname.startsWith("/api/auth/");
+  // Of a sign-in before this one.
+  if (!step) unmarked(url);
+  if (!step) keepReturn(path);
+  const back = step ? url.pathname + url.search : marked(url, pressed);
   if (ownJar()) handOff(back);
   else leave(`/api/auth/login?return=${encodeURIComponent(back)}`);
 }

@@ -197,8 +197,8 @@ export async function openDrafts(): Promise<string[]> {
   return (await allLiveFiles()).flatMap((g) => (g.guest && g.actor && open(g.id) ? [g.actor] : []));
 }
 
-/** These drafts, made here without an account (`moved`: their LiveWorkers), are `user`'s now. */
-export async function draftsClaimed(user: string, moved: readonly string[]): Promise<void> {
+/** These drafts, made here without an account (`moved`: their LiveWorkers), are `user`'s now. Whose, it says: accounts may have gone on with somebody who was still signed in there. */
+export async function draftsClaimed({ id: user, name, email }: { id: string; name: string | null; email: string | null }, moved: readonly string[]): Promise<void> {
   const files = await store("readwrite", LIVE_FILES);
   const theirs = ((await req(files.getAll())) as LiveFile[]).filter((g) => g.guest && g.actor && moved.includes(g.actor));
   for (const g of theirs) files.put({ ...g, of: user, guest: undefined, drafted: true });
@@ -206,7 +206,9 @@ export async function draftsClaimed(user: string, moved: readonly string[]): Pro
   if (theirs.length) notifyLiveFilesChanged();
   // The name it had here: the cloud knew it only as a draft.
   await Promise.all(theirs.map((g) => g.title && driveChange({ op: "rename", auto: true, app: g.did, id: g.actor, name: g.title.replace(/[/\\]/g, "-") }).catch(() => {})));
-  if (moved.length) say(moved.length === 1 ? "Your draft is in your account now." : `Your ${moved.length} drafts are in your account now.`);
+  const whose = name || email;
+  const account = whose ? `${whose}'s account` : "your account";
+  if (moved.length) say(moved.length === 1 ? `Your draft is in ${account} now.` : `Your ${moved.length} drafts are in ${account} now.`);
 }
 
 /** The person says nothing about these drafts for now: they keep. One that is Home's Welcome gets an id of its own, so that Home has a new one. */

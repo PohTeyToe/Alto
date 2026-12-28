@@ -8,7 +8,7 @@ export const WELCOME_KEY = "alto:welcome";
  * nothing of Alto's here yet, or saw it and hasn't answered. Not for an installed Alto or Alto for Mac: they had it
  * from somewhere. Where storage is blocked nothing is known, and it shows each time.
  */
-export function showWelcome(key: string, pressed: string, leavingMs: number): void {
+export function showWelcome(key: string, leavingMs: number): void {
   const page = document.getElementById("welcome") as HTMLDialogElement;
   let known = "altoDesktop" in window || matchMedia("(display-mode: standalone)").matches || !!(navigator as Navigator & { standalone?: boolean }).standalone;
   try {
@@ -46,11 +46,6 @@ export function showWelcome(key: string, pressed: string, leavingMs: number): vo
     signIn.ariaBusy = "true";
     setTimeout(() => signIn.removeAttribute("aria-busy"), leavingMs);
     answered();
-    try {
-      sessionStorage.setItem(pressed, String(Date.now()));
-    } catch {
-      /* blocked */
-    }
   });
   addEventListener("pageshow", (e) => (e as PageTransitionEvent).persisted && signIn.removeAttribute("aria-busy"));
   page.showModal();

@@ -38,7 +38,8 @@ import { askGone } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
 import { addByDid, takeBundle, watchInstalled } from "./app-install";
 import { openApp } from "./files";
-import { DAY_OVER, tellRefused } from "./guest";
+import { tellRefused } from "./guest";
+import { DAY_OVER } from "./guest-calls";
 import { startWork } from "./work";
 import { assistantNow, toggleChat, type Front } from "./assistant";
 import { requestStorage } from "./storage";
@@ -822,6 +823,9 @@ async function eraseAll(given: Parameters<typeof eraseAppData>[0], mark?: (step:
   }
 }
 
+/** How long a draft made without an account may not answer before anything is said. */
+const LATE_MS = 10_000;
+
 /** True when the origin belongs to this app alone, so what it holds is ours. */
 function isPrivateOrigin(origin: string, key: string) {
   return new URL(origin).hostname.split(".")[0] === key;
@@ -1417,6 +1421,7 @@ export function launch(
     if (problem === "signed-out" && unread()) onRestart?.();
     else if (problem === "signed-out" || problem === "sign-in-required") found(null);
   });
+  let late: ReturnType<typeof setTimeout> | undefined;
   // What the app keeps here for the person alone follows (alto-ui/own-kept), in no SDK type. A frame that has no address
   // yet hears nothing: its app asks who it is as it opens.
   const offSignIn = onSignIn((now) => frame.post({ type: `alto:${now}` }));
@@ -2084,6 +2089,10 @@ export function launch(
               if (access.day) return;
               const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
               if (own && access.state === "ok") read = true;
+              // The cloud may not know for a moment what a draft may do: its page asks again (alto-ui's begun.ts openFile), and
+              // nothing is said until that lasts.
+              if (own && liveFile?.guest && access.state === "no-answer") return void (late ??= setTimeout(() => disposed || read || found("no-answer"), LATE_MS));
+              if (own) late = void clearTimeout(late);
               if (access.state !== "ok") {
                 // Once it is read, its app has its own words for a lost connection and a file deleted meanwhile.
                 if (read && (access.state === "missing" || access.state === "no-answer")) return;

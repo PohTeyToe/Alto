@@ -93,7 +93,6 @@ export const GUEST_NO_MS = 5 * 60_000;
 export const nextDay = (now = Date.now()): number => (Math.floor(now / 86_400_000) + 1) * 86_400_000;
 /** `at` as a refused page is told to ask again: some seconds from now at least, whatever its clock says, and at midnight not all of them at once. */
 export const askAgainAt = (at: number, now = Date.now()): number => Math.max(at >= nextDay(now) ? at + Math.random() * 30_000 : at, now + 5_000);
-export const DAY_OVER = "Alto has given all it can today to people without an account. Sign in to keep your work and go on.";
 
 /** The apps a guest may have drafts of, each with the class of its files. By DID; an app that moves keeps its place (did-alias.ts). */
 export const GUEST_APPS: readonly { did: string; className: string; title: string; home?: true }[] = [

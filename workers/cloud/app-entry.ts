@@ -32,7 +32,8 @@ import type { AppPerson } from "./people";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
 import { AGENT_REFUSED } from "./names";
-import { DAY_OVER, GUEST_COST, GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id";
+import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id";
+import { DAY_OVER } from "../dashboard/src/lib/guest-calls";
 import { guestApp } from "./guest";
 import { readableRedirect } from "./server-redirect";
 import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
@@ -244,7 +245,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (guest) {
       const no = () => fail("guest", "Sign in to do that.", 403);
       if (target.kind !== "actor" || !(await guestApp(this.ctx.exports, claims.aud))) return no();
-      if (this.env.GUEST_LIMIT && !(await this.env.GUEST_LIMIT.limit({ key: claims.sub })).success) return fail("too-many", "Too many at once.", 429);
+      if (this.env.GUEST_LIMIT && !(await this.env.GUEST_LIMIT.limit({ key: claims.sub })).success) return fail("too-many", "Too many at once.", 429, { until: Date.now() + 60_000 });
       // Deleted for good at once: a guest has no Trash.
       if (target.call === "_delete" && request.method === "POST" && request.headers.get(SHELL_CALL_HEADER) === "1") {
         const id = liveWorkerId({ host: "cloud", name: target.className, key: target.name });
@@ -256,9 +257,13 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       const key = `${claims.sub} ${target.name}`;
       const shut = shutUntil.get(key);
       let until = shut?.until ?? 0;
-      if (shut && until <= Date.now()) {
+      // A new day: its runner has an account of its own for it, read-only at least, and asks for itself.
+      if (shut && until <= Date.now() && Date.now() >= shut.day) {
+        shutUntil.delete(key);
+        until = 0;
+      } else if (shut && until <= Date.now()) {
         const id = liveWorkerId({ host: "cloud", name: target.className, key: target.name });
-        const more: boolean | undefined = await this.ctx.exports.GuestCount.getByName("all").more(id, shut.needs + (Date.now() >= shut.day ? GUEST_COST.start : 0)).catch(() => undefined);
+        const more: boolean | undefined = await this.ctx.exports.GuestCount.getByName("all").more(id, shut.needs).catch(() => undefined);
         until = more ? 0 : askAgainAt(Math.min(Date.now() + (more === undefined ? COUNT_SILENT_MS : GUEST_NO_MS), nextDay()));
         if (more) shutUntil.delete(key);
         else shutUntil.set(key, { ...shut, until });

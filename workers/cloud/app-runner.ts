@@ -23,7 +23,8 @@ import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeL
 import { loggedAlarm } from "./alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, GUEST_SPARE_ROWS, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "./schedules";
-import { DAY_OVER, GUEST, GUEST_COST, GUEST_NO_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
+import { GUEST, GUEST_COST, GUEST_NO_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
+import { DAY_OVER } from "../dashboard/src/lib/guest-calls";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
 import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, no, stoppedNotice, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type No } from "./hand-over";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";

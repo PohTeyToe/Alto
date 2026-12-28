@@ -46,3 +46,16 @@ export interface GuestDelete {
 export interface GuestDeleted {
   deleted: string[];
 }
+
+/** Why no draft was made, or a draft doesn't answer, by its `error`. */
+export interface GuestRefusal {
+  error: string;
+  message: string;
+  /** When it may be asked again (ms), wherever the cloud knows. */
+  until?: number;
+  /** The build the cloud lacks. */
+  hash?: string;
+}
+
+/** All a day gives to people without an account is given: a draft is read-only, then shut, until there is more or the day is over. */
+export const DAY_OVER = "Alto has given all it can today to people without an account. Sign in to keep your work and go on.";

@@ -8,11 +8,11 @@
 // All that changes the list runs one after the other (#one). Each step may be cut off by a restart, and is then done
 // again by the alarm: a draft leaves the list last.
 import { DurableObject } from "cloudflare:workers";
-import { DAY_OVER, GUEST, GUEST_APPS, GUEST_COST, guestCookie, guestOf, isGuest, newGuest } from "./guest-id";
+import { GUEST, GUEST_APPS, GUEST_COST, GUEST_NO_MS, askAgainAt, guestCookie, guestOf, isGuest, newGuest, nextDay } from "./guest-id";
 import { appRunner, appStore, keptDid, didBatch, storageDid, type StorageDid } from "./did-alias";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../dashboard/src/lib/cloud-headers";
-import type { GuestClaim, GuestClaimed, GuestDelete, GuestDeleted, GuestDrafts, GuestMade, GuestMake } from "../dashboard/src/lib/guest-calls";
+import { DAY_OVER, type GuestClaim, type GuestClaimed, type GuestDelete, type GuestDeleted, type GuestDrafts, type GuestMade, type GuestMake, type GuestRefusal } from "../dashboard/src/lib/guest-calls";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { liveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { labelForId } from "../dashboard/src/lib/swbn/identity";
@@ -82,7 +82,7 @@ const said = (e: unknown) => (e instanceof Error ? e.message.slice(0, 200) : Str
 const SIGN_IN_FOR_ONE = "Sign in to make a board.";
 const off = (): Refused => ({ error: "guest-off", message: SIGN_IN_FOR_ONE, status: 429 });
 
-const noRoom = (why: "full" | "day"): Refused => (why === "full" ? off() : { error: "guest-day", message: DAY_OVER, status: 429 });
+const noRoom = (why: "full" | "day"): Refused => (why === "full" ? off() : { error: "guest-day", message: DAY_OVER, status: 429, retryAfter: Math.ceil((askAgainAt(Math.min(Date.now() + GUEST_NO_MS, nextDay())) - Date.now()) / 1000) });
 
 /** Whose share of the day a draft's cost is (GUEST_COST.share): an IPv4 address's, or an IPv6 /48's. */
 const networkOf = (ip: string): string => {
@@ -582,7 +582,7 @@ export async function guestApp(exports: any, did: string): Promise<(typeof GUEST
 const ONCE = /^[A-Za-z0-9_-]{16,128}$/;
 const refusal = ({ error, message, status, retryAfter, hash }: Refused) => {
   log("guest-refused", { why: error });
-  return json({ error, message, ...(hash ? { hash } : {}) }, status, retryAfter ? { "Retry-After": String(retryAfter) } : {});
+  return json({ error, message, ...(hash ? { hash } : {}), ...(retryAfter ? { until: Date.now() + retryAfter * 1000 } : {}) } satisfies GuestRefusal, status, retryAfter ? { "Retry-After": String(retryAfter) } : {});
 };
 
 /** Whether a guest asks the shell's routes too often. */
@@ -606,7 +606,7 @@ export async function guestToken(key: SigningKey, guest: string, app: string, jk
 export async function guestRoute(request: Request, path: string, person: string | undefined, env: Env, exports: any): Promise<Response> {
   const { signing, verifying } = await platformKeys(exports);
   const known = await guestOf(request.headers.get(GUEST_HEADER), verifying);
-  if (known && (await guestBusy(env, known.guest))) return fail("too-many", "Too many at once.", 429);
+  if (known && (await guestBusy(env, known.guest))) return fail("too-many", "Too many at once.", 429, { until: Date.now() + 60_000 });
   if (path === "/guest" && request.method === "GET") {
     if (!known) return json(null);
     const drafts: ReturnType<Guest["list"]> = await exports.Guest.getByName(known.guest).list();

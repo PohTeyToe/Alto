@@ -26,9 +26,10 @@ import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
 import { GUEST_ID_HEADER } from "./cloud-headers";
-import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, GuestMake } from "./guest-calls";
+import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, GuestMake, GuestRefusal } from "./guest-calls";
 import { fileName } from "./shown-name";
-import { RETURN_ELSEWHERE, RETURN_HASH, forgetPerson, pressedHere } from "./sign-in";
+import { forgetLeftDrafts } from "./drafts-left";
+import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, forgetPerson, pressedHere } from "./sign-in";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
@@ -186,6 +187,8 @@ let wait = SESSION_RETRY_MS;
 let rereading: ReturnType<typeof setTimeout> | undefined;
 
 async function readAccount(): Promise<Account> {
+  // Of this read alone, whether it is answered or not: by the next, somebody else may have signed in.
+  const pressed = pressedHere();
   try {
     // Home started the same bounded read in index.html. A backend call can be waiting on it (AUI-323).
     const res = await (globalThis.window?.altoHome?.session ?? signedInFetch("/api/auth/session", { cache: "no-store" }, SESSION_ANSWER_MS));
@@ -197,11 +200,10 @@ async function readAccount(): Promise<Account> {
     }
     const body = (await res.json()) as { user: AccountUser | null };
     const guest = res.headers.get(GUEST_ID_HEADER) ?? undefined;
-    const pressed = pressedHere();
     if (!body.user) return { status: "signed-out", ...(guest && { guest }) };
     // Before anything is asked for the person: a draft open in this tab, where they pressed Sign in just now, is theirs. The
     // others are asked about (components/GuestDrafts.tsx), those open in other tabs too: that sign-in may be anybody's.
-    if (guest && pressed) await claimOpen(body.user.id);
+    if (guest && pressed) await claimOpen(body.user);
     return { status: "signed-in", user: body.user, ...(guest && { guest }) };
   } catch {
     return { status: "unavailable", unreachable: true };
@@ -214,7 +216,7 @@ const CLAIM_MS = 6_000;
  * Gives the signed-in person these drafts, made in this browser without an account (LiveWorker ids): the ones that are theirs
  * now. Safe to ask again. Throws the cloud's refusal: guest-claimed, another account has them.
  */
-export async function claimDrafts(user: string, ids: readonly string[]): Promise<number> {
+export async function claimDrafts(user: AccountUser, ids: readonly string[]): Promise<number> {
   const post = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [...ids], tz: Intl.DateTimeFormat().resolvedOptions().timeZone } satisfies GuestClaim), signal: AbortSignal.timeout(CLAIM_MS) };
   const lists = await import("./live-files");
   try {
@@ -236,7 +238,7 @@ export async function deleteDrafts(ids: readonly string[]): Promise<void> {
 }
 
 /** The drafts open in this page go to the person who just signed in. One that gets no answer, or that the Discord gate refused, is asked about later with the others. */
-async function claimOpen(user: string): Promise<void> {
+async function claimOpen(user: AccountUser): Promise<void> {
   try {
     const { openDrafts } = await import("./live-files");
     const ids = await openDrafts();
@@ -339,13 +341,17 @@ export function signOut() {
   // Until a page has read that they are (watchSignOut): this may find no network.
   const user = personNow();
   leaves = true;
-  if (user) noteSigningOut({ user, by: Date.now() });
+  if (user) {
+    noteSigningOut({ user, by: Date.now() });
+    forgetLeftDrafts(user);
+  }
   // The apps' device keys go with the sign-in (kept.ts): one small IndexedDB clear, in long before the logout's answer
   // replaces this page. Each is kept by person besides, so a key never reaches someone else's sign-in either way.
   void forgetKeys();
   forgetPerson();
   try {
     sessionStorage.removeItem(RETURN_HASH);
+    sessionStorage.removeItem(PRESSED);
     localStorage.removeItem(RETURN_ELSEWHERE);
   } catch {
     /* storage blocked */
@@ -678,7 +684,7 @@ export async function makeGuestDraft(did: string, name: string, hash: string, on
     throw new CloudError("unreachable", noAnswer());
   });
   // A limit, or drafts being off, in the cloud's own words whatever its status (readRefusal takes a 503 for one that is down).
-  const no = res.ok ? undefined : ((await res.clone().json().catch(() => null)) as { error?: unknown; message?: unknown; until?: unknown } | null);
+  const no = res.ok ? undefined : ((await res.clone().json().catch(() => null)) as { [K in keyof GuestRefusal]?: unknown } | null);
   if (typeof no?.error === "string" && no.error.startsWith("guest-")) throw new CloudError(no.error, String(no.message), { ...(typeof no.until === "number" && { until: no.until }) });
   const { id, guest, token, exp, lifetime } = await cloudAnswer<GuestMade>(res).catch((e: unknown) => {
     // Signed in meanwhile, in another tab.
