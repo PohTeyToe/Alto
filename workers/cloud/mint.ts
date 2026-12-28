@@ -61,7 +61,7 @@ import { didFetcher, type R2BucketLike } from "./worker";
 import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
 import { readManifest } from "../dashboard/src/lib/swbn/manifest";
 import { findWbnManifest } from "../dashboard/src/lib/swbn/boot-manifest";
-import { platformFields } from "../dashboard/src/lib/swbn/platform-key";
+import { platformFields } from "../../packages/app-bundle/src/swbn/platform-key";
 import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../../packages/app-bundle/src/swbn/keys";

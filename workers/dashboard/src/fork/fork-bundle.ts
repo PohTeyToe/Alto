@@ -5,7 +5,7 @@
 // hosts, its sign-ins, what it sealed) is the fork's.
 import { manifestRewriter } from "../lib/pack.ts";
 import { MAX_HERITAGE, parseHeritage, type Heritage } from "../lib/swbn/manifest.ts";
-import { platformFields, withPlatformFields } from "../lib/swbn/platform-key.ts";
+import { platformFields, withPlatformFields } from "../../../../packages/app-bundle/src/swbn/platform-key.ts";
 
 /** The app a fork is made from, as its heritage entry says it. */
 export interface ForkedFrom {

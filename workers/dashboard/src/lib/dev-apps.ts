@@ -9,7 +9,7 @@ import { readWbn } from "./swbn/wbn";
 import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
 import { endGrants } from "./permissions";
 import { forgetKept } from "./use-kept";
-import { platformFields } from "./swbn/platform-key.ts";
+import { platformFields } from "../../../../packages/app-bundle/src/swbn/platform-key.ts";
 
 /** The most a .zip may unpack to: an app file's limit (swbn/updates.ts BUNDLE_MAX_BYTES). */
 const ZIP_MAX_BYTES = 32 * 1024 * 1024;

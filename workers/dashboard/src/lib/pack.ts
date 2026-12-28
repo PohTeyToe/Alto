@@ -2,7 +2,7 @@ import { findManifestAt, manifestPaths, openingTags, readBootManifest } from "./
 import { equal } from "../../../../packages/app-bundle/src/swbn/digest.ts";
 import { pathOfUrl, readWbn, wbnText } from "./swbn/wbn.ts";
 import { writeAppBundle, type Exchange } from "../../../../packages/app-bundle/src/swbn/sections.ts";
-import { platformFields, withPlatformFields } from "./swbn/platform-key.ts";
+import { platformFields, withPlatformFields } from "../../../../packages/app-bundle/src/swbn/platform-key.ts";
 
 // Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
 // promote) and the dev relay.

@@ -15,7 +15,7 @@
 import proofs from "./app-moves.json" with { type: "json" };
 import keyed from "./didkey-moves.json" with { type: "json" };
 import newKeys from "./app-new-keys.json" with { type: "json" };
-import { isUpdatesEntry } from "./src/lib/swbn/platform-key.ts";
+import { isUpdatesEntry } from "../../packages/app-bundle/src/swbn/platform-key.ts";
 
 export const OLD_HOST = "appos.assistant-ui.workers.dev";
 export const NEW_HOST = "alto-os.com";

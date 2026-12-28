@@ -13,7 +13,7 @@ import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { fileName } from "../dashboard/src/lib/shown-name";
 import { ROLE_HEADER, isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
-import { addedHosts, hostsText } from "../dashboard/src/lib/swbn/network";
+import { addedHosts, hostsText } from "../../packages/app-bundle/src/swbn/network";
 import { instanceName, type InstanceTarget } from "./routing";
 import { declares, notDeclared } from "../dashboard/src/lib/swbn/manifest";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, trashExpired, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";

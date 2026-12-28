@@ -35,7 +35,7 @@ import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFro
 import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
-import { platformFields, withPlatformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
+import { platformFields, withPlatformFields } from "../../app-bundle/src/swbn/platform-key.ts";
 import { MINT_HOST, MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
 import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";
 import { SignedOut } from "../src/auth.ts";

@@ -47,7 +47,7 @@ import { CloudError, latestCloudBundleOrThrow, signedInFetch } from "../lib/clou
 import { backendApp, runningBuild } from "../lib/backend";
 import { bundleUrl } from "../lib/bundle-url";
 import { appHash, appManifest, isHosted, readHosted, saveHosted, servedFrom } from "../lib/hosted";
-import { addedHosts, hostsText } from "../lib/swbn/network";
+import { addedHosts, hostsText } from "../../../../packages/app-bundle/src/swbn/network";
 import { askNetworkUpdate } from "../lib/network-question";
 import { shownName } from "../lib/shown-name";
 import { asTrust, followedFeed, PublisherUnavailableError } from "../lib/swbn/identity";

@@ -6,7 +6,7 @@ import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, SIGNED
 import { sha256Sync } from "../../../../../packages/app-bundle/src/swbn/sha256.ts";
 import { bootManifestInfo, findManifestAt, linkManifest, pageTitle, type ManifestJson } from "./boot-manifest.ts";
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
-import { platformFields, withPlatformFields } from "./platform-key.ts";
+import { platformFields, withPlatformFields } from "../../../../../packages/app-bundle/src/swbn/platform-key.ts";
 import { decodeCbor, readCbor } from "../../../../../packages/app-bundle/src/swbn/cbor.ts";
 import { VerifyError } from "../../../../../packages/app-bundle/src/swbn/verify-error.ts";
 
