@@ -1,16 +1,10 @@
 // Share, for a board that is on a link of its own (main.tsx LinkBoard): the link, to copy again. Such links were made
 // before sharing took an account; none is made any more. Every other board has Alto's own Share sheet.
-import { copyText } from "alto-ui/clipboard";
 import { Dialog, TextSwap } from "alto-ui/kit";
-import { useEffect, useState } from "react";
+import { useCopy } from "alto-ui/use-copy";
 
 export function LinkDialog({ open, onOpenChange, url }: { open: boolean; onOpenChange: (open: boolean) => void; url: string }) {
-  const [said, setSaid] = useState<string>();
-  useEffect(() => {
-    if (!said) return;
-    const soon = setTimeout(() => setSaid(undefined), 1500);
-    return () => clearTimeout(soon);
-  }, [said]);
+  const { said, copy } = useCopy(url);
   return (
     <Dialog
       open={open}
@@ -18,7 +12,7 @@ export function LinkDialog({ open, onOpenChange, url }: { open: boolean; onOpenC
       title="Share this board"
       about="Anyone who opens this link in Alto can draw on this board with you, live. The link can't be turned off."
       foot={
-        <button type="button" className="solid-btn" onClick={() => void copyText(url).then(() => setSaid("Copied"), () => setSaid("Couldn't copy"))}>
+        <button type="button" className="solid-btn" onClick={copy}>
           <TextSwap>{said ?? "Copy link"}</TextSwap>
         </button>
       }

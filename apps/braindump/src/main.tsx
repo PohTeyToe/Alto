@@ -14,6 +14,7 @@ import { useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/mov
 import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
 import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
+import { useCopy } from "alto-ui/use-copy";
 import { Copy, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -230,7 +231,7 @@ function Evaluation({ title, items }: { title: string; items: string[] }) {
 }
 
 function Result({ output }: { output: Output }) {
-  const [copied, setCopied] = useState(false);
+  const { said, copy } = useCopy(asText(output));
   return (
     <article className="result">
       {output.kind === "bullets" && output.title && (
@@ -261,15 +262,10 @@ function Result({ output }: { output: Output }) {
         variant="ghost"
         size="sm"
         className="mt-4 -ml-2 text-muted-foreground"
-        onClick={() =>
-          void navigator.clipboard.writeText(asText(output)).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          })
-        }
+        onClick={copy}
       >
         <Copy />
-        {copied ? "Copied" : "Copy"}
+        {said ?? "Copy"}
       </Button>
     </article>
   );

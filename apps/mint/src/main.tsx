@@ -5,7 +5,8 @@
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
-import { confirm, copyText, Button, CommandLine, Input } from "alto-ui";
+import { confirm, Button, CommandLine, Input } from "alto-ui";
+import { useCopy } from "alto-ui/use-copy";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -25,22 +26,10 @@ function useMint(worker: LiveWorker) {
 }
 
 function Copy({ text, label }: { text: string; label: string }) {
-  const [done, setDone] = useState(false);
+  const { said, copy } = useCopy(text);
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={() =>
-        void copyText(text).then(
-          () => {
-            setDone(true);
-            setTimeout(() => setDone(false), 1500);
-          },
-          () => {},
-        )
-      }
-    >
-      {done ? "Copied" : label}
+    <Button variant="ghost" size="sm" onClick={copy}>
+      {said ?? label}
     </Button>
   );
 }

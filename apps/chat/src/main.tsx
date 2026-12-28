@@ -11,13 +11,13 @@ import { alto, CloudError, LiveWorker, type AssistantContext, type EmbeddedSelec
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { commitFirst, composing } from "alto-ui/keys";
-import { copyText } from "alto-ui/clipboard";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
 import { AppName as TagName, type AnyIcon, byTags, Confirm, Icon, IconButton, Item, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
 import { useCanWrite } from "alto-ui/live";
+import { useCopy } from "alto-ui/use-copy";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { ThreadMessage } from "@assistant-ui/react";
@@ -1072,17 +1072,12 @@ function App({ made, rev, onProblem }: { made: Made; rev: number; onProblem: (e:
 
 /** Under an answer: its words copied, and the newest one written again. */
 function Under({ parts, onAgain }: { parts: Part[]; onAgain?: () => void }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const back = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(back);
-  }, [copied]);
   const words = parts.flatMap((p) => (p.type === "text" ? [p.text.trim()] : [])).join("\n\n");
+  const { said, copy } = useCopy(words);
   if (!words && !onAgain) return null;
   return (
     <div className="chat-under" data-newest={onAgain ? "" : undefined}>
-      {words && <IconButton swap size={14} icon={copied ? Tick02Icon : Copy01Icon} label={copied ? "Copied" : "Copy"} onClick={() => void copyText(words).then(() => setCopied(true), () => {})} />}
+      {words && <IconButton swap size={14} icon={said === "Copied" ? Tick02Icon : Copy01Icon} label={said ?? "Copy"} onClick={copy} />}
       {onAgain && <IconButton size={14} icon={RefreshIcon} label="Regenerate" onClick={onAgain} />}
     </div>
   );
