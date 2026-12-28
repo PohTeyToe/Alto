@@ -1,8 +1,7 @@
 // The Vite config every app whose vite.config.ts calls staticApp() shares: a static bundle whose
 // manifest.webmanifest is the app's manifest.json with the version and build that scripts/app-publish.mjs sets in
 // ALTO_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
-// the app's folder name. `server`: the app's alto.server module (`export default { fetch }`), built after the UI into
-// dist/_alto/server.js, as manifest.json's alto.server names it. `backend`: the app's LiveWorker, built after the UI into
+// the app's folder name. `backend`: the app's LiveWorker, built after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an Alto
 // LiveWorker module must be (only cloudflare:* and node:* imports stay out). `startup`: modules the page imports
 // lazily on every open (Riff's App.tsx), whose files go into the startup list with the entry's.
@@ -43,7 +42,7 @@ type Csp = Record<string, string | undefined>;
  */
 const PAGE_CSP: Csp = { "script-src": "'self'", "object-src": "'none'", "base-uri": "'none'" };
 
-export function staticApp(root: string, port: number, { backend, server, startup = [], csp = {} }: { backend?: string; server?: string; startup?: string[]; csp?: Csp } = {}) {
+export function staticApp(root: string, port: number, { backend, startup = [], csp = {} }: { backend?: string; startup?: string[]; csp?: Csp } = {}) {
   const name = basename(root);
   const env = (key: string) => process.env[`ALTO_${name.toUpperCase()}_${key}`];
   const outDir = resolve(root, "dist");
@@ -78,9 +77,9 @@ export function staticApp(root: string, port: number, { backend, server, startup
 
   const dependencies = dependencyList(root, outDir);
 
-  /** One module of the app's code that runs in the cloud: its LiveWorker (backend.js) or its server (_alto/server.js). */
-  function backendModule(backend: string, kind: "actor" | "server"): Plugin {
-    const fileName = kind === "actor" ? "backend.js" : "_alto/server.js";
+  /** The app's LiveWorker, which runs in the cloud: backend.js. */
+  function backendModule(backend: string): Plugin {
+    const fileName = "backend.js";
     return {
       name: `${name}-${fileName}`,
       apply: "build",
@@ -89,7 +88,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
         const path = resolve(root, backend);
         await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer), plugins: [dependencies.plugin()] });
         const uses = new ApiUses(root, uncommented);
-        await uses.scanBuilt(outDir, fileName, kind);
+        await uses.scanBuilt(outDir, fileName, "actor");
         uses.check(check.manifest, check.listed());
       },
     };
@@ -146,7 +145,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
     // Its own, or a second dev server (pnpm dev's, another app's) replaces the dependencies this one serves, and both go blank.
     cacheDir: resolve(import.meta.dirname, "../node_modules/.vite", `app-${name}`),
     base: "/",
-    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), dependencies.plugin(), ...(backend ? [backendModule(backend, "actor")] : []), ...(server ? [backendModule(server, "server")] : []), listing],
+    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), dependencies.plugin(), ...(backend ? [backendModule(backend)] : []), listing],
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true, rolldownOptions: { output: { intro } } },
   });
