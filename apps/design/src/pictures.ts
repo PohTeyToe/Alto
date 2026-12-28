@@ -1,5 +1,5 @@
 import { pictureOf } from "alto-ui/attach";
-import { paperImage } from "./jsx";
+import { paperImage } from "../shared/jsx";
 
 export async function importPicture(url: string, signal?: AbortSignal) {
   if (!paperImage(url)) throw new Error("Choose a Paper file image.");

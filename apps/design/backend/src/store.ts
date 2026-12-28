@@ -1,7 +1,7 @@
 import type { Sql } from "@alto-os/sdk/statewire";
 import { Once } from "alto-ui/once-host";
 import { z } from "zod";
-import { apply, blank, readDesign, uid, type Design, type Op } from "../../src/model";
+import { apply, blank, readDesign, uid, type Design, type Op } from "../../shared/model";
 
 const name = z.string().trim().min(1).max(100);
 const pageEdit = z.discriminatedUnion("type", [

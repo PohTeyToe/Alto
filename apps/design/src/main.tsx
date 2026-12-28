@@ -19,10 +19,10 @@ import { DesignAssistant } from "./assistant";
 import { Bar } from "./bar";
 import { elementOf } from "./canvas";
 import { snapshot } from "./capture";
-import { fontRules } from "./output";
+import { fontRules } from "../shared/output";
 import { importPicture } from "./pictures";
 import { Editor } from "./editor";
-import { apply, checkSize, drawing, layers, readDesign, uid, type Design, type Op } from "./model";
+import { apply, checkSize, drawing, layers, readDesign, uid, type Design, type Op } from "../shared/model";
 
 type Detail = { slot: number; doc: Design };
 

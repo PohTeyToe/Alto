@@ -1,4 +1,4 @@
-import { maxScreenshot } from "./model";
+import { maxScreenshot } from "../shared/model";
 import { finishDrawing } from "./drawing";
 
 export async function snapshot(element: HTMLElement, fonts: string) {

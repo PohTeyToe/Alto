@@ -2,7 +2,7 @@ import { alto, type Linkable } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { ChoiceField, Dialog, Field, FileInput, Item, Menu, Notice, Segments, TextField } from "alto-ui/kit";
 import { useState } from "react";
-import type { Design, Layer, Op } from "./model";
+import type { Design, Layer, Op } from "../shared/model";
 
 type Data = Design["data"];
 function flatten(value: unknown) {

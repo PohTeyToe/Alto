@@ -2,7 +2,7 @@ import { MoreHorizontalIcon, ArrowDown01Icon, ArrowRight01Icon, Image01Icon, Lay
 import { Confirm, Dialog, Item, Menu, Icon, IconButton, Panel, Segments, TextField, useNarrow } from "alto-ui/kit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Sheet, PageEdit } from "../backend/src/store";
-import { container, layers, make, moveTo, type Design, type Layer, type Op } from "./model";
+import { container, layers, make, moveTo, type Design, type Layer, type Op } from "../shared/model";
 
 export type LibrarySection = "Tokens" | "Data" | "Fonts";
 type PagesProps = {

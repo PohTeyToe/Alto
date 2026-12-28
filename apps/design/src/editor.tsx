@@ -16,10 +16,10 @@ import { LayerList, type LibrarySection } from "./layers";
 import { useDrawing } from "./drawing";
 import { Inspector } from "./inspector";
 import { Library } from "./library";
-import { artboard, container, duplicate, layers, locate, lockedBy, make, type Layer, type Op } from "./model";
-import { importedBoard } from "./jsx";
+import { artboard, container, duplicate, layers, locate, lockedBy, make, type Layer, type Op } from "../shared/model";
+import { importedBoard } from "../shared/jsx";
 import { Import } from "./import";
-import { exportJsx, fontRules } from "./output";
+import { exportJsx, fontRules } from "../shared/output";
 import { buildApp, download } from "./project";
 import { Preview } from "./render";
 

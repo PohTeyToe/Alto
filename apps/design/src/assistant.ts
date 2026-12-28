@@ -1,6 +1,6 @@
 import { Assistant, tagged, tooling, type Job, type Part, type Turn } from "alto-ui/assistant";
-import { apply, duplicate, type Design, type Op } from "./model";
-import { importedBoard, parseSource, prepare, syntax } from "./jsx";
+import { apply, duplicate, type Design, type Op } from "../shared/model";
+import { importedBoard, parseSource, prepare, syntax } from "../shared/jsx";
 import { importPicture } from "./pictures";
 
 type Desk = { page: string; doc: Design; revision: number; selected?: string; write?: (changes: Op[], revision: number, request: string) => Promise<{ revision: number }> };

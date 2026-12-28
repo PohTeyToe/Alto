@@ -1,8 +1,8 @@
 import { Calendar, DatePicker, Pop, Segments } from "alto-ui/kit";
 import { createElement, memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
-import type { Shape } from "./vector";
-import { resolve, type View } from "./output";
-import type { Design, Layer } from "./model";
+import type { Shape } from "../shared/vector";
+import { resolve, type View } from "../shared/output";
+import type { Design, Layer } from "../shared/model";
 
 function Day({ view }: { view: View }) {
   const [value, onChange] = useState<string | null>(null);

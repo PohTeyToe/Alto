@@ -3,10 +3,10 @@ import { ArrowDown02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, TextBoldIcon,
 import { ChoiceField, ColorPicker, Field, Fold, Icon, IconButton, Item, Menu, useNarrow, NumberField, Panel, Segments, SettingsRow, SettingsSection, Switch, TextField, useDraft } from "alto-ui/kit";
 import { useSharedDraft } from "alto-ui/shared-draft";
 import { useRef, useState } from "react";
-import { resolve } from "./output";
+import { resolve } from "../shared/output";
 import type { LibrarySection } from "./layers";
-import { parts, type Shape } from "./vector";
-import { canLink, make, maxDimension, container, locate, type Design, type Layer, type Op } from "./model";
+import { parts, type Shape } from "../shared/vector";
+import { canLink, make, maxDimension, container, locate, type Design, type Layer, type Op } from "../shared/model";
 
 type Save = (ops: Op[]) => Promise<boolean>;
 type Props = {

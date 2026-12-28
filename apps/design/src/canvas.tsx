@@ -3,8 +3,8 @@ import type { HerePerson } from "alto-ui/here";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { fitRect, zoomAround, type Viewport } from "../../shared/viewport";
 import type { State } from "../backend/src/host";
-import { container, locate, lockedBy, maxDimension, moveTo, type Frame, type Layer, type Op } from "./model";
-import { resolve } from "./output";
+import { container, locate, lockedBy, maxDimension, moveTo, type Frame, type Layer, type Op } from "../shared/model";
+import { resolve } from "../shared/output";
 import { Content } from "./render";
 
 type Point = { x: number; y: number };

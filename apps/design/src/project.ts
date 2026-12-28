@@ -1,5 +1,5 @@
-import { exportJsx } from "./output";
-import type { Design, Layer } from "./model";
+import { exportJsx } from "../shared/output";
+import type { Design, Layer } from "../shared/model";
 
 export function download(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);

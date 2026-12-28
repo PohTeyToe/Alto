@@ -5,9 +5,9 @@ import { useState } from "react";
 import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, toolResult, useMcpServer } from "statewire/mcp";
 import { ZodError } from "zod";
-import { drawing, duplicate, locate, maxScreenshot, picture as imageData, uid, type Design, type Op, type Style, type Layer } from "../../src/model";
-import { editable, importedBoard, parseSource, prepare, syntax } from "../../src/jsx";
-import { exportJsx } from "../../src/output";
+import { drawing, duplicate, locate, maxScreenshot, picture as imageData, uid, type Design, type Op, type Style, type Layer } from "../../shared/model";
+import { editable, importedBoard, parseSource, prepare, syntax } from "../../shared/jsx";
+import { exportJsx } from "../../shared/output";
 import { Store, sheet, type Atomic, type Change, type PageEdit, type Receipt } from "./store";
 
 type Presence = { selected: string | null; page: string; at: number };

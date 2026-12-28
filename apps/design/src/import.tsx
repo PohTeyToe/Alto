@@ -1,8 +1,8 @@
 import { errorText } from "alto-ui/error-text";
 import { Dialog, Field, Notice, SettingsRow, Switch, TextField } from "alto-ui/kit";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fullPage, parseSource, prepare, references } from "./jsx";
-import { layers, type Design, type Layer, type Op, type Style } from "./model";
+import { fullPage, parseSource, prepare, references } from "../shared/jsx";
+import { layers, type Design, type Layer, type Op, type Style } from "../shared/model";
 import { importPicture } from "./pictures";
 
 type Props = {
