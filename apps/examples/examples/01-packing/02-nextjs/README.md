@@ -13,7 +13,7 @@ Open a Next.js counter inside Alto. The page uses a client component, so the but
 
 ## Notes
 
-The app started as `bases/next`. The agent was Claude Code (Opus 5.5) in Bakeoff's Run 63, on `@alto-os/sdk` 0.0.1. It started from Run 56, a run that wrote `bases/next` byte for byte (Alto's repository is private, so Bakeoff can't fetch it), with its dependencies installed from its lockfile before the agent began (`pnpm install --frozen-lockfile`, the base's `bakeoff.json`). What differs here from what the run left, so the app builds inside Alto's repo:
+The app started as `bases/next`. The agent was Claude Code (Opus 5.5) in Bakeoff's Run 63, on `@alto-os/sdk` 0.0.1. It started from Run 56, a run that wrote `bases/next` byte for byte (Alto's repository was private then, so Bakeoff couldn't fetch it), with its dependencies installed from its lockfile before the agent began (`pnpm install --frozen-lockfile`, the base's `bakeoff.json`). What differs here from what the run left, so the app builds inside Alto's repo:
 
 - `package.json` takes `@alto-os/sdk` from the workspace (`"workspace:*"`) instead of the run's `^0.0.1`; the Code tab shows it at main's published version.
 - `next.config.ts` calls the wrapper `withAlto`, main's name for 0.0.1's `withAppOS`, which the run used (the transcript shows it as `withAlto`).

@@ -116,8 +116,8 @@ examples/
         tsconfig.json, .gitignore, src/index.css
 bases/               the apps an example's agent starts from: react-vite/ (React, Vite and TypeScript at their
                      smallest), next/ (a Next.js App Router app at its smallest) and static/ (a page with no build),
-                     plain folders outside the workspace, as anyone would copy them. Alto's repository is private,
-                     so a Bakeoff run starts from one as a run that wrote it byte for byte (React and Vite's: Run 55;
+                     plain folders outside the workspace, as anyone would copy them. Alto's repository was
+                     private at first, so a Bakeoff run starts from a run that wrote one byte for byte (React and Vite's: Run 55;
                      A Next.js app's: Run 56; Without a bundler's: Run 59). A base's bakeoff.json names its setup,
                      the commands Bakeoff runs in it before the agent starts ({ "setup": ["pnpm install
                      --frozen-lockfile"] }: from its committed pnpm-lock.yaml, its package.json naming pnpm); static/

@@ -58,7 +58,7 @@ const STATE = /^[A-Za-z0-9_-]{43}$/;
 export type DiscordAccess = "member" | "unlinked" | "left";
 
 /** What a refused CLI, agent or host is told. */
-export const DISCORD_REQUIRED = "Alto is a developer preview, and joining its Discord is the way in. Open https://alto-os.com, join there, then try again.";
+export const DISCORD_REQUIRED = "Alto is new, and joining its Discord is the way in. Open https://alto-os.com, join there, then try again.";
 /**
  * Alto's own Discord application, which people connect and whose bot adds them: its id (a var in wrangler.jsonc), its OAuth
  * client secret and its bot's token (Worker secrets). The bot may do one thing in the server, Create Invite, which adding

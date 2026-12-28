@@ -14,7 +14,7 @@ The count lives in React state. To keep it across visits or share it between peo
 
 ## Notes
 
-The app started as `bases/react-vite`. The agent was Claude Code (Opus 5.5) in Bakeoff's Run 62, on `@alto-os/sdk` 0.0.1. It started from Run 55, a run that wrote `bases/react-vite` byte for byte (Alto's repository is private, so Bakeoff can't fetch it), with its dependencies installed from its lockfile before the agent began (`pnpm install --frozen-lockfile`, the base's `bakeoff.json`). What differs here from what the run left, so the app builds inside Alto's repo:
+The app started as `bases/react-vite`. The agent was Claude Code (Opus 5.5) in Bakeoff's Run 62, on `@alto-os/sdk` 0.0.1. It started from Run 55, a run that wrote `bases/react-vite` byte for byte (Alto's repository was private then, so Bakeoff couldn't fetch it), with its dependencies installed from its lockfile before the agent began (`pnpm install --frozen-lockfile`, the base's `bakeoff.json`). What differs here from what the run left, so the app builds inside Alto's repo:
 
 - `package.json` takes `@alto-os/sdk` from the workspace (`"workspace:*"`) instead of the run's `0.0.1`; the Code tab shows it at main's published version.
 - `vite.config.ts` calls the plugin `alto()`, main's name for 0.0.1's `appos()`, which the run used (the transcript shows it as `alto()`).
