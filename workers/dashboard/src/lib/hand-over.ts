@@ -35,16 +35,19 @@ export interface FilePerson {
 const soon = <T,>(kind: "read" | "change", path: string, init?: RequestInit): Promise<T> =>
   limited(kind, () => new CloudError("unreachable", kind === "read" ? "The Alto cloud didn't answer. Try again." : "The Alto cloud didn't answer. It may be done all the same: look before you try again."), (signal, heard) => cloudJson<T>(path, { ...init, signal }).finally(heard));
 
+/** The cloud said that files can't be handed over: this page doesn't ask again. */
+let off = false;
 /** Whether files can be handed over here, and what this person is asked to take over. */
-export const handOvers = (): Promise<{ on: boolean; handOvers: HandOverAsk[] }> =>
-  soon<{ on: boolean; handOvers: HandOverAsk[] }>("read", "/hand-overs").then(
-    (r) => ({ on: r.on, handOvers: r.handOvers.map((a) => ({ ...a, title: fileName(a.title) })) }),
+export async function handOvers(): Promise<{ on: boolean; handOvers: HandOverAsk[] }> {
+  if (off) return { on: false, handOvers: [] };
+  const r = await soon<{ on: boolean; handOvers: HandOverAsk[] }>("read", "/hand-overs").catch((e: unknown) => {
     // A cloud from before it.
-    (e: unknown) => {
-      if (e instanceof CloudError && e.code === "not-found") return { on: false, handOvers: [] };
-      throw e;
-    },
-  );
+    if (e instanceof CloudError && e.code === "not-found") return { on: false, handOvers: [] };
+    throw e;
+  });
+  off = !r.on;
+  return { on: r.on, handOvers: r.handOvers.map((a) => ({ ...a, title: fileName(a.title) })) };
+}
 
 export const lookHandOver = (f: Pick<OwnedFile, "app" | "file">): Promise<HandOverLook> => soon("read", `/hand-overs/file?${new URLSearchParams({ app: f.app, file: f.file })}`);
 

@@ -1003,14 +1003,19 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   async #resolvePath(p: string, user: string): Promise<Response> {
     const none = () => fail("not-found", "Nothing at that address, or it isn't shared with you.", 404);
     const now = await fileAtAddress(this.ctx.exports, p);
-    for (const hit of now ? [{ ...now.hit, ref: now.ref }] : await filesOnceAt(this.ctx.exports, p)) {
-      const store = appStore(this.ctx.exports, keptDid(hit.app));
-      const [role, latest]: [Role | null, Deployed | null] = await Promise.all([store.roleOf(hit.ref.name, hit.ref.key, user), store.latest()]);
-      if (!role) continue;
-      // Drive keeps the DID the file was made under; devices know its app by its newest (did-alias.ts).
-      return json({ app: await publicDid(this.ctx.exports, hit.app), id: hit.id, role, ...(latest ? { hash: latest.bundleHash } : {}) });
-    }
-    return none();
+    const hits = now ? [{ ...now.hit, ref: now.ref }] : await filesOnceAt(this.ctx.exports, p);
+    // All at once: how long it takes doesn't say how many there were.
+    const found = await Promise.all(
+      hits.map(async (hit) => {
+        const store = appStore(this.ctx.exports, keptDid(hit.app));
+        const [role, latest]: [Role | null, Deployed | null] = await Promise.all([store.roleOf(hit.ref.name, hit.ref.key, user), store.latest()]);
+        return role ? { hit, role, latest } : undefined;
+      }),
+    );
+    const at = found.find((f) => f !== undefined);
+    if (!at) return none();
+    // Drive keeps the DID the file was made under; devices know its app by its newest (did-alias.ts).
+    return json({ app: await publicDid(this.ctx.exports, at.hit.app), id: at.hit.id, role: at.role, ...(at.latest ? { hash: at.latest.bundleHash } : {}) });
   }
 
   /**
