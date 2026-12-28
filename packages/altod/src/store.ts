@@ -151,7 +151,7 @@ function readHeader(path: string, length: number, flags = 0): Buffer | undefined
   }
 }
 
-/** The box's last committed WAL frame, from both copies of the index header (https://sqlite.org/walformat.html). */
+/** The box's WAL commits, from both copies of the index header (https://sqlite.org/walformat.html). */
 export function walIndex(path: string) {
   let header;
   try {
@@ -171,10 +171,10 @@ export function walIndex(path: string) {
   }
   if (words[10] !== a || words[11] !== b) return;
   // mxFrame, database size, frame checksum and salts identify a commit even when SQLite reuses the log.
-  // iChange starts over when SQLite rebuilds the index on open.
+  // iChange survives a TRUNCATE checkpoint, but starts over when SQLite rebuilds the index on open.
   return {
     frame: words[4] ? header.toString("hex", 16, 40) : "",
-    changedSinceRebuild: words[2] !== 0,
+    change: words[2]!,
   };
 }
 

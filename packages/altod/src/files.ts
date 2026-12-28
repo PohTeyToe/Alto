@@ -137,9 +137,8 @@ async function checkBoxPages(
 }
 
 /**
- * Observe commits without locking the box's database. In WAL mode (header byte 18 is 2), the change counter can stay
- * the same. A checkpoint can empty the log between calls, leaving the main file's modification time as the only sign
- * of a write.
+ * Observe commits without locking the box's database. In WAL mode (header byte 18 is 2), a checkpoint can change
+ * both the main file's counter and its modification time long after the commit.
  */
 function commitsOf(path: string) {
   let header: Buffer | undefined;
@@ -151,23 +150,28 @@ function commitsOf(path: string) {
   // The table the box makes for its kv on the first commit isn't a change.
   const counter = header?.readUInt32BE(24) ?? 1;
   const main = header?.[18] === 2 ? statSync(path, { throwIfNoEntry: false }) : undefined;
-  // SQLite can create an empty WAL on a read.
+  // An empty WAL can follow a read or a TRUNCATE checkpoint. In either case keep its index.
   const wal = main && lstatSync(`${path}-wal`, { throwIfNoEntry: false });
-  const log = wal?.isFile() && wal.size ? `${wal.size} ${wal.mtimeMs}` : "";
+  const log = main && (wal?.isFile() && wal.size ? `${wal.size} ${wal.mtimeMs}` : "");
   return {
     main: `${counter} ${main?.mtimeMs ?? ""}`,
     log,
-    index: log ? walIndex(path) : undefined,
+    index: wal?.isFile() ? walIndex(path) : undefined,
   };
 }
 
 type Commits = ReturnType<typeof commitsOf>;
 
 function hasNewCommit(before: Commits, after: Commits) {
+  if (before.index && after.index) {
+    // A checkpoint can leave the last committed frame in place or clear it. Only a commit advances iChange.
+    return after.index.frame
+      ? before.index.frame !== after.index.frame
+      : before.index.change !== after.index.change;
+  }
   if (before.main !== after.main) return true;
   // SQLite can spill pages, even restarting a checkpointed log, before a transaction rolls back.
   if (!after.log || after.index?.frame === "") return false;
-  if (before.index && after.index) return before.index.frame !== after.index.frame;
   return before.log !== after.log;
 }
 
@@ -637,10 +641,13 @@ function openFile(o: FilesOptions) {
       });
       try {
         if (recovering && !firstTry) await check();
-        // A first open can rebuild a missing or stale index. Take that as the starting point before the app runs.
-        if (seenCommits.log) {
-          const { log, index } = commitsOf(boxDb);
-          if (log === seenCommits.log && index && !index.changedSinceRebuild) {
+        // Use the index SQLite rebuilt on open, even for an empty log. A module can write and close its own
+        // connection before that open, leaving only the main file as evidence.
+        if (seenCommits.log !== undefined) {
+          const { main, log, index } = commitsOf(boxDb);
+          if (main !== seenCommits.main) {
+            seenCommits.index = undefined;
+          } else if (log === seenCommits.log && index?.change === 0) {
             seenCommits.index = index;
           }
         }
@@ -702,6 +709,13 @@ function openFile(o: FilesOptions) {
       return row;
     };
 
+    const stopForRestart = async () => {
+      await current?.box.stop();
+      current = undefined;
+      // A new box rebuilds the index. Count writes from onUpgrade or after a response before that resets iChange.
+      sawCommits();
+    };
+
     // Admit calls in turn but run them together. A build switch holds the turn until the old calls answer
     // (for fetch, at the headers), so no more can enter the old box while it drains.
     const withWorker = async <T>(run: (worker: BoxedLiveWorker) => Promise<T>): Promise<T> => {
@@ -724,8 +738,7 @@ function openFile(o: FilesOptions) {
             await new Promise<void>((resolve) => (wake = resolve));
             wake = undefined;
           } else {
-            await current.box.stop();
-            current = undefined;
+            await stopForRestart();
           }
           row = file();
         }
@@ -742,8 +755,7 @@ function openFile(o: FilesOptions) {
           current = await start(row);
           finishUpgrade(row);
           if (current.updating) {
-            await current.box.stop();
-            current = undefined;
+            await stopForRestart();
             current = await start(row);
           }
           inUse.box = dataAt(boxDb);

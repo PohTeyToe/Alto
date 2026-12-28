@@ -572,13 +572,15 @@ every box and keeps every file. A stop takes at most 8 seconds: what still runs 
 off as in a crash.
 
 The shell lists file changes to the minute. When a box call ends, altod reads the SQLite change counter in the header
-of `boxes/<id>/liveworker.sqlite` without locking the database. In write-ahead logging (WAL) mode, a commit can leave
-the counter unchanged. SQLite can write pages to the `-wal` file even when `storage.transactionSync` rolls back.
-To keep those pages from changing the file time, altod reads the first 96 bytes of the `-shm` index to identify the
-last committed frame. If the index is unavailable, altod falls back to the log's size and modification time, which
-can count a rolled-back write. It ignores empty logs because a read can create one. A `TRUNCATE` checkpoint can copy
-changes to the main file and empty the log between calls, so in WAL mode altod also checks the main file's
-modification time.
+of `boxes/<id>/liveworker.sqlite` without locking the database. In write-ahead logging (WAL) mode, SQLite can copy
+an earlier commit to the main file during a later checkpoint. To count that edit only once, altod reads the first
+96 bytes of the `-shm` index. They identify the last committed frame, even if a transaction wrote pages to the log
+and rolled back. If a `TRUNCATE` checkpoint empties the log, the index's commit counter still tells altod whether
+the call made a new edit. SQLite resets that counter when it rebuilds the index on open.
+
+If the index is unavailable or the main file changed before the box reopened it, altod falls back to file metadata.
+It checks the main file's change counter and modification time, plus the size and modification time of a nonempty
+`-wal` file. These can count a checkpoint or a rolled-back write as an edit, or miss a commit if they stay the same.
 
 altod also records blob-index changes on puts and deletes. A read-only call leaves the time alone, and so does moving
 to a newer build whose `onUpgrade` writes nothing. A commit counts even when the final contents are unchanged,
