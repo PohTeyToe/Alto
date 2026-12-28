@@ -15,7 +15,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentTyp
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
-import { BAD_NAME, isName, MAX_BYTES, mayRename, PART } from "../backend/src/store";
+import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw } from "../backend/src/store";
 import { Reader, send } from "./parts";
 import { NoViewer, Progress, type ViewerProps } from "./viewer";
 
@@ -199,7 +199,7 @@ function Preview({ worker }: { worker: LiveWorker }) {
       <Confirm open={!!replacement} onOpenChange={(open) => !open && setReplacement(undefined)} title={`Replace ${original?.name ?? "this file"}?`} action="Replace" onAction={() => void put(replacement!)}>
         {replacement?.name} takes its place for everyone, and what is here now is gone.
       </Confirm>
-      {original && <Rename open={renaming} name={original.name} onOpenChange={setRenaming} onRename={(name) => void commands.rename(name, { id: original.id, name: original.name }).then(() => named(name), problem)} />}
+      {original && <Rename open={renaming} original={original} onOpenChange={setRenaming} onRename={(name, saw) => void commands.rename(name, saw).then(() => named(name), problem)} />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </div>
   );
@@ -253,11 +253,13 @@ const Empty = ({ canEdit, onPick }: { canEdit: boolean; onPick: () => void }) =>
     </div>
   );
 
-function Rename({ open, name, onOpenChange, onRename }: { open: boolean; name: string; onOpenChange: (open: boolean) => void; onRename: (name: string) => void }) {
-  const [text, setText] = useState(name);
+function Rename({ open, original, onOpenChange, onRename }: { open: boolean; original: Original; onOpenChange: (open: boolean) => void; onRename: (name: string, saw: Saw) => void }) {
+  const [text, setText] = useState(original.name);
+  /** As the dialog opened: another name given meanwhile was not seen. */
+  const [saw, setSaw] = useState<Saw>(original);
   const [why, setWhy] = useState<string>();
   useEffect(() => {
-    if (open) setText(name), setWhy(undefined);
+    if (open) setText(original.name), setSaw({ id: original.id, name: original.name }), setWhy(undefined);
   }, [open]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -265,7 +267,7 @@ function Rename({ open, name, onOpenChange, onRename }: { open: boolean; name: s
     if (!isName(name)) return setWhy(BAD_NAME);
     // It shows at once (optimistic), and the dialog doesn't wait for the answer: with the line stopped, the first press on "Try again" would only close it.
     onOpenChange(false);
-    onRename(name);
+    onRename(name, saw);
   };
   return (
     <Dialog
