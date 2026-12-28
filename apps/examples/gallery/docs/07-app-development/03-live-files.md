@@ -212,7 +212,9 @@ alto sign . --key "$HOME/.alto-keys/arrivals-test.key" --build 1 --out ../arriva
 In Alto, choose **New → App file** and select `arrivals-test.wbn`. This is a separate app from the development preview. Make a fresh event and add two guests. To update this test app later, keep the key, skip `keygen` and [sign a higher build](../06-developer-tools/03-distribute.md#one-file-to-pass-around).
 
 - **On your own**, open the same event in a second browser signed in to the same account. Add a guest in one, then choose **Refresh** in the other. Expect **3**. Both screens have your role.
-- **With a second account**, [share the event](../02-apps-and-files/03-sharing.md) with a viewer. They should see the total and **Refresh**, with no **Add guest** button. Give them editor access, reopen the file and try one addition at each door. Refresh both screens and check that the total rose by two.
+- **With a second account**, [invite them by handle](../02-apps-and-files/03-sharing.md#invite-someone) as a **Viewer**. They choose **Accept** on Home. Alto opens the event and can fetch the signed app from Alto cloud. They don’t need your project folder or the CLI.
+
+  Check that they see the total and **Refresh**, with no **Add guest** button. Change their role to **Editor**, reopen the event and try one addition at each door. Refresh both screens and check that the total rose by two.
 
 ## When a reply goes missing
 

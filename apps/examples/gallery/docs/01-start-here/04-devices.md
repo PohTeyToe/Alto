@@ -34,9 +34,11 @@ If private work still lives in that browser, give your friend a separate profile
 
 ## Add Alto to an iPhone or iPad
 
+**Started a board in Safari?** [Move it to your account](02-sign-in.md#bring-a-board-with-you) there first. The new icon [can keep your sign-in](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/), but it won’t copy files under **This device**. If a board is missing under the icon, reopen Safari in the original profile. Keep its data until you’ve checked the board in **Library → Alto cloud**.
+
 In Safari, open [Alto](https://alto-os.com/). Tap **Share** in the toolbar or page menu, then **Add to Home Screen**. Leave **Open as Web App** on if shown and tap **Add**. [Apple’s illustrated steps](https://support.apple.com/guide/iphone/iphea86e5236/ios) show where to look.
 
-Open the new icon and sign in. If Safari opens, check that you started the request, then tap **Continue**. If Safari shows a code, copy it, switch back to the Alto icon, paste the code and tap **Sign in**. Only paste it into the sign-in screen you just opened. Never send it to anyone.
+Open the new icon and sign in if asked. If Safari opens, check that you started the request, then tap **Continue**. If Safari shows a code, copy it, switch back to the Alto icon, paste the code and tap **Sign in**. Only paste it into the sign-in screen you just opened. Never send it to anyone.
 
 ## Add Alto to Android
 
@@ -61,10 +63,10 @@ Notifications may show on the lock screen. Choose **Turn off** to stop them here
 If you still have the computer and just want to sign out, [leave a shared computer](../04-help/02-your-data.md#leave-a-shared-computer) instead.
 
 1. Use your device’s lost mode or remote lock if available. See the steps for [iPhone and iPad](https://support.apple.com/en-us/101593) or [Android](https://support.google.com/accounts/answer/6160491?hl=en). If someone else could use your Alto account, [contact us privately](mailto:contact@assistant-ui.com).
-2. On another device, open **Settings → Notifications → Lost a device?**. Follow the link to [your assistant-ui account](https://accounts.assistant-ui.com/account#sessions), sign out the missing device and remove a passkey that only it has. **Alto cloud can keep working there for about an hour.** Data already on the device stays there.
+2. On a device you trust, open [your assistant-ui account](https://accounts.assistant-ui.com/account#sessions). If you’re signed out, [sign in without the missing phone](02-sign-in.md#sign-in-without-your-passkey). Under **Signed in now**, find the lost device and choose **Sign out**. Under **Ways to sign in**, delete any passkey that only the lost device has. **Alto cloud can keep working there for about an hour.** Data already on the device stays there.
 3. If you paired it with a Mac for coding agents, on that Mac open **Agents → This Mac → Devices**. **Remove** the lost device and [check running sessions](../03-ai-and-agents/05-agents.md#stop-work). On a server, `alto-launcher devices` lists it and `alto-launcher devices remove <code>` takes it off.
 4. If you [added another host](05-accounts.md#add-a-different-host), ask its operator to sign the device out there too. If you run `altod`, use `node packages/altod/src/cli.ts devices` in your Alto checkout. Match the sign-in by date and run `node packages/altod/src/cli.ts revoke <device>` with its ID. If you set `--data` at startup, use it with both commands.
 5. If you ever typed an Anthropic or ElevenLabs key into Alto on it, delete that key at Anthropic or ElevenLabs. It could still be on the device.
-6. Under **Settings → Notifications → Your devices**, choose **Stop notifications** next to the lost device. This step only stops alerts.
+6. In Alto, **Settings → Notifications → Lost a device?** links back to your account. Under **Your devices**, choose **Stop notifications** next to the lost device. This step only stops alerts.
 
 If you still have the computer but someone else will use it, [sign out and check what stays behind](../04-help/02-your-data.md#leave-a-shared-computer).

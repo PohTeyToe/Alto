@@ -10,7 +10,9 @@ Suppose it’s a scorekeeper. Opening the app doesn’t give your friend access 
 
 ## Join this shared file?
 
-You’ll be working on the same file, such as `Packing list.pages`. Other people on it can see your name, handle and picture. Alto leaves out your account email, but it might be part of your name. [Check what others see](../01-start-here/05-accounts.md#give-someone-your-handle).
+Joining `Packing list.pages` opens the same list in Pages for everyone. Alto can fetch the app if you don’t have it yet. Check that you trust the app and the person inviting you.
+
+Others on the file can see your name, handle and picture. Alto leaves out your account email, but it might be part of your name. [Check what others see](../01-start-here/05-accounts.md#give-someone-your-handle).
 
 - **Invite link** — [Sign in](../01-start-here/02-sign-in.md) if asked. Check the file’s name, its owner’s handle and whether you can edit or view, then choose **Join**. If you don’t recognize it, choose **Not now**.
 - **Invitation to your @handle** — [Sign in and check Home](03-sharing.md#open-an-invitation). Check the person and your role, then choose **Accept** or **Decline**.

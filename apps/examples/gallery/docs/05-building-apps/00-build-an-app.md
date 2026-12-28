@@ -13,6 +13,10 @@ Start with one screen and one thing you want to do on it. An Alto app can be as 
 | Adapt a web project | [Start with Next.js](../06-developer-tools/04-nextjs-app.md) or [pack an existing site](../06-developer-tools/02-local-development.md#use-an-existing-project) | A build you can run locally |
 | Change an app I already have | [Fork an installed app](03-fork-an-app.md) | A copy you can edit |
 | Run an app inside my website | [Embed a counter](../03-embed-an-app.md) | Node.js and npm |
+| Test an AI budget on my site | [Set a spend limit with a free echo model](#/spend-limit) | Node.js and npm |
+| Let people edit the same file | [Save a shared counter](../07-app-development/03-live-files.md) | Node.js, npm, the Alto CLI and an account with a file host |
+
+**Which counter?** The embedded counter starts over when you reload. The shared counter keeps the total for everyone on that file. Choose **Download project** in either guide for the source.
 
 ## What you’re building
 

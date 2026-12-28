@@ -41,6 +41,14 @@ Once you’ve checked the board, [open it on a phone or another computer](04-dev
 
 Open your account menu and choose **Manage accounts**. If you use more than one host, the checkmark in the account menu shows where new files go. Changing the default leaves existing files in place. [Manage your handle, storage and hosts](05-accounts.md).
 
+## Sign in without your passkey
+
+Use the Google, Apple or password sign-in you already set up. If you have access to your account email, you can also enter that address, choose **Email me a link instead** and open the message on this device.
+
+If you set up a second step, you’ll still need it. Without your authenticator, choose **Use a backup code instead** and enter a code you saved when you set it up. Never send anyone a sign-in link or a backup code.
+
+[Lost the device? Sign it out and check what’s still on it.](04-devices.md#if-you-lose-a-device)
+
 ## Reset a forgotten password
 
 On the **Sign in to Alto** form, choose **Forgot password?**, enter your account email and choose **Send reset link**. Open the email and follow the link. If you usually sign in through Google or Apple, use that provider’s button instead.
