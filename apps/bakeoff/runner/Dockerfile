@@ -42,7 +42,7 @@ RUN set -eu; \
   tar -xzf /tmp/craft.tar.gz -C /tmp "craft-anything-0.6.1-linux-$arch/bin/craft-anything-cli"; \
   install -m 755 "/tmp/craft-anything-0.6.1-linux-$arch/bin/craft-anything-cli" /usr/local/bin/craft-anything-cli; \
   rm -rf /tmp/craft.tar.gz "/tmp/craft-anything-0.6.1-linux-$arch"
-# The packer Alto's CLI uses (workers/dashboard/src/lib/pack.ts in its kit, which a convert run mounts at /alto; kit.ts links the
+# The packer Alto's CLI uses (packages/app-bundle/src/pack.ts in its kit, which a convert run mounts at /alto; kit.ts links the
 # kit's node_modules here).
 RUN npm install -g wbn@0.0.10 && npm cache clean --force
 # pnpm, for a base whose setup or an agent that uses it: on the PATH of everyone in the container (installed with npm,

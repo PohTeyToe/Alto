@@ -26,8 +26,8 @@ import { ReadStream, isatty } from "node:tty";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { manifestRewriter, packFiles, withBuild } from "../../../workers/dashboard/src/lib/pack.ts";
-import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
+import { manifestRewriter, packFiles, withBuild } from "../../app-bundle/src/pack.ts";
+import { bundleMcpListingError } from "../../app-bundle/src/swbn/mcp-listing.ts";
 import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/pack-walk.ts";
 import { manifestPath } from "../../app-bundle/src/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../app-bundle/src/swbn/wbn.ts";
@@ -524,7 +524,7 @@ function counterBuild(did, own) {
 
 // --- Packing folders into .wbn
 
-/** Packs a folder into a .wbn with the app's own packer (workers/dashboard/src/lib/pack.ts). `built`: `root` is a build's output (appRoot). */
+/** Packs a folder into a .wbn with the app's own packer (packages/app-bundle/src/pack.ts). `built`: `root` is a build's output (appRoot). */
 function pack(root, built) {
   const files = packedFolder(root, built);
   console.error(`Packing ${files.length} files from ${relative(typedIn, root) || "."}`);

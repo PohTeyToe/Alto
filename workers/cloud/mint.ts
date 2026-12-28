@@ -62,7 +62,7 @@ import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
 import { readManifest } from "../dashboard/src/lib/swbn/manifest";
 import { findWbnManifest } from "../../packages/app-bundle/src/swbn/boot-manifest";
 import { platformFields } from "../../packages/app-bundle/src/swbn/platform-key";
-import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
+import { bundleMcpListingError } from "../../packages/app-bundle/src/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../../packages/app-bundle/src/swbn/keys";
 import { allowedKeys, isPlatformHost, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";

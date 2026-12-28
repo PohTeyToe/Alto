@@ -28,7 +28,7 @@ import { OPENING_MS, hostSilent } from "./read-hosted";
 import { DEV_ORIGINS } from "./remote-apps";
 import { untilRemoved } from "./remove-app";
 import { parseDid } from "./swbn/identity";
-import type { McpTool } from "./swbn/mcp-listing";
+import type { McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { BUNDLES_ORIGIN, bundleUrl } from "./bundle-url";
 import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/updates";
 import { STORE_NAME } from "../name";

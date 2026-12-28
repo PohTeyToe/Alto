@@ -25,7 +25,7 @@ import { madeBy, mayChange } from "./draft-changers";
 import { startNow, writing } from "./draft-writes";
 import { getLogs, runningApps } from "../lib/logs";
 import { OPEN_DRAFT, type DraftShown } from "../lib/shell-actions";
-import { normalizePath } from "../lib/pack";
+import { normalizePath } from "../../../../packages/app-bundle/src/pack";
 import { cleanText, shownName } from "../lib/shown-name";
 
 /** The most drafts one app may have here at once. */

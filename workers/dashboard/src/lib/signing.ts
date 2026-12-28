@@ -76,7 +76,7 @@ async function nextBuild(did: string, own: number | undefined): Promise<number> 
  * this can't rewrite (no manifest, or not packed by Alto's packer) is signed as it is.
  */
 export async function signBuild(bytes: Uint8Array, did: string): Promise<Uint8Array> {
-  const { buildRewriter, ownBuild } = await import("./pack");
+  const { buildRewriter, ownBuild } = await import("../../../../packages/app-bundle/src/pack");
   const rewrite = buildRewriter(bytes);
   if (!rewrite) return signWithKey(bytes, did);
   return signWithKey(rewrite(await nextBuild(did, ownBuild(bytes))), did);

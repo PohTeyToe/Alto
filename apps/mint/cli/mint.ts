@@ -57,9 +57,9 @@ import { fileURLToPath } from "node:url";
 import { basename, join, relative, resolve } from "node:path";
 import { signIn, SignedOut } from "../../../packages/cli/src/auth.ts";
 import { MintRefused, MintUnreachable, mintHeaders, signWithMint, type MintSigned } from "./sign-client.ts";
-import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
+import { packFiles } from "../../../packages/app-bundle/src/pack.ts";
 import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
-import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
+import { bundleMcpListingError } from "../../../packages/app-bundle/src/swbn/mcp-listing.ts";
 import { isBuildOutput, packedFolder } from "../../../packages/sdk/src/pack-walk.ts";
 // @ts-expect-error: plain JS, no types
 import { crashText, logFailure } from "../../../packages/cli/bin/failure-log.js";

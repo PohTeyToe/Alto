@@ -22,7 +22,7 @@ import { bundleBackend, reactShim } from "../packages/sdk/src/backend-build.ts";
 import { startupAssets } from "../packages/sdk/src/startup.ts";
 import { dependencyList } from "../scripts/dependency-list.ts";
 import { reactRuntime } from "../scripts/react-runtime.ts";
-import { mcpListingPath } from "../workers/dashboard/src/lib/swbn/mcp-listing.ts";
+import { mcpListingPath } from "../packages/app-bundle/src/swbn/mcp-listing.ts";
 
 /**
  * For a package backend's src/ (its build here, and scripts/app-stub.mjs): "react" there reads as tap's react-shim, so

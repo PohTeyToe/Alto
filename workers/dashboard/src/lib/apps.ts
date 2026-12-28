@@ -732,7 +732,7 @@ async function alreadyHere(bytes: ArrayBuffer): Promise<InstalledApp | undefined
   if (!isWebBundle(input) || manifestDid(input)) return undefined;
   const signedHere = (await readApps()).filter((a) => a.signedHere && a.source?.kind === "file" && isSigned(new Uint8Array(a.bundle)));
   if (!signedHere.length) return undefined;
-  const { buildRewriter } = await import("./pack");
+  const { buildRewriter } = await import("../../../../packages/app-bundle/src/pack");
   const rewrite = buildRewriter(input);
   for (const app of signedHere) {
     // As signBuild packed it for that app.

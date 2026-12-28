@@ -96,7 +96,7 @@ export async function committedMove(
   return to;
 }
 export { sha512Hex } from "../app-bundle/src/swbn/digest";
-export { packFiles } from "../../workers/dashboard/src/lib/pack";
+export { packFiles } from "../app-bundle/src/pack";
 // Kit 62: the reader of a shell's error reports, the cloud's own: it checks each and takes addresses out of its message.
 export { readErrorReports, type ErrorReport } from "../../workers/dashboard/src/lib/error-reports";
 

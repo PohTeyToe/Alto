@@ -5,9 +5,9 @@
 //
 // The packers (the SDK's pack(), the CLI's, Mint's) refuse a build whose listing is missing or malformed
 // (bundleMcpListingError); nothing here can check it against the server. The shell reads it leniently (parseMcpListing).
-import { findManifestAt } from "../../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
-import { platformFields } from "../../../../../packages/app-bundle/src/swbn/platform-key.ts";
-import { readWbn, wbnText } from "../../../../../packages/app-bundle/src/swbn/wbn.ts";
+import { findManifestAt } from "./boot-manifest.ts";
+import { platformFields } from "./platform-key.ts";
+import { readWbn, wbnText } from "./wbn.ts";
 
 /** A tool of a file's MCP server, as its tools/list names it. */
 export interface McpTool {

@@ -1,7 +1,7 @@
 // Trace a request through a real .wbn. Use Alto's own packing order, offsets and decoder so changes
 // to the format show up here. This chunk loads only for the file format article in either reader.
 import { useState } from "react";
-import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
+import { packFiles } from "../../../packages/app-bundle/src/pack.ts";
 import { decodeResponse, parseAppBundle } from "../../../packages/app-bundle/src/swbn/sections.ts";
 import html from "../examples/01-packing/03-pack/app/index.html?raw";
 import script from "../examples/01-packing/03-pack/app/main.js?raw";

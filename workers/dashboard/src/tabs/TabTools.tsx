@@ -4,7 +4,7 @@ import { Icon } from "../components/Icon";
 import { HoverPreview } from "alto-ui/hover-preview";
 import type { TabFile } from "../lib/file-agents";
 import { backendApp, mcpListing, mcpToolsChanged } from "../lib/backend";
-import type { McpTool } from "../lib/swbn/mcp-listing";
+import type { McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { errorLine, previewPanel } from "../components/looks";
 
 type Listing = McpTool[] | { error: string };

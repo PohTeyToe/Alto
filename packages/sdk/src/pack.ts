@@ -10,9 +10,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
+import { packFiles } from "../../app-bundle/src/pack.ts";
 import { findManifestAt, linkManifest, manifestPath, manifestPaths } from "../../app-bundle/src/swbn/boot-manifest.ts";
-import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
+import { bundleMcpListingError } from "../../app-bundle/src/swbn/mcp-listing.ts";
 import { defaultManifest } from "./default-manifest.ts";
 import { isBuildOutput, packedFolder } from "./pack-walk.ts";
 

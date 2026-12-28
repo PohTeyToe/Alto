@@ -36,7 +36,7 @@
 import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "../../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
 import { parseRoles, type RoleName } from "../../../../../packages/app-bundle/src/app-roles.ts";
 import { platformFields } from "../../../../../packages/app-bundle/src/swbn/platform-key.ts";
-import { mcpListingPath } from "./mcp-listing.ts";
+import { mcpListingPath } from "../../../../../packages/app-bundle/src/swbn/mcp-listing.ts";
 
 export { manifestPath, manifestPaths } from "../../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
 
