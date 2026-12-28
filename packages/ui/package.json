@@ -54,6 +54,7 @@
     "./here-host": "./src/here-host.ts",
     "./hover-preview": "./src/hover-preview.tsx",
     "./keys": "./src/keys.ts",
+    "./refused-caret": "./src/refused-caret.ts",
     "./kit": "./src/kit/index.tsx",
     "./kit/activity-graph": "./src/kit/activity-graph.tsx",
     "./kit/calendar": "./src/kit/calendar.tsx",

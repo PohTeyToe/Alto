@@ -4,6 +4,7 @@
 import { Add01Icon, ArrowAllDirectionIcon, ArrowDown02Icon, ArrowLeft02Icon, ArrowRight02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, InsertColumnLeftIcon, InsertColumnRightIcon, InsertRowDownIcon, InsertRowUpIcon, MoreHorizontalIcon, PlayIcon, StopIcon } from "@hugeicons/core-free-icons";
 import { Icon, IconButton, Item, Line, Menu, Sub } from "alto-ui/kit";
 import kit from "alto-ui/kit/all.css?inline";
+import { useRefusedCaret } from "alto-ui/refused-caret";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GRID, gridText, MAX, type Cell } from "../backend/src/doc";
 import { gridIn } from "./clip";
@@ -153,37 +154,45 @@ function GridCell({ cell, code, focus, canEdit, dark, onCode, onChange, children
     const later = setTimeout(() => setShown(cell.html), 200);
     return () => clearTimeout(later);
   }, [cell.html]);
-  const typed = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (focus) typed.current?.focus({ preventScroll: true });
-  }, [focus]);
+  const name = useRef<HTMLInputElement>(null);
+  useRefusedCaret(name);
   const running = ran !== undefined;
   const run = () => (setRan(running ? undefined : cell.html), onCode(false));
   return (
     <section className="doc-grid-cell" aria-label={cell.name || "Box"}>
       <div className="doc-grid-head">
-        <input aria-label="Name" placeholder="Name" value={cell.name} maxLength={GRID.name} readOnly={!canEdit} autoComplete="off" onChange={(e) => onChange({ name: e.target.value })} />
+        <input ref={name} aria-label="Name" placeholder="Name" value={cell.name} maxLength={GRID.name} readOnly={!canEdit} autoComplete="off" onChange={(e) => onChange({ name: e.target.value })} />
         {(running || /<script[\s>]/i.test(cell.html)) && <IconButton icon={running ? StopIcon : PlayIcon} label={running ? "Stop" : "Run"} onClick={run} />}
         <Tabs label={cell.name || "Box"} code={code} onCode={onCode} />
         {canEdit && children}
       </div>
       {/* It stays, hidden, under the code: what runs goes on running. */}
       <Frame className="doc-grid-stage" title={cell.name || "Box"} html={HEADS[dark ? "dark" : "light"] + (ran ?? shown)} running={running} dark={dark} />
-      {code && (
-        <textarea
-          ref={typed}
-          className="doc-grid-code"
-          aria-label={`Code of ${cell.name || "the box"}`}
-          placeholder={'<button class="solid-btn">Create</button>'}
-          value={cell.html}
-          readOnly={!canEdit}
-          wrap="off"
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          onChange={(e) => onChange({ html: e.target.value })}
-        />
-      )}
+      {code && <GridCode name={cell.name} html={cell.html} canEdit={canEdit} focus={focus} onType={(html) => onChange({ html })} />}
     </section>
+  );
+}
+
+/** A box's HTML to type in. */
+function GridCode({ name, html, canEdit, focus, onType }: { name: string; html: string; canEdit: boolean; focus: boolean; onType: (html: string) => void }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  useRefusedCaret(field);
+  useEffect(() => {
+    if (focus) field.current?.focus({ preventScroll: true });
+  }, [focus]);
+  return (
+    <textarea
+      ref={field}
+      className="doc-grid-code"
+      aria-label={`Code of ${name || "the box"}`}
+      placeholder={'<button class="solid-btn">Create</button>'}
+      value={html}
+      readOnly={!canEdit}
+      wrap="off"
+      spellCheck={false}
+      autoCapitalize="off"
+      autoCorrect="off"
+      onChange={(e) => onType(e.target.value)}
+    />
   );
 }
