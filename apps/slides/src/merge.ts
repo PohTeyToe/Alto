@@ -1,6 +1,6 @@
 // How the page lays one person's typing and others' changes together (main.tsx): typing over a deck that moved (rebase),
 // and, where the typing won over someone's lines, just those lines (lineRanges, conflicts) and putting them back (restore).
-import { lineHunks } from "alto-ui/line-hunks";
+import { hunksOf, lineHunks } from "alto-ui/line-hunks";
 import { mergeLines } from "alto-ui/merge-lines";
 import { rebase as rebaseText } from "alto-ui/rebase";
 
@@ -16,6 +16,29 @@ export function rebase(was: string, mine: string, now: string) {
   }
   // The selection through a change of whole lines goes by `kept` (alto-ui/rebase).
   return { text, lost: clash, move: undefined };
+}
+
+/** The words of a slide, each once, to tell which slide it became. */
+const words = (slide: string) => new Set(slide.match(/[\p{L}\p{M}\p{N}]+/gu));
+
+/**
+ * The index in `now` of the slide that was at `at` in `was`, the deck's slides before and after someone else's change. By
+ * its place among the slides that stayed, so two with the same text aren't mixed up. One that changed itself is the one of
+ * those in its place that has the most of its words, and one that was taken out, the slide after it.
+ */
+export function slideAfter(was: string[], now: string[], at: number): number {
+  let shift = 0;
+  for (const h of hunksOf(was, now)) {
+    if (h.from > at) break;
+    if (h.to > at) {
+      const had = words(was[at]!);
+      const shared = now.slice(h.fromB, h.toB).map((slide) => [...words(slide)].filter((word) => had.has(word)).length);
+      const most = Math.max(0, ...shared);
+      return most ? h.fromB + shared.indexOf(most) : Math.min(h.fromB + at - h.from, Math.max(h.fromB, h.toB - 1));
+    }
+    shift += h.toB - h.fromB - (h.to - h.from);
+  }
+  return at + shift;
 }
 
 /** A stretch of the deck the page's base has (start to end), kept up to date as the base moves (shiftRanges). */

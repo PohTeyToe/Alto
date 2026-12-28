@@ -18,7 +18,7 @@ import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
 import { isTitle, slideAt, split, titleOf } from "../backend/src/deck";
 import type { Commands, State } from "../backend/src/host";
-import { conflicts, lineRanges, rebase, restore, shiftRanges, type Range } from "./merge";
+import { conflicts, lineRanges, rebase, restore, shiftRanges, slideAfter, type Range } from "./merge";
 
 const SAVE_MS = 400;
 /** This page's name with its saves, which the file tells it by. */
@@ -39,8 +39,10 @@ function Slide({ text, onOverflow }: { text: string; onOverflow?: (overflows: bo
     const b = box.current;
     const content = body.current;
     if (!onOverflow || !b || !content) return;
+    // A code block scrolls inside itself, so its long line never makes the slide wider.
+    const cutsCode = () => [...content.querySelectorAll("pre")].some((pre) => pre.scrollWidth > pre.clientWidth);
     const measure = () =>
-      onOverflow(b.scrollWidth > b.clientWidth || content.scrollHeight > b.clientHeight + 1);
+      onOverflow(b.scrollWidth > b.clientWidth || content.scrollHeight > b.clientHeight + 1 || cutsCode());
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(b);
@@ -88,13 +90,8 @@ function Present({ slides, start, onExit }: { slides: string[]; start: number; o
   const now = Math.min(at, last);
   const go = (to: number) => setPosition({ slides, at: Math.max(0, Math.min(to, last)) });
 
-  // A slide has no ID. Its Markdown identifies it only if it occurs once in both decks.
-  if (slides !== before) {
-    const text = before[at]!;
-    const match = slides.indexOf(text);
-    const unique = match >= 0 && slides.lastIndexOf(text) === match && before.indexOf(text) === before.lastIndexOf(text);
-    go(unique ? match : at);
-  }
+  // Someone changed the deck: the slide shown stays, whatever its number is now.
+  if (slides !== before) go(slideAfter(before, slides, at));
 
   useEffect(() => stage.current?.focus(), []);
   // The screen stays on while presenting. The browser may say no (a low battery); presenting goes on without it. It
