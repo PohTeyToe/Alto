@@ -1,3 +1,4 @@
+import { frameVisibility } from "./frame-visibility";
 import { openSettings } from "../settings/open";
 import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../lib/apps";
 import { authorLine } from "../lib/publisher";
@@ -936,14 +937,6 @@ interface LaunchOptions {
 }
 
 
-/** Show the frame anyway if the app never reports back. */
-const REVEAL_TIMEOUT_MS = 8000;
-/** After its page's load, how long the frame waits for the page's first paint (alto:painted) before it shows anyway. */
-const PAINT_WAIT_MS = 1500;
-/** An app that threw and is empty may still draw what it asked the shell for: this long after the last answer. */
-const BLANK_AFTER_ANSWER_MS = 3000;
-/** After its page's load, how long holds the page took (alto.delayShow()) keep the frame from showing at most. */
-const HOLD_MAX_MS = 5000;
 /** Grace window after iframe removal so cross-process `pagehide` writes (`alto:backend`, `alto:live-file`) finish before ports close. */
 const PAGEHIDE_FLUSH_MS = 1500;
 
@@ -1368,7 +1361,6 @@ export function launch(
   const start = takeOpenStart();
   let disposed = false;
   let path: OpenPath = "boot-cached";
-  let revealed = false;
   let hash = app.hash;
   // The build this frame runs is gone from its host (its feed keeps only its newest builds): the app moves to the
   // feed's newest whatever its update setting (an app set to ask or off kept a build that no longer exists, so there is
@@ -1458,9 +1450,6 @@ export function launch(
     latest = undefined;
   };
 
-  // While the shell checks the build a boot page says it opened (handleBootLoaded): a reveal waits for it.
-  let checking = false;
-  let revealWhenChecked = false;
   // The app's badge: its last count within BADGE_MS goes on, so an app that sets it in a loop redraws nothing more often.
   let badge = 0;
   let badgeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1470,95 +1459,13 @@ export function launch(
     onBadge?.(0);
   };
   clearBadge();
-  const reveal = () => {
-    if (revealed || disposed) return;
-    if (checking) {
-      revealWhenChecked = true;
-      return;
-    }
-    revealed = true;
-    clearTimeout(timer);
-    clearTimeout(wait);
+  const visibility = frameVisibility(paints, () => {
     const ms = Math.round(performance.now() - start);
     performance.measure("alto:open", { start, end: performance.now() });
     appVisible(app.bundleId);
     console.info(`[alto] ${app.name} ready in ${ms} ms (${path})`);
     onAppLoaded({ ms, path });
-    tellBlank();
-  };
-  // The page's word that it threw and is empty (onBlank), held while the frame is covered or a request of the app's waits
-  // for its answer; after the last answer the page has BLANK_AFTER_ANSWER_MS to show something.
-  let blank: BlankError | undefined;
-  let blankTimer: ReturnType<typeof setTimeout> | undefined;
-  const asked = new Set<string>();
-  let answeredAt = -Infinity;
-  const tellBlank = () => {
-    clearTimeout(blankTimer);
-    if (disposed || !revealed || !blank || asked.size) return;
-    const grace = answeredAt + BLANK_AFTER_ANSWER_MS - performance.now();
-    if (grace > 0) blankTimer = setTimeout(tellBlank, grace);
-    else onBlank?.(blank);
-  };
-  const answered = (id: string) => {
-    if (!asked.delete(id)) return;
-    answeredAt = performance.now();
-    tellBlank();
-  };
-  const notBlank = () => {
-    clearTimeout(blankTimer);
-    blank = undefined;
-    onBlank?.(null);
-  };
-  let timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
-  // With `paints`, the app's page shows once it has painted after DOMContentLoaded (alto:painted, inject.ts) and every
-  // hold it took (alto.delayShow()) is released, without waiting on slow subresources at window.load. A page with no
-  // paint to report shows PAINT_WAIT_MS after its load; holds last HOLD_MAX_MS from it. A frame out of sight (an
-  // inactive tab) doesn't paint, and shows by those waits.
-  let appLoaded = false;
-  let painted = false;
-  let held = false;
-  const holds = new Set<string>();
-  let wait: ReturnType<typeof setTimeout> | undefined;
-  const settle = () => {
-    if (!paints) {
-      if (appLoaded) reveal();
-      return;
-    }
-    if (!holds.size && (painted || (appLoaded && held))) reveal();
-  };
-  /** The build checked out: a reveal it held back happens now. */
-  const checked = () => {
-    checking = false;
-    if (revealWhenChecked) {
-      revealWhenChecked = false;
-      reveal();
-    } else settle();
-  };
-  /** The frame goes back to loading (a reboot): hidden again if it showed, and the next page's paint and holds count. */
-  const hide = () => {
-    checking = revealWhenChecked = false;
-    clearBadge();
-    appLoaded = painted = held = false;
-    holds.clear();
-    asked.clear();
-    notBlank();
-    clearTimeout(wait);
-    if (!revealed) return;
-    revealed = false;
-    onHide();
-    timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
-  };
-  const onAppLoad = () => {
-    appLoaded = true;
-    settle();
-    if (revealed) return;
-    const at = performance.now();
-    clearTimeout(wait);
-    wait = setTimeout(() => {
-      if (!holds.size) return reveal();
-      wait = setTimeout(reveal, HOLD_MAX_MS - (performance.now() - at));
-    }, PAINT_WAIT_MS);
-  };
+  }, onHide, onBlank);
 
   let verifyKeys = false;
   let bootKey: string | undefined;
@@ -1566,7 +1473,8 @@ export function launch(
   // Every boot starts hidden: a reboot (a gone build, revoked keys, a direct open with nothing stored) hides a frame
   // that showed.
   const boot = (recheck = false, bootUrl?: string) => {
-    hide();
+    clearBadge();
+    visibility.reset();
     verifyKeys = recheck;
     frame.clear();
     path = "boot-cached";
@@ -1675,7 +1583,7 @@ export function launch(
     // Not shown until the build checks out (reveal waits on it; no message of the app's ends it). A boot begun since
     // answers for itself.
     const gen = bootGen;
-    checking = true;
+    visibility.checking();
     void (async () => {
       const bundleHash = loadedApp.remote ? loadedApp.hash : await appHash(loadedApp).catch(() => undefined);
       const url = loadedApp.followsUrl ? loadedApp.bundleUrl : undefined;
@@ -1689,7 +1597,7 @@ export function launch(
       } : undefined).catch((error: unknown) => ({ status: "unconfirmed" as const, error }));
       if (disposed || gen !== bootGen) return;
       if (check.status === "mismatch") return refuseBuild();
-      checked();
+      visibility.checked();
       // Couldn't read the app's URL to confirm a move: it runs, and its records stay on the build they pin, which the
       // next open checks again.
       if (check.status === "unconfirmed") {
@@ -1724,7 +1632,6 @@ export function launch(
 
   /** The boot page opened another build than the shell runs: the frame goes, as for a boot that failed. */
   const refuseBuild = () => {
-    checking = false;
     clearBadge();
     frame.clear("about:blank");
     stopCapPorts();
@@ -1733,7 +1640,7 @@ export function launch(
     pushLog(app.id, { level: "error", text: problem, time: Date.now() });
     if (persist) void updateApp(app.id, { problem, sandbox: undefined }, { when: (saved) => saved.hash === app.hash });
     onError(problem, "mismatch");
-    reveal();
+    visibility.failed();
   };
 
   const handleBootError = async (data: BootErrorData) => {
@@ -1774,7 +1681,7 @@ export function launch(
     const shownProblem = noLongerOpens(code) ? `${app.name} can no longer open.` : code === "below-floor" ? `This version of ${app.name} is too old to open.` : problem;
     if (persist) void updateApp(app.id, { problem: shownProblem, sandbox: undefined }, { when: (saved) => saved.hash === app.hash });
     onError(problem, code);
-    reveal();
+    visibility.failed();
   };
 
   /**
@@ -1805,16 +1712,7 @@ export function launch(
   const signs = declares(app.apis, "agents") && !embed ? new Signs() : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
     presses.hear(event);
-    // Until the app has painted: after that its page is never said to be empty.
-    if (!painted && typeof data.id === "string" && data.id) {
-      const id = data.id;
-      const send = post;
-      asked.add(id);
-      post = (msg, transfer) => {
-        send(msg, transfer);
-        if ((msg as { id?: unknown } | null)?.id === id) answered(id);
-      };
-    }
+    post = visibility.track(data.id, post);
     if (type === "alto:pressed") {
       toldAt = performance.now();
       maySwap = true;
@@ -1941,13 +1839,7 @@ export function launch(
     }
     switch (type) {
       case "alto:painted":
-        painted = true;
-        asked.clear();
-        // The page after one that crashed empty: its load event may wait long for a picture. A page that said it is empty
-        // says this only once it has drawn something (blank.ts).
-        if (blank) notBlank();
-        if (!isExploreApp(app.bundleId)) onDrawn?.(true);
-        settle();
+        visibility.painted(isExploreApp(app.bundleId) ? undefined : onDrawn);
         break;
       case "alto:store-stopped":
         if (isExploreApp(app.bundleId)) onDrawn?.(false);
@@ -2001,13 +1893,10 @@ export function launch(
         else if (assistantNow()) void showing(toggleChat).catch(() => {});
         break;
       case "alto:hold":
-        if (!revealed && typeof data.hold === "string") {
-          holds.add(data.hold);
-          held = true;
-        }
+        visibility.hold(data.hold);
         break;
       case "alto:release":
-        if (typeof data.hold === "string" && holds.delete(data.hold)) settle();
+        visibility.release(data.hold);
         break;
       case "alto:gone":
         // From the app's page (inject.ts): a file of its build is gone. An app may say it falsely; it could already ask
@@ -2366,15 +2255,9 @@ export function launch(
         // of the file it has open, or the cloud's log (src/lib/error-filing.ts).
         fileAppErrorReport(app, liveFile?.actor, (data as { report?: unknown }).report);
         break;
-      case "alto:blank": {
-        const { message, at } = (data.error ?? {}) as { message?: unknown; at?: unknown };
-        if (typeof message !== "string") notBlank();
-        else {
-          blank = { message: message.slice(0, 300), at: typeof at === "string" ? at.slice(0, 200) : "" };
-          tellBlank();
-        }
+      case "alto:blank":
+        visibility.report(data.error);
         break;
-      }
       case "alto:perf-report":
         // The page's slow frames and web vitals (sandbox/src/slow-spots.ts), filed under this frame's app, as its errors.
         fileAppPerfReport(app, (data as { report?: unknown }).report);
@@ -2532,9 +2415,9 @@ export function launch(
     onDocumentLoad: () => {
       embeds?.reset();
       // Another page of the app's: what the last one said of itself is over, and this one says its own.
-      if (blank) notBlank();
+      visibility.documentLoaded();
     },
-    onAppLoad,
+    onAppLoad: visibility.loaded,
     refuseOpen: () => {
       if (presses.here()) return refusal(true, NEEDS_OPEN_GESTURE);
       const likely = !TELLS_PRESS && (clickedIn(iframe) || mayBePressed(toldAt));
@@ -2634,6 +2517,7 @@ export function launch(
   appFrames.set(app.id, mine.add(iframe));
   return () => {
     disposed = true;
+    visibility.dispose();
     offAccount();
     offSignIn();
     unseen(new CloudError("closed", "The app closed before it showed."));
@@ -2655,8 +2539,6 @@ export function launch(
     clearInterval(unsure);
     clearTimeout(badgeTimer);
     stopCapPorts();
-    clearTimeout(timer);
-    clearTimeout(wait);
     offTheme();
     offShown?.();
     frame.dispose();
