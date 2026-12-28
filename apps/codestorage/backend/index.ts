@@ -44,6 +44,7 @@ import { FILES_MAX, SqlFs } from "./sqlfs";
 const PACK_AT = 10_000;
 const PACK_BATCH = 2_000;
 const PACK_BATCH_BYTES = 16 * 1024 * 1024;
+import { DraftRefused, Drafts, readChange, readPart, readPath } from "./drafts";
 import { PackIntake, UNFINISHED_MS } from "./intake";
 import { bundleHead, parseBundleHead } from "../src/bundle";
 
@@ -56,6 +57,11 @@ interface Caller {
   via?: string;
   /** An agent of the person's, where the host names one. */
   agent?: string;
+  /** The file, or the role, or the session it came through; a signed address. */
+  from?: string;
+  serving?: unknown;
+  session?: unknown;
+  signed?: unknown;
 }
 interface Env {
   alto: {
@@ -63,6 +69,8 @@ interface Env {
     members(): Promise<{ owner: string; members: string[]; roles: Record<string, "editor" | "viewer"> }>;
     /** This LiveWorker: name is the file's own id, a new one for a duplicate. */
     readonly instance: { name: string };
+    /** Runs onSchedule later; a pending one with the same key is replaced. */
+    schedule(when: Date, data: unknown, options: { key: string }): Promise<unknown>;
   };
 }
 
@@ -234,6 +242,8 @@ export class Repo extends DurableObject<Env> {
   #objects: PackObjects;
   #reach: Reach;
   #repo?: Promise<GitRepo<SqlFs>>;
+  /** Each person's uncommitted changes, theirs alone (drafts.ts). */
+  #drafts: Drafts;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -250,6 +260,7 @@ export class Repo extends DurableObject<Env> {
       sql.exec(`ALTER TABLE tokens ADD COLUMN file TEXT`);
     }
     sql.exec(`CREATE TABLE IF NOT EXISTS uploads (id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, n))`);
+    this.#drafts = new Drafts(sql, (fn) => this.#transaction(fn));
   }
 
   #git(): Promise<GitRepo<SqlFs>> {
@@ -306,6 +317,7 @@ export class Repo extends DurableObject<Env> {
     const caller = this.env.alto.caller();
     // The open web reaches git, nothing else.
     if (!caller?.user) return error(404, "not-found", "Not found.");
+    if (path.startsWith("/api/draft/")) return this.#draftCall(request, path.slice("/api/draft/".length), caller as Caller & { user: string });
     if (path.startsWith("/api/")) {
       try {
         return await this.#api(request, url, path.slice(4), caller as Caller & { user: string });
@@ -425,6 +437,70 @@ export class Repo extends DurableObject<Env> {
     }
   }
 
+  // --- What a person hasn't committed yet
+
+  /**
+   * The person's own, on Forge's page alone: never through a command line, an agent, another file or a role, which act for
+   * them with less than all of what they may see. Whose it is, is the caller, and nothing a call says. Every path and text is
+   * in the body, and whatever goes wrong is said in fixed words: addresses and errors are logged.
+   */
+  async #draftCall(request: Request, call: string, caller: Caller & { user: string }): Promise<Response> {
+    const { user } = caller;
+    if (caller.web || caller.via || caller.agent || caller.from || caller.serving || caller.session || caller.signed) return error(403, "forbidden", "Uncommitted changes are for their person alone, on Forge's page.");
+    if (request.method !== "POST") return error(405, "method", "POST.");
+    try {
+      const body = await readBody(request, CALL_MAX);
+      // At a read too: a restore can bring back some that nobody saves again.
+      this.#sweepLater();
+      if (call === "read") return json(this.#drafts.read(user));
+      if (call === "file") {
+        const there = this.#drafts.file(user, readPath(body));
+        if (!there) return error(404, "not-found", "No such change.");
+        const res = bytes(there.bytes);
+        res.headers.set("x-draft-v", String(there.v));
+        return res;
+      }
+      if (call === "others") return caller.roles[0] === "owner" ? json({ others: this.#drafts.others(user) }) : error(403, "forbidden", "Only the owner deletes a repository.");
+      if (call === "discard") {
+        this.#drafts.discard(user);
+        return json(this.#drafts.read(user));
+      }
+      // Somebody who may only read still sees, takes and discards what they had, but changes nothing here.
+      if (!canWrite(caller.roles)) return error(403, "forbidden", "Viewers can't change this repository.");
+      if (call === "part") {
+        const { id, n, data } = readPart(body);
+        this.#drafts.part(user, id, n, data);
+        return json({ ok: true });
+      }
+      if (call === "save") {
+        const now = this.#drafts.save(user, readChange(body));
+        this.#sweepLater();
+        return json(now);
+      }
+      return error(404, "not-found", "Not found.");
+    } catch (e) {
+      if (e instanceof DraftRefused) return error(e.code === "draft-full" ? 507 : e.code === "draft-file" ? 413 : 400, e.code, e.message);
+      if (e instanceof BodyTooLarge) return error(413, "too-big", "Send less at a time.");
+      // Its class alone: its words may quote a path or a text.
+      console.error("draft-failed", e instanceof Error ? e.name : typeof e);
+      return error(500, "draft-failed", "Forge couldn't do this with your uncommitted changes. Try again.");
+    }
+  }
+
+  /** Looks once a day who of those with uncommitted changes is still on the file, for as long as there are any (drafts.ts sweep). */
+  #sweepLater() {
+    const at = this.#drafts.sweepDue();
+    if (at === undefined) return;
+    this.ctx.waitUntil(this.env.alto.schedule(new Date(at), null, { key: "drafts" }).catch(() => this.#drafts.sweepOff()));
+  }
+
+  async onSchedule(): Promise<void> {
+    const { owner, roles } = await this.env.alto.members();
+    this.#drafts.sweepOff();
+    this.#drafts.sweep(new Set([owner, ...Object.keys(roles)]));
+    this.#sweepLater();
+  }
+
   // --- The app's calls
 
   async #api(request: Request, url: URL, path: string, caller: Caller & { user: string }): Promise<Response> {
@@ -441,7 +517,8 @@ export class Repo extends DurableObject<Env> {
     const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
 
     if (method === "GET" && path === "/refs") {
-      const branches: Record<string, string> = {};
+      // With no prototype: a branch may be named __proto__.
+      const branches: Record<string, string> = Object.create(null);
       for (const b of await repo.branches()) {
         const oid = await repo.head(b);
         if (oid) branches[b] = oid;

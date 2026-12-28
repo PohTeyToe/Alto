@@ -1,0 +1,344 @@
+// What each person on a repository has changed there and not committed yet: files with their text, and the commit message.
+// It is theirs alone. The file's owner and its editors can't see it, whatever they ask, so:
+//
+// - It is only in tables named _private_…, which no copy of the file has, and by whose column "user" the platform deletes a
+//   person's rows as their account goes (workers/cloud/fork-copy.ts SKIPPED). Written out here, with no trigger on them, and
+//   nothing of a draft anywhere else: not among the uploads, the git objects or the answers, which are in every copy.
+// - `user` is only ever env.alto.caller().user (index.ts #draftCall), as here: no call names a person.
+// - A path or a text is never in an address or in an error's words: those are logged.
+//
+// Two devices of one person come together by versions. Each path, and the message, has the number it was last changed at
+// (`v`, counted up for each person). A change says which one it was made over (`was`): where another device changed the same
+// thing since, both stay, that one's beside it under a name of its own.
+import type { Sql } from "./sqlfs";
+
+const MB = 1024 * 1024;
+export const DRAFT_LIMITS = {
+  /** One person's, and everybody's in one repository, which has 256 MB for all it holds. */
+  bytes: 32 * MB,
+  allBytes: 96 * MB,
+  files: 2000,
+  /** A file's, as git's here (git.ts OBJECT_MAX), a path's and the message's. */
+  fileBytes: 16 * MB,
+  pathChars: 4096,
+  messageChars: 100_000,
+} as const;
+/** A row holds this much of a file: SQLite here takes at most 2 MB. */
+const CHUNK = MB;
+/** A big file comes in parts first. What nobody used after this long goes. */
+const PARTS_MS = 60 * 60_000;
+/** How many of those one person may have waiting. */
+const UPLOADS = 8;
+/** How often it is looked who is off the file, and how long after its time a look counts as lost. */
+const SWEEP_MS = 24 * 3600_000;
+const SWEEP_LATE_MS = 10 * 60_000;
+/** In a person's place in _private_left: when the next look is. There, and not in the app's own storage, so that no copy has it. */
+const NEXT = "";
+/** How long those of somebody taken off the file stay, in case they come back. */
+export const LEFT_MS = 30 * 24 * 3600_000;
+
+/** A refusal in fixed words. */
+export class DraftRefused extends Error {
+  constructor(
+    readonly code: "bad-request" | "draft-full" | "draft-file" | "draft-missing",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const FULL = "Your uncommitted changes in this repository are at their limit. Commit or discard some.";
+
+/** One changed file. `base`: the blob it was changed from (null: there was none). `size` null: deleted. */
+export interface DraftFile {
+  path: string;
+  v: number;
+  base?: string | null;
+  size: number | null;
+}
+export interface DraftState {
+  /** The newest version of anything of theirs. */
+  v: number;
+  message: { text: string; v: number };
+  files: DraftFile[];
+}
+export interface DraftChange {
+  /** `was`: the version it was changed over, none if there was none. `bytes` null: deleted. `upload`: its bytes came in parts. */
+  put: { path: string; was?: number; base?: string | null; bytes?: Uint8Array | null; upload?: string }[];
+  drop: { path: string; was: number }[];
+  message?: { text: string; was?: number };
+}
+
+const same = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLength && a.every((x, i) => x === b[i]);
+
+export class Drafts {
+  constructor(
+    private readonly sql: Sql,
+    private readonly transaction: <T>(fn: () => T) => T,
+  ) {
+    sql.exec(`CREATE TABLE IF NOT EXISTS _private_files (user TEXT NOT NULL, path TEXT NOT NULL, v INTEGER NOT NULL, base TEXT, based INTEGER NOT NULL, size INTEGER, PRIMARY KEY (user, path))`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS _private_data (user TEXT NOT NULL, path TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (user, path, n))`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS _private_notes (user TEXT PRIMARY KEY, v INTEGER NOT NULL, message TEXT NOT NULL, message_v INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS _private_parts (user TEXT NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user, id, n))`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS _private_left (user TEXT PRIMARY KEY, since INTEGER NOT NULL)`);
+  }
+
+  #rows(query: string, ...bindings: unknown[]) {
+    return this.sql.exec(query, ...bindings).toArray();
+  }
+
+  read(user: string): DraftState {
+    const note = this.#rows(`SELECT v, message, message_v FROM _private_notes WHERE user = ?`, user)[0];
+    return {
+      v: Number(note?.v ?? 0),
+      message: { text: String(note?.message ?? ""), v: Number(note?.message_v ?? 0) },
+      files: this.#rows(`SELECT path, v, base, based, size FROM _private_files WHERE user = ? ORDER BY path`, user).map((r) => ({
+        path: String(r.path),
+        v: Number(r.v),
+        ...(r.based ? { base: r.base as string | null } : {}),
+        size: r.size === null ? null : Number(r.size),
+      })),
+    };
+  }
+
+  /** The bytes of their change to `path`, and its version; undefined where there is none, or it is deleted. */
+  file(user: string, path: string): { v: number; bytes: Uint8Array } | undefined {
+    const row = this.#rows(`SELECT v, size FROM _private_files WHERE user = ? AND path = ?`, user, path)[0];
+    return row && row.size !== null ? { v: Number(row.v), bytes: this.#bytes(user, path, Number(row.size)) } : undefined;
+  }
+
+  #bytes(user: string, path: string, size: number): Uint8Array {
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const { data } of this.#rows(`SELECT data FROM _private_data WHERE user = ? AND path = ? ORDER BY n`, user, path)) {
+      const part = new Uint8Array(data as ArrayBuffer);
+      all.set(part, at);
+      at += part.byteLength;
+    }
+    return all;
+  }
+
+  /** Part `n` of a file too big for one call, until a change names its `id`. */
+  part(user: string, id: string, n: number, data: Uint8Array, now = Date.now()): void {
+    this.transaction(() => {
+      this.sql.exec(`DELETE FROM _private_parts WHERE at < ?`, now - PARTS_MS);
+      if (Number(this.#rows(`SELECT COUNT(DISTINCT id) AS n FROM _private_parts WHERE user = ? AND id <> ?`, user, id)[0]!.n) >= UPLOADS) throw new DraftRefused("draft-full", "Too many files are on their way at once. Try again in a moment.");
+      const { size } = this.#rows(`SELECT COALESCE(SUM(LENGTH(data)), 0) AS size FROM _private_parts WHERE user = ? AND id = ? AND n <> ?`, user, id, n)[0]!;
+      if (Number(size) + data.byteLength > DRAFT_LIMITS.fileBytes) throw new DraftRefused("draft-file", `A file is at most ${DRAFT_LIMITS.fileBytes / MB} MB here.`);
+      this.sql.exec(`INSERT OR REPLACE INTO _private_parts (user, id, n, data, at) VALUES (?, ?, ?, ?, ?)`, user, id, n, data, now);
+      this.#room(user);
+    });
+  }
+
+  #upload(user: string, id: string): Uint8Array {
+    const parts = this.#rows(`SELECT n, data FROM _private_parts WHERE user = ? AND id = ? ORDER BY n`, user, id);
+    if (!parts.length || parts.some((p, i) => Number(p.n) !== i)) throw new DraftRefused("draft-missing", "Some of this file didn't arrive. Send it again.");
+    const all = new Uint8Array(parts.reduce((n, p) => n + (p.data as ArrayBuffer).byteLength, 0));
+    let at = 0;
+    for (const p of parts) {
+      all.set(new Uint8Array(p.data as ArrayBuffer), at);
+      at += (p.data as ArrayBuffer).byteLength;
+    }
+    return all;
+  }
+
+  /** Keeps a change of theirs, whole or not at all, and answers what they have then. */
+  save(user: string, change: DraftChange): DraftState {
+    return this.transaction(() => {
+      const was = this.read(user);
+      let v = was.v;
+      const there = new Map(was.files.map((f) => [f.path, f]));
+      for (const p of change.put) {
+        const bytes = p.upload === undefined ? (p.bytes ?? null) : this.#upload(user, p.upload);
+        if (bytes && bytes.byteLength > DRAFT_LIMITS.fileBytes) throw new DraftRefused("draft-file", `A file is at most ${DRAFT_LIMITS.fileBytes / MB} MB here.`);
+        const old = there.get(p.path);
+        // Another device changed it since: unless to the same, that one stays beside this one. A deletion has nothing to keep.
+        if (old && old.v !== p.was && old.size !== null && !(bytes && old.size === bytes.byteLength && same(bytes, this.#bytes(user, p.path, old.size)))) {
+          const to = beside(p.path, there);
+          this.sql.exec(`UPDATE _private_files SET path = ?, v = ?, base = NULL, based = 1 WHERE user = ? AND path = ?`, to, ++v, user, p.path);
+          this.sql.exec(`UPDATE _private_data SET path = ? WHERE user = ? AND path = ?`, to, user, p.path);
+          there.set(to, { ...old, path: to, v });
+        }
+        this.#drop(user, p.path);
+        this.sql.exec(`INSERT INTO _private_files (user, path, v, base, based, size) VALUES (?, ?, ?, ?, ?, ?)`, user, p.path, ++v, p.base ?? null, p.base === undefined ? 0 : 1, bytes ? bytes.byteLength : null);
+        for (let n = 0; bytes && n * CHUNK < bytes.byteLength; n++) this.sql.exec(`INSERT INTO _private_data (user, path, n, data) VALUES (?, ?, ?, ?)`, user, p.path, n, bytes.slice(n * CHUNK, (n + 1) * CHUNK));
+        there.set(p.path, { path: p.path, v, size: bytes ? bytes.byteLength : null });
+        if (p.upload !== undefined) this.sql.exec(`DELETE FROM _private_parts WHERE user = ? AND id = ?`, user, p.upload);
+      }
+      // One that another device changed since stays.
+      for (const { path, was: over } of change.drop) if (there.get(path)?.v === over && there.delete(path)) this.#drop(user, path), v++;
+      let { text, v: messageV } = was.message;
+      if (change.message && change.message.text !== text) {
+        const mine = change.message.text;
+        text = messageV === (change.message.was ?? 0) || !text || mine.includes(text) ? mine : text.includes(mine) ? text : `${text}\n${mine}`;
+        if (text.length > DRAFT_LIMITS.messageChars) throw new DraftRefused("draft-full", "This commit message is too long.");
+        messageV = ++v;
+      }
+      if (there.size > DRAFT_LIMITS.files) throw new DraftRefused("draft-full", FULL);
+      this.sql.exec(`INSERT OR REPLACE INTO _private_notes (user, v, message, message_v) VALUES (?, ?, ?, ?)`, user, v, text, messageV);
+      this.#room(user);
+      return this.read(user);
+    });
+  }
+
+  #drop(user: string, path: string) {
+    this.sql.exec(`DELETE FROM _private_files WHERE user = ? AND path = ?`, user, path);
+    this.sql.exec(`DELETE FROM _private_data WHERE user = ? AND path = ?`, user, path);
+  }
+
+  #room(user: string) {
+    const size = (of: string, ...who: string[]) =>
+      Number(this.#rows(`SELECT (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM _private_data ${of}) + (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM _private_parts ${of}) AS n`, ...who, ...who)[0]!.n);
+    if (size("WHERE user = ?", user) > DRAFT_LIMITS.bytes) throw new DraftRefused("draft-full", FULL);
+    // Not whose the others' are, nor that there are any.
+    if (size("") > DRAFT_LIMITS.allBytes) throw new DraftRefused("draft-full", "This repository has no room for more uncommitted changes. Commit or discard some.");
+  }
+
+  /**
+   * They discard all of it. The count of versions goes on: another device may still know an old one, and what it saves over
+   * that must not pass for a change to the newest.
+   */
+  discard(user: string): void {
+    this.transaction(() => {
+      this.sql.exec(`DELETE FROM _private_files WHERE user = ?`, user);
+      this.sql.exec(`DELETE FROM _private_data WHERE user = ?`, user);
+      this.sql.exec(`DELETE FROM _private_parts WHERE user = ?`, user);
+      this.sql.exec(`UPDATE _private_notes SET v = v + 1, message = '', message_v = v + 1 WHERE user = ?`, user);
+    });
+  }
+
+  /** Everything of theirs goes, that they ever had some too. */
+  forget(user: string): void {
+    this.transaction(() => {
+      this.sql.exec(`DELETE FROM _private_files WHERE user = ?`, user);
+      this.sql.exec(`DELETE FROM _private_data WHERE user = ?`, user);
+      this.sql.exec(`DELETE FROM _private_notes WHERE user = ?`, user);
+      this.sql.exec(`DELETE FROM _private_parts WHERE user = ?`, user);
+      this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, user);
+    });
+  }
+
+  /** Whether anybody else has any: for the question before the repository is deleted for good. That there are some, not whose. */
+  others(user: string): boolean {
+    return this.#rows(`SELECT 1 FROM _private_files WHERE user <> ? UNION ALL SELECT 1 FROM _private_notes WHERE user <> ? AND message <> '' LIMIT 1`, user, user).length > 0;
+  }
+
+  /**
+   * When the next look (sweep) is to be set for, if it has to be: there is something to look at, and none is on its way. One on
+   * its way stays as it is, however often this is asked: set anew each time, it would never come.
+   */
+  sweepDue(now = Date.now()): number | undefined {
+    const next = this.#rows(`SELECT since FROM _private_left WHERE user = ?`, NEXT)[0]?.since;
+    if (next !== undefined && now < Number(next) + SWEEP_LATE_MS) return undefined;
+    if (!this.#rows(`SELECT 1 FROM _private_files UNION ALL SELECT 1 FROM _private_parts UNION ALL SELECT 1 FROM _private_notes WHERE message <> '' UNION ALL SELECT 1 FROM _private_left WHERE user <> ? LIMIT 1`, NEXT).length) return undefined;
+    this.sql.exec(`INSERT OR REPLACE INTO _private_left (user, since) VALUES (?, ?)`, NEXT, now + SWEEP_MS);
+    return now + SWEEP_MS;
+  }
+  /** It couldn't be set, or is running now. */
+  sweepOff(): void {
+    this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, NEXT);
+  }
+
+  /**
+   * By who is on the file now, not by a word that somebody left: one can get lost, and a restore brings back rows from then.
+   * Those of anybody else go once they have been off it for LEFT_MS.
+   */
+  sweep(people: ReadonlySet<string>, now = Date.now()): void {
+    this.transaction(() => {
+      this.sql.exec(`DELETE FROM _private_parts WHERE at < ?`, now - PARTS_MS);
+      const have = this.#rows(`SELECT user FROM _private_files UNION SELECT user FROM _private_notes UNION SELECT user FROM _private_parts UNION SELECT user FROM _private_left`).map((r) => String(r.user));
+      for (const user of have) {
+        if (user === NEXT) continue;
+        const since = this.#rows(`SELECT since FROM _private_left WHERE user = ?`, user)[0]?.since;
+        if (people.has(user)) this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, user);
+        else if (since === undefined) this.sql.exec(`INSERT INTO _private_left (user, since) VALUES (?, ?)`, user, now);
+        else if (now - Number(since) >= LEFT_MS) this.forget(user);
+      }
+    });
+  }
+}
+
+/** "notes (other device).md", or the next of that name that is free. */
+function beside(path: string, taken: { has(path: string): boolean }): string {
+  const [, start, end] = /^(.*?[^/])(\.[^./]*)?$/s.exec(path)!;
+  for (let n = 1; ; n++) {
+    const to = `${start} (other device${n > 1 ? ` ${n}` : ""})${end ?? ""}`;
+    if (!taken.has(to)) return to;
+  }
+}
+
+// --- On the wire. A save's body is the length of its head (4 bytes), the head as JSON, then the bytes of the files that came
+// with it, one after the other.
+
+const isPath = (p: unknown): p is string => typeof p === "string" && p.length > 0 && p.length <= DRAFT_LIMITS.pathChars && !p.endsWith("/");
+const isV = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+const isId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9-]{8,64}$/.test(v);
+const isBase = (v: unknown): v is string | null | undefined => v === undefined || v === null || (typeof v === "string" && /^[0-9a-f]{40}$/.test(v));
+const bad = () => new DraftRefused("bad-request", "Forge can't read this change.");
+
+/** Splits a body into its head and the bytes after it. */
+export function readFrame(body: Uint8Array): { head: Record<string, unknown>; rest: Uint8Array } {
+  const size = body.byteLength >= 4 ? new DataView(body.buffer, body.byteOffset, 4).getUint32(0) : -1;
+  if (size < 0 || size > body.byteLength - 4) throw bad();
+  let head: unknown;
+  try {
+    head = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body.subarray(4, 4 + size)));
+  } catch {
+    // Its own words quote what it couldn't read.
+    throw bad();
+  }
+  if (!head || typeof head !== "object" || Array.isArray(head)) throw bad();
+  return { head: head as Record<string, unknown>, rest: body.subarray(4 + size) };
+}
+
+export function readChange(body: Uint8Array): DraftChange {
+  const { head, rest } = readFrame(body);
+  const { put = [], drop = [], message } = head as { put?: unknown; drop?: unknown; message?: unknown };
+  if (!Array.isArray(put) || !Array.isArray(drop) || put.length + drop.length > 2 * DRAFT_LIMITS.files) throw bad();
+  let at = 0;
+  const seen = new Set<string>();
+  const once = (path: unknown): string => {
+    if (!isPath(path) || seen.has(path)) throw bad();
+    seen.add(path);
+    return path;
+  };
+  const change: DraftChange = {
+    put: put.map((p: Record<string, unknown> | null) => {
+      const path = once(p?.path);
+      const { was, base, size, upload } = p!;
+      if ((was !== undefined && !isV(was)) || !isBase(base)) throw bad();
+      const over = { path, ...(was === undefined ? {} : { was: was as number }), ...(base === undefined ? {} : { base }) };
+      if (upload !== undefined) {
+        if (!isId(upload)) throw bad();
+        return { ...over, upload };
+      }
+      if (size === null) return { ...over, bytes: null };
+      if (!isV(size) || size > rest.byteLength - at) throw bad();
+      return { ...over, bytes: rest.slice(at, (at += size)) };
+    }),
+    drop: drop.map((d: Record<string, unknown> | null) => {
+      if (!isV(d?.was)) throw bad();
+      return { path: once(d!.path), was: d!.was as number };
+    }),
+  };
+  if (at !== rest.byteLength) throw bad();
+  if (message !== undefined) {
+    const { text, was } = (message ?? {}) as Record<string, unknown>;
+    if (typeof text !== "string" || (was !== undefined && !isV(was))) throw bad();
+    change.message = { text, ...(was === undefined ? {} : { was: was as number }) };
+  }
+  return change;
+}
+
+/** What POST /api/draft/part brings: which file's, which part, its bytes. */
+export function readPart(body: Uint8Array): { id: string; n: number; data: Uint8Array } {
+  const { head, rest } = readFrame(body);
+  if (!isId(head.id) || !isV(head.n) || (head.n as number) >= Math.ceil(DRAFT_LIMITS.fileBytes / (64 * 1024)) || !rest.byteLength || rest.byteLength > CHUNK) throw bad();
+  return { id: head.id as string, n: head.n as number, data: rest.slice() };
+}
+
+/** What POST /api/draft/file asks for. */
+export function readPath(body: Uint8Array): string {
+  const { head } = readFrame(body);
+  if (!isPath(head.path)) throw bad();
+  return head.path;
+}

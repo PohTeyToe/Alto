@@ -167,7 +167,8 @@ export class ServerRepo {
 
   /** Uploads the changed files, then commits them on `expect`, the head the page checked them against (a branch that moved since: MovedError). */
   async commit({ branch, message, author, changes, expect }: { branch: string; message: string; author: Author; changes: Changes; expect: string | null }): Promise<string> {
-    const files: Record<string, string | null> = {};
+    // With no prototype: a file may be named __proto__.
+    const files: Record<string, string | null> = Object.create(null);
     const small: { path: string; data: Uint8Array; byteLength: number }[] = [];
     for (const [path, data] of changes) {
       if (data === null || !(data instanceof Uint8Array)) files[path] = data?.oid ?? null;
