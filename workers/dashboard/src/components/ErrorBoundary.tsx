@@ -47,7 +47,7 @@ export function IfGone({ error, gone, children }: { error: unknown; gone: ReactN
   useEffect(() => {
     if (!isStaleChunk(error)) return setAnswer(false);
     let current = true;
-    void chunkGone(error).then((is) => current && setAnswer(is === true));
+    void chunkGone(error).then((is) => current && setAnswer(!!is));
     return () => {
       current = false;
     };

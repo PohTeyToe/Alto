@@ -1406,10 +1406,18 @@ export default {
   fetch: (request: Request, env: Env, ctx: Ctx): Promise<Response> => leaving(request, () => answer(request, env, ctx)),
 };
 
-/** A built file this version doesn't have, from the bucket alto-built-files (scripts/built-files.mjs), if it's there. */
+/**
+ * A built file this version doesn't have, from the bucket alto-built-files (scripts/built-files.mjs); undefined when it
+ * isn't there. When the bucket can't be asked, a 503: a 404 would tell an open tab that the file is gone for good
+ * (src/lib/stale-chunks.ts). One line in the log says why, as a warning: a bucket that is down is one problem, not one a file.
+ */
 async function keptFile(request: Request, env: Env, pathname: string): Promise<Response | undefined> {
   if (!env.BUILT_FILES || !HASHED_FILE.test(pathname) || (request.method !== "GET" && request.method !== "HEAD")) return undefined;
-  const file = await env.BUILT_FILES.get(pathname.slice(1)).catch((e: unknown) => void console.error("built file", e instanceof Error ? e.message : String(e)));
+  const file = await env.BUILT_FILES.get(pathname.slice(1)).catch((e: unknown) => {
+    console.warn("built file: the bucket didn't answer:", e instanceof Error ? e.message : String(e));
+    return "unread" as const;
+  });
+  if (file === "unread") return new Response("Try again in a moment\n", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(env.VERSION && { "Alto-Version": env.VERSION.id }) } });
   if (!file) return undefined;
   if (request.method === "HEAD") void file.body.cancel();
   return new Response(request.method === "HEAD" ? null : (file.body as BodyInit), {

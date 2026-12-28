@@ -84,28 +84,28 @@ export function background(work: Promise<unknown>): Promise<void> {
 }
 
 /**
- * Whether a file a failed lazy import needed is gone from this site (404): true, false (all of them answer), or undefined
- * (no answer, or no file known). Built files stay 30 days after a deploy replaced them (scripts/built-files.mjs), so
+ * The address of a file a failed lazy import needed that is gone from this site (404), false (all of them answer), or
+ * undefined (no answer, or no file known). Built files stay 30 days after a deploy replaced them (scripts/built-files.mjs), so
  * gone means a tab open longer than that, or a file taken away.
  */
-async function askGone(error: unknown): Promise<boolean | undefined> {
+async function askGone(error: unknown): Promise<string | false | undefined> {
   const named = /(?:https?:\/\/[^\s'"]+?|\/(?:explore\/)?assets\/[^\s'"]+?)\.(?:js|css)\b/.exec(error instanceof Error ? error.message : String(error))?.[0];
   const urls = [...new Set([...(named ? [named] : []), ...filesOf(error)].map((file) => new URL(file, location.href).href))].filter((url) => new URL(url).origin === location.origin);
   if (!urls.length) return undefined;
   const found = await Promise.all(
     urls.map((url) =>
       fetch(url, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5000) }).then(
-        (res) => (res.status === 404 ? true : res.ok ? false : undefined),
+        (res) => (res.status === 404 ? url : res.ok ? false : undefined),
         () => undefined,
       ),
     ),
   );
-  return found.includes(true) || (found.includes(undefined) ? undefined : false);
+  return found.find((gone) => gone) || (found.includes(undefined) ? undefined : false);
 }
 
-const asked = new WeakMap<object, Promise<boolean | undefined>>();
+const asked = new WeakMap<object, ReturnType<typeof askGone>>();
 /** askGone, once for each failure. */
-export function chunkGone(error: unknown): Promise<boolean | undefined> {
+export function chunkGone(error: unknown): ReturnType<typeof askGone> {
   if (!(error instanceof Error)) return askGone(error);
   let answer = asked.get(error);
   if (!answer) asked.set(error, (answer = askGone(error)));
@@ -122,7 +122,7 @@ const fileOf = (error: unknown) => /\/assets\/([\w.-]+\.(?:js|css))\b/.exec([err
 export function watchStaleChunks(fileError: (code: "chunk" | "chunk-gone", message: string) => void): void {
   onChunkFailed(async (error) => {
     const gone = await chunkGone(error);
-    if (gone) fileError("chunk-gone", `A built file is gone: ${fileOf(error)}`);
+    if (gone) fileError("chunk-gone", `A built file is gone: ${fileOf(gone)}`);
     if (gone === false) fileError("chunk", `A lazy import failed though its file is there: ${fileOf(error)}`);
   });
   window.addEventListener("unhandledrejection", (e) => {
