@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { claimDrafts, deleteDrafts, guestDrafts, useAccount } from "../lib/cloud";
-import { WELCOME_FILE } from "../lib/apps";
-import { allLiveFiles, draftsAside } from "../lib/live-files";
+import { WELCOME_FILE, listApps } from "../lib/apps";
+import { allLiveFiles, draftsAside, liveFileTitle, onLiveFilesChanged } from "../lib/live-files";
 import { failed, say } from "../lib/say";
 import { ghostButton } from "./Button";
 import { Dialog } from "./Dialog";
@@ -17,17 +17,19 @@ const leftIds = (): string[] => {
     return [];
   }
 };
-/** After the drafts open in this browser's tabs have gone to the account (lib/cloud.ts claimOpen), each tab its own. */
+/** After the drafts open in the tab of the sign-in have gone to the account (lib/cloud.ts claimOpen). */
 const SETTLED_MS = 2_500;
 
 /**
- * Somebody signed in where drafts were made without an account that weren't open then: whose they are, only they can say.
- * Asked once. Closed, they stay this browser's, and are deleted as any such draft is.
+ * Somebody signed in where drafts were made without an account that weren't open in the tab they signed in from: whose they
+ * are, only they can say, so each is named. Asked once. Closed, they stay this browser's, and are deleted as any such draft is.
  */
 export function GuestDrafts() {
   const account = useAccount();
   const user = account.status === "signed-in" && account.guest ? account.user.id : undefined;
-  const [ids, setIds] = useState<string[]>([]);
+  const [drafts, setDrafts] = useState<{ id: string; name: string; app?: string; known: boolean }[]>([]);
+  const ids = drafts.map((d) => d.id);
+  const setIds = (left: readonly string[]) => setDrafts((all) => all.filter((d) => left.includes(d.id)));
   const [onHome, setOnHome] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -37,11 +39,19 @@ export function GuestDrafts() {
     const timer = setTimeout(() => {
       void guestDrafts().then(
         async (there) => {
-          const all = there.map((d) => d.id).filter((id) => !leftIds().includes(id));
-          const welcome = (await allLiveFiles()).find((g) => g.id === WELCOME_FILE && g.guest)?.actor;
+          const asks = there.filter((d) => !leftIds().includes(d.id));
+          const [files, apps] = await Promise.all([allLiveFiles(), listApps()]);
+          const welcome = files.find((g) => g.id === WELCOME_FILE && g.guest)?.actor;
           if (!live) return;
-          setOnHome(!!welcome && all.includes(welcome));
-          setIds(all);
+          setOnHome(asks.some((d) => d.id === welcome));
+          setDrafts(
+            asks.map(({ id, app: did }) => {
+              const app = apps.find((a) => a.bundleId === did);
+              const file = files.find((g) => g.actor === id);
+              const name = file && app ? liveFileTitle(file, app) : (app?.name ?? "Untitled");
+              return { id, name, known: !!file, ...(app && app.name !== name && { app: app.name }) };
+            }),
+          );
         },
         () => {},
       );
@@ -49,6 +59,25 @@ export function GuestDrafts() {
     return () => {
       live = false;
       clearTimeout(timer);
+    };
+  }, [user]);
+  // Answered in another tab.
+  const asked = useRef(drafts);
+  asked.current = drafts;
+  useEffect(() => {
+    if (!user) return;
+    const look = async () => {
+      if (!asked.current.length) return;
+      const files = await allLiveFiles();
+      const open = (d: { id: string; known: boolean }) => !leftIds().includes(d.id) && (!d.known || files.some((g) => g.actor === d.id && g.guest));
+      setIds(asked.current.filter(open).map((d) => d.id));
+    };
+    const off = onLiveFilesChanged(() => void look());
+    const stored = (e: StorageEvent) => e.key === LEFT && void look();
+    addEventListener("storage", stored);
+    return () => {
+      off();
+      removeEventListener("storage", stored);
     };
   }, [user]);
   if (!user || !ids.length) return null;
@@ -79,7 +108,19 @@ export function GuestDrafts() {
       onCancel={(e) => busy && e.preventDefault()}
       onClose={close}
       heading={one ? "Add a draft to your account?" : `Add ${ids.length} drafts to your account?`}
-      description={<p>{one ? "1 draft was" : `${ids.length} drafts were`} made in this browser before you signed in. If {one ? "it isn't" : "they aren't"} yours, leave {one ? "it" : "them"}: drafts are deleted 24 hours after they were last open.</p>}
+      description={
+        <>
+          <ul className="mb-3 max-h-40 list-disc overflow-y-auto pl-5">
+            {drafts.map((d) => (
+              <li key={d.id} className="break-words">
+                {d.name}
+                {d.app && ` in ${d.app}`}
+              </li>
+            ))}
+          </ul>
+          <p>{one ? "It was" : "They were"} made in this browser before you signed in. If {one ? "it isn't" : "they aren't"} yours, leave {one ? "it" : "them"}: drafts are deleted 24 hours after they were last open.</p>
+        </>
+      }
       actions={
         <>
           <button className={ghostButton} autoFocus disabled={busy}>

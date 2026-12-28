@@ -1074,16 +1074,18 @@ export async function draftGone(id: string): Promise<boolean> {
   return guestDrafts().then((there) => !there.some((d) => d.id === g.actor), () => false);
 }
 
-/** Leaves for the sign-in from live file `id`, back to it after: a draft deleted meanwhile is made anew then, from what its page still has. */
-export async function signInFrom(id: string, path = `/apps/${id}`): Promise<void> {
+/** Leaves for the sign-in from live file `id`, back to it after: a draft deleted meanwhile is made anew then, from what its page still has. `pressed`: sign-in.ts signIn. */
+export async function signInFrom(id: string, path = `/apps/${id}`, pressed = true): Promise<void> {
   if (await draftGone(id)) await beginAgain(id);
-  signIn(path);
+  signIn(path, pressed);
 }
 
 /** Puts this device's list of the drafts made without an account in step with the cloud's: one deleted there leaves it. */
 export async function readGuestDrafts(): Promise<void> {
-  const guest = guestOf(await loadAccount());
-  const there = guest ? await guestDrafts() : [];
+  const account = await loadAccount();
+  // Somebody signed in meanwhile, or no answer: that says nothing of the drafts here.
+  if (account.status !== "signed-out") return;
+  const there = account.guest ? await guestDrafts() : [];
   await keepGuestDrafts(new Set(there.map((d) => d.id)), getTabs());
   for (const { app: did, id } of there) {
     const app = (await listApps()).find((a) => a.bundleId === did);

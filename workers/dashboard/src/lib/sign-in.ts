@@ -11,7 +11,11 @@ export const RETURN_HASH = "alto:return-hash";
  * stopped.
  */
 let leaving = false;
-addEventListener("pageshow", () => (leaving = false));
+addEventListener("pageshow", (e) => {
+  leaving = false;
+  // Back, from a sign-in that was left.
+  if ((e as PageTransitionEvent).persisted) pressedHere();
+});
 export function leave(url: string) {
   if (leaving) return;
   leaving = true;
@@ -69,6 +73,24 @@ export function backTo(failed: boolean): string | undefined {
   return kept && kept.path + (kept.hash ?? "");
 }
 
+/** In this tab: when the person pressed Alto's own Sign in here. */
+const PRESSED = "alto:sign-in-pressed";
+const PRESSED_MS = 10 * 60_000;
+/**
+ * Whether the sign-in that is read now is one that was begun here, by a press of Alto's own Sign in: asked once, by the next
+ * read of who is signed in. Any other may be somebody else's (a session left at accounts, a link somebody sent), and gets
+ * nothing of what this browser has without a question.
+ */
+export function pressedHere(): boolean {
+  try {
+    const at = Number(sessionStorage.getItem(PRESSED) ?? NaN);
+    sessionStorage.removeItem(PRESSED);
+    return Math.abs(Date.now() - at) < PRESSED_MS;
+  } catch {
+    return false;
+  }
+}
+
 /** Whose this device's memory of the cloud was last (person-here.ts). */
 export const PERSON_KEY = "alto:person";
 /** The page leaves for a sign-in or a sign-out: nobody's, until the next page knows whose. */
@@ -97,12 +119,23 @@ export function signInEnded() {
   }
 }
 
-/** Starts the Alto Cloud sign-in (assistant-ui accounts); comes back to `path` (its #fragment, which the address of the sign-in never has, by keepReturn). */
-export function signIn(path = location.pathname + location.search + location.hash) {
+/**
+ * Starts the Alto Cloud sign-in (assistant-ui accounts); comes back to `path` (its #fragment, which the address of the sign-in never has, by keepReturn).
+ * `pressed`: from a press of Alto's own (pressedHere), not because an app asked.
+ */
+export function signIn(path = location.pathname + location.search + location.hash, pressed = true) {
   forgetPerson();
   const url = new URL(path, location.origin);
   // A step on the way (Discord's start) isn't where the person was going: the page that sends them there has kept that.
-  if (!url.pathname.startsWith("/api/auth/")) keepReturn(path);
+  if (!url.pathname.startsWith("/api/auth/")) {
+    keepReturn(path);
+    try {
+      if (pressed) sessionStorage.setItem(PRESSED, String(Date.now()));
+      else sessionStorage.removeItem(PRESSED);
+    } catch {
+      /* storage blocked: asked about, then */
+    }
+  }
   const back = url.pathname + url.search;
   if (ownJar()) handOff(back);
   else leave(`/api/auth/login?return=${encodeURIComponent(back)}`);

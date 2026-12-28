@@ -28,7 +28,7 @@ import { SESSION_ANSWER_MS } from "../../startup";
 import { GUEST_ID_HEADER } from "./cloud-headers";
 import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, GuestMake } from "./guest-calls";
 import { fileName } from "./shown-name";
-import { RETURN_ELSEWHERE, RETURN_HASH, forgetPerson, signingIn } from "./sign-in";
+import { RETURN_ELSEWHERE, RETURN_HASH, forgetPerson, pressedHere } from "./sign-in";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
 const SIGNED_IN_ANSWER_MS = 10_000;
@@ -196,9 +196,11 @@ async function readAccount(): Promise<Account> {
     }
     const body = (await res.json()) as { user: AccountUser | null };
     const guest = res.headers.get(GUEST_ID_HEADER) ?? undefined;
+    const pressed = pressedHere();
     if (!body.user) return { status: "signed-out", ...(guest && { guest }) };
-    // Before anything is asked for the person: a draft open in this page as they signed in, just now, is theirs. The others are asked about.
-    if (guest && (signingIn() || account.status === "signed-out")) await claimOpen(body.user.id);
+    // Before anything is asked for the person: a draft open in this tab, where they pressed Sign in just now, is theirs. The
+    // others are asked about (components/GuestDrafts.tsx), those open in other tabs too: that sign-in may be anybody's.
+    if (guest && pressed) await claimOpen(body.user.id);
     return { status: "signed-in", user: body.user, ...(guest && { guest }) };
   } catch {
     return { status: "unavailable", unreachable: true };

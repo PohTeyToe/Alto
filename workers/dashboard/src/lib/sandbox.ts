@@ -647,7 +647,7 @@ async function cloudRequest(
       // Read afresh: a tab open since its sign-in ended still holds "signed-in", and would never go sign in.
       // Only from the signed-out state: a frame can't bounce a signed-in user away. Signed in, the app's next call
       // asks the broker again, which asks the host (and the host renews a stale broker cookie).
-      if ((await loadAccount(true)).status === "signed-out") await signInFrom(here, launchLinks.get(here));
+      if ((await loadAccount(true)).status === "signed-out") await signInFrom(here, launchLinks.get(here), false);
       return {};
     }
     case "alto:check-update": {
