@@ -906,7 +906,7 @@ export function cloudTreeSoFar(user: string, got?: () => void): { now(): CloudTr
 
 /** What of the tree a caller needs, so that it doesn't wait for the other apps' stores. */
 export type Enough = (tree: CloudTreeSoFar) => boolean;
-export const FOLDERS: Enough = () => true;
+const FOLDERS: Enough = () => true;
 /** Every app's: for a caller that shows them all. */
 export const WHOLE: Enough = () => false;
 /** The DID the tree has an app by, whichever of its own this device runs it as: null when the person has no files of it, undefined where the cloud didn't say. */
@@ -1003,6 +1003,13 @@ export async function ownCloudFile(id: string) {
   return { file, unread };
 }
 
+const hostFolders = (folders: CloudFolder[]): (CloudFolder & { host: typeof CLOUD })[] => folders.map((f) => ({ ...f, host: CLOUD }));
+
+export async function ownCloudFolders() {
+  const { value, unread } = await ownListing((user) => waitForTree(currentTree(user), FOLDERS));
+  return { hostFolders: hostFolders(value?.folders ?? []), unread };
+}
+
 /**
  * The signed-in person's cloud tree, or an empty one (signed out, or when it can't be read just now: a lookup that must
  * tell "not there" from "not reached" reads cloudTree instead), with each file's
@@ -1027,7 +1034,7 @@ export async function ownCloudTree(enough: Enough): Promise<{
     folders,
     trash,
     named: new Map(files.map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, ...(f.draft ? { draft: true as const } : {}), ...(f.link ? { link: true as const } : {}) }])),
-    hostFolders: folders.map((f) => ({ ...f, host: CLOUD })),
+    hostFolders: hostFolders(folders),
   };
 }
 

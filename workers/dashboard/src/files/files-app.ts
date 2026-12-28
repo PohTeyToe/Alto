@@ -16,7 +16,7 @@ import { worksOutside } from "../lib/works-outside";
 import { appFileText, builtListing, servesMcp, builtFiles, type BuiltFile } from "../lib/hosted";
 import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../lib/dependency-list";
 import { callByDid, fileCopy } from "../lib/backend";
-import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, FOLDERS, ownCloudTree, peopleComing, loadAccount } from "../lib/cloud";
+import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, ownCloudFolders, peopleComing, loadAccount } from "../lib/cloud";
 import { cloudSignIn, liveWorkerHosts } from "../lib/live-workers/hosts";
 import { parseHostInput } from "../lib/live-workers/host-client";
 import { CLOUD, purgeAt } from "../lib/live-workers/model";
@@ -841,7 +841,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     // HomePin). Home keeps its name and where it is, nothing of what is in it. `added`: false when it was there already.
     if (typeof msg.id === "string") {
       const host = str(msg.host) ?? CLOUD;
-      const { hostFolders, unread } = await ownCloudTree(FOLDERS);
+      const { hostFolders, unread } = await ownCloudFolders();
       if (unread) throw filesUnread([host]);
       const folder = hostFolders.find((d) => d.host === host && d.id === msg.id);
       if (!folder) throw new CloudError("no-folder", "That folder is gone.");

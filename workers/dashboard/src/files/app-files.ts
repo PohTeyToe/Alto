@@ -9,7 +9,7 @@
 import { getApp, listApps, type AppSummary, type InstalledApp } from "../lib/apps";
 import { assistantNow } from "../lib/assistant";
 import { backendApp, chatNames, liveWorkersByHost } from "../lib/backend";
-import { filesOfApp, filesUnread, FOLDERS, liveWorkerLink, ownCloudTree } from "../lib/cloud";
+import { filesOfApp, filesUnread, ownCloudFolders, liveWorkerLink, ownCloudTree } from "../lib/cloud";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
 import { fileUrl, folderNames, homeFiles, hostLabel, isShared, loadFileTree, type HomeFile, type HostFolder, type HostName } from "../lib/files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "../lib/live-files";
@@ -156,14 +156,14 @@ function appHomeFiles(
 export async function ownFolderId(path: string): Promise<string | undefined> {
   const want = cleanFolder(path);
   if (!want) return "";
-  const { hostFolders, unread } = await ownCloudTree(FOLDERS);
+  const { hostFolders, unread } = await ownCloudFolders();
   if (unread) throw filesUnread();
   return hostFolders.find((f) => f.host === CLOUD && folderPath(hostFolders, f.id).toLowerCase() === want)?.id;
 }
 
 /** The person's cloud folders, for a start page's Move to folder: each one's id and its path from the top, by path. */
 export async function ownFolders(): Promise<{ id: string; path: string }[]> {
-  const { hostFolders, unread } = await ownCloudTree(FOLDERS);
+  const { hostFolders, unread } = await ownCloudFolders();
   if (unread) throw filesUnread();
   return hostFolders
     .filter((f) => f.host === CLOUD)
