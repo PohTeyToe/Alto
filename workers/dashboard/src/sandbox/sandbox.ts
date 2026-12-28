@@ -1036,9 +1036,8 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
 }
 
 /**
- * How a frame outside a tab's pane is doing: shown or not, or not opening and why. `placeGone`: its newer page of the app
- * `name` comes without the caret or the menu the person had in it, so its owner says so, at once or once that page got the
- * keyboard and put no caret in a field (place-gone.ts).
+ * How a frame outside a tab's pane is doing: shown or not, or not opening and why. `placeGone`: it went with the caret or
+ * the menu the person had in it, and a page of the app `name` comes next (the table in frame-focus.ts).
  */
 type InBox = { loaded(on: boolean): void; fail(why: string): void; placeGone(name: string): void };
 

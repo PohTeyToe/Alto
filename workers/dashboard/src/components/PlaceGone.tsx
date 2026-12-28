@@ -11,10 +11,10 @@ type Gone = { name: string; said: boolean };
 
 /**
  * For who shows an app's frame, which may go with the person's place in it (lib/place-gone.ts): `gone(name)` as it goes,
- * and where it would give the new page the keyboard, `give(focus)`: that page may put the caret back itself, as one
- * does that keeps what was written (Chat), so it gets the keyboard for a moment, and only without a caret then loses it
- * again, with the notice for `name`. `keyboard: false`: this one never gives it, and says so at once. `away()`: the person
- * is elsewhere, or works beside this frame: it gets the keyboard as ever when they come to it.
+ * and where it would give the new page the keyboard, `give(focus)`, by the table in sandbox/frame-focus.ts: that page may
+ * put the caret back itself, as one does that keeps what was written (Chat). `name`, once the notice is due. `keyboard:
+ * false`: this one never gives it. `away()`: the person is elsewhere, or works beside this frame: it gets the keyboard
+ * as ever when they come to it.
  */
 export function usePlaceGone(frame: () => HTMLIFrameElement | null | undefined, shown: boolean, { keyboard = true } = {}) {
   const [at, setAt] = useState<Gone>();

@@ -2,13 +2,20 @@
 // the frame asks once it is there (focusFrame), which may be seconds later.
 //
 //   who asks                    when                                       what happens
-//   an app in a tab             opened, or chosen again                    it gets it, once loaded
-//   the assistant's panel       opened by a press, first or again          the same
-//                               there from the start, or back by itself    it doesn't ask
+//   an app in a tab             opened, or chosen again, or its newer      it gets it, once loaded
+//                               page is there
+//   the assistant's panel       opened by a press, first or again, or      the same
+//                               its newer page is there since
+//                               there from the start, or back by itself    it doesn't ask, but for the next row
+//   either                      its newer page is there, and the one       it gets it, for up to 3 s: with a caret in a field by
+//                               before went with the person's caret or     then it keeps it, else it lets go and a notice says why
+//                               an open menu in it (PlaceGone.tsx)
 //   either                      while a dialog is open                     it waits for the last one to close
 //                               the person went on to a field or another   nothing: it is theirs
 //                               page they see
 //                               hidden, or behind another page             nothing: what is typed is another's
+//   an app to try in Explore,   its newer page is there, after such a one  it doesn't ask: the notice, at once
+//   a page an app shows
 //   a dialog that closes        nothing was opened from it                 what had it before has it again
 //                               something was                              that gets it, as above
 
