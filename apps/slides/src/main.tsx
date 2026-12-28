@@ -236,12 +236,9 @@ function Deck({ worker }: { worker: LiveWorker }) {
     if (mine.current === undefined) return;
     const merged = rebase(was, mine.current, now);
     if (merged.lost) {
-      // The typing stays as it is, and wins over every line the revisions heard now changed: those are what it replaces,
-      // by whoever wrote them.
       const r = (replacing.current ??= { revs: [], ranges: [] });
       for (let v = over + 1; v <= s.rev; v++) if (!r.revs.includes(v)) r.revs.push(v);
-      r.ranges.push(...lineRanges(was, now));
-      return;
+      r.ranges.push(...lineRanges(was, now, merged.text));
     }
     if (merged.text === mine.current) return;
     moveCaret.current = merged.move;

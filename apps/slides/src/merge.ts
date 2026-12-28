@@ -3,9 +3,22 @@
 // just those lines (lineRanges, conflicts) and putting them back (restore).
 import { beginAt, findAgain } from "alto-ui/find-again";
 import { lineHunks } from "alto-ui/line-hunks";
-import { stretch } from "alto-ui/rebase";
+import { mergeLines } from "alto-ui/merge-lines";
+import { holds as holdsText, rebase as rebaseText, stretch } from "alto-ui/rebase";
 
-export { holds, rebase } from "alto-ui/rebase";
+/**
+ * Merge separate runs of lines so a change between two edits stays and a shared change goes in once. On the same
+ * line two people may still have changed different words. Where even those clash, the typing wins on that line.
+ */
+export function rebase(was: string, mine: string, now: string) {
+  const { text, clash } = mergeLines(was, mine, now);
+  if (clash) {
+    const typed = rebaseText(was, mine, now);
+    if (!typed.lost) return typed;
+  }
+  // The selection through a change of whole lines goes by `kept`.
+  return { text, lost: clash, move: undefined };
+}
 
 /**
  * Where a selection in `was` is in `now`, which someone else changed: outside what changed, with the text around it;
@@ -35,8 +48,21 @@ export type Range = { from: number; to: number };
 /** Whether a hunk's stretch from `from` to `to` meets a range: overlaps it, or, either empty, touches it. */
 const meets = (from: number, to: number, r: Range) => (from < r.to && r.from < to) || ((from === to || r.from === r.to) && from <= r.to && r.from <= to);
 
-/** The lines of `now` that changed from `was` (someone else's, which the person's typing replaced), as ranges in `now`. */
-export const lineRanges = (was: string, now: string): Range[] => lineHunks(was, now).map((h) => ({ from: h.fromB, to: h.toB }));
+/** If the file changed only outside the lines of an unanswered save, its edits still need to go in. */
+export function holds(was: string, sent: string, now: string): boolean {
+  if (sent === now) return true;
+  if (!holdsText(was, sent, now)) return false;
+  const typing = lineHunks(was, sent);
+  return lineHunks(was, now).some((h) => typing.some((t) => meets(h.from, h.to, t)));
+}
+
+/** Just the lines that changed from `was` to `now` and the merge replaced, before the person types any more. */
+export function lineRanges(was: string, now: string, merged: string): Range[] {
+  const replaced = lineHunks(now, merged);
+  return lineHunks(was, now)
+    .map((h) => ({ from: h.fromB, to: h.toB }))
+    .filter((r) => replaced.some((h) => meets(h.from, h.to, r)));
+}
 
 /**
  * `ranges`, in `was`, moved to where their text is in `now`: past a change before them, and stretched over one that
