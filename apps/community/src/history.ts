@@ -2,7 +2,8 @@
 // ones history answered as the person scrolled up. Older ones are kept only while each new document goes on from the last:
 // then what slides out of it joins them, as it was there, and one that changes is read again (State's `touched`). After any
 // break they are dropped, so scrolling up reads them as they are by then. After each reconnect there is no document until
-// view answers: the last one stays in view till then.
+// view answers: the last one stays in view till then. One message can be held (someone is changing it): it stays in the list
+// when the rest around it goes, and is gone only when the host says so.
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { STREAM_PROTOCOL, STREAM_SIZE, type Message, type State, type Stream } from "../backend/src/community";
@@ -21,6 +22,8 @@ export class Kept {
   older?: Stream;
   /** The last break: `after` is the newest message shown before it. */
   broke?: { after: number };
+  /** The message held, as it was last heard of; `gone`: the host says that it is deleted. */
+  held?: { id: string; message?: Message; gone?: true };
   #cut = false;
   /** How often the older ones were dropped: what was asked before a drop is no answer after it. */
   #drops = 0;
@@ -30,6 +33,36 @@ export class Kept {
   constructor(ask: Ask, draw: () => void) {
     this.#ask = ask;
     this.#draw = draw;
+  }
+
+  /** Message `id` is held from now on, or none is. */
+  hold(id: string | undefined): void {
+    if (this.held?.id === id) return;
+    this.held = id === undefined ? undefined : { id, message: this.#listed(id) };
+  }
+
+  #listed(id: string): Message | undefined {
+    return [...(this.doc?.messages ?? []), ...(this.older?.messages ?? []), ...(this.doc?.root ? [this.doc.root] : [])].find((m) => m.id === id);
+  }
+
+  /** The held message as it is now: from the list, or, where that may not say so yet (`ask`), from the host. */
+  async #look(ask: boolean): Promise<void> {
+    const { held } = this;
+    if (!held || held.gone || this.#cut) return;
+    const listed = this.#listed(held.id);
+    // The document has every message from its first on: one that belongs there and isn't in it was deleted.
+    const { doc } = this;
+    if (!listed && held.message && doc && (!doc.more || held.message.n >= (doc.messages[0]?.n ?? 0))) {
+      held.gone = true;
+      return this.#draw();
+    }
+    if (!listed && !ask) return;
+    // Not answered, it is as it was: a save says what the file says.
+    const now = ask ? await this.#ask.message(held.id).catch(() => held.message) : listed;
+    if (this.held !== held || held.gone || (now === held.message && now && !now.deleted)) return;
+    if (now && !now.deleted) held.message = now;
+    else held.gone = true;
+    this.#draw();
   }
 
   /** The stream's document as it is now, or none while the page is cut off. */
@@ -44,6 +77,7 @@ export class Kept {
     // It holds the whole stream.
     else if (!doc.more) this.#forget();
     else if (this.older) this.older = { ...this.older, messages: [...this.older.messages.filter((m) => !before.length || m.n < before[0]!.n), ...before].filter((m) => m.n < from) };
+    void this.#look(!goesOn);
     this.#draw();
   }
 
@@ -61,11 +95,13 @@ export class Kept {
   /** What is older may not be so any more. */
   drop(): void {
     this.#break(this.doc?.messages.at(-1));
+    void this.#look(true);
     this.#draw();
   }
 
   /** Message `id` changed or went. */
   async touch(id: string): Promise<void> {
+    if (this.held?.id === id) void this.#look(true);
     // The document has it as it is.
     if (!this.older || this.doc?.messages.some((m) => m.id === id)) return;
     const drops = this.#drops;
@@ -104,13 +140,14 @@ export class Kept {
   }
 }
 
-/** Stream `id`'s messages, for its own view alone: made anew (keyed by it) each time the stream opens, so nothing kept from the last time is shown beside a newer document. */
-export function useStream(id: string, documents: Documents | undefined, send: Send, touched: State["touched"], problem: (e: unknown) => void) {
+/** `held`: the message someone is changing, which `gone` says was deleted. Stream `id`'s messages, for its own view alone: made anew (keyed by it) each time the stream opens, so nothing kept from the last time is shown beside a newer document. */
+export function useStream(id: string, documents: Documents | undefined, send: Send, touched: State["touched"], problem: (e: unknown) => void, hold: string | undefined) {
   const [, draw] = useReducer((n: number) => n + 1, 0);
   const [kept] = useState(() => new Kept({ history: (before) => send.history(id, before, STREAM_SIZE), message: (m) => send.message(m) }, draw));
   const now = () => documents?.get(STREAM_PROTOCOL, [id]) as Stream | undefined;
   const doc = useSyncExternalStore((listen) => documents?.subscribe(listen) ?? (() => {}), now);
   useLayoutEffect(() => kept.follow(doc), [doc]);
+  useLayoutEffect(() => kept.hold(hold), [hold]);
 
   const latest = touched.at(-1)?.v ?? 0;
   const seen = useRef(latest);
@@ -118,7 +155,7 @@ export function useStream(id: string, documents: Documents | undefined, send: Se
     // The changes are in the document by now, drawn yet or not.
     kept.follow(now());
     // More changed at once than the state names.
-    if (touched[0] && touched[0].v > seen.current + 1 && kept.older) kept.drop();
+    if (touched[0] && touched[0].v > seen.current + 1 && (kept.older || kept.held)) kept.drop();
     for (const t of touched) if (t.v > seen.current && t.stream === id) void kept.touch(t.id);
     seen.current = latest;
   }, [latest]);
@@ -129,7 +166,7 @@ export function useStream(id: string, documents: Documents | undefined, send: Se
       (came) => (flushSync(draw), came),
       (e: unknown) => (problem(e), false),
     );
-  return { stream: doc ?? kept.doc, older: kept.older, readOlder, broke: kept.broke };
+  return { stream: doc ?? kept.doc, older: kept.older, readOlder, broke: kept.broke, held: kept.held?.message, gone: !!kept.held?.gone };
 }
 
 /** A message whose reply quotes message `id`, with that one as it is now. */

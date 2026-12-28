@@ -106,11 +106,11 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   onArrived: (ids: string[]) => void;
   onInvite: () => void;
 }) {
-  const { stream, older, readOlder, broke } = useStream(place.id, documents, send, touched, problem);
   const [replying, setReplying] = useState<Message>();
   const [editing, setEditing] = useState<{ id: string; at?: number }>();
   /** What is typed over that message now. */
   const typed = useRef<string>(undefined);
+  const { stream, older, readOlder, broke, held, gone } = useStream(place.id, documents, send, touched, problem, editing?.id);
   const [flash, setFlash] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -125,6 +125,8 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   const more = older ? older.more : (stream?.more ?? false);
   // A thread's first is the message it started from.
   const messages = [...(!more && stream?.root ? [stream.root] : []), ...(older?.messages ?? []).filter((m) => m.n < from), ...doc];
+  // The one being changed stays, over the others, when those around it have gone from the list.
+  if (editing && held?.id === editing.id && !messages.some((m) => m.id === held.id)) messages.unshift(held);
   const shown = new Set(messages.map((m) => m.id));
   const waiting = pending.filter((p) => !shown.has(p.id));
   const newest = messages.at(-1);
@@ -137,12 +139,11 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     unsent.edit = typed.current = undefined;
   };
   // The message being changed was deleted: what was typed over it stays.
-  const over = editing && stream && !messages.some((m) => m.id === editing.id && !m.deleted);
   useEffect(() => {
-    if (!over) return;
+    if (!editing || !gone) return;
     if (typed.current?.trim()) onLost("That message was deleted.", typed.current);
     stopEditing();
-  }, [over]);
+  }, [gone]);
 
   // The newest message in view as it comes, while the person is at the foot; the channel opens at its foot.
   useLayoutEffect(() => {
