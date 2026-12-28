@@ -94,10 +94,16 @@ try {
   ).catch(() => false) : undefined;
   window.altoHome = { session, store, changes };
 }
-if (location.pathname === "/" && !navigator.serviceWorker?.controller) {
+let controlled = false;
+try {
+  controlled = !!navigator.serviceWorker?.controller;
+} catch (error) {
+  if (error.name !== "SecurityError" && error.name !== "NotAllowedError") throw error;
+}
+if (location.pathname === "/" && !controlled) {
   for (const href of ${JSON.stringify(FOR_GUESTS.map((e) => `/apps/${e.icon}`))}) document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "image", fetchPriority: "high", href }));
 }
-if (navigator.serviceWorker?.controller) addEventListener("load", async () => {
+if (controlled) addEventListener("load", async () => {
   if (window.altoStarted && performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
   async function repair() {
     const link = document.querySelector('link[rel="modulepreload"][integrity][href^="/assets/alto-react-"]');

@@ -3,7 +3,8 @@ import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../../packages
 import { BUNDLE_HASH, isSigned, isWebBundle } from "../../../packages/app-bundle/src/swbn/integrity";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
-import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, originLabel } from "./config";
+import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, originLabel } from "./config";
+import { registerAppWorker } from "./service-worker";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { copyOf, eraseCopy } from "./erase-copy";
 import { carryIn } from "./carry";
@@ -129,7 +130,14 @@ function reply(origin: string, data: unknown) {
  * opened there next never ran.
  */
 let registration: Promise<ServiceWorkerRegistration> | undefined;
-const workerReady = () => (registration ??= navigator.serviceWorker.register(SW_PATH, { scope: "/" }).then(() => navigator.serviceWorker.ready));
+function workerReady() {
+  if (!registration) {
+    registration = registerAppWorker();
+    // Registration runs alongside verification. navigate awaits the same promise if verification succeeds.
+    void registration.catch(() => {});
+  }
+  return registration;
+}
 
 const pageLoaded =
   document.readyState === "complete"
@@ -466,9 +474,7 @@ async function loadRange(
   const url = checkedBundleUrl(raw);
   // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
   const pin = typeof pinned === "string" && BUNDLE_HASH.test(pinned) ? pinned : undefined;
-  // Start registering the service worker in parallel while boot.ts reads and verifies directly (connect-src 'self' https:).
-  // navigate() awaits workerReady() before navigating to the app.
-  workerReady().catch(() => {});
+  workerReady();
   const http = new HttpRangeSource(url);
   const source = new KeptSource(http, given);
   const previous = trust?.identity;
@@ -684,8 +690,8 @@ async function handle(origin: string, message: unknown) {
   if (data?.type === "alto:remote") {
     // An app from a URL: this origin's label must be the hash of its URL.
     busy = true;
-    workerReady().catch(() => {});
     try {
+      workerReady();
       const { url, start } = data as { url?: unknown; start?: unknown };
       const base = normalizeAppUrl(url, DEV_ORIGINS);
       if (typeof base !== "string") throw new Error(base.error);
@@ -729,8 +735,8 @@ async function handle(origin: string, message: unknown) {
 
   if (data?.type === "alto:open" && typeof data.hash === "string") {
     busy = true;
-    workerReady().catch(() => {});
     try {
+      workerReady();
       const db = await openStore();
       const meta = await readOriginMeta(db);
       const stored = meta.range;
@@ -830,8 +836,8 @@ async function handle(origin: string, message: unknown) {
       return;
     }
     busy = true;
-    workerReady().catch(() => {});
     try {
+      workerReady();
       const url = await urlBundleAllowed((data as { url?: unknown }).url, origin);
       const bytes = new Uint8Array(data.bundle);
       if (isSigned(bytes)) throw new Error("This bundle is signed: send it with alto:load, so its signature is checked.");
@@ -859,9 +865,9 @@ async function handle(origin: string, message: unknown) {
     return;
   }
   busy = true;
-  workerReady().catch(() => {});
   let db: IDBDatabase | undefined;
   try {
+    workerReady();
     say("Checking signature…");
     const bytes = new Uint8Array(data.bundle);
     const [hash, opened] = await Promise.all([sha256Hex(bytes), openStore()]);

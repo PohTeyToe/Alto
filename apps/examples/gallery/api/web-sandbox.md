@@ -112,6 +112,8 @@ These are diagnostic details for shell authors. The identifiers below can change
 | `alto:load-url` | An unsigned bundle supplied with its same-origin URL |
 | `alto:remote` | An app served by a web origin |
 
+The app’s frame needs a service worker to serve its files. If the browser hides the API or denies registration, the boot page replies with `alto:error` and code `service-worker-unavailable`. Open the embedding page in a regular browser window. Sending the bundle again won’t help.
+
 For a streamed open, the boot page can send `alto:stream-range` to its service worker. `alto:stream-ended` and `alto:stream-report` let the app page collect the result. `alto:gone` can trigger an update check if the server no longer has the requested build.
 
 ### An error before the first paint

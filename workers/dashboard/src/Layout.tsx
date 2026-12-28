@@ -10,6 +10,7 @@ import { DropToInstall } from "./install/DropToInstall";
 import { InstallLink } from "./install/InstallLink";
 import { UpdateBar } from "./updates/UpdateBar";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
+import { serviceWorkers } from "../../sandbox/src/service-worker";
 import { signInProblem } from "./lib/sign-in-problem";
 import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./tabs/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
@@ -244,7 +245,7 @@ export function Layout() {
   }, [navigate]);
   // A tap on a pushed notice while Alto is open (src/sw.js): what it opens, opens here.
   useEffect(() => {
-    const sw = navigator.serviceWorker;
+    const sw = serviceWorkers();
     if (!sw) return;
     const open = (e: MessageEvent<{ type?: unknown; path?: unknown }>) => {
       if (e.data?.type === "alto:open" && typeof e.data.path === "string" && /^\/(?![/\\])/.test(e.data.path)) navigate(e.data.path);

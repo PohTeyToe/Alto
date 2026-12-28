@@ -3,6 +3,7 @@
 // else when the page is hidden and its work done). Alto doesn't offer to be installed so: it offers Alto for Mac
 // (mac-app.ts), and what a browser offers by itself is the browser's.
 import { useSyncExternalStore } from "react";
+import { serviceWorkers } from "../../../sandbox/src/service-worker";
 import { fileShellError } from "./error-filing";
 import { errorMessage } from "./error-reports";
 import { appsInUse } from "../tabs/tabs";
@@ -35,7 +36,7 @@ export function startPwa() {
   for (const type of ["pointerdown", "keydown"]) {
     window.addEventListener(type, () => ((lastInput = Date.now()), withdraw()), { capture: true, passive: true });
   }
-  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+  if (!import.meta.env.PROD || !serviceWorkers()) return;
   holdShell();
   // Wait for first paint before registering, and for an app that is opening: the worker fetches the whole shell as it
   // installs, in Safari once more over the network, beside what the person waits for. A first visit to Home opens one by

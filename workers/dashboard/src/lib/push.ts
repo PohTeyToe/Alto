@@ -12,6 +12,7 @@
 // - Taking a notice out of the Inbox (its key, Inbox remove) is never a push, since Safari ends a subscription whose
 //   pushes show nothing. The shell closes the notifications whose notice is gone as it opens or comes back into view.
 import { useEffect, useState } from "react";
+import { serviceWorkers } from "../../../sandbox/src/service-worker";
 import { accountResource, decisionPut, type Clicked } from "./account-resource";
 import { loadAccount, notifications, onAccount } from "./cloud";
 import { META, committed, req, store } from "./db";
@@ -67,7 +68,7 @@ async function writeOwner(owner: Owner | undefined) {
 }
 
 /** Only production builds register the service worker that shows a push (src/lib/pwa.ts). */
-const supported = () => import.meta.env.PROD && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const supported = () => import.meta.env.PROD && !!serviceWorkers() && "PushManager" in window && "Notification" in window;
 /**
  * This device's subscription. The browser is asked only where there can be one: notifications are allowed, or one was
  * turned on here (its owner). Most people have neither, and a start asks nothing for them.

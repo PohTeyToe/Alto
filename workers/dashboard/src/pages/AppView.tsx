@@ -1,5 +1,5 @@
 import { shownExtension } from "alto-ui/file-kinds";
-import { activeAppId, setFileAddress } from "../tabs/navigation/addresses";
+import { activeAppId, fileAddress, setFileAddress } from "../tabs/navigation/addresses";
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
 import { errorMessage } from "../lib/error-reports";
@@ -14,6 +14,7 @@ import {
   onAppsChanged,
   sourceLabel,
   updateApp,
+  WELCOME_FILE,
   type AppSummary,
   type InstalledApp,
   type VerifiedSummary,
@@ -26,6 +27,8 @@ import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { loadAccount, useAccount, type Account } from "../lib/cloud";
 import { followEntry } from "../lib/drive-entry";
 import { signIn } from "../lib/sign-in";
+import { isIos } from "../lib/pwa";
+import { linkedPage } from "../lib/shell-paths";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
   clearTabBadges,
@@ -79,7 +82,7 @@ import { NewTabPane } from "../start/NewTabPane";
 import { stepTo } from "../start/become";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../fork/ForkButton";
-import { Button, ghostButton } from "../components/Button";
+import { Button, ghostButton, pillButton } from "../components/Button";
 import { accountNeeded } from "../files/picker";
 import { Icon } from "../components/Icon";
 import { PlaceGoneNotice, usePlaceGone } from "../components/PlaceGone";
@@ -998,7 +1001,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       ) : error ? (
         <div className={appMessage} role="alert">
           <h2>{app?.name ?? "This app"} can't open</h2>
-          <p>{error}</p>
+          {errorCode === "service-worker-unavailable" && isIos() && window.location.protocol === "https:" ? <OpenInSafari id={id} /> : <p>{error}</p>}
           {/* Its publisher can't be reached to check it: the person may make the build that is here their own. */}
           {errorCode === "publisher-unavailable" && app && <ForkButton app={app} />}
           {isStore && <StoreInstead onPress={instead} />}
@@ -1061,6 +1064,20 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       {place.name && loaded && !error && <PlaceGoneNotice name={place.name} onClose={place.back} />}
       {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => update(next)} onClose={close} />}
     </div>
+  );
+}
+
+/** Safari has its own storage. A local /apps/<id> only works in the window that made the file. */
+function OpenInSafari({ id }: { id: string }) {
+  const link = linkedPage(launchLinks.get(id)) ?? location.origin + (fileAddress(id) ?? "/");
+  const detail = id === WELCOME_FILE ? "In Safari, choose Continue as guest, then tap Welcome on Home." : "Files saved only in this window stay here.";
+  return (
+    <>
+      <p>This window can't run Alto apps. {detail}</p>
+      <a className={`${pillButton} no-underline [&.button]:min-h-11`} href={`x-safari-${link}`}>
+        Open in Safari
+      </a>
+    </>
   );
 }
 
