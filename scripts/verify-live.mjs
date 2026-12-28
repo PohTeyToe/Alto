@@ -199,15 +199,20 @@ const firstVisit = () =>
       .on("error", none);
   });
 {
-  let got = await firstVisit();
-  for (let tries = 1; (got.fault || got.silent) && tries < 5; tries++) {
+  // The last answer's word, as one can be wrong by itself. A lost connection is none, and leaves the one before it standing.
+  let answer;
+  let lost;
+  for (let tries = 0; tries < 5 && (!answer || answer.fault); tries++) {
     await wait(1_000 * tries);
-    got = await firstVisit();
+    const got = await firstVisit();
+    if (got.silent) lost = got.silent;
+    else answer = got;
   }
-  if (got.fault) problem("/", "first-visit", `the page of a first visit ${got.fault}`);
-  // The last try's word, as one answer can be wrong by itself. No answer proves nothing: `/` itself answered above, and the browser asks it again below.
-  if (got.silent) {
-    console.log(`verify /: unsure: the page of a first visit gave no answer (${got.silent})`);
+  const silence = lost ? `no answer at least once: ${lost}` : "";
+  if (answer?.fault) problem("/", "first-visit", `the page of a first visit ${answer.fault}${silence && ` (${silence})`}`);
+  // No answer at all proves nothing: `/` itself answered above, and the browser asks it again below.
+  if (!answer) {
+    console.log(`verify /: unsure: the page of a first visit gave ${silence}`);
     unsure.push("/ first-visit no-answer");
   }
 }
