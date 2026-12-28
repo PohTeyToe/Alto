@@ -13,16 +13,18 @@ export function stretch(a: ArrayLike<string>, b: ArrayLike<string>) {
   return { from, to: a.length - end, toB: b.length - end };
 }
 
+type Rebased = { lost?: undefined; text: string; move: (offset: number) => number } | { lost: true };
+
 /**
  * The person's typing (`mine`, over `base`) laid over the file as it is now (`theirs`, which someone else changed since
  * `base`): both changes, when they touch different parts of the text, on one side of the typing or both. Where they
- * overlap, the person's typing wins, as it is what they see (`lost`: their change isn't in it, so the page says so).
+ * overlap there is no text with both (`lost`): the caller says whose stays, or asks (alto-ui/lay keeps both).
  * `move` takes an offset in `mine` to the merged text, for the caret: exactly within the typing, else by the stretch
  * that changed.
  */
-export function rebase(base: string, mine: string, theirs: string): { text: string; move: (offset: number) => number; lost?: boolean } {
+export function rebase(base: string, mine: string, theirs: string): Rebased {
   const m = stretch(base, mine);
-  const merged = (text: string, at = m.from) => {
+  const merged = (text: string, at = m.from): Rebased => {
     const d = stretch(mine, text);
     return { text, move: (i: number) => (i >= m.from && i <= m.toB ? at + i - m.from : i >= d.to ? i + d.toB - d.to : Math.min(i, d.toB)) };
   };
@@ -47,5 +49,16 @@ export function rebase(base: string, mine: string, theirs: string): { text: stri
   // Their changes on both sides of the typing: find what the person changed, with the text around it, once in theirs.
   const at = findAgain(base, theirs, m.from, m.to);
   if (at !== undefined) return merged(theirs.slice(0, at) + mine.slice(m.from, m.toB) + theirs.slice(at + m.to - m.from), at);
-  return between(false) ?? { ...merged(mine), lost: true };
+  return between(false) ?? { lost: true };
+}
+
+/**
+ * Whether `now`, a newer text, holds a save of `sent` (typed over `was`) whose answer never came (lost with a restart):
+ * it does when what changed from `sent` to `now` keeps clear of the typing, and it doesn't when what changed from `was`
+ * does. When neither tells, it does: typing kept once is safer than typing laid in twice.
+ */
+export function holds(was: string, sent: string, now: string): boolean {
+  const m = stretch(was, sent);
+  const apart = (d: { from: number; to: number }, from: number, to: number) => d.to <= from || d.from >= to;
+  return apart(stretch(sent, now), m.from, m.toB) || !apart(stretch(was, now), m.from, m.to);
 }

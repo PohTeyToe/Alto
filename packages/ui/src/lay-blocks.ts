@@ -250,8 +250,9 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
     if (!cut && !pieces) continue;
     const all = pieces ?? [now];
     const laid = rebase(base, cut ? [mine, ...made.map((m) => of.words(m.block))].join(CUT) : mine, all.map((piece) => of.words(piece)).join(END));
+    if (laid.lost) continue;
     const texts = laid.text.split(END);
-    if (laid.lost || texts.length !== all.length) continue;
+    if (texts.length !== all.length) continue;
     for (const [i, piece] of all.entries()) {
       const [head, ...parts] = texts[i]!.split(CUT);
       if (piece.id === b.id) settle(head!);

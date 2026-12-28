@@ -11,9 +11,10 @@ import { isRetryable } from "alto-ui/retry";
 import { copyText, Button } from "alto-ui";
 import { beginAt, findAgain } from "alto-ui/find-again";
 import { useCanWrite } from "alto-ui/live";
+import { lay } from "alto-ui/lay";
 import { useMoveIn, type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
-import { rebase, stretch } from "alto-ui/rebase";
+import { holds, rebase } from "alto-ui/rebase";
 import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -37,6 +38,8 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 /** Whether something here waits to be saved. */
 const waits = () => !!(saveTimer || retryTimer);
+/** Whether anything here isn't yet where the document is kept: the page then never says that it's saved, nor lets Alto restart it. */
+const unsent = () => (live ? text !== there || sent !== undefined : waits() || !!writes || unstored || held);
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let lastTitle: string | undefined;
 /** The cloud copy, once this document is a live file. */
@@ -69,6 +72,10 @@ let picker: HTMLInputElement | null = null;
  * empty-looking document then may not be empty, so Import opens a new one.
  */
 let known = true;
+
+/** Settles when the document turns out to be on a link of its own, whose text may take long to come. */
+let linkWaits!: () => void;
+const linkWaiting = new Promise<void>((r) => (linkWaits = r));
 
 /** What the page shows. A new object on every change, which redraws it. */
 /** True when Alto didn't say which file this is: the page opens none (and writes none) until it asks again. */
@@ -235,7 +242,7 @@ async function hear(doc: { text: string; rev: number }): Promise<boolean> {
   rev = doc.rev;
   saved = doc.text;
   held = !!merged.lost;
-  if (merged.text !== text) {
+  if (!merged.lost && merged.text !== text) {
     text = merged.text;
     nameFile();
     if (editing && editor) showInEditor(editor, true);
@@ -252,90 +259,131 @@ async function hear(doc: { text: string; rev: number }): Promise<boolean> {
 
 // ---- A document on a link of its own
 //
-// Its text is the cloud's. LiveText sends what is saved, sends it again after the line was down, and says when it is, so a
-// save never fails here, waits for nothing and is never tried again. What this device keeps is a copy to open with until
-// the cloud's text comes: whether it could be kept changes nothing.
+// Its text is the cloud's, and the last one sent stands there, whoever changed it meanwhile. So what is typed here goes
+// out only over a text this page has seen, laid together with theirs first (alto-ui/lay): what each of them wrote stays.
+// This device keeps a copy to open with until the cloud's text comes, and with it what the cloud may not have yet.
 
-const copyHere = () => void saveDoc(id, text).catch(() => {});
+/** The cloud's text as it was last heard here; before it comes, the one this device's copy was typed over. */
+let there = "";
+/** A text on its way to the cloud, until it is there. */
+let sent: string | undefined;
+let settling: ReturnType<typeof setTimeout> | undefined;
+/** The copy here, about to be written with what was just typed. */
+let copying: ReturnType<typeof setTimeout> | undefined;
 
-/** A save of it: the cloud first, as nothing after a wait is carried out once the page goes. Not over a text of the cloud's that nobody here has seen yet (startLinked). */
-function sendLinked(file: LiveText): true {
-  if (known && file.data !== text) file.save(text);
+/** Whether the document can take what is typed now: its text came, and the line isn't down. */
+const reached = (file: LiveText) => known && file.status.state !== "offline";
+
+const copyHere = () => void saveDoc(id, text, unsent() ? { over: there, ...(sent !== undefined && { sent }) } : undefined).catch(() => {});
+
+/** A save of it: the cloud first, as nothing after a wait is carried out once the page goes. True once the cloud has it. */
+async function sendLinked(file: LiveText): Promise<boolean> {
+  if (reached(file) && text !== (sent ?? there)) file.save((sent = text));
   copyHere();
   nameFile();
-  // While the line is down, what says so stays.
-  if (known && file.status.state !== "offline" && file.status.state !== "error") say("Saved");
-  return true;
+  for (let i = 0; file.saving && i < 20; i++) await new Promise((r) => setTimeout(r, 100));
+  return settle(file);
 }
 
-/** Someone else changed it: show their text, unless we're mid-edit (ours wins then). */
-function applyRemote(incoming: string) {
-  if (waits() || incoming === text) return;
-  text = incoming;
+/** Says where the text is: in the cloud, or only here. True once the cloud has it. */
+function settle(file: LiveText): boolean {
+  clearTimeout(settling);
+  if (known && !file.saving && sent !== undefined) {
+    there = sent;
+    sent = undefined;
+    copyHere();
+  }
+  const now = file.status;
+  if (now.state === "offline") say(now.message, 0);
+  else if (!unsent()) say("Saved");
+  // What the cloud refused says why (onStatus); what is being typed goes in a moment.
+  else if (now.state !== "error" && !waits() && message !== WAITING) say(WAITING, 0);
+  if (known && file.saving) settling = setTimeout(() => settle(file), 250);
+  return !unsent();
+}
+const WAITING = "Not sent yet. Waiting for the cloud…";
+
+/** The cloud's text, someone else's, for a text here typed over `base`: what was typed since is laid over it, and sent. */
+function hearLinked(file: LiveText, theirs: string, base = sent ?? there) {
+  const next = text === base ? theirs : lay(base, text, theirs).text;
+  there = theirs;
+  sent = undefined;
+  if (next !== text) {
+    text = next;
+    nameFile();
+    if (editing && editor) showInEditor(editor, true);
+    redraw();
+  }
   copyHere();
-  nameFile();
-  if (editing && editor) showInEditor(editor, true);
-  redraw();
+  if (unsent() && !waits() && reached(file)) void flush(true);
 }
 
 /**
  * Opens it: the cloud's text, or while that is slow or out of reach this device's copy, until it comes. With no copy it
- * isn't open before: an empty box would pass for the document, and what is typed there would go over everyone's text.
+ * isn't open before: an empty box would pass for the document.
  */
 async function startLinked(file: LiveText) {
   live = file;
-  file.onChange(applyRemote);
+  known = false;
+  linkWaits();
+  file.onChange((theirs) => hearLinked(file, theirs));
   file.onStatus((s) => {
-    if (s.state === "offline" || s.state === "error") say(s.message, 0);
+    if (s.state === "offline" || s.state === "error") say(s.state === "error" && unsent() ? `Not saved. ${s.message}` : s.message, 0);
     else if (s.state === "live" && message.startsWith("Can't reach")) say("Back online");
+    // Refused, it never got there.
+    if (s.state === "error" && !file.saving) sent = undefined;
+    if (s.state === "live" && known && unsent() && !file.saving) void flush(true);
   });
   const copy = await loadDoc(id).catch(() => undefined);
-  if (copy) text = copy.text;
-  const first = await (copy ? Promise.race([file.loaded(), new Promise<undefined>((r) => setTimeout(r, 1500))]) : file.loaded());
-  if (first !== undefined) {
-    text = first;
-    return copyHere();
+  if (copy) {
+    text = copy.text;
+    there = copy.unsent?.over ?? copy.text;
+    sent = copy.unsent?.sent;
   }
-  known = false;
-  const old = text;
-  void file.loaded().then((theirs) => {
+  const came = file.loaded().then((theirs) => {
     known = true;
-    // What was typed over the old copy meanwhile goes over the cloud's text; where both changed the same, below it.
-    const both = rebase(old, text, theirs);
-    const { from, toB } = stretch(old, text);
-    const end = text.indexOf("\n", toB);
-    const lines = text.slice(text.lastIndexOf("\n", from - 1) + 1, end < 0 ? undefined : end);
-    const next = both.lost && lines.trim() ? `${theirs.trimEnd()}\n\n${lines}` : both.text;
-    const mine = next !== theirs;
-    clearTimeout(saveTimer);
-    saveTimer = undefined;
-    applyRemote(next);
-    if (mine) void flush(true);
+    if (message === WAITING || message === OPENING) say("");
+    hearLinked(file, theirs, sent !== undefined && holds(there, sent, theirs) ? sent : there);
   });
+  const slow = new Promise<void>((r) => setTimeout(r, 1500));
+  if (text.trim() || copy?.unsent) return Promise.race([came, slow]);
+  void slow.then(() => !known && !message && say(OPENING, 0));
+  return came;
 }
+const OPENING = "Waiting for this document…";
 
 // ----
 
 function typed(value: string) {
   text = value;
-  // Only here: neither in a file on a host nor in the cloud on a link of its own.
-  if (!worker && !live) {
+  // Only here: neither in a file on a host nor in the cloud on a link of its own, or not yet.
+  if (!worker && !(live && reached(live))) {
     saveTimer ??= setTimeout(() => void flush(), DEVICE_SAVE_MS);
     return;
   }
+  if (live)
+    copying ??= setTimeout(() => {
+      copying = undefined;
+      copyHere();
+    }, DEVICE_SAVE_MS);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void flush(), SAVE_MS);
 }
 
 /** Puts `incoming` here when this document is empty, else in a new file. */
 async function place(incoming: string) {
-  // Not before the document is read: until then, empty here doesn't mean empty.
-  const read = await ready.then(
-    () => true,
-    () => false,
-  );
+  // Not before the document is read: until then, empty here doesn't mean empty. One on a link may take long.
+  const read = await Promise.race([
+    ready.then(
+      () => true,
+      () => false,
+    ),
+    linkWaiting.then(() => started),
+  ]);
   if (read && known && writable && !text.trim()) {
     text = incoming;
+    // Shown at once: typed into the empty box while the cloud answers, it would be gone again.
+    if (live) setEditing(false);
     await flush(true);
     nameFile();
     setEditing(false);
@@ -345,10 +393,14 @@ async function place(incoming: string) {
     const made = await alto.newLiveFile();
     // The new file takes it from here: on a host, it moves into the file (moveOf).
     if (made) await saveDoc(made.id, incoming).catch(() => say("This browser has no room for the import, so the new document is empty.", 0));
-  } catch {
-    say("Open Markdown from Alto to make new documents.");
+  } catch (e) {
+    noNew(e);
   }
 }
+
+/** Why no new document could be made. */
+const noNew = (e: unknown) =>
+  say(e instanceof CloudError && e.code !== "no-shell" ? `No new document could be made. ${e.message}` : "Open Markdown from Alto to make new documents.", 4000);
 
 async function importFile(file: File) {
   // What a document on a host holds (backend/index.ts MAX_BYTES), so it fits there once it moves.
@@ -359,13 +411,15 @@ async function importFile(file: File) {
 async function newDocument() {
   try {
     await alto.newLiveFile();
-  } catch {
-    say("Open Markdown from Alto to make new documents.");
+  } catch (e) {
+    noNew(e);
   }
 }
 
 async function share() {
-  await flush();
+  // Not waited for on a link of its own: a browser copies only right after the press.
+  const saving = flush();
+  if (!live) await saving;
   // Alto's Share sheet: people, their roles and the links. For a document on this device it says that sharing takes an
   // account, with Sign in. One shared by a link of its own, from before it did, has that link to copy again.
   if (!live) return alto.share(worker?.id).catch((e: unknown) => say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000));
@@ -384,7 +438,7 @@ document.addEventListener("keydown", (e) => {
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
     // The key is Alto's, which saves a draft to a folder and says Saved. With text here still to be saved it waits for
     // that save, and goes on to Alto only once it went through; one that didn't says so itself.
-    if (!held && !waits() && (!worker || text === saved)) return;
+    if (!held && !waits() && !(live && unsent()) && (!worker || text === saved)) return;
     e.preventDefault();
     // Held: the person chose their version over the lines someone else changed.
     held = false;
@@ -405,7 +459,7 @@ addEventListener("pagehide", () => void flush());
 // Alto wants to restart the page: what is typed is saved first.
 alto.onRestart(async () => {
   await flush();
-  return !waits() && !writes && !unstored && !held && !live?.saving;
+  return !unsent();
 });
 
 // A file made by Import in another tab, or this file saved elsewhere.

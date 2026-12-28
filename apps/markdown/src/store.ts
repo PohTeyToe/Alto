@@ -10,6 +10,11 @@ const STORE = "docs";
 export interface DocRecord {
   id: string;
   text: string;
+  /**
+   * A document on a link of its own, with something in `text` that its cloud may not have: the cloud's text it was typed
+   * over, and the one that was on its way there, if any (main.tsx).
+   */
+  unsent?: { over: string; sent?: string };
 }
 
 let dbPromise: Promise<IDBDatabase> | undefined;
@@ -61,8 +66,8 @@ export async function deleteDoc(id: string, text: string): Promise<boolean> {
   });
 }
 
-export async function saveDoc(id: string, text: string) {
-  await tx("readwrite", (s) => s.put({ id, text } satisfies DocRecord));
+export async function saveDoc(id: string, text: string, unsent?: DocRecord["unsent"]) {
+  await tx("readwrite", (s) => s.put({ id, text, ...(unsent && { unsent }) } satisfies DocRecord));
   // Another tab of this app may be showing the file (or waiting to be filled).
   channel.postMessage({ type: "saved", id });
 }

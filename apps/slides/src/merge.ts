@@ -5,7 +5,7 @@ import { beginAt, findAgain } from "alto-ui/find-again";
 import { lineHunks } from "alto-ui/line-hunks";
 import { stretch } from "alto-ui/rebase";
 
-export { rebase } from "alto-ui/rebase";
+export { holds, rebase } from "alto-ui/rebase";
 
 /**
  * Where a selection in `was` is in `now`, which someone else changed: outside what changed, with the text around it;
@@ -28,17 +28,6 @@ export function kept(was: string, now: string, start: number, end: number): [num
   if (start < end) return undefined;
   const at = Math.min(start, d.toB);
   return [at, at];
-}
-
-/**
- * Whether `now`, a newer deck, holds a save of `sent` (typed over `was`) whose answer never came (lost with a restart):
- * it does when what changed from `sent` to `now` keeps clear of the typing, and it doesn't when what changed from `was`
- * does. When neither tells, it does: typing kept once is safer than typing laid in twice.
- */
-export function holds(was: string, sent: string, now: string): boolean {
-  const m = stretch(was, sent);
-  const apart = (d: { from: number; to: number }, from: number, to: number) => d.to <= from || d.from >= to;
-  return apart(stretch(sent, now), m.from, m.toB) || !apart(stretch(was, now), m.from, m.to);
 }
 
 /** A stretch of the deck the page's base has (start to end), kept up to date as the base moves (shiftRanges). */

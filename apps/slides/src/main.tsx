@@ -8,6 +8,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
+import { lay } from "alto-ui/lay";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Markdown } from "alto-ui/markdown";
 import { Unsaved } from "alto-ui/unsaved";
@@ -235,10 +236,12 @@ function Deck({ worker }: { worker: LiveWorker }) {
     if (mine.current === undefined) return;
     const merged = rebase(was, mine.current, now);
     if (merged.lost) {
-      // The typing wins over every line the revisions heard now changed: those are what it replaces, by whoever wrote them.
+      // The typing stays as it is, and wins over every line the revisions heard now changed: those are what it replaces,
+      // by whoever wrote them.
       const r = (replacing.current ??= { revs: [], ranges: [] });
       for (let v = over + 1; v <= s.rev; v++) if (!r.revs.includes(v)) r.revs.push(v);
       r.ranges.push(...lineRanges(was, now));
+      return;
     }
     if (merged.text === mine.current) return;
     moveCaret.current = merged.move;
@@ -468,8 +471,8 @@ function Deck({ worker }: { worker: LiveWorker }) {
     commands.beforeAgents().then(
       (r) => {
         if (r.rev !== byAgent?.rev) return;
-        // Typing not saved yet stays, over the restored deck.
-        const merged = mine.current === undefined ? undefined : rebase(base.current.text, mine.current, lf(r.text));
+        // Typing not saved yet stays, over the restored deck; in the lines that are restored, below it.
+        const merged = mine.current === undefined ? undefined : lay(base.current.text, mine.current, lf(r.text));
         if (merged) moveCaret.current = merged.move;
         edit(merged?.text ?? lf(r.text));
         save();
