@@ -40,7 +40,7 @@ export interface Sent {
   message: { text: string; v: number; unsure?: boolean };
   /** The last number it gave then: where it doesn't know it any more, it was taken back to before, and what is missing there isn't gone. */
   last: number;
-  /** The name this record's saves have on the server, and the last number one had: it takes none after a later one (drafts.ts). */
+  /** The name this record's saves have on the server until one is answered whole, and the last number one had: it takes none after a later one (drafts.ts). */
   device?: string;
   n?: number;
 }

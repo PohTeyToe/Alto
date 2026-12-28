@@ -119,6 +119,9 @@ async function run(server: ServerRepo, repo: string, at: string, as: string, wri
     if (local.message === was.message && (!typed || message)) next.message = text.text;
     // Typed on since: over what this device sent, or else over what it knew.
     else if (!(message && text.text === was.message)) text = { ...said, unsure: true };
-    return { now: next, sent: { files, message: text, last: there.v || known } };
+    // Answered whole, the name is done: with a copy of this browser's data in use elsewhere, both would go on under it, and each
+    // take the other's for its own. After a restore there may be a copy too many for that.
+    const done = saved.there && writes;
+    return { now: next, sent: { files, message: text, last: there.v || known, ...(done ? { device: undefined } : {}) } };
   });
 }

@@ -43,6 +43,8 @@ const NEXT = "";
 const LASTS = 20_000;
 /** How long the number of a device's last save is kept: no call is on its way for longer. */
 const CALLS_MS = 24 * 3600_000;
+/** And of how many of one person's saves. An older one of theirs could come late after that; nobody else can bring it about. */
+const CALLS = 1000;
 /** How long those of somebody taken off the file stay, in case they come back. */
 export const LEFT_MS = 30 * 24 * 3600_000;
 
@@ -75,7 +77,7 @@ export interface DraftChange {
   put: { path: string; was?: number; base?: string | null; bytes?: Uint8Array | null; upload?: string }[];
   drop: { path: string; was: number }[];
   message?: { text: string; was?: number };
-  /** The name one browser's saves have here, by chance and for one person and repository alone, and the number of this one. */
+  /** The name one browser's saves have here until it hears that all of it came, by chance and for one person and repository alone, and the number of this one. */
   device: string;
   n: number;
 }
@@ -94,7 +96,7 @@ export class Drafts {
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_parts (user TEXT NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user, id, n))`);
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_left (user TEXT PRIMARY KEY, since INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_last (user TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY (user, v))`);
-    // Under nobody (NEXT), as a person's row is work of theirs.
+    // Under nobody (NEXT) once the person has nothing here, as a person's row is work of theirs.
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_calls (user TEXT NOT NULL, device TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user, device))`);
     // Which device wrote all of it: '' where more than one did, or it isn't known.
     if (!this.#rows(`SELECT 1 FROM pragma_table_info('_private_files') WHERE name = 'device'`).length) sql.exec(`ALTER TABLE _private_files ADD COLUMN device TEXT NOT NULL DEFAULT ''`);
@@ -180,12 +182,25 @@ export class Drafts {
     return v === 0 || this.#rows(`SELECT 1 FROM _private_last WHERE user = ? AND v = ? UNION ALL SELECT 1 FROM _private_notes WHERE user = ? AND v = ?`, NEXT, v, user, v).length > 0;
   }
 
+  /** Whoever has nothing here any more has no row: the numbers stay as nobody's, so that what comes late is still refused. */
+  #nobodys(user: string) {
+    this.sql.exec(`UPDATE OR REPLACE _private_calls SET user = ? WHERE user = ?`, NEXT, user);
+    this.#newest(NEXT, LASTS);
+  }
+  #newest(user: string, most: number) {
+    this.sql.exec(`DELETE FROM _private_calls WHERE user = ? AND at < (SELECT at FROM _private_calls WHERE user = ? ORDER BY at DESC LIMIT 1 OFFSET ?)`, user, user, most - 1);
+  }
+
   /** Keeps a change of theirs, whole or not at all, and answers what they have then. */
   save(user: string, change: DraftChange, now = Date.now()): DraftState {
     const { device } = change;
+    // Nothing to do, and nothing to note.
+    if (!change.put.length && !change.drop.length && !change.message) return this.read(user);
     return this.transaction(() => {
-      if (Number(this.#rows(`SELECT n FROM _private_calls WHERE user = ? AND device = ?`, NEXT, device)[0]?.n ?? 0) >= change.n) throw new DraftRefused("draft-late", "A later change of this browser's is here.");
-      this.sql.exec(`INSERT OR REPLACE INTO _private_calls (user, device, n, at) VALUES (?, ?, ?, ?)`, NEXT, device, change.n, now);
+      this.sql.exec(`DELETE FROM _private_calls WHERE at < ?`, now - CALLS_MS);
+      if (Number(this.#rows(`SELECT MAX(n) AS n FROM _private_calls WHERE user IN (?, ?) AND device = ?`, user, NEXT, device)[0]?.n ?? 0) >= change.n) throw new DraftRefused("draft-late", "A later change of this browser's is here.");
+      this.sql.exec(`INSERT OR REPLACE INTO _private_calls (user, device, n, at) VALUES (?, ?, ?, ?)`, user, device, change.n, now);
+      this.#newest(user, CALLS);
       const its = new Set(this.#rows(`SELECT path FROM _private_files WHERE user = ? AND device = ?`, user, device).map((r) => String(r.path)));
       const was = this.read(user);
       let v = Math.max(was.v, now * 1000, this.#last());
@@ -226,6 +241,7 @@ export class Drafts {
       else {
         this.sql.exec(`DELETE FROM _private_notes WHERE user = ?`, user);
         this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, user);
+        this.#nobodys(user);
       }
       this.#room(user);
       this.sql.exec(`INSERT OR REPLACE INTO _private_last (user, v) VALUES (?, ?)`, NEXT, v);
@@ -254,6 +270,7 @@ export class Drafts {
       this.sql.exec(`DELETE FROM _private_data WHERE user = ?`, user);
       this.sql.exec(`DELETE FROM _private_notes WHERE user = ?`, user);
       this.sql.exec(`DELETE FROM _private_parts WHERE user = ?`, user);
+      this.#nobodys(user);
       this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, user);
     });
   }
@@ -265,7 +282,7 @@ export class Drafts {
   sweepDue(now = Date.now()): number | undefined {
     const next = this.#rows(`SELECT since FROM _private_left WHERE user = ?`, NEXT)[0]?.since;
     if (next !== undefined && now < Number(next) + SWEEP_LATE_MS) return undefined;
-    if (!this.#rows(`SELECT 1 FROM _private_files UNION ALL SELECT 1 FROM _private_parts UNION ALL SELECT 1 FROM _private_notes UNION ALL SELECT 1 FROM _private_left WHERE user <> ? LIMIT 1`, NEXT).length) return undefined;
+    if (!this.#rows(`SELECT 1 FROM _private_files UNION ALL SELECT 1 FROM _private_parts UNION ALL SELECT 1 FROM _private_notes UNION ALL SELECT 1 FROM _private_calls UNION ALL SELECT 1 FROM _private_left WHERE user <> ? LIMIT 1`, NEXT).length) return undefined;
     this.sql.exec(`INSERT OR REPLACE INTO _private_left (user, since) VALUES (?, ?)`, NEXT, now + SWEEP_MS);
     return now + SWEEP_MS;
   }
