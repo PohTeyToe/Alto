@@ -230,8 +230,9 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       const still = missing();
       const gone = none.flat().filter((box) => still.includes(box) && boxGoes(box));
       if (!gone.length) return;
-      setBoxes((n) => n + 1);
-      setToasts([{ id: Date.now(), text: `${gone.length === 1 ? "A conversation was" : "Conversations were"} deleted since, so what you were writing there is in the box of a new one.` }]);
+      // Only a new one's box has more in it now: the person may be typing in another.
+      if (!named()) setBoxes((n) => n + 1);
+      setToasts((all) => [...all, { id: Date.now(), text: `${gone.length === 1 ? "A conversation was" : "Conversations were"} deleted since, so what you were writing there is in the box of a new one.` }]);
     }, 1500);
     return () => {
       current = false;
