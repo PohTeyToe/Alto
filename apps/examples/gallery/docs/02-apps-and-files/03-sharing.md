@@ -43,7 +43,9 @@ For a file you own in Alto cloud, open **Share**. Each change takes effect as so
 2. Under **People**, open the role beside each person who should lose access. Choose **Remove**, or change **Editor** to **Viewer** to keep read access. Withdraw any outstanding invitations you no longer want.
 3. Reopen **Share** to check the result. If you turn link access back on later, copy the new link. The old one stays off.
 
-Changing access leaves past edits in place. People keep any copies they made. Removing someone also cuts off their agents on this file and can replace a link they used. If Alto says that happened, anyone who still needs the link will need the new one.
+Changing access leaves past edits in place. People keep any copies they made. Removing someone also cuts off their agents on this file.
+
+**Keeping link access on for others?** Changing an editor to a viewer can replace the edit link they joined through. Removing someone can replace their link too. If Alto says the old link stopped working, it stopped for everyone. Send the new link to anyone who still needs to join. People who already joined keep their own roles.
 
 An [older link made without an account](#older-links-made-without-an-account) can’t be turned off.
 

@@ -4,7 +4,9 @@ If you deleted the whole file, [look in Trash](#restore-from-trash). Before a bi
 
 ## Undo an edit
 
-Changed the wrong paragraph or deleted a sticky note? **Keep the file open.** In **Pages** or **Canvas**, choose **Undo** in the top bar or press **⌘Z** on Mac or **Ctrl+Z** on Windows. **Redo** puts the change back. On a shared file, everyone sees the result.
+Changed the wrong paragraph or deleted a sticky note? **Keep the file open.** In **Pages** or **Canvas**, choose **Undo** in the top bar or press **⌘Z** on Mac or **Ctrl+Z** on Windows. **Redo** puts the change back.
+
+On a shared file, everyone sees the result. If someone else edited the same paragraph in Pages or the same sticky note in Canvas after you, Undo can erase their later changes too.
 
 Closing or reloading the file clears those undo steps. Library doesn’t keep a version history you can restore. Some apps have their own recovery options, like [restoring a deck after an agent edit](../02-projects/04-slides-deck.md#share-the-deck).
 
