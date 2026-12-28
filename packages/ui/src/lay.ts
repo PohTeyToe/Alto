@@ -1,6 +1,6 @@
 // Two people's changes to one text, in one text (a dump, a sticky, a note on a board): what each of them wrote stays.
 // What becomes of the words both changed is decided here alone (lay). And how a field shows it while somebody types in it.
-import { rebase, stretch } from "./rebase";
+import { holds, rebase, stretch } from "./rebase";
 
 /**
  * `mine`, changed from `base`, over the file as it is now (`theirs`): both changes (alto-ui/rebase). Where both changed
@@ -25,6 +25,17 @@ const linesOf = (text: string) => `\n${text.split("\n").map((line) => line.trimE
 
 /** Whether `own` has `text` already, as lines of its own: "no" isn't in "I know". */
 export const has = (own: string, text: string) => linesOf(own).includes(linesOf(text));
+
+/** Words sent with those they were changed from, whose answer didn't say that the file has them. */
+export type Unsure = { from: string; text: string };
+/** Whether what was typed in `sent` stands in `file`: `holds` also says yes where it can't tell, and then words that never reached the file would go. */
+const kept = ({ from, text }: Unsure, file: string) => {
+  const { from: at, toB } = stretch(from, text);
+  const typed = text.slice(at, toB).trim();
+  return !typed || file.split(typed).length > from.split(typed).length;
+};
+/** What a field's words are changed from, as the file now says `file`: `sent`, where the file has it after all (its answer was lost), so it isn't laid in twice; else `from`. */
+export const baseOf = (from: string, sent: Unsure | undefined, file: string): string => (sent && holds(sent.from, sent.text, file) && kept(sent, file) ? sent.text : from);
 
 /** `text` below `own`, or in its place when that is blank; `own` as it is when it has it already. */
 export const below = (own: string, text: string) => (!text.trim() || has(own, text) ? own : own.trim() ? `${own.trimEnd()}\n\n${text}` : text);

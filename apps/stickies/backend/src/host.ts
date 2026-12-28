@@ -57,7 +57,7 @@ export class Store {
     this.#sql(`INSERT INTO stickies (id, text, color, x, y, at) VALUES (?, ?, ?, ?, ?, ?)`, note.id, note.text, note.color, note.x, note.y, note.at);
   }
 
-  write(id: string, text: string, from?: string): void {
+  write(id: string, text: string): void {
     this.#sql(`UPDATE stickies SET text = ? WHERE id = ?`, text, id);
   }
 

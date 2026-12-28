@@ -3,7 +3,7 @@
 // transform pans and zooms them all. Colors are the board's inks (styles.css), so each has its dark sheet.
 import { Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { escapes } from "alto-ui/keys";
-import { lay } from "alto-ui/lay";
+import { baseOf, lay, type Unsure } from "alto-ui/lay";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Color, Dash, Fill, Font, Item, LineItem, NoteItem, PenItem, ShapeItem, TextItem } from "../backend/src/board";
 import { arrowPath, linePath, shapePath, strokePath, type Pt } from "./geometry";
@@ -82,7 +82,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
   /** The height the item needs to hold its words: a text is as tall as they are, a note has its margins around them. */
   const need = () => (item.kind === "text" ? node.current!.parentElement!.offsetHeight : node.current!.offsetHeight + 32);
   /** `given`: the words as the board last got them from here, or had them; undefined when it didn't take them. `typed`: something was, since the caret came. */
-  const [at] = useState(() => ({ board: item.text, text: item.text, from: item.text, given: undefined as string | undefined, caret: 0, typed: false, composing: false, open: false }));
+  const [at] = useState(() => ({ board: item.text, text: item.text, from: item.text, given: undefined as string | undefined, caret: 0, typed: false, composing: false, open: false, sent: undefined as Unsure | undefined }));
   at.board = item.text;
   useLayoutEffect(() => {
     const el = node.current!;
@@ -97,7 +97,8 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     const el = node.current;
     if (!el || !at.open || at.composing || at.board === at.from) return;
     const mine = written();
-    const both = lay(at.from, mine, at.board);
+    const both = lay(baseOf(at.from, at.sent, at.board), mine, at.board);
+    at.sent = undefined;
     at.from = at.given = at.board;
     at.text = both.text;
     if (both.text === mine) return;
@@ -123,7 +124,12 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     void onText(typed ? text : undefined, el ? el.offsetHeight + (item.kind === "text" ? 8 : 32) : 0, how, from, at.caret).then((took) => {
       if (took || !at.open) return;
       // The board's words may be without them again, and these too by now.
-      if (at.from === text) return void ((at.from = from), (at.given = undefined));
+      if (at.from === text) {
+        at.from = baseOf(from, (at.sent = { from, text }), at.board);
+        at.given = undefined;
+        return;
+      }
+      at.sent = { from: at.from, text: lay(from, text, at.from).text };
       const again = lay(from, text, written());
       if (node.current && again.text !== at.text) setWords(node.current, (at.text = again.text), [again.text.length, again.text.length]);
       at.given = undefined;
@@ -136,6 +142,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     const el = node.current!;
     at.open = true;
     at.typed = at.composing = false;
+    at.sent = undefined;
     at.from = item.text;
     at.given = at.text = written();
     const hidden = () => document.visibilityState === "hidden" && latest.current("hidden");
