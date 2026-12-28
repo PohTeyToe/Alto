@@ -63,6 +63,8 @@ const refusal = (e: unknown) => (e instanceof StatewireSendError ? (e.failure as
 type Edit = { text: string; base: string; version: string; clash?: boolean; refused?: string };
 interface Writes {
   write: (id: string, text: string, version: string) => Promise<{ version: string }>;
+  /** A write that didn't go through, or may have. */
+  failed: (e: unknown) => void;
   /** Someone else removed a file with text typed in it that the project never had. */
   removed: (path: string, text: string) => void;
 }
@@ -106,7 +108,9 @@ function useEdits(project: Writes) {
           const { code, payload } = refusal(e);
           // A file that is gone is keep's to tell.
           if (code !== "stale") {
-            if (code !== "not-found" && typed[id]) put(id, { ...typed[id], refused: errorText(e) });
+            // One whose answer was lost may be written all the same, which the project's next state tells (keep).
+            if (!(e instanceof StatewireSendError && e.failure.fate === "rejected")) latest.current.failed(e);
+            else if (code !== "not-found" && typed[id]) put(id, { ...typed[id], refused: errorText(e) });
             return false;
           }
           const theirs = payload as Stale;
@@ -162,11 +166,13 @@ function useEdits(project: Writes) {
           removing.delete(id);
         }
       },
-      /** What was typed in a file that is gone goes too, but is handed over first when someone else removed it. */
+      /** What was typed goes once the project has it, by a write whose answer was lost too. In a file that is gone it goes as well, but is handed over first when someone else removed it. */
       keep(files: File[]) {
         for (const file of files) paths.set(file.id, file.path);
         for (const [id, edit] of Object.entries(typed)) {
-          if (files.some((f) => f.id === id)) continue;
+          const file = files.find((f) => f.id === id);
+          if (file?.text === edit.text) drop(id);
+          if (file) continue;
           drop(id);
           if (!removing.has(id)) latest.current.removed(paths.get(id)!, edit.text);
         }
@@ -185,6 +191,7 @@ function Project({ worker }: { worker: LiveWorker }) {
   const files = state?.files;
   const { edits, typed } = useEdits({
     write: (id, text, version) => commands.write(id, text, version),
+    failed: say,
     removed: (path, text) => setToasts([{ id: Date.now(), text: `${nameOf(path)} was removed while you typed in it.`, problem: true, action: { label: "Bring back", run: () => void bringBack(path, text) } }]),
   });
   useEffect(() => {
@@ -302,9 +309,13 @@ function Project({ worker }: { worker: LiveWorker }) {
           </Sidebar>
         }
       >
-        {refused && <Unsaved key={`unsaved ${refused.id}`} why={`${refused === current ? "" : `${nameOf(refused.path)}: `}${typed[refused.id]!.refused}`} text={() => textOf(refused)} name={nameOf(refused.path)} next={canEdit} />}
+        {refused && (
+          <div className="over">
+            <Unsaved key={refused.id} why={`${refused === current ? "" : `${nameOf(refused.path)}: `}${typed[refused.id]!.refused}`} text={() => textOf(refused)} name={nameOf(refused.path)} next={canEdit} />
+          </div>
+        )}
         {clash && (
-          <div className="clash">
+          <div className="over">
             <Notice tone="warning" title={`Someone else, or an agent, changed the same lines of ${nameOf(clash.path)}`} action={{ label: "See their version", run: () => setComparing({ open: true, id: clash.id }) }}>
               What you typed is still here, and isn't saved yet.
             </Notice>

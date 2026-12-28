@@ -8,6 +8,7 @@
 @import "@ui-sdk/core/layer.css";
 @import "./shared.css";
 @import "./toasts.css";
+@import "./notice.css";
 @import "./motion.css";
 @import "./shimmer-text.css";
 @import "./like-button.css";

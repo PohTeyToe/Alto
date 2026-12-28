@@ -532,7 +532,12 @@ function Deck({ worker }: { worker: LiveWorker }) {
     </header>
   );
 
-  const unsaved = refusal && draft !== undefined && <Unsaved why={refusal} text={() => mine.current ?? text} name={`${titleOf(text) || "Deck"}.md`} next={canEdit} />;
+  // Not once the file has the draft after all, as another window or a save whose answer was lost left it.
+  const unsaved = refusal && draft !== undefined && draft !== known && (
+    <div className="px-gutter pt-3">
+      <Unsaved why={refusal} text={() => mine.current ?? text} name={`${titleOf(text) || "Deck"}.md`} next={canEdit} />
+    </div>
+  );
 
   if (editing) {
     return (

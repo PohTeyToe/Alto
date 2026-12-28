@@ -541,7 +541,11 @@ function Markdown() {
           }}
         />
       </header>
-      {v.refusal && <Unsaved why={v.refusal} text={() => text} name={`${titleOf(text) ?? "Document"}.md`} next={canEdit && !v.retrying} />}
+      {v.refusal && (
+        <div className="shrink-0 px-4 pt-3">
+          <Unsaved why={v.refusal} text={() => text} name={`${titleOf(text) ?? "Document"}.md`} next={canEdit && !v.retrying} />
+        </div>
+      )}
       <main className="flex min-h-0 flex-1 flex-col overflow-auto">
         {v.failed && (
           <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-10 text-center">
