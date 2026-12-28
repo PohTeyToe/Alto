@@ -71,8 +71,8 @@ export default defineConfig(() => ({
     altoRelay(),
     // Sign-in and the cloud: the dashboard Worker and the cloud under wrangler dev (scripts/dev-backend.ts).
     devBackend(),
-    altoPwa(),
     firstHome(),
+    altoPwa(),
     brotli(),
     altoAppIcons(),
     altoRegistry(),

@@ -14,10 +14,11 @@ export function Wallpaper({ still }: { still?: boolean }) {
   const motion = useSyncExternalStore(onThemeChanged, backgroundMotion);
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
   if (name === "none") return null;
+  const palette = import.meta.env.ALTO_FIRST_HOME ? bgColors(name).map((light, i) => `light-dark(${light}, ${bgColors(name, true)[i]})`) : bgColors(name, dark);
   return (
     // Home's wallpaper: colour that flows slowly, the person's pick in Customize. On the pane, behind the
     // header and the page, so it stays put while Home scrolls over it; a press goes through it.
-    <div className="wallpaper absolute inset-0 overflow-hidden pointer-events-none" aria-hidden style={{ background: bgGradient(bgColors(name, dark)) }}>
+    <div className="wallpaper absolute inset-0 overflow-hidden pointer-events-none" aria-hidden style={{ background: bgGradient(palette) }}>
       {!still && (
         <LazyPart background>
           <Bg name={name} dark={dark} motion={motion} style={{ position: "absolute", inset: 0 }} />

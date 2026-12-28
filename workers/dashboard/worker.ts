@@ -22,7 +22,7 @@ import { cookieOf, cookiePairs } from "../cloud/cookies";
 import { DBCR_FLOW_HEADER, FLOW_COOKIE } from "../cloud/oauth-signin";
 import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "aui-auth";
 import aui from "./aui.json";
-import { csp, scriptHash } from "./csp";
+import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refusal } from "./members-only";
@@ -457,6 +457,7 @@ function withCookies(res: Response, cookies: string[]): Response {
 
 interface CachedShellHtml extends CachedAsset {
   linkHeader?: string;
+  firstScripts?: string;
 }
 
 // Settled shell index.html per isolate, skipping env.ASSETS.fetch() on warm SPA navigations (each deploy starts fresh isolates).
@@ -494,6 +495,7 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
       contentType: r.headers.get("Content-Type") ?? "text/html; charset=utf-8",
       etag: r.headers.get("ETag") ?? undefined,
       linkHeader,
+      firstScripts: html.match(/<meta name="first-home-scripts" content="('sha256-[A-Za-z0-9+/]{43}=' 'sha256-[A-Za-z0-9+/]{43}=')">/)?.[1],
       headers: linkHeader ? { Link: linkHeader } : undefined,
     };
     return cachedShell;
@@ -506,18 +508,20 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
 let firstPage: (CachedAsset & { scripts: string }) | undefined;
 async function loadFirstPage(env: Env, url: string) {
   if (firstPage) return firstPage;
-  // Without its ".html", which Workers static assets redirect.
-  const [r, small] = await Promise.all(["/first-home", "/first-home.html.br"].map((path) => env.ASSETS.fetch(new Request(new URL(path, url))).catch(() => undefined)));
-  const html = (await r?.text()) ?? "";
-  const body = small?.ok && !(small.headers.get("Content-Type") ?? "").startsWith("text/html") ? await small.arrayBuffer() : undefined;
-  const scripts = [...html.matchAll(/<script data-first-home>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
-  // A build without it answers with the shell's page.
-  if (!r?.ok || !body || !scripts.length) return undefined;
-  const link = extractShellLinks(html);
-  return (firstPage = { body, contentType: "text/html; charset=utf-8", etag: r.headers.get("ETag") ?? undefined, headers: link ? { Link: link } : undefined, scripts: (await Promise.all(scripts.map(scriptHash))).join(" ") });
+  const compressed = async () => {
+    const r = await env.ASSETS.fetch(new Request(new URL("/first-home.html.br", url)));
+    if (!r.ok || (r.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+      void r.body?.cancel();
+      return undefined;
+    }
+    return { body: await r.arrayBuffer(), etag: r.headers.get("ETag") ?? undefined };
+  };
+  const [shell, small] = await Promise.all([loadShellHtml(env, url), compressed().catch(() => undefined)]);
+  if (!shell?.firstScripts || !small?.body.byteLength) return shell;
+  return (firstPage = { ...small, contentType: shell.contentType, headers: shell.headers, scripts: shell.firstScripts });
 }
 
-/** That page, compressed as the build has it: it is ten times as large without, and Cloudflare compresses none of our pages (no-transform). */
+/** That page, compressed as the build has it. Cloudflare compresses none of our pages (no-transform). */
 function firstHome(page: CachedAsset, request: Request): Response {
   const res = cachedResponse(page, request);
   if (res.status !== 200) return res;
@@ -738,6 +742,8 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
     const shell = notFound(await appFile(request, env), nowhere);
     return atLanding && words ? withWords(shell, request, env, words) : shell;
   }
+  // Both Home pages are public build assets. Only the gate's answer decides which, if either, can go out.
+  const home = atHome ? (signInReady(env) && mayBeFirst(request, env) ? loadFirstPage(env, request.url) : loadShellHtml(env, request.url)) : undefined;
   const { session, setCookies, unread: unknown, unsure, ...found } = await gatedSession(request, env, ctx);
   const members = found.members ?? (membersOnly(env) && !session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null);
   // The Discord gate (discord-gate.ts): for someone signed in, and at a link to a cloud file, for someone signed out too.
@@ -756,8 +762,13 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
   // A page that is refused is the refusal's own plain page (members-only.ts page), as a file's is the refusal itself: not the landing page, which nobody signed out is shown in the shell's place.
   const answer = guest ? null : no;
-  const first = atHome && !answer && !session && signInReady(env) && mayBeFirst(request, env) ? await loadFirstPage(env, request.url) : undefined;
-  const shell = answer ?? (first ? firstHome(first, request) : notFound(await appFile(request, env), nowhere));
+  let shell = answer;
+  if (!shell && home) {
+    const page = await home;
+    if (page && !("scripts" in page)) shell = cachedResponse(page, request);
+    else if (page && !session) shell = firstHome(page, request);
+  }
+  shell ??= notFound(await appFile(request, env), nowhere);
   const mark = session && isPageLoad(request) ? [passedCookie(!no)] : [];
   return withCookies(atLanding && words && !answer ? await withWords(shell, request, env, words) : shell, [...setCookies, ...broker, ...mark]);
 }
