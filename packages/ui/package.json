@@ -102,6 +102,7 @@
     "./line-hunks": "./src/line-hunks.ts",
     "./live": "./src/live.tsx",
     "./markdown": "./src/markdown.tsx",
+    "./markdown-limits": "./src/markdown-limits.ts",
     "./marquee": "./src/marquee.ts",
     "./merge-lines": "./src/merge-lines.ts",
     "./move-in": "./src/move-in.ts",

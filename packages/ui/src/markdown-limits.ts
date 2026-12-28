@@ -28,6 +28,8 @@ const APART = /^(?: {0,3}>)* {0,3}(?:[-+*][ \t]+\S|#{1,6}[ \t]|$)/;
 
 /** A line under words that makes them a heading, a rule, or an empty bullet: each looks back over the text before it. */
 const UNDERLINE = /^[ \t>]*[-=*_+](?:[ \t]*[-=*_+])*[ \t]*$/;
+/** A fence, with whatever may come before it. */
+const FENCE = /^[ \t>*+\d.)-]*(?:\[\^[^\]]*\]:[ \t]*)?(?:`{3}|~{3})/;
 /** HTML that may go on past a blank line: "```" in it opens no code. */
 const LONG_HTML = /<(?:[!?]|pre|script|style|textarea)/i;
 
@@ -109,8 +111,11 @@ function inlineWork(text: string): number {
       }
     }
   }
+  // What opened and found no end is tried at each of the others.
+  let alone = 0;
+  for (const kind of Object.values(open)) for (const same of kind.values()) alone += same.length;
   // All of them are moved about together, too.
-  return work + 0.1 * stops * stops + 0.3 * (brackets * brackets + addresses * addresses);
+  return work + 8 * alone * alone + 0.1 * stops * stops + 0.3 * (brackets * brackets + addresses * addresses);
 }
 
 /** The first of `places` (in order) after `at`. */
@@ -135,7 +140,7 @@ function workIn(source: string): number {
     if (paragraph.length) work += inlineWork(paragraph.join("\n"));
     paragraph = [];
   };
-  const fences = !LONG_HTML.test(source);
+  let fences = !LONG_HTML.test(source);
   let fence: string | undefined;
   /** HTML goes on to a blank line. */
   let html = false;
@@ -151,7 +156,9 @@ function workIn(source: string): number {
       continue;
     }
     html ||= /^[ \t>*+\d.)-]*</.test(line);
-    // At a line's very start it ends whatever was before it, but HTML.
+    // At a line's very start it ends whatever was before it, but HTML. Once one is passed over, the next may be its end: none is trusted from there on.
+    const passed = FENCE.test(line) && (!fences || html || !/^[`~]/.test(line));
+    if (passed) fences = false;
     if (fences && !html) fence = /^(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(line)?.slice(1).find(Boolean);
     if (fence) {
       end();
@@ -159,7 +166,8 @@ function workIn(source: string): number {
     }
     if (UNDERLINE.test(line)) underlines++;
     nested += NESTED.exec(line)?.[0].match(/>|[-+*][ \t]|\d[.)]/g)?.length ?? 0;
-    paragraph.push(line);
+    // What it begins with is no end of code within the paragraph.
+    paragraph.push(passed ? line.replace(/`{3,}|~{3,}/, " ") : line);
   }
   end();
   return work + (nested * nested) / 2 + 3 * underlines * underlines;
@@ -210,3 +218,28 @@ export const bounded = () => (tree: Node) => {
     level = level.flatMap((n) => (n.children ?? []) as Node[]).filter((n) => n.type === "element");
   }
 };
+
+// For an app whose parser makes HTML, not elements (marked: Forge, Markdown, PR Summary).
+
+const HTML_MAX = 2 * 1024 * 1024;
+const LISTS_MAX = 100;
+
+/** How deep its quotes and lists are in each other. A browser stops at 512, and shows nothing of what is further in. */
+function depthOf(html: string): number {
+  let depth = 0;
+  let most = 0;
+  for (const [, end] of html.matchAll(/<(\/?)(?:blockquote|[uo]l)\b/g)) {
+    depth = Math.max(0, depth + (end ? -1 : 1));
+    most = Math.max(most, depth);
+  }
+  return most;
+}
+/** Whether `html`, made of a text that wasn't too much, is itself more than a page draws. */
+export const htmlTooMuch = (html: string): boolean => html.length > HTML_MAX || depthOf(html) > LISTS_MAX;
+
+/**
+ * HTML somebody wrote, its tags that style words without their attributes: one never closed begins again in every block
+ * after it, once for each of its kind with other attributes, and without them a browser keeps three of a kind. It cuts at
+ * the first `>`, one inside a value too, so a value can become HTML here: a sanitizer has to come after it.
+ */
+export const plainTags = (html: string): string => html.replace(/<(b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)\b[^>]*(?:>|$)/gi, "<$1>");
