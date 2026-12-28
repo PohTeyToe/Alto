@@ -17,7 +17,7 @@ import { shareCall, type FileApp } from "../lib/backend";
 import { CloudError, personByHandle, shareLink, useAccount } from "../lib/cloud";
 import { leaveAsk } from "../lib/delete-question";
 import { fileApp } from "../lib/files";
-import { handOvers, lookHandOver, takeBackHandOver, wouldTakeOver, type HandOverLook } from "../lib/hand-over";
+import { handOverOf, handOvers, takeBackHandOver, wouldTakeOver, type Declined, type HandOverLook } from "../lib/hand-over";
 import { appHash } from "../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../lib/live-files";
 import { fileName } from "../lib/shown-name";
@@ -81,8 +81,9 @@ interface State {
   invited: Record<string, { role: GrantRole; expiresAt: number; handle?: string; name?: string }>;
   people: Person[];
   links: ShareLinkRow[];
-  /** Its owner can hand it over here, and may have asked somebody; who declined it lately sees that. Undefined: not here, nothing to them, or it couldn't be read. */
+  /** Its owner can hand it over here, and may have asked somebody (`declined`: this person declined it lately). Undefined: not here, nothing to them, or it couldn't be read. */
   handOver?: HandOverLook;
+  declined?: Declined;
   /** The names of the folders it lies in, from the top: whoever has a role here reads them in its address. Empty at the top. */
   folders: string[];
   url: (key: string) => string;
@@ -155,7 +156,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
     const [links, handOver] = await Promise.all([
       info.isOwner ? shareCall<{ links: ShareLinkRow[] }>(b, liveWorker, "_links").then((r) => r.links) : [],
       // The sheet is the same without it.
-      cloud ? handOvers().then((r) => (r.on ? lookHandOver({ app: app.bundleId, file: liveWorker }) : undefined)).catch(() => undefined) : undefined,
+      cloud ? handOvers().then((r) => (r.on ? handOverOf({ app: app.bundleId, file: liveWorker }) : undefined)).catch(() => undefined) : undefined,
     ]);
     // Opened by an app (alto.share): the file's name as this device knows it.
     if (!given) setTitle(liveFileTitle((await liveFilesOf(app.id)).find((g) => g.actor === liveWorker) ?? {}, app));
@@ -168,7 +169,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
       invited: members.invited ?? {},
       people: people.people,
       links,
-      handOver,
+      ...(handOver && ("declined" in handOver ? { declined: handOver } : { handOver })),
       // /<owner's handle>/<folders>/<name>
       folders: cloud ? (typedSegments(info.address ?? "") ?? []).slice(1, -1).map((name) => fileName(name) ?? "Untitled") : [],
       url: (key) => shareLink(app.bundleId, liveWorker, hash ?? info.running?.hash, key),
@@ -178,6 +179,16 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
   useEffect(() => {
     read().then(setState, (e: Error) => setError(e.message));
   }, [read]);
+  // Back on this window: whose it is, and who is asked, may have changed meanwhile. A change made here reads by itself.
+  useEffect(() => {
+    if (!liveWorker || busy) return;
+    const again = () => {
+      const mine = turn.current;
+      void read().then((now) => mine === turn.current && setState(now), () => {});
+    };
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [read, liveWorker, busy]);
 
   /** Takes something away in this file. No answer: what may `still` be so is said. Gone already, as after one that got none, is done. */
   const takeAway = <T,>(b: FileApp, call: "_members" | "_links" | "_agents", body: unknown, still: string) =>
@@ -504,7 +515,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
                       choices={[
                         { value: "editor", label: "Editor", check: true },
                         { value: "viewer", label: "Viewer", check: true },
-                        ...(state.handOver && !state.handOver.ask ? [{ value: "hand-over" as const, label: "Hand over file…", separator: true }] : []),
+                        ...(state.isOwner && state.handOver && !state.handOver.ask ? [{ value: "hand-over" as const, label: "Hand over file…", separator: true }] : []),
                         { value: "remove", label: "Remove", danger: true, separator: true },
                       ]}
                       onPick={(v) => (v === "remove" ? remove(id) : v === "hand-over" ? setHanding(id) : setRole(id, v))}
@@ -543,7 +554,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
               })}
             </ul>
           )}
-          {!state.isOwner && state.handOver?.declined && (
+          {!state.isOwner && state.declined && (
             <div className={sharingLeave}>
               <p className={sharingQuiet}>You declined to take this file over.</p>
               <button
@@ -553,7 +564,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
                 onClick={() =>
                   void run({
                     make: () => wouldTakeOver({ app: app.bundleId, file: liveWorker }),
-                    done: (now) => !now.handOver?.declined,
+                    done: (now) => !now.declined,
                     said: () => `${nameOf(state.owner)} knows, and can ask you again.`,
                   })
                 }

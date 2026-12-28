@@ -5,9 +5,9 @@ import { shareCall } from "./backend";
 import { limited } from "./answer-limit";
 import { fileName } from "./shown-name";
 import type { Role } from "./live-workers/model";
-import type { HandOverLook } from "../../../cloud/hand-over";
+import type { Declined, HandOverLook } from "../../../cloud/hand-over";
 
-export type { HandOverLook };
+export type { Declined, HandOverLook };
 /** A cloud file, by its app's DID and its id. */
 export interface OwnedFile {
   app: string;
@@ -49,7 +49,14 @@ export async function handOvers(): Promise<{ on: boolean; handOvers: HandOverAsk
   return { on: r.on, handOvers: r.handOvers.map((a) => ({ ...a, title: fileName(a.title) })) };
 }
 
-export const lookHandOver = (f: Pick<OwnedFile, "app" | "file">): Promise<HandOverLook> => soon("read", `/hand-overs/file?${new URLSearchParams({ app: f.app, file: f.file })}`);
+/** What Share shows of it: to its owner, who is asked, and who declined it lately. */
+export const handOverOf = (f: Pick<OwnedFile, "app" | "file">): Promise<HandOverLook | Declined> => soon("read", `/hand-overs/file?${new URLSearchParams({ app: f.app, file: f.file })}`);
+
+export async function lookHandOver(f: Pick<OwnedFile, "app" | "file">): Promise<HandOverLook> {
+  const look = await handOverOf(f);
+  if ("declined" in look) throw new CloudError("declined", "You declined to take this file over.");
+  return look;
+}
 
 async function press<T>(f: Pick<OwnedFile, "app" | "file">, body: object): Promise<T> {
   const r = await soon<T>("change", "/hand-overs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, app: f.app, file: f.file }) });

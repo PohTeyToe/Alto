@@ -25,7 +25,7 @@ import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER,
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { DAY_OVER, GUEST, GUEST_COST, GUEST_NO_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
-import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, no, stoppedNotice, willingNotice, yoursNotice, type HandOver, type HandOverLook, type Handed, type No } from "./hand-over";
+import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, no, stoppedNotice, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type No } from "./hand-over";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
@@ -3726,17 +3726,16 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** What Alto says of the file before its owner asks, or who is asked accepts. */
-  async platformHandOverLook(user: string): Promise<HandOverLook | No> {
+  async platformHandOverLook(user: string): Promise<HandOverLook | Declined | No> {
     if (await this.#shut()) return no("restoring", RESTORING, 503);
     const meta = this.#meta();
     const h = this.#handOver();
-    const declined = this.#declined(user);
-    if (!meta || !this.#isHere() || (meta.owner !== user && h?.to !== user && !declined)) return meta?.owner === user ? no("no-file", "That file is in Trash.", 404) : NO_ASK;
+    if (meta && this.#isHere() && this.#declined(user)) return { declined: true };
+    if (!meta || !this.#isHere() || (meta.owner !== user && h?.to !== user)) return meta?.owner === user ? no("no-file", "That file is in Trash.", 404) : NO_ASK;
     const [bytes, path] = await Promise.all([this.#stored(), this.#addressPath(meta).catch(() => undefined)]);
     const cant = this.#cantHandOver();
     return {
-      ...(h && !declined ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt, ...(h.due === undefined ? {} : { due: h.due }) } } : {}),
-      ...(declined ? { declined } : {}),
+      ...(h ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt, ...(h.due === undefined ? {} : { due: h.due }) } } : {}),
       ...(cant ? { cant: cant.message } : {}),
       ...(path ? { path } : {}),
       bytes,

@@ -76,11 +76,13 @@ export interface HandOverAsk extends HandOver {
   title?: string;
 }
 export type No = { error: string; message: string; status: number };
+/** What who declined it lately hears of the file, and no more: they may say that they would take it after all. */
+export interface Declined {
+  declined: true;
+}
 /** What Alto shows before either of them presses. */
 export interface HandOverLook {
   ask?: Pick<HandOver, "id" | "to" | "at" | "expiresAt" | "due">;
-  /** Who looks declined it lately, and may say that they would take it after all. */
-  declined?: true;
   /** Why it can't be handed over, whoever asks. */
   cant?: string;
   /** Its address, without Alto's origin: any device of theirs opens it by that. */
@@ -129,7 +131,7 @@ export const agentsNotice = (f: About, to: Who) => fileNotice(f, "agents", to, (
 /**
  * ShellEntry's /hand-overs, for the person signed in to Alto:
  *   GET  /hand-overs                          { on, handOvers }: what they are asked to take over
- *   GET  /hand-overs/file?app=&file=          what a dialog says of the file (HandOverLook), for its owner and who is asked
+ *   GET  /hand-overs/file?app=&file=          what a dialog says of the file (HandOverLook), for its owner and who is asked; Declined for who declined
  *   POST /hand-overs { op, app, file, … }     op "ask" { to } (the owner), "back" { id } (the owner), "decline" { id },
  *                                             "accept" { id, keepOpen? } (keepOpen: it stays open to the web),
  *                                             "willing": who declined would take it after all, and may be asked again
