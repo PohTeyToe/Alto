@@ -87,6 +87,12 @@ export abstract class Assistant {
         this.clear();
         this.set({ words: "", files: [], open: false });
       });
+      // What they said before comes first, then what they said here since the page opened.
+      own.onKnown(() => {
+        const was = own.kept<Partial<State>>(this.#key);
+        const { turns, words, files, open } = this.#state;
+        if (was) this.set({ turns: [...(was.turns ?? []).map(halted), ...turns], words: [was.words, words].filter(Boolean).join("\n\n"), files: [...(was.files ?? []), ...files], open: open || was.open === true });
+      });
       this.#own = own;
       // What was being answered when the page closed was stopped by that.
       this.set({ turns: (was?.turns ?? []).map(halted), words: was?.words ?? "", files: was?.files ?? [], open: was?.open === true, ready: true });

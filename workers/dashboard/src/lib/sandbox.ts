@@ -14,6 +14,7 @@ import {
   guestOf,
   loadAccount,
   onAccount,
+  isSigningOut,
   onSigningOut,
   resolvePath,
   signInPage,
@@ -1391,7 +1392,15 @@ export function launch(
   void pressed.then(() => problem === "needs-start" && found(null), () => {});
   // Signed in since, from another tab: signed out is over, though the app may make no call whose answer says so.
   let signedIn = accountNow().status === "signed-in";
+  /** Who signed out while the app was open. */
+  let whoLeft: string | undefined;
   const offAccount = onAccount(() => {
+    const now = accountNow();
+    // That led nowhere, or they are back: it keeps theirs again. For somebody else Alto starts the page again.
+    if (whoLeft !== undefined && !isSigningOut() && now.status === "signed-in" && now.user.id === whoLeft) {
+      whoLeft = undefined;
+      iframe.contentWindow?.postMessage({ type: "alto:signed-in" }, origin);
+    }
     const was = signedIn;
     signedIn = accountNow().status === "signed-in";
     if (!signedIn || was) return;
@@ -1400,7 +1409,11 @@ export function launch(
     else if (problem === "signed-out" || problem === "sign-in-required") found(null);
   });
   // The app forgets what it keeps here of the person alone (alto-ui/own-kept), in no SDK type.
-  const offSigningOut = onSigningOut(() => iframe.contentWindow?.postMessage({ type: "alto:signing-out" }, origin));
+  const offSigningOut = onSigningOut(() => {
+    const now = accountNow();
+    if (now.status === "signed-in") whoLeft = now.user.id;
+    iframe.contentWindow?.postMessage({ type: "alto:signing-out" }, origin);
+  });
   // The person's role in each LiveWorker this frame's calls reached, as the last answer said (null: not on it). The
   // first role heard is no change; a role after none (granted) is, and so is none after anything.
   const roles = new Map<string, Role | null>();

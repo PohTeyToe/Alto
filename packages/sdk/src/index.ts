@@ -505,7 +505,7 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
     keepToken(st, got);
     return got;
   } catch (e) {
-    if (e instanceof DbatError) throw new CloudError(e.code === "no_broker" ? "no-broker" : e.code === "wrong_host" ? "wrong-host" : e.code, e.message);
+    if (e instanceof DbatError) throw new CloudError(e.code === "no_broker" ? "no-broker" : e.code === "wrong_host" ? "wrong-host" : e.code, e.message, e.code === "no_broker" && st.signedOut ? 401 : 0);
     throw e;
   }
 }

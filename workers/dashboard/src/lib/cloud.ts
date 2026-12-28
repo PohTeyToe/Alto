@@ -100,6 +100,8 @@ const accountChannel = globalThis.window?.altoHome?.changes ??
 /** A sign-out under way in some tab: no app token is minted meanwhile (or for SIGN_OUT_MS at most). */
 let signingOut: ReturnType<typeof setTimeout> | undefined;
 const SIGN_OUT_MS = 60_000;
+/** Whether a sign-out is under way: what a read says of the sign-in meanwhile may be over in a moment. */
+export const isSigningOut = () => signingOut !== undefined;
 const leaving = new Set<() => void>();
 /** Calls `fn` as the person signs out, in this tab or another, while their pages are still there. */
 export const onSigningOut = (fn: () => void) => (leaving.add(fn), () => void leaving.delete(fn));

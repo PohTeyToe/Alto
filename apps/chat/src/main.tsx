@@ -491,6 +491,21 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
           setBoxes((n) => n + 1);
         });
   }, []);
+  useEffect(() => mine.onLeft(() => (attached.clear(), setBoxes((n) => n + 1))), []);
+  // It is known only now who the person is: what they had written before is in the boxes again, over what they wrote since.
+  useEffect(
+    () =>
+      mine.onKnown((meanwhile) => {
+        const was = unsent();
+        if (meanwhile.has("unsent")) mine.keep("unsent", [...was, ...(meanwhile.get("unsent") as Unsent[])], "now");
+        for (const box of new Set([...meanwhile.keys()].flatMap((key) => /^(?:text|links):(.*)$/.exec(key)?.[1] ?? []))) {
+          const all = joined({ text: mine.kept(`text:${box}`) ?? "", links: mine.kept(`links:${box}`) ?? [] }, { text: (meanwhile.get(`text:${box}`) as string | undefined) ?? "", links: (meanwhile.get(`links:${box}`) as Named[] | undefined) ?? [] });
+          putIn(box, all.text, all.links);
+        }
+        setBoxes((n) => n + 1);
+      }),
+    [],
+  );
   // A message that is back in its box, once it is seen to be there: it leaves the box, and nobody has to look for it.
   useEffect(() => {
     let current = true;
