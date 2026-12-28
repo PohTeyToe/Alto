@@ -7,8 +7,8 @@ import { createPortal } from "react-dom";
 import { keepOpening, useOpenings, useShowing } from "../lib/opening";
 import { isBuiltinId, isPageId } from "../lib/tab-ids";
 import { useTabInfo } from "../lib/tabs";
-import { SmallSkeleton, TabPage, lay, panesOf, release } from "./LiveTab";
-import { SkeletonReveal } from "./SkeletonReveal";
+import { SmallSkeleton, TabPage, lay, panesOf, release } from "../components/LiveTab";
+import { SkeletonReveal } from "../components/SkeletonReveal";
 import { TabIcon } from "./TabParts";
 
 const WIDTH = 280;

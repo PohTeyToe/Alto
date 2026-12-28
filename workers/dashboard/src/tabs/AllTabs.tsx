@@ -8,11 +8,11 @@ import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { HOME_TAB_ID, isPageId, isPagePane } from "../lib/tab-ids";
 import { reorderTabs, useTabInfo } from "../lib/tabs";
-import { Icon } from "./Icon";
-import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "./LiveTab";
-import { pressDrag, type Press } from "./press-drag";
+import { Icon } from "../components/Icon";
+import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "../components/LiveTab";
+import { pressDrag, type Press } from "../components/press-drag";
 import { TabIcon, tabHref, useCloseTab } from "./TabParts";
-import { Wallpaper } from "./Wallpaper";
+import { Wallpaper } from "../components/Wallpaper";
 
 const MS = 350;
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)"; // --kit-ease

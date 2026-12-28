@@ -16,11 +16,11 @@ import { appManifest } from "./lib/hosted";
 import { BesidePageContext, HomeBar, HomePanelsProvider, TellPanePanels, usePagePanels, type PanePanels } from "./components/PagePanels";
 import { loadMenus } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
-import { TabMenu, showAgent } from "./components/TabMenu";
-import { TabIcon, tabHref, useCloseTab } from "./components/TabParts";
-import { AllTabs, type AllTabsHandle } from "./components/AllTabs";
+import { TabMenu, showAgent } from "./tabs/TabMenu";
+import { TabIcon, tabHref, useCloseTab } from "./tabs/TabParts";
+import { AllTabs, type AllTabsHandle } from "./tabs/AllTabs";
 import { useLeftPages } from "./components/LiveTab";
-import { PEEK_OUT_MS, TabPreview, type Peek } from "./components/TabPreview";
+import { PEEK_OUT_MS, TabPreview, type Peek } from "./tabs/TabPreview";
 import { AgentDots } from "./components/AgentDots";
 import { PinnedAgents } from "./components/PinnedAgents";
 import { useFileAgents, useTabFile } from "./lib/file-agents";
@@ -67,7 +67,7 @@ function DraftsLeft() {
   const account = useAccount();
   return account.status === "signed-in" && account.guest ? <GuestDrafts /> : null;
 }
-const TabTools = lazy(() => import("./components/TabTools").then((m) => ({ default: m.TabTools })));
+const TabTools = lazy(() => import("./tabs/TabTools").then((m) => ({ default: m.TabTools })));
 const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
 const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ default: m.StoreInfo })));
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
@@ -358,7 +358,7 @@ export function Layout() {
     window.addEventListener("alto:voice-notice", show, { once: true });
     return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
-  // All tabs (components/AllTabs.tsx): put away as another tab or page comes to the front, but not as one takes the place of a tab closed there.
+  // All tabs (tabs/AllTabs.tsx): put away as another tab or page comes to the front, but not as one takes the place of a tab closed there.
   const [allTabs, setAllTabs] = useState(false);
   const allOpen = useMemo(() => [HOME_TAB_ID, ...tabs], [tabs]);
   const zoom = useRef<AllTabsHandle>(null);

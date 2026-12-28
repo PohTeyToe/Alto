@@ -3,10 +3,10 @@ import { useNavigate } from "react-router";
 import { abandon } from "../lib/opening";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "../lib/tab-ids";
 import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "../lib/tabs";
-import { AltoFace } from "./AltoFace";
-import { AppIcon } from "./AppIcon";
-import { FileGlyph } from "./Glyph";
-import { Icon, type IconName } from "./Icon";
+import { AltoFace } from "../components/AltoFace";
+import { AppIcon } from "../components/AppIcon";
+import { FileGlyph } from "../components/Glyph";
+import { Icon, type IconName } from "../components/Icon";
 
 /** The icons of the shell's pages that open as tabs, as they have them where they are listed (HeaderNav.tsx, and Agents in settings/panes.ts). */
 const PAGE_ICONS: Record<string, IconName> = { "page-agents": "robot-01", "page-explore": "discover-circle" };

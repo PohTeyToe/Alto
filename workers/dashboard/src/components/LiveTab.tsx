@@ -10,7 +10,7 @@ import { onPersonHere } from "../lib/person-here";
 import { getTabs } from "../lib/tabs";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PageSkeleton, SkeletonReveal } from "./SkeletonReveal";
-import { tabHref } from "./TabParts";
+import { tabHref } from "../tabs/TabParts";
 import { Wallpaper } from "./Wallpaper";
 
 const Agents = lazy(() => import("../pages/Agents").then((m) => ({ default: m.Agents })));
