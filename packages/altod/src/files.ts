@@ -88,7 +88,7 @@ export interface FilesOptions {
   onScheduleError?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
-  /** When a completed wake began, after its box was ready. */
+  /** When the wake began after box startup. A failed wake counts if it reached a handler. */
   onWoke: (file: string, at: number) => void;
   /** Queues a schedule read unless one is already waiting. */
   retryRead: (file: string, why: string) => void;
@@ -1055,6 +1055,7 @@ function openFile(o: FilesOptions) {
       }
     };
     app.post("/control/wake", async () => {
+      let wakeToReport: number | undefined;
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
         await withWorker(async () => {});
@@ -1071,10 +1072,12 @@ function openFile(o: FilesOptions) {
                 // A wake can run several handlers. Each can commit even if it throws.
                 return worker.scheduled(...due).finally(checkWakeEdits);
               });
-              return answer && new NotReached(forCaller(answer.why));
+              if (answer) return new NotReached(forCaller(answer.why));
+              if (admitted) wakeToReport = wokeAt;
             } catch (e) {
-              if (admitted) throw e;
-              return new NotReached(e);
+              if (!admitted) return new NotReached(e);
+              wakeToReport = wokeAt;
+              throw e;
             }
           },
           () => !stopped,
@@ -1085,13 +1088,15 @@ function openFile(o: FilesOptions) {
         // Settling the file as its box started can have set the wake that run() takes as spent.
         schedules.forget();
         await schedules.arm();
-        o.onWoke(id, wokeAt);
+        wakeToReport = wokeAt;
         return new Response(null, { status: 204 });
       } catch (e) {
         // wakes.ts wakes the file again on its own: a schedule or a cancel until then sets the wake whatever it was.
         schedules.forget();
         return answer(e, "wake-failed", 500);
       } finally {
+        // Restarting the box lifts the retry delay. The wake gap still applies if saving the handler's result failed.
+        if (wakeToReport !== undefined) o.onWoke(id, wakeToReport);
         checkWakeEdits();
       }
     });
