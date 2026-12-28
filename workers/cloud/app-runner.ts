@@ -373,7 +373,7 @@ const REMOVED = "The file's owner removed you. Only they can add you again.";
 const CANT_SHARE: AdminRefusal = { code: "cant-share", message: "This file can't be shared with them, so nothing was changed.", status: 409 };
 /** They left, or were taken off, while their role was being changed (#setMember). */
 const NOT_ON_IT: AdminRefusal = { code: "changed", message: "They aren't on this file any more, so nothing was changed.", status: 409 };
-/** Taken off by a call that came after this one, which was slower (#barredSince). */
+/** Taken off by a call that came after this one, which was slower (#sharing). */
 const TAKEN_OFF: AdminRefusal = { code: "changed", message: "They were removed from this file meanwhile, so nothing was changed.", status: 409 };
 const NO_INVITE: AdminRefusal = { code: "no-invite", message: "That invite isn't open any more.", status: 404 };
 /** What the role to give somebody is, said in the turn it is written in (#setRole), or why there is none. */
@@ -921,7 +921,7 @@ export class AppRunner extends DurableObject<Env> {
 
     switch (target.call) {
       case "_members":
-        return this.#membersCall(request, meta, call, user, isOwner);
+        return this.#sharing((removed) => this.#membersCall(request, meta, call, user, isOwner, removed));
       case "_links":
         // A link is a way in (and GET shows live ones' keys): the shell's Share sheet's alone (shellOnlyCall, above).
         return this.#linksCall(request, meta, user, isOwner);
@@ -3591,9 +3591,22 @@ export class AppRunner extends DurableObject<Env> {
   #joinCaps() {
     return this.#kv.get<Record<string, "viewer" | null>>("join-cap") ?? {};
   }
-  /** Whether the owner took `who` off since the #joinCaps were `then`: a share that began before that would undo it. */
-  #barredSince(then: Record<string, "viewer" | null>, who: string): boolean {
-    return this.#joinCaps()[who] === null && then[who] !== null;
+  /**
+   * The calls under way that may share the file, each with whom was taken off since it began, on the file or not: a share
+   * that is slower than a removal would undo it. Kept in memory for as long as the call runs: a restart ends both.
+   */
+  #shares = new Set<Set<string>>();
+  async #sharing<T>(share: (removed: ReadonlySet<string>) => Promise<T>): Promise<T> {
+    const removed = new Set<string>();
+    this.#shares.add(removed);
+    try {
+      return await share(removed);
+    } finally {
+      this.#shares.delete(removed);
+    }
+  }
+  #noteRemoved(who: string) {
+    for (const removed of this.#shares) removed.add(who);
   }
   /** Everyone who ever held a role here, with when they first did: people() answers for them. The privacy policy names this record: what is kept, who sees it and for how long changes there too. */
   #ever() {
@@ -3820,7 +3833,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Invites `who` as `role` (again: a new role, the same expiry), into their Home's Invited, with a notice the first time. */
-  async #sendInvite(meta: Meta, who: string, role: GrantRole, capsThen: Record<string, "viewer" | null>): Promise<Response | undefined> {
+  async #sendInvite(meta: Meta, who: string, role: GrantRole, removed: ReadonlySet<string>): Promise<Response | undefined> {
     const all = this.#invites();
     const had = all[who];
     if (!had && Object.keys(this.#grants().grants).length + Object.keys(all).length >= LIMITS.membersPerLiveWorker) return fail("quota", `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, 507);
@@ -3866,10 +3879,10 @@ export class AppRunner extends DurableObject<Env> {
     }
     // They answered it, came by a link, or it was withdrawn meanwhile: put back, it would let them in, or lower them, later.
     const on = who in this.#grants().grants;
-    const barred = this.#barredSince(capsThen, who);
-    if (on || barred || (had && !(who in this.#invites()))) {
+    const off = removed.has(who);
+    if (on || off || (had && !(who in this.#invites()))) {
       await this.#clearInvited(meta, who);
-      if (barred) return refusal(TAKEN_OFF);
+      if (off) return refusal(TAKEN_OFF);
       return fail("changed", on ? "They joined this file meanwhile, so nothing was changed." : "That invite was answered or withdrawn meanwhile, so nothing was changed.", 409);
     }
     this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
@@ -3957,7 +3970,7 @@ export class AppRunner extends DurableObject<Env> {
     return { ok: true };
   }
 
-  async #membersCall(request: Request, meta: Meta, call: Call, user: string, isOwner: boolean): Promise<Response> {
+  async #membersCall(request: Request, meta: Meta, call: Call, user: string, isOwner: boolean, removed: ReadonlySet<string>): Promise<Response> {
     // Who was invited and hasn't answered is the Share sheet's alone: the app hears of them once they accept.
     const view = async () => {
       const g = this.#grants();
@@ -3966,7 +3979,6 @@ export class AppRunner extends DurableObject<Env> {
     };
     if (request.method === "GET") return json(await view());
     if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
-    const capsThen = this.#joinCaps();
     const body = (await jsonBody(request)) as { user?: unknown; role?: unknown } | null;
     // The app names people by its own ids; one it doesn't know is nobody here.
     if (body && !call.shell) body.user = (await this.#userOf(body.user)) ?? "";
@@ -4000,12 +4012,13 @@ export class AppRunner extends DurableObject<Env> {
     // Someone with no link to the owner yet is invited, not added: no access, and nothing in their Home opens, until they
     // accept (#answerInvite). Removing one who hasn't answered withdraws the invite.
     const invites = this.#invites();
+    if (role === null && !(who in g.grants)) this.#noteRemoved(who);
     if (role === null && who in invites && !(who in g.grants)) {
       await this.#endInvite(meta, who);
       return json(await view());
     }
     if (role !== null && !(who in g.grants) && (who in invites || !(await this.#linked(meta, who)))) {
-      const refused = await this.#sendInvite(meta, who, role, capsThen);
+      const refused = await this.#sendInvite(meta, who, role, removed);
       // pending: who was invited by this call (invited, the owner's view, lists every one).
       return refused ?? json({ ...(await view()), pending: who });
     }
@@ -4018,7 +4031,7 @@ export class AppRunner extends DurableObject<Env> {
       return json(await view());
     }
     // Still its owner's: the file doesn't change hands during this call (#ownerCalls).
-    const done = await this.#setMember(meta, who, role, { before: () => (role !== null && this.#barredSince(capsThen, who) ? TAKEN_OFF : undefined) });
+    const done = await this.#setMember(meta, who, role, { before: () => (role !== null && removed.has(who) ? TAKEN_OFF : undefined) });
     if ("refused" in done) return refusal(done.refused);
     const { rotated } = done;
     // The link made in place of one this removal ended, with its key: the Share sheet's to show, never an app's.
@@ -4068,6 +4081,7 @@ export class AppRunner extends DurableObject<Env> {
       }
       // What the owner takes away stays away (#joinCaps). Leaving on one's own changes nothing here.
       if (!left) {
+        if (role === null) this.#noteRemoved(who);
         const caps = this.#joinCaps();
         if (role === "editor") delete caps[who];
         else if (role === null || was === "editor" || who in caps) caps[who] = role;
@@ -4477,7 +4491,10 @@ export class AppRunner extends DurableObject<Env> {
    * It is no yes of the owner's or the person's to the app knowing who they are (#agree). The change's id is in the same
    * write as the role: whoever asks later (platformAdminMade) knows that it was made, whatever came after.
    */
-  async platformAdminSet(input: { app: string; className: string } & AdminSet): Promise<{ ok: true } | { refused: AdminRefusal }> {
+  platformAdminSet(input: { app: string; className: string } & AdminSet): Promise<{ ok: true } | { refused: AdminRefusal }> {
+    return this.#sharing((removed) => this.#adminSet(input, removed));
+  }
+  async #adminSet(input: { app: string; className: string } & AdminSet, removed: ReadonlySet<string>): Promise<{ ok: true } | { refused: AdminRefusal }> {
     const first = await this.platformAdminLook(input);
     if ("refused" in first) return first;
     const { id, person, role, owner, was, link, until } = input;
@@ -4486,6 +4503,7 @@ export class AppRunner extends DurableObject<Env> {
     const r = await this.#setMember(this.#meta()!, person, role, { before: () => {
       const now = this.#adminLook(input);
       if ("refused" in now) return now.refused;
+      if (role !== null && removed.has(person)) return TAKEN_OFF;
       if (Date.now() > until || now.ok.owner !== owner || now.ok.role !== was || now.ok.link !== link) return CHANGED_SINCE;
       try {
         applyGrant(this.#grants(), owner, person, role, LIMITS.membersPerLiveWorker);
