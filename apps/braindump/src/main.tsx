@@ -517,12 +517,17 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   const saveNow = useRef(save);
   saveNow.current = save;
 
-  // What was typed in the last moment goes with the page.
+  // What was typed in the last moment goes with the page, or as it is hidden: a phone ends such a page without a word.
   useEffect(() => {
     // No time to ask about one without an answer first: over the text it was written on, as it is.
     const leave = () => void (unsure.current && !saving.current ? commands.write(latest.current, base.current.rev, page, ++count.current).catch(() => {}) : saveNow.current());
+    const hidden = () => document.visibilityState === "hidden" && void saveNow.current();
     addEventListener("pagehide", leave);
-    return () => removeEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
+    };
   }, [commands, page]);
 
   /** The box was changed here: saved a moment after the last change. */

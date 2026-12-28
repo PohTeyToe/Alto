@@ -402,8 +402,14 @@ function Deck({ worker }: { worker: LiveWorker }) {
   }
 
   useEffect(() => {
+    // A phone ends a hidden page without a word.
+    const hidden = () => document.visibilityState === "hidden" && flush();
     addEventListener("pagehide", flush);
-    return () => removeEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", hidden);
+    };
   });
 
   // A deck emptied while it was shown (by someone else): nothing left to present.

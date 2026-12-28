@@ -317,12 +317,16 @@ function Project({ worker }: { worker: LiveWorker }) {
       void edits.flush().then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey, ctrlKey, bubbles: true, cancelable: true })));
     };
     const leave = () => void edits.flush();
+    // A phone ends a hidden page without a word.
+    const hidden = () => document.visibilityState === "hidden" && leave();
     document.addEventListener("keydown", onKey);
     addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
     const stop = alto.onRestart(async () => (await edits.flush()) && !edits.waiting() && !edits.coming() && !loose.size);
     return () => {
       document.removeEventListener("keydown", onKey);
       removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
       stop();
     };
   }, [edits]);

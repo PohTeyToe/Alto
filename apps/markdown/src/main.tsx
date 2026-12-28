@@ -456,6 +456,8 @@ document.addEventListener("drop", (e) => {
 });
 
 addEventListener("pagehide", () => void flush());
+// A phone ends a hidden page without a word.
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && void flush());
 // Alto wants to restart the page: what is typed is saved first.
 alto.onRestart(async () => {
   await flush();
