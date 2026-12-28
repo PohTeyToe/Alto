@@ -16,6 +16,8 @@ Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer.
 
 Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library**. Alto can’t recover a file that only existed on the old device.
 
+Changes you haven’t committed in Forge are on your other devices too, and only you see them.
+
 Once you’ve checked the change, you can put the first device away. A [coding agent running on your Mac](../03-ai-and-agents/05-agents.md#start-from-a-phone-or-browser) needs the Mac online if you want to reach it from your phone.
 
 ## If you go offline

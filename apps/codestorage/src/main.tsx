@@ -2637,7 +2637,7 @@ async function readBar() {
 /** What the bar says of where they are. Nothing while they are on the server too. */
 const WHERE = {
   slow: "Saving…",
-  offline: "Saved only in this browser. It goes to the server once you're online.",
+  offline: "Saved only in this browser. Forge keeps trying.",
   full: "Saved only in this browser: commit or discard something.",
 };
 
