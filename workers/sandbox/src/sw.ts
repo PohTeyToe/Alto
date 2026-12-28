@@ -869,7 +869,7 @@ function takeQuickOpen(event: Asker, url: URL): OriginMeta | undefined {
 }
 
 async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
-  let reason: EmptyReason = "other-build";
+  let reason: EmptyReason;
   const path = appPath(url.searchParams.get("path"));
   const want = url.searchParams.get("bundle");
   try {
@@ -889,11 +889,11 @@ async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
         waitUntil(routesOf(database).catch(() => {}));
         return Response.redirect(target.href, 302);
       }
-      if (meta.range && !(await rangeApp(database, true, meta))) reason = "unverified";
-      else if (!meta.range && !meta.urlBundle && !(await remoteApp(meta))) reason = "none";
-    }
+      if ((await remoteApp(meta)) || (await rangeApp(database, true, meta)) || (await verifiedBundle(database, meta))) reason = "other-build";
+      else reason = meta.range || meta.urlBundle ? "unverified" : "none";
+    } else reason = "unreadable";
   } catch {
-    // Unreadable: the long way.
+    reason = "unreadable";
   }
   return emptyPage(reason);
 }
