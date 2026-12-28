@@ -170,8 +170,9 @@ function commitsOf(path: string) {
   let header: Buffer | undefined;
   try {
     header = headerOf(path);
-  } catch {
-    // None yet: the box hasn't started.
+  } catch (e) {
+    // Before the box first starts, it hasn't made the database yet.
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
   // The table the box makes for its kv on the first commit isn't a change.
   const counter = header?.readUInt32BE(24) ?? 1;
@@ -621,10 +622,11 @@ function openFile(o: FilesOptions) {
     // The box's own SQLite, in its folder, which the host owns and reads: a commit there is a change to the file.
     const boxDb = join(boxDir(o.dataDir, id), BOX_DATABASE);
     inUse.box = dataAt(boxDb);
-    let seenCommits = commitsOf(boxDb);
+    let seenCommits: Commits | undefined;
     // An edit check mustn't replace the app's answer or error, retry a schedule or interrupt cleanup.
     const sawCommits = (when: string) => {
       try {
+        if (!seenCommits) return o.store.touch(id);
         const commits = commitsOf(boxDb);
         let editedAt: number | undefined;
         // Its loss isn't a change, nor another in its place (checkData).
@@ -763,6 +765,8 @@ function openFile(o: FilesOptions) {
       const firstTry = updating && !saved;
       const check = () => checkBoxPages(boxDb, o.storageBytes, updating ? "retry" : "start");
       if (row.ran && !recovering && !firstTry) await check();
+      // Take the baseline before the box can write. If the read fails, retry it with the start.
+      seenCommits ??= commitsOf(boxDb);
       const extra = firstTry
         ? await updateRoom(row.build, recovering)
         : ((saved?.bytes as number | undefined) ?? 0);
