@@ -39,4 +39,6 @@ Check **Storage** under **Alto Cloud**. During the alpha, the [file allowance](h
 
 **Sign out** beside an account disconnects this device from that host. Signing out of Alto Cloud leaves other hosts connected. If you [lose a device](04-devices.md#if-you-lose-a-device), end its sign-in on each host.
 
-[Request a copy of your account data](../04-help/02-your-data.md#request-your-account-data) or [close your account](../04-help/02-your-data.md#close-your-account).
+## Close your account
+
+[Check shared files and published apps before you ask for closure](../04-help/02-your-data.md#close-your-account). If you just want [a copy of your account data](../04-help/02-your-data.md#request-your-account-data), you can request it and keep using Alto.

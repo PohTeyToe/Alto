@@ -1,11 +1,11 @@
 # Ask Alto
 
-Choose the face in the corner to open an assistant beside your work. The default assistant is **Chat**. Use **Ask** for a question or **Build** to make an app. You can use Alto without either.
+On Home, choose the face in the corner to open an assistant beside your work. The default assistant is **Chat**. Use **Ask** for a question or **Build** to make an app. You can use Alto without either.
 
 ## Start a conversation
 
 1. [Sign in](../01-start-here/02-sign-in.md) and [set up an AI provider](03-ai-and-voice.md). Your provider bills you for calls. Chat saves conversations and attachments in your Alto account.
-2. Choose **Ask Alto** or press **⌘.** on Mac or **Ctrl+.** elsewhere. The same shortcut closes the panel.
+2. Choose **Ask Alto** on Home or press **⌘.** on Mac or **Ctrl+.** elsewhere. The same shortcut closes the panel.
 3. Press the mode beside **+**, **Build** at first, and choose **Ask**. It always shows what your next message will use. Chat remembers your choice.
 4. Type *What should I pack for a two-day train trip with a toddler?* Choose **Send** or press **Enter**. **Shift+Enter** adds a line. If Chat asks to use AI, check any daily limit before choosing **Allow**.
 
@@ -30,7 +30,7 @@ Remove unwanted selections or attachments first. Keep keys, private links and ot
 - **Ask** answers a question. **Plan** works through how an app should behave. Neither mode changes your draft.
 - **Build** can [make an app](04-make-an-app.md). Use **Edit** to change one you already made. Pick the app when prompted.
 
-An app can also have its own assistant with tools that change the open file.
+**Inside an app**, the face in the corner can open that app’s own assistant. In [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) it can edit the shared page. To open Chat instead, use the keyboard shortcut or the face beside **+** in Alto’s top bar on a phone.
 
 ## Stop a reply or delete a conversation
 
@@ -45,5 +45,6 @@ To change which app opens with the face button, use **Settings → Roles → Ass
 | Where you started | Who bills you | How to stop it |
 | --- | --- | --- |
 | Chat in Alto | Your API provider. [Alto’s limits](03-ai-and-voice.md#control-spending) apply only with the built-in service. | In [App permissions](02-app-permissions.md#change-your-answer), turn off AI for Chat. |
+| [The assistant in Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) | Your AI provider | Turn off **AI** for **Pages** in **App permissions**. Chat keeps its own permission. |
 | [Your own assistant on one file](06-connect-an-agent.md) | Your assistant’s plan, outside Alto’s limits | In **Share → Connected agents**, [revoke access](06-connect-an-agent.md#revoke-access). |
 | [A coding agent on your Mac](05-agents.md) | Your coding agent’s plan, outside Alto’s limits | In the session, use [More → End session…](05-agents.md#stop-work). |

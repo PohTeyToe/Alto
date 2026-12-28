@@ -18,6 +18,8 @@ Your assistant can run elsewhere. Its own plan and usage charges apply. [Alto’
 
 Open **App info** on Home and look for **Tools**. Each app supplies its own. Markdown can read and replace text. Stickies can list, add, move and remove notes. If an app offers no tools, a server address alone won’t add them.
 
+In **Pages**, an agent can read, edit, comment and resolve threads within its access. If you [wrote a skill](../02-projects/02-pages-comments.md#write-a-skill-for-an-agent), check the current instructions and ask the agent to use that skill for a specific task.
+
 If the client can’t connect, check the file in your browser, copy its current address again after a move or rename, and make sure the client supports signing in to a remote server. For command-line access, see [Use the Alto CLI](../06-developer-tools/01-cli.md).
 
 ## Revoke access

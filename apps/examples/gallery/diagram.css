@@ -292,6 +292,7 @@ pre.doc-code[data-language="sh"], .doc-terminal pre.hs-codeblock-pre {
     padding: 8px;
   }
   .doc-tour[data-guide=chat] button,
+  .doc-tour[data-guide=skill] button,
   .doc-tour[data-guide=walk] button {
     flex-basis: 26%;
   }

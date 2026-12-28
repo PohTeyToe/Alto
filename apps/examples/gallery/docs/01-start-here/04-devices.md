@@ -24,7 +24,7 @@ Before you lose Wi-Fi or mobile service, sign in, [accept any invitation](../02-
 
 Some apps let you keep editing while disconnected. **Keep the tab open.** Closing or reloading it can lose changes that haven’t reached the file.
 
-In Pages, Canvas and Slides, **Offline** means the app is trying to reconnect. If you see **Disconnected**, choose **Try again** once you’re online. Wait for the message to clear, then check your last change on a second device or ask a coauthor to check it. [Changes to the same paragraph can replace each other](../02-projects/02-pages-comments.md#work-at-the-same-time).
+In Pages, Canvas and Slides, **Offline** means the app is trying to reconnect. If you see **Disconnected**, choose **Try again** once you’re online. Wait for the message to clear, then check your last change on a second device or ask a coauthor to check it. [See how Pages combines edits](../02-projects/02-pages-comments.md#work-at-the-same-time).
 
 ## Before you lend someone your phone
 

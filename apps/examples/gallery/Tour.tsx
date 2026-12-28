@@ -49,7 +49,16 @@ const walk: Place[] = [
   { label: "Link access", picture: "walk-invite", description: "Only people added keeps others from joining through a link. Check People to see who’s already on the list.", desktop: [210, 311, 165, 34], phone: [70, 345, 163, 34] },
 ];
 
+const skill: Place[] = [
+  { label: "Name", description: "The title Walk brief gives the skill its name, walk-brief. Check the name here after a rename.", desktop: [120, 268, 148, 31], phone: [15, 247, 150, 31] },
+  { label: "When to use", description: "Tell an assistant when to use these instructions. This line becomes the description in SKILL.md.", desktop: [120, 300, 303, 30], phone: [15, 277, 300, 31] },
+  { label: "Page menu", description: "Open the title at the top left. On a narrow screen you might see only the first few letters.", desktop: [44, 48, 135, 36], phone: [45, 48, 105, 36] },
+  { label: "Download", picture: "skill-save", description: "Choose Download, then Skill to save SKILL.md. Copy as Markdown puts the same instructions on your clipboard.", desktop: [270, 310, 186, 34], phone: [70, 311, 191, 33] },
+  { label: "Ask in Pages", description: "Owners and editors can ask the face at the bottom right to change this page. On a phone, the face beside + at the top opens Alto’s main assistant.", desktop: [912, 551, 48, 47], phone: [334, 504, 44, 44] },
+];
+
 const tours = {
+  skill: { places: skill, label: "Find the instructions and export a skill", start: 0 },
   walk: { places: walk, label: "Find the folder and share a file", start: 0 },
   desk: { places: desk, label: "Explore the counter screenshot", start: 0 },
   chat: { places: chat, label: "Find in Chat", start: 1 },
@@ -81,6 +90,7 @@ function Highlight({ size, places, index, select, mobile }: {
 const librarySize = [1028, 554, 568] as const;
 const walkSize = [800, 486, 534] as const;
 const sizes = {
+  skill: [970, 608, 560], "skill-save": [970, 608, 560],
   walk: walkSize, "walk-folder": walkSize, "walk-files": walkSize, "walk-invite": walkSize,
   desk: [624, 324, 324], chat: [540, 273, 273], library: librarySize, location: librarySize,
   home: [1056, 558, 568], route: [1056, 558, 568], "new-file": [1056, 558, 568], rename: [1056, 558, 568],

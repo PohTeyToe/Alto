@@ -11,7 +11,9 @@ Import `{ alto }` from `@alto-os/sdk` and start with `await alto.liveFile()`. A 
 
 ## Current file
 
-`alto.liveFile()` resolves to a `LiveFile` or `undefined`, for example on an app’s start page. A file has an `id`, a `kind` (`"local"` or `"cloud"`), a `primary` flag and an optional `title`. The primary file is the original file for an app that predates separate files.
+`const file = await alto.liveFile()` gives you a `LiveFile` or `undefined`, for example on an app’s start page. **`file.id` identifies the file in this shell. `file.actor` identifies its worker on a host.** A device file can have an ID before it has a worker.
+
+Check `file.kind` (`"local"` or `"cloud"`), `file.primary` and the optional `file.title`. The primary file is the original file for an app that predates separate files.
 
 - With `actor`, open that LiveWorker. With `actors`, open the workers in the workspace separately. They can be on different hosts.
 - With neither, check for a [guest text file](#live-text-links) or local data. Avoid creating a replacement record just because a host is down.
@@ -60,7 +62,7 @@ Use an address from the latest list. To avoid acting on a stale name, pass `{ fr
 
 ## Hosted files
 
-A `LiveWorker` represents one backend instance. The data belongs to that instance. Your app can have many files of the same class. You can [build a shared counter](#/live-files) or [move a device file to a host](#/move-a-file)..
+A `LiveWorker` represents one backend instance. The data belongs to that instance. Your app can have many files of the same class. You can [build a shared counter](#/live-files) or [move a device file to a host](#/move-a-file).
 
 | Call | Result |
 | --- | --- |
