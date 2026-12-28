@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
+import { docs } from "../../workers/dashboard/explore/guides.ts";
 import { docTitle } from "./gallery/doc-names.ts";
 import { exampleRoutes } from "./gallery/server.ts";
 
@@ -50,7 +51,7 @@ function manifest(): Plugin {
 export default defineConfig(({ mode }) => ({
   // app:stub loads this config from the repository root and prints the IPv4 loopback address.
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [react(), articles(), exampleRoutes(), manifest(), mode === "app" && alto({ out: "dist-app/gallery.wbn", server: { main: "gallery/app-server.ts", routes: ["/api/[route]"] } })],
+  plugins: [react(), docs("downloads"), articles(), exampleRoutes(), manifest(), mode === "app" && alto({ out: "dist-app/gallery.wbn", server: { main: "gallery/app-server.ts", routes: ["/api/[route]"] } })],
   // The source viewer's grammars: only the examples' languages (gallery/shiki-langs.ts), not all of Shiki's.
   resolve: { alias: [{ find: /^shiki\/langs$/, replacement: fileURLToPath(new URL("gallery/shiki-langs.ts", import.meta.url)) }] },
   // An example's .gitignore, read raw for its Code tab, would otherwise be a chunk named .gitignore_raw-<hash>.js: a

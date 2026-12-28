@@ -1,9 +1,10 @@
 // The guides, API reference and sandbox specification. Explore reads the same Markdown.
-import { lazy, useEffect, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { apiPagePath, guides, iconName, mapPages, render, type DocAssets } from "./doc-pages.ts";
 import { ArticleBody } from "./Article.tsx";
 import { examples } from "./examples.ts";
-import { projectUrl, starters } from "./published.ts";
+import { DownloadProject, useDownload } from "./Download.tsx";
+import { starters, timetable } from "./published.ts";
 import { REFERENCE_SLUG, ReferencePage } from "./Reference.tsx";
 
 export type DocSection = "concepts" | "examples" | "api" | "spec";
@@ -46,13 +47,6 @@ const assets: DocAssets = {
   icon: (name) => ["svg", "png", "webp"].map((ext) => icons[`./icons/apps/${iconName(name)}.${ext}`]).find(Boolean),
 };
 
-/** Scrolls to the heading the route names, once the page is drawn. */
-function useSection(section?: string) {
-  useEffect(() => {
-    if (section) document.getElementById(section)?.scrollIntoView();
-  }, [section]);
-}
-
 function loadMarkdownPages(sources: Record<string, Article>, prefix: string, section: "concepts" | "api"): DocPage[] {
   const own = Object.fromEntries(Object.entries(sources).map(([path, text]) => {
     const file = path.slice(prefix.length);
@@ -62,27 +56,34 @@ function loadMarkdownPages(sources: Record<string, Article>, prefix: string, sec
     title: article.title,
     load: async () => render(await article.read(), slugs, file, assets),
   }));
-  const page = ({ slug, title, group, load }: (typeof docs.top)[number]): DocPage => ({
-    slug,
-    title,
-    section,
-    group,
-    Page: lazy(async () => {
-      const html = await load();
-      function Page({ section: heading }: { section?: string }) {
-        useSection(heading);
-        return (
-          <article className="doc">
-            {starters.some((id) => id === slug) && (
-              <p><a href={`https://alto-os.com${projectUrl(slug)}`}>Download project</a></p>
-            )}
-            <ArticleBody html={html} />
-          </article>
-        );
-      }
-      return { default: Page };
-    }),
-  });
+  const page = ({ slug, title, group, load }: (typeof docs.top)[number]): DocPage => {
+    // Cache the rendered text across visits. Show it as soon as it's ready, including on the first visit.
+    let article: Promise<string> | undefined;
+    function Page({ section: heading }: { section?: string }) {
+      const [html, setHtml] = useState<string>();
+      const [error, setError] = useState<unknown>();
+      useEffect(() => {
+        let active = true;
+        article ??= load();
+        article.then((body) => active && setHtml(body), (err) => active && setError(err));
+        return () => { active = false; };
+      }, []);
+      useEffect(() => {
+        if (html && heading) document.getElementById(heading)?.scrollIntoView();
+      }, [heading, html]);
+      const pdf = useDownload(html?.includes(timetable) ? timetable : undefined);
+      if (error) throw error;
+      if (!html) return <p role="status">Opening {title}…</p>;
+      const body = pdf ? html.replaceAll(`href="https://alto-os.com${timetable}"`, `href="${pdf}" download="Timetable.pdf"`) : html;
+      return (
+        <article className="doc">
+          {starters.some((id) => id === slug) && <DownloadProject slug={slug} />}
+          <ArticleBody html={body} />
+        </article>
+      );
+    }
+    return { slug, title, section, group, Page };
+  };
   if (section === "api") return docs.grouped.map(page);
   return [...guides(docs), ...docs.grouped.filter((p) => p.file.startsWith("02-essays/"))].map(page);
 }

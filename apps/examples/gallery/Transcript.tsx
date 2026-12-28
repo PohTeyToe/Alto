@@ -1,4 +1,4 @@
-// The Source tab: where the example came from, as a chat. What the agent was asked (prompt.md) is the person's
+// The Agent run tab: where the example came from, as a chat. What the agent was asked (prompt.md) is the person's
 // message; then the agent's run (trajectory.json, scripts/trajectory.ts) as its turns, headed once by the model
 // and effort it ran at: what it said, and its tool calls (Calls), a click on one opening what came back in a popover.
 // No timings per step; the run's totals close it. The run is a trajectory (@assistant-ui/trajectory's types; trajectory.ts names

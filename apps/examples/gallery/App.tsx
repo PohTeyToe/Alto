@@ -1,6 +1,7 @@
-import { AltoApp } from "@alto-os/host/react";
-import { Component, Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorBoundary } from "../../../workers/dashboard/src/components/ErrorBoundary.tsx";
+import { DownloadProject } from "./Download.tsx";
+import { markdownHtml } from "./markdown.ts";
 import type { Base } from "../scripts/base.ts";
 import { examples, linkHref, type Codebase, type Example, type HostModule, type SourceFile } from "./examples.ts";
 import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocSection } from "./Docs.tsx";
@@ -8,11 +9,13 @@ import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAge
 import { PageOptions, Sidebar } from "./Sidebar.tsx";
 
 // Memoized: switching tabs re-renders the page, and a hidden tab's content must not draw again for it.
+const AltoApp = lazy(async () => ({ default: (await import("@alto-os/host/react")).AltoApp }));
 const Source = memo(lazy(() => import("./Source.tsx")));
 const Transcript = memo(lazy(() => import("./Transcript.tsx")));
 
 // The route is the hash: #/<slug>, #/<slug>/<file path> to open one file ("#/hello/app/vite.config.ts",
-// "#/ai/host/src/host.tsx"), or #/<slug>/source for the Source tab. A Docs page is #/<its slug>, or #/<its slug>/<a heading's id>: #/what-is-alto, #/what-is-alto/built-for-people-and-their-agents (gallery/Docs.tsx).
+// "#/ai/host/src/host.tsx"), #/<slug>/project for the download, or #/<slug>/source for the agent run.
+// An article is #/<slug> or #/<slug>/<heading>, e.g. #/host-api/fixed-options.
 function useRoute(): { slug: string; file?: string } {
   const hash = useSyncExternalStore(
     (fn) => {
@@ -31,11 +34,6 @@ function useRoute(): { slug: string; file?: string } {
   return { slug, file: file.length ? file.join("/") : undefined };
 }
 
-// The page: the examples in the sidebar; the open one's README, then tabs: App (the running app, the default), then a
-// Code tab per codebase, each its file tree beside the open file's code, as Bakeoff shows a run's files (an app alone
-// has one, Code; a host and an app have Host Code and App Code; a file in the URL opens the tab of its codebase), then
-// Source: the prompt the example was made from and the agent's run that made it, as a conversation (Transcript.tsx),
-// or an empty state for an example that keeps neither.
 /** A file of the agent's repository (the example's app folder) as a link to it in the Code tab, when the example keeps it. */
 const fileHref = (example: (typeof examples)[number], path: string) =>
   example.codebases.some((c) => c.files.some((f) => f.path === `app/${path}`)) ? `#/${example.slug}/app/${path}` : undefined;
@@ -60,9 +58,13 @@ export function App() {
   const files = example.codebases.flatMap((c) => c.files);
   const current = files.find((f) => f.path === route.file) ?? example.codebases[0].main;
   const open = example.codebases.find((c) => c.files.includes(current))!;
-  const tab: Tab = route.file === "source" ? "source" : route.file ? "code" : "app";
-  // The tabs open so far, by example, and each codebase's file last open, which its hidden Code tab keeps showing.
-  const opened = useMounted(`${example.slug}:${tab === "code" ? `code:${open.dir}` : tab}`, example);
+  const hasRun = !!(example.prompt || example.trajectory);
+  // A nested app sends AI requests to the outer host (packages/host/src/embed.ts).
+  // Only a standalone site can demonstrate these particular services, permissions and budgets.
+  const ownSite = import.meta.env.MODE === "app" && /^(04-ai|05-permissions-and-spend)\//.test(example.folder);
+  const tab = route.file === "source" && hasRun ? "source"
+    : route.file === "project" || route.file === "source" || (ownSite && !route.file) ? "project"
+    : route.file ? "code" : "app";
   const lastFile = useRef(new Map<string, SourceFile>());
   if (tab === "code") lastFile.current.set(`${example.slug}:${open.dir}`, current);
   // Resetting a hidden tree to the first file would navigate straight back to Code.
@@ -153,26 +155,26 @@ export function App() {
           <ErrorBoundary fallback={() => (
             <p role="alert">Couldn’t open {doc.title}. <button onClick={() => location.reload()}>Reload</button></p>
           )}>
-            <Suspense fallback={<p role="status">Opening {doc.title}…</p>}>
-              <doc.Page section={docSection} />
-            </Suspense>
+            <doc.Page section={docSection} />
           </ErrorBoundary>
         </main>
       ) : (
         <main className="content example-content" key={example.slug}>
           <div className="example-head">
             <h1>{example.title}</h1>
-            <Prose example={example} />
-            {example.base && <StartsFrom base={example.base} />}
+            <p className="prose">
+              {ownSite
+                ? "Alto handles AI requests, permissions and spending here. Run the project on your computer to try the example’s own settings."
+                : inline(example.body.split("\n\n")[0], example)}
+            </p>
           </div>
-          {/* The tabs and what they show fill the rest of the pane. Each tab stays mounted once it has been open,
-              hidden under the others, so switching back is instant and the app keeps its state; Code and Source are
-              drawn ahead, hidden (useMounted), so the first switch shows them at once. */}
           <div className="view">
             <div className="tabs" role="tablist" aria-label="View">
-              <a role="tab" id="tab-app" aria-selected={tab === "app"} aria-controls="panel-app" href={`#/${example.slug}`}>
-                App
-              </a>
+              {!ownSite && (
+                <a role="tab" id="tab-app" aria-selected={tab === "app"} aria-controls="panel-app" href={`#/${example.slug}`}>
+                  App
+                </a>
+              )}
               {example.codebases.map((c) => (
                 <a
                   key={c.dir}
@@ -182,51 +184,48 @@ export function App() {
                   aria-controls={`panel-source-${c.dir}`}
                   href={`#/${example.slug}/${fileFor(c).path}`}
                 >
-                  {example.codebases.length > 1 ? `${c.label} Code` : "Code"}
+                  {example.codebases.length > 1 ? `${c.label} code` : "Code"}
                 </a>
               ))}
-              <a role="tab" id="tab-transcript" aria-selected={tab === "source"} aria-controls="panel-transcript" href={`#/${example.slug}/source`}>
-                Source
+              <a role="tab" id="tab-project" aria-selected={tab === "project"} aria-controls="panel-project" href={`#/${example.slug}/project`}>
+                Get project
               </a>
+              {hasRun && (
+                <a role="tab" id="tab-transcript" aria-selected={tab === "source"} aria-controls="panel-transcript" href={`#/${example.slug}/source`}>
+                  Agent run
+                </a>
+              )}
             </div>
-            <section className="pane app-pane" id="panel-app" role="tabpanel" aria-labelledby="tab-app" hidden={tab !== "app"}>
-              <div className="app-body">
-                <HostBoundary>
+            {!ownSite && (
+              <Panel id="app" active={tab === "app"}>
+                <div className="app-body">
                   <Host example={example} />
-                </HostBoundary>
-              </div>
-            </section>
-            {/* Each tab's panel is there from the start, for its tab to name; what it shows is drawn once mounted. */}
+                </div>
+              </Panel>
+            )}
             {example.codebases.map((c) => (
-              <div
-                key={c.dir}
-                className="pane-slot"
-                id={`panel-source-${c.dir}`}
-                role="tabpanel"
-                aria-labelledby={`tab-source-${c.dir}`}
-                hidden={!(tab === "code" && c === open)}
-              >
-                {opened.has(`${example.slug}:code:${c.dir}`) && (
-                  <Suspense fallback={<section className="pane source-pane" />}>
-                    <Source slug={example.slug} codebase={c} file={fileFor(c)} />
-                  </Suspense>
-                )}
-              </div>
+              <Panel key={c.dir} id={`source-${c.dir}`} active={tab === "code" && c === open}>
+                <Source slug={example.slug} codebase={c} file={fileFor(c)} />
+              </Panel>
             ))}
-            <div className="pane-slot" id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden={tab !== "source"}>
-              {opened.has(`${example.slug}:source`) &&
-                (example.prompt || example.trajectory ? (
-                  <section className="pane transcript-pane">
-                    <Suspense fallback={<div className="transcript-scroll" />}>
-                      <Transcript prompt={example.prompt} trajectory={example.trajectory} fileHref={(path) => fileHref(example, path)} />
-                    </Suspense>
-                  </section>
-                ) : (
-                  <section className="pane empty-pane">
-                    <p className="muted">No source for this example yet: the prompt it was made from and the agent's run aren't kept with it.</p>
-                  </section>
-                ))}
-            </div>
+            <Panel id="project" active={tab === "project"}>
+              <div className="project-pane">
+                <div className="project-file">
+                  <DownloadProject slug={example.slug} />
+                  <span className="muted">alto-{example.slug}.zip</span>
+                </div>
+                <div className="doc" dangerouslySetInnerHTML={{ __html: markdownHtml(example.steps) }} />
+                <Prose example={example} full={ownSite} />
+              </div>
+            </Panel>
+            {hasRun && (
+              <Panel id="transcript" active={tab === "source"}>
+                {example.base && <StartsFrom base={example.base} />}
+                <section className="pane transcript-pane">
+                  <Transcript prompt={example.prompt} trajectory={example.trajectory} fileHref={(path) => fileHref(example, path)} />
+                </section>
+              </Panel>
+            )}
           </div>
         </main>
       )}
@@ -234,24 +233,21 @@ export function App() {
   );
 }
 
-type Tab = "app" | "code" | "source";
-
-/**
- * The tabs mounted so far, by example: the one open now, and the Code and Source tabs of an example once the page has
- * painted and the browser is idle, drawn hidden then, so even the first switch to them shows them at once. A tab
- * once mounted stays mounted.
- */
-function useMounted(now: string, example: Example): Set<string> {
-  const [mounted, setMounted] = useState(() => new Set([now]));
-  const add = (keys: string[]) => setMounted((before) => (keys.every((k) => before.has(k)) ? before : new Set([...before, ...keys])));
-  if (!mounted.has(now)) add([now]);
-  useEffect(() => {
-    const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 200));
-    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    const id = idle(() => add([`${example.slug}:code:${example.codebases[0].dir}`, `${example.slug}:source`]));
-    return () => cancel(id);
-  }, [example]);
-  return mounted.has(now) ? mounted : new Set([...mounted, now]);
+/** Load each tab on first use. Keep its state and scroll position when the reader switches away. */
+function Panel({ id, active, children }: { id: string; active: boolean; children: ReactNode }) {
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  return (
+    <div className="pane-slot" role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} hidden={!active}>
+      {visited && (
+        <ErrorBoundary fallback={() => (
+          <p role="alert" className="pad">Couldn’t open this example. <button onClick={() => location.reload()}>Reload</button></p>
+        )}>
+          <Suspense fallback={<p role="status" className="muted pad">Loading…</p>}>{children}</Suspense>
+        </ErrorBoundary>
+      )}
+    </div>
+  );
 }
 
 /** What an agent made the example from: one of the gallery's own bases, or a repository folder at a commit, linked. */
@@ -259,19 +255,19 @@ function StartsFrom({ base }: { base: Base }) {
   if (!base.url || !base.commit) {
     return (
       <p className="muted starts-from">
-        Starts from <code>{base.path}</code>, a minimal app of the gallery's own; the Code tab highlights what the agent changed.
+        The agent started with <code>{base.path}</code>. Code highlights its changes.
       </p>
     );
   }
   const repo = base.url.replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "");
   return (
     <p className="muted starts-from">
-      Starts from{" "}
+      The agent started with{" "}
       <a href={`${base.url.replace(/\.git$/, "")}/tree/${base.commit}${base.path && `/${base.path}`}`}>
         {repo}
         {base.path && `/${base.path}`}
       </a>{" "}
-      at <code>{base.commit.slice(0, 7)}</code>; the Code tab highlights what the agent changed.
+      at <code>{base.commit.slice(0, 7)}</code>. Code highlights its changes.
     </p>
   );
 }
@@ -300,19 +296,9 @@ function HostPage({ load }: { load: () => Promise<HostModule> }) {
   return <div ref={el} className="mount" />;
 }
 
-class HostBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
-  state: { error?: Error } = {};
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-  render() {
-    return this.state.error ? <p className="error pad">{this.state.error.message}</p> : this.props.children;
-  }
-}
-
 /** README prose: paragraphs and "- " lists, with `code` and [links](url). A relative link opens that file. */
-function Prose({ example }: { example: Example }) {
-  const blocks = example.body.split(/\n\s*\n/).filter((b) => b.trim());
+function Prose({ example, full }: { example: Example; full: boolean }) {
+  const blocks = example.body.split(/\n\s*\n/).filter((b) => b.trim()).slice(full ? 0 : 1);
   return (
     <div className="prose">
       {blocks.map((b, i) => {
@@ -332,8 +318,9 @@ function Prose({ example }: { example: Example }) {
 }
 
 function inline(text: string, example: Example): ReactNode[] {
-  return text.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/).map((part, i) => {
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/).map((part, i) => {
     if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
     if (link) {
       return (

@@ -307,6 +307,7 @@ code {
   margin: 0 0 6px;
 }
 .prose {
+  margin: 0;
   max-width: 760px;
   color: var(--fg);
 }
@@ -484,7 +485,7 @@ code {
     max-width: 54px;
   }
 }
-/* App | Code | Source: full-bleed tabs under the example header, a hairline separating the stage below. */
+/* The tabs sit between the example's intro and its running app, code or instructions. */
 .view {
   display: flex;
   flex-direction: column;
@@ -527,17 +528,47 @@ code {
 .pane[hidden] {
   display: none;
 }
-/* A tab with nothing to show yet: one line, centered. */
-.empty-pane {
+.project-pane {
+  overflow: auto;
+  padding: 20px 24px 32px;
+  overflow-wrap: anywhere;
+}
+.project-file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.download-project {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 48px 16px;
-  text-align: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 9px;
+  font-weight: 550;
+  background: var(--fg);
+  color: var(--bg);
+  text-decoration: none;
 }
-.empty-pane p {
-  margin: 0;
+.download-project:hover {
+  opacity: .85;
 }
-/* Source: a chat. The prompt is the person's bubble, on the right; the agent's turns follow, its words and its tool
+.doc > .download-project {
+  margin-bottom: 14px;
+}
+.project-pane pre {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  white-space: pre-wrap;
+}
+.project-pane pre code {
+  background: transparent;
+  padding: 0;
+}
+/* Agent run: a chat. The prompt is the person's bubble, on the right; the agent's turns follow, its words and its tool
    calls, each call a row that opens to what it ran and what came back. */
 .transcript-pane {
   background: var(--surface);
@@ -1036,6 +1067,20 @@ code {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.copy-file {
+  flex: none;
+  margin-left: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--fg);
+  background: var(--bg);
+  font: 500 13px/1.5 ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+}
+.copy-file:hover {
+  background: var(--hover);
+}
 .code {
   flex: 1;
   overflow: auto;
@@ -1048,7 +1093,9 @@ code {
 }
 .starts-from {
   margin: 0;
-  max-width: 760px;
+  padding: 12px 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
 }
 /* Phone: the example list and the file tree each as a select, code wrapped instead of scrolled sideways. */
 @media (max-width: 760px) {
@@ -1067,6 +1114,7 @@ code {
     display: none;
   }
   .top select,
+  .copy-file,
   .file-picker {
     height: 40px;
   }
@@ -1086,7 +1134,7 @@ code {
     background: var(--bg);
     color: inherit;
   }
-  .content,
+  .content:not(.example-content),
   .content:has(.ref-doc) {
     padding: 16px 16px 24px;
   }
@@ -1104,13 +1152,13 @@ code {
   .example-head {
     padding: 16px 16px 10px;
   }
-  /* Five tabs, each on one line, fit a phone's width. */
   .tabs {
-    gap: 14px;
-    padding: 0 16px;
+    gap: clamp(10px, 3.6vw, 16px);
+    padding: 0 12px;
+    flex-wrap: wrap;
   }
   .tabs a {
-    padding: 8px 0;
+    padding: 10px 0;
     white-space: nowrap;
   }
   .view {
@@ -1118,6 +1166,15 @@ code {
     height: min(82vh, 640px);
     height: min(82dvh, 640px);
     min-height: 0;
+  }
+  .view:has(#panel-app:not([hidden])) {
+    height: clamp(360px, 100dvh - 248px, 640px);
+  }
+  .view:has(#panel-project:not([hidden])) {
+    height: auto;
+  }
+  .project-pane {
+    padding: 16px 16px 24px;
   }
   .source-pane {
     height: auto;

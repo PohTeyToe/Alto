@@ -5,13 +5,13 @@
 //   host/      optional: the page that embeds the app, a package of its own: src/host.tsx (a React component as default
 //              export, or host.ts exporting mount(el)), and api/, its backend's routes at /api/<route> (gallery/server.ts)
 //   prompt.md, trajectory.json   optional: what the agent that built it was asked, and its run as a trajectory
-//              (scripts/trajectory.ts writes it from the agent's session log), for the Source tab
+//              (scripts/trajectory.ts writes it from the agent's session log), for the Agent run tab
 //   base.json  optional: the repository folder the agent started from, and its text of each file it changed
 //              (scripts/base.ts), so its Code tab highlights exactly what the agent changed
 // An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AltoApp src>.
 import type { TrajectoryDocument } from "@assistant-ui/trajectory";
 import type { ComponentType } from "react";
-import { published } from "./published.ts";
+import { exampleHighlights, projectSteps, published } from "./published.ts";
 import type { Base } from "../scripts/base.ts";
 import { exampleFolders } from "../scripts/examples.ts";
 import { readme } from "./doc-pages.ts";
@@ -39,7 +39,7 @@ export interface Codebase {
   dir: "host" | "app";
   label: "Host" | "App";
   files: SourceFile[];
-  /** The file its tab opens on: the first with highlighted lines, else the first. */
+  /** Start with the same file the website uses to explain this example. */
   main: SourceFile;
 }
 
@@ -52,6 +52,7 @@ export interface Example {
   title: string;
   /** README.md after its title. */
   body: string;
+  steps: string;
   /** The example's own host page; an app alone has none, and the gallery embeds it itself. */
   host?: () => Promise<HostModule>;
   /** The host's, if it has one, then the app's. */
@@ -126,7 +127,8 @@ function build(): Example[] {
   const paths = Object.keys(readmes).map((k) => k.slice(PREFIX.length, -"/README.md".length));
   const all = Object.entries({ ...sources, ...dotfiles, ...images });
   return exampleFolders(paths).map(({ folder, slug }) => {
-    const { title, body } = readme(readmes[`${PREFIX}${folder}/README.md`]);
+    const source = readmes[`${PREFIX}${folder}/README.md`];
+    const { title, body } = readme(source);
     const base = bases[`${PREFIX}${folder}/base.json`];
     // With a base, the app's files it doesn't have are the agent's whole, and those it changed, the lines that differ.
     const highlight = (path: string): SourceFile["highlight"] => {
@@ -152,7 +154,9 @@ function build(): Example[] {
           };
         })
         .sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path));
-      return { dir, label, files, main: files.find((f) => f.highlight) ?? files[0] };
+      const lesson = exampleHighlights(slug).find((path) => path.startsWith(`${dir}/`));
+      const main = files.find((f) => f.path === lesson) ?? files.find((f) => f.highlight) ?? files[0];
+      return { dir, label, files, main };
     };
     const hostKey = Object.keys(hosts).find((k) => k.startsWith(`${PREFIX}${folder}/`));
     return {
@@ -161,6 +165,7 @@ function build(): Example[] {
       area: readme(readmes[`${PREFIX}${folder.split("/")[0]}/README.md`]).title,
       title,
       body,
+      steps: projectSteps(slug, !!hostKey, source),
       host: hostKey ? hosts[hostKey] : undefined,
       codebases: hostKey ? [codebase("host", "Host"), codebase("app", "App")] : [codebase("app", "App")],
       prompt: prompts[`${PREFIX}${folder}/prompt.md`],

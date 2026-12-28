@@ -6,7 +6,7 @@ The host estimates a request before it begins. It reserves room for running call
 
 ## Try it
 
-1. Leave **$0.01** selected. Enter **Postcards** and press **Ask**. A conservative estimate can trigger `over-limit` even on the first call. If a call fits, repeat until you see the limit.
+1. Leave **$0.01** selected. Replace the prompt with **Postcards** and press **Ask**. A conservative estimate can trigger `over-limit` even on the first call. If a call fits, repeat until you see the limit.
 2. Choose **$1** and retry. The echo should come through without a reload.
 3. Switch back to **$0.01**. Changing the limit doesn’t erase today’s usage.
 

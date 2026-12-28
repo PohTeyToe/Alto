@@ -6,7 +6,7 @@ import { apiPagePath, docPages, guides, iconName, readme, render, type DocAssets
 import { chapterOf, docPath, markdownPath, SECTIONS, type Doc, type Category } from "./doc-list.ts";
 import { portableMarkdown } from "../../../apps/examples/gallery/portable.ts";
 import { archive, exampleProject, type Project } from "./projects.ts";
-import { projectUrl } from "../../../apps/examples/gallery/published.ts";
+import { projectUrl, timetable as TIMETABLE } from "../../../apps/examples/gallery/published.ts";
 import { docTerms } from "./doc-terms.ts";
 import { escape, writeWords } from "./words.ts";
 import { makeAppKit } from "../../../scripts/app-kit.ts";
@@ -16,7 +16,6 @@ const gallery = join(import.meta.dirname, "../../../apps/examples/gallery");
 const examples = join(gallery, "../examples");
 const CONTRACT = join(import.meta.dirname, "../../../packages/cli/docs/contract.md");
 const SITE = "https://alto-os.com";
-const TIMETABLE = "/explore/docs/Timetable.pdf";
 const INDEX = "virtual:docs";
 const ARTICLES = "virtual:doc-articles";
 const CHAPTER = ARTICLES + "/";
@@ -185,8 +184,8 @@ function llms(pages: Doc[]) {
 const listed = (index: Doc[]) =>
   `<article class="ex-prose ex-static"><h1>Alto docs</h1>${sections(index).map(({ title, items }) => `<h2>${title}</h2><ul>${items.map((p) => `<li><a href="${docPath(p)}">${escape(p.title)}</a></li>`).join("")}</ul>`).join("")}</article>`;
 
-/** The reader is built twice. The standalone site also writes the static files the worker serves to both. */
-export function docs(files = true): Plugin {
+/** The site serves the reader’s static files. The examples app carries the same project ZIPs and sample file offline. */
+export function docs(files: boolean | "downloads" = true): Plugin {
   const watched = new Set<string>();
   let watcher: ViteDevServer["watcher"] | undefined;
   let pending: Promise<Content> | undefined;
@@ -240,12 +239,15 @@ export function docs(files = true): Plugin {
       return `export default ${JSON.stringify(Object.fromEntries(pages))};`;
     },
     async generateBundle() {
-      if (!files || !pending) return;
-      const library = await pending;
-      for (const [path, source] of library.assets) this.emitFile({ type: "asset", fileName: path.slice(1), source });
+      if (!files || (!pending && files !== "downloads")) return;
+      const library = await read();
+      for (const [path, source] of library.assets) {
+        if (files === "downloads" && !path.endsWith(".zip") && path !== TIMETABLE) continue;
+        this.emitFile({ type: "asset", fileName: path.slice(1), source });
+      }
     },
     async writeBundle(_, bundle) {
-      if (!files || !pending || !bundle["explore/index.html"]) return;
+      if (files !== true || !pending || !bundle["explore/index.html"]) return;
       const { index, articles } = await pending;
       // Request the reader and this chapter alongside the entry script on a direct visit.
       const chunks = new Map<string, string>();

@@ -1,12 +1,12 @@
 # Alto examples
 
-Small Alto apps, each showing one idea of the API, in a gallery that runs every one embedded beside its full source.
-Its Docs pages say what Alto is, why apps are files, how to embed one in a site and how a bundle is laid out, and
-hold the spec for app authors and the essays.
-The examples use two packages. An app imports [`@alto-os/sdk`](https://www.npmjs.com/package/@alto-os/sdk):
-its SDK and the build tools (`alto()` for Vite, the Next.js adapter, `pack()`). A site that embeds apps imports
-[`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host): `<AltoApp>`, `embedApp` and
-`./server`.
+Try a small app, find the code that makes it work, then build your own copy.
+Start with [a React counter](https://alto-os.com/docs/hello) or [a site that supplies an AI service](https://alto-os.com/docs/ai).
+**Download project** includes the app, its host if it has one, and a README with the commands to run it.
+
+- The app uses [`@alto-os/sdk`](https://www.npmjs.com/package/@alto-os/sdk) to call Alto and build a bundle with Vite, Next.js or `pack()`.
+- The site uses [`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host) to embed the app with `<AltoApp>` or `embedApp` and provide services.
+
 Inside this repository, the examples and gallery use both packages from the workspace. The gallery’s Code tab
 and the ZIPs in [Alto docs](https://alto-os.com/docs) use the npm versions listed in
 [`gallery/published.ts`](gallery/published.ts). A new version can land on main before npm makes it available.
@@ -45,22 +45,23 @@ cd apps/examples
 pnpm dev          # packs every example's app, then serves the gallery on http://127.0.0.1:10195
 ```
 
-The apps run in Alto's hosted sandbox (`https://{key}.apps.auiusercontent.com`), exactly as on a real site, so the
-gallery needs the network.
-`vite` doesn't rebuild apps: after changing one, run `pnpm apps` (or `pnpm apps <slug>`) and reload.
+The website loads each app in Alto’s hosted sandbox, so you need a network connection.
+Vite reloads the gallery when you edit it. To rebuild an example’s app, run `pnpm apps <slug>` and refresh.
 
-The gallery is also an Alto app: `pnpm build:app` packs it, every example's bundle inside, into
-`dist-app/gallery.wbn`. Open that in Alto and each example runs as an app inside the gallery app, on an origin of its
-own for that place, with storage of its own. Two things differ there. The examples' `/api/<route>` files are the app's
-server (`gallery/app-server.ts`, `alto({ server })`), which Alto runs in its cloud or, without one, in the gallery's
-page; Error reports works as on the site. And inside an app, an
-embedded app's AI calls and permission asks go up to Alto, which asks you and counts the spend: the host page's own
-`services`, `permissions`, `onPermissionRequest` and `spendLimit` answer none of them, so the AI, Permissions and spend
-examples show Alto's AI and prompts rather than their own host's. Alto checks those AI calls against the gallery's own manifest, so
-`manifest.json` lists `"ai"` in `alto.apis` itself.
+### Try the installed gallery
 
-The AI-through-your-backend example answers with a real model when the server has `ANTHROPIC_API_KEY`; without it,
-it shows the "unavailable" error a keyless site gives.
+Run `pnpm build:app` here to create `dist-app/gallery.wbn`. [Sign your test build](https://alto-os.com/docs/distribute)
+and open it in Alto with **App file**. Articles, source, screenshots, project ZIPs and the sample timetable
+travel in the bundle. Once the gallery opens, you can disconnect and still read a new article or save a project.
+
+In Alto, each nested app has its own storage. Requests to `/api/<route>` go to the gallery’s
+[app server](gallery/app-server.ts). For example, you can test Error reports inside Alto.
+
+The outer host decides which AI service to use, who grants access and how to count spending.
+The installed gallery opens the **AI** and **Permissions and spend** examples on **Get project**.
+Run the downloaded site to try its model, permission dialog or budget. **AI through your backend**
+can make a paid request when you supply `ANTHROPIC_API_KEY` on the server. With no key it demonstrates
+the `unavailable` response.
 
 ## Layout
 
@@ -81,8 +82,8 @@ examples/
     01-hello/        an example: an app alone
       README.md        title (the first "# " line) and what the example shows, rendered above it; a "## "
                        section after that (Notes) is for its readers here, not shown
-      prompt.md        optional: what the agent that made it was asked (its Source tab)
-      trajectory.json  optional: that agent's run, as a trajectory (its Source tab), which
+      prompt.md        optional: what the agent that made it was asked (its Agent run tab)
+      trajectory.json  optional: that agent's run, as a trajectory (its Agent run tab), which
                        `node scripts/trajectory.ts <session log> <area>/<example>` writes from a Claude Code log
       base.json        optional: what the agent started from (one of bases/, or a GitHub folder at a commit), and
                        the base's text of each file it changed, which `node scripts/base.ts <area>/<example>
@@ -138,19 +139,22 @@ slug, unique across areas, in its URL (`#/hello`) and its bundle's (`/apps/hello
 own `build` and copies its `dist/app.wbn` into the gallery's `public/apps/` as `<slug>.wbn`. The gallery serves every
 example's backend on one origin, so a route name (`/api/ai`) belongs to one example only.
 
-An example opens on its App tab, the running app, in its own host page or, for an app alone, the gallery's. Beside it
-is a Code tab per codebase, Code for an app alone, Host Code and App Code for a host and an app, each what a
-fresh copy of that folder holds, as a tree beside the open file's code. A file in the URL (`#/ai/host/src/host.tsx`,
-`#/hello/app/vite.config.ts`) opens its codebase's tab on that file. Each example's essential lines are highlighted,
-and its tabs open on the first file that has some: for an example an agent made from a base (base.json), exactly the
-lines it changed and the files it added; for the others, the lines it teaches, which `gallery/essentials.ts` names by
-their text, so an edit can't move one onto another line. The trees are [`@pierre/trees`](https://trees.software)
-and the code [`@pierre/diffs`](https://diffs.com)'s `File`, Pierre's Shiki-based viewer, light or dark with the page.
-Last comes Source (`#/<slug>/source`), where the example came from, as a chat: the prompt it was made from as the
-person's message, then the agent's turns under the model and effort it ran at, its words and its tool calls (shell
-commands as lines after a terminal icon green or red by how they ended, folded by cmdfold; a click opens what came back), and
-the run's totals at the end (`gallery/Transcript.tsx`, reading the run with @assistant-ui/trajectory's types); an example that
-keeps neither says so. React and Vite keeps both: `bases/react-vite`, and a Bakeoff run that added Alto to it.
+### Move between an example and its files
+
+- **App** runs the example. Switch to the code and back to keep what you’ve entered.
+- **Code** opens the file used in the [public example](https://alto-os.com/docs/hello).
+  Examples with a site have separate **Host code** and **App code** tabs.
+  Link to a file with `#/hello/app/vite.config.ts` or `#/ai/host/src/host.tsx`.
+  Each tab remembers its selected file. **Copy** copies the whole file.
+- **Get project** (`#/hello/project`) has the same ZIP, commands and checks as the website.
+  [published.ts](gallery/published.ts) picks the files to highlight and the npm versions.
+  The archive builder in [projects.ts](../../workers/dashboard/explore/projects.ts) lists the files that ship.
+- **Agent run** (`#/hello/source`) appears when an example includes its prompt or a record of the run.
+  Open a tool call to see its result. [Transcript.tsx](gallery/Transcript.tsx) renders the conversation.
+
+In Code, a dot marks a file with highlighted lines. For an example with `base.json`, the highlights
+show what the agent changed. For the others, [essentials.ts](gallery/essentials.ts) identifies the lines
+by their contents. The file tree and code viewer use [Trees](https://trees.software) and [Diffs](https://diffs.com).
 
 Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another
 example's app has a copy of that app (Asking for permission, The built-in dialog, Spend limit and Failing an AI call
@@ -159,7 +163,9 @@ model; a change to one goes to its copies too.
 
 ## Run one on its own
 
-Copy an example's folder anywhere, set its `"workspace:*"` versions to npm's (as its Code tab in the gallery shows
+For a standalone copy, choose **Get project** in the gallery, then **Download project**. Unzip it and follow its README.
+
+If you're working from a checkout, copy the example’s folder and set its `"workspace:*"` versions to npm's (as its Code tab in the gallery shows
 them), then install each of its packages (`pnpm install` in `app/`, and in `host/` if it has one). A host and an app:
 
 ```sh
@@ -207,15 +213,20 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 
 ## Deploy
 
-[Alto examples](https://alto-os.com/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples) is also a standalone app (Mint store `assistant-ui`, app `examples`). Its ID still uses the original publisher domain. Add `#/<slug>` to open an article such as `#/what-is-alto`.
+[Alto examples](https://alto-os.com/a/did:web:alto-os.com:apps:examples) has its own signed release.
+Append `#/what-is-alto` to open a guide. Check `#/hello/project` against your new build before release.
+Publishing the dashboard updates [the website](https://alto-os.com/docs). A change to the installed
+gallery, including its guides or package versions, needs an app release too.
 
-A change to a dependency such as `@alto-os/host` needs a new release of the app. To publish, run these commands from the repository root.
+To build the app and compare it with the App Store without publishing, run this from the repository root.
 
 ```sh
-pnpm --dir apps/examples build:app
-node apps/mint/cli/mint.ts deploy apps/examples/dist-app/gallery.wbn --app examples
-node apps/mint/cli/mint.ts promote examples <deploy id>
+pnpm app publish examples --check --did did:web:alto-os.com:apps:examples
 ```
 
-Installed copies run the old build until you promote. Bakeoff's runner copies `gallery/docs/` into its agents' kit in
-its own build.
+Wait for the host to commit the [app’s identity change](../../workers/dashboard/app-moves.ts)
+before putting the new DID in [manifest.json](manifest.json). Once the manifest names the committed DID,
+land the changes on main and use the [first-party release process](../../scripts/app-publish.mjs).
+Verify the released version by opening the app link and downloading a project.
+
+Bakeoff’s runner takes its own copy of `gallery/docs/` when it builds.

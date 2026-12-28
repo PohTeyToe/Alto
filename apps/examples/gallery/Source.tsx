@@ -2,12 +2,12 @@
 // file's code beside it, as Bakeoff shows a run's files. Both are Pierre's and as they come: the tree is @pierre/trees,
 // the code @pierre/diffs's File (GitHub's light or dark theme, code-theme.ts, by the page's prefers-color-scheme), an image as itself.
 // The example's highlighted lines (what its agent changed, or its essential lines: essentials.ts) are highlighted, and
-// the tree marks the files that have them. A chunk of its own, which the page loads and draws hidden once it is idle
-// (App.tsx useMounted), so the App tab doesn't wait for it and the Code tab opens at once.
+// the tree marks the files that have them. Loaded on the first visit to a Code tab.
+import { copyText } from "alto-ui/clipboard";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File } from "@pierre/diffs/react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { loadGrammars, PAGE_BACKGROUND, THEMES } from "./code-theme.ts";
 import type { Codebase, SourceFile } from "./examples.ts";
 
@@ -16,13 +16,6 @@ const LANGS: Record<string, string> = { webmanifest: "json", gitignore: "text" }
 
 /** The language Diffs highlights a file in. */
 const langOf = (path: string) => LANGS[path.slice(path.lastIndexOf(".") + 1)] ?? getFiletypeFromFileName(path);
-
-// The phone layout (styles.css): code wraps instead of scrolling sideways.
-const phone = matchMedia("(max-width: 760px)");
-const subscribe = (fn: () => void) => {
-  phone.addEventListener("change", fn);
-  return () => phone.removeEventListener("change", fn);
-};
 
 // What marks a file with highlighted lines, in the tree and the phone's picker.
 const MARK = "●";
@@ -39,6 +32,24 @@ function highlightCSS(lines: number[]): string | undefined {
   return `${any("data-line")} { ${bg("82%", "75%")} }\n${any("data-column-number")} { ${bg("75%", "60%")} color: var(--diffs-selection-number-fg); }`;
 }
 
+function CopyFile({ contents }: { contents: string }) {
+  const [label, setLabel] = useState("Copy");
+  useEffect(() => {
+    if (label === "Copy") return;
+    const reset = setTimeout(() => setLabel("Copy"), 2500);
+    return () => clearTimeout(reset);
+  }, [label]);
+  async function copy() {
+    try {
+      await copyText(contents);
+      setLabel("Copied");
+    } catch {
+      setLabel("Can’t copy");
+    }
+  }
+  return <button type="button" className="copy-file" onClick={copy} aria-live="polite">{label}</button>;
+}
+
 export default function Source({ slug, codebase, file }: { slug: string; codebase: Codebase; file: SourceFile }) {
   const files = codebase.files;
   const [text, setText] = useState<{ file: SourceFile; contents: string } | { file: SourceFile; error: string }>();
@@ -52,7 +63,6 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
       live = false;
     };
   }, [file]);
-  const wrap = useSyncExternalStore(subscribe, () => phone.matches);
   // The file shown until the next one is read and its grammar is in (a moment, from the bundle): never a loader or a blank pane between files.
   const shown = text;
   const showing = shown?.file ?? file;
@@ -82,8 +92,9 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
               </option>
             ))}
           </select>
+          {contents !== undefined && showing === file && !file.image && <CopyFile key={file.path} contents={contents} />}
         </div>
-        <div className="code">
+        <div key={showing.path} className="code" role="region" aria-label={showing.path} tabIndex={0}>
           {!shown ? null : "error" in shown ? (
             <p className="error pad">{shown.error}</p>
           ) : showing.image ? (
@@ -91,7 +102,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
           ) : (
             <File
               file={{ name: showing.path, contents: shown.contents, lang: langOf(showing.path) }}
-              options={{ theme: THEMES, disableFileHeader: true, overflow: wrap ? "wrap" : "scroll", unsafeCSS: `${PAGE_BACKGROUND} ${css ?? ""}` }}
+              options={{ theme: THEMES, disableFileHeader: true, overflow: "wrap", unsafeCSS: `${PAGE_BACKGROUND} ${css ?? ""}` }}
             />
           )}
         </div>
