@@ -14,8 +14,8 @@ import { useAppName } from "alto-ui/app-name";
 import { beginning, draftOf, keptBegun, madeForKept, startsHere, useBegun, type Begun } from "alto-ui/begun";
 import { errorText } from "alto-ui/error-text";
 import { useProfiles } from "alto-ui/here";
-import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection, type Toast } from "alto-ui/kit";
-import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
+import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
+import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { markOf, MOVING, movingOut, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
@@ -354,10 +354,6 @@ function putPicture(key: string, data: string): boolean {
   }
 }
 const NO_PICTURE = "This browser has no room left for that picture, so it isn't on the board. Delete something to make room, or sign in to keep your board in your account.";
-/** This browser has no room for the last changes. */
-const FULL: Toast = { id: 1, problem: true, ...fullNote("board") };
-/** The board is gone from this browser, and was changed here since. */
-const GONE: Toast = { id: 2, problem: true, ...goneNote("board") };
 
 /** Too much for a link: what it holds, and the way on. */
 const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures or drawing off it.";
@@ -367,7 +363,7 @@ const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures
  * has it open shares it (alto-ui/shared-kept).
  */
 function LocalBoard({ storage, first }: { storage: string; first?: () => State }) {
-  // Where this browser's storage is full, the board goes on in this page, which says so (FULL).
+  // Where this browser's storage is full, the board goes on in this page, which says so (useUnkeptNote).
   const [state, change, unkept] = useKept<State>(storage, boardIn, () => {
     if (!first) return { items: [], settings: DEFAULTS };
     // Nothing kept for it yet, and it starts as something (Welcome): kept at once, so it moves into the person's file
@@ -382,8 +378,7 @@ function LocalBoard({ storage, first }: { storage: string; first?: () => State }
   });
   /** The data of pictures taken out of this browser to make room (sweep), for an undo. */
   const memory = useRef(new Map<string, string>());
-  /** The person closed the note that the last change isn't kept: it is back with the next that isn't. */
-  const [closed, setClosed] = useState(false);
+  const { note, close, refused } = useUnkeptNote("board", unkept);
   const latest = useRef(state);
   latest.current = state;
   /** Takes the pictures no item shows out of this browser, but for `but`: those of what was deleted stay until their room is needed. Whether there were any. */
@@ -413,7 +408,7 @@ function LocalBoard({ storage, first }: { storage: string; first?: () => State }
       // Gone: what was just put here for a picture goes too, back into this page.
       if (why === "gone") sweep(kept(storage)?.items ?? []);
       else if (why && sweep(made.items)) why = change((s) => s);
-      if (why) setClosed(false);
+      if (why) refused();
     };
     const command = (method: string, ...params: unknown[]) => run({ method, params } as unknown as Statewire.Command<Commands>);
     return {
@@ -434,7 +429,7 @@ function LocalBoard({ storage, first }: { storage: string; first?: () => State }
   const pictures = useCallback(async (id: string) => picture(id), [storage]);
   return (
     // Its pictures are kept small, so that many fit in this browser. Shared from an account only: Alto's sheet says so, with Sign in.
-    <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={() => alto.share()} note={!unkept || closed ? undefined : unkept === "gone" ? GONE : FULL} onCloseNote={(id) => (id === FULL.id || id === GONE.id) && setClosed(true)} />
+    <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={() => alto.share()} note={note} onCloseNote={close} />
   );
 }
 

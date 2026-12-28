@@ -13,7 +13,7 @@ import { AppName } from "alto-ui/app-name";
 import { beginning, draftOf, keptBegun, madeForKept, startsHere, useBegun, type Begun } from "alto-ui/begun";
 import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useDraft, useNarrow, type Toast } from "alto-ui/kit";
-import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
+import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
@@ -150,19 +150,13 @@ const MOVE_WORDS: MoveWords = {
   elsewhere: { text: "Some stickies you made signed out may still be only on this device", detail: "To finish, open the board they were moving into in this browser." },
 };
 
-/** The board is gone from this browser, and was changed here since. */
-const GONE: Toast = { id: 1, problem: true, ...goneNote("board") };
-/** This browser has no room for the last changes. */
-const FULL: Toast = { id: 2, problem: true, ...fullNote("board") };
-
 /** A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Every window that has it open shares it (alto-ui/shared-kept). */
 function LocalBoard({ storage }: { storage: string }) {
   const [state, put, unkept] = useKept<State>(storage, boardIn, () => ({ notes: [] }));
-  /** The person closed the note that the last changes aren't kept: it is back with the next that isn't. */
-  const [closed, setClosed] = useState(false);
+  const { note, close, refused } = useUnkeptNote("board", unkept);
   const [send] = useState<Send>(() => {
     const change = (next: (notes: Note[]) => Note[]) => {
-      if (put((s) => ({ notes: next(s.notes) }))) setClosed(false);
+      if (put((s) => ({ notes: next(s.notes) }))) refused();
     };
     const edit = (id: string, to: Partial<Note>) => change((notes) => notes.map((n) => (n.id === id ? { ...n, ...to } : n)));
     return {
@@ -173,7 +167,7 @@ function LocalBoard({ storage }: { storage: string }) {
       remove: async (id) => change((notes) => notes.filter((n) => n.id !== id)),
     };
   });
-  return <Board state={state} send={send} canEdit note={!unkept || closed ? undefined : unkept === "gone" ? GONE : FULL} onCloseNote={(id) => (id === GONE.id || id === FULL.id) && setClosed(true)} />;
+  return <Board state={state} send={send} canEdit note={note} onCloseNote={close} />;
 }
 
 /**

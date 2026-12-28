@@ -1,8 +1,8 @@
 import { AppName } from "alto-ui/app-name";
 import { Toasts } from "alto-ui/kit/toasts";
-import { goneNote } from "alto-ui/shared-kept";
+import { useUnkeptNote } from "alto-ui/shared-kept";
 import { alto } from "@alto-os/sdk";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { download } from "./canvas/export";
 import { useKeyboard } from "./canvas/useKeyboard";
@@ -71,9 +71,11 @@ const sameKept = (a: Record<string, unknown>, b: Record<string, unknown>) => Obj
 /** Whether a field has the caret: what is typed there, a color's code, say, is no change yet, so Alto looks for itself (alto.onRestart). */
 export const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches("input, textarea, [contenteditable]");
 
-/** Saves the editor's state a moment after each change; "failed" while a write failed and none since has confirmed it all, "gone" once what was kept here isn't any more. */
-function useAutosave(editor: Editor, storage: Storage, kept: Kept) {
+/** Saves the editor's state a moment after each change; "failed" while a write failed and none since has confirmed it all, "gone" once what was kept here isn't any more. `onGone`: at each save refused for that. */
+function useAutosave(editor: Editor, storage: Storage, kept: Kept, onGone: () => void) {
   const [saveError, setSaveError] = useState<"failed" | "gone">();
+  const gone = useRef(onGone);
+  gone.current = onGone;
   useEffect(() => {
     /** What the last flush sent (the next one sends only if the state moved from it). */
     let saved = kept(editor.getState());
@@ -102,6 +104,7 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept) {
         (error: unknown) => {
           console.error("[frame] save failed", error);
           setSaveError(error instanceof Gone ? "gone" : "failed");
+          if (error instanceof Gone) gone.current();
           // Not saved: the next flush (an edit, the page hiding) tries again from what a write confirmed, never from a
           // write still on its way. Two in flight (a document save, then a viewport patch) can both fail: the retry
           // is then a document save again. A failed viewport patch alone stays a viewport-only write, never this
@@ -134,18 +137,15 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept) {
   return saveError;
 }
 
-/** The design is gone from this browser, and was changed here since. */
-const GONE = [{ id: 1, problem: true, ...goneNote("design") }];
-
 function EditorShell({ storage, kept, isPhone, layer }: { storage: Storage; kept: Kept; isPhone: boolean; layer?: ReactNode }) {
   const editor = useEditor();
   const [sheet, setSheet] = useState<Sheet>(null);
   const hasSelection = useEditorState((s) => s.selection.length > 0);
   useKeyboard(editor);
   // Shown only for a local file: a cloud file keeps just its viewport here, and its design is safe in the LiveWorker.
-  const error = useAutosave(editor, storage, kept);
+  const error = useAutosave(editor, storage, kept, () => refused());
   const saveError = kept === keepDocument ? error : undefined;
-  const [closed, setClosed] = useState(false);
+  const { note, close, refused } = useUnkeptNote("design", saveError === "gone" ? "gone" : undefined);
   return (
     <Layout
       isPhone={isPhone}
@@ -162,7 +162,7 @@ function EditorShell({ storage, kept, isPhone, layer }: { storage: Storage; kept
       }
     >
       <Canvas>{layer}</Canvas>
-      {saveError === "gone" && !closed && <Toasts toasts={GONE} onClose={() => setClosed(true)} />}
+      {note && <Toasts toasts={[note]} onClose={close} />}
       {isPhone && !sheet && (
         <div className="absolute bottom-3 left-3 flex gap-0.5 rounded-lg border border-line bg-panel p-0.5 shadow-sm">
           <HistoryButtons />
