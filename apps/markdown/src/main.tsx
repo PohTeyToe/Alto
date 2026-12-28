@@ -13,7 +13,7 @@ import { beginAt, findAgain } from "alto-ui/find-again";
 import { useCanWrite } from "alto-ui/live";
 import { useMoveIn, type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
-import { rebase } from "alto-ui/rebase";
+import { rebase, stretch } from "alto-ui/rebase";
 import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -258,12 +258,13 @@ async function hear(doc: { text: string; rev: number }): Promise<boolean> {
 
 const copyHere = () => void saveDoc(id, text).catch(() => {});
 
-/** A save of it: the cloud first, as nothing after a wait is carried out once the page goes. */
+/** A save of it: the cloud first, as nothing after a wait is carried out once the page goes. Not over a text of the cloud's that nobody here has seen yet (startLinked). */
 function sendLinked(file: LiveText): true {
-  if (file.data !== text) file.save(text);
+  if (known && file.data !== text) file.save(text);
   copyHere();
   nameFile();
-  say("Saved");
+  // While the line is down, what says so stays.
+  if (known && file.status.state !== "offline" && file.status.state !== "error") say("Saved");
   return true;
 }
 
@@ -277,7 +278,10 @@ function applyRemote(incoming: string) {
   redraw();
 }
 
-/** Opens it: the cloud's text, or while that is slow or out of reach this device's copy, until it comes. */
+/**
+ * Opens it: the cloud's text, or while that is slow or out of reach this device's copy, until it comes. With no copy it
+ * isn't open before: an empty box would pass for the document, and what is typed there would go over everyone's text.
+ */
 async function startLinked(file: LiveText) {
   live = file;
   file.onChange(applyRemote);
@@ -287,15 +291,26 @@ async function startLinked(file: LiveText) {
   });
   const copy = await loadDoc(id).catch(() => undefined);
   if (copy) text = copy.text;
-  const first = await Promise.race([file.loaded(), new Promise<undefined>((r) => setTimeout(r, copy ? 1500 : 10_000))]);
+  const first = await (copy ? Promise.race([file.loaded(), new Promise<undefined>((r) => setTimeout(r, 1500))]) : file.loaded());
   if (first !== undefined) {
     text = first;
     return copyHere();
   }
   known = false;
-  void file.loaded().then((t) => {
+  const old = text;
+  void file.loaded().then((theirs) => {
     known = true;
-    applyRemote(t);
+    // What was typed over the old copy meanwhile goes over the cloud's text; where both changed the same, below it.
+    const both = rebase(old, text, theirs);
+    const { from, toB } = stretch(old, text);
+    const end = text.indexOf("\n", toB);
+    const lines = text.slice(text.lastIndexOf("\n", from - 1) + 1, end < 0 ? undefined : end);
+    const next = both.lost && lines.trim() ? `${theirs.trimEnd()}\n\n${lines}` : both.text;
+    const mine = next !== theirs;
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    applyRemote(next);
+    if (mine) void flush(true);
   });
 }
 
@@ -329,7 +344,7 @@ async function place(incoming: string) {
   try {
     const made = await alto.newLiveFile();
     // The new file takes it from here: on a host, it moves into the file (moveOf).
-    if (made) await saveDoc(made.id, incoming);
+    if (made) await saveDoc(made.id, incoming).catch(() => say("This browser has no room for the import, so the new document is empty.", 0));
   } catch {
     say("Open Markdown from Alto to make new documents.");
   }
