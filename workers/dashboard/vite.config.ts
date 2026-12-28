@@ -7,6 +7,7 @@ import { altoRegistry } from "../../apps/registry/serve.ts";
 import { altoAppIcons } from "../../scripts/app-icons.ts";
 import { appKit } from "../../scripts/app-kit.ts";
 import { altoPwa } from "../../scripts/pwa.ts";
+import { brotli } from "../../scripts/brotli.ts";
 import { reactRuntime, reactTemplate } from "../../scripts/react-runtime.ts";
 import { altoRelay } from "../../scripts/relay.ts";
 import { devBackend, devBackendProxy } from "../../scripts/dev-backend.ts";
@@ -70,6 +71,7 @@ export default defineConfig(() => ({
     // Sign-in and the cloud: the dashboard Worker and the cloud under wrangler dev (scripts/dev-backend.ts).
     devBackend(),
     altoPwa(),
+    brotli(),
     altoAppIcons(),
     altoRegistry(),
     reactTemplate(),

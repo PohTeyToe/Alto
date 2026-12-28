@@ -513,7 +513,7 @@ async function appFile(request: Request, env: Env): Promise<Response> {
       file = { ...file, did: id };
     }
   }
-  if (!file) return env.ASSETS.fetch(request);
+  if (!file) return (await squeezedFile(request, env, pathname)) ?? env.ASSETS.fetch(request);
   if (!env.CLOUD) return NOT_FOUND();
   let hash: string | undefined;
   if (file.kind === "build") hash = buildHashes.get(`${file.did}#${file.build}`);
@@ -1310,6 +1310,23 @@ async function keptFile(request: Request, env: Env, pathname: string): Promise<R
   });
 }
 
+/**
+ * One of the shell's scripts or styles as the build compressed it (scripts/brotli.ts), for a browser that takes Brotli.
+ * Any other request, a Range's too, gets the file itself, which Cloudflare compresses.
+ */
+async function squeezedFile(request: Request, env: Env, pathname: string): Promise<Response | undefined> {
+  const type = /^\/assets\/[^/]+\.(js|css)$/.exec(pathname)?.[1];
+  // Cloudflare writes the header anew for a Worker: what the browser takes is in `cf`.
+  const takes = (request as { cf?: { clientAcceptEncoding?: string } }).cf?.clientAcceptEncoding ?? request.headers.get("Accept-Encoding");
+  if (!type || request.method !== "GET" || request.headers.has("Range") || !/\bbr\b(?!\s*;\s*q=0(?:\.0*)?(?:,|$))/.test(takes ?? "")) return undefined;
+  const res = await env.ASSETS.fetch(new Request(new URL(`${pathname}.br`, request.url)));
+  if (!res.ok || (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+    void res.body?.cancel();
+    return undefined;
+  }
+  return new Response(res.body, { headers: { "Content-Type": type === "js" ? "text/javascript" : "text/css", "Content-Encoding": "br", Vary: "Accept-Encoding" }, encodeBody: "manual" } as ResponseInit);
+}
+
 /** A built file named by its contents' hash: the shell's, or the landing page's. */
 const isHashed = (pathname: string) => pathname.startsWith("/assets/") || pathname.startsWith("/explore/assets/");
 
@@ -1484,7 +1501,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     }
     if (pathname.startsWith("/static/")) res = await ranged(request, res);
   }
-  const out = new Response(res.body, res);
+  // squeezedFile's is compressed already. A new Response doesn't take that from the one it is made of.
+  const squeezed = isHashed(pathname) && res.headers.has("Content-Encoding");
+  const out = new Response(res.body, squeezed ? ({ status: res.status, headers: res.headers, encodeBody: "manual" } as ResponseInit) : res);
   const h = out.headers;
   h.set("X-Content-Type-Options", "nosniff");
   h.set("X-Frame-Options", "DENY");
