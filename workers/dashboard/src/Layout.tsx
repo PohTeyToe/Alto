@@ -73,7 +73,7 @@ const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ def
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./share/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./components/SignInProblem").then((m) => ({ default: m.SignInProblem })));
-const PermissionPrompts = lazy(() => import("./components/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
+const PermissionPrompts = lazy(() => import("./permissions/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
 const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));
 const AgentBridge = lazy(() => import("./components/AgentBridge").then((m) => ({ default: m.AgentBridge })));
 const loadQuickOpen = () => import("./components/QuickOpen");

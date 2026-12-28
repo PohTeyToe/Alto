@@ -142,7 +142,7 @@ export async function removeConnection(id: string, app?: string): Promise<boolea
   return removed;
 }
 
-// --- Adding a custom connection: Alto's own dialog (ConnectionDialog in src/components/PermissionPrompts.tsx).
+// --- Adding a custom connection: Alto's own dialog (ConnectionDialog in src/permissions/PermissionPrompts.tsx).
 
 /** What a custom connection is added for: the app, and the file whose LiveWorker is to use it, if one. */
 interface AddTarget {

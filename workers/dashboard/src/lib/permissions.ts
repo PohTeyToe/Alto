@@ -23,7 +23,7 @@ import { shownName } from "./shown-name";
 import { META, committed, done, req, store } from "./db";
 import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "./ai-budget";
 import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "./decisions";
-import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "./grant-outbox";
+import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "../permissions/grant-outbox";
 import { DEFAULT_LIMIT } from "./ai-spend";
 import { loadAccount } from "./cloud";
 import { signedIn } from "./account-resource";
@@ -139,7 +139,7 @@ const KEY = "permissions";
 /**
  * Signed in, the account is the one copy of each app's AI grant (with its limit, src/lib/ai-account.ts) and provider
  * grants (src/lib/connections-account.ts): they're read there with this device's waiting changes on top, and written
- * through the outbox (src/lib/grant-outbox.ts), so a change on one device holds on every other. This device's copy is
+ * through the outbox (src/permissions/grant-outbox.ts), so a change on one device holds on every other. This device's copy is
  * used signed out; what was made signed out moves into the outbox at the next sign-in (moveSignedOutGrants).
  */
 export const inAccount = (cap: Capability): boolean => cap === "ai" || cap === "notifications" || isProvider(cap);

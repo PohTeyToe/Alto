@@ -7,7 +7,7 @@
 import { META, committed, req, store } from "./db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "./ai-spend";
 import { decide } from "./decisions";
-import { accountView, onOutboxChanged, type Unread } from "./grant-outbox";
+import { accountView, onOutboxChanged, type Unread } from "../permissions/grant-outbox";
 
 export const LIMITS = "ai-limits";
 const SPEND = "ai-spend";

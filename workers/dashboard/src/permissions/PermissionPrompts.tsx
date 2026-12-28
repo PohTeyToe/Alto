@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Dialog, dialogActions } from "./Dialog";
-import { AppIcon } from "./AppIcon";
+import { Dialog, dialogActions } from "../components/Dialog";
+import { AppIcon } from "../components/AppIcon";
 import {
   AI_GATEWAY_DETAIL,
   CAPABILITIES,
@@ -29,12 +29,12 @@ import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPromp
 import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
 import { loadRoles } from "../lib/roles-account";
-import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
-import { useArmed } from "./useArmed";
+import { LimitNoticeBar, LimitPicker } from "../components/SpendLimit";
+import { useArmed } from "../components/useArmed";
 import { answerLeavePrompt, type LeavePrompt } from "../lib/dbcr";
 import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
 import type { DevicePush } from "../lib/push";
-import { errorLine, noticeLine } from "./looks";
+import { errorLine, noticeLine } from "../components/looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
 import { NotConfirmed } from "../lib/device-key";
 import { useSetUpWords } from "../lib/mac-app";

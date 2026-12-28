@@ -1,14 +1,14 @@
 import { Fragment, useEffect, useState } from "react";
-import { AiSpendRow } from "./SpendLimit";
-import { useAiGateway } from "./useAiGateway";
-import { useArmed } from "./useArmed";
-import { ghostButton } from "./Button";
-import { settingsAside, settingsHint, settingsSaved } from "./looks";
+import { AiSpendRow } from "../components/SpendLimit";
+import { useAiGateway } from "../components/useAiGateway";
+import { useArmed } from "../components/useArmed";
+import { ghostButton } from "../components/Button";
+import { settingsAside, settingsHint, settingsSaved } from "../components/looks";
 import { stopVoice } from "../lib/capabilities/voice";
 import { loadCloudAi, onCloudAiChanged, putInstead } from "../lib/ai-account";
 import { BUILT_IN, type InsteadAnswers } from "../lib/ai-spend";
 import { onAccount } from "../lib/cloud";
-import { onOutboxChanged, pendingOf, type AccountCap } from "../lib/grant-outbox";
+import { onOutboxChanged, pendingOf, type AccountCap } from "./grant-outbox";
 import { CAPABILITIES, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Kept } from "../lib/permissions";
 
 const GRANT_LABEL = { granted: "Allowed", denied: "Not allowed" } as const;

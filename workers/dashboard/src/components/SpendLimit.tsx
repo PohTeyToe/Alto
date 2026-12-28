@@ -8,7 +8,7 @@ import { AppIcon } from "./AppIcon";
 import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, limitUsedUp, parseLimit, type SpendLimit } from "../lib/ai-spend";
 import { limitOf, localSpent, onBudgetChanged, setLimit } from "../lib/ai-budget";
 import { loadCloudAi, onCloudAiChanged } from "../lib/ai-account";
-import type { Unread } from "../lib/grant-outbox";
+import type { Unread } from "../permissions/grant-outbox";
 import { useAccount } from "../lib/cloud";
 import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "../lib/permissions";
 import { ghostButton } from "./Button";
