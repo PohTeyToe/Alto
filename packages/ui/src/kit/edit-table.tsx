@@ -21,6 +21,8 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
   /** The cell a word is being composed in (Japanese, an accent), and what it shows until that is done. */
   const [composed, setComposed] = useState<At & { words: string }>();
   const look = (field: HTMLTextAreaElement) => void (shown.current = { words: field.value, from: field.selectionStart, to: field.selectionEnd });
+  /** The cell the keyboard is in, also as its field goes from the page with a row that somebody else took out. */
+  const held = useRef<At | undefined>(undefined);
   /** The rows as last drawn. */
   const drawn = useRef(rows);
   useLayoutEffect(() => {
@@ -28,11 +30,12 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
     drawn.current = rows;
     if (next.current || rows === was) return;
     // Someone else put in, took out or moved a row or a column: the keyboard goes along with the cell it is in.
-    const field = document.activeElement;
-    const [r, c] = field instanceof HTMLTextAreaElement && node.current?.contains(field) ? field.dataset.cell!.split(":").map(Number) : [];
-    const to = r === undefined ? undefined : movedCell(was, rows, { r, c: c! });
-    const there = to && cell(to);
-    if (!there || there === field) return;
+    if (!held.current) return;
+    const to = movedCell(was, rows, held.current);
+    // Taken out itself: the cell in its place is another one, and nothing is typed into that unasked.
+    if (!to) return void cell(held.current)?.blur();
+    const there = cell(to);
+    if (!there || there === document.activeElement) return;
     const { words, from, to: till } = shown.current;
     there.focus({ preventScroll: true });
     there.setSelectionRange(carried(words, there.value, from), carried(words, there.value, till));
@@ -163,7 +166,7 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
                       {onChange && !c && grip("row", r)}
                       {/* The field is as high as its words: they are written again under it, unseen, and it takes the room they do. */}
                       <div className="cells-text" data-words={`${words}\u200b`}>
-                        <textarea rows={1} data-cell={`${r}:${c}`} aria-label={`Row ${r + 1}, column ${c + 1}`} value={composed?.r === r && composed.c === c ? composed.words : words} readOnly={!onChange} spellCheck onFocus={(e) => (look(e.currentTarget), setAt({ r, c }))} onSelect={(e) => look(e.currentTarget)} onCompositionStart={(e) => setComposed({ r, c, words: e.currentTarget.value })} onCompositionEnd={() => setComposed(undefined)} onBlur={() => setComposed(undefined)} onChange={(e) => type(r, c, e.currentTarget)} onKeyDown={(e) => onKeyDown(e, r, c)} />
+                        <textarea rows={1} data-cell={`${r}:${c}`} aria-label={`Row ${r + 1}, column ${c + 1}`} value={composed?.r === r && composed.c === c ? composed.words : words} readOnly={!onChange} spellCheck onFocus={(e) => (look(e.currentTarget), setAt((held.current = { r, c })))} onSelect={(e) => look(e.currentTarget)} onCompositionStart={(e) => setComposed({ r, c, words: e.currentTarget.value })} onCompositionEnd={() => setComposed(undefined)} onBlur={() => (setComposed(undefined), (held.current = undefined))} onChange={(e) => type(r, c, e.currentTarget)} onKeyDown={(e) => onKeyDown(e, r, c)} />
                       </div>
                     </Cell>
                   );
