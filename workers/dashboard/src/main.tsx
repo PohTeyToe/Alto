@@ -24,6 +24,7 @@ import { startHomeSync } from "./lib/home-sync";
 import { finishSignOut, loadAccount, onPerson } from "./lib/cloud";
 import { readGuestDrafts } from "./lib/files";
 import { resumeHandoff } from "./lib/sign-in";
+import { tellArrived } from "./lib/arrived";
 import { backFromSignIn } from "./lib/sign-in-problem";
 import { syncAi } from "./lib/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";
@@ -198,6 +199,7 @@ function start() {
       // Drafts made without an account that are gone by now leave this device's lists. Nothing waits for it.
       else if (a.status === "signed-out") setTimeout(() => void readGuestDrafts().catch(() => {}), 3_000);
     });
+    void tellArrived().catch(() => {});
     // What an app was tried on, left by a window that went without closing it.
     if (tryFiles().length) void import("./lib/try-files").then((m) => m.sweepTryFiles()).catch(() => {});
     // This device's notifications: only for who is signed in here, and closed once their notice is gone.

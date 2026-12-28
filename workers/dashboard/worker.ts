@@ -302,6 +302,12 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
   if (env.CLOUD && request.method === "POST" && new URL(request.url).pathname === "/api/auth/logout" && res.status === 303) {
     setCookies.push(...(await endBrokerCookie(request, env.CLOUD)));
   }
+  // Another sign-in, or none: the next page is looked at whole. One that has ended takes the broker's with it: the page didn't wait to do that.
+  if (passed(request)) {
+    const ended = dropsToken(setCookies, names(request, env)) || !hasTokenCookie(request, names(request, env));
+    if (ended && env.CLOUD && pathname === "/api/auth/session") setCookies.push(...(await endBrokerCookie(request, env.CLOUD)));
+    if (ended || pathname === "/api/auth/callback" || pathname === "/api/auth/logout") setCookies.push(passedCookie(false));
+  }
   // Signed in, whoever sent them here: the next page knows that somebody is, before it can read who.
   const token = `${names(request, env).accessToken}=`;
   if (new URL(request.url).pathname === "/api/auth/callback" && setCookies.some((c) => c.startsWith(token) && !c.startsWith(`${token};`))) {
@@ -671,6 +677,13 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
     const res = await appFile(request, env);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
   }
+  // A browser whose sign-in passed all below, not long ago (PASSED_COOKIE): the page and its scripts go out at once, and
+  // the page has it all looked at again (arrived). A guest gets the same ones, and every call to the cloud is checked by itself.
+  // Not a link to a cloud file: signed out by now, they get the gate's page there.
+  if (read && !membersOnly(env) && signInReady(env) && passed(request) && hasTokenCookie(request, names(request, env)) && !(isPageLoad(request) && sharedFilePage(request, env))) {
+    const shell = notFound(await appFile(request, env), nowhere);
+    return atLanding && words ? withWords(shell, request, env, words) : shell;
+  }
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies, refused = false, resolvedWithoutWebSession = false, unread: unknown = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out.
@@ -693,7 +706,30 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // A page that is refused is the refusal's own plain page (members-only.ts page), as a file's is the refusal itself: not the landing page, which nobody signed out is shown in the shell's place.
   const answer = guest ? null : no;
   const shell = answer ?? notFound(await appFile(request, env), nowhere);
-  return withCookies(atLanding && words && !answer ? await withWords(shell, request, env, words) : shell, [...setCookies, ...broker]);
+  const mark = session && isPageLoad(request) ? [passedCookie(!no)] : [];
+  return withCookies(atLanding && words && !answer ? await withWords(shell, request, env, words) : shell, [...setCookies, ...broker, ...mark]);
+}
+
+/**
+ * The mark of a browser whose sign-in may have the shell: its next page doesn't wait for accounts, the Discord and the
+ * broker, up to 3 s (shellFile). It opens nothing. Gone with a sign-in and a sign-out (authRoute), and after PASSED_SECONDS.
+ */
+const PASSED_COOKIE = "__Host-alto.passed";
+const PASSED_SECONDS = 12 * 3600;
+const passed = (request: Request): boolean => cookiePairs(request.headers.get("cookie")).some(([name]) => name === PASSED_COOKIE);
+const passedCookie = (yes: boolean): string => `${PASSED_COOKIE}=${yes ? 1 : ""}; Path=/; SameSite=Lax; HttpOnly; Secure; Max-Age=${yes ? PASSED_SECONDS : 0}`;
+
+/**
+ * What a page load looks at, asked by the page itself once it is there (src/lib/arrived.ts): its sign-in renewed, the
+ * gates, the broker's cookie. The next page load goes by it. `refused`: this one would have been the gate's page.
+ */
+async function arrived(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+  if (request.headers.get("sec-fetch-site") !== "same-origin") return Response.json({ error: "own-page-only" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  const { session, setCookies, refused = false, resolvedWithoutWebSession = false, unread: unknown = false } = await sessionOf(request, env, ctx);
+  const unsure = unknown || signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
+  const no = (membersOnly(env) && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null) ?? (await discordRefusal(request, session, env, env.CLOUD, false));
+  const broker = env.CLOUD && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
+  return withCookies(Response.json({ refused: !!session && !!no }, { headers: { "Cache-Control": "no-store" } }), [...setCookies, ...broker, ...(unsure ? [] : [passedCookie(!!session && !no)])]);
 }
 
 /** The shell's page as a 404, where nothing can be at the address (`nowhere`). A file that is there (/static/alto.mp4) is itself. */
@@ -1426,7 +1462,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
       : null;
     // Joining Alto's Discord (discord-gate.ts), for its gate.
     const discord = handoff ? null : await discordAuthRoute(request, { cloud: env.CLOUD, session: () => sessionOf(request, env, ctx) });
-    res = handoff ?? discord ?? beforeSignIn(request, env, hasTokenCookie(request, names(request, env))) ?? (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
+    res = handoff ?? discord ?? (pathname === "/api/auth/arrived" && request.method === "GET" ? await arrived(request, env, ctx) : null) ?? beforeSignIn(request, env, hasTokenCookie(request, names(request, env))) ?? (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
   } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
     res = appAnswer(await cli(request, env));
     if (res.status === 101) return res;
