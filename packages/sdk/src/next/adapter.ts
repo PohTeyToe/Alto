@@ -53,7 +53,7 @@ import { createRequire } from "node:module";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inHead, linkManifest, manifestPath } from "../../../app-bundle/src/swbn/boot-manifest.ts";
-import { ApiUses, type Uncommented } from "../apis.ts";
+import { ApiUses, scriptLanguage, type Uncommented } from "../apis.ts";
 import { SERVER_MAIN, declareServer, defaultManifest, unescapeHtml } from "../default-manifest.ts";
 import { pack } from "../pack.ts";
 import { definedValues, skippedTransforms, type NextConfig } from "./config.ts";
@@ -142,9 +142,8 @@ const nextShims: Plugin = {
 
 /** By esbuild, which writes a module without its comments once it leaves the whitespace out. */
 const uncommented: Uncommented = async (code, file) => {
-  const ext = /\.([cm]?[jt]sx?)$/.exec(file)?.[1];
-  if (!ext) return code;
-  const loader = ext.endsWith("tsx") ? "tsx" : ext.includes("t") ? "ts" : "jsx";
+  const loader = scriptLanguage(file);
+  if (!loader) return code;
   return transform(code, { loader, jsx: "preserve", minifyWhitespace: true, legalComments: "none", logLevel: "silent" }).then((r) => r.code, () => code);
 };
 

@@ -17,8 +17,10 @@ const NOTIFY = /\balto\s*\.\s*notify\s*\(/;
 /** env.alto.files.fetch in a LiveWorker's code, as written or minified. alto.files on the page has no fetch (FILES_CALLS). */
 const FILE_FETCH = /\balto\s*\.\s*files\s*\.\s*fetch\s*\(/;
 
+type Use = [Api, RegExp, string];
+
 /** Each API, the calls that use it, and how the build names them. */
-const USES: [Api, RegExp, string][] = [
+const USES: Use[] = [
   ["ai", /\bLanguageModel\b|\baiCall\s*\(/, "alto.LanguageModel"],
   ["microphone", /\bvoice\s*\.\s*transcribe\b/, "alto.voice"],
   [
@@ -43,6 +45,12 @@ const USES: [Api, RegExp, string][] = [
  */
 const SERVER_AI = new RegExp(`${AI_GATEWAY_HOST.replace(/\./g, "\\.")}|\\bLanguageModel\\b|\\baiCall\\s*\\(`);
 
+const SERVER_USES: Use[] = [["ai", SERVER_AI, "a model call in the app's server"]];
+const ACTOR_USES: Use[] = [
+  ["notifications", NOTIFY, "env.alto.notify in its LiveWorker"],
+  ["file-fetch", FILE_FETCH, "env.alto.files.fetch in its LiveWorker"],
+];
+
 /**
  * This package's own folder: its code names every API, and isn't the app's. Not `new URL("..", import.meta.url)`:
  * Vite's library build inlines that as a data: URL, which fileURLToPath rejects. In Alto's repo, where apps import
@@ -61,6 +69,13 @@ const SCRIPT = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
  * as it is when the parser can't read it (a .vue file, say), so that no call is missed.
  */
 export type Uncommented = (code: string, file: string) => string | Promise<string>;
+
+/** Plain JavaScript can contain JSX. In TypeScript the same syntax can be a type assertion. */
+export function scriptLanguage(file: string) {
+  const [path, query = ""] = file.split("?");
+  const ext = /\.([cm]?[jt]sx?)$/.exec(path!)?.[1] ?? /\.([cm]?[jt]sx?)$/.exec(query)?.[1];
+  if (ext) return ext.endsWith("tsx") ? "tsx" : ext.includes("t") ? "ts" : "jsx";
+}
 
 /** The APIs an app's code uses, each with where it was first seen. */
 export class ApiUses {
@@ -86,7 +101,7 @@ export class ApiUses {
   }
 
   /** Notes which of `among` the code of `file`, called `name` to the developer, calls: in its code alone, never in a comment. */
-  async #note(among: [Api, RegExp, string][], code: string, file: string, name: string): Promise<void> {
+  async #note(among: Use[], code: string, file: string, name: string): Promise<void> {
     const uses = (text: string) => among.filter(([api, re]) => !this.found.has(api) && re.test(text));
     // Few modules name an API at all: only those are parsed.
     if (!uses(code).length) return;
@@ -103,6 +118,23 @@ export class ApiUses {
     return (Object.keys(APIS) as Api[]).filter((a) => this.found.has(a) && !listed?.includes(a));
   }
 
+  check(manifest: string, listed: readonly string[]) {
+    const missing = this.missing(listed);
+    if (missing.length) throw new Error(`${manifest}: add ${missing.map((a) => `"${a}"`).join(", ")} to alto.apis (${this.why(missing)}).`);
+  }
+
+  async scanBuilt(bundleDir: string, main: string, kind: "server" | "actor") {
+    const name = main.replace(/^\/+/, "");
+    const file = join(bundleDir, name);
+    const rules = kind === "server" ? SERVER_USES : ACTOR_USES;
+    if (rules.every(([api]) => this.found.has(api))) return;
+    if (!existsSync(file)) {
+      if (kind === "server") this.found.set("ai", { call: "alto.server, whose module the build doesn't have to read", file: main });
+      return;
+    }
+    await this.#note(rules, readFileSync(file, "utf8"), file, name);
+  }
+
   /**
    * Lists what the code uses in the built manifest's alto.apis (`manifestFile`), keeping what it lists. A manifest
    * without alto.apis gets one, of what was found (even none): every build now declares its APIs. The app's server
@@ -115,23 +147,13 @@ export class ApiUses {
     refuseOldKey(manifest, manifestFile);
     const alto: Record<string, unknown> = manifest.alto && typeof manifest.alto === "object" ? manifest.alto : {};
     const main: unknown = alto.server && typeof alto.server === "object" ? (alto.server as { main?: unknown }).main : undefined;
-    if (typeof main === "string" && !this.found.has("ai")) {
-      const file = join(bundleDir, main.replace(/^\/+/, ""));
-      if (!existsSync(file)) this.found.set("ai", { call: "alto.server, whose module the build doesn't have to read", file: main });
-      else await this.#note([["ai", SERVER_AI, "a model call in the app's server"]], readFileSync(file, "utf8"), file, main.replace(/^\/+/, ""));
-    }
-    // The app's LiveWorkers (alto.actors' main, in the built app), read whole as built: notify() there is
-    // "notifications", files.fetch() "file-fetch".
+    if (typeof main === "string") await this.scanBuilt(bundleDir, main, "server");
     if (alto.actors && typeof alto.actors === "object") {
-      const inActors: [Api, RegExp, string][] = [
-        ["notifications", NOTIFY, "env.alto.notify in its LiveWorker"],
-        ["file-fetch", FILE_FETCH, "env.alto.files.fetch in its LiveWorker"],
-      ];
+      const modules = new Set<string>();
       for (const actor of Object.values(alto.actors as Record<string, { main?: unknown }>)) {
-        const file = typeof actor?.main === "string" ? join(bundleDir, actor.main.replace(/^\/+/, "")) : undefined;
-        if (!file || !existsSync(file)) continue;
-        await this.#note(inActors, readFileSync(file, "utf8"), file, (actor.main as string).replace(/^\/+/, ""));
+        if (typeof actor?.main === "string") modules.add(actor.main.replace(/^\/+/, ""));
       }
+      for (const file of modules) await this.scanBuilt(bundleDir, file, "actor");
     }
     const listed: unknown = alto.apis;
     const had = Array.isArray(listed) ? (listed as unknown[]).filter((a): a is string => typeof a === "string") : undefined;

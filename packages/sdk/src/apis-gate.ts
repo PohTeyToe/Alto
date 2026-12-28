@@ -3,17 +3,14 @@
 // ("not-declared"), so a build whose code calls one it doesn't list fails. alto() (vite.ts) adds it instead. No export
 // of the package.
 import type { Plugin } from "vite";
-import { ApiUses, type Uncommented } from "./apis.ts";
+import { ApiUses, scriptLanguage, type Uncommented } from "./apis.ts";
 
 /** By Vite's own parser, which says where each comment is: the rest stays as it was written. */
 export const uncommented: Uncommented = async (code, file) => {
+  const lang = scriptLanguage(file);
+  if (!lang) return code;
   const { parseSync } = await import("vite");
-  const [path, query = ""] = file.split("?");
-  const ext = /\.([cm]?[jt]sx?)$/.exec(path!)?.[1] ?? /\.([cm]?[jt]sx?)$/.exec(query)?.[1];
-  if (!ext) return code;
-  // Plain .js may hold JSX. In .ts it would be a type assertion.
-  const lang = ext.endsWith("tsx") ? "tsx" : ext.includes("t") ? "ts" : "jsx";
-  const { comments, errors } = parseSync(path!, code, { lang });
+  const { comments, errors } = parseSync(file.split("?")[0]!, code, { lang });
   if (errors.length) return code;
   let out = "";
   let at = 0;
@@ -44,8 +41,7 @@ export function apisGate(name: string, { root, manifest, listed, done }: { root:
       },
     },
     generateBundle() {
-      const missing = uses.missing(listed());
-      if (missing.length) this.error(`${manifest}: add ${missing.map((a) => `"${a}"`).join(", ")} to alto.apis (${uses.why(missing)}).`);
+      uses.check(manifest, listed());
       done?.(uses);
     },
   };

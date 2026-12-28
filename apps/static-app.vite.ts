@@ -17,7 +17,8 @@ import { basename, join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, parseAst, type Plugin } from "vite";
-import { apisGate } from "../packages/sdk/src/apis-gate.ts";
+import { ApiUses } from "../packages/sdk/src/apis.ts";
+import { apisGate, uncommented } from "../packages/sdk/src/apis-gate.ts";
 import { bundleBackend, reactShim } from "../packages/sdk/src/backend-build.ts";
 import { startupAssets } from "../packages/sdk/src/startup.ts";
 import { dependencyList } from "../scripts/dependency-list.ts";
@@ -52,11 +53,12 @@ export function staticApp(root: string, port: number, { backend, server, startup
     m.version = env("VERSION") || "0";
     if (env("BUILD")) m.alto.build = Number(env("BUILD"));
     if (env("DID")) m.alto.did = env("DID");
-    return m as { version: string; alto: { did: string } };
+    return m as { version: string; alto: { did: string; apis?: string[] } };
   }
 
   // manifest.json lists every Alto API the app calls (alto.apis): a build whose code calls one it doesn't list fails.
-  const apis = apisGate(name, { root, manifest: `${name}/manifest.json`, listed: () => (readManifest() as { alto: { apis?: string[] } }).alto.apis ?? [] });
+  const check = { root, manifest: `${name}/manifest.json`, listed: () => readManifest().alto.apis ?? [] };
+  const apis = apisGate(name, check);
 
   function manifest(): Plugin {
     const text = () => `${JSON.stringify(readManifest(), null, 2)}\n`;
@@ -77,7 +79,8 @@ export function staticApp(root: string, port: number, { backend, server, startup
   const dependencies = dependencyList(root, outDir);
 
   /** One module of the app's code that runs in the cloud: its LiveWorker (backend.js) or its server (_alto/server.js). */
-  function backendModule(backend: string, fileName = "backend.js"): Plugin {
+  function backendModule(backend: string, kind: "actor" | "server"): Plugin {
+    const fileName = kind === "actor" ? "backend.js" : "_alto/server.js";
     return {
       name: `${name}-${fileName}`,
       apply: "build",
@@ -85,6 +88,9 @@ export function staticApp(root: string, port: number, { backend, server, startup
         // The one way Alto builds a backend (backend-build.ts), as alto() builds an app's LiveWorkers.
         const path = resolve(root, backend);
         await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer), plugins: [dependencies.plugin()] });
+        const uses = new ApiUses(root, uncommented);
+        await uses.scanBuilt(outDir, fileName, kind);
+        uses.check(check.manifest, check.listed());
       },
     };
   }
@@ -140,7 +146,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
     // Its own, or a second dev server (pnpm dev's, another app's) replaces the dependencies this one serves, and both go blank.
     cacheDir: resolve(import.meta.dirname, "../node_modules/.vite", `app-${name}`),
     base: "/",
-    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), dependencies.plugin(), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_alto/server.js")] : []), listing],
+    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), dependencies.plugin(), ...(backend ? [backendModule(backend, "actor")] : []), ...(server ? [backendModule(server, "server")] : []), listing],
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true, rolldownOptions: { output: { intro } } },
   });
