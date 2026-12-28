@@ -23,6 +23,9 @@ interface Fence {
 }
 
 const OPEN = /^( {0,3}(?:(?:[-*+]|\d{1,9}[.)]) {1,4})*)(`{3,}|~{3,})/;
+/** A list item's marker, up to where its text starts. */
+const ITEM = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?=[^ ])| |$)/;
+const RULE = /^ {0,3}([-*_])(?: *\1){2,} *$/;
 const CLOSE = /^( *)(`{3,}|~{3,})\s*$/;
 const BREAK = /^---[ \t]*$/;
 const EOL = /\r\n?|\n/;
@@ -55,23 +58,50 @@ function fenceAfter(fence: Fence | undefined, line: string): Fence | undefined {
   return { mark, indent: prefix.trim() ? prefix.length : 0 };
 }
 
+/** Whether `mark`'s code block, open in a list item whose text starts at `item`, is closed there: the next such fence in `rest` is a bare one, indented as the item's text is. */
+function closesIn(item: number, mark: string, rest: readonly string[]): boolean {
+  const line = columns(rest.find((l) => l.trimStart().startsWith(mark)) ?? "");
+  return CLOSE.test(line) && line.search(/[^ ]/) >= item;
+}
+
 export const trimLeadingBlankLines = (text: string) => text.replace(/^(?:[ \t]*[\r\n])+/, "");
 const tidy = (text: string) => trimLeadingBlankLines(text).trimEnd();
 
-/** The deck's slides, in order. A deck with no text has none; a separator with nothing after it makes an empty slide. */
+/**
+ * The deck's slides, in order. A deck with no text has none; a separator with nothing after it makes an empty slide. Read
+ * by the line and not with marked's lexer, which takes every slide after an unclosed `<!--` (or a `---` in a closed one)
+ * into one.
+ */
 export function split(deck: string): Slide[] {
   if (!deck.trim()) return [];
   const slides: Slide[] = [];
   let from = 0;
   let fence: Fence | undefined;
+  /** Where the text of the list item we are in starts (the outermost), or 0. While a fence is open, the item it opened in. */
+  let item = 0;
+  /** Whether the open fence is closed in its item, once a break asked. */
+  let closes: boolean | undefined;
   let blank = true;
   let at = 0;
-  for (const line of deck.split(EOL)) {
+  const lines = deck.split(EOL);
+  for (const [i, line] of lines.entries()) {
     // The tools splice the original deck, where a CRLF takes two characters.
     const end = at + line.length;
     const next = Math.min(end + (deck.startsWith("\r\n", end) ? 2 : 1), deck.length);
+    if (line.trim()) {
+      const text = columns(line);
+      // In an open fence, only the start of another tells that the item is over: people don't always indent the code in one.
+      if (text.search(/[^ ]/) < item && (!fence || (OPEN.test(text) && !CLOSE.test(text)))) item = 0;
+      if (!fence) {
+        closes = undefined;
+        if (!item && !RULE.test(text)) item = ITEM.exec(text)?.[0].length ?? 0;
+      }
+    }
     fence = fenceAfter(fenceAt(fence, line), line);
-    if (!fence && blank && BREAK.test(line)) {
+    // A break ends a list, and with it the code block somebody left open in its item.
+    if (blank && BREAK.test(line) && (!fence || (item && !(closes ??= closesIn(item, fence.mark, lines.slice(i + 1)))))) {
+      fence = undefined;
+      item = 0;
       slides.push({ text: tidy(deck.slice(from, at)), from, to: at });
       from = next;
     }
