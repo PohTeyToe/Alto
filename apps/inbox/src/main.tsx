@@ -158,6 +158,12 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
   const [failed, setFailed] = useState<Record<string, string>>({});
   /** Those whose notice the person closed. */
   const [closed, setClosed] = useState<string[]>([]);
+  // Of those the file has still to end: one that has ended is forgotten.
+  const pending = (state.ending ?? []).map((s) => s.id);
+  useEffect(() => {
+    setFailed((all) => (Object.keys(all).every((id) => pending.includes(id)) ? all : Object.fromEntries(Object.entries(all).filter(([id]) => pending.includes(id)))));
+    setClosed((all) => (all.every((id) => pending.includes(id)) ? all : all.filter((id) => pending.includes(id))));
+  }, [pending.join(" ")]);
   const over = canEdit ? (state.ending ?? []).flatMap(({ id }) => sessions.get(id) ?? []) : [];
   useEffect(() => {
     for (const { id, startedHere } of over) {
