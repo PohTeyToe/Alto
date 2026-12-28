@@ -839,6 +839,8 @@ export interface OpenTiming {
   path: OpenPath;
 }
 
+export type LocationHandler = (path: string, step: { push: boolean; state: unknown; owned?: boolean; leaving: boolean; from?: [number, number]; by?: number }) => boolean | void;
+
 interface LaunchHandlers {
   onError: (message: string, code?: string) => void;
   /** The app's own document has loaded; safe to show the frame. */
@@ -852,7 +854,7 @@ interface LaunchHandlers {
    * which reports next. `from`: how far the page it left was scrolled. `by`: the app's own history.go(by).
    * True when a step was added for it.
    */
-  onLocation?: (path: string, step: { push: boolean; state: unknown; owned?: boolean; leaving: boolean; from?: [number, number]; by?: number }) => boolean | void;
+  onLocation?: LocationHandler;
   /** The count the app wants on its tab (alto.setBadge), a whole number, 0 or more; 0 as each launch or reboot starts. */
   onBadge?: (count: number) => void;
   /** The app asked for a fresh launch (alto.restart()): a new frame, with the grants as they are now. */
