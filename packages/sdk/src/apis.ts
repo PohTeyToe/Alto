@@ -46,11 +46,12 @@ const SERVER_AI = new RegExp(`${AI_GATEWAY_HOST.replace(/\./g, "\\.")}|\\bLangua
 /**
  * This package's own folder: its code names every API, and isn't the app's. Not `new URL("..", import.meta.url)`:
  * Vite's library build inlines that as a data: URL, which fileURLToPath rejects. In Alto's repo, where apps import
- * source, the host package and the shell's library both packages import from are Alto's own too (a site that embeds
- * apps imports @alto-os/host; its comments name the APIs). Installed, NOT_APP's node_modules paths say the same.
+ * source, the host package, the bundle format (packages/app-bundle) and the shell's library both packages import from
+ * are Alto's own too (a site that embeds apps imports @alto-os/host, which imports the bundle format; comments in both
+ * name the APIs). Installed, NOT_APP's node_modules paths say the same.
  */
 const OWN = join(dirname(fileURLToPath(import.meta.url)), "../");
-const OWN_IN_REPO = [OWN, join(OWN, "../host/"), join(OWN, "../../workers/dashboard/src/")];
+const OWN_IN_REPO = [OWN, join(OWN, "../host/"), join(OWN, "../app-bundle/"), join(OWN, "../../workers/dashboard/src/")];
 const NOT_APP = /[\\/]node_modules[\\/](?:@assistant-ui[\\/]appos(?:-host)?|@alto-os[\\/](?:sdk|host))[\\/]/;
 
 /** A module that runs: JavaScript or TypeScript, or a framework's single-file component. */
