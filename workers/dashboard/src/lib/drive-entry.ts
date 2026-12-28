@@ -23,8 +23,11 @@ export function followEntry(liveWorker: string, asks: () => (entry: HostFile | u
       else got(files.find((f) => f.id === liveWorker));
     });
   };
+  // Back in this browser tab the focus may go to the app's frame, which this window doesn't hear of.
+  const shown = () => document.visibilityState === "visible" && read();
   read();
   window.addEventListener("focus", read);
+  document.addEventListener("visibilitychange", shown);
   window.addEventListener(DRIVE_CHANGED, read);
   return {
     read,
@@ -32,6 +35,7 @@ export function followEntry(liveWorker: string, asks: () => (entry: HostFile | u
       turn++;
       clearTimeout(again);
       window.removeEventListener("focus", read);
+      document.removeEventListener("visibilitychange", shown);
       window.removeEventListener(DRIVE_CHANGED, read);
     },
   };
