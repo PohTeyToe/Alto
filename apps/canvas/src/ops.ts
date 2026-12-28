@@ -4,8 +4,8 @@
 import type { Item, LineItem, Patch } from "../backend/src/board";
 import { endsOf, type ById } from "./geometry";
 
-/** Items to add, then changes to make, then ids to remove. */
-export type Op = { add?: Item[]; change?: Patch[]; remove?: string[] };
+/** Items to add, then changes to make, then ids to remove. `was`: the words each new text in `change` was changed from, by the item's id, so what somebody else wrote since stays. */
+export type Op = { add?: Item[]; change?: Patch[]; was?: Record<string, string>; remove?: string[] };
 
 export const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 const R = (n: number) => Math.round(n * 100) / 100;
@@ -18,6 +18,7 @@ export function inverse(op: Op, byId: ById): Op {
       const item = byId.get(patch.id) as Record<string, unknown> | undefined;
       return item ? [{ id: patch.id, ...Object.fromEntries(Object.keys(patch).filter((key) => key !== "id").map((key) => [key, item[key] ?? null])) }] : [];
     }),
+    ...(op.was && { was: Object.fromEntries((op.change ?? []).flatMap((patch) => (typeof patch.text === "string" ? [[patch.id, patch.text]] : []))) }),
     remove: op.add?.map((item) => item.id),
   };
 }

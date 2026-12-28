@@ -4,9 +4,11 @@
 // selection and the settings are their own files, and get what they need from here.
 import { Add01Icon, AiSparklesIcon, CanvasIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { useAppName } from "alto-ui/app-name";
-import { errorText } from "alto-ui/error-text";
+import { carriedOut, errorText } from "alto-ui/error-text";
 import { commitFirst, composing } from "alto-ui/keys";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
+import { lay } from "alto-ui/lay";
+import { rebase } from "alto-ui/rebase";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
@@ -15,7 +17,7 @@ import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
 import { sendEvery } from "./glide";
-import type { OnText, Pictures, Wordy } from "./items";
+import { resumeAt, type OnText, type Pictures, type Wordy } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
 import type { Other } from "./overlay";
 import { held, Stage } from "./stage";
@@ -251,13 +253,16 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     if (drawing.parts.has(id)) moved.current.set(id, performance.now());
     return !!preview?.has(id) || draft?.id === id || performance.now() - (moved.current.get(id) ?? -Infinity) < 1000;
   });
-  const sendOp = async (op: Op) => {
+  const sendOp = async (op: Op, onChanged?: (ids: string[] | undefined) => void) => {
     for (const batch of batches(op.add ?? [])) await send.add(batch);
-    if (op.change?.length) await send.change(op.change);
+    if (op.change?.length) {
+      const made = (await send.change(op.change, op.was)) as { ids?: string[] } | undefined;
+      onChanged?.(made?.ids);
+    }
     if (op.remove?.length) await send.remove(op.remove);
   };
-  /** Does `op`, as one step of undo unless `record` is off, back to the items as they are in `before`. Answers whether the board took it. */
-  async function run(op: Op, record = true, before: ById = real): Promise<boolean> {
+  /** Does `op`, as one step of undo unless `record` is off, back to the items as they are in `before`. `onChanged`: the items the file says it changed. Answers whether the board took it. */
+  async function run(op: Op, record = true, before: ById = real, onChanged?: (ids: string[] | undefined) => void): Promise<boolean> {
     if (!op.add?.length && !op.change?.length && !op.remove?.length) return true;
     if (record) {
       steps.current.push({ undo: inverse(op, before), redo: op });
@@ -270,14 +275,15 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       moved.current.set(id, performance.now());
     }
     try {
-      await sendOp(op);
+      await sendOp(op, onChanged);
       return true;
     } catch (e) {
       // Refused: what the gesture left over the board goes, so nothing that isn't on it stays drawn.
       setDraft(undefined);
       setPreview(undefined);
       flash(errorText(e));
-      return false;
+      // One still on its way as the connection ended is sent once it is back: it isn't given again.
+      return carriedOut(e) === "no";
     }
   }
   function undo(back: boolean) {
@@ -748,8 +754,32 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
    * undo for all of it.
    */
   const typing = useRef<{ id: string; text: string; h: number; set?: { text: string; h: number }; step?: Step }>(undefined);
+  /** The items words were written in here, as they last were, and the new one of each that somebody removed meanwhile. */
+  const wrote = useRef(new Map<string, { item: Wordy; instead?: string }>());
+  useLayoutEffect(() => {
+    const item = editing && real.get(editing);
+    if (item && hasWords(item)) wrote.current.set(item.id, { item });
+  }, [editing, real]);
+  /** The words written in an item that somebody removed meanwhile, or that has no room for what each of two wrote, go in a new one. `resume`: where the caret was in them, to go on there. */
+  const keepWords = useEvent((id: string, text: string, from: string, resume?: number) => {
+    const was = wrote.current.get(id);
+    if (!was || !text.trim()) return Promise.resolve(true);
+    if (was.instead) return run({ change: [{ id: was.instead, text }], was: { [was.instead]: from } }, false);
+    const gone = !real.has(id);
+    const by = gone ? 0 : 24;
+    const { group: _, lock: __, ...item } = was.item;
+    const next = { ...item, id: newId(), text, x: was.item.x + by, y: was.item.y + by, z: top() + 1 } as Wordy;
+    if (gone) was.instead = next.id;
+    if (resume !== undefined) {
+      resumeAt.set(next.id, resume);
+      setSel([next.id]);
+      setEditing(next.id);
+    }
+    setToasts([{ id: Date.now(), text: gone ? "Someone removed that while you wrote in it. Your words are in a new one." : "There is no room there for what each of you wrote. Yours is in a new one." }]);
+    return run({ add: [next] });
+  });
   /** What was written in an item (items.tsx Given): text the caret left with no words goes. */
-  const onText = useEvent<Parameters<OnText>, ReturnType<OnText>>(async (id, typed, need, how) => {
+  const onText = useEvent<Parameters<OnText>, ReturnType<OnText>>(async (id, typed, need, how, from, caret) => {
     if (how === "left") {
       setEditing(undefined);
       root.current?.focus({ preventScroll: true });
@@ -758,10 +788,15 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     const item = real.get(id) as Wordy | undefined;
     const now = typing.current?.id === id ? typing.current : { id, text: "", h: 0 };
     typing.current = how === "left" ? undefined : now;
-    if (!item || !hasWords(item)) return true;
-    if (item.text !== now.set?.text) now.text = item.text;
+    if (!item) return typed === undefined ? true : keepWords(id, typed, from, how === "left" ? undefined : caret);
+    if (!hasWords(item)) return true;
+    // What someone else wrote in it since is in what it had before, too, or undo would take their words as well.
+    if (item.text !== now.set?.text) {
+      const before = now.set && rebase(now.set.text, item.text, now.text);
+      now.text = !before || before.lost ? item.text : before.text;
+    }
     if (item.h !== now.set?.h) now.h = item.h;
-    const text = typed ?? item.text;
+    const text = typed === undefined ? item.text : lay(from, typed, item.text).text;
     if (item.kind === "text" && !text.trim()) {
       if (now.step) steps.current = steps.current.filter((step) => step !== now.step);
       return run({ remove: [id] }, !!now.text, new Map(real).set(id, { ...item, text: now.text, h: now.h }));
@@ -770,17 +805,18 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     const recorded = !!now.step && steps.current.includes(now.step);
     if (recorded) {
       // Only what the typing changed: a size or words someone else gave it since stay, undone or done again.
-      const put = (to: { text: string; h: number }) => ({ change: [{ id, ...(text !== now.text ? { text: to.text } : {}), ...(h !== now.h ? { h: to.h } : {}) }] });
-      now.step!.undo = put(now);
-      now.step!.redo = put({ text, h });
+      const put = (to: { text: string; h: number }, from: string) => ({ change: [{ id, ...(text !== now.text ? { text: to.text } : {}), ...(h !== now.h ? { h: to.h } : {}) }], was: { [id]: from } });
+      now.step!.undo = put(now, text);
+      now.step!.redo = put({ text, h }, now.text);
       // All of it is someone else's by now: nothing to undo.
       if (text === now.text && h === now.h) steps.current = steps.current.filter((step) => step !== now.step);
     }
     if (text === item.text && h === item.h) return true;
-    const op = { change: [{ id, ...(text !== item.text ? { text } : {}), ...(h !== item.h ? { h } : {}) }] };
+    const op = { change: [{ id, ...(text !== item.text ? { text } : {}), ...(h !== item.h ? { h } : {}) }], was: { [id]: item.text } };
     now.set = { text, h };
-    if (recorded) return run(op, false);
-    const took = run(op);
+    const changed = (ids: string[] | undefined) => typed !== undefined && text !== item.text && ids && !ids.includes(id) && void keepWords(id, typed, from);
+    if (recorded) return run(op, false, real, changed);
+    const took = run(op, true, real, changed);
     now.step = steps.current.at(-1);
     return took;
   });

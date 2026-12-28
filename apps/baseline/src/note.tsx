@@ -2,11 +2,12 @@
 import { Cancel01Icon, Delete02Icon, DragDropVerticalIcon, Image01Icon, Upload01Icon, UserIcon } from "@hugeicons/core-free-icons";
 import { ago } from "alto-ui/ago";
 import { pictureOf } from "alto-ui/attach";
-import { Avatar, Icon, IconButton, Pop, Tip, useDraft } from "alto-ui/kit";
+import { Avatar, Icon, IconButton, Pop, Tip } from "alto-ui/kit";
 import { BgChoice } from "alto-ui/kit/bg-choice";
 import { BACKGROUNDS, bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { AltoLogo } from "alto-ui/kit/logos";
 import { useDark } from "alto-ui/kit/theme";
+import { useSharedDraft } from "alto-ui/shared-draft";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import type { State } from "../backend/src/host";
 import type { useMoves } from "./moves";
@@ -84,17 +85,7 @@ type Does = {
 };
 
 export function NoteCard({ note, by, canEdit, onChange, onPicture, onLook, onRemove, moves }: { note: Note } & Does) {
-  /** The words this person's changes began with, so that what somebody else writes meanwhile stays (mergeLines). */
-  const from = useRef(note.text);
-  const { value, ...draft } = useDraft(
-    note.text,
-    async (text) => {
-      const kept = await onChange(text, from.current);
-      if (kept) from.current = text;
-      return kept;
-    },
-    { required: !note.picture },
-  );
+  const draft = useSharedDraft(note.text, onChange, { required: !note.picture });
   const give = (e: ClipboardEvent | DragEvent) => {
     if (!canEdit) return;
     const [file] = filesOf(e);
@@ -112,12 +103,7 @@ export function NoteCard({ note, by, canEdit, onChange, onPicture, onLook, onRem
         aria-label="Note"
         placeholder={canEdit ? "Say something about it" : undefined}
         readOnly={!canEdit}
-        value={value}
         {...draft}
-        onChange={(e) => {
-          if (value === note.text) from.current = note.text;
-          draft.onChange(e);
-        }}
       />
       <footer>
         {by && <Face by={by} />}

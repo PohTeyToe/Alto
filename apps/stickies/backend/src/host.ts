@@ -23,12 +23,12 @@ import { StatewireReject, useStatewireCommands, useStatewireState } from "statew
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, type Color, type Note, type State } from "./board";
+import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, written, type Color, type Note, type State } from "./board";
 
 export type { State };
 export type Commands = {
   add(id: string, color: Color, x: number, y: number, text?: string): { id: string };
-  write(id: string, text: string): { id: string };
+  write(id: string, text: string, from?: string): { id: string };
   paint(id: string, color: Color): { id: string };
   move(id: string, x: number, y: number): { id: string };
   remove(id: string): { removed: string };
@@ -56,7 +56,7 @@ export class Store {
     this.#sql(`INSERT INTO stickies (id, text, color, x, y, at) VALUES (?, ?, ?, ?, ?, ?)`, note.id, note.text, note.color, note.x, note.y, note.at);
   }
 
-  write(id: string, text: string): void {
+  write(id: string, text: string, from?: string): void {
     this.#sql(`UPDATE stickies SET text = ? WHERE id = ?`, text, id);
   }
 
@@ -135,10 +135,11 @@ const StickiesHost = resource((file: StickiesFile) => {
       file.events.emit("added", note, this.caller);
       return { id };
     },
-    write(id: string, text: string) {
+    write(id: string, text: string, from?: string) {
       if (!canWrite(this)) throw new StatewireReject("Only the board's owner and editors write on stickies.", { code: "forbidden" });
       const note = find(id);
-      const kept = words(text);
+      const kept = written(note, words(text), from);
+      if (kept === undefined) throw new StatewireReject("There is no room on that sticky for what each of you wrote.", { code: "no-room" });
       if (kept === note.text) return { id };
       file.notes.write(id, kept);
       note.text = kept;

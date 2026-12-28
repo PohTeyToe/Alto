@@ -11,8 +11,9 @@ import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { beginning, draftOf, keptBegun, madeForKept, startsHere, useBegun, type Begun } from "alto-ui/begun";
-import { errorText } from "alto-ui/error-text";
-import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useDraft, useNarrow, type Toast } from "alto-ui/kit";
+import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
+import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
+import { useSharedDraft } from "alto-ui/shared-draft";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
@@ -20,7 +21,7 @@ import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, type Color, type Note, type State } from "../backend/src/board";
+import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, written, type Color, type Note, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 
 
@@ -44,17 +45,10 @@ function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { 
   if (command.method === "remove") return void (draft.notes = draft.notes.filter((n) => n.id !== id));
   const note = draft.notes.find((n) => n.id === id);
   if (!note) return;
-  if (command.method === "write") note.text = command.params[1];
+  if (command.method === "write") note.text = written(note, command.params[1], command.params[2]) ?? note.text;
   if (command.method === "paint") note.color = command.params[1];
   if (command.method === "move") Object.assign(note, place(command.params[1], command.params[2]));
 }
-
-/**
- * Whether what was sent before the connection stopped goes out once it is connected again (cloudTransport's
- * keepCommandsOnStop). Off until a note's text merges (AUI-1349): it is sent whole, over what somebody else
- * wrote there meanwhile.
- */
-const KEEPS_OVER_STOP = false;
 
 /**
  * The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it
@@ -62,7 +56,7 @@ const KEEPS_OVER_STOP = false;
  * this one in the tab put up and couldn't save.
  */
 function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: State }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, { ...begun?.options, keepCommandsOnStop: KEEPS_OVER_STOP }));
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options));
   const { state, getState, commands, invoke, outbox, connection: line } = useStatewire<State | undefined, Commands>({ transport, optimistic, ...(first && { initialState: first }) });
   const sendMove = useMoveSend({ invoke, outbox, connection: line });
   const sent = useRef(false);
@@ -168,7 +162,7 @@ function LocalBoard({ storage }: { storage: string }) {
     const edit = (id: string, to: Partial<Note>) => change((notes) => notes.map((n) => (n.id === id ? { ...n, ...to } : n)));
     return {
       add: async (id, color, x, y, text = "") => change((notes) => (notes.some((n) => n.id === id) ? notes : [...notes, { id, color, text, ...place(x, y), at: Date.now() }])),
-      write: async (id, text) => edit(id, { text }),
+      write: async (id, text, from) => change((notes) => notes.map((n) => (n.id === id ? { ...n, text: written(n, text, from) ?? n.text } : n))),
       paint: async (id, color) => edit(id, { color }),
       move: async (id, x, y) => edit(id, place(x, y)),
       remove: async (id) => change((notes) => notes.filter((n) => n.id !== id)),
@@ -210,6 +204,37 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
     setFresh(id);
     void run(send.add(id, color, at.x, at.y));
   }
+  /** The new sticky of each that somebody removed while words were written in it here. */
+  const [instead] = useState(() => new Map<string, string>());
+  const now = useRef(state);
+  now.current = state;
+  /** Writes on a sticky. Where it is gone, or has no room for what each of two wrote, the words written here go on a new one. */
+  async function write(note: Note, text: string, from: string): Promise<boolean> {
+    const other = instead.get(note.id);
+    if (other) return run(send.write(other, text, from));
+    if (now.current.notes.some((n) => n.id === note.id)) {
+      try {
+        await send.write(note.id, text, from);
+        return true;
+      } catch (e) {
+        // One still on its way as the connection ended is sent once it is back.
+        if (carriedOut(e) === "no") return run(Promise.reject(e)).then(() => true);
+        if (!["not-found", "no-room"].includes(refusedAs(e) ?? "")) return run(Promise.reject(e));
+      }
+    }
+    const later = instead.get(note.id);
+    if (later) return run(send.write(later, text, from));
+    if (!text) return true;
+    const gone = !now.current.notes.some((n) => n.id === note.id);
+    const id = crypto.randomUUID();
+    if (gone) instead.set(note.id, id);
+    // The caret goes with the words, unless its person is somewhere else by now.
+    if (document.activeElement === document.body || !gone) setFresh(id);
+    const at = gone ? note : place(note.x + 24, note.y + 24);
+    const kept = await run(send.add(id, note.color, at.x, at.y, text));
+    if (kept) setToasts([{ id: Date.now(), text: gone ? "Someone removed that sticky while you wrote on it. Your words are on a new one." : "That sticky has no room for what each of you wrote. Yours is on a new one." }]);
+    return kept;
+  }
   /** A double click on the ground puts one up there, its top under the pointer. */
   function addAt(e: MouseEvent) {
     if (!canEdit || (e.target as Element).closest(".sticky, button")) return;
@@ -231,7 +256,7 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
               canEdit={canEdit}
               placed={!listed}
               focus={note.id === fresh}
-              onWrite={(text) => run(send.write(note.id, text))}
+              onWrite={(text, from) => write(note, text, from)}
               onPaint={(next) => {
                 setColor(next);
                 void run(send.paint(note.id, next));
@@ -273,15 +298,17 @@ function Sticky({ note, canEdit, placed, focus, onWrite, onPaint, onMove, onRemo
   canEdit: boolean;
   placed: boolean;
   focus: boolean;
-  onWrite: (text: string) => Promise<boolean>;
+  onWrite: (text: string, from: string) => Promise<boolean>;
   onPaint: (color: Color) => void;
   onMove: (x: number, y: number) => Promise<boolean>;
   onRemove: () => void;
 }) {
-  const draft = useDraft(note.text, onWrite);
+  const draft = useSharedDraft(note.text, onWrite);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    if (focus) box.current?.focus();
+    if (!focus) return;
+    box.current?.focus();
+    box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
   }, [focus]);
   /** Where it is while it is in hand, and after until the board has it there. */
   const [held, setHeld] = useState<{ x: number; y: number; dragging: boolean }>();

@@ -51,7 +51,7 @@ const HERE: Connection = { reconnect: () => {}, degraded: false };
 function fold(draft: State, command: Statewire.Command<Commands>, sent?: { localMeta: unknown }) {
   if (sent?.localMeta === MOVING) return;
   if (command.method === "add") addItems(draft, command.params[0].flatMap((raw) => (typeof itemOf(raw) === "string" ? [] : [itemOf(raw) as Item])));
-  else if (command.method === "change") changeItems(draft, command.params[0]);
+  else if (command.method === "change") changeItems(draft, command.params[0], command.params[1]);
   else if (command.method === "remove") removeItems(draft, command.params[0]);
   else if (command.method === "settings") {
     const next = settingsOf(command.params[0]);
@@ -136,18 +136,11 @@ interface First {
 }
 
 /**
- * Whether what was sent before the connection stopped goes out once it is connected again (cloudTransport's
- * keepCommandsOnStop). Off until an item's text merges (AUI-1349): it is sent whole, over what somebody else
- * wrote there meanwhile.
- */
-const KEEPS_OVER_STOP = false;
-
-/**
  * The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it (moveOf).
  * `file`: its id here, for a draft made without an account. `begun`: the file isn't made before the first change to it, and starts as `first`, which goes into it before that change.
  */
 function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: First }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, { ...begun?.options, keepCommandsOnStop: KEEPS_OVER_STOP }));
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options));
   const { state, getState, commands, invoke, outbox, connection: line, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold, ...(first && { initialState: first.state }) });
   const sendMove = useMoveSend({ invoke, outbox, connection: line });
   const canEdit = useCanWrite(worker);
@@ -425,7 +418,7 @@ function LocalBoard({ storage, first }: { storage: string; first?: () => State }
         for (const id of shown) if (localStorage.getItem(pictureKey(storage, id)) === null && memory.current.has(id)) put(id, memory.current.get(id)!, shown);
         command("add", items);
       },
-      change: async (changes) => command("change", changes),
+      change: async (changes, was) => command("change", changes, was),
       remove: async (ids) => command("remove", ids),
       settings: async (patch) => command("settings", patch),
       // One this browser has no room for isn't put on the board (board.tsx addPictures).
@@ -533,7 +526,7 @@ function LinkBoard({ live }: { live: LiveText }) {
     const command = (method: string, ...params: unknown[]) => run({ method, params } as unknown as Statewire.Command<Commands>);
     return {
       add: async (items) => command("add", items),
-      change: async (changes) => command("change", changes),
+      change: async (changes, was) => command("change", changes, was),
       remove: async (ids) => command("remove", ids),
       settings: async (patch) => command("settings", patch),
       // Kept here until its item is added: the text holds the pictures its items show.

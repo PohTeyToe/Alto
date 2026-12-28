@@ -32,7 +32,7 @@ import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX
 export type { State };
 export type Commands = {
   add(items: Item[]): { ids: string[] };
-  change(changes: Patch[]): { ids: string[] };
+  change(changes: Patch[], was?: Record<string, string>): { ids: string[] };
   remove(ids: string[]): { ids: string[] };
   settings(patch: Partial<Settings>): Settings;
   /** Keeps a picture's data, a data: URL, under the name the page gave it. */
@@ -280,9 +280,9 @@ const CanvasHost = resource((file: CanvasFile) => {
       }
       return { ids: fresh.map((i) => i.id) };
     },
-    change(changes: Patch[]) {
+    change(changes: Patch[], was?: Record<string, string>) {
       writing(this, "change it");
-      const made = changeItems(state, listOf<Patch>(changes, "the changes"));
+      const made = changeItems(state, listOf<Patch>(changes, "the changes"), was);
       if (typeof made === "string") throw new StatewireReject(made, { code: "bad-item" });
       for (const item of made) file.board.put(item);
       return { ids: made.map((i) => i.id) };

@@ -10,6 +10,7 @@ import { canDictate, dictate } from "alto-ui/dictate";
 import { errorText } from "alto-ui/error-text";
 import { useHere, useProfiles } from "alto-ui/here";
 import { AskBar, Confirm, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { lay } from "alto-ui/lay";
 import { useCanWrite } from "alto-ui/live";
 import { useOnce } from "alto-ui/once";
 import { useRef, useState } from "react";
@@ -26,9 +27,13 @@ import { filesOf, NoteCard, PictureButton, small, type Note, type Pick } from ".
 const WRITES = { about: "Ask about your notes, or say what to write.", placeholder: "Ask, or say what to write", starts: ["What should I do first?", "Sum up my notes", "Write a packing list for a weekend"] };
 const READS = { about: "Ask about these notes.", placeholder: "Ask about these notes", starts: ["What should happen first?", "Sum up these notes"] };
 
-/** A moved note is where it was let go at once, before the file answers. */
+/** A moved note is where it was let go at once, before the file answers, and a changed one says what was typed. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
   if (command.method === "move") draft.notes = place(draft.notes, ...command.params);
+  if (command.method !== "change") return;
+  const [id, text, from] = command.params;
+  const note = draft.notes.find((n) => n.id === id);
+  if (note) note.text = typeof from === "string" ? lay(from, text, note.text).text : text;
 }
 
 function Notes({ worker }: { worker: LiveWorker }) {

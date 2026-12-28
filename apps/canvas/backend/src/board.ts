@@ -2,6 +2,8 @@
 // and how a command changes it. Plain, so the page takes it without the host's code, and the host, the page's own
 // guess at a command it hasn't heard back about, and a board kept in this browser all change a board the same way.
 
+import { lay } from "alto-ui/lay";
+
 /** The inks: a line, a pen, words. `ink` is the page's own, dark on a light board and light on a dark one. */
 export const COLORS = ["ink", "gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type Color = (typeof COLORS)[number];
@@ -265,17 +267,21 @@ export function addItems(state: State, items: Item[]): Item[] {
 
 /**
  * Makes each patch in the item it names, in place and only in the fields it names, so a stroke that moves keeps its
- * points as they are. One for an item that is gone changes nothing. Answers the items changed, or what is wrong with
- * the first patch that can't be made, and then none is.
+ * points as they are. One for an item that is gone changes nothing. `was`: the words of an item, by its id, that its new
+ * ones were changed from: what somebody else wrote since stays (alto-ui/lay), and where there is no room for both nothing
+ * of that item changes. Answers the items changed, or what is wrong with the first patch that can't be made, and then none is.
  */
-export function changeItems(state: State, patches: Patch[]): Item[] | string {
+export function changeItems(state: State, patches: Patch[], was: Record<string, string> = {}): Item[] | string {
   const byId = new Map(state.items.map((item) => [item.id, item]));
   const made = new Map<Item, { next: Item; keys: Set<string> }>();
   for (const patch of patches) {
     const item = byId.get(patch?.id);
     if (!item) continue;
     const before = made.get(item);
-    const next = patched(before?.next ?? item, patch);
+    const now = before?.next ?? item;
+    const both = typeof patch.text === "string" && "text" in now && typeof was?.[item.id] === "string" ? lay(was[item.id]!, patch.text, now.text).text : undefined;
+    if (both !== undefined && both.length > MAX_CHARS && (patch.text as string).length <= MAX_CHARS) continue;
+    const next = patched(now, both === undefined ? patch : { ...patch, text: both });
     if (typeof next === "string") return next;
     made.set(item, { next, keys: new Set([...(before?.keys ?? []), ...Object.keys(patch)]) });
   }

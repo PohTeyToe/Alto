@@ -1,5 +1,5 @@
 // Two people's changes to one text, in one text (a dump, a sticky, a note on a board): what each of them wrote stays.
-// What becomes of the words both changed is decided here alone (lay).
+// What becomes of the words both changed is decided here alone (lay). And how a field shows it while somebody types in it.
 import { rebase, stretch } from "./rebase";
 
 /**
@@ -33,4 +33,22 @@ export const below = (own: string, text: string) => (!text.trim() || has(own, te
 export function carried(was: string, now: string, at: number): number {
   const typed = rebase(was, `${was.slice(0, at)}\0${was.slice(at)}`, now);
   return Math.min(typed.lost ? stretch(was, now).toB : typed.move(at), now.length);
+}
+
+/**
+ * Lays the file's newer text (`theirs`) over what a field shows (`mine`, changed from `from`), and puts the
+ * result and the selection into the element itself. Answers what the field shows then. Whoever calls it sets what they
+ * compare the next key with in the same step: a text the field gets only when React draws lets a key in between be
+ * read as if its writer had taken out what they never saw. React's own next draw finds the text there already.
+ */
+export function layInto(field: HTMLInputElement | HTMLTextAreaElement, from: string, mine: string, theirs: string): string {
+  const both = lay(from, mine, theirs);
+  if (both.text === mine) return mine;
+  const { selectionStart, selectionEnd } = field;
+  const [start, end] = [both.move(selectionStart ?? 0), both.move(selectionEnd ?? 0)];
+  // Words picked that somebody changed are picked no more: typing would take out what isn't seen yet.
+  const picked = both.text.slice(start, end) === mine.slice(selectionStart ?? 0, selectionEnd ?? 0);
+  field.value = both.text;
+  if (document.activeElement === field) field.setSelectionRange(picked ? start : end, end);
+  return both.text;
 }

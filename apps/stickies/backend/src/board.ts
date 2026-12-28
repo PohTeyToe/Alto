@@ -1,5 +1,6 @@
 // What a board is, for its host (host.ts) and its page (../../src/main.tsx) alike. Plain, so the page takes it without
 // the host's code.
+import { lay } from "alto-ui/lay";
 
 /** A sticky's paper, in the order the page offers them. */
 export const COLORS = ["yellow", "pink", "blue", "green", "purple", "gray"] as const;
@@ -12,6 +13,13 @@ export type State = { notes: Note[] };
 /** The longest sticky, in characters, and the most a board keeps: the page holds them all. */
 export const MAX_CHARS = 2000;
 export const MAX_NOTES = 200;
+
+/** A sticky's words once `text`, changed from `from`, is written on it: what somebody else wrote since stays (alto-ui/lay). Undefined where there is no room for both. Without `from` it replaces them. */
+export function written(note: Pick<Note, "text">, text: string, from?: string): string | undefined {
+  const both = typeof from === "string" ? lay(from, text, note.text).text : text;
+  return [...both].length > MAX_CHARS ? undefined : both;
+}
+
 /** A sticky's width, and its height at least; the board's top, under the bar, which no sticky is above; and how far one goes. */
 export const SIZE = 208;
 export const TOP = 56;
