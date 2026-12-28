@@ -52,9 +52,9 @@ The page can paint before a hosted file connects. Use [`alto.ready()`](#/app-sdk
 
 | Message | What the frame or parent does |
 | --- | --- |
-| `alto:location` | The frame reports its current path and history state. A push can create a step in the parent’s history. |
-| `alto:own-history` | The parent changes whether it manages history. The frame reports the current location. |
-| `alto:navigate` | The parent requests an app path and can supply history state. This is for paths inside the app. |
+| `alto:location` | The frame reports its current path and history state. While the parent manages history, `push` makes a step in the parent’s history, `leaving` says another page of the app loads next, `from` gives the scroll position of the page it left, and `by` asks for the app’s own `history.go()`, which follows a press in the app (without one, once per step). |
+| `alto:own-history` | The parent changes whether it manages history. The frame reports the current location. While it does, links, `location.hash` and `pushState()` in the app replace the frame’s entry, so `navigate` events have the type `replace`. |
+| `alto:navigate` | The parent requests an app path and can supply history state, a scroll position and whether the page has to load. This is for paths inside the app. |
 | `alto:open-external` and `alto:open-external:reply` | Ask the parent to handle a link. Check for refusal and leave a usable fallback. |
 | `alto:pressed` | The frame reports input. The parent still checks browser activation where required. |
 | `alto:save-key` | Pass an unhandled Command-S or Ctrl-S to the shell’s save action. |

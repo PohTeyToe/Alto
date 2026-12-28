@@ -832,9 +832,10 @@ interface LaunchHandlers {
   /**
    * The app's page moved (load, pushState, hash change). `step`: a step the shell takes into its own history, with the
    * page's history state, once the shell owns the page's history (alto:own-history). `owned`: whether the page says
-   * the shell owns it now (undefined from an older sandbox).
+   * the shell owns it now (undefined from an older sandbox). `leaving`: it goes to `path`, another page of the app's,
+   * which reports next. `from`: how far the page it left was scrolled. `by`: the app's own history.go(by).
    */
-  onLocation?: (path: string, step: { push: boolean; state: unknown; owned?: boolean }) => void;
+  onLocation?: (path: string, step: { push: boolean; state: unknown; owned?: boolean; leaving: boolean; from?: [number, number]; by?: number }) => void;
   /** The count the app wants on its tab (alto.setBadge), a whole number, 0 or more; 0 as each launch or reboot starts. */
   onBadge?: (count: number) => void;
   /** The app asked for a fresh launch (alto.restart()): a new frame, with the grants as they are now. */
@@ -1569,6 +1570,8 @@ export function launch(
     sent = now;
   };
 
+  /** The app went back or forward by itself (alto:location `by`), with no press since its last step. */
+  let wentAlone = false;
   /** The boot page's alto:ready: what it should load. */
   let bootGen = 0;
   const answerReady = async (gen: number) => {
@@ -1977,11 +1980,21 @@ export function launch(
         break;
       }
       case "alto:location":
+        // The app's own Back or Forward follows a press in it. Without one it gets a single one till its next step (a
+        // save that took long), or an app could pull back whoever goes Back out of it.
+        if (data.push === true || data.leaving === true || clickedIn(iframe)) wentAlone = false;
+        else if (data.by !== undefined) {
+          if (wentAlone) break;
+          wentAlone = true;
+        }
         if (typeof data.path === "string")
           onLocation?.(data.path, {
             push: data.push === true,
             state: data.state ?? null,
             owned: typeof data.owned === "boolean" ? data.owned : undefined,
+            leaving: data.leaving === true,
+            by: Number.isSafeInteger(data.by) ? (data.by as number) : undefined,
+            from: Array.isArray(data.from) && data.from.length === 2 && data.from.every(Number.isFinite) ? (data.from as [number, number]) : undefined,
           });
         break;
       case "alto:badge":

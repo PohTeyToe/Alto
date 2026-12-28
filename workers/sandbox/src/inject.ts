@@ -331,19 +331,34 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     const d = e.data as { type?: unknown; id?: unknown; error?: unknown; message?: unknown } | null;
     if (d?.type === "alto:open-external:reply" && d.id === LINK && d.error) send("warn", [`A link wasn't opened: ${d.message}`]);
   });
-  // A shell that shows this page in its address bar owns the page's history (alto:own-history): the app's
-  // pushState is a step of the shell's (alto:location with push and the state), and the frame keeps one entry. Back
-  // and Forward then reach the app's pages after the shell removes the frame (a hibernated tab): the shell opens it
-  // again on the step's page. `owned` in each report lets the shell say so to a page that just loaded.
+  // A shell that shows this page in a tab or beside it owns the page's history (alto:own-history): each step of the app's
+  // (pushState, a # link, location.hash, a link to another of its pages) is a step of the shell's (alto:location with
+  // push and the state), and the frame keeps one entry. Back and Forward then reach the app's pages after the shell
+  // removes the frame (a hibernated tab, a reload, another site): the shell opens it again on the step's page. An entry
+  // of the frame's own would be lost with it: Back then does nothing, or in WebKit empties the new frame. `owned` in
+  // each report lets the shell say so to a page that just loaded. `from`: how far the page left was scrolled.
   let shellHistory = false;
-  const where = (push?: boolean) =>
+  let shellPages = false;
+  /** Where the page goes for a step of the shell's: its first report from there is that step. */
+  let stepping: string | undefined;
+  let from: [number, number] | undefined;
+  const leave = () => (from = [scrollX, scrollY]);
+  /** Off to another page of the app's, which says where it is as it loads. */
+  const off = (to: URL) => post({ type: "alto:location", path: to.pathname + to.search + to.hash, owned: true, leaving: true, from });
+  const where = (push = false) => {
+    push ||= location.href === stepping;
+    if (push) stepping = undefined;
+    const left = from;
+    from = undefined;
     post({
       type: "alto:location",
       path: location.pathname + location.search + location.hash,
       owned: shellHistory,
       ...(shellHistory ? { state: history.state as unknown } : {}),
       ...(push ? { push: true } : {}),
+      ...(left ? { from: left } : {}),
     });
+  };
   where();
   const pushState = history.pushState;
   const replaceState = history.replaceState;
@@ -351,6 +366,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     const original = history[name];
     history[name] = function (this: History, ...args: Parameters<History["pushState"]>) {
       const push = name === "pushState" && shellHistory;
+      if (push) leave();
       const result = (push ? replaceState : original).apply(this, args);
       where(push);
       return result;
@@ -358,13 +374,87 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   }
   window.addEventListener("popstate", () => where());
   window.addEventListener("hashchange", () => where());
+  // Every other step goes in place of the page's entry too, and the app sees it as one that replaces. A form's post and
+  // a download stay the browser's, as does every step in a browser without the Navigation API (Safari before 26.2).
+  const nav = (window as { navigation?: Navigation }).navigation;
+  let steps: number[] = [];
+  /** Whether going to `to` is a step the shell takes: then it is told, and the page goes there in place. */
+  const taken = (to: string, sameDocument: boolean) => {
+    const url = URL.parse(to, document.baseURI);
+    if (!shellHistory || url?.origin !== location.origin || cleanPath(url.pathname + url.search + url.hash) === undefined) return false;
+    const inPage = url.hash !== "" && url.href.split("#")[0] === location.href.split("#")[0];
+    if (!inPage && (sameDocument || !shellPages)) return false;
+    // WebKit drops a step taken in place, without a word, after 100 in 10 seconds: this many stay the browser's.
+    const from = performance.now() - 10_000;
+    steps = steps.filter((at) => at > from);
+    if (steps.length >= 60) return false;
+    steps.push(performance.now());
+    leave();
+    stepping = url.href;
+    if (!inPage) off(url);
+    return true;
+  };
+  if (nav) {
+    const navigate = nav.navigate;
+    nav.navigate = function (this: Navigation, url: string | URL, options?: NavigationNavigateOptions) {
+      const step = options?.history !== "replace" && URL.parse(String(url), document.baseURI)?.href !== location.href && taken(String(url), false);
+      return navigate.call(this, url, step ? { ...options, history: "replace" } : options);
+    };
+    nav.addEventListener("navigate", (e) => {
+      // The app loads its page again: the browser puts its scroll back.
+      if (e.navigationType === "reload" && shellHistory) restores.set.call(history, restoration);
+      if (e.navigationType !== "push" || !e.cancelable || e.formData || e.downloadRequest !== null || !taken(e.destination.url, e.destination.sameDocument)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      navigate.call(nav, e.destination.url, { history: "replace", state: e.destination.getState(), info: e.info });
+    });
+    // The step is there: a #, or a page the app shows itself (intercept()).
+    nav.addEventListener("currententrychange", () => {
+      if (location.href === stepping) where();
+    });
+  }
+  // The app's own Back: Chromium lets no sandboxed frame move the page around it, whose steps these are.
+  const go = history.go;
+  const by = (n: number) => (shellHistory && shellPages && n ? post({ type: "alto:location", path: location.pathname + location.search + location.hash, owned: true, by: n }) : go.call(history, n));
+  history.go = (n) => by(Math.trunc(Number(n)) || 0);
+  history.back = () => by(-1);
+  history.forward = () => by(1);
+  // The browser's own scroll on Back is by the frame's entries, so it is off while the steps are the shell's
+  // (scrollBack). The app reads and sets its own word for it.
+  const restores = Object.getOwnPropertyDescriptor(History.prototype, "scrollRestoration") as { get(): ScrollRestoration; set(to: ScrollRestoration): void };
+  let restoration: ScrollRestoration = "auto";
+  Object.defineProperty(history, "scrollRestoration", {
+    configurable: true,
+    enumerable: true,
+    get: () => restoration,
+    set: (to: unknown) => {
+      if (to !== "auto" && to !== "manual") return;
+      restoration = to;
+      if (!shellHistory) restores.set.call(history, to);
+    },
+  });
+  const owns = (own: boolean) => {
+    shellHistory = own;
+    restores.set.call(history, own ? "manual" : restoration);
+  };
+  /** Scrolls where the page was when the person left it, as the browser's own Back does, unless the app does that itself. */
+  const scrollBack = (to: unknown) => {
+    if (!Array.isArray(to) || !to.every(Number.isFinite) || restoration === "manual") return;
+    const [left, top] = to as [number, number];
+    const put = () => window.scrollTo({ left, top, behavior: "instant" });
+    put();
+    if (document.readyState !== "complete") window.addEventListener("load", put, { once: true });
+    else requestAnimationFrame(put);
+  };
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;
-    const d = e.data as { type?: unknown; own?: unknown } | null;
-    if (d && d.type === "alto:own-history" && typeof d.own === "boolean" && d.own !== shellHistory) {
-      shellHistory = d.own;
-      where();
-    }
+    const d = e.data as { type?: unknown; own?: unknown; pages?: unknown; scroll?: unknown; ask?: unknown } | null;
+    if (!d || d.type !== "alto:own-history" || typeof d.own !== "boolean") return;
+    shellPages = d.pages === true;
+    if (d.own === shellHistory && d.ask !== true) return;
+    owns(d.own);
+    where();
+    scrollBack(d.scroll);
   });
   // The page's first contentful paint: the shell shows the frame then rather than waiting on slow subresources at
   // window.load. Sent only once DOMContentLoaded has run so startup module scripts calling alto.delayShow() queue
@@ -465,11 +555,13 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   // app-path.ts checks it: never "//host" or "/\host", a URL, or the
   // sandbox's own /__alto/. Nothing when the page is already
   // there, so an app that handles the message itself with the same meaning
-  // moves once.
+  // moves once. `load`: the step is on another page of the app's than this one, which is loaded.
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;
-    const d = e.data as { type?: unknown; path?: unknown; state?: unknown } | null;
+    const d = e.data as { type?: unknown; path?: unknown; state?: unknown; load?: unknown; scroll?: unknown; own?: unknown } | null;
     if (!d || d.type !== "alto:navigate") return;
+    // A page the browser itself put back for the step may not have heard yet.
+    if (d.own === true) owns(true);
     const path = cleanPath(d.path);
     if (path === undefined) return;
     const url = new URL(path, location.href);
@@ -477,6 +569,16 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     if (!shellHistory && url.pathname + url.search === location.pathname + location.search && (!url.hash || url.hash === location.hash)) return;
     const state = shellHistory ? (d.state ?? null) : null;
     const was = location.href;
+    if (shellHistory) leave();
+    if (d.load === true) {
+      off(url);
+      // To the same page but for its #, replace() would only scroll.
+      if (url.href.split("#")[0] === was.split("#")[0]) {
+        replaceState.call(history, state, "", url.href);
+        location.reload();
+      } else location.replace(url.href);
+      return;
+    }
     try {
       (shellHistory ? replaceState : pushState).call(history, state, "", url.pathname + url.search + url.hash);
     } catch {
@@ -485,6 +587,18 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     window.dispatchEvent(new PopStateEvent("popstate", { state }));
     // As the browser's own Back between two entries a hash apart.
     if (new URL(was).hash !== location.hash) window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: was, newURL: location.href }));
+    if (!shellHistory) return;
+    if (d.scroll) return scrollBack(d.scroll);
+    // Not known (left before a reload): a step within one page goes to its #, or the top.
+    if (was.split("#")[0] !== location.href.split("#")[0]) return;
+    let to: Element | null = null;
+    try {
+      to = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    } catch {
+      // Not a name.
+    }
+    if (!to) return scrollBack(location.hash ? undefined : [0, 0]);
+    if (restoration !== "manual") to.scrollIntoView({ behavior: "instant" });
   });
 
   // The shell has a newer build for this frame: what the page still holds (in-use.ts), and whether the app wants a say

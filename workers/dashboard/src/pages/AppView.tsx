@@ -72,7 +72,8 @@ import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../lib
 import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
-import { appUrl, cleanAppPath, moveFor, pageAt, pageStep } from "../lib/app-url";
+import { appUrl, cleanAppPath, moveFor, otherLoad, pageAt, pageStep, type PageStep } from "../lib/app-url";
+import { canPush, countWrite, waiting, writeNow, writeSoon, type PageWrite } from "../lib/page-writes";
 import { ErrorBoundary, GONE, IfGone, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
 import { NewTabPane } from "../start/NewTabPane";
@@ -495,11 +496,22 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   // is on (alto:location), cleaned; undefined before it says, or when its path doesn't pass.
   const routed = active && !side;
   const at = useRef<string | undefined>(undefined);
-  // The app's own history state on that page, and whether the shell owns the page's history: the pane the route names
-  // does (inject.ts alto:own-history), so each in-app step is a step of the shell's that names its page (showInUrl).
+  // The app's own history state on that page, and whether the shell owns the page's history: that of a pane that shows,
+  // the route's or beside it (inject.ts alto:own-history), so each in-app step is a step of the shell's that names its
+  // page (showInUrl).
   const atState = useRef<unknown>(null);
-  const ownsHistory = useRef(routed);
-  ownsHistory.current = routed;
+  // Which load of the app's pages the frame shows (app-url.ts PageStep `doc`), and what it is on its way to: `step`, the
+  // app follows a link of its own to another page; a path, a step of the shell's (`load`: on another load than it shows;
+  // `left`: the page has said it goes there).
+  const atDoc = useRef<string | undefined>(undefined);
+  const coming = useRef<{ step: true } | { path: string; load: boolean; tries: number; left?: boolean; asked?: boolean } | undefined>(undefined);
+  // How far each step's page was scrolled when the person left it, by the step's key, and the step that shows.
+  const scrolls = useRef(new Map<string, [number, number]>());
+  const stepKey = useRef(location.key);
+  /** The step the frame was last told to leave: the scroll it reports next is that one's. */
+  const leftKey = useRef<string | undefined>(undefined);
+  const ownsHistory = useRef(active);
+  ownsHistory.current = active;
   const restartAt = useRef<string | undefined>(undefined);
   const navigateNow = useRef(navigate);
   navigateNow.current = navigate;
@@ -771,11 +783,12 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       restartAt.current ??
       linked ??
       openingPath(id) ??
-      (routed ? pageAt(id, { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash, state: (window.history.state as { usr?: unknown } | null)?.usr })?.path : undefined) ??
+      (routed ? pageAt(id, stepNow()) : side ? stepHere(id) : undefined)?.path ??
       getTabPath(id);
     restartAt.current = undefined;
     at.current = undefined;
     atState.current = null;
+    atDoc.current = coming.current = leftKey.current = undefined;
     const origin = sandboxOrigin(runsOn(app));
     let ran = false;
     /** The app's page was sent on as it loaded (onLocation), and hasn't answered yet that the shell owns its history. */
@@ -808,8 +821,58 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           setUnread(unread);
         },
         onLocation: (path, step) => {
+          // The app's own Back or Forward, never past Alto's first page (React Router counts its steps in `idx`).
+          if (step.by) {
+            const at = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+            if (ownsHistory.current && shows(id, side) && at + step.by >= 0) window.history.go(step.by);
+            return;
+          }
+          const loadedNow = step.owned === false;
+          const here = stepHere(id);
+          const next = coming.current;
+          // On its way to a step, only the page it was on says how far that was scrolled.
+          const scrolled = leftKey.current ?? (next && "path" in next ? undefined : stepKey.current);
+          leftKey.current = undefined;
+          if (step.from && scrolled && ownsHistory.current) {
+            // The newest 200: a step made again goes last.
+            scrolls.current.delete(scrolled);
+            scrolls.current.set(scrolled, step.from);
+            if (scrolls.current.size > 200) scrolls.current.delete(scrolls.current.keys().next().value!);
+          }
+          const now = cleanAppPath(path);
+          // One write of the frame's own.
+          if (now !== at.current) countWrite();
+          // Off to another page of the app's, `path`: that page's first word is the step.
+          if (step.leaving) {
+            if (!next) coming.current = { step: true };
+            else if ("path" in next && next.path === now) next.left = true;
+            return;
+          }
+          if (next && "path" in next && ownsHistory.current && here && here.path !== now && !step.push) {
+            // Not yet where the step is. Chromium also puts a page back itself for a step, not always the step's own, and
+            // the word to move may have gone to the page before it: asked where it is, it says it leaves if it has heard.
+            if (loadedNow && next.tries < 2) {
+              next.tries++;
+              next.left = false;
+              next.asked = true;
+              iframe.contentWindow?.postMessage({ type: "alto:own-history", own: true, pages: true, ask: true }, origin);
+              return;
+            }
+            if (!loadedNow && next.left) return;
+            if (!loadedNow && next.asked) {
+              next.asked = false;
+              iframe.contentWindow?.postMessage({ type: "alto:navigate", path: here.path, state: here.state, load: true, own: true }, origin);
+              return;
+            }
+          }
+          if (loadedNow || step.push || here?.path === now) coming.current = undefined;
           const first = at.current === undefined;
-          at.current = cleanAppPath(path);
+          at.current = now;
+          // The app's own step to another page. To the same one, it is no step (as in the browser).
+          const push = step.push || (loadedNow && !!next && "step" in next && now !== undefined && now !== here?.path);
+          if (push && loadedNow) atDoc.current = crypto.randomUUID();
+          else if (first || loadedNow) atDoc.current = here?.doc;
+          atDoc.current ??= crypto.randomUUID();
           // Sent on as it loaded, the page says where it was, on hearing who owns its history, and before that whenever its
           // router moves: the address stays. Its next word is from where it was sent.
           if (leaving) {
@@ -819,17 +882,21 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           atState.current = step.state;
           setTabPath(id, at.current);
           // The address named another page while the app launched: it goes there, and the address stays.
+          const landed = loadedNow && !push && here?.path === at.current;
           const asked =
-            first && at.current !== undefined && ownsHistory.current
-              ? moveFor(id, { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash, state: (window.history.state as { usr?: unknown } | null)?.usr }, { path: at.current, state: atState.current })
+            (first || landed) && at.current !== undefined && ownsHistory.current
+              ? moveFor(id, stepNow(), { path: at.current, state: atState.current, doc: atDoc.current }, side)
               : undefined;
           // A page that just loaded hasn't heard yet whether the shell owns its history: before a move, which it takes by that.
           const tellsOwner = step.owned !== undefined && step.owned !== ownsHistory.current;
-          if (tellsOwner) iframe.contentWindow?.postMessage({ type: "alto:own-history", own: ownsHistory.current }, origin);
+          if (tellsOwner)
+            iframe.contentWindow?.postMessage({ type: "alto:own-history", own: ownsHistory.current, pages: true, ...(landed && next && { scroll: scrolls.current.get(stepKey.current) }) }, origin);
           if (asked) {
-            leaving = tellsOwner;
-            iframe.contentWindow?.postMessage({ type: "alto:navigate", path: asked.path, state: asked.state }, origin);
-          } else showInUrl(id, at.current, navigateNow.current, step);
+            const load = otherLoad(asked, { doc: atDoc.current });
+            leaving = tellsOwner && !load;
+            if (load) coming.current = { path: asked.path, load, tries: 0 };
+            iframe.contentWindow?.postMessage({ type: "alto:navigate", path: asked.path, state: asked.state, load, own: true }, origin);
+          } else showInUrl(id, at.current, navigateNow.current, { push, state: step.state, doc: atDoc.current }, side);
         },
         onBadge: (count) => setTabBadge(id, count),
         onDrawn: setDrawn,
@@ -944,22 +1011,38 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     if (app && frame.current && grants) frame.current.allow = withFileNetwork(frameAllowFor(app.permissions, grants, app.apis), fileNetwork);
   }, [app, grants, fileNetwork]);
 
-  // The pane the route names owns its app's history; one beside or behind it leaves the frame's history to the frame.
+  // The shell owns the history of an app that shows, the route's or beside it; one behind leaves it to the frame.
   // Before the app's page has loaded, its first alto:location is told instead (onLocation).
   useEffect(() => {
-    if (app && loaded) frame.current?.contentWindow?.postMessage({ type: "alto:own-history", own: routed }, sandboxOrigin(runsOn(app)));
-  }, [routed, app, loaded]);
+    if (app && loaded) frame.current?.contentWindow?.postMessage({ type: "alto:own-history", own: active, pages: true }, sandboxOrigin(runsOn(app)));
+  }, [active, app, loaded]);
 
   // The URL moved (back or forward, a tab's link): a page it names goes to the app, which moves as for its own back
   // (alto:navigate, with the step's history state); the file's URL alone shows where the app is.
   useEffect(() => {
-    if (!routed || !app || at.current === undefined) return;
+    const left = stepKey.current;
+    stepKey.current = location.key;
+    if (!active || !app || at.current === undefined) return;
     setTabPath(id, at.current);
-    const wanted = moveFor(id, location, { path: at.current, state: atState.current });
-    if (wanted === undefined) showInUrl(id, at.current, navigate, { push: false, state: atState.current });
-    else if (wanted)
-      frame.current?.contentWindow?.postMessage({ type: "alto:navigate", path: wanted.path, state: wanted.state }, sandboxOrigin(runsOn(app)));
-  }, [routed, app, id, location, navigate]);
+    // The address is still on its way to where the app is.
+    if (waiting()) return;
+    const wanted = moveFor(id, location, { path: at.current, state: atState.current, doc: atDoc.current }, side);
+    if (wanted === undefined) showInUrl(id, at.current, navigate, { push: false, state: atState.current, doc: atDoc.current }, side);
+    else if (wanted) {
+      const on = coming.current;
+      const load = otherLoad(wanted, { doc: atDoc.current }) || (!!on && ("step" in on || on.load));
+      leftKey.current = left;
+      // Where the frame is from now on: the next step may come before it says so.
+      at.current = wanted.path;
+      atState.current = wanted.state;
+      atDoc.current = wanted.doc ?? atDoc.current;
+      coming.current = { path: wanted.path, load, tries: 0 };
+      frame.current?.contentWindow?.postMessage(
+        { type: "alto:navigate", path: wanted.path, state: wanted.state, load, own: true, scroll: scrolls.current.get(location.key) },
+        sandboxOrigin(runsOn(app)),
+      );
+    }
+  }, [active, side, app, id, location, navigate]);
 
   // What the header tab shows: name, icon and tooltip. While a queued update activates, the installed
   // app's, by that update's name and icon.
@@ -1306,23 +1389,48 @@ const shownError = (e: unknown) => (e instanceof Error && e.message ? e.message 
  * (`step.push`, once the shell owns the page's history), else in place of what's there. The step records the page and
  * its history state (app-url.ts pageStep), so Back and Forward take the app there, or open it there once its frame is
  * gone. Read from the address bar itself, not a render: a page that reports as the person leaves (its first load, as
- * they go Home) must not take the URL back.
+ * they go Home) must not take the URL back. The app in the side window (`side`) has its steps there too, under the
+ * same URL.
  */
-function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>, step: { push: boolean; state: unknown }) {
-  const { pathname, search, hash } = window.location;
-  if (activeAppId(pathname) !== id) return;
-  const url = appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
-  const kept = window.history.state as { usr?: Record<string, unknown> } | null;
+function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>, step: { push: boolean; state: unknown; doc?: string }, side = false) {
+  if (!shows(id, side)) return;
+  const { pathname, search, hash, state: kept } = stepNow();
+  const here = pathname + search + hash;
+  const url = side ? here : appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
   // A frame that opens again on a step's page (a hibernated tab woken) has no state of its own yet: the step keeps its.
-  const recorded = pageStep(kept?.usr, id);
+  const recorded = pageStep(kept, id);
   const state = step.state ?? (recorded && recorded.path === path ? recorded.state : null);
-  const appPage = path === undefined ? undefined : { id, path, state };
-  if (step.push && appPage) return void navigate(url, { state: { appPage } });
-  const usr = { ...kept?.usr, appPage };
-  if (url !== pathname + search + hash) return void navigate(url, { replace: true, state: usr });
-  // Only the page is new (the app's root, or its own state): no render, React Router reads it on Back and Forward.
-  if (appPage) window.history.replaceState({ ...kept, usr }, "");
+  const page: PageStep | undefined = path === undefined ? undefined : { id, path, state, ...(step.doc && { doc: step.doc }) };
+  const pages = { appPage: kept?.appPage, sidePage: kept?.sidePage, [side ? "sidePage" : "appPage"]: page };
+  if (step.push && page && canPush()) {
+    writeNow();
+    countWrite();
+    return void navigate(url, { state: pages });
+  }
+  if (url === here && (!page || JSON.stringify(recorded) === JSON.stringify(page))) return;
+  writeSoon({ url, usr: { ...kept, ...pages } }, ({ usr }) => {
+    if (!shows(id, side)) return;
+    const { pathname, search, hash } = window.location;
+    // The side window may have changed meanwhile.
+    const url = side ? pathname + search + hash : appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
+    // Only the page is new (the app's root, or its own state): no render, React Router reads it on Back and Forward.
+    if (url === pathname + search + hash) window.history.replaceState({ ...(window.history.state as object | null), usr }, "");
+    else void navigate(url, { replace: true, state: usr });
+  });
 }
+
+/** The step that shows, with what is still to be written to it (page-writes.ts). */
+function stepNow(): { pathname: string; search: string; hash: string; state: Record<string, unknown> | undefined } {
+  const to: PageWrite | undefined = waiting();
+  const { pathname, search, hash } = to ? new URL(to.url, window.location.origin) : window.location;
+  return { pathname, search, hash, state: to?.usr ?? (window.history.state as { usr?: Record<string, unknown> } | null)?.usr };
+}
+
+/** File `id` is the one the address bar names, or the side window's. */
+const shows = (id: string, side = false) => (side ? sideNow() : activeAppId(window.location.pathname)) === id;
+
+/** The app's page the step in the address bar records for file `id`. */
+const stepHere = (id: string) => pageStep(stepNow().state, id);
 
 /** The signed-in person, as a message about their access names them. */
 function whoIs(account: Account) {
