@@ -403,15 +403,43 @@ export default function Docs({ article, go, missing, focusOnOpen }: { article?: 
     }
     previous.current = doc;
   }, [doc]);
+  // A new article handles its own anchor. For a jump within this article, follow browser
+  // history after its usual scroll restoration has finished.
+  useEffect(() => {
+    const path = location.pathname;
+    let frame = 0;
+    function restore(event: PopStateEvent) {
+      cancelAnimationFrame(frame);
+      if (!doc || location.pathname !== path) return;
+      const top: unknown = event.state?.docTop;
+      frame = requestAnimationFrame(() => {
+        if (typeof top === "number") (root.current?.closest(".main") ?? window).scrollTo({ top, behavior: "instant" });
+        else if (location.hash) toHeading(location.hash);
+      });
+    }
+    window.addEventListener("popstate", restore);
+    return () => {
+      window.removeEventListener("popstate", restore);
+      cancelAnimationFrame(frame);
+    };
+  }, [doc]);
+  function visit(href: string) {
+    if (doc && href.startsWith(docPath(doc) + "#")) {
+      // Back should restore the line where the reader followed the link, including in the shell's scroller.
+      const docTop = root.current?.closest(".main")?.scrollTop ?? scrollY;
+      history.replaceState({ ...history.state, docTop }, "");
+    }
+    go(href);
+  }
   function follow(e: MouseEvent) {
     const href = plainPress(e) && (e.target as Element).closest("a[data-doc]")?.getAttribute("href");
     if (!href) return;
     e.preventDefault();
-    go(href);
+    visit(href);
   }
   return (
     <div ref={root} className="ex-docs" lang="en" data-deploy-check="docs" onClick={follow}>
-      {article ? <Article {...article} go={go} /> : <Index go={go} missing={missing} />}
+      {article ? <Article {...article} go={visit} /> : <Index go={go} missing={missing} />}
     </div>
   );
 }
