@@ -18,6 +18,7 @@
 // [["index.html","<h1>Hi</h1>"],["src/main.js","…"]]. Its index.html is a page the app shows, with the files it
 // names beside it, and its scripts run once a person presses Run; HTML alone is that one page (sandboxFiles). A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
 // words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
+import { REACTIONS, TABLE } from "alto-ui/file-rules";
 
 export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "math", "sandbox", "app", "grid", "example", "table", "divider"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -31,9 +32,7 @@ export const CODES: readonly Kind[] = ["code", "math"];
 /** The kinds that are one thing on the page, with no caret in them: picked, moved and deleted whole. */
 export const SOLIDS: readonly Kind[] = ["table", "sandbox", "app", "grid", "example", "divider"];
 
-/** The most a table holds. Its JSON is a block's text, so MAX.text bounds it too. */
-export const TABLE = { rows: 200, columns: 20 };
-/** A table's text for these rows: every row as wide as the widest, and at least one cell. */
+/** A table's text for these rows: every row as wide as the widest, and at least one cell. A block's text, so MAX.text bounds it too. */
 export function tableText(rows: readonly (readonly string[])[]): string {
   const wide = Math.max(1, ...rows.map((r) => r.length));
   return JSON.stringify((rows.length ? rows : [[]]).map((r) => Array.from({ length: wide }, (_, i) => r[i] ?? "")));
@@ -201,8 +200,6 @@ export interface Comment {
   /** Who answered it with which of REACTIONS: for each one given, the ids of who gave it, in the order they did. */
   reactions?: Record<string, string[]>;
 }
-/** What a comment can be answered with in one press. */
-export const REACTIONS = ["👍", "❤️", "😄", "🎉", "👀", "🙏", "🔥", "✅"];
 /** What a page holds of comments at most, and a comment of words. */
 export const COMMENTS = { count: 500, text: 4000, quote: 280 };
 /** What a caller says to add a comment: the rest the file says. */

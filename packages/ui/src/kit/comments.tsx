@@ -2,12 +2,12 @@
 import { ArrowUp02Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, SmileIcon, SparklesIcon, Tick02Icon, UndoIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { agoShort } from "../ago";
+import { REACTIONS } from "../file-rules";
 import { commitFirst, composing, escapes } from "../keys";
 import { Avatar } from "./avatar";
 import { Confirm, IconButton, Item, Menu, Pop } from "./index";
 import "./comments.css";
 
-const REACTIONS = ["👍", "❤️", "😄", "🎉", "👀", "🙏", "🔥", "✅"];
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** `by`: who wrote it, without a `name` where nobody knows it, and `mine` that it was this person, who can change it. `agent`: their assistant wrote it. `at`: when, in ms. `reactions`: for each one given, how many gave it and whether this person did. */

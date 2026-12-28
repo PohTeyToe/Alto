@@ -1,12 +1,12 @@
 // A table to type in: small, and written by hand. From Pages.
 import { Add01Icon, ArrowDown02Icon, ArrowLeft02Icon, ArrowRight02Icon, ArrowUp02Icon, Delete02Icon, InsertColumnLeftIcon, InsertColumnRightIcon, InsertRowDownIcon, InsertRowUpIcon, MoreHorizontalIcon, MoreVerticalIcon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { TABLE } from "../file-rules";
 import { commitFirst, composing } from "../keys";
 import { cx, Icon, Item, Line, Menu, Tip } from "./index";
 import "./edit-table.css";
 
 type At = { r: number; c: number };
-const MOST = { rows: 200, columns: 20 };
 
 /** `rows`: its cells, as many in each, the first row its headings. Without `onChange` it is only read. The row and the column the keyboard is in have a grip, whose menu inserts, moves and deletes, and Tab past the last cell makes a row. `focus`: the keyboard starts in its first cell. `onChange` answers false for rows it doesn't take. */
 export function EditTable({ label, rows, focus, onChange }: { label: string; rows: string[][]; focus?: boolean; onChange?: (rows: string[][]) => void | boolean }) {
@@ -37,8 +37,8 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
     out.splice(to, 0, ...out.splice(from, 1));
     return out;
   };
-  const addRow = (r: number) => rows.length < MOST.rows && change([...rows.slice(0, r), Array.from({ length: wide }, () => ""), ...rows.slice(r)], { r, c: at?.c ?? 0 });
-  const addColumn = (c: number) => wide < MOST.columns && change(rows.map((row) => [...row.slice(0, c), "", ...row.slice(c)]), { r: at?.r ?? 0, c });
+  const addRow = (r: number) => rows.length < TABLE.rows && change([...rows.slice(0, r), Array.from({ length: wide }, () => ""), ...rows.slice(r)], { r, c: at?.c ?? 0 });
+  const addColumn = (c: number) => wide < TABLE.columns && change(rows.map((row) => [...row.slice(0, c), "", ...row.slice(c)]), { r: at?.r ?? 0, c });
   const moveRow = (r: number, to: number) => change(moved(rows, r, to), { r: to, c: at?.c ?? 0 });
   const moveColumn = (c: number, to: number) => change(rows.map((row) => moved(row, c, to)), { r: at?.r ?? 0, c: to });
   const deleteRow = (r: number) => change(rows.filter((_, i) => i !== r), { r: Math.min(r, rows.length - 2), c: at?.c ?? 0 });
@@ -66,7 +66,7 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
   const grip = (kind: "column" | "row", i: number) => {
     const column = kind === "column";
     const count = column ? wide : rows.length;
-    const most = column ? MOST.columns : MOST.rows;
+    const most = column ? TABLE.columns : TABLE.rows;
     return (
       <span className={cx("cells-handle", `cells-handle-${kind}`, (column ? at?.c : at?.r) === i && "is-shown")}>
         <Menu
@@ -136,7 +136,7 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
         </table>
         {onChange && (
           <Tip label="Add a column" side="top">
-            <button type="button" className="cells-add cells-add-column" aria-label="Add a column" aria-disabled={wide >= MOST.columns || undefined} onClick={() => void addColumn(wide)}>
+            <button type="button" className="cells-add cells-add-column" aria-label="Add a column" aria-disabled={wide >= TABLE.columns || undefined} onClick={() => void addColumn(wide)}>
               <Icon name={Add01Icon} size={12} />
             </button>
           </Tip>
@@ -144,7 +144,7 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
       </div>
       {onChange && (
         <Tip label="Add a row">
-          <button type="button" className="cells-add cells-add-row" aria-label="Add a row" aria-disabled={rows.length >= MOST.rows || undefined} onClick={() => void addRow(rows.length)}>
+          <button type="button" className="cells-add cells-add-row" aria-label="Add a row" aria-disabled={rows.length >= TABLE.rows || undefined} onClick={() => void addRow(rows.length)}>
             <Icon name={Add01Icon} size={12} />
           </button>
         </Tip>

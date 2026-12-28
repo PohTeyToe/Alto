@@ -30,6 +30,7 @@
     "./dictate": "./src/dictate.ts",
     "./dropdown-menu": "./src/dropdown-menu.tsx",
     "./error-text": "./src/error-text.ts",
+    "./file-rules": "./src/file-rules.ts",
     "./files": "./src/files.ts",
     "./unsaved": "./src/unsaved.tsx",
     "./use-copy": "./src/use-copy.ts",

@@ -13,7 +13,7 @@
 //
 // The page has three more commands. uncomment { id }, for a comment's author and the file's owner, takes the comment
 // away, and with a thread's first its answers. recomment { id, text }, for its author, changes its words. react
-// { id, reaction }, for the owner and editors, gives it one of doc.ts's REACTIONS, or takes the caller's back.
+// { id, reaction }, for the owner and editors, gives it one of the kit's REACTIONS (alto-ui/file-rules), or takes the caller's back.
 //
 // The browser sends an edit per keystroke, so `changed` is raised once a second at most (index.ts). Its events live in
 // the file's SQLite too (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts or
