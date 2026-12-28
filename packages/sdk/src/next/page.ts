@@ -15,6 +15,7 @@
 //   payloads, so client navigation works between static pages.
 // @alto-os/sdk loads on first use: it reads the document when it starts.
 import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
+import { SERVER_REDIRECT_HEADER } from "../../../../workers/dashboard/src/lib/cloud-headers.ts";
 
 const client = () => import("../index.ts");
 
@@ -47,14 +48,31 @@ let shell: Promise<boolean> | undefined;
 const inShell = () =>
   (shell ??= window.parent === window ? Promise.resolve(false) : client().then(async ({ alto }) => !(await alto.onSite())));
 
+/**
+ * The redirect the cloud told in SERVER_REDIRECT_HEADER, as the route answered it: the browser follows it for the app's
+ * fetch, the service worker for a download. A path is one on the address the cloud gave the server: this page's origin.
+ */
+function redirectOf(res: Response): Response | undefined {
+  const [, status, to] = /^(30[12378]) (\S+)$/.exec(res.headers.get(SERVER_REDIRECT_HEADER) ?? "") ?? [];
+  if (!to) return undefined;
+  const headers = new Headers(res.headers);
+  headers.delete(SERVER_REDIRECT_HEADER);
+  headers.set("location", to.startsWith("/") ? location.origin + to : to);
+  return new Response(null, { status: Number(status), headers });
+}
+
 /** A route handler request: the app's server Worker in the cloud inside Alto, else the module in this page. */
 async function serverFetch(request: Request, signal: AbortSignal): Promise<Response> {
   const { CloudError, backend } = await client();
   if (!(await inShell())) return (await local()).fetch(request);
   const url = new URL(request.url);
   const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.clone().arrayBuffer();
+  const headers = new Headers(request.headers);
+  headers.set(SERVER_REDIRECT_HEADER, "1");
   try {
-    const res = await backend.fetch(`/server${url.pathname}${url.search}`, { method: request.method, headers: request.headers, body, signal });
+    const res = await backend.fetch(`/server${url.pathname}${url.search}`, { method: request.method, headers, body, signal });
+    const redirect = redirectOf(res);
+    if (redirect) return redirect;
     const type = res.headers.get("content-type") ?? "";
     if (res.status < 400 || !type.includes("json")) return res;
     const code = ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error;

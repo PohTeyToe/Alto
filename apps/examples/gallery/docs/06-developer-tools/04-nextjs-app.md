@@ -107,7 +107,7 @@ Run `npm run build`. The adapter packs the handler in `_alto/server.js` and decl
 ## What runs where
 
 - **Pages and assets.** Prerendered pages, React Server Component payloads and static assets ship in the bundle. Treat everything the build produces, including backend code, as public.
-- **Route handlers.** The sandbox routes matching requests to the app’s server module. Alto’s shell asks its cloud to run it. On a site using `@alto-os/host` the handler runs in the browser. Check access on the host for private operations.
+- **Route handlers.** The sandbox routes matching requests to the app’s server module. Alto’s shell asks its cloud to run it. On a site using `@alto-os/host` the handler runs in the browser. Check access on the host for private operations. When a handler redirects, the page can read the address it ends at, so never put a secret there that the page mustn’t have.
 - **Data.** A handler’s in-memory variables can disappear or vary between requests. Use [a file backend](../07-app-development/03-live-files.md) for shared state that must persist.
 - **Secrets.** Don’t include credentials in `NEXT_PUBLIC_*`, the Next config, page output or files in `public/`. The adapter can report possible leaks but can’t prove a bundle is safe. [Review server configuration](../07-app-development/06-backends.md) before publishing.
 

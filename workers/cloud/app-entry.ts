@@ -11,7 +11,7 @@ import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./dbat";
 import { type Deployed } from "./deploy";
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, CLIENT_IP_HEADER, DEVICE_HEADER, ROLE_CAP_PARAM, SHELL_CALL_HEADER, roleCapOf } from "../dashboard/src/lib/cloud-headers";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, CLIENT_IP_HEADER, DEVICE_HEADER, ROLE_CAP_PARAM, SERVER_REDIRECT_HEADER, SHELL_CALL_HEADER, roleCapOf } from "../dashboard/src/lib/cloud-headers";
 import { isDisplayVersion, parseBuild } from "../dashboard/src/lib/swbn/release";
 import { hostsText } from "../dashboard/src/lib/swbn/network";
 import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, proofOf, type InstanceTarget } from "./routing";
@@ -34,6 +34,7 @@ import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
 import { AGENT_REFUSED } from "./names";
 import { DAY_OVER, guestMay, isGuest } from "./guest-id";
 import { guestApp } from "./guest";
+import { readableRedirect } from "./server-redirect";
 import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
 
 /**
@@ -699,7 +700,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       res = fail("backend-error", e instanceof Error ? e.message : String(e), 500);
     }
     log("request", { app: claims.aud, kind: "server", status: res.status, ms: Date.now() - started });
-    const out = withoutPlatformHeaders(res);
+    const own = withoutPlatformHeaders(res);
+    const out = request.headers.get(SERVER_REDIRECT_HEADER) === "1" ? readableRedirect(own, target) : own;
     // A model call this request made was refused: the shell asks, or offers Settings or a higher limit.
     // A streamed body makes its calls later: the shell asks GET /ai/refused?since= once it ends.
     const refused: string | null = await this.ctx.exports.AiAccount.getByName(claims.sub).refusedSince(await storageDid(this.ctx.exports, claims.aud), started);

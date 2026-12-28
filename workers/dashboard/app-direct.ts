@@ -6,11 +6,11 @@
 // This file only lets such a request across origins: CORS for an origin on one of the web shims apps run on, and only
 // when its bearer is a DBAT token. Whether the token is good, for that app, and from the origin it was handed to, is
 // the cloud's to say. Cookies never come along (no Access-Control-Allow-Credentials), and the app reads only its
-// backend's own headers, never the platform's (x-alto-*), but for the three its page hands the shell (FOR_THE_SHELL).
+// backend's own headers, never the platform's (x-alto-*), but for those its page's client reads (KEPT).
 import { DBAT_TOKEN_TYPE } from "../cloud/dbat-record";
 import { bearerOf } from "../cloud/routing";
 import { peekTokenType } from "../cloud/token";
-import { isPlatformHeader } from "./src/lib/cloud-headers";
+import { SERVER_REDIRECT_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
 
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Header names a preflight may ask for: tokens, comma separated. */
@@ -62,12 +62,14 @@ export function appPreflight(request: Request, templates: readonly string[]): Re
  * cloud). The page's client hides them from the app's own code.
  */
 const FOR_THE_SHELL = new Set(["x-alto-role", "x-alto-ai-refused", "x-alto-ai-since"]);
+/** And for the client itself: the redirect of the app's server, which it asked for (cloud-headers.ts). */
+const KEPT = new Set([...FOR_THE_SHELL, SERVER_REDIRECT_HEADER]);
 
 export function withAppCors(res: Response, origin: string): Response {
   if (res.status === 101) return res;
   const out = new Response(res.body, res);
   const h = out.headers;
-  for (const k of [...h.keys()]) if (isPlatformHeader(k) && !FOR_THE_SHELL.has(k.toLowerCase())) h.delete(k);
+  for (const k of [...h.keys()]) if (isPlatformHeader(k) && !KEPT.has(k.toLowerCase())) h.delete(k);
   const exposed = [...h.keys()].filter((k) => k.toLowerCase() !== "set-cookie");
   h.set("access-control-allow-origin", origin);
   if (exposed.length) h.set("access-control-expose-headers", exposed.join(", "));
