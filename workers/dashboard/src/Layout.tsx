@@ -32,7 +32,7 @@ import { Wallpaper } from "./components/Wallpaper";
 import { AccountButton } from "./components/HeaderMenus";
 import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";
-import { AddMenu, useNewApp } from "./components/NewApp";
+import { AddMenu, useNewApp } from "./apps/NewApp";
 import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./lib/sandbox";
 import { OPEN_SETTINGS } from "./settings/open";
 import type { SettingsPane } from "./settings/panes";

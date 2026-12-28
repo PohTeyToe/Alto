@@ -10,7 +10,7 @@ import { useFiles } from "../lib/use-files";
 import { AppFileItems } from "./AppFileItems";
 import { LazyPart } from "./ErrorBoundary";
 import { MenuItem, MenuSeparator } from "./Menu";
-import { useAddMenu } from "./NewApp";
+import { useAddMenu } from "../apps/NewApp";
 
 const AppInfo = lazy(() => import("./AppInfo").then((m) => ({ default: m.AppInfo })));
 

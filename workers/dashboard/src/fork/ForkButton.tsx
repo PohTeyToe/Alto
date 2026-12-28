@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { InstalledApp } from "../lib/apps";
 import { forkRefusal } from "./fork";
-import { useAddMenu } from "../components/NewApp";
+import { useAddMenu } from "../apps/NewApp";
 import { ghostButton } from "../components/Button";
 
 /**

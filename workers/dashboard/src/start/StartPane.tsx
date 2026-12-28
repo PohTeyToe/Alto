@@ -42,7 +42,7 @@ import { servesMcp } from "../lib/hosted";
 import { takesUpdates } from "../updates/updates";
 import { useFiles } from "../lib/use-files";
 import { LazyPart } from "../components/ErrorBoundary";
-import { useAddMenu } from "../components/NewApp";
+import { useAddMenu } from "../apps/NewApp";
 import { closeTab, setTabInfo } from "../lib/tabs";
 import { startAppId } from "../lib/tab-ids";
 import { become, pickedHere } from "./become";

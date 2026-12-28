@@ -11,7 +11,7 @@ import { useLongPress } from "./HomeSheets";
 import { Icon } from "./Icon";
 import { widgetCard } from "./looks";
 import { Menu, MenuChoices, MenuItem, MenuSeparator } from "./Menu";
-import { useAddMenu } from "./NewApp";
+import { useAddMenu } from "../apps/NewApp";
 
 export type WidgetSize = FileWidget["size"];
 

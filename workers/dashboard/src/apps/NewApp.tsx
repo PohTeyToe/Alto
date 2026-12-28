@@ -1,6 +1,6 @@
 // The ways to get a new app: Create on a new tab's page and New › App in Browse (its New app dialog, StartDialog.tsx) and Home's Add menu.
 import { createContext, lazy, useContext, useState } from "react";
-import { LazyPart } from "./ErrorBoundary";
+import { LazyPart } from "../components/ErrorBoundary";
 import { useNavigate } from "react-router";
 import type { AppSummary } from "../lib/apps";
 import { openAt } from "../lib/opening";
@@ -9,12 +9,12 @@ import { AGENTS_DOCS } from "../name";
 import { useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAppFilePicker } from "../install/DropToInstall";
-import type { IconName } from "./Icon";
+import type { IconName } from "../components/Icon";
 import { useForkFlow } from "../fork/ForkFlow";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
-const StartDialog = lazy(() => import("./StartDialog"));
-const AddAppSheet = lazy(() => import("./HomeSheets").then((m) => ({ default: m.AddAppSheet })));
+const StartDialog = lazy(() => import("../components/StartDialog"));
+const AddAppSheet = lazy(() => import("../components/HomeSheets").then((m) => ({ default: m.AddAppSheet })));
 
 /**
  * Each way, and the dialogs they open: render `dialogs`. The shell alone calls it (Layout), as a fork goes on away

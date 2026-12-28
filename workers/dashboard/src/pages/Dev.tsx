@@ -26,7 +26,7 @@ import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogsHead, DevLogsPanel
 type DevMenu = { anchor: HTMLElement } & ({ kind: "add" } | { kind: "home"; id: string });
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
-const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
+const CreateAppDialog = lazy(() => import("../apps/CreateAppDialog"));
 const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
 
 /**

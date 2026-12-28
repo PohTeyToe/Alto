@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { formatFileSize } from "@ui-sdk/react/file-input";
-import { APP_GLYPHS, ICON_COLORS, IMAGE_SIZE, emojiIcon, glyphIcon, imageIcon, letterIcon, type IconColor } from "../lib/app-icon";
+import { APP_GLYPHS, ICON_COLORS, IMAGE_SIZE, emojiIcon, glyphIcon, imageIcon, letterIcon, type IconColor } from "./app-icon";
 import { EMOJI } from "../lib/emoji";
 import { MAX_ICON_BYTES } from "../lib/bundle-meta";
 import { devIcon, newDevAppId, DEV_ICON } from "../lib/dev-store";
-import { AppIcon } from "./AppIcon";
-import { Dialog, dialogActions } from "./Dialog";
-import { FileInput } from "./FileInput";
-import { ImageCropper, cropImage, type ImageCrop } from "./ImageCropper";
-import { Tabs } from "./Tabs";
-import { appFieldError, createAppGrid, nameField, sheetLook } from "./looks";
+import { AppIcon } from "../components/AppIcon";
+import { Dialog, dialogActions } from "../components/Dialog";
+import { FileInput } from "../components/FileInput";
+import { ImageCropper, cropImage, type ImageCrop } from "../components/ImageCropper";
+import { Tabs } from "../components/Tabs";
+import { appFieldError, createAppGrid, nameField, sheetLook } from "../components/looks";
 
 const createAppAnother = "create-app-another focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 self-start p-0 border-0 [background:none] text-muted-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui underline underline-offset-[2px] hover:text-foreground";
 
