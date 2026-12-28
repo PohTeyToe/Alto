@@ -21,6 +21,8 @@ import { render, titleOf } from "./render";
 import { channel, currentFile, deleteDoc, loadDoc, saveDoc } from "./store";
 
 const SAVE_MS = 400;
+/** On this device it is kept this soon after the first unsaved key: IndexedDB may keep nothing more once the page goes. */
+const DEVICE_SAVE_MS = 30;
 /** A save that failed (no space left, offline, say) is tried again this much later, or at once by Save. */
 const RETRY_MS = 5000;
 
@@ -264,6 +266,10 @@ function attach(file: LiveText) {
 
 function typed(value: string) {
   text = value;
+  if (!worker) {
+    saveTimer ??= setTimeout(() => void flush(), DEVICE_SAVE_MS);
+    return;
+  }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void flush(), SAVE_MS);
 }
