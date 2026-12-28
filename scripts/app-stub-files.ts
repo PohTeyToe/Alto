@@ -104,11 +104,11 @@ const TOOLS: Record<string, { name: string; description: string; does?: "reads" 
   "app:slides": [
     { name: "read", description: "The deck's Markdown, its revision, each slide's number (1 is the first) and first heading.", does: "reads" },
     { name: "write", description: "Replaces the whole deck, up to 200000 characters.", does: "destroys" },
-    { name: "set_slide", description: "Replaces one slide's Markdown, by its number (1 is the first)." },
+    { name: "set_slide", description: "Replaces one slide's Markdown, by its number (1 is the first) and the rev read answered for that slide." },
     { name: "add_slide", description: "Adds a slide after slide `after` (0 puts it first; left out, it goes last)." },
     { name: "move_slide", description: "Moves a slide to another place, by its number." },
     { name: "set_theme", description: "Changes how every slide looks." },
-    { name: "remove_slide", description: "Removes a slide by its number (1 is the first).", does: "destroys" },
+    { name: "remove_slide", description: "Removes a slide, by its number (1 is the first) and the rev read answered for that slide.", does: "destroys" },
   ],
 };
 /** How each app gets its updates: Docs has one to install, Board's last check failed, Notes was made here and gets none. */

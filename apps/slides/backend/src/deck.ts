@@ -2,6 +2,8 @@
 // blank line is what tells a slide break from a setext heading ("Title" over "---" is an h2, as in any Markdown), and a
 // `---` inside a fenced code block is code. The LiveWorker (host.ts) and the page both read decks with these.
 
+import { markOf } from "alto-ui/as-seen";
+
 interface Slide {
   /** The slide's Markdown, without the blank lines around it. */
   text: string;
@@ -48,6 +50,17 @@ export function split(deck: string): Slide[] {
   }
   slides.push({ text: tidy(deck.slice(from)), from, to: deck.length });
   return slides;
+}
+
+/**
+ * A `rev` for each slide, for an agent that changes or removes one by its number: the number alone may be another slide's
+ * by then. It is its text's (all there is of a slide: its look and its pictures are in there), so it stays as others
+ * change. Slides with the same text are told apart by nothing but where they are, so theirs goes with the deck's revision.
+ */
+export function slideRevs(slides: readonly Slide[], deck: number): string[] {
+  const often = new Map<string, number>();
+  for (const { text } of slides) often.set(text, (often.get(text) ?? 0) + 1);
+  return slides.map(({ text }) => (often.get(text)! > 1 ? markOf([text, deck]) : markOf(text)));
 }
 
 /** The index of the slide that the deck's character at `offset` (a caret) is in. */
