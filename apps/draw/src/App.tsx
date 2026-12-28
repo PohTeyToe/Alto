@@ -10,7 +10,7 @@ import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
 import { useCanWrite } from "alto-ui/live";
-import { useMoveIn } from "alto-ui/move-in";
+import { useMoveIn, useMoveSend } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { COLOR_NAMES, COLORS, EDGE, MAX_POINTS, SIZE_NAMES, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 import { MOVE_WORDS, moveOf, type OldBoard } from "./move";
@@ -155,9 +155,10 @@ function Pen({ color, size, onColor, onSize }: { color: string; size: number; on
 
 function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   const [transport] = useState(() => cloudTransport<BoardState, BoardCommands>(board));
-  const { state, getState, commands, connection } = useStatewire<BoardState | undefined, BoardCommands>({ transport });
+  const { state, getState, commands, invoke, outbox, connection } = useStatewire<BoardState | undefined, BoardCommands>({ transport });
+  const sendMove = useMoveSend({ invoke, outbox });
   // The board kept for this file moves into it, into the person's own file only (move.ts).
-  const moved = useMoveIn(!!state && !!kept && board.roles.includes("owner"), () => [moveOf(kept!, board.id, () => getState()!.strokes, (strokes) => commands.takeIn(strokes))], MOVE_WORDS);
+  const moved = useMoveIn(!!state && !!kept && board.roles.includes("owner"), () => [moveOf(kept!, board.id, () => getState()!.strokes, (strokes) => sendMove("takeIn", strokes))], MOVE_WORDS);
   const [color, setColor] = useState(COLORS[0]);
   const [size, setSize] = useState(SIZES[1]);
   const [toasts, setToasts] = useState<Toast[]>([]);
