@@ -67,8 +67,8 @@ const nodeSchema = z.discriminatedUnion("type", [
 const propsSchema = z.strictObject({ ...painted, ...frameProps, ...pathProps, ...textProps }).omit({ id: true }).partial();
 
 const opSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("create"), node: nodeSchema }),
-  z.object({ type: z.literal("delete"), id: nodeId, was: z.string().max(MAX_TEXT).optional() }),
+  z.object({ type: z.literal("create"), node: nodeSchema, was: z.string().max(MAX_TEXT).optional(), keep: z.literal(true).optional() }),
+  z.object({ type: z.literal("delete"), id: nodeId, saw: z.string().max(100).optional(), was: z.string().max(MAX_TEXT).optional() }),
   z.object({ type: z.literal("set"), id: nodeId, props: propsSchema, was: z.string().max(MAX_TEXT).optional() }),
 ]);
 

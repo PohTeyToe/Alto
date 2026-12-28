@@ -102,16 +102,17 @@ export function moveOf({ id, load, forget }: Kept, to: string, file: () => Reado
     for (const batch of createBatches(nodes(parts))) {
       const here = new Set(batch.map((node) => node.id));
       const shifts = new Map<string, Vec>();
+      // `keep`: a batch thought lost may still arrive after the one sent for it, when somebody has changed what is there.
       await apply(
         batch.map((node): Op => {
-          if (node.parentId === null || here.has(node.parentId)) return { type: "create", node };
+          if (node.parentId === null || here.has(node.parentId)) return { type: "create", node, keep: true };
           // Inside something somebody deleted there meanwhile: it stands on its own, or the file would refuse it.
           const parent = file()[node.parentId];
-          if (!parent) return { type: "create", node: { ...node, parentId: null } };
-          if (parent.type !== "group") return { type: "create", node };
+          if (!parent) return { type: "create", node: { ...node, parentId: null }, keep: true };
+          if (parent.type !== "group") return { type: "create", node, keep: true };
           const by = shifts.get(parent.id) ?? shiftOf(parent.id, kept, file());
           shifts.set(parent.id, by);
-          return { type: "create", node: { ...node, x: node.x - by.x, y: node.y - by.y } };
+          return { type: "create", node: { ...node, x: node.x - by.x, y: node.y - by.y }, keep: true };
         }),
       );
     }

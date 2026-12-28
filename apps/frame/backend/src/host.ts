@@ -23,7 +23,8 @@ import { tool, useMcpServer } from "statewire/mcp";
 export type Presence = { cursor: Vec | null; selection: string[]; at: number };
 export type State = { nodes: Record<string, SceneNode>; presence: Record<string, Presence> };
 export type Commands = {
-  apply(ops: Op[]): { changed: number };
+  /** Answers how many nodes changed; which layers a delete left there, and which texts new words were for are gone (apply's `kept` and `gone`). */
+  apply(ops: Op[]): { changed: number; kept?: string[]; gone?: string[] };
   /**
    * Answers the caller's user id, so the page can tell its own entry from the others, and whether they may apply. With
    * `beat` (nothing changed since the page last sent) it only keeps the entry: the person's other window, where they
@@ -104,16 +105,17 @@ const invalid = (message: string) => new StatewireReject(message, { code: "inval
 
 /**
  * Runs `ops` on `nodes` as the page's commit does and checks what it leaves: answers each node that changed, or null
- * for one that went, or throws the reject.
+ * for one that went, and what the batch found otherwise than its sender did, or throws the reject.
  */
-function checkedBatch(nodes: Readonly<Record<string, SceneNode>>, size: number, ops: unknown): Record<string, SceneNode | null> {
+function checkedBatch(nodes: Readonly<Record<string, SceneNode>>, size: number, ops: unknown): { changed: Record<string, SceneNode | null>; kept: string[]; gone: string[] } {
   if (Array.isArray(ops) && ops.length > MAX_OPS) throw new StatewireReject(`It's too big: a change is at most ${MAX_OPS} ops. Change fewer layers at a time.`, { code: "too-many" });
   const parsed = parseOps(ops);
   // The detail stays in the message: an agent's apply (the MCP tool) needs it to fix its ops.
   if (!parsed.ok) throw invalid(`It isn't a valid change (${parsed.error}).`);
   // The tree is checked before transact() too: its group fits and auto layout walk parents and children, which a
   // node put inside itself would never let end.
-  const raw = treeError(apply({ ...emptyDoc(), nodes }, parsed.value).doc.nodes);
+  const { doc, kept, gone } = apply({ ...emptyDoc(), nodes }, parsed.value);
+  const raw = treeError(doc.nodes);
   if (raw) throw invalid(`It would break the layer tree (${raw}).`);
   const after = transact({ ...emptyDoc(), nodes }, parsed.value).doc.nodes;
   const changed: Record<string, SceneNode | null> = {};
@@ -135,7 +137,7 @@ function checkedBatch(nodes: Readonly<Record<string, SceneNode>>, size: number, 
   if (sizeAfter > MAX_SIZE && sizeAfter > size) throw new StatewireReject("This design is full. Delete some layers first.", { code: "full" });
   const broken = treeError(after);
   if (broken) throw invalid(`It would break the layer tree (${broken}).`);
-  return changed;
+  return { changed, kept, gone };
 }
 
 const isPoint = (v: unknown): v is Vec => typeof v === "object" && v !== null && Number.isFinite((v as Vec).x) && Number.isFinite((v as Vec).y);
@@ -146,7 +148,7 @@ const FrameHost = resource((nodes: Store) => {
   const commands = useStatewireCommands({
     apply(ops: Op[]) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change the design.", { code: "forbidden" });
-      const changed = checkedBatch(nodes.all(), nodes.size, ops);
+      const { changed, kept, gone } = checkedBatch(nodes.all(), nodes.size, ops);
       nodes.write(changed);
       if (Object.keys(changed).length > REPLACE_AT) state.nodes = { ...nodes.all() };
       else {
@@ -155,7 +157,7 @@ const FrameHost = resource((nodes: Store) => {
           else delete state.nodes[id];
         }
       }
-      return { changed: Object.keys(changed).length };
+      return { changed: Object.keys(changed).length, ...(kept.length && { kept }), ...(gone.length && { gone }) };
     },
     presence(p: { cursor: Vec | null; selection: string[]; beat?: boolean }) {
       const valid =

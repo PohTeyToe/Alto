@@ -117,9 +117,18 @@ export interface Doc {
 }
 
 export type Op =
-  | { type: "create"; node: SceneNode }
-  /** `was`: the words of a text that was emptied, and so goes: words someone else wrote in it since stay. */
-  | { type: "delete"; id: string; was?: string }
+  /**
+   * `was`: it brings back a layer that was deleted. One that is there still stays as it is (what someone else did to it
+   * since kept it); a text gets its words back, changed from `was`, beside what is in it now. `keep`: one that is there
+   * already stays as it is, whole.
+   */
+  | { type: "create"; node: SceneNode; was?: string; keep?: true }
+  /**
+   * `saw`: what its person saw in it (sawIn): a text someone else has written in since stays, and so does a frame or group
+   * with something in it that the batch doesn't delete. `was`: the words of a text that was emptied, and so goes: words
+   * someone else wrote in it since stay, alone.
+   */
+  | { type: "delete"; id: string; saw?: string; was?: string }
   /** `was`: the words a text's new `content` was changed from, so what someone else wrote in it since stays (alto-ui/lay). */
   | { type: "set"; id: string; props: NodeProps; was?: string };
 

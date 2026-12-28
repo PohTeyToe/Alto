@@ -106,15 +106,8 @@ function Notice() {
   );
 }
 
-/**
- * Whether what was sent before the connection stopped goes out once it is connected again (cloudTransport's
- * keepCommandsOnStop). Off until a layer's text merges (AUI-1349): it is sent whole, over what somebody else
- * wrote there meanwhile.
- */
-const KEEPS_OVER_STOP = false;
-
 export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; viewport: Storage; kept?: KeptDesign }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, { keepCommandsOnStop: KEEPS_OVER_STOP }));
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, getState, commands, invoke, outbox, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const saved = useSavedViewport(viewport);
 
@@ -144,7 +137,10 @@ export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; vie
       unsent.current++;
       return commands
         .apply([...ops])
-        .then(() => ({ gone: ops.flatMap((op) => (op.type === "set" && !getState()?.nodes[op.id] ? [op.id] : [])) }))
+        .then(({ kept, gone = [] }) => {
+          if (kept?.length) made.set({ notice: kept.some((id) => getState()?.nodes[id]?.type === "text") ? "Someone has written in that since, so it stays." : "Someone has put something in that since, so it stays." });
+          return { gone };
+        })
         .catch((error: unknown) => {
           console.error("[frame] the file refused a change:", error);
           made.refused(errorText(error));

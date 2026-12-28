@@ -17,7 +17,7 @@ import {
   worldMatrix,
   type Matrix,
 } from "./geometry";
-import { apply } from "./apply";
+import { apply, sawIn } from "./apply";
 import { newId } from "./id";
 import { makeNode, nextName } from "./nodes";
 import { childrenOf, isAncestor, isContainer, keysAbove, keysAt, subtree, topLevelIds, untieOps } from "./tree";
@@ -59,7 +59,7 @@ export function deleteOps(doc: Doc, ids: readonly string[]): Op[] {
   return topLevelIds(doc, ids).flatMap((id) =>
     subtree(doc, id)
       .reverse()
-      .map((n): Op => ({ type: "delete", id: n.id })),
+      .map((n): Op => ({ type: "delete", id: n.id, saw: sawIn(n) })),
   );
 }
 

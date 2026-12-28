@@ -1,3 +1,4 @@
+import { asSeen, markOf } from "alto-ui/as-seen";
 import { lay } from "alto-ui/lay";
 import { MAX_TEXT } from "./serialize";
 import { estimateTextWidth, textHeight } from "./text";
@@ -7,6 +8,32 @@ interface ApplyResult {
   doc: Doc;
   /** Ops that undo this batch, in the order they must run. */
   inverse: Op[];
+  /** The layers a delete left there: someone else has written in them, or put something in them, since. */
+  kept: string[];
+  /** The texts new words were for that aren't there any more. */
+  gone: string[];
+}
+
+/** What a person sees in a layer that goes, for its delete's `saw`: a text's words, as a short mark. */
+export const sawIn = (node: SceneNode): string => ("content" in node ? markOf(node.content) : "");
+
+/** The layers the batch's deletes don't take, though they name them (Op's `saw`), each with all it is inside of. `why`: those that keep the others. */
+function staying(nodes: Doc["nodes"], ops: readonly Op[]): { all: Set<string>; why: string[] } {
+  const all = new Set<string>();
+  const why: string[] = [];
+  const going = new Map(ops.flatMap((op) => (op.type === "delete" && op.saw !== undefined ? [[op.id, op.saw] as const] : [])));
+  if (!going.size) return { all, why };
+  const keep = (id: string) => {
+    why.push(id);
+    for (let node: SceneNode | undefined = nodes[id]; node && !all.has(node.id); node = node.parentId === null ? undefined : nodes[node.parentId]) all.add(node.id);
+  };
+  for (const [id, saw] of going) {
+    const node = nodes[id];
+    if (node && !asSeen(sawIn(node), saw)) keep(id);
+  }
+  const named = new Set(ops.map((op) => (op.type === "create" ? op.node.id : op.id)));
+  for (const node of Object.values(nodes)) if (node.parentId !== null && going.has(node.parentId) && !named.has(node.id) && !all.has(node.parentId)) keep(node.parentId);
+  return { all, why };
 }
 
 /**
@@ -17,21 +44,35 @@ interface ApplyResult {
 export function apply(doc: Doc, ops: readonly Op[]): ApplyResult {
   const nodes = { ...doc.nodes };
   const inverse: Op[] = [];
+  const gone: string[] = [];
+  const stays = staying(doc.nodes, ops);
   for (const sent of ops) {
     let op = sent;
     if (op.type === "create") {
       const prev = nodes[op.node.id];
-      nodes[op.node.id] = op.node;
-      inverse.push(prev ? { type: "create", node: prev } : { type: "delete", id: op.node.id });
-      continue;
+      if (prev && op.keep) continue;
+      if (prev && op.was !== undefined) {
+        // There still. A text's words go back in, unless they never left.
+        if (!("content" in prev) || !("content" in op.node) || op.was === op.node.content) continue;
+        op = { type: "set", id: prev.id, props: { content: op.node.content }, was: op.was };
+      } else {
+        nodes[op.node.id] = op.node;
+        // Undone, it goes: emptied again where it had been, else as it is now.
+        inverse.push(prev ? { type: "create", node: prev } : { type: "delete", id: op.node.id, ...(op.was === "" && "content" in op.node ? { was: op.node.content } : { saw: sawIn(op.node) }) });
+        continue;
+      }
     }
     const prev = nodes[op.id];
-    if (!prev) continue;
+    if (!prev) {
+      if (op.type === "set" && op.was !== undefined) gone.push(op.id);
+      continue;
+    }
+    if (op.type === "delete" && stays.all.has(op.id)) continue;
     // A text emptied, and so deleted: what someone else has written in it since stays, in it.
     if (op.type === "delete" && op.was !== undefined && "content" in prev && lay(op.was, "", prev.content).text.trim()) op = { type: "set", id: op.id, props: { content: "" }, was: op.was };
     if (op.type === "delete") {
       delete nodes[op.id];
-      inverse.push({ type: "create", node: prev });
+      inverse.push({ type: "create", node: prev, was: op.was !== undefined || !("content" in prev) ? "" : prev.content });
       continue;
     }
     const next: Record<string, unknown> = { ...prev };
@@ -60,7 +101,7 @@ export function apply(doc: Doc, ops: readonly Op[]): ApplyResult {
     inverse.push({ type: "set", id: op.id, props: old as NodeProps, ...(typeof old.content === "string" && { was: props.content as string }) });
   }
   inverse.reverse();
-  return { doc: { ...doc, nodes }, inverse };
+  return { doc: { ...doc, nodes }, inverse, kept: stays.why, gone };
 }
 
 /**
