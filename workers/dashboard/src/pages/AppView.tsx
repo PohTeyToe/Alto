@@ -73,7 +73,7 @@ import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../tab
 import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../permissions/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
-import { appUrl, cleanAppPath, moveFor, otherLoad, pageAt, pageStep, withParam, type PageStep } from "../lib/app-url";
+import { appUrl, cleanAppPath, moveFor, otherLoad, pageAt, pageStep, withParam, type AppPlace, type PageStep } from "../lib/app-url";
 import { canPush, countWrite, waiting, writeNow, writeSoon, type PageWrite } from "../lib/page-writes";
 import { ErrorBoundary, GONE, IfGone, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
@@ -1395,12 +1395,6 @@ async function didFloor(did: string): Promise<number | undefined> {
 
 /** What a failed remove says: its error's words, or a sentence when it threw something else. */
 const shownError = (e: unknown) => (e instanceof Error && e.message ? e.message : "Couldn't remove it. Try again.");
-
-/**
- * Where an app is, as it last said (alto:location): its page, cleaned, its own history state on it, and which load of its
- * pages the frame shows (app-url.ts PageStep). Null: on one whose path doesn't pass. Undefined: it hasn't said yet.
- */
-type AppPlace = { path: string; state: unknown; doc: string } | null | undefined;
 
 /**
  * Puts the app's page in the URL while the URL names file `id`: a step of its own for the app's pushState

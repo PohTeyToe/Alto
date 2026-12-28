@@ -53,6 +53,14 @@ export function appPathIn(pathname: string, search: string, hash: string): strin
   return cleanAppPath(`${at.page ?? "/"}${rest}${hash}`);
 }
 
+type ShellLocation = { pathname: string; search: string; hash: string; state: unknown };
+type Page = { path: string; state: unknown; doc?: string };
+
+/**
+ * A frame always has a load id. Null means a refused path, undefined means no report yet.
+ */
+export type AppPlace = Required<Page> | null | undefined;
+
 /**
  * What a step of the shell's history records of the app's page it shows (its state's `appPage`, and `sidePage` for the
  * app in the side window; AppView showInUrl): the file, the
@@ -60,7 +68,7 @@ export function appPathIn(pathname: string, search: string, hash: string): strin
  * that is there (popstate), a step on another loads its page. The shell owns an app's history (inject.ts alto:own-history), so Back and
  * Forward reach the page from this even after the app's frame is gone (a hibernated tab) and opens again.
  */
-export type PageStep = { id: string; path: string; state: unknown; doc?: string };
+export type PageStep = Page & { id: string };
 
 /** The page a history step's state (react-router's location.state) records for file `id`, its path cleaned. */
 export function pageStep(state: unknown, id: string): PageStep | undefined {
@@ -75,8 +83,11 @@ export function pageStep(state: unknown, id: string): PageStep | undefined {
  * The app's page a step of the shell's history names for file `id`: the one it records, else the one in its URL
  * (appPathIn; a link, an older step). Only the recorded one tells the app's root from "whatever page it shows".
  */
-export function pageAt(id: string, url: { pathname: string; search: string; hash: string; state: unknown }): Omit<PageStep, "id"> | undefined {
-  const step = pageStep(url.state, id);
+export function pageAt(id: string, url: ShellLocation): Page | undefined {
+  return mainPage(url, pageStep(url.state, id));
+}
+
+function mainPage(url: ShellLocation, step: PageStep | undefined): Page | undefined {
   if (step) return { path: step.path, state: step.state, doc: step.doc };
   const path = appPathIn(url.pathname, url.search, url.hash);
   return path === undefined ? undefined : { path, state: null };
@@ -88,16 +99,12 @@ export function pageAt(id: string, url: { pathname: string; search: string; hash
  * Back over a step that changed only the app's state (a modal, router state) or dropped a hash still moves the app.
  * `side`: the app is in the side window, whose page the URL doesn't name.
  */
-export function moveFor(
-  id: string,
-  url: { pathname: string; search: string; hash: string; state: unknown },
-  now: { path: string; state: unknown; doc?: string },
-  side = false,
-): Omit<PageStep, "id"> | null | undefined {
-  const wanted = side ? pageStep(url.state, id) : pageAt(id, url);
+export function moveFor(id: string, url: ShellLocation, now: Page, side = false): Page | null | undefined {
+  const recorded = pageStep(url.state, id);
+  const wanted = side ? recorded : mainPage(url, recorded);
   if (wanted === undefined) return undefined;
   if (wanted.path !== now.path || otherLoad(wanted, now)) return wanted;
-  return !pageStep(url.state, id) || sameState(wanted.state, now.state) ? null : wanted;
+  return !recorded || sameState(wanted.state, now.state) ? null : wanted;
 }
 
 /** The two steps are on different loads of the app's pages. A step that doesn't say (a link, an older one) is on neither. */
