@@ -19,6 +19,7 @@
     "./app-info/tool-icons": "./src/app-info/tool-icons.ts",
     "./app-info.css": "./src/app-info/app-info.css",
     "./app-name": "./src/app-name.ts",
+    "./as-seen": "./src/as-seen.ts",
     "./ask-alto": "./src/ask-alto.tsx",
     "./assistant": "./src/assistant.ts",
     "./attach": "./src/attach.ts",
