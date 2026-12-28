@@ -1,10 +1,10 @@
 import { Mic, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { useCanWrite } from "alto-ui/live";
 import { DEFAULT_SPEAKER_NAME, type Utterance } from "@shared/protocol";
 import { subjectsFromFile } from "@shared/timeline";
-import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
+import { useFoot } from "alto-ui/use-foot";
 import { CommandBar } from "@/components/command-bar";
 import { ExportImageDialog } from "@/components/export-image-dialog";
 import { MapLayout } from "@/components/map-layout";
@@ -126,7 +126,8 @@ function SessionView({ recording, writer }: { recording: Recording; writer: bool
   }, [title]);
 
   const blocks = useMemo(() => buildTimeline(subjects, file.timeline), [subjects, file]);
-  const timelineScroll = useStickToBottom<HTMLDivElement>(blocks);
+  const timeline = useRef<HTMLDivElement>(null);
+  const foot = useFoot(timeline, 40);
   const updating = runs.some((run) => run.status === "running");
   const undoable = !readOnly && runs.some((run) => run.after === subjectsText);
   const active = status === "listening" || status === "connecting";
@@ -218,7 +219,7 @@ function SessionView({ recording, writer }: { recording: Recording; writer: bool
         }}
       >
         {({ jumpTo, openSubject }) => (
-          <ScrollArea className="min-h-0 flex-1" viewportRef={timelineScroll.ref} onViewportScroll={timelineScroll.onScroll} aria-label="Subjects discussed">
+          <ScrollArea className="min-h-0 flex-1" viewportRef={timeline} viewportProps={foot.handlers} aria-label="Subjects discussed">
             <div className="px-4">
               {subjects.length === 0 ? (
                 <div className="mt-16 mb-4 flex min-h-60 flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center">

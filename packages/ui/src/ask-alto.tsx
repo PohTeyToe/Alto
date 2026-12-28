@@ -97,7 +97,7 @@ function Messages({ assistant, about, starts }: { assistant: Assistant } & Omit<
   const turns = useAssistant(assistant, (a) => a.turns);
   const box = useRef<HTMLDivElement>(null);
   // A long answer is drawn a moment after its words came (markdown.tsx).
-  const foot = useFoot(box, 24, { content: turns.length > 0 });
+  const foot = useFoot(box, 24);
   useEffect(() => void markdown(), []);
   useLayoutEffect(foot.keep, [turns]);
   return (

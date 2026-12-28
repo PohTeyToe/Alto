@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type RefObject, type S
 
 /** Where the foot was this long ago is the foot for who goes down: words that come fast push it on ahead of them. */
 const LATELY_MS = 300;
-/** A finger that goes sideways goes up or down a little, too. */
+/** What goes sideways, over wide code, goes up or down a little, too. */
 const SLIP = 8;
 const UP = ["ArrowUp", "PageUp", "Home"];
 const DOWN = ["ArrowDown", "PageDown", "End", " "];
@@ -32,10 +32,13 @@ function follow(edge: number) {
   /** Where it was scrolled to last, by anyone, and how much was in it. */
   let top = 0;
   let high = 0;
-  let finger = 0;
+  /** Where the finger was when it last went up or down, or came. */
+  let finger = { x: 0, y: 0 };
   let downAt = -Infinity;
   /** Where the foot has been since LATELY_MS ago, the oldest first. */
   let feet: { at: number; foot: number }[] = [];
+  /** Whether a wheel or a finger that went this far goes up or down, not sideways. */
+  const upright = (x: number, y: number) => Math.abs(y) > Math.abs(x);
   const goes = (e: SyntheticEvent, up: boolean) => {
     if (!scrollsList(e, up)) return;
     if (!up) downAt = performance.now();
@@ -75,14 +78,19 @@ function follow(edge: number) {
       high = box.scrollHeight;
     },
     onWheel(e: WheelEvent): void {
-      // With ctrl it is a pinch, which zooms. Sideways is for wide code.
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && !e.ctrlKey) goes(e, e.deltaY < 0);
+      // With ctrl it is a pinch, which zooms.
+      if (upright(e.deltaX, e.deltaY) && !e.ctrlKey) goes(e, e.deltaY < 0);
     },
-    onTouchStart: (e: TouchEvent): void => void (finger = e.touches[0]!.clientY),
+    onTouchStart(e: TouchEvent): void {
+      const { clientX: x, clientY: y } = e.touches[0]!;
+      finger = { x, y };
+    },
     onTouchMove(e: TouchEvent): void {
-      const { clientY } = e.touches[0]!;
-      if (clientY !== finger) goes(e, clientY > finger);
-      finger = clientY;
+      const { clientX: x, clientY: y } = e.touches[0]!;
+      const down = y - finger.y;
+      if (Math.abs(down) <= SLIP || !upright(x - finger.x, down)) return;
+      goes(e, down > 0);
+      finger = { x, y };
     },
     onKeyDown(e: KeyboardEvent): void {
       if (typing(e.target)) return;
@@ -95,10 +103,10 @@ function follow(edge: number) {
 /**
  * Keeps the list `box` scrolls at its foot as what is in it grows (words that come, a picture that loads late) or its room
  * shrinks (a phone's keyboard), for as long as the person is there. `keep` does it at once, for an effect as something is
- * added. The handlers go on the element that scrolls. Where the page scrolls it itself, `moved` says so. `content`: another
- * value where the element in it is another one. `onKept`: it was put at its foot.
+ * added. The handlers go on the element that scrolls. Where the page scrolls it itself, `moved` says so; to go up from the
+ * foot it sets `along` to false first, and to true to go back. `onKept`: it was put at its foot.
  */
-export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { content, onKept }: { content?: unknown; onKept?: () => void } = {}) {
+export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { onKept }: { onKept?: () => void } = {}) {
   const [foot] = useState(() => follow(edge));
   const kept = useRef(onKept);
   kept.current = onKept;
@@ -115,10 +123,18 @@ export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { cont
     const node = box.current;
     if (!node) return;
     const sizes = new ResizeObserver(keep);
-    sizes.observe(node);
-    if (node.firstElementChild) sizes.observe(node.firstElementChild);
-    return () => sizes.disconnect();
-  }, [content]);
+    const watch = () => {
+      sizes.disconnect();
+      for (const el of [node, ...node.children]) sizes.observe(el);
+    };
+    watch();
+    const others = new MutationObserver(watch);
+    others.observe(node, { childList: true });
+    return () => {
+      sizes.disconnect();
+      others.disconnect();
+    };
+  }, []);
   const { onWheel, onTouchStart, onTouchMove, onKeyDown } = foot;
   return {
     /** Whether it goes along. */

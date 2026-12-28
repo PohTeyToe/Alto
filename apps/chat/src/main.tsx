@@ -20,6 +20,7 @@ import { CopyButton } from "alto-ui/kit/copy-button";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
 import { useCanWrite } from "alto-ui/live";
+import { useFoot } from "alto-ui/use-foot";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire, type StatewireClient } from "statewire";
@@ -1014,15 +1015,15 @@ const ThreadWait = () => (
 function Thread({ chat, held, original, running, made, onProblem, onLink, at, past, canEdit, onRetry, onReload }: { /** It moved here, and what was cut can be had whole. */ original?: Original; /** It is only read: nothing is being answered in it. */ past?: boolean; chat: string; held?: Held; running?: Run; /** The app it is about. */ made?: Made; onProblem?: (e: unknown) => void; onLink?: (link: Linked) => void; at: number; canEdit: boolean; onRetry: () => void; onReload: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   // The newest words stay in view until the person scrolls away from them.
-  const follow = useRef(true);
-  /** Where this put it last: above that, the person scrolled, whether the browser has said so yet or not. */
-  const put = useRef(0);
+  const foot = useFoot(box, 60);
+  useLayoutEffect(foot.keep);
+  // What the person sends takes them back to them.
+  const asked = !!running;
   useLayoutEffect(() => {
-    const el = box.current!;
-    if (el.scrollTop < put.current - 4) follow.current = false;
-    if (follow.current) el.scrollTop = el.scrollHeight;
-    put.current = el.scrollTop;
-  });
+    if (!asked) return;
+    foot.along = true;
+    foot.keep();
+  }, [asked]);
   const messages = held?.messages ?? [];
   const last = messages[messages.length - 1];
   // Being written by another page: one here holds its lock, and one on another device goes on writing.
@@ -1048,14 +1049,7 @@ function Thread({ chat, held, original, running, made, onProblem, onLink, at, pa
   // The app is under the newest answer that changed it, once that is done.
   const changed = made && messages.filter((m) => m.from === "assistant" && (!m.going || quiet) && m.parts.some((p) => p.type === "step" && p.error === undefined && CHANGES.has(p.name))).at(-1)?.id;
   return (
-    <div
-      className="chat-scroll"
-      ref={box}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-      }}
-    >
+    <div className="chat-scroll" ref={box} {...foot.handlers}>
       {!held && <span className="sr-only" role="status">Opening the conversation</span>}
       <SkeletonReveal loading={!held} skeleton={<ThreadWait />}>
         {held && <ol className="chat-messages" aria-label="Messages">

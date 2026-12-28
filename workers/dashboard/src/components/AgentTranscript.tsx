@@ -8,6 +8,7 @@ import { claudeCodeFold, claudeCodeSessionDocument, codexFold, codexSessionDocum
 import type { Step } from "@assistant-ui/trajectory";
 import { TrajectoryTreeTranscript } from "@assistant-ui/trajectory/react/tree";
 import { headerOf, stepToTree, totalsOf, treeContext, type StepNode, type TrajectoryNode } from "@assistant-ui/trajectory/tree";
+import { useFoot } from "alto-ui/use-foot";
 import { noteLines } from "../lib/agent-said";
 import { readTrace, type TraceRow } from "../lib/agent-sessions";
 import { agentsError, agentsEmpty } from "./looks";
@@ -88,7 +89,7 @@ export default function AgentTranscript({ id }: { id: string }) {
   const [tree, setTree] = useState<TrajectoryNode | null>();
   const [error, setError] = useState<string>();
   const box = useRef<HTMLDivElement>(null);
-  const atEnd = useRef(true);
+  const foot = useFoot(box, 40);
 
   useEffect(() => {
     let dead = false;
@@ -133,20 +134,8 @@ export default function AgentTranscript({ id }: { id: string }) {
     };
   }, [id]);
 
-  useEffect(() => {
-    const el = box.current;
-    if (el && atEnd.current) el.scrollTop = el.scrollHeight;
-  }, [tree]);
-
   return (
-    <div
-      ref={box}
-      className="agents-trace max-h-[70vh] overflow-y-auto py-1 px-0 tw"
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-      }}
-    >
+    <div ref={box} className="agents-trace max-h-[70vh] overflow-y-auto py-1 px-0 tw" {...foot.handlers}>
       {error && <p className={agentsError} role="alert">{error}</p>}
       {tree === undefined ? <p className={agentsEmpty}>Reading the agent's log…</p> : tree === null || tree.children.length === 0 ? <p className={agentsEmpty}>Nothing yet: the agent's log comes here as it writes it.</p> : <TrajectoryTreeTranscript tree={tree} />}
     </div>
