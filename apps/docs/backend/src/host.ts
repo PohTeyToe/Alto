@@ -3,9 +3,7 @@
 // row per block; the state is what the page shows, read from there when the host is built and kept in step by each edit.
 //
 //   State   { title, blocks: { [id]: block }, order: [id] }
-//   Tools   read {}                              anyone on the file: the title, and the blocks in order
-//           edit { title?, put?, place?, remove? }   owner, editor: an Edit (doc.ts)
-//           wait_for_events { names?, cursor? }  statewire's: waits for `changed`
+//   Tools   below: each says itself what it does and takes
 //   Events  changed   the document changed, on the page or by an agent
 //
 // The page sends an edit per keystroke, so `changed` is raised once a second at most (index.ts). Its events live in the
@@ -17,7 +15,9 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { apply, MARKS, MAX, readEdit, TYPES, type Block, type Doc, type Edit } from "./doc";
+import { revsAfter, unreadBlocks } from "alto-ui/agent-blocks";
+import { notDone } from "alto-ui/as-seen";
+import { apply, BLOCKS, MARKS, MAX, readEdit, revOf, TYPES, type Block, type Doc, type Edit } from "./doc";
 
 export type State = Doc;
 export type Commands = {
@@ -74,6 +74,7 @@ const BLOCK = {
   type: "object",
   properties: {
     id: { type: "string", description: "1 to 64 letters, digits, - or _. Make one up for a new block." },
+    rev: { type: "string", description: "Of the block that is there under this id, as read or edit answered it. None for a new one." },
     type: { type: "string", enum: [...TYPES] },
     text: { type: "string", description: "Plain text. A divider and a table have none." },
     checked: { type: "boolean", description: "A ticked to-do (type check)." },
@@ -107,19 +108,31 @@ const DocsHost = resource((file: DocsFile) => {
     },
   });
 
+  /** An agent's edit goes only over the blocks it read (alto-ui/agent-blocks). Answers what is made of it; undefined where it is no edit, which the command says. */
+  const asRead = (sent: unknown): Edit | undefined => {
+    let edit: Edit;
+    try {
+      edit = readEdit(sent, state);
+    } catch {
+      return undefined;
+    }
+    const unread = unreadBlocks(state.blocks, edit, sent as Edit, { revOf, says: BLOCKS.says });
+    if (unread.length) throw new StatewireReject(notDone(unread), { code: "stale" });
+    return edit;
+  };
   const mcp = useMcpServer({
     name: "docs",
     instructions:
-      "A document: a title and blocks in order. read gives them. edit changes them by block id: put adds or replaces whole blocks, place moves them, remove deletes them. wait_for_events waits for changed, an edit from the page or another agent.",
+      "A document: a title and blocks in order. read gives them. edit changes them by block id: put adds or replaces whole blocks, place moves them, remove deletes them. People write here too, so a block with words is replaced or deleted only by its rev, as read gave it. wait_for_events waits for changed, an edit from the page or another agent.",
     tools: {
       read: tool({
-        description: "The document's title and its blocks, in order.",
+        description: "The document's title and its blocks, in order, each with its rev, which edit asks for.",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ title: state.title, blocks: state.order.map((id) => state.blocks[id]) }),
+        execute: () => ({ title: state.title, blocks: state.order.map((id) => ({ ...state.blocks[id]!, rev: revOf(state.blocks[id]!) })) }),
       }),
       edit: tool({
-        description: `Changes the document. put: blocks that are new or changed, whole (a new one goes last unless place names it). place: where blocks go, one after another, each after another block's id or first (null). remove: ids. A document holds at most ${MAX.blocks} blocks of ${MAX.text} characters, ${MAX.chars} in all. Answers how many blocks it has.`,
+        description: `Changes the document. put: blocks that are new or changed, whole (a new one goes last unless place names it). place: where blocks go, one after another, each after another block's id or first (null). remove: ids. A block that has words is replaced or removed only as you read it: with its rev in put, and in revs, by id, for those of remove. Where somebody has changed one since, nothing of the edit is done, and the refusal has what it says now, with its rev. A document holds at most ${MAX.blocks} blocks of ${MAX.text} characters, ${MAX.chars} in all. Answers how many blocks it has, and by id the new revs of those it put.`,
         parameters: {
           type: "object",
           properties: {
@@ -127,9 +140,16 @@ const DocsHost = resource((file: DocsFile) => {
             put: { type: "array", items: BLOCK },
             place: { type: "array", items: { type: "object", properties: { id: { type: "string" }, after: { type: ["string", "null"] } }, required: ["id", "after"] } },
             remove: { type: "array", items: { type: "string" } },
+            revs: { type: "object", additionalProperties: { type: "string" }, description: "The rev of each block in remove, by its id." },
           },
         },
-        execute: (edit, { caller }) => commands.as(caller).edit(edit as Edit),
+        execute: async (sent, { caller }) => {
+          const edit = asRead(sent);
+          const done = commands.as(caller).edit(sent as Edit);
+          // Before anything is waited for: another call may change them.
+          const revs = edit && revsAfter(state.blocks, edit, revOf);
+          return { ...(await done), ...(revs && Object.keys(revs).length && { revs }) };
+        },
       }),
     },
     events: { changed },

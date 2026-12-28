@@ -1,6 +1,7 @@
 // A command that takes something away names what the person saw of it: it can arrive long after it was pressed (the
-// connection stopped meanwhile), when somebody else has changed the thing, or added to it. What nobody saw stays. An
-// agent, or a page from before this, names nothing, and it goes as it is.
+// connection stopped meanwhile), when somebody else has changed the thing, or added to it. What nobody saw stays. A
+// page from before this names nothing, and it goes as it is. An agent reads, thinks, and changes what may be another thing
+// by then: its tools take the `rev` it read of whatever has words to lose, and refuse without it (mayGo).
 //
 // The page reads `saw` as it sends, from getState(), with its own changes that are still on their way: it foresees every
 // command that changes the thing (`optimistic`), with the function the backend has for it. Without that, what the person
@@ -62,3 +63,14 @@ export const notAsRead = (what: string, named: unknown, now: string, text: strin
  * `kept`: those words as the app would keep them, not as they were sent (it may trim them).
  */
 export const mayGo = (there: { text: string; rev: string; more?: boolean }, rev: unknown, kept?: string): boolean => (!there.text && !there.more) || there.text === kept || there.rev === rev;
+
+/** One thing an agent's call would have changed unread: `what` it is, the rev the call `named` for it, the one it has `now`, and its words. */
+export type Unread = { what: string; named: unknown; now: string; text: string };
+/** Why a call was refused that changes several: none of it is done. The first ones with their words, the rest by their revs alone. */
+export function notDone(all: readonly Unread[]): string {
+  const shown = all.slice(0, 5);
+  const said = shown.map(({ what, named, now, text }) => `${whyNot(what, named)} It has rev ${now} now, and says:\n\n${beginning(text, Math.floor(4000 / shown.length))}`);
+  const rest = all.slice(5, 55).map(({ what, now }) => `${what} (rev ${now})`);
+  const more = all.length - shown.length - rest.length;
+  return `Nothing was done. ${[...said, ...(rest.length ? [`The same goes for ${rest.join(", ")}${more ? ` and ${more} more` : ""}: read them first.`] : [])].join("\n\n")}`;
+}

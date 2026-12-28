@@ -3,7 +3,8 @@
 // each change is drawn at once and is theirs to undo.
 import type { LanguageModelTool, LiveWorkerProfile } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, WHOLE, type Job, type Part, type Turn } from "alto-ui/assistant";
-import { metadataOf, readEdit, type Block, type Comment, type Edit, type Page } from "../backend/src/doc";
+import { notDone } from "alto-ui/as-seen";
+import { fileRevs, metadataOf, readEdit, revOf, revsOf, unreadIn, type Block, type Comment, type Edit, type Page } from "../backend/src/doc";
 import { EDIT, GUIDE, READ } from "../backend/src/tools";
 import type { Editor } from "./editor";
 
@@ -59,9 +60,9 @@ const blocksOf = (page: Page): Block[] => page.order.map((id) => page.blocks[id]
 function inputOf(desk: Desk, { words, files }: Turn): string {
   const page = pageOf(desk);
   const blocks = blocksOf(page);
-  const lines = blocks.map((b) => JSON.stringify(b));
+  const lines = blocks.map((b) => JSON.stringify({ ...b, rev: revOf(b) }));
   const long = lines.reduce((n, l) => n + l.length, 0) > WHOLE;
-  const shown = long ? blocks.map((b) => JSON.stringify(b.text.length > SHORT ? { ...b, text: `${b.text.slice(0, SHORT)}…` } : b)) : lines;
+  const shown = long ? blocks.map((b) => JSON.stringify(b.text.length > SHORT ? { ...b, text: `${b.text.slice(0, SHORT)}…` } : { ...b, rev: revOf(b) })) : lines;
   const head = JSON.stringify(metadataOf(page));
   const here = desk.at.filter((id) => page.blocks[id]);
   const code = Object.keys(page.files);
@@ -70,7 +71,7 @@ function inputOf(desk: Desk, { words, files }: Turn): string {
     tagged("page", [head, ...shown].join("\n")),
     !blocks.length && "The page has no blocks yet.",
     code.length > 0 && `It is a sandbox page. Its files, which read gives whole by path: ${code.join(", ")}.`,
-    long && "The page is long, so each block's text is cut short here, with … at its end. read gives the blocks you name whole.",
+    long && "The page is long, so each block's text is cut short here, with … at its end and no rev. read gives the blocks you name whole, with their revs.",
     here.length > 0 && (desk.caret ? `Their caret is in block ${here[0]}.` : `They have selected ${here.length === 1 ? `block ${here[0]}, or a part of it` : `the blocks ${here.join(", ")}, or parts of them`}.`),
     people.length > 0 && tagged("people", people.map((m) => `[@${m.name}](person:${m.id})`).join("\n")),
     words ? `What the person says:\n${words}` : `They wrote nothing with what they attached (${files?.length ?? 0}): ask what to do with it, unless it is plain.`,
@@ -128,10 +129,12 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
         const block = (c.parent ? threads.find((one) => one.id === c.parent) : c)?.block ?? "";
         return !Array.isArray(ids) || (ids.length ? ids.includes(block) : !page.blocks[block]);
       };
+      const read = Object.fromEntries(Object.entries(page.files).filter(([path]) => has(files, path)));
       const answer = {
         ...metadataOf(page),
-        blocks: blocksOf(page).filter((b) => has(ids, b.id)),
-        files: Object.fromEntries(Object.entries(page.files).filter(([path]) => has(files, path))),
+        blocks: blocksOf(page).filter((b) => has(ids, b.id)).map((b) => ({ ...b, rev: revOf(b) })),
+        files: read,
+        fileRevs: fileRevs(read),
         ...((comments === true || (comments !== false && !named)) && { comments: threads.filter(asked) }),
       };
       return { said: "Read the page", answer };
@@ -147,8 +150,12 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
       try {
         if (!canEdit || !editor) throw new Error("Only the page's owner and its editors change it.");
         const edit = readEdit(input, before);
+        // The person may have written there since it read.
+        const unread = unreadIn(before, edit, input);
+        if (unread.length) throw new Error(notDone(unread));
         editor.edit(edit, before);
-        return { said: didOf(edit, before), answer: { blocks: editor.held.length } };
+        const after = Object.fromEntries(editor.held.map((b) => [b.id, b]));
+        return { said: didOf(edit, before), answer: { blocks: editor.held.length, ...revsOf({ blocks: after, files: { ...before.files, ...edit.files } as Record<string, string> }, { put: edit.put, files: Object.fromEntries(Object.entries(edit.files ?? {}).filter(([, text]) => text !== null)) }) } };
       } catch (e) {
         did({ did: "Couldn't change the page", failed: true });
         throw e;

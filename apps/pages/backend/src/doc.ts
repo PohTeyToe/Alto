@@ -19,6 +19,8 @@
 // [["index.html","<h1>Hi</h1>"],["src/main.js","…"]]. Its index.html is a page the app shows, with the files it
 // names beside it, and its scripts run once a person presses Run; HTML alone is that one page (sandboxFiles). A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
 // words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
+import { revsAfter, unreadBlocks } from "alto-ui/agent-blocks";
+import { markOf, mayGo, type Unread } from "alto-ui/as-seen";
 import { REACTIONS, TABLE } from "alto-ui/file-rules";
 import { lay } from "alto-ui/lay";
 import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
@@ -408,6 +410,38 @@ export function block(input: unknown): Block {
 export type Look = Pick<Block, "color" | "ink" | "icon">;
 export const lookOf = (b: Look): Look => ({ color: b.color, ink: b.ink, icon: b.icon });
 export const sameLook = (a: Look, b: Look): boolean => a.color === b.color && a.ink === b.ink && a.icon === b.icon;
+
+/** What an agent names a block by: another once anything in it is (alto-ui/agent-blocks). */
+export const revOf = (b: Block): string => {
+  try {
+    return markOf(block(b));
+  } catch {
+    // Kept from before a rule it breaks: as it is. It can be read, and replaced.
+    return markOf(b);
+  }
+};
+/** The same of each of the page's files, by its path. */
+export const fileRevs = (files: Readonly<Record<string, string>>): Record<string, string> => Object.fromEntries(Object.entries(files).map(([path, text]) => [path, markOf(text)]));
+
+/**
+ * What an agent's `edit` of the page would write over or take away without having read it as it is: blocks, and files, whose
+ * revs it sends as `fileRevs`. `edit` is what was made of what it `sent` (readEdit).
+ */
+export function unreadIn(page: Pick<Page, "blocks" | "files">, edit: Edit, sent: unknown): Unread[] {
+  const named = ((sent as { fileRevs?: unknown } | null)?.fileRevs ?? {}) as Record<string, unknown>;
+  const files = Object.entries(edit.files ?? {}).flatMap(([path, to]) => {
+    const text = Object.hasOwn(page.files, path) ? page.files[path]! : "";
+    const now = markOf(text);
+    return mayGo({ text, rev: now }, named[path], to ?? undefined) ? [] : [{ what: `File ${path}`, named: named[path], now, text }];
+  });
+  return [...unreadBlocks(page.blocks, edit, sent as { put?: unknown; revs?: unknown }, { revOf, says: BLOCKS.says }), ...files];
+}
+/** The revs of what an edit put there, for its answer. */
+export function revsOf(page: Pick<Page, "blocks" | "files">, edit: Edit): { revs?: Record<string, string>; fileRevs?: Record<string, string> } {
+  const revs = revsAfter(page.blocks, edit, revOf);
+  const files = fileRevs(Object.fromEntries(Object.keys(edit.files ?? {}).flatMap((path) => (Object.hasOwn(page.files, path) ? [[path, page.files[path]!]] : []))));
+  return { ...(Object.keys(revs).length && { revs }), ...(Object.keys(files).length && { fileRevs: files }) };
+}
 
 /** Whether two blocks hold the same. */
 export const same = (a: Block | undefined, b: Block | undefined): boolean => a === b || (!!a && !!b && a.id === b.id && a.kind === b.kind && a.text === b.text && a.checked === b.checked && a.indent === b.indent && sameLook(a, b));

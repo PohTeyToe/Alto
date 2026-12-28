@@ -3,6 +3,7 @@
 // blocks by id: two people's edits to different blocks both stay, and so do their edits to different words of one block.
 // Where both changed the same words, both versions stand, one below the other (alto-ui/lay-blocks).
 import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
+import { markOf } from "alto-ui/as-seen";
 import { rebase } from "alto-ui/rebase";
 
 export const TYPES = ["paragraph", "h1", "h2", "h3", "check", "bullet", "numbered", "quote", "callout", "code", "divider", "table"] as const;
@@ -108,6 +109,16 @@ export function readEdit(input: unknown, doc: Doc): Edit {
   if (overfills(doc, edit, BLOCKS, chars, MAX.chars)) throw new Error(`A document holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another document for the rest.`);
   return edit;
 }
+
+/** What an agent names a block by: another once anything in it is (alto-ui/agent-blocks). */
+export const revOf = (b: Block): string => {
+  try {
+    return markOf(block(b));
+  } catch {
+    // Kept from before a rule it breaks: as it is. It can be read, and replaced.
+    return markOf(b);
+  }
+};
 
 const same = (a: Block, b: Block) => a === b || JSON.stringify(block(a)) === JSON.stringify(block(b));
 /** How two people's changes to one block are laid together (alto-ui/lay-blocks). */

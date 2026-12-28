@@ -4,13 +4,7 @@
 // kept in step by each command. What an item and a setting may be is board.ts's.
 //
 //   State   { items: [...], settings: {...} }   items lowest first (board.ts)
-//   Tools   list {}                 anyone on the file: the items, strokes without their points, and the settings
-//           get { ids }             anyone on the file: those items in full
-//           add { items }           owner, editor: new items, what nobody said filled in; answers their ids
-//           change { changes }      owner, editor: fields of items, each named by its id
-//           remove { ids }          owner, editor; one already gone answers as removed
-//           settings { ... }        the board's settings, after changing those sent (owner, editor)
-//           wait_for_events { names?, cursor? }   statewire's: waits for `added`
+//   Tools   below: each says itself what it does and takes
 //   Events  added   a new item, from the page or an agent
 //
 // A picture's data is not in the state: the page sends it once (the image command) and reads it back by its name
@@ -25,7 +19,7 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { markOf, mayGo, notAsRead } from "alto-ui/as-seen";
+import { markOf, mayGo, notDone } from "alto-ui/as-seen";
 
 import { endsOf, middle, turn, type Pt } from "../../src/geometry";
 import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type AgentNames, type Patch, type Peer, type Presence, type Settings, type State } from "./board";
@@ -345,7 +339,7 @@ const CanvasHost = resource((file: CanvasFile) => {
       const item = state.items.find((i) => i.id === id);
       return item && "text" in item && item.text && !mayGo({ text: item.text, rev: markOf(item.text) }, rev, typeof to === "string" ? to : undefined) ? [{ id, rev, text: item.text }] : [];
     });
-    if (stale.length) throw new StatewireReject(`Nothing was done. ${stale.map(({ id, rev, text }) => notAsRead(`Item ${id}`, rev, markOf(text), text)).join("\n\n")}`, { code: "stale" });
+    if (stale.length) throw new StatewireReject(notDone(stale.map(({ id, rev, text }) => ({ what: `Item ${id}`, named: rev, now: markOf(text), text }))), { code: "stale" });
   };
   const mcp = useMcpServer({
     name: "canvas",
