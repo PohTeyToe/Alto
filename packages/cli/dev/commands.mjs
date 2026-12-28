@@ -604,7 +604,7 @@ async function packCmd(target, opts) {
   console.log(`Packed → ${relative(typedIn, out) || out} (${bytes.length} bytes, unsigned)`);
 }
 
-// --- Publishing updates (see workers/dashboard/src/lib/swbn/updates.ts for the format)
+// --- Publishing updates (see packages/app-bundle/src/swbn/updates.ts for the format)
 
 // packages/app-bundle/src/swbn/release.ts orders builds (imported above): "version" is display text and the integer alto.build
 // orders them.

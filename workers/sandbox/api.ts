@@ -6,7 +6,7 @@
 //   sandbox's server never learns which app runs). packages/app-bundle/src/swbn/did-fetch.ts.
 //   No update proxy: a page reads an app's update feed and bundle straight
 //   from their host, which must send Access-Control-Allow-Origin: * (AUI-856;
-//   workers/dashboard/src/lib/swbn/updates.ts fetchPublished). A proxy any page may use is one
+//   packages/app-bundle/src/swbn/updates.ts fetchPublished). A proxy any page may use is one
 //   anyone may use.
 //   No proxy for apps from a URL: the app's service worker reads its server
 //   straight from the browser, which must send Access-Control-Allow-Origin

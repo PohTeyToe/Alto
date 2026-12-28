@@ -19,7 +19,7 @@ import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fromDidFeeds } from "../lib/app-source";
 import { movedApp } from "../lib/did-moves";
 import { compareReleases } from "../../../../packages/app-bundle/src/swbn/release";
-import { checkUpdateUrl, fetchPublished } from "../lib/swbn/updates";
+import { checkUpdateUrl, fetchPublished } from "../../../../packages/app-bundle/src/swbn/updates";
 import { relaunchTab } from "../lib/tabs";
 import { installCloudBuild } from "../updates/updates";
 import { appHash, installBuild } from "../lib/hosted";

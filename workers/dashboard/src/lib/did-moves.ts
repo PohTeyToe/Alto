@@ -45,7 +45,7 @@ import { moveDeviceGrants } from "./permissions";
 import { freeEverywhere, letGo } from "../updates/release-app-tabs";
 import { moveLiveFiles } from "./live-files";
 import { canMoveFrom, canMoveTo, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
-import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
+import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
 import { DEV_ORIGINS } from "./remote-apps";
 import { appsOnSavedHosts } from "./live-workers/saved-hosts";
 import { removalOf } from "./remove-app";

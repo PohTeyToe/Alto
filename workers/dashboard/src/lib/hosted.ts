@@ -14,7 +14,7 @@ import { DEV_ORIGINS } from "./remote-apps";
 import { removalLock } from "./remove-app";
 import { prefetchDid } from "../../../../packages/app-bundle/src/swbn/did-fetch";
 import { labelForId, parseDid, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";
-import { checkUpdateUrl, type UpdateEntry } from "./swbn/updates";
+import { checkUpdateUrl, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { manifestInfo, readManifest, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { parseMcpListing, type McpListing } from "../../../../packages/app-bundle/src/swbn/mcp-listing";

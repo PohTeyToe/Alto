@@ -41,7 +41,7 @@ import { type Membership } from "./auth";
 import { fetchDidDocument, readCapped } from "../../packages/app-bundle/src/swbn/did-fetch";
 import { isPlatformHeader, isProxyHeader } from "../dashboard/src/lib/cloud-headers";
 import { isStorePath } from "../dashboard/store";
-import { MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
+import { MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../../packages/app-bundle/src/swbn/updates";
 import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../dashboard/src/lib/bundle-url";
 import { type InstanceTarget } from "./routing";
 import { checkEgress, withoutKeys, type Network } from "./egress";

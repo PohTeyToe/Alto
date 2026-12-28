@@ -30,7 +30,7 @@ import { untilRemoved } from "./remove-app";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import type { McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { BUNDLES_ORIGIN, bundleUrl } from "./bundle-url";
-import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/updates";
+import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates";
 import { STORE_NAME } from "../name";
 import { startStoreBoot } from "./store-boot";
 import { isStartId } from "./tab-ids";

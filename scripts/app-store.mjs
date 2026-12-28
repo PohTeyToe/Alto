@@ -13,7 +13,7 @@ import { keyedDid, newDid, oldDid } from "../workers/dashboard/app-moves.ts";
 import { uploadParts } from "../packages/app-bundle/src/swbn/parts.ts";
 import { hex } from "../packages/app-bundle/src/swbn/digest.ts";
 import { parseAppBundle } from "../packages/app-bundle/src/swbn/sections.ts";
-import { BUNDLE_MAX_BYTES } from "../workers/dashboard/src/lib/swbn/updates.ts";
+import { BUNDLE_MAX_BYTES } from "../packages/app-bundle/src/swbn/updates.ts";
 
 const CLOUD = "https://appos.assistant-ui.workers.dev/api/cloud";
 

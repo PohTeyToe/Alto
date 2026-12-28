@@ -74,7 +74,7 @@ import {
   pickUpdate,
   type UpdateEntry,
   type UpdateMode,
-} from "../lib/swbn/updates";
+} from "../../../../packages/app-bundle/src/swbn/updates";
 import { background } from "../lib/stale-chunks";
 
 

@@ -13,7 +13,7 @@ import { removalLock } from "./remove-app";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "./remote";
 import { openingTags } from "../../../../packages/app-bundle/src/swbn/boot-manifest";
-import { checkUpdateUrl, devUpdateOrigins } from "./swbn/updates";
+import { checkUpdateUrl, devUpdateOrigins } from "../../../../packages/app-bundle/src/swbn/updates";
 import { labelForUrl, labelIn } from "../../../../packages/app-bundle/src/swbn/identity";
 import { readHosted, saveHosted } from "./hosted";
 import { MAX_ICON_BYTES, iconDataUrl } from "./bundle-meta";

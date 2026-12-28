@@ -3,7 +3,7 @@
 import { appRunner, appStore, didBatch, keptDid, storageDid, setAside } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { Upload } from "../dashboard/store-uploads";
-import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
+import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../packages/app-bundle/src/swbn/updates";
 import {
   BUNDLE_PART_BYTES,
   DeployError,

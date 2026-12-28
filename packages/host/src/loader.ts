@@ -46,7 +46,7 @@ import { dropEmbedRecord, EMBED_CACHE_PREFIX, manifestKept, readEmbedCache, read
 import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../app-bundle/src/swbn/integrity.ts";
 import { verifyHead } from "../../app-bundle/src/swbn/range.ts";
 import { sha256Hex, sha512Hex } from "../../app-bundle/src/swbn/digest.ts";
-import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
+import { checkUpdateUrl } from "../../app-bundle/src/swbn/updates.ts";
 import { readBundleAt, type BundleAt } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import { type Release } from "../../app-bundle/src/swbn/release.ts";
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";

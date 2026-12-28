@@ -7,7 +7,7 @@ import { aiKeysSecret } from "./ai-keys";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError, updateFeedsFromDidDocument } from "../../packages/app-bundle/src/swbn/identity";
-import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
+import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../packages/app-bundle/src/swbn/updates";
 import { releaseLess, releaseOf, type Deployed, storedDeployed } from "./deploy";
 import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { fileName } from "../dashboard/src/lib/shown-name";

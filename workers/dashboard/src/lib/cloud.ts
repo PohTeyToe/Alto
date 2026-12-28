@@ -12,7 +12,7 @@ import { bundleHash } from "./swbn/verify";
 import { uploadParts } from "../../../../packages/app-bundle/src/swbn/parts";
 import { startWork } from "./work";
 import { HttpRangeSource } from "../../../../packages/app-bundle/src/swbn/range";
-import { BUNDLE_MAX_BYTES } from "./swbn/updates";
+import { BUNDLE_MAX_BYTES } from "../../../../packages/app-bundle/src/swbn/updates";
 import { bundleUrl } from "./bundle-url";
 import { noAnswer, readRefusal } from "./cloud-refusal";
 import type { AppRef, HostFile } from "./live-workers/hosts";
