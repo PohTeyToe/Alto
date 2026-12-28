@@ -1,5 +1,5 @@
 /**
- * `alto board …`: the Board's tools, over MCP (mcp-app.ts runSpan), through the person's Board workspace attached here
+ * `alto board …`: the Board's tools, over MCP (mcp/app.ts runSpan), through the person's Board workspace attached here
  * (inbox.json): its own server at `<workspace>/mcp`, and the boards it links (its `boards` tool), each at `<board>/mcp`.
  * A task key names its board (`alto board show AUI-12`), `--board <PREFIX>` names one, a tool that lists across boards
  * (`tasks`) runs on each. No workspace here: the boards attached here (boards.json).
@@ -7,28 +7,28 @@
  * What isn't a tool yet runs in the Board module as before (cli.ts): the commands it has itself (its LOCAL: stream,
  * hook, session, thread, reply, inbox, agent, routing, …) and `add --message`, told from their words alone, so they
  * never touch the network to be routed; and every command while the Board's files serve no MCP (a build from before
- * alto.mcp, or one that can't be reached: kept a minute, mcp-app.ts spanToolNames). `alto board` alone lists the tools.
+ * alto.mcp, or one that can't be reached: kept a minute, mcp/app.ts spanToolNames). `alto board` alone lists the tools.
  *
  * Until those are tools, three things the module did around a board's command are done here too: a named date given to
  * `--until` (the workspace's, dates.ts), an agent's ending that names another board's task (moved-ending.ts), and a
  * task the board filed into its person's session (the tool's `_meta["board/session"]`, as the module's session line).
  */
-import { BOOLEANS, parseArgs } from "./args.ts";
-import { boards } from "./config.ts";
-import { BoardClient } from "./client.ts";
-import { main as boardModule, LOCAL } from "./cli.ts";
-import { withNamedDates } from "./dates.ts";
-import { identityOf } from "./identity.ts";
-import { personalInbox } from "./inbox.ts";
-import { runSpan, spanToolNames, type McpFile, type Span, type SpanOptions } from "./mcp-app.ts";
-import { movedEndingRefusal } from "./moved-ending.ts";
-import { sessionName } from "./session.ts";
-import { textFromStdin } from "./stdin-text.ts";
-import { signedFileHash } from "./trust.ts";
-import { CLI_VERSION } from "./update.ts";
-import { WorkspaceClient } from "./workspace.ts";
-import { isLoopback } from "./auth.ts";
-import type { BoardEntry } from "./config.ts";
+import { BOOLEANS, parseArgs } from "../args.ts";
+import { boards } from "../config.ts";
+import { BoardClient } from "../client.ts";
+import { main as boardModule, LOCAL } from "../cli.ts";
+import { withNamedDates } from "../dates.ts";
+import { identityOf } from "../identity.ts";
+import { personalInbox } from "../inbox.ts";
+import { runSpan, spanToolNames, type McpFile, type Span, type SpanOptions } from "./app.ts";
+import { movedEndingRefusal } from "../moved-ending.ts";
+import { sessionName } from "../session.ts";
+import { textFromStdin } from "../stdin-text.ts";
+import { signedFileHash } from "../trust.ts";
+import { CLI_VERSION } from "../update.ts";
+import { WorkspaceClient } from "../workspace.ts";
+import { isLoopback } from "../auth.ts";
+import type { BoardEntry } from "../config.ts";
 
 type Out = { out: (text: string) => void; err: (text: string) => void };
 

@@ -245,7 +245,7 @@ export const MESSAGE_MAX = 32_000;
 
 // --- The files a file lists beside itself (a workspace, its boards)
 
-/** The tool that lists them: read-only, with `_meta["alto/files"]`, as Alto's CLI reads it too (packages/cli/src/mcp-app.ts). */
+/** The tool that lists them: read-only, with `_meta["alto/files"]`, as Alto's CLI reads it too (packages/cli/src/mcp/app.ts). */
 export const listerOf = <T extends { name: string; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> }>(tools: readonly T[]): T | undefined =>
   tools.find((t) => typeof t._meta?.["alto/files"] === "string" && t.annotations?.readOnlyHint === true);
 

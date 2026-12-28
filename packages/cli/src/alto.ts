@@ -3,7 +3,7 @@
  * commands go by the app's command name: `alto board …` is the Board's tools over MCP through your workspace
  * (board-app.ts), and what isn't a tool yet runs in its built-in module (cli.ts, the Board CLI's commands as they were),
  * which the `board` shim also runs (setup.ts); `alto <command> …` of a file attached here on MCP calls its tools
- * (surface.ts, mcp-app.ts).
+ * (surface.ts, mcp/app.ts).
  *
  * The first command on a machine that ran the Board CLI copies its config folder (setup.ts migrateConfig).
  */
@@ -13,8 +13,8 @@ import { SignedOut, bearer } from "./auth.ts";
 import { agentAt } from "./client.ts";
 import type { BoardEntry } from "./config.ts";
 import { main as board } from "./cli.ts";
-import { boardCommand } from "./board-app.ts";
-import { runMcp } from "./mcp-app.ts";
+import { boardCommand } from "./mcp/board-app.ts";
+import { runMcp } from "./mcp/app.ts";
 import { ITEM_ID, dismiss, inboxOf, inboxText } from "./agent-inbox.ts";
 import { attached } from "./boards.ts";
 import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
@@ -26,9 +26,9 @@ import { markInUse, startUpdate, updateNews } from "./self-update.ts";
 import { sessionCommand } from "./agent-session.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
 import { callToolsWith, followLanesWith } from "./client.ts";
-import { callDirect, callTool, followOverMcp, readLane, toolCaps } from "./lane-mcp.ts";
+import { callDirect, callTool, followOverMcp, readLane, toolCaps } from "./mcp/lane.ts";
 
-// The boards' and the workspace's events lanes over their MCP servers (lane-mcp.ts), and the writes their tools send
+// The boards' and the workspace's events lanes over their MCP servers (mcp/lane.ts), and the writes their tools send
 // (a reply's files, a secret taken out, a routing rule, the agent's own and the hooks' board calls, the read of what a
 // restarted stream missed), where they serve them; as before elsewhere.
 followLanesWith(followOverMcp);

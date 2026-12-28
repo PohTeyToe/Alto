@@ -32,7 +32,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Client } from "@modelcontextprotocol/client";
 import { SignedOut, auth, hostOf, signIn, signInAt, userName } from "../../../packages/cli/src/auth.ts";
-import { connect, type McpFile } from "../../../packages/cli/src/mcp-app.ts";
+import { connect, type McpFile } from "../../../packages/cli/src/mcp/app.ts";
 import pkg from "./package.json" with { type: "json" };
 import { commandOf, lookupFile } from "../../../packages/cli/src/surface.ts";
 import { MAX_BYTES, SOURCES, STATES, type Listed } from "../backend/src/items.ts";

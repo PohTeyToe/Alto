@@ -66,7 +66,7 @@ does changes with alto and the hooks themselves don't: Codex asks for each hook'
 MCP runs as its app's name (`--as` picks another): `alto harvest` lists its tools, `alto harvest <tool> --help`
 describes one, `alto harvest <tool> …` calls one, with toolport's CLI over its schema: dotted names as words
 (`step.done` is `step done`), positionals from `_meta["toolport/args"]`, `--<arg>-file <path|->` for any text, `--json`
-(`src/surface.ts`, `src/mcp-app.ts`). `alto files` lists them. `alto headers <name>` prints what signs another program
+(`src/surface.ts`, `src/mcp/app.ts`). `alto files` lists them. `alto headers <name>` prints what signs another program
 in to one (harness-launcher's `headersCommand`).
 
 A command can span several files of one app: a root file whose MCP server lists the others with a tool marked
@@ -77,7 +77,7 @@ with a file's bytes (an embedded resource) is written to disk (`--out`, `--force
 
 `alto board` is the Board's tools this way: your workspace (attached by `alto board workspace attach`, or found by
 `alto attach`) at `<workspace>/mcp`, and each board it links at `<board>/mcp`; with no workspace, the boards attached
-here (`src/board-app.ts`). A command that isn't a tool yet, and every command while the boards serve no MCP, runs in the
+here (`src/mcp/board-app.ts`). A command that isn't a tool yet, and every command while the boards serve no MCP, runs in the
 Board module as before.
 
 ## Your files
@@ -101,7 +101,7 @@ in a row with nothing handled; then it lets go, and the board notes that the age
 ## Events over MCP
 
 The stream (the plugin's monitor, `alto stream`) and the channel (`alto channel`) hear each board and the workspace
-through their MCP servers' events (`src/lane-mcp.ts`), and print the same lines as when they read the Board's events
+through their MCP servers' events (`src/mcp/lane.ts`), and print the same lines as when they read the Board's events
 lane (`GET events`): the lane's rows, from the position kept in `positions/`, with what already waits first. Each
 subscription open is the agent hearing that board. A board whose build has no events tool with `open`, or that refuses a
 subscription, is read the old way, and asked again ten minutes later. A copy (`BOARD_HEARS=off`) still reads

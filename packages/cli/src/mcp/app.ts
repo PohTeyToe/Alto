@@ -25,10 +25,10 @@ import { pipeline } from "node:stream/promises";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { runCli, type CliIo } from "toolport/cli";
 import { ToolError, tool, toolResult, type McpToolResult } from "toolport";
-import { Usage } from "./args.ts";
-import { SignedOut, bearer, forgetToken, isLoopback } from "./auth.ts";
-import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
-import type { FileEntry } from "./surface.ts";
+import { Usage } from "../args.ts";
+import { SignedOut, bearer, forgetToken, isLoopback } from "../auth.ts";
+import { configDir, readJson, writeJson, type BoardEntry } from "../config.ts";
+import type { FileEntry } from "../surface.ts";
 
 type Out = { out: (text: string) => void; err: (text: string) => void };
 type Tool = { name: string; title?: string; description?: string; inputSchema: { type?: string; properties?: Record<string, unknown>; required?: string[] }; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> };

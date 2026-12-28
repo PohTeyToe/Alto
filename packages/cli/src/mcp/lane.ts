@@ -25,10 +25,10 @@
  * inbox), and the one read of the lane with nothing to wait for (readLane: what a restarted stream missed, where a first
  * registration starts), each going the REST way where the server doesn't serve it.
  */
-import { SignedOut } from "./auth.ts";
-import { Refused, type BoardClient, type LaneHandlers, type LaneStart } from "./client.ts";
-import type { BoardEvent, Refusal } from "./protocol.ts";
-import { CLI_VERSION } from "./update.ts";
+import { SignedOut } from "../auth.ts";
+import { Refused, type BoardClient, type LaneHandlers, type LaneStart } from "../client.ts";
+import type { BoardEvent, Refusal } from "../protocol.ts";
+import { CLI_VERSION } from "../update.ts";
 
 const PROTOCOL_VERSION = "2026-07-28";
 const EVENTS = "io.modelcontextprotocol/events";
