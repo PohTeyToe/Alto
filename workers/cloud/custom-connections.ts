@@ -412,12 +412,13 @@ export class CustomConnections {
     return ended;
   }
 
-  /** A custom connection's access token, refreshed first when it is near its end (or when the server said 401: `force`). */
-  async #customAccess(row: CustomRow, force = false): Promise<string | undefined> {
+  /** A custom connection's access token, refreshed first when it is near its end (or is the one the server `refused`, with a 401). */
+  async #customAccess(row: CustomRow, refused?: string): Promise<string | undefined> {
     if (!row.secret) return undefined;
     const plain = await this.#place.open(`${CUSTOM}:${row.id}`, row.secret);
     if (row.auth !== "oauth") return plain;
     const secret = JSON.parse(plain) as OAuthSecret;
+    const force = secret.tokens.access === refused;
     if (!force && !needsRefresh(secret.tokens)) return secret.tokens.access;
     if (!secret.tokens.refresh) {
       if (force) throw this.#signInOver(row);
@@ -427,6 +428,9 @@ export class CustomConnections {
     const key = refreshKey(row);
     let refreshing = this.#refreshing.get(key);
     if (!refreshing) {
+      // Another call's refresh may have ended while this one was opened: its refresh token is spent.
+      const now = this.#customRow(row.id);
+      if (now?.secret && now.renewed === row.renewed && now.secret.iv !== row.secret.iv) return this.#customAccess(now, refused);
       refreshing = (async () => {
         const sdk = await import("@modelcontextprotocol/client");
         let got;
@@ -540,8 +544,7 @@ export class CustomConnections {
       if (gone(now)) return sessionGone(req.method);
       by = now;
       // By the token, not by the row: a place may seal the same sign-in anew (CustomPlace open).
-      const next = await this.#customAccess(by);
-      res = await send(by, next === used ? await this.#customAccess(by, true) : next);
+      res = await send(by, await this.#customAccess(by, used));
       if (res.status === 401) {
         await res.body?.cancel().catch(() => {});
         throw this.#signInOver(by);
