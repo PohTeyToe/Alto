@@ -2,19 +2,14 @@
 // own files (../highlight.ts). An entry of its own, so an app without code doesn't load the highlighter.
 import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
-import { copyText } from "../clipboard";
 import { highlightFence } from "../highlight";
+import { useCopy } from "../use-copy";
 import { cx, IconButton } from "./index";
 
 /** A button that copies and says it did. */
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
-  const [said, setSaid] = useState<"Copied" | "Couldn't copy">();
-  useEffect(() => {
-    if (!said) return;
-    const soon = setTimeout(() => setSaid(undefined), 1500);
-    return () => clearTimeout(soon);
-  }, [said]);
-  return <IconButton swap icon={said === "Copied" ? Tick02Icon : Copy01Icon} label={said ?? label} onClick={() => void copyText(text).then(() => setSaid("Copied"), () => setSaid("Couldn't copy"))} />;
+  const { said, copy } = useCopy(text);
+  return <IconButton swap icon={said === "Copied" ? Tick02Icon : Copy01Icon} label={said ?? label} onClick={copy} />;
 }
 
 /** `language` as a fence names it: "tsx", "python", "sh". One without a grammar here, or not known yet, is plain. `bare`: only the code, where its place has a frame and a copy button of its own. */

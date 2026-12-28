@@ -3,7 +3,7 @@
 // the code @pierre/diffs's File (GitHub's light or dark theme, code-theme.ts, by the page's prefers-color-scheme), an image as itself.
 // The example's highlighted lines (what its agent changed, or its essential lines: essentials.ts) are highlighted, and
 // the tree marks the files that have them. Loaded on the first visit to a Code tab.
-import { copyText } from "alto-ui/clipboard";
+import { useCopy } from "alto-ui/use-copy";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File } from "@pierre/diffs/react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
@@ -32,24 +32,6 @@ function highlightCSS(lines: number[]): string | undefined {
   return `${any("data-line")} { ${bg("82%", "75%")} }\n${any("data-column-number")} { ${bg("75%", "60%")} color: var(--diffs-selection-number-fg); }`;
 }
 
-function CopyFile({ contents }: { contents: string }) {
-  const [label, setLabel] = useState("Copy");
-  useEffect(() => {
-    if (label === "Copy") return;
-    const reset = setTimeout(() => setLabel("Copy"), 2500);
-    return () => clearTimeout(reset);
-  }, [label]);
-  async function copy() {
-    try {
-      await copyText(contents);
-      setLabel("Copied");
-    } catch {
-      setLabel("Can’t copy");
-    }
-  }
-  return <button type="button" className="copy-file" onClick={copy} aria-live="polite">{label}</button>;
-}
-
 export default function Source({ slug, codebase, file }: { slug: string; codebase: Codebase; file: SourceFile }) {
   const files = codebase.files;
   const [text, setText] = useState<{ file: SourceFile; contents: string } | { file: SourceFile; error: string }>();
@@ -71,6 +53,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
     () => (contents !== undefined && showing.highlight ? highlightCSS(showing.highlight(contents)) : undefined),
     [contents, showing],
   );
+  const { said, copy } = useCopy(contents ?? "");
   return (
     <section className="pane source-pane">
       <aside className="files">
@@ -92,7 +75,9 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
               </option>
             ))}
           </select>
-          {contents !== undefined && showing === file && !file.image && <CopyFile key={file.path} contents={contents} />}
+          {contents !== undefined && showing === file && !file.image && (
+            <button type="button" className="copy-file" onClick={copy} aria-live="polite">{said ?? "Copy"}</button>
+          )}
         </div>
         <div key={showing.path} className="code" role="region" aria-label={showing.path} tabIndex={0}>
           {!shown ? null : "error" in shown ? (
