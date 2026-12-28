@@ -23,7 +23,7 @@ import { Orb } from "alto-ui/kit/orb";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
 import { TRY_AGAIN, useOnce } from "alto-ui/once";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire, type StatewireClient } from "statewire";
 import { allSeen, MAX_CHARS, seenIn, titleFrom, type Message, type State, type Thread, type ThreadSession } from "../backend/src/inbox";
@@ -154,8 +154,10 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
   // stays. One that can't be ended now is tried again, by this page or the next that opens.
   const [tries, setTries] = useState(0);
   const [trying] = useState(() => new Set<string>());
-  /** Those the person was told of: once, and it stays said until it is done or they close it. */
-  const [told] = useState(() => new Set<string>());
+  /** Why each that couldn't be ended couldn't, by its id. */
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  /** Those whose notice the person closed. */
+  const [closed, setClosed] = useState<string[]>([]);
   const over = canEdit ? (state.ending ?? []).flatMap(({ id }) => sessions.get(id) ?? []) : [];
   useEffect(() => {
     for (const { id, startedHere } of over) {
@@ -165,18 +167,17 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
         // Not theirs to end after all: trying again wouldn't help.
         .catch((e: unknown) => (e instanceof CloudError && e.code === "forbidden" ? undefined : endedAlready(e)))
         .then(() => send.ended(id))
-        .then(() => {
-          trying.delete(id);
-          told.delete(id);
-          if (!told.size) setToasts((all) => (all.some((t) => t.id === ENDING) ? all.filter((t) => t.id !== ENDING) : all));
-        })
+        .then(() => void trying.delete(id))
         .catch((e: unknown) => {
-          if (!told.has(id)) setToasts((all) => [...all.filter((t) => t.id !== ENDING), { id: ENDING, text: "The thread's session couldn't be ended yet", detail: `Its agent may go on. Inbox tries again while it is open. ${errorText(e)}`, problem: true }]);
-          told.add(id);
+          setFailed((all) => ({ ...all, [id]: errorText(e) }));
           setTimeout(() => (trying.delete(id), setTries((n) => n + 1)), UNUSED_MS);
         });
     }
   }, [over.map((s) => s.id).join(" "), tries]);
+  // One notice for them, however often it is tried, and only while the file still has one: another page may end it too.
+  const stuck = (state.ending ?? []).filter(({ id }) => failed[id] && !closed.includes(id));
+  const why = stuck.length ? failed[stuck.at(-1)!.id] : undefined;
+  const notices = useMemo<Toast[]>(() => (why ? [...toasts, { id: ENDING, text: "The thread's session couldn't be ended yet", detail: `Its agent may go on. Inbox tries again while it is open. ${why}`, problem: true }] : toasts), [toasts, why]);
 
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
   /** Whether it worked; what went wrong is said. */
@@ -416,7 +417,7 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
       <Confirm open={!!ending} onOpenChange={(open) => !open && setEnding(undefined)} title="End this session?" action="End session" onAction={() => void end(ending!)}>
         Its agent stops, and the session is in Trash for 30 days. The thread stays here.
       </Confirm>
-      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <Toasts connection={connection} canEdit={canEdit} toasts={notices} onClose={(id) => (id === ENDING ? setClosed((all) => [...all, ...stuck.map((s) => s.id)]) : setToasts((all) => all.filter((t) => t.id !== id)))} />
     </>
   );
 }
