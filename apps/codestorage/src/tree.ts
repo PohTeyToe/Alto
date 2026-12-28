@@ -3,7 +3,8 @@
 // Forge writes no files to a disk, so a folder a push brought is read with every name it has, and written back so.
 import type { TreeEntry } from "isomorphic-git";
 
-const text = new TextDecoder();
+// A name may begin with a byte order mark, which a decoder drops unless told: read without it, it would be written back as another.
+const text = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /** Its entries, in git's order. A name that isn't UTF-8 has U+FFFD in it. */
 export function readTree(bytes: Uint8Array): TreeEntry[] {

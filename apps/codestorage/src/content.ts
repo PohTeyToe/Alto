@@ -23,3 +23,17 @@ export const imageType = (path: string): string | undefined => {
   const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
   return Object.hasOwn(IMAGES, ext) ? IMAGES[ext] : undefined;
 };
+
+/**
+ * An address to show an image from, or undefined for a file that isn't one by its extension. An SVG is a page that can run a
+ * script when it's opened by itself, and a file may only be named so: a blob: address of it would run it on Forge's own
+ * origin, where changes not committed yet are kept. So it gets a data: address, which has no origin.
+ */
+export function imageUrl(path: string, data: Uint8Array): string | undefined {
+  const type = imageType(path);
+  if (!type) return undefined;
+  if (type !== "image/svg+xml") return URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type }));
+  let bytes = "";
+  for (let at = 0; at < data.length; at += 0x8000) bytes += String.fromCharCode(...data.subarray(at, at + 0x8000));
+  return `data:${type};base64,${btoa(bytes)}`;
+}

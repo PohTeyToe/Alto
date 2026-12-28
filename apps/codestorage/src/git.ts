@@ -730,7 +730,10 @@ export class Repo<F extends GitFs = GitFs> {
    */
   private async writeTree(base: string | undefined, changes: [string[], Uint8Array | BlobRef | null][], prefix: string): Promise<string | undefined> {
     const entries = new Map<string, TreeEntry>();
-    if (base) for (const e of (await this.tree(base)).tree) entries.set(e.path, e);
+    const was = base ? (await this.tree(base)).tree : [];
+    for (const e of was) entries.set(e.path, e);
+    // git makes no such folder, but one made by hand can be pushed: written back, one of the two would be gone.
+    if (entries.size < was.length) throw new Error(`${prefix || "This folder"} has two files of one name, so a commit here would drop one. Commit to it with git instead.`);
     for (const [[name], data] of changes) if (data !== null && !entries.has(name) && unsafeName(name)) throw new Error(`"${prefix}${name}" can't be a file name in git.`);
     // isomorphic-git reads a name that isn't UTF-8 with U+FFFD in it, and would write it back so: renamed, or two made one.
     const lossy = [...entries.keys()].find((n) => n.includes("\uFFFD"));

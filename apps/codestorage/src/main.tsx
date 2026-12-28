@@ -82,7 +82,7 @@ import {
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { asText, formatSize, imageType } from "./content";
+import { asText, formatSize, imageType, imageUrl } from "./content";
 import { DiffRows, LineCounts } from "alto-ui/diff";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { openAtFirst } from "alto-ui/diff-counts";
@@ -585,8 +585,8 @@ function pick({ accept = "", multiple = false, folder: dir = false } = {}): Prom
   });
 }
 
-function download(name: string, bytes: Uint8Array, type = "application/octet-stream") {
-  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }));
+function download(name: string, bytes: Uint8Array) {
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }));
   Object.assign(document.createElement("a"), { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
@@ -855,7 +855,7 @@ function Rows<T>({ of, name, row, more }: { of: readonly T[]; name: (one: T) => 
 }
 
 /** Above a text that has hidden direction marks. */
-const Marks = () => <p className={cn(NOTE, "border-b border-foreground/[0.06] px-4 py-2")}>{MARKS_NOTE}</p>;
+const Marks = ({ children = MARKS_NOTE }: { children?: string }) => <p className={cn(NOTE, "border-b border-foreground/[0.06] px-4 py-2")}>{children}</p>;
 
 /** A box that says there's nothing here. */
 const Empty = ({ children }: { children: ReactNode }) => <div className={EMPTY}>{children}</div>;
@@ -1176,14 +1176,17 @@ function Files({ dir, rows }: { dir: string; rows: Row[] }) {
           // A file may be named "constructor", which every object has.
           const info = r.status || !Object.hasOwn(last, r.name) ? undefined : last[r.name];
           const Icon = r.folder ? Folder : FileIcon;
+          // A folder made by hand can have a file named "a/b" in one piece. Its path is that of b in the folder a: opened or deleted, that would be the one.
+          const odd = r.name.includes("/");
+          const open = () => !odd && openPath(r.path, !r.folder);
           return row(
             <span className="flex min-w-0 items-center gap-2.5">
               <Icon className={cn("size-4 shrink-0", r.folder ? "fill-brand/15 text-brand" : "text-muted-foreground")} />
-              <button type="button" title={showMarks(r.path)} className={cn(LINK, "truncate", r.status && STATUS_TEXT[r.status], r.status === "deleted" && "line-through")} onClick={() => openPath(r.path, !r.folder)}>
+              <button type="button" title={odd ? "Forge can't open a file with this name" : showMarks(r.path)} className={cn(LINK, "truncate", r.status && STATUS_TEXT[r.status], r.status === "deleted" && "line-through")} disabled={odd} onClick={open}>
                 {showMarks(r.name)}
               </button>
             </span>,
-            () => openPath(r.path, !r.folder),
+            open,
             r.status ? (
               <>
                 <StatusWord status={r.status} />, not committed
@@ -1284,9 +1287,8 @@ function markdownHooks(dir: string) {
     dir,
     open: (p: string, section?: string) => void openLinked(p, section),
     async image(p: string) {
-      const type = imageType(p);
-      const data = type ? await bytesOf(p).catch(() => undefined) : undefined;
-      return data && type ? URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type })) : undefined;
+      const data = imageType(p) ? await bytesOf(p).catch(() => undefined) : undefined;
+      return data ? imageUrl(p, data) : undefined;
     },
   };
 }
@@ -1316,7 +1318,7 @@ function Markdown({ text, p }: { text: string; p: string }) {
   }, [text, p]);
   return (
     <>
-      {hasMarks(text) && <Marks />}
+      {hasMarks(text) && <Marks>{why === undefined ? "This has hidden characters that change the order it reads in. In its code they are shown as [U+202E] and the like." : MARKS_NOTE}</Marks>}
       {why !== undefined && (
         <>
           <p className={cn(NOTE, "border-b border-foreground/[0.06] px-6 py-2 max-sm:px-4")}>{why}</p>
@@ -1744,7 +1746,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
           </>
         }
       >
-        {hasMarks(left?.text ?? text) && <p className={cn(NOTE, "border-b border-foreground/[0.06] px-4 py-2")}>This has hidden characters that change the order it reads in. They can't be shown while you edit it.</p>}
+        {hasMarks(left?.text ?? text) && <Marks>{"This has hidden characters that change the order it reads in. They can't be shown while you edit it."}</Marks>}
         <Editor
           ref={(e) => {
             area = e;
@@ -1775,7 +1777,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
     const html = data.length <= HIGHLIGHT_MAX ? await highlight(text!, p).catch(() => undefined) : undefined;
     body = <CodeBlock text={text!} html={html} />;
   } else if (imageType(p)) {
-    const url = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: imageType(p) }));
+    const url = imageUrl(p, data)!;
     body = (
       <div className="grid place-items-center bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-6">
         <img className="max-h-[70vh] max-w-full" src={url} alt={showMarks(p)} onLoad={() => URL.revokeObjectURL(url)} onError={() => URL.revokeObjectURL(url)} />
@@ -1819,7 +1821,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
               </Button>
             )}
             {show && <IconButton icon={Copy} label="Copy the file" onClick={() => void copy(text!, "file")} />}
-            <IconButton icon={Download} label="Download" onClick={() => download(baseName(p), data, imageType(p) ?? "application/octet-stream")} />
+            <IconButton icon={Download} label="Download" onClick={() => download(baseName(p), data)} />
             {canWrite && show && <IconButton icon={Pencil} label="Edit this file" onClick={() => ((editing = true), void render())} />}
             {canWrite && <IconButton icon={Trash2} label="Delete this file" className="hover:text-destructive" onClick={() => void remove()} />}
           </span>
