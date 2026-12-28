@@ -203,21 +203,25 @@
   container: docs / inline-size;
 }
 .ex-reader {
+  --reader-inset: 40px;
+  --footer-room: 88px;
   scroll-margin-top: var(--header-h, 60px);
   display: grid;
   grid-template-columns: 228px minmax(0, 680px) 184px;
   align-items: start;
   justify-content: center;
   gap: clamp(32px, 4cqw, 64px);
-  padding: 40px 28px 88px;
+  padding: var(--reader-inset) 28px 0;
 }
 .ex-doc, .ex-chapters, .ex-guide-side {
   min-width: 0;
 }
+/* Only the article has bottom padding, so the sticky columns can use the full row down to the footer. */
 .ex-chapters, .ex-guide-side {
+  --sticky-top: calc(var(--reading-top, 60px) + var(--reader-inset));
   position: sticky;
-  top: var(--reader-top);
-  max-height: calc(100dvh - var(--reader-top) - var(--reader-end, 24px));
+  top: var(--sticky-top);
+  max-height: calc(100dvh - var(--sticky-top) - var(--reader-end, 0px) - var(--footer-room));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -225,11 +229,20 @@
 .ex-chapters nav, .ex-guide-side {
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scroll-padding-block: var(--space-8);
 }
 .ex-chapters nav {
   margin-left: -8px;
   padding: 4px 8px;
+}
+@media (max-height: 480px) {
+  .ex-reader {
+    --reader-inset: 12px;
+    --footer-room: 80px;
+  }
+  .ex-chapters {
+    gap: 8px;
+  }
 }
 .ex-browse {
   display: none;
@@ -316,6 +329,17 @@
   background: var(--fill-selected);
   color: var(--ink);
   font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ex-chapters .ex-guide-group a {
+    transition: background-color var(--duration-quick) var(--ease-smooth-out);
+  }
+  .ex-guide-side {
+    scroll-behavior: smooth;
+  }
+  .ex-guide-side .ex-outline a {
+    transition: color var(--duration-quick) var(--ease-smooth-out);
+  }
 }
 /* Where the article will be, as high as most of a window, so what follows it doesn't jump up and back. */
 .ex-doc-wait {
@@ -447,7 +471,7 @@
 
 /* Prose and the code, screenshots and tables inside it. */
 .ex-doc {
-  padding: 0;
+  padding: 0 0 var(--footer-room);
   font: 400 16px/1.65 var(--font-sans);
   overflow-wrap: anywhere;
 }
@@ -710,8 +734,9 @@
 }
 @container docs (max-width: 830px) {
   .ex-reader {
+    --footer-room: 104px;
     grid-template-columns: minmax(0, 680px);
-    padding: 22px 22px 104px;
+    padding: 22px 22px 0;
     gap: 28px;
   }
   .ex-chapters {

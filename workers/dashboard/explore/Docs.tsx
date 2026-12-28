@@ -74,20 +74,42 @@ function Index({ go, missing }: { go: Go; missing: boolean }) {
   );
 }
 
-function Sidebar({ doc, go, search }: { doc: Doc; go: Go; search: Ref<() => void> }) {
+// Scroll only the list. scrollIntoView could move the article the reader is following.
+function revealCurrent(box: Element | null | undefined) {
+  if (!box || box.scrollHeight <= box.clientHeight) return;
+  const item = box.querySelector<HTMLElement>("[aria-current]");
+  if (!item) {
+    box.scrollTop = 0;
+    return;
+  }
+  const offset = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  const room = box.clientHeight - item.offsetHeight;
+  if (offset < 0 || offset > room) {
+    box.scrollTop += offset - Math.min(box.clientHeight / 3, room / 2);
+  }
+}
+
+// Only the chapter list and the wide outline scroll independently of the article.
+function useGuideNav(current: string) {
   const nav = useRef<HTMLElement>(null);
+  const list = () => nav.current?.closest(".ex-chapters nav, .ex-guide-side");
+  useLayoutEffect(() => revealCurrent(list()), [current]);
+  useLayoutEffect(() => {
+    const box = list();
+    if (!box) return;
+    const resize = new ResizeObserver(() => revealCurrent(box));
+    resize.observe(box);
+    return () => resize.disconnect();
+  }, []);
+  return nav;
+}
+
+function Sidebar({ doc, go, search }: { doc: Doc; go: Go; search: Ref<() => void> }) {
+  const nav = useGuideNav(doc.slug);
   const toggle = useRef<HTMLButtonElement>(null);
   const chapters = useId();
   const [expanded, setExpanded] = useState(false);
   useLayoutEffect(() => setExpanded(false), [doc]);
-  useLayoutEffect(() => {
-    const box = nav.current;
-    const item = box?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (box && item) {
-      const offset = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
-      if (offset < 0 || offset + item.offsetHeight > box.clientHeight) box.scrollTop += offset - box.clientHeight / 3;
-    }
-  }, [doc, expanded]);
   return (
     <div className="ex-chapters" onKeyDown={(e) => {
       if (expanded && escapes(e)) {
@@ -120,6 +142,7 @@ function Sidebar({ doc, go, search }: { doc: Doc; go: Go; search: Ref<() => void
 /** `drawn`: the article is there, so its headings can be found. */
 function Outline({ doc, drawn, children }: { doc: Doc; drawn: boolean; children?: ReactNode }) {
   const [current, setCurrent] = useState("");
+  const nav = useGuideNav(current);
   useEffect(() => {
     const headings = [...doc.headings].reverse().map(({ id }) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
     if (!headings.length) return;
@@ -151,7 +174,7 @@ function Outline({ doc, drawn, children }: { doc: Doc; drawn: boolean; children?
   }, [doc, drawn]);
   if (!doc.headings.length && !children) return null;
   return (
-    <nav className="ex-outline" aria-label="On this page" onClick={(e) => {
+    <nav ref={nav} className="ex-outline" aria-label="On this page" onClick={(e) => {
       if (plainPress(e) && (e.target as Element).closest("a")) e.currentTarget.closest("details")?.removeAttribute("open");
     }}>
       {children}
