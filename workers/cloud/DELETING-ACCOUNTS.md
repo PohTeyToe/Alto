@@ -56,8 +56,8 @@ it answers); their GitHub, Atmosphere and server connections (the same); AI key 
 their logs, and agent hosts; webhook relays; notices, invites and push devices; their handle in other people's notices of an admin's change; the file tree, Home, email, name, picture
 and Discord link; in each app, which id it knew them by and the hosts they allowed. They leave other people's files, which
 forget their name and picture. What they had in one for themselves alone, which nobody else on it could see, is deleted
-there, also in files they had left and in Trash; which tables that is, says `SKIPPED` in `fork-copy.ts`. No app has such tables
-yet: what somebody hasn't committed in Forge, for one, is only in their own browser, where we can't delete it. If a restore brings such rows back later, they go before it is done. A log line
+there, also in files they had left and in Trash; which tables that is, says `SKIPPED` in `fork-copy.ts`. So does
+which apps have some today, and what is only in the person's own browser: read it before you answer somebody about it. If a restore brings such rows back later, they go before it is done. A log line
 `private-left-error` names an app whose table couldn't be done, and `restore-forget-error` a restore that deleted nobody's
 because it didn't know the file's owner: look at that one by hand. A key Mint holds for an app of theirs is deleted when nobody else signs with it; else it
 passes to the one they named, or stays with those it is shared with, and has no owner.

@@ -7,9 +7,12 @@
 // - `user` is only ever env.alto.caller().user (index.ts #draftCall), as here: no call names a person.
 // - A path or a text is never in an address or in an error's words: those are logged.
 //
-// Two devices of one person come together by versions. Each path, and the message, has the number it was last changed at
-// (`v`, counted up for each person). A change says which one it was made over (`was`): where another device changed the same
-// thing since, both stay, that one's beside it under a name of its own.
+// Two devices of one person come together by versions. Each path, and the message, has the number it was last changed at (`v`):
+// the time in microseconds, or one more than the last. So none is given twice, also where everything of theirs went in between
+// or a restore took the file back, and no row need stay to count them:
+// a row under a person is work of theirs (fork-copy.ts SKIPPED). A change says which one it was made over (`was`): where
+// another device changed the same thing since, both stay, that one's beside it under a name of its own.
+import { beside, same } from "../src/versions";
 import type { Sql } from "./sqlfs";
 
 const MB = 1024 * 1024;
@@ -68,9 +71,10 @@ export interface DraftChange {
   message?: { text: string; was?: number };
 }
 
-const same = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLength && a.every((x, i) => x === b[i]);
-
 export class Drafts {
+  /** The last number given (`v`) since this started: two saves in one millisecond, with a discard between, get different ones. */
+  #last = 0;
+
   constructor(
     private readonly sql: Sql,
     private readonly transaction: <T>(fn: () => T) => T,
@@ -142,10 +146,10 @@ export class Drafts {
   }
 
   /** Keeps a change of theirs, whole or not at all, and answers what they have then. */
-  save(user: string, change: DraftChange): DraftState {
+  save(user: string, change: DraftChange, now = Date.now()): DraftState {
     return this.transaction(() => {
       const was = this.read(user);
-      let v = was.v;
+      let v = Math.max(was.v, now * 1000, this.#last);
       const there = new Map(was.files.map((f) => [f.path, f]));
       for (const p of change.put) {
         const bytes = p.upload === undefined ? (p.bytes ?? null) : this.#upload(user, p.upload);
@@ -153,7 +157,7 @@ export class Drafts {
         const old = there.get(p.path);
         // Another device changed it since: unless to the same, that one stays beside this one. A deletion has nothing to keep.
         if (old && old.v !== p.was && old.size !== null && !(bytes && old.size === bytes.byteLength && same(bytes, this.#bytes(user, p.path, old.size)))) {
-          const to = beside(p.path, there);
+          const to = beside(p.path, "other device", there);
           this.sql.exec(`UPDATE _private_files SET path = ?, v = ?, base = NULL, based = 1 WHERE user = ? AND path = ?`, to, ++v, user, p.path);
           this.sql.exec(`UPDATE _private_data SET path = ? WHERE user = ? AND path = ?`, to, user, p.path);
           there.set(to, { ...old, path: to, v });
@@ -174,8 +178,13 @@ export class Drafts {
         messageV = ++v;
       }
       if (there.size > DRAFT_LIMITS.files) throw new DraftRefused("draft-full", FULL);
-      this.sql.exec(`INSERT OR REPLACE INTO _private_notes (user, v, message, message_v) VALUES (?, ?, ?, ?)`, user, v, text, messageV);
+      if (there.size || text) this.sql.exec(`INSERT OR REPLACE INTO _private_notes (user, v, message, message_v) VALUES (?, ?, ?, ?)`, user, v, text, messageV);
+      else {
+        this.sql.exec(`DELETE FROM _private_notes WHERE user = ?`, user);
+        this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, user);
+      }
       this.#room(user);
+      this.#last = v;
       return this.read(user);
     });
   }
@@ -193,20 +202,7 @@ export class Drafts {
     if (size("") > DRAFT_LIMITS.allBytes) throw new DraftRefused("draft-full", "This repository has no room for more uncommitted changes. Commit or discard some.");
   }
 
-  /**
-   * They discard all of it. The count of versions goes on: another device may still know an old one, and what it saves over
-   * that must not pass for a change to the newest.
-   */
-  discard(user: string): void {
-    this.transaction(() => {
-      this.sql.exec(`DELETE FROM _private_files WHERE user = ?`, user);
-      this.sql.exec(`DELETE FROM _private_data WHERE user = ?`, user);
-      this.sql.exec(`DELETE FROM _private_parts WHERE user = ?`, user);
-      this.sql.exec(`UPDATE _private_notes SET v = v + 1, message = '', message_v = v + 1 WHERE user = ?`, user);
-    });
-  }
-
-  /** Everything of theirs goes, that they ever had some too. */
+  /** Everything of theirs goes: they discard it, or are off the file. */
   forget(user: string): void {
     this.transaction(() => {
       this.sql.exec(`DELETE FROM _private_files WHERE user = ?`, user);
@@ -217,11 +213,6 @@ export class Drafts {
     });
   }
 
-  /** Whether anybody else has any: for the question before the repository is deleted for good. That there are some, not whose. */
-  others(user: string): boolean {
-    return this.#rows(`SELECT 1 FROM _private_files WHERE user <> ? UNION ALL SELECT 1 FROM _private_notes WHERE user <> ? AND message <> '' LIMIT 1`, user, user).length > 0;
-  }
-
   /**
    * When the next look (sweep) is to be set for, if it has to be: there is something to look at, and none is on its way. One on
    * its way stays as it is, however often this is asked: set anew each time, it would never come.
@@ -229,7 +220,7 @@ export class Drafts {
   sweepDue(now = Date.now()): number | undefined {
     const next = this.#rows(`SELECT since FROM _private_left WHERE user = ?`, NEXT)[0]?.since;
     if (next !== undefined && now < Number(next) + SWEEP_LATE_MS) return undefined;
-    if (!this.#rows(`SELECT 1 FROM _private_files UNION ALL SELECT 1 FROM _private_parts UNION ALL SELECT 1 FROM _private_notes WHERE message <> '' UNION ALL SELECT 1 FROM _private_left WHERE user <> ? LIMIT 1`, NEXT).length) return undefined;
+    if (!this.#rows(`SELECT 1 FROM _private_files UNION ALL SELECT 1 FROM _private_parts UNION ALL SELECT 1 FROM _private_notes UNION ALL SELECT 1 FROM _private_left WHERE user <> ? LIMIT 1`, NEXT).length) return undefined;
     this.sql.exec(`INSERT OR REPLACE INTO _private_left (user, since) VALUES (?, ?)`, NEXT, now + SWEEP_MS);
     return now + SWEEP_MS;
   }
@@ -254,15 +245,6 @@ export class Drafts {
         else if (now - Number(since) >= LEFT_MS) this.forget(user);
       }
     });
-  }
-}
-
-/** "notes (other device).md", or the next of that name that is free. */
-function beside(path: string, taken: { has(path: string): boolean }): string {
-  const [, start, end] = /^(.*?[^/])(\.[^./]*)?$/s.exec(path)!;
-  for (let n = 1; ; n++) {
-    const to = `${start} (other device${n > 1 ? ` ${n}` : ""})${end ?? ""}`;
-    if (!taken.has(to)) return to;
   }
 }
 

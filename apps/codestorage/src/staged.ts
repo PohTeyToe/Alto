@@ -12,6 +12,8 @@
 // Those that no person's name is on are never shown: the person is asked whether they are theirs, once, and hears nothing of
 // what is in them. One they said isn't theirs stays as it is, whatever else they claim.
 import { inDrafts, PARTING, putParting, type Draft } from "./store";
+import { beside, same } from "./versions";
+export { same };
 
 /** Each changed path with what it is now (null: deleted). */
 export type Staged = Map<string, Uint8Array | null>;
@@ -25,8 +27,6 @@ const keptOf = (d: Draft | undefined): Kept => ({ changes: new Map(d?.changes), 
 const holds = (d: Kept) => d.changes.size > 0 || !!d.message;
 const put = (all: Map<string, Draft>, id: string, { changes, bases, message }: Kept) =>
   holds({ changes, bases, message }) ? all.set(id, { ...all.get(id), id, changes: [...changes], bases: [...bases].filter(([p]) => changes.has(p)), message }) : all.delete(id);
-/** The same bytes, or both deleted. What comes from the device is a new copy each time, so never told by which object it is. */
-export const same = (a: Uint8Array | null | undefined, b: Uint8Array | null | undefined) => a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
 
 /** What a page changed since it last read `was`: only that is written, so two windows' changes come together. */
 export function since(was: Kept, now: Kept) {
@@ -142,7 +142,7 @@ export async function claim(repo: string, who: string, ids?: readonly string[]):
         if (now.changes.has(p) && same(now.changes.get(p), data)) continue;
         // One deleted there and changed here is changed.
         if (now.changes.has(p) && data === null) continue;
-        const at = now.changes.has(p) ? beside(p, now.changes) : p;
+        const at = now.changes.has(p) ? beside(p, "earlier", now.changes) : p;
         now.changes.set(at, data);
         if (at !== p) now.bases.set(at, null);
         else if (more.bases.has(p)) now.bases.set(p, more.bases.get(p)!);
@@ -152,14 +152,6 @@ export async function claim(repo: string, who: string, ids?: readonly string[]):
     }
     put(all, to, now);
   });
-}
-/** "notes (earlier).md", or the next of that name that is free. */
-function beside(p: string, taken: Staged): string {
-  const [, start, end] = /^(.*?[^/])(\.[^./]*)?$/s.exec(p)!;
-  for (let n = 1; ; n++) {
-    const to = `${start} (earlier${n > 1 ? ` ${n}` : ""})${end ?? ""}`;
-    if (!taken.has(to)) return to;
-  }
 }
 /** What git calls a file with these bytes: a commit's blob, known here without asking. */
 export async function blobId(data: Uint8Array): Promise<string> {

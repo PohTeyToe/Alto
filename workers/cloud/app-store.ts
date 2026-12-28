@@ -135,9 +135,10 @@ export class AppStore extends DurableObject<Env> {
     // updated: when it last changed, to the minute, as its runner saw it (made, then written to; alto.files.list()).
     // storage: the room for blobs its owner gave it past the 1 GB every file has (its runner holds it; for App info).
     // link_until: until when a share link of its owner's works (null: none does), as its runner last said.
+    // others_work: in Trash, 1 while somebody but its owner has work in it that only they can see, or may have: null once its runner looked and there is none.
     // Only the missing ones: any other failure of an ALTER (the object's storage full) throws here, not later as "no such column".
     const has = new Set(sql.exec("SELECT name FROM pragma_table_info('rooms')").toArray().map((c) => c.name));
-    for (const col of ["deleted INTEGER", "title TEXT", "size INTEGER", "open_web INTEGER", "updated INTEGER", "storage INTEGER", "link_until INTEGER"]) {
+    for (const col of ["deleted INTEGER", "title TEXT", "size INTEGER", "open_web INTEGER", "updated INTEGER", "storage INTEGER", "link_until INTEGER", "others_work INTEGER"]) {
       if (!has.has(col.split(" ")[0]!)) sql.exec(`ALTER TABLE rooms ADD COLUMN ${col}`);
     }
     sql.exec(`CREATE INDEX IF NOT EXISTS rooms_owner ON rooms (owner, deleted)`);
@@ -185,18 +186,19 @@ export class AppStore extends DurableObject<Env> {
 
   /**
    * Moves an owner's LiveWorker to Trash (its runner said so). No longer their home file: the next open makes a new one.
-   * Closed to the web too, as its runner closed it.
+   * Closed to the web too, as its runner closed it. `mayHold`: others may have work in it that only they can see, which counts as
+   * a yes until its runner has looked (setOthersWork).
    */
-  async trash(app: string, className: string, name: string, owner: string, title: string | null, now: number) {
+  async trash(app: string, className: string, name: string, owner: string, title: string | null, now: number, mayHold = false) {
     const sql = this.ctx.storage.sql;
     this.ctx.storage.kv.put("did", app);
-    sql.exec(`UPDATE rooms SET deleted = ?, title = ?, open_web = NULL WHERE class = ? AND name = ? AND owner = ?`, now, title, className, name, owner);
+    sql.exec(`UPDATE rooms SET deleted = ?, title = ?, others_work = ?, open_web = NULL WHERE class = ? AND name = ? AND owner = ?`, now, title, mayHold ? 1 : null, className, name, owner);
     sql.exec(`DELETE FROM homes WHERE owner = ? AND class = ? AND name = ?`, owner, className, name);
     await this.#arm();
   }
 
   restore(className: string, name: string) {
-    this.ctx.storage.sql.exec(`UPDATE rooms SET deleted = NULL, title = NULL WHERE class = ? AND name = ?`, className, name);
+    this.ctx.storage.sql.exec(`UPDATE rooms SET deleted = NULL, title = NULL, others_work = NULL WHERE class = ? AND name = ?`, className, name);
   }
 
   /** Forgets a LiveWorker that is gone for good. */
@@ -255,9 +257,9 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /** An owner's Trash, newest first, each with who a restore lets back in: how many `people` besides them, and whether a share link still works (`link`). */
-  trashOf(owner: string): { id: string; name: string; role: Role; title?: string; deleted: number; people?: number; link?: true }[] {
+  trashOf(owner: string): { id: string; name: string; role: Role; title?: string; deleted: number; people?: number; link?: true; othersWork?: true }[] {
     return this.ctx.storage.sql
-      .exec(`SELECT class, name, title, deleted, link_until, (SELECT count(*) FROM grants g WHERE g.class = rooms.class AND g.name = rooms.name) AS people FROM rooms WHERE owner = ? AND deleted IS NOT NULL ORDER BY deleted DESC`, owner)
+      .exec(`SELECT class, name, title, deleted, link_until, others_work, (SELECT count(*) FROM grants g WHERE g.class = rooms.class AND g.name = rooms.name) AS people FROM rooms WHERE owner = ? AND deleted IS NOT NULL ORDER BY deleted DESC`, owner)
       .toArray()
       .map((r) => ({
         id: liveWorkerId({ host: "cloud", name: r.class as string, key: r.name as string }),
@@ -267,6 +269,7 @@ export class AppStore extends DurableObject<Env> {
         deleted: r.deleted as number,
         ...(r.people ? { people: r.people as number } : {}),
         ...(typeof r.link_until === "number" && r.link_until > Date.now() ? { link: true as const } : {}),
+        ...(r.others_work ? { othersWork: true as const } : {}),
       }));
   }
 
@@ -473,6 +476,11 @@ export class AppStore extends DurableObject<Env> {
     const ref = parseLiveWorkerId(id);
     const r = ref && this.ctx.storage.sql.exec(`SELECT open_web, link_until, EXISTS (SELECT 1 FROM grants g WHERE g.class = rooms.class AND g.name = rooms.name) AS shared FROM rooms WHERE class = ? AND name = ?`, ref.name, ref.key).toArray()[0];
     return !!r && (!!r.open_web || !!r.shared || (typeof r.link_until === "number" && r.link_until > Date.now()));
+  }
+
+  /** Whether others than its owner have work in a LiveWorker in Trash that only they can see, as its runner says. */
+  setOthersWork(className: string, name: string, others: boolean) {
+    this.ctx.storage.sql.exec(`UPDATE rooms SET others_work = ? WHERE class = ? AND name = ?`, others ? 1 : null, className, name);
   }
 
   /** Until when a share link of a LiveWorker's works (null: none does), as its runner says. Its owner's listing says one is on. */

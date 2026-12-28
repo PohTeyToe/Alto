@@ -460,9 +460,8 @@ export class Repo extends DurableObject<Env> {
         res.headers.set("x-draft-v", String(there.v));
         return res;
       }
-      if (call === "others") return caller.roles[0] === "owner" ? json({ others: this.#drafts.others(user) }) : error(403, "forbidden", "Only the owner deletes a repository.");
       if (call === "discard") {
-        this.#drafts.discard(user);
+        this.#drafts.forget(user);
         return json(this.#drafts.read(user));
       }
       // Somebody who may only read still sees, takes and discards what they had, but changes nothing here.

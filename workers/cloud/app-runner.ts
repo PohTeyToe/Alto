@@ -355,9 +355,9 @@ const FORK_PARTS = 100;
 const FORK_ABANDONED_MS = 86400_000;
 /**
  * What the app's index holds of a file beside people's roles, and only the file changes: whether it is open to the web,
- * until when a link works, its room, whether it is in Trash, and whose it is once that changed (hand-over.ts). (Its size and when it changed are sent again as it is used.)
+ * until when a link works, its room, whether it is in Trash and others have work in it there, and whose it is once that changed (hand-over.ts). (Its size and when it changed are sent again as it is used.)
  */
-type Fact = "web" | "links" | "room" | "trash" | "owner";
+type Fact = "web" | "links" | "room" | "trash" | "work" | "owner";
 /** One thing the index holds of a file: a fact, or one person's role. */
 type Entry = Fact | { user: string };
 /** A share link that opens nothing: never made, turned off, expired, or its file gone. One answer, so none says which, nor that there is a file. */
@@ -1597,15 +1597,33 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * Deletes what `user` alone has in the file's database (fork-copy.ts SKIPPED), whether they are on it or were, in Trash too.
    * Before the file forgets their id in the app, which their rows are under: it throws while it can't, and is asked again.
-   * No app code runs, but for a trigger such a table has. Whether there was any. A file that never ran a build with such tables isn't touched: this ends the
-   * app for a moment, for whoever has it open.
+   * No app code runs, but for a trigger such a table has. Whether there was any. A file that never ran a build with such
+   * tables isn't touched: this ends the app for a moment, for whoever has it open.
    */
   async #forgetPrivate(user: string): Promise<boolean> {
     if (!this.#kv.get("private")) return false;
     const id = this.#appIds()[user];
     // The app never heard of them.
     if (id === undefined) return false;
-    return (await this.#forgetRows((copier) => copier.forget(id))) > 0;
+    const rows = await this.#forgetRows((copier) => copier.forget(id));
+    // What the question before it is deleted for good says is no longer so, perhaps.
+    const meta = this.#meta();
+    if (rows && meta?.deleted !== undefined) await this.#index(meta, "work");
+    return rows > 0;
+  }
+
+  /**
+   * Whether anybody but its owner has work in this file that only they can see (fork-copy.ts SKIPPED), for the question before it
+   * is deleted for good: that there is some, never whose or how much. The index is told as the file goes to Trash (#send "trash"):
+   * its app has ended by then, so this holds nobody up, and nothing is added there. To look as the question comes would start
+   * every file in Trash. The index says yes until a look has ended with no: nothing deleted for good comes back.
+   */
+  async #othersWork(meta: Meta): Promise<boolean> {
+    // Being deleted for good: to look would stop the app while its sign-ins end (#purge), and nobody asks any more.
+    if (this.#meta()?.purging) return true;
+    // An owner the app never heard of has none there: then all of it is others'.
+    const own = this.#appIds()[meta.owner] ?? "";
+    return this.#asCopier((copier) => copier.others(own));
   }
 
   /** The id in the app of everybody the app ever heard of here, by account: one from before apps had ids of their own has the account's. Nobody is looked up. */
@@ -1837,7 +1855,10 @@ export class AppRunner extends DurableObject<Env> {
     if (record.running && !(running && (await this.#store(record.file.app).get(running.bundleHash)))) kv.put("running", record.running);
     // The alarm is from then, or none: what its schedules missed runs next.
     this.#schedules.forget();
-    if (this.#meta()?.deleted === undefined) await this.#schedules.arm();
+    const meta = this.#meta();
+    if (meta?.deleted === undefined) await this.#schedules.arm();
+    // In Trash still, with what others had in it then.
+    else if (kv.get("private")) await this.#index(meta, "work");
     kv.put("restore", { id, done: true });
     await this.ctx.storage.sync();
     this.#endFacet(FACET_RESTARTED);
@@ -3393,14 +3414,24 @@ export class AppRunner extends DurableObject<Env> {
         const bytes = () => blobs.room().bytes;
         return as(() => (bytes() > BLOB_LIMITS.totalBytes ? bytes() : null), async (room) => store.setStorage(className, name, room));
       }
+      case "work":
+        // Only in Trash, where its app has ended: put back, the index has forgotten it (AppStore restore).
+        return as(() => this.#meta()?.deleted, async (deleted) => {
+          if (deleted === undefined) return;
+          await store.setOthersWork(className, name, true);
+          await store.setOthersWork(className, name, await this.#othersWork(meta));
+        });
       case "owner":
         return this.#tellOwner();
       case "trash":
         // In its owner's Drive too.
         return as(() => this.#meta()?.deleted, async (deleted) => {
           if (deleted === undefined) return this.#finishRestore(meta);
-          await store.trash(meta.app, className, name, meta.owner, this.#kv.get<Unindexed>("unindexed")?.title ?? null, deleted);
+          const mayHold = this.#kv.get("private") !== undefined;
+          await store.trash(meta.app, className, name, meta.owner, this.#kv.get<Unindexed>("unindexed")?.title ?? null, deleted, mayHold);
           await this.#drive(meta).trash(meta.app, this.#id(meta));
+          // Here, not as a fact of its own: a restore that comes late has all of this sent again.
+          if (mayHold) await store.setOthersWork(className, name, await this.#othersWork(meta));
         });
       default:
         return as(() => this.#grants().grants[what.user] ?? null, async (role) => {

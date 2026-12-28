@@ -58,6 +58,8 @@ export interface CopierStub {
   forget(user: string): Promise<{ rows: number; left: number }>;
   /** Deletes what is there for anybody but the people `known`, by their ids in the app: after a restore, those whose account went since. */
   forgetOthers(known: string[]): Promise<{ rows: number; left: number }>;
+  /** Whether anybody but `user` has something in a private table: that they do, not who or how much. */
+  others(user: string): Promise<boolean>;
 }
 
 /** What a copy is read from, and what it goes into (copyDatabase). */
@@ -73,13 +75,17 @@ export const COPIER_CLASS = "Copier";
  * - The platform's own tables in a facet's storage: the vault, _alto_oauth (_appos_oauth before the Alto rename), where the host
  *   keeps the file's sign-ins (runtime.ts), and Cloudflare's and SQLite's.
  * - Private tables: those named _private_…, in any case. Such a table holds what each person on the file has for themselves
- *   alone, and its app gives it to nobody else. The file's owner gets these copies, so it isn't in them. No app
- *   has one yet; Forge's uncommitted changes are to be the first.
+ *   alone, and its app gives it to nobody else. The file's owner gets these copies, so it isn't in them.
+ *   Which apps have some, as of Dec 28, 2026 (the runbooks point here): Forge alone, for changes that aren't committed yet
+ *   (apps/codestorage/backend/drafts.ts). Its page doesn't fill them yet: till then those are only in the person's own browser,
+ *   where we can't delete them.
  *
  * What a private table keeps to: its name is written out in the app's code (namesPrivate), it has a column named "user", the
- * person's id as the app knows them, and no trigger is on it or names it. By that column the platform deletes a person's rows
- * itself, in the files that ran such code: as their account goes, whether they are on the file or were, in Trash too
- * (app-runner.ts #forgetPrivate), and as a restore brings back rows of somebody whose account went since (platformRestored).
+ * person's id as the app knows them, and no trigger is on it or names it. A row under a person is work of theirs: none is left
+ * without any. One under "" is nobody's, the app's own note, which a restore may take. By that column the platform, in the files that ran such code,
+ * - deletes a person's rows itself: as their account goes, whether they are on the file or were, in Trash too (app-runner.ts
+ *   #forgetPrivate), and as a restore brings back rows of somebody whose account went since (platformRestored);
+ * - tells a file's owner, before it is deleted for good, that others have work in it (#othersWork).
  * For our own apps for now: not in the reference, and no promise to anybody else's.
  */
 export const SKIPPED = String.raw`const isPrivate = (name) => name.toLowerCase().startsWith("_private_");
@@ -285,6 +291,18 @@ export class Copier extends DurableObject {
     return this.#forget((u) => !people.has(u));
   }
 
+  others(user) {
+    return this.#all("SELECT name FROM pragma_table_list WHERE schema = 'main' AND type <> 'shadow' AND type <> 'view'").some(({ name }) => {
+      // One with no such column says nothing of people. What can't be read throws: no answer is not a no.
+      if (!isPrivate(name) || !this.#hasUser(name)) return false;
+      return this.#all("SELECT 1 FROM " + q(name) + " WHERE user IS NOT NULL AND user <> '' AND user <> ? LIMIT 1", user).length > 0;
+    });
+  }
+
+  #hasUser(name) {
+    return this.#all("SELECT 1 FROM pragma_table_xinfo(?) WHERE name = 'user' COLLATE NOCASE", name).length > 0;
+  }
+
   // One statement a person: a list of all of them could be more values than a statement takes.
   #forget(goes) {
     let rows = 0;
@@ -293,7 +311,7 @@ export class Copier extends DurableObject {
       if (!isPrivate(name)) continue;
       // Any app can name a table so. One with no such column, or whose own trigger fails, keeps nobody's account from going.
       try {
-        if (!this.#all("SELECT 1 FROM pragma_table_xinfo(?) WHERE name = 'user' COLLATE NOCASE", name).length) throw new Error("No user column.");
+        if (!this.#hasUser(name)) throw new Error("No user column.");
         rows += this.ctx.storage.transactionSync(() => {
           let n = 0;
           for (const { of: user } of this.#all("SELECT DISTINCT user AS of FROM " + q(name))) if (goes(user)) n += this.#all("DELETE FROM " + q(name) + " WHERE user IS ? RETURNING 1", user).length;
