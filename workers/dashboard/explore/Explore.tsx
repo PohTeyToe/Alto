@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import docs from "virtual:docs";
 import legal from "virtual:legal";
 import storeApps from "virtual:store-apps";
@@ -6,7 +6,8 @@ import { Button, Footer, Icon, IconButton, IconSwap, NavBar, SearchDialog } from
 import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
-import { docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
+import { readChapter, useDownload } from "./doc-content";
+import { chapterOf, docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
 import { AltoForMac } from "./AltoForMac";
 import { MAC_TITLE } from "./mac-words";
 import { keywordsFor } from "./doc-terms";
@@ -18,7 +19,21 @@ import { FOR_GUESTS } from "../src/lib/public-apps";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import { SOURCE, SOURCE_OPEN, STORE_NAME } from "../src/name";
 
-const Docs = lazy(() => import("./Docs"));
+let reader: Promise<typeof import("./Docs")> | undefined;
+const loadReader = () => (reader ??= import("./Docs"));
+
+/** Load the reader and just this chapter together. The sidebar works even while the article is on its way. */
+function Reader({ label, doc, missing, go }: { label: string; doc?: Doc; missing: boolean; go: (path: string) => void }) {
+  const [tries, setTries] = useState(0);
+  const Docs = useDownload(loadReader())?.default;
+  const article = useMemo(() => doc && {
+    doc,
+    chapter: readChapter(chapterOf(doc)),
+    retry: () => setTries(tries + 1),
+  }, [doc, tries]);
+  if (!Docs) return <div className="ex-explore" role="status">{label}</div>;
+  return <Docs article={article} missing={missing} go={go} />;
+}
 
 /** The docs were Explore's until Dec 2026, at #docs and #docs/<slug>: links to them go on to their own pages. */
 export const docsLink = () => /^#docs(?:\/[\w-]+)?$/.exec(location.hash)?.[0].replace("#", "/");
@@ -220,9 +235,7 @@ export function Explore({ shell }: { shell?: InShell }) {
               </div>
             )}
           >
-            <Suspense fallback={<div className="ex-explore" role="status">{doc?.title ?? t.docs}</div>}>
-              <Docs doc={doc} missing={!doc && !!docAt(path)} go={turnTo} />
-            </Suspense>
+            <Reader label={doc?.title ?? t.docs} doc={doc} missing={!doc && !!docAt(path)} go={turnTo} />
           </ErrorBoundary>
         ) : isLegal(page) ? (
           // In English in every language: the one text there is.

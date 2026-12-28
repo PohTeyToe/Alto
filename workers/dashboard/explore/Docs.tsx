@@ -1,12 +1,12 @@
 // Guides and examples in the standalone site and the Alto shell. Only this reader loads the articles.
-import { Suspense, use, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { escapes } from "alto-ui/keys";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
-import { readChapter } from "./doc-content";
+import { type readChapter, useDownload } from "./doc-content";
 import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";
-import { chapterOf, docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
+import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon, IconButton } from "./ds";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 
@@ -300,12 +300,13 @@ function decorateBlock(el: Element, i: number): ReactNode {
 
 /** The article's text, once its chapter is here. */
 function Body({ doc, chapter, onDrawn }: { doc: Doc; chapter: ReturnType<typeof readChapter>; onDrawn: (doc: Doc) => void }) {
-  const html = use(chapter)[doc.slug];
+  const pages = useDownload(chapter);
   useLayoutEffect(() => {
+    if (!pages) return;
     toHeading(location.hash);
     onDrawn(doc);
-  }, [doc, onDrawn]);
-  return <ArticleBody html={html} enhance={decorateBlock} />;
+  }, [doc, onDrawn, pages]);
+  return pages ? <ArticleBody html={pages[doc.slug]!} enhance={decorateBlock} /> : <Waiting />;
 }
 
 /** In the article's place while its chapter loads. It only speaks up when that takes long. */
@@ -318,10 +319,9 @@ function Waiting() {
   return <div className="ex-doc-wait" role="status">{long && "Still loading this article…"}</div>;
 }
 
-function Article({ doc, go }: { doc: Doc; go: Go }) {
-  const [tries, setTries] = useState(0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const chapter = useMemo(() => readChapter(chapterOf(doc)), [doc, tries]);
+type Reading = { doc: Doc; chapter: ReturnType<typeof readChapter>; retry: () => void };
+
+function Article({ doc, chapter, retry, go }: Reading & { go: Go }) {
   const [drawnDoc, setDrawn] = useState<Doc>();
   const drawn = drawnDoc === doc;
   const group = docs.filter((p) => p.category === doc.category);
@@ -349,13 +349,11 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
           fallback={(_, reset) => (
             <div className="ex-doc-wait" role="alert">
               <p>This article didn’t load.</p>
-              <Button variant="outline" onClick={() => { setTries(tries + 1); reset(); }}>Try again</Button>
+              <Button variant="outline" onClick={() => { retry(); reset(); }}>Try again</Button>
             </div>
           )}
         >
-          <Suspense fallback={<Waiting />}>
-            <Body doc={doc} chapter={chapter} onDrawn={setDrawn} />
-          </Suspense>
+          <Body doc={doc} chapter={chapter} onDrawn={setDrawn} />
         </ErrorBoundary>
         <div className="ex-tools-small"><Markdown doc={doc} /></div>
         <nav className="ex-next" aria-label="Adjacent guides">
@@ -372,11 +370,11 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
   );
 }
 
-export default function Docs({ doc, go, missing }: { doc?: Doc; go: Go; missing: boolean }) {
+export default function Docs({ article, go, missing }: { article?: Reading; go: Go; missing: boolean }) {
   // An article does this itself once it is drawn (Body).
   useLayoutEffect(() => {
-    if (!doc) toHeading(location.hash);
-  }, [doc]);
+    if (!article) toHeading(location.hash);
+  }, [article]);
   function follow(e: MouseEvent) {
     const href = plainPress(e) && (e.target as Element).closest("a[data-doc]")?.getAttribute("href");
     if (!href) return;
@@ -385,7 +383,7 @@ export default function Docs({ doc, go, missing }: { doc?: Doc; go: Go; missing:
   }
   return (
     <div className="ex-docs" lang="en" data-deploy-check="docs" onClick={follow}>
-      {doc ? <Article doc={doc} go={go} /> : <Index go={go} missing={missing} />}
+      {article ? <Article {...article} go={go} /> : <Index go={go} missing={missing} />}
     </div>
   );
 }
