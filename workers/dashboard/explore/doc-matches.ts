@@ -6,7 +6,7 @@ import { docPath, type Doc } from "./doc-list";
 import { docTerms } from "./doc-terms";
 
 type Match = { doc: Doc; heading?: Doc["headings"][number]; excerpt?: string; mark?: RegExp };
-type Passage = Match & { title: string; label: string; terms: string[]; text: string; body: string };
+type Passage = Match & { title: string; label: string; terms: string[]; text: string; body: string; code: string };
 const frequent = ["first-board", "sign-in", "sharing", "troubleshooting", "build-an-app", "local-development", "embed-an-app"];
 
 export const destination = ({ doc, heading }: Match) => docPath(doc) + (heading ? "#" + heading.id : "");
@@ -40,7 +40,7 @@ function makeIndex(articles: Record<string, string>) {
       const label = heading ? normalize(heading.title) : "";
       const body = heading ? "" : normalize(doc.group + " " + doc.slug);
       for (const text of [title, label, ...terms]) for (const word of text.split(" ")) vocabulary.add(word);
-      const p = { doc, heading, title, label, terms, body, text: "" };
+      const p = { doc, heading, title, label, terms, body, text: "", code: "" };
       passages.push(p);
       return p;
     }
@@ -60,6 +60,8 @@ function makeIndex(articles: Record<string, string>) {
         part.text += "\n" + text;
         part.body += " " + normalize(text);
       }
+      // A "text" block is a prompt or a printout, in sentences.
+      for (const code of node.querySelectorAll("code")) if (!code.closest("[data-language=text]")) part.code += "\n" + code.textContent.toLowerCase();
     }
     for (const word of words) articlesPerWord.set(word, (articlesPerWord.get(word) ?? 0) + 1);
   }
@@ -258,7 +260,7 @@ function resultsByName(query: string, index: Index, unbracketed = false): Match[
   const patterns = names.map(({ name, call }) => {
     const own = name.replace(/\./g, "\\.");
     // "share()" is any object's share(…), "alto.ready()" also a mention without brackets. A name still being typed may go on.
-    const end = !call ? (query.endsWith(name) ? "" : "(?!\\w)") : name.includes(".") ? "(?!\\w|\\.\\w)" : unbracketed ? "(?!\\w)" : "(?=\\()";
+    const end = !call ? (query.endsWith(name) ? "" : "(?!\\w)") : name.includes(".") ? "(?!\\w|\\.\\w)" : unbracketed ? "(?!\\w| [a-z])" : "(?=\\()";
     // A call may leave out the start of its path: "env.alto.schedule()" is this.env.alto.schedule(…). One on alto has it whole.
     const partial = call && !name.startsWith("alto.");
     return { has: new RegExp(`(?<!${partial ? "\\w" : "[\\w.]"})${own}${end}`), row: new RegExp(`^(?:await )?${partial ? "(?:\\w+\\.)*" : ""}${own}${end}`, "m"), term: normalize(name) };
@@ -268,7 +270,7 @@ function resultsByName(query: string, index: Index, unbracketed = false): Match[
   const words = telling ? wordsIn(telling, index, false, true).words : [];
   const best = new Map<string, { p: Passage; score: number }>();
   for (const p of index.passages) {
-    const text = ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
+    const text = unbracketed ? p.code : ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
     let score = 0;
     // The guides, a mention in the reference, the method's own row, a section doc-terms.ts names it for. Close enough
     // for the other words to pick a section of the reference, too far for them to bring a guide before it.
@@ -278,7 +280,8 @@ function resultsByName(query: string, index: Index, unbracketed = false): Match[
     score += Math.min(30, scoreWords(p, words).score) + (p.heading ? 1 : 0);
     if (score > (best.get(p.doc.slug)?.score ?? 0)) best.set(p.doc.slug, { p, score });
   }
-  // The docs may name it without its brackets, as in "handle emptyTrash".
+  // The docs may name it without its brackets, as they do emptyTrash. Only in code, and with no word after it, as
+  // in a comment there: the docs have "undo" as a word, and no such method.
   if (!best.size && !unbracketed && names.some(({ name, call }) => call && !name.includes("."))) return resultsByName(query, index, true);
   if (!best.size) return names.some(({ name, call }) => call || name.startsWith("alto.")) ? [] : undefined;
   const mark = new RegExp([...patterns.map(({ has }) => has.source), ...(others ? words : []).map(({ root }) => `\\b${root}\\p{L}*`)].join("|"), "giu");
