@@ -949,7 +949,8 @@ function openFile(o: FilesOptions) {
         // This instance ended under a handler, and altod may go on without it: a wake that failed is tried again (wakes.ts).
         if (end === "waiting") throw boxStopped();
         if (end instanceof NotReached) throw end.why;
-        retryWithoutAlarm = false;
+        // Settling the file on a retry can rearm the wake that run() spent. With nothing left, the kit skips setting null.
+        if (retryWithoutAlarm) clock.setWake(id, null);
         return new Response(null, { status: 204 });
       } catch (e) {
         return answer(e, "wake-failed", 500);
