@@ -159,6 +159,8 @@ let editingAuthor = false;
 let editingDescription = false;
 /** Changes that no person's name is on are here (staged.ts): "ask" whether they are theirs, "no" once they said they aren't. */
 let someones: "ask" | "no" | undefined;
+/** Which ones that question, and their answer, is about. */
+let asked: string[] = [];
 /** The commit Commits shows, if one. */
 let shownCommit: string | undefined;
 /** The file or folder Commits lists the history of. */
@@ -316,7 +318,7 @@ async function switchBranch(next: string) {
 
 // --- Changes
 
-/** Whose changes the page has (own.who). None: it isn't known yet. A repository on this device has the device's. */
+/** Whose changes the page has (own.who). None: it isn't known, or nobody is signed in. A repository on this device has the device's. */
 let whose: string | undefined;
 const THIS_PAGE = crypto.randomUUID();
 void navigator.locks?.request(pageLock(THIS_PAGE), () => new Promise(() => {}));
@@ -384,9 +386,10 @@ let adopted = false;
 /** The page has the changes of who it is now: what it has from before that was known goes along, never to somebody else. */
 async function followStaged() {
   const now = own.who();
-  if (local || now === undefined || now === whose) return;
+  // Nobody's are the page's alone: whoever isn't signed in next may be somebody else.
+  if (local || now === undefined || now === "nobody" || now === whose) return;
   const before = slot();
-  const theirs = whose === undefined || whose === "nobody";
+  const theirs = whose === undefined;
   if (!theirs) await saveStaged().catch(() => {});
   if (own.who() !== now) return;
   era++;
@@ -395,24 +398,35 @@ async function followStaged() {
   const along = { changes: new Map(changes), bases, message };
   if (!theirs) ((changes = new Map()), (bases = new Map()), (message = ""));
   const of = era;
-  if (adopted && now !== "nobody") await claim(id, now, id);
+  if (adopted) await claim(id, now);
   await saveStaged();
   // Kept under their name by now. What else is there stays, and is asked about.
   if (theirs) await movedOut(id, before, along);
   if (of !== era) return;
-  someones = now !== "nobody" && canWrite && (await unclaimed(id, now)) ? "ask" : undefined;
+  await askWhose(now);
+}
+async function askWhose(who: string) {
+  const ids = canWrite ? await unclaimed(id, who) : [];
+  if (who !== whose) return;
+  asked = ids;
+  someones = ids.length ? "ask" : undefined;
 }
 /** They said whether those are theirs. */
 async function answerWhose(mine: boolean | "undo") {
   const who = whose;
+  // As they are at the press.
+  const ids = asked;
   if (!who) return;
   if (mine === true) {
     await saveStaged();
-    await claim(id, who);
+    await claim(id, who, ids);
     channel.postMessage({ type: "draft", id, at: slot() });
     await saveStaged();
-  } else await notTheirs(id, who, mine === false);
-  someones = mine === true ? undefined : mine === false ? "no" : "ask";
+    await askWhose(who);
+  } else {
+    await notTheirs(id, who, ids, mine === false);
+    if (who === whose) someones = mine === false ? "no" : "ask";
+  }
   await render();
 }
 
@@ -1530,6 +1544,7 @@ const own: Own = ownKept({
       bases = new Map();
       message = "";
       someones = undefined;
+      asked = [];
     }
     // At once: until the page is made again, a key could still go into theirs.
     if (editing) page = { place: "", node: null };

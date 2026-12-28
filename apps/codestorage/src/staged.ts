@@ -5,12 +5,12 @@
 //   "<repository>"             a repository on this device, whose changes are the device's too; or one from before Dec 28,
 //                              2026, when nobody noted whose they are
 //   "<repository>\n<who>"      a person's
-//   "<repository>\nnobody"     somebody's who wasn't signed in
-//   "<repository>\n?<page>"    a page's that didn't know yet who it is; its own again once it knows
+//   "<repository>\n?<page>"    a page's that didn't know who it is, or that nobody is signed in; its own again once it knows
 //   any of them\r<page>        what a page still had to add to it as it went: the next to read it adds it
+//   "<repository>\nnobody"     from a build of Dec 28, 2026: any number of people's who weren't signed in
 //
 // Those that no person's name is on are never shown: the person is asked whether they are theirs, once, and hears nothing of
-// what is in them.
+// what is in them. One they said isn't theirs stays as it is, whatever else they claim.
 import { inDrafts, PARTING, putParting, type Draft } from "./store";
 
 /** Each changed path with what it is now (null: deleted). */
@@ -41,11 +41,11 @@ export function since(was: Kept, now: Kept) {
 type Since = ReturnType<typeof since> & { committed?: ReadonlyMap<string, string | null> };
 export const isNothing = (s: Since) => !s.put.length && !s.drop.length && s.message === undefined && !s.committed?.size;
 
-/** The draft at `at`, with what pages that closed still had to add to it laid over it: the later words. */
-function whole(all: Map<string, Draft>, at: string): Kept {
+/** The draft at `at`, with what pages that closed still had to add to it (`notes`) laid over it: the later words. */
+function whole(all: Map<string, Draft>, at: string, notes = [...all.keys()].filter((id) => id.startsWith(at + PARTING))): Kept {
   const now = keptOf(all.get(at));
-  for (const [id, d] of all) {
-    if (!id.startsWith(at + PARTING)) continue;
+  for (const id of notes) {
+    const d = all.get(id)!;
     for (const [p, data] of d.changes) now.changes.set(p, data);
     for (const [p, base] of d.bases ?? []) now.bases.set(p, base);
     if (d.message) now.message = d.message;
@@ -98,31 +98,46 @@ async function free(repo: string): Promise<(id: string) => boolean> {
     return id === repo || id === `${repo}\nnobody` || (id.startsWith(`${repo}\n${DOUBT}`) && !open.has(pageLock(id.slice(repo.length + 2))));
   };
 }
-/** Whether there are some to ask `who` about. */
-export async function unclaimed(repo: string, who: string): Promise<boolean> {
-  const isFree = await free(repo);
-  return inDrafts(repo, (all) => [...all.values()].some((d) => isFree(d.id) && holds(keptOf(d)) && !d.not?.includes(who)));
-}
-/** `who` said that those aren't theirs, or takes that back. */
-export async function notTheirs(repo: string, who: string, not: boolean): Promise<void> {
-  const isFree = await free(repo);
-  await inDrafts(repo, (all) => {
-    for (const [id, d] of all) if (isFree(id)) all.set(id, { ...d, not: [...(d.not ?? []).filter((w) => w !== who), ...(not ? [who] : [])] });
-  });
-}
 /**
- * They are `who`'s from now on (`only`: this one alone), beside what they have by now. A file changed in both keeps theirs
- * under its name, and the other beside it.
+ * What `who` may be asked about and given, of the drafts that `among` picks: each by its id, with the notes that go over it.
+ * Nothing they said isn't theirs is among them. A closed page's note goes only over a draft that they may have too, and of
+ * the same page or this device; else it is one of its own, and what is under it stays as it is. Under "nobody" pages of
+ * different people wrote.
  */
-export async function claim(repo: string, who: string, only?: string): Promise<void> {
+function mayTake(repo: string, all: ReadonlyMap<string, Draft>, who: string, among: (id: string) => boolean): Map<string, string[]> {
+  const may = (id: string) => among(id) && all.has(id) && !all.get(id)!.not?.includes(who);
+  const found = new Map<string, string[]>();
+  // The drafts come before their notes: "a" < "a\r…".
+  for (const id of [...all.keys()].filter(may).sort()) {
+    const [of] = id.split(PARTING) as [string];
+    if (id !== of && of !== `${repo}\nnobody` && found.has(of)) found.get(of)!.push(id);
+    else found.set(id, []);
+  }
+  return found;
+}
+/** The ids of those to ask `who` about, now. Their answer is about these alone: one that comes later has a question of its own. */
+export async function unclaimed(repo: string, who: string): Promise<string[]> {
   const isFree = await free(repo);
+  return inDrafts(repo, (all) => [...mayTake(repo, all, who, isFree)].flat(2).filter((id) => holds(keptOf(all.get(id)))));
+}
+/** `who` said that these aren't theirs, or (`not` false) takes that answer back: of these, and of none they refused before. */
+export const notTheirs = (repo: string, who: string, ids: readonly string[], not: boolean): Promise<void> =>
+  inDrafts(repo, (all) => {
+    for (const id of ids) {
+      const d = all.get(id);
+      if (d) all.set(id, { ...d, not: [...(d.not ?? []).filter((w) => w !== who), ...(not ? [who] : [])] });
+    }
+  });
+/**
+ * These are `who`'s from now on, beside what they have by now (none: those of the repository as this device had it, which just
+ * moved to the server). A file changed in both keeps theirs under its name, and the other beside it.
+ */
+export async function claim(repo: string, who: string, ids?: readonly string[]): Promise<void> {
   await inDrafts(repo, (all) => {
     const to = `${repo}\n${who}`;
     const now = whole(all, to);
-    // Each with its parting notes: those are its own later words, not another draft.
-    const theirs = new Set([...all.values()].filter((d) => (only === undefined ? isFree(d.id) && !d.not?.includes(who) : d.id.split(PARTING)[0] === only)).map((d) => d.id.split(PARTING)[0]!));
-    for (const id of theirs) {
-      const more = whole(all, id);
+    for (const [id, notes] of mayTake(repo, all, who, (id) => (ids ? ids.includes(id) : id.split(PARTING)[0] === repo))) {
+      const more = whole(all, id, notes);
       for (const [p, data] of more.changes) {
         if (now.changes.has(p) && same(now.changes.get(p), data)) continue;
         // One deleted there and changed here is changed.
