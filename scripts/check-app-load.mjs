@@ -21,7 +21,7 @@ import http from "node:http";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { chromium } from "playwright";
-import { checkAppBackend } from "./check-app-backend.mjs";
+import { checkAppBackend, within } from "./check-app-backend.mjs";
 
 const FILE = "Check-load";
 const TYPES = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".svg": "image/svg+xml", ".webmanifest": "application/json", ".wasm": "application/wasm", ".woff2": "font/woff2", ".png": "image/png" };
@@ -55,8 +55,8 @@ const listen = (handler) =>
     const server = http.createServer(handler).listen(0, "127.0.0.1", () => ok(server));
   });
 
-/** The problems with `dist`'s page in the shell's frame, and with its LiveWorker in workerd; empty when both loaded. */
-export async function checkAppLoad(dist, { timeoutMs = 15_000 } = {}) {
+/** The problems with `dist`'s page in the shell's frame, and with its LiveWorker in workerd; empty when both loaded. `timeoutMs`: how long a step of either may take. */
+export async function checkAppLoad(dist, { timeoutMs }) {
   dist = resolve(dist);
   const manifest = JSON.parse(readFileSync(join(dist, "manifest.webmanifest"), "utf8"));
   const backend = existsSync(join(dist, "backend.js"));
@@ -75,9 +75,9 @@ export async function checkAppLoad(dist, { timeoutMs = 15_000 } = {}) {
   });
   const app = `http://localhost:${page.address().port}`;
   const top = await listen((_req, res) => res.writeHead(200, { "content-type": "text/html" }).end(shell(app, hello)));
-  const problems = backend ? await checkAppBackend(dist) : [];
+  const problems = backend ? await checkAppBackend(dist, { timeoutMs }) : [];
   const browser = await chromium.launch();
-  try {
+  const load = async () => {
     const tab = await browser.newPage();
     const thrown = [];
     tab.on("pageerror", (e) => thrown.push(String(e?.message ?? e).split("\n")[0].slice(0, 200)));
@@ -101,6 +101,12 @@ export async function checkAppLoad(dist, { timeoutMs = 15_000 } = {}) {
       if (!seen.drawn) problems.push("it rendered nothing");
     }
     if (backend && !(await tab.evaluate(asked))) problems.push(`it never asked for its backend in ${timeoutMs / 1000} s (${calls.length} calls on the port)`);
+  };
+  try {
+    // Its steps wait on their own, but one that asks a page that loops something would wait for good.
+    await within(3 * timeoutMs, "loading its page", load);
+  } catch (e) {
+    problems.push(e instanceof Error ? e.message.split("\n")[0] : String(e));
   } finally {
     await browser.close();
     page.close();
@@ -117,7 +123,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(import.met
     process.exit(1);
   }
   const dist = existsSync(join(arg, "manifest.webmanifest")) ? arg : resolve(import.meta.dirname, "../apps", arg, "dist");
-  const problems = await checkAppLoad(dist);
+  const problems = await checkAppLoad(dist, { timeoutMs: 15_000 });
   const name = arg.replace(/\/dist\/?$/, "").split("/").pop();
   if (problems.length) {
     console.error(`app load check: ${name} failed: ${problems.join("; ")}.`);

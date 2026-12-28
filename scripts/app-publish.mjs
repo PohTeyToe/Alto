@@ -130,7 +130,7 @@ try {
   await releaseFrom({ repo, app: name, newest, back: args.includes("--back") }, async (build) => {
     version = `0.0.${build}`;
     buildAs(version, build);
-    const problems = await checkAppLoad(join(app, "dist"));
+    const problems = await checkAppLoad(join(app, "dist"), { timeoutMs: 15_000 });
     if (problems.length) throw new Error(`app publish ${name}: it failed its load check (scripts/check-app-load.mjs), so nothing was released: ${problems.join("; ")}.`);
     return signed(did, app, join(out, `${name}.wbn`), { who: `app publish ${name}`, automatic: args.includes("--if-changed") });
   });
