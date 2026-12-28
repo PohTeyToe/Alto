@@ -1,6 +1,6 @@
 // What a page over Home's wallpaper has at its top right, Home (Layout.tsx), a new tab's page (start/NewTabPane.tsx) and an app's start page (start/StartPane.tsx):
 // a bar of two buttons, as Canvas and Pages have theirs, each with a panel beside the page, as Pages has its own
-// (Panels.tsx UnderPanel). The open ones share one card, as tabs across its top (PanelTabs.tsx). Customize changes Alto's theme, the background, which is one for them all, the sidebar, what is of glass, and what is the
+// (Panels.tsx UnderPanel). The open ones share one card, as tabs across its top (PanelTabs.tsx). Customize changes Alto's theme, the background, which is one for them all, the top bar, the sidebar, what is of glass, and what is the
 // page's own; Apps has every app there is. On a phone the card is a sheet over the page.
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -17,7 +17,8 @@ import { isExploreApp } from "../lib/public-apps";
 import { removeSaid, useRemovals } from "../lib/remove-app";
 import { failed, say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
-import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, setBackgroundMotion, setGlass, setSidebarFloats, setTheme, sidebarFloats, theme } from "../lib/theme";
+import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, setBackgroundMotion, setGlass, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../lib/theme";
+import { useTopBarCanHide } from "../lib/top-bar";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { useOthers, type Other } from "../lib/use-others";
@@ -168,11 +169,20 @@ export type OfPage = ReturnType<typeof usePagePanels>;
 /** The bar, where Canvas and Pages have theirs (packages/ui/src/kit/kit.css .bar): a button is lit while its panel is open. Beside an open panel it moves over with the page. */
 export function PageBar({ panels }: { panels: OfPage }) {
   return (
+    <BarPlace taken={panels.taken}>
+      <PanelButtons panels={panels} />
+    </BarPlace>
+  );
+}
+
+/** Where a page's bar is. `taken`: the room its open panel has. */
+function BarPlace({ taken, children }: { taken: number; children: ReactNode }) {
+  return (
     <div
       className="page-bar absolute z-1 top-[calc(var(--header-h)_+_7px)] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
-      style={{ right: panels.taken + 8 }}
+      style={{ right: taken + 8 }}
     >
-      <PanelButtons panels={panels} />
+      {children}
     </div>
   );
 }
@@ -196,6 +206,25 @@ export function PanelButtons({ panels }: { panels: OfPage }) {
     </div>
   );
 }
+
+/** Customize alone, for a page whose other panel opens from what is on it (Explore's): the bar's button, and the panel's body. */
+export function CustomizeButton({ open, onPress }: { open: boolean; onPress: () => void }) {
+  const { label, icon } = PANELS[0];
+  return (
+    <div className={floatBar}>
+      <IconButton icon={icon} label={label} tip={label} className={barFocus} aria-pressed={open} onClick={onPress} />
+    </div>
+  );
+}
+export function CustomizeBody() {
+  return (
+    <div className={panelBody}>
+      <Customize />
+    </div>
+  );
+}
+
+const panelBody = "flex-1 min-h-0 overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] px-2 pb-2";
 
 /** One of a page's panels. `scroll` false: what is in it scrolls itself. */
 export interface PanelItem extends PanelTab<PanelId> {
@@ -240,7 +269,7 @@ export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[
           </div>
         </header>
         {tabs.map(({ id, label, scroll, body }) => (
-          <div key={id} role="tabpanel" aria-label={label} hidden={id !== panels.front} className={`flex-1 min-h-0 ${scroll === false ? "" : "overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] px-2 pb-2"}`}>
+          <div key={id} role="tabpanel" aria-label={label} hidden={id !== panels.front} className={scroll === false ? "flex-1 min-h-0" : panelBody}>
             {body}
           </div>
         ))}
@@ -383,8 +412,8 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
   );
 }
 
-/** What changes the look of Alto, its theme, the background, the sidebar and what is of glass, and then the page's own (`children`). */
-function Customize({ children }: { children: ReactNode }) {
+/** What changes the look of Alto, its theme, the background, the top bar, the sidebar and what is of glass, and then the page's own (`children`). */
+function Customize({ children }: { children?: ReactNode }) {
   const group = useId();
   const motion = useSyncExternalStore(onThemeChanged, backgroundMotion);
   // An app in Alto's place shows its own icon there, which is not of glass.
@@ -392,6 +421,8 @@ function Customize({ children }: { children: ReactNode }) {
   const glassGroup = useId();
   const glass = useSyncExternalStore(onThemeChanged, glassParts);
   const floats = useSyncExternalStore(onThemeChanged, sidebarFloats);
+  const canHide = useTopBarCanHide();
+  const barHides = useSyncExternalStore(onThemeChanged, topBarHides);
   const phone = useIsMobile();
   const shown = useSyncExternalStore(onThemeChanged, theme);
   return (
@@ -406,6 +437,20 @@ function Customize({ children }: { children: ReactNode }) {
         </div>
         <SwitchRow label="Motion" on={motion} onChange={setBackgroundMotion} />
       </section>
+      {canHide && (
+        <div className="flex flex-col gap-2">
+          <Choice
+            label="Top bar"
+            value={barHides ? "hidden" : "shown"}
+            options={[
+              { value: "shown", label: "Shown" },
+              { value: "hidden", label: "Hidden" },
+            ]}
+            onChange={(to) => setTopBarHides(to === "hidden")}
+          />
+          {barHides && <p className="m-0 text-kit-ink-2 text-ui leading-ui">Point at the top of the window to see it</p>}
+        </div>
+      )}
       {/* A phone has a menu for a sidebar. */}
       {!phone && (
         <Choice
@@ -458,7 +503,7 @@ const BESIDE_LIMITS = [280, 560] as const;
  * put it away. On a phone, or where the page would be left too little, it is a sheet over the page's foot. How wide it
  * is is kept under `name`.
  */
-export function BesidePage({ name, title, label, open, onClose, onOpen, children }: { name: string; /** What its head says. */ title: string; label: string; open: boolean; onClose: () => void; /** A drag that shut it opened it again. */ onOpen: () => void; children: ReactNode }) {
+export function BesidePage({ name, title, label, open, onClose, onOpen, bar, children }: { name: string; /** What its head says. */ title: string; label: string; open: boolean; onClose: () => void; /** A drag that shut it opened it again. */ onOpen: () => void; /** The page's bar, which moves over with it. */ bar?: ReactNode; children: ReactNode }) {
   const at = useContext(BesidePageContext);
   const place = at?.place;
   const clear = useSyncExternalStore(onThemeChanged, glassParts).panels;
@@ -493,27 +538,30 @@ export function BesidePage({ name, title, label, open, onClose, onOpen, children
   };
   if (!place) return null;
   return createPortal(
-    <UnderPanel at="right" clear={clear} sheet={sheet} label={label} open={open} onOpen={(on) => (on ? onOpen() : onClose())} width={width} limits={[BESIDE_LIMITS[0], Math.max(BESIDE_LIMITS[0], Math.min(BESIDE_LIMITS[1], room))]} onWidth={setWidth} className={sheet ? "h-[80%] max-h-[80%]!" : ""}>
-      <div
-        ref={body}
-        className="flex-1 min-h-0 flex flex-col outline-none"
-        tabIndex={-1}
-        onKeyDown={(e) => {
-          // A dialog or a menu opened from it has the first Escape.
-          if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest("dialog, [popover]")) return;
-          e.preventDefault();
-          close();
-        }}
-      >
-        <header className="flex-none h-11 flex items-center justify-between pl-4 pr-2 text-ui leading-ui font-book">
-          {title}
-          <div className={flatBar}>
-            <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={close} />
-          </div>
-        </header>
-        {children}
-      </div>
-    </UnderPanel>,
+    <>
+      {bar && <BarPlace taken={taken}>{bar}</BarPlace>}
+      <UnderPanel at="right" clear={clear} sheet={sheet} label={label} open={open} onOpen={(on) => (on ? onOpen() : onClose())} width={width} limits={[BESIDE_LIMITS[0], Math.max(BESIDE_LIMITS[0], Math.min(BESIDE_LIMITS[1], room))]} onWidth={setWidth} className={sheet ? "h-[80%] max-h-[80%]!" : ""}>
+        <div
+          ref={body}
+          className="flex-1 min-h-0 flex flex-col outline-none"
+          tabIndex={-1}
+          onKeyDown={(e) => {
+            // A dialog or a menu opened from it has the first Escape.
+            if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest("dialog, [popover]")) return;
+            e.preventDefault();
+            close();
+          }}
+        >
+          <header className="flex-none h-11 flex items-center justify-between pl-4 pr-2 text-ui leading-ui font-book">
+            {title}
+            <div className={flatBar}>
+              <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={close} />
+            </div>
+          </header>
+          {children}
+        </div>
+      </UnderPanel>
+    </>,
     place,
   );
 }

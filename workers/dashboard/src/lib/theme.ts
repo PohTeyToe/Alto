@@ -1,5 +1,5 @@
 // The shell's look: its theme, Light, Dark, or System (the default), Home's background and whether it moves,
-// whether the sidebar is flat or floats, and what is of glass, all kept per browser and picked in Home's and a new tab's Customize (components/PagePanels.tsx). startup.ts applies the kept theme before the first paint as
+// whether the sidebar is flat or floats, whether the top bar hides, and what is of glass, all kept per browser and picked in Home's and a new tab's Customize (components/PagePanels.tsx). startup.ts applies the kept theme before the first paint as
 // <html data-theme="light|dark">, which tailwind.css keys its dark set and dark: on; this keeps it current when a choice changes
 // (here or in another tab) and, on System, when the system's does. Home's wallpaper is components/Wallpaper.tsx. The
 // shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing @alto-os/host
@@ -45,7 +45,7 @@ const DEFAULT_BACKGROUND: Background = "graphite";
 const MOTION_KEY = "alto:background-motion";
 /** What can be of glass, which what is behind it shows through, or solid, and whether it is glass until the person says. */
 export const GLASS = [
-  { value: "header", label: "Header", glass: true },
+  { value: "header", label: "Top bar", glass: true },
   { value: "sidebar", label: "Sidebar", glass: true },
   { value: "chat", label: "Chat", glass: false },
   { value: "panels", label: "Customize and Apps", glass: false },
@@ -56,18 +56,21 @@ export type GlassPart = (typeof GLASS)[number]["value"];
 const glassKey = (part: GlassPart) => `alto:${part}-glass`;
 /** Where it keeps that the open sidebar floats; none is that it is flat. */
 const FLOATS_KEY = "alto:sidebar-floats";
+/** Where it keeps that the top bar hides; none is that it is always there. */
+const BAR_KEY = "alto:top-bar-hides";
 
 const glassAtFirst = () => Object.fromEntries(GLASS.map((g) => [g.value, g.glass])) as Record<GlassPart, boolean>;
 
 const DARK = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();
 
-function kept(): { theme: Theme; background: Background; motion: boolean; glass: Record<GlassPart, boolean>; floats: boolean } {
+function kept(): { theme: Theme; background: Background; motion: boolean; glass: Record<GlassPart, boolean>; floats: boolean; barHides: boolean } {
   let theme: Theme = "system";
   let background: Background = DEFAULT_BACKGROUND;
   let motion = true;
   const glass = glassAtFirst();
   let floats = false;
+  let barHides = false;
   try {
     motion = localStorage.getItem(MOTION_KEY) !== "off";
     for (const { value } of GLASS) {
@@ -75,6 +78,7 @@ function kept(): { theme: Theme; background: Background; motion: boolean; glass:
       if (choice) glass[value] = choice === "on";
     }
     floats = localStorage.getItem(FLOATS_KEY) === "on";
+    barHides = localStorage.getItem(BAR_KEY) === "on";
     const value = localStorage.getItem(THEME_KEY);
     if (value === "light" || value === "dark") theme = value;
     const picked = localStorage.getItem(BACKGROUND_KEY);
@@ -82,10 +86,10 @@ function kept(): { theme: Theme; background: Background; motion: boolean; glass:
   } catch {
     // Storage blocked: System, and the default background, moving, and everything else as it starts.
   }
-  return { theme, background, motion, glass, floats };
+  return { theme, background, motion, glass, floats, barHides };
 }
 
-let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true, glass: glassAtFirst(), floats: false } : kept();
+let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true, glass: glassAtFirst(), floats: false, barHides: false } : kept();
 
 export function theme(): Theme {
   return current.theme;
@@ -108,6 +112,11 @@ export function glassParts(): Record<GlassPart, boolean> {
 /** Whether the open sidebar is a card, as the panels across from it are; else it is flat, along the window's side. */
 export function sidebarFloats(): boolean {
   return current.floats;
+}
+
+/** Whether the top bar is out of sight until the pointer is at the window's top, where it can be (lib/top-bar.ts). */
+export function topBarHides(): boolean {
+  return current.barHides;
 }
 
 /** The scheme the shell shows now: the choice, or on System the system's. */
@@ -186,6 +195,14 @@ export function setSidebarFloats(next: boolean): void {
   apply();
 }
 
+export function setTopBarHides(next: boolean): void {
+  keep(BAR_KEY, next ? "on" : null);
+  shift(() => {
+    current = { ...current, barHides: next };
+    apply();
+  });
+}
+
 /** Calls `listener` whenever a choice or the shown scheme may have changed. Returns a stop function. */
 export function onThemeChanged(listener: () => void): () => void {
   listeners.add(listener);
@@ -196,7 +213,7 @@ if (typeof document !== "undefined") {
   apply();
   if (typeof matchMedia === "function") matchMedia(DARK).addEventListener("change", () => current.theme === "system" && apply());
   addEventListener("storage", (e: StorageEvent) => {
-    if (e.key !== null && ![THEME_KEY, BACKGROUND_KEY, MOTION_KEY, FLOATS_KEY, ...GLASS.map((g) => glassKey(g.value))].includes(e.key)) return;
+    if (e.key !== null && ![THEME_KEY, BACKGROUND_KEY, MOTION_KEY, FLOATS_KEY, BAR_KEY, ...GLASS.map((g) => glassKey(g.value))].includes(e.key)) return;
     current = kept();
     apply();
   });

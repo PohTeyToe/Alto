@@ -43,7 +43,9 @@ import type { SettingsPane } from "./settings/panes";
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
-import { glassParts, onThemeChanged, sidebarFloats, toggleTheme } from "./lib/theme";
+import { glassParts, onThemeChanged, sidebarFloats, toggleTheme, topBarHides } from "./lib/theme";
+import { useTopBarCanHide } from "./lib/top-bar";
+import { usePeek } from "alto-ui/kit/peek";
 import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./files/picker";
 import { saveTab } from "./drafts/drafts";
@@ -383,7 +385,13 @@ export function Layout() {
   }, [front, went.current]);
   // As the window's title bar the header is 40px, as high as the browser's and macOS's own, so what is in it is level with the window's buttons.
   const titleBar = useTitleBar();
-  const headerH = NATIVE_BAR ? "0px" : titleBar ? "40px" : "calc(43px + var(--safe-top))";
+  // Put away (Customize), it is out over the window's top, and slides in over the page while the pointer rests there, a key is in it, or all tabs are open.
+  const canHide = useTopBarCanHide();
+  const barHides = useSyncExternalStore(onThemeChanged, topBarHides) && canHide;
+  const { peek: barPeek, onRest: onTop } = usePeek(barHides, ".header, .top-edge");
+  // While it is in, the frames let the pointer through (below): over an app's, the page isn't told that it left the bar.
+  const barOut = barHides && barPeek !== "in" && !allTabs;
+  const barH = NATIVE_BAR ? "0px" : titleBar ? "40px" : "calc(43px + var(--safe-top))";
   const headerGlass = clear.header;
   const sidebarFloating = useSyncExternalStore(onThemeChanged, sidebarFloats);
   // Beside an open panel the page keeps to the room that is left: up to a flat sidebar's line, and 8px from a card.
@@ -420,7 +428,7 @@ export function Layout() {
   return (
     <AddMenu value={add}>
     <NavOpen value={nav.open || nav.peek || nav.sheet}>
-    <div data-deploy-check="shell" style={{ "--header-h": headerH, "--beside": `${onPane ? panePanels.taken : homePanels.taken + pageBeside.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
+    <div data-deploy-check="shell" style={{ "--bar-h": barH, "--header-h": barHides ? "0px" : barH, "--beside": `${onPane ? panePanels.taken : homePanels.taken + pageBeside.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${barPeek === "in" ? "[&_iframe]:pointer-events-none" : ""} ${inApp ? " in-app" : ""}`}>
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the assistant (Sidebar.tsx). */}
         {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
         {(onHome || (active && isPagePane(active) && !panePanels.frame)) && <Wallpaper />}
@@ -430,7 +438,7 @@ export function Layout() {
         </div>
         {/* The header, as a site's: a pane of glass over a line, solid if Customize says so, so the page that scrolls
            under it (and Home's wallpaper) shows through, blurred, with no bars of its own for what is in it
-           (--bar-surface, --bar-shadow). --header-h is its height, with the status bar's inset: the page, an app's pane
+           (--bar-surface, --bar-shadow). --bar-h is its height, with the status bar's inset, and --header-h the room it takes, none while it is put away: the page, an app's pane
            (.app-host) and the panels start under it. It is one row, of what is open: the sidebar's toggle; Back and
            Forward (HistoryButtons.tsx; a phone has its own); Alto, which is Home, as a tab that is always there and has no
            Close (HomeTab); the open apps' tabs, the shell's own pages among them (tabs/tab-ids.ts PAGE_TABS); and at
@@ -441,8 +449,10 @@ export function Layout() {
            nor for the person, who is in the page's corner and the sidebar. A phone's is the same
            made for a finger: the toggle is a menu button (NavSidebar.tsx NavMenu), which has the pages too, Home's tab is
            its face alone, and what is in the row is 36px. */}
+        {/* What the pointer rests on: under the bar once that is in, so the pointer never leaves both on the way. */}
+        {barHides && <div className="top-edge absolute top-0 inset-x-0 z-10 h-1.5" onPointerEnter={(e) => e.pointerType === "mouse" && onTop(true)} onPointerLeave={() => onTop(false)} aria-hidden />}
         {!NATIVE_BAR && (
-          <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex flex-col ${headerGlass ? glass : "bg-background"} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
+          <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--bar-h)] ${barHides ? "motion-safe:[transition:translate_300ms_var(--kit-ease)]" : ""} ${barOut ? "not-has-focus-visible:-translate-y-full" : ""} min-w-0 flex flex-col ${headerGlass ? glass : "bg-background"} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
             {/* A phone's open menu is under this row, over the page: any press here but the menu's own button puts it away, also one that goes nowhere (All tabs, the tab in front). */}
             <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${titleBar ? windowBar : ""}`}>
               <div className={sidebar.phone ? "flex-none flex items-center" : floatBar}>

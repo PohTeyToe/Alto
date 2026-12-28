@@ -26,9 +26,10 @@ import { useStore } from "../lib/use-store";
 import type { Shown } from "../components/ExploreInfo";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ConfirmDialog } from "../components/HomeSheets";
-import { BesidePage } from "../components/PagePanels";
+import { BesidePage, CustomizeBody, CustomizeButton } from "../components/PagePanels";
 import { NARROW } from "../components/Panels";
 import { useKept } from "../lib/use-kept";
+import { STORE_PATH } from "../tabs/tab-ids";
 import { shown } from "../lib/timing-watch";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 import { useCloudSignIn } from "../lib/accounts";
@@ -62,9 +63,18 @@ export function Explore() {
     setInfo(next);
     setKept(next);
     setOpen(true);
+    setCustomize({ front: false, up: false });
   };
   const close = () => (setOpen(false), setKept(null));
   const opened = open && info?.path === path;
+  /** Customize has the same panel, in an app's info's place: `front` while it is what is drawn there, also as it leaves. */
+  const [customize, setCustomize] = useState({ front: false, up: false });
+  const atStore = path === STORE_PATH;
+  const customizing = atStore && customize.up;
+  const pressCustomize = () => {
+    if (!customizing) close();
+    setCustomize({ front: true, up: !customizing });
+  };
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
   // Each of them starts at its top, but at a heading its link names, or on the way back where it was left: the shell's page is what scrolls. Drawn for its tab's picture (components/LiveTab.tsx) it is in no page.
   const root = useRef<HTMLDivElement>(null);
@@ -93,8 +103,16 @@ export function Explore() {
           <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
         </PlacesHere>
       </div>
-      <BesidePage name="explore-app" title="Info" label={info?.app?.name ?? "App"} open={opened} onClose={close} onOpen={() => info && show(info)}>
-        {info && (
+      <BesidePage
+        name="explore-app"
+        title={customize.front ? "Customize" : "Info"}
+        label={customize.front ? "Customize" : (info?.app?.name ?? "App")}
+        open={customizing || opened}
+        onClose={() => (customize.front ? setCustomize({ front: true, up: false }) : close())}
+        onOpen={() => (customize.front ? setCustomize({ front: true, up: true }) : info && show(info))}
+        bar={atStore && <CustomizeButton open={customizing} onPress={pressCustomize} />}
+      >
+        {customize.front ? <CustomizeBody /> : info && (
           <ErrorBoundary resetOn={info.did} fallback={() => <p className="m-0 py-1 px-4 text-ui leading-ui text-kit-ink-2">Couldn't open this app's info. Reload to try again.</p>}>
             <Suspense>
               <ExploreInfo shown={info} add={(app) => (store ? store.add(app) : GUEST_APPS.has(app.did) ? toHome(app) : setWanted(app))} adding={(app) => store?.adding(app) === true} onShow={show} />

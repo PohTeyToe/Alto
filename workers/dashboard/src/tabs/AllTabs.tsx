@@ -378,7 +378,8 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onNew, onClose }: {
             place(false);
           }}
         >
-          <ul ref={scene} className="list-none m-0 min-h-full box-border flex flex-wrap content-center justify-center gap-x-6 gap-y-5 max-desk:gap-x-4 py-8 max-desk:py-5 pr-[max(24px,var(--safe-right))] pb-[calc(32px_+_var(--safe-bottom))] pl-[max(24px,var(--safe-left))] max-desk:px-4 [transform-origin:0_0]">
+          {/* Put away, the top bar is back over the cards, which start under it. */}
+          <ul ref={scene} className="list-none m-0 min-h-full box-border flex flex-wrap content-center justify-center gap-x-6 gap-y-5 max-desk:gap-x-4 pt-[calc(32px_+_var(--bar-h)_-_var(--header-h))] max-desk:py-5 pr-[max(24px,var(--safe-right))] pb-[calc(32px_+_var(--safe-bottom))] pl-[max(24px,var(--safe-left))] max-desk:px-4 [transform-origin:0_0]">
             {tabs.map((id) => (
               <Card
                 key={id}
