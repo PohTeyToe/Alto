@@ -393,14 +393,24 @@ async function undo(p: string) {
   await render();
 }
 
+/** What Discard drops: the changes, and what is typed in those files and not done. An edit in any other file stays. */
+const dropped = () => ({ files: [...changes.keys()], typed: listOf(own.kept<KeptEdits>(editKey())).filter((k) => k.branch === branch && changes.has(k.path)) });
+
 function discard() {
   edits++;
-  keepEdits(listOf(own.kept<KeptEdits>(editKey())).filter((k) => !isOf(undefined)(k)));
+  const { typed } = dropped();
+  changeEdits((all) => all.filter((k) => !typed.some((d) => isOf(d.branch, d.path)(k))));
   changes = new Map();
   message = "";
   editing = false;
   draftSoon();
   void render();
+}
+
+function askDiscard() {
+  const { files, typed } = dropped();
+  const also = typed.length ? `, and what you typed in ${named([...new Set(typed.map((k) => k.path))])} and didn't finish` : "";
+  void confirm({ title: `Discard ${plural(files.length, "change")}?`, text: `Your changes and commit message are dropped${also}. This can't be undone.`, action: "Discard" }).then((yes) => yes && discard());
 }
 
 function readAuthor(): Author | undefined {
@@ -1420,18 +1430,16 @@ const own: Own = ownKept({
   left() {
     if (!started) return;
     edits++;
+    // At once: until the page is made again, a key could still go into theirs.
+    if (editing) page = { place: "", node: null };
     editing = false;
+    redraw();
     void render();
   },
   // One left open before: its editor again, unless they have gone to another file.
   known(before, now) {
-    if (now.has(editKey())) return keepEdits([...listOf(now.get(editKey()) as KeptEdits), ...listOf(before<KeptEdits>(editKey()))]);
-    if (!started) return;
-    const left = keptEdit();
-    if (!left || (path && left.path !== path)) return;
-    path = left.path;
-    isFile = true;
-    void render();
+    if (now.has(editKey())) return own.keep(editKey(), [...listOf(now.get(editKey()) as KeptEdits), ...listOf(before<KeptEdits>(editKey()))]);
+    if (started) void reopen().then((there) => (there ? render() : undefined));
   },
 });
 type KeptEdit = { branch: string; path: string; was: string; text: string };
@@ -1439,14 +1447,32 @@ const editKey = () => `codestorage:edit:${id}`;
 /** One alone is from before there were several (Dec 28, 2026). None is left after January 28, 2027 (alto-ui/kept KEEP_DAYS). */
 type KeptEdits = KeptEdit | KeptEdit[];
 const listOf = (kept: KeptEdits | undefined) => [kept ?? []].flat();
-const isOf = (p: string | undefined) => (k: KeptEdit) => k.branch === branch && (p === undefined || k.path === p);
-const keepEdits = (all: KeptEdit[]) => own.keep(editKey(), all.length ? all : undefined);
-const keptEdit = (p?: string) => listOf(own.kept<KeptEdits>(editKey())).find(isOf(p));
-/** Of the file `p` on this branch; none: it is done with. */
-function keepEdit(p: string, edit?: Omit<KeptEdit, "branch" | "path">) {
-  const all = listOf(own.kept<KeptEdits>(editKey()));
-  const was = all.find(isOf(p));
-  keepEdits([...(edit ? [{ branch, path: p, ...edit }] : []), ...all.filter((k) => k !== was)]);
+const isOf = (on: string, p: string) => (k: KeptEdit) => k.branch === on && k.path === p;
+const changeEdits = (to: (all: KeptEdit[]) => KeptEdit[]) =>
+  own.change<KeptEdits>(editKey(), (kept) => {
+    const all = to(listOf(kept));
+    return all.length ? all : undefined;
+  });
+const keptEdit = (p: string) => listOf(own.kept<KeptEdits>(editKey())).find(isOf(branch, p));
+/** Of the file `p` on the branch `on`; none: it is done with. */
+const keepEdit = (on: string, p: string, edit?: Omit<KeptEdit, "branch" | "path">) =>
+  changeEdits((all) => {
+    const was = all.find(isOf(on, p));
+    return [...(edit ? [{ branch: on, path: p, ...edit }] : []), ...all.filter((k) => k !== was)];
+  });
+/** Goes to the file last typed in, unless they have gone to another one. An edit of a file that isn't there now waits for it. */
+async function reopen(): Promise<boolean> {
+  const at = path;
+  for (const left of listOf(own.kept<KeptEdits>(editKey()))) {
+    if (left.branch !== branch || (path && left.path !== path)) continue;
+    const data = await bytesOf(left.path).catch(() => undefined);
+    if (path !== at) return false;
+    if (!data) continue;
+    path = left.path;
+    isFile = true;
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -1476,6 +1502,8 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
       </Box>
     );
   const text = asText(data);
+  /** The branch this editor is of: another may be picked while it is still there. */
+  const on = branch;
   // An edit left open when Alto put the tab to sleep (or the page went): its editor again, with what was typed.
   const left = keptEdit(p);
   if (text !== undefined && left && canWrite) editing = true;
@@ -1487,7 +1515,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
       // stages nothing either, as with Cancel; a draft another window kept meanwhile stands. A later edit came first: it stands.
       if (value === from()) edits++;
       else if (!(await stageText(p, value, data))) return;
-      keepEdit(p);
+      keepEdit(on, p);
       editing = false;
       await render();
     };
@@ -1504,7 +1532,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
             </Editing>
             <Grow />
             {left && left.was !== text.replace(/\r\n?/g, "\n") && <span className={NOTE}>The file changed since you began this edit.</span>}
-            <Button variant="ghost" size="sm" onClick={() => (edits++, keepEdit(p), (editing = false), void render())}>
+            <Button variant="ghost" size="sm" onClick={() => (edits++, keepEdit(on, p), (editing = false), void render())}>
               Cancel
             </Button>
             <Button size="sm" title="Keep this edit with your changes (Ctrl/Cmd+S)" onClick={() => void done(area?.value ?? text)}>
@@ -1521,7 +1549,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
           text={left?.text ?? text}
           label={`Edit ${p}`}
           onDone={done}
-          onInput={(value) => keepEdit(p, { was: from(), text: value })}
+          onInput={(value) => keepEdit(on, p, { was: from(), text: value })}
         />
       </Box>
     );
@@ -2329,7 +2357,7 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
               title="Drop every change"
               className="max-sm:flex-1"
               onClick={() =>
-                void confirm({ title: `Discard ${plural(changes.size, "change")}?`, text: "Your changes and commit message are dropped. This can't be undone.", action: "Discard" }).then((yes) => yes && discard())
+                askDiscard()
               }
             >
               Discard
@@ -2887,11 +2915,7 @@ async function start() {
   await takeDraft(await loadDraft(id));
   void nameFile();
   started = true;
-  const left = keptEdit();
-  if (left) {
-    path = left.path;
-    isFile = true;
-  }
+  await reopen();
   await render();
 }
 

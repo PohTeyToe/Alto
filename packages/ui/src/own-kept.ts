@@ -19,8 +19,10 @@ import { backend, CloudError } from "@alto-os/sdk";
 import { forget, keep, kept } from "./kept";
 
 export type Own = {
-  /** What is kept under a key, for the page to show: once read it counts as seen, and the next `keep` writes over it. */
+  /** What is kept under a key, for the page to show: once read, the page shows no other, so the next `keep` writes over it, as whoever it is now. */
   kept<T>(key: string): T | undefined;
+  /** Keeps what `to` makes of what is there, as one more in a list. It isn't shown by that: after a sign-out, a page that still shows theirs keeps nothing for nobody. */
+  change<T>(key: string, to: (was: T | undefined) => T | undefined): void;
   /** As alto-ui/kept's. */
   keep(key: string, value: unknown, now?: "now"): void;
 };
@@ -93,6 +95,13 @@ function open() {
       }
       seen.add(key);
       keep(at + key, value, now);
+    },
+    change: <T>(key: string, to: (was: T | undefined) => T | undefined) => {
+      if (!at || held.has(key)) return own.keep(key, to(here.get(key) as T | undefined));
+      const next = to(kept<T>(at + key));
+      // What was there went along in it.
+      seen.add(key);
+      own.keep(key, next);
     },
   };
 
