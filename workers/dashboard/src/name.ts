@@ -16,3 +16,5 @@ export const SOURCE = "https://github.com/assistant-ui/alto";
 export const AI_BILLING_DOCS = `${DOCS}/ai-and-voice#control-spending`;
 /** The guide opened from Build with agents in a new tab and in Developer. */
 export const AGENTS_DOCS = `${DOCS}/build-with-agents`;
+/** Alto's video, in the welcome window and under Help, from the bucket alto-downloads (worker.ts siteVideo). */
+export const ALTO_VIDEO = "/static/video/welcome-4fb516014492.mp4";

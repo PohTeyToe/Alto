@@ -21,7 +21,7 @@
 // A version's static assets are its own build's alone. A page loaded before a deploy still asks for its lazy chunks by
 // their old names, and gets them from the bucket every build's hashed files are put in (keepInBucket).
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promote, uploadedVersion } from "./promote.mjs";
 import { readJsonc } from "./jsonc.mjs";
@@ -89,24 +89,16 @@ if (mode === "promote") {
       }
     }
   }
-  // The assets binding gives no Content-Length, and the Worker answers a video's byte ranges by its size (worker.ts ranged).
-  const staticDir = "workers/dashboard/dist/static";
-  const sizes = Object.fromEntries(
-    (existsSync(staticDir) ? readdirSync(staticDir, { recursive: true }) : [])
-      .filter((f) => statSync(join(staticDir, f)).isFile())
-      .map((f) => [`/static/${f.split("\\").join("/")}`, statSync(join(staticDir, f)).size]),
-  );
-  const define = ["--define", `STATIC_SIZES:${JSON.stringify(sizes)}`];
   // Before anything of this build is live: the versions that don't have its files serve them from there.
   const kept = keepInBucket();
   if (mode === "deploy") {
     await kept;
-    await wranglerEach(["deploy", ...define, ...message, ...tag]);
+    await wranglerEach(["deploy", ...message, ...tag]);
   } else {
     mkdirSync(resolve(dirArg), { recursive: true });
     // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
     for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
-    await Promise.all([kept, wranglerEach(["versions", "upload", ...define, ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }))]);
+    await Promise.all([kept, wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }))]);
   }
 }
 

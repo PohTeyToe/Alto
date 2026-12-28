@@ -27,6 +27,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refusal } from "./members-only";
 import { movedDoc, pageAt, wordsAt } from "./explore/pages";
+import { ALTO_VIDEO } from "./src/name";
 import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/lib/shell-paths";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
@@ -652,63 +653,6 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
   }
 }
 
-/** Each file's size in public/static/ by its path ("/static/alto.mp4"), from the deploy (scripts/deploy-dashboard.mjs). */
-declare const STATIC_SIZES: Record<string, number> | undefined;
-
-/**
- * A video's bytes by the range asked for (public/static/, Home's Video: src/components/AltoVideo.tsx). The assets binding
- * answers a Range request with the whole file, and gives no Content-Length (in production as under wrangler dev), and
- * Safari plays no video it can't have in parts. So the file's size comes from the deploy (STATIC_SIZES), and the part
- * is cut from the file's stream here: never the whole file in memory, which a few requests at once would use up.
- * Without a size (wrangler dev, which isn't given one) the file goes back as it came. "static" is a reserved handle
- * (src/lib/handles.ts), so no file's address is under it: at another first segment the path would be a person's file.
- */
-async function ranged(request: Request, res: Response): Promise<Response> {
-  const size = typeof STATIC_SIZES === "undefined" ? undefined : STATIC_SIZES[new URL(request.url).pathname];
-  if (res.status !== 200 || size === undefined) return res;
-  const headers = new Headers(res.headers);
-  headers.set("Accept-Ranges", "bytes");
-  if (!res.body) return new Response(null, { headers });
-  const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") ?? "");
-  headers.delete("Content-Length");
-  if (!m || (!m[1] && !m[2])) return new Response(slice(res.body, 0, size), { headers });
-  const body = res.body;
-  // "-n" is the last n bytes; "n-" runs to the end.
-  const start = m[1] ? Number(m[1]) : Math.max(size - Number(m[2]), 0);
-  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
-  if (start > end) {
-    await body.cancel();
-    return new Response(null, { status: 416, headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes */${size}` } });
-  }
-  headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
-  return new Response(slice(body, start, end + 1), { status: 206, headers });
-}
-
-/** Bytes [start, end) of a stream, let go as they pass, with their length known (FixedLengthStream); the rest is cancelled. */
-function slice(body: ReadableStream<Uint8Array>, start: number, end: number): ReadableStream<Uint8Array> {
-  const { readable, writable } = new (globalThis as any).FixedLengthStream(end - start) as TransformStream<Uint8Array, Uint8Array>;
-  const reader = body.getReader();
-  const writer = writable.getWriter();
-  void (async () => {
-    try {
-      for (let at = 0; at < end; ) {
-        const { done, value } = await reader.read();
-        if (done) throw new Error("short");
-        const from = Math.max(start - at, 0);
-        const to = Math.min(end - at, value.length);
-        if (from < to) await writer.write(value.subarray(from, to));
-        at += value.length;
-      }
-      await writer.close();
-      await reader.cancel();
-    } catch (e) {
-      await writer.abort(e).catch(() => {});
-      await reader.cancel().catch(() => {});
-    }
-  })();
-  return readable;
-}
-
 /**
  * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts), and for
  * a guest, someone signed out, at Home, Explore, the privacy policy, the terms and the pages of what is on the device
@@ -794,7 +738,7 @@ async function arrived(request: Request, env: Env, ctx: Ctx): Promise<Response> 
   return withCookies(Response.json({ refused: !!no }, { headers: { "Cache-Control": "no-store" } }), [...setCookies, ...broker, ...(unsure ? [] : [passedCookie(!!session && !no)])]);
 }
 
-/** The shell's page as a 404, where nothing can be at the address (`nowhere`). A file that is there (/static/alto.mp4) is itself. */
+/** The shell's page as a 404, where nothing can be at the address (`nowhere`). A file that is there (/static/welcome-video-2.jpg) is itself. */
 const notFound = (res: Response, nowhere: boolean): Response =>
   nowhere && res.status === 200 && (res.headers.get("Content-Type") ?? "").startsWith("text/html") ? new Response(res.body, { status: 404, headers: res.headers }) : res;
 
@@ -1334,7 +1278,7 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
   };
 }
 
-/** /static/video/<name>-<the start of its SHA-256>.mp4: a video of the site that is in the bucket, not in public/static/. */
+/** /static/video/<name>-<the start of its SHA-256>.mp4: a video of the site, which is in the bucket. The assets binding answers no ranges. */
 const SITE_VIDEO = /^\/static\/(video\/[a-z0-9-]+-[0-9a-f]{12}\.mp4)$/;
 
 /** GET or HEAD of one, for anyone, by the range asked for, as Safari plays no video it can't have in parts. Its name is its bytes', so it is kept for good. */
@@ -1499,6 +1443,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const { pathname } = requestUrl;
   const video = SITE_VIDEO.exec(pathname)?.[1];
   if (video) return siteVideo(request, env, video);
+  // Where the video was before, for a page loaded then.
+  if (pathname === "/static/alto.mp4") return new Response(null, { status: 302, headers: { Location: ALTO_VIDEO, "Cache-Control": "no-store" } });
   if (pathname.startsWith("/desktop/") || pathname.startsWith("/agentbase/")) return macDownload(request, env, pathname);
   // A CLI before 0.1.5 asks /alto-cli.json first but takes only a package named appos-cli: 404 sends it on to
   // /appos-cli.json, the same CLI under that name (packages/cli/scripts/site.mjs). Newer ones ask with ?names=alto-cli.
@@ -1665,7 +1611,6 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (isHashed(pathname) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
       res = (res.ok && (await keptFile(request, env, pathname))) || new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(env.VERSION && { "Alto-Version": env.VERSION.id }) } });
     }
-    if (pathname.startsWith("/static/")) res = await ranged(request, res);
   }
   const out = new Response(res.body, res);
   const h = out.headers;

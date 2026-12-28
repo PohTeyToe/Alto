@@ -4,9 +4,8 @@ import { Dialog } from "./Dialog";
 import { Icon, IconSwap } from "./Icon";
 import { Skeleton, SkeletonReveal } from "./SkeletonReveal";
 import { floatBar } from "./looks";
+import { ALTO_VIDEO } from "../name";
 
-/** Alto in under a minute (public/static/alto.mp4; the worker answers it by the byte range, worker.ts `ranged`). */
-const VIDEO = "/static/alto.mp4";
 /** How long the pointer rests on a playing video before its bar leaves. A mouse that goes off the video takes it at once. */
 const REST_MS = 1200;
 
@@ -95,7 +94,7 @@ export function VideoDialog({ onClose }: { onClose: () => void }) {
         <div ref={player} className="video-player [--video-glass:color-mix(in_srgb,var(--kit-surface)_40%,transparent)] relative grid bg-black [&_video]:block [&_video]:w-full [&_video]:aspect-[16/9] [&:fullscreen_video]:h-full [&:fullscreen_video]:aspect-[auto] [&[data-playing][data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))]:cursor-none" data-playing={playing || undefined} data-resting={resting || undefined} onPointerMove={stir} onPointerLeave={(e) => e.pointerType === "mouse" && leave()}>
           <video
             ref={video}
-            src={VIDEO}
+            src={ALTO_VIDEO}
             playsInline
             onClick={toggle}
             onLoadedData={() => setReady(true)}
