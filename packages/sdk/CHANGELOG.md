@@ -8,6 +8,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- `backend.fetch` and `liveWorker.fetch`: an answer without a body (204, 205, 304) arrives as one. For a person signed in to
+  the Alto cloud it threw a TypeError.
 - Install `statewire` 0.38.3 beside it: before 0.38.2, sorting, reversing or moving objects in a host's state list could
   leave one there twice and lose another. An element of a list that has moved or gone can't be written to any more: read
   it again after changing the list. Pages and hosts on 0.38.1 and 0.38.3 work with each other.

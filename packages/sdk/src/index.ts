@@ -29,6 +29,7 @@
 import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
+import { appAnswer, bodiless, PLATFORM_HEADERS } from "./answer.ts";
 import { NO_CHECKED_PARENT, parentOrigin } from "./parent-origin.ts";
 import { askBroker, callTarget, controlCall, backendUrlAt, DbatError, directFetch, directHeaders, directHost, directSocket, hostOrigin, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./dbat.ts";
 import { bytesOf, leaving, LEAVING_BYTES } from "./leaving.ts";
@@ -1079,8 +1080,7 @@ function onWire(e: MessageEvent) {
           void port?.then((pt) => pt.postMessage({ op: "abort", id: m.id }));
         },
       });
-      const nullBody = m.status === 204 || m.status === 205 || m.status === 304;
-      p.head?.(new Response(nullBody ? null : stream, { status: m.status, statusText: m.statusText, headers: m.headers }));
+      p.head?.(new Response(bodiless(m.status) ? null : stream, { status: m.status, statusText: m.statusText, headers: m.headers }));
       p.head = p.fail = undefined;
       break;
     }
@@ -1177,8 +1177,6 @@ async function bodyBytes(
  *   /actors                    GET: the user's LiveWorkers; POST /actors/<Class>: a new one
  *   /actor/<id>/<path>         one LiveWorker
  */
-/** The platform's headers on a direct answer, which the shell hears and the app's code doesn't (app-direct.ts exposes them). */
-const PLATFORM_HEADERS = ["x-alto-role", "x-alto-ai-refused", "x-alto-ai-since"];
 
 /**
  * One of the app's own calls (backend.fetch's data): straight to the host it reaches (callTarget) with the app's token from it.
@@ -1205,10 +1203,7 @@ async function ownCall(path: string, init: { method: string; headers: Headers; b
       .catch(() => {});
   }
   if (err) explain(err, liveWorkerPathOf(path));
-  if (!PLATFORM_HEADERS.some((k) => res.headers.has(k))) return res;
-  const headers = new Headers(res.headers);
-  for (const k of PLATFORM_HEADERS) headers.delete(k);
-  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  return appAnswer(res);
 }
 
 /** An own call that got no token, thrown on; signed out of the shell's own host, with the shell's sheet and its Sign in. */
@@ -1947,7 +1942,7 @@ async function connectionFetch(id: string, url: string, init: ConnectionInit = {
     { op: "fetch", connection: id, request: { method: init.method ?? "GET", url, headers, body } },
     10 * 60_000,
   );
-  const empty = answer.status === 204 || answer.status === 205 || answer.status === 304 || (init.method ?? "GET").toUpperCase() === "HEAD";
+  const empty = bodiless(answer.status) || (init.method ?? "GET").toUpperCase() === "HEAD";
   return new Response(empty ? null : answer.body, { status: answer.status, headers: answer.headers });
 }
 
