@@ -17,6 +17,7 @@ import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
+import { sameNote, type Saw } from "../backend/src/saw";
 import { place } from "../backend/src/order";
 import { NotesAssistant } from "./assistant";
 import { Bar } from "./bar";
@@ -30,6 +31,7 @@ const READS = { about: "Ask about these notes.", placeholder: "Ask about these n
 /** A moved note is where it was let go at once, before the file answers, and a changed one says what was typed. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
   if (command.method === "move") draft.notes = place(draft.notes, ...command.params);
+  if (command.method === "remove") draft.notes = draft.notes.filter((n) => n.id !== command.params[0] || !sameNote(n, command.params[1]));
   if (command.method !== "change") return;
   const [id, text, from] = command.params;
   const note = draft.notes.find((n) => n.id === id);
@@ -38,7 +40,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 
 function Notes({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection, outbox, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, getState, commands, connection, outbox, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const once = useOnce(outbox);
   const canEdit = useCanWrite(worker);
   const people = useHere(worker, state?.here, setContext);
@@ -48,6 +50,26 @@ function Notes({ worker }: { worker: LiveWorker }) {
   assistant.desk = { notes: state?.notes ?? [], commands: canEdit ? commands : undefined };
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [removing, setRemoving] = useState<Note>();
+
+  /** A note as the page has it now, with what was written on it here a moment ago. */
+  const now = (note: Note) => getState()?.notes.find((n) => n.id === note.id) ?? note;
+  /** The picture on its way to each note, put there here: what is done next to the note is over that one, or isn't done where somebody else's stays. */
+  const putting = useRef(new Map<number, Promise<Saw["picture"]>>()).current;
+  const putPicture = (note: Note, pick: Pick | null) =>
+    run(async () => {
+      const [before, picture] = [putting.get(note.id), now(note).picture ?? null];
+      const sent = (async () => {
+        const data = pick && (await small(pick));
+        return (await commands.picture(note.id, data, { picture: before ? await before : picture })).picture;
+      })();
+      putting.set(note.id, sent);
+      await sent.finally(() => putting.get(note.id) === sent && putting.delete(note.id));
+    });
+  const remove = (note: Note) =>
+    run(async () => {
+      const [before, { text, picture = null }] = [putting.get(note.id), now(note)];
+      await commands.remove(note.id, { text, picture: before ? await before : picture });
+    });
 
   /** Whether it worked. If not, the page says why. */
   async function run(work: () => Promise<unknown>): Promise<boolean> {
@@ -115,7 +137,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
                       const kept = await run(async () => void (below = (await commands.change(note.id, text, from)).below));
                       return kept && below ? "below" : kept;
                     }}
-                    onPicture={(pick) => void run(async () => commands.picture(note.id, pick && (await small(pick))))}
+                    onPicture={(pick) => void putPicture(note, pick)}
                     onLook={async () => (await commands.look(note.id)).data}
                     onRemove={() => setRemoving(note)}
                     moves={moves}
@@ -141,7 +163,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
       )}
       <Bar open={state && { file: worker.id, text: () => [...state.notes].reverse().map((note) => note.text).join("\n\n"), canEdit, people, run, onCopied: () => setToasts([{ id: Date.now(), text: "Copied", good: true }]) }} />
       {state && <AskAlto assistant={assistant} {...(canEdit ? WRITES : READS)} />}
-      <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => run(() => commands.remove(removing!.id))}>
+      <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => void remove(removing!)}>
         It's gone for everyone on the file.
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />

@@ -25,6 +25,7 @@ import { beganTwice, lay } from "alto-ui/lay";
 import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
+import { sameNote, samePicture, type Saw } from "./saw";
 import { place } from "./order";
 
 /**
@@ -40,12 +41,13 @@ export type Commands = {
   /** `below`: the first words of whoever wrote them, with somebody else's above them by now (alto-ui/shared-draft). */
   change(id: number, text: string, from?: string): { id: number; below?: true };
   /** Puts a picture on a note, a data: address or a wallpaper's name (alto-ui/kit/bg-colors), or with null takes it off. */
-  picture(id: number, data: string | null): { id: number };
+  picture(id: number, data: string | null, saw?: Partial<Saw>): { id: number; picture?: number | null };
   /** The picture on a note. */
   look(id: number): { data: string };
   /** Moves a note right after another on the wall, or with null to its top. */
   move(id: number, under: number | null): { id: number };
-  remove(id: number): { removed: number };
+  /** `saw`, here and in picture: the note as it was on the page; what somebody else changed since stays. */
+  remove(id: number, saw?: Partial<Saw>): { removed: number };
 };
 
 /** The longest note, in characters, and the most notes a file keeps: the page holds them all. */
@@ -185,17 +187,18 @@ const BaselineHost = resource((file: BaselineFile) => {
       note.text = text;
       return { id, ...(below && { below }) };
     },
-    picture(id: number, data: string | null) {
+    picture(id: number, data: string | null, saw?: Partial<Saw>) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change notes.", { code: "forbidden" });
       const note = state.notes.find((n) => n.id === id);
       if (!note) throw new StatewireReject("This note was removed.", { code: "not-found" });
+      if (!samePicture(note, saw)) throw new StatewireReject("Someone has changed the picture on that note since, so it stays.", { code: "changed" });
       if (data !== null) note.picture = file.notes.draw(id, picture(data));
       else if (!note.text) throw new StatewireReject("There would be nothing left on this note. Remove it instead.", { code: "empty" });
       else {
         file.notes.wipe(id);
         delete note.picture;
       }
-      return { id };
+      return { id, picture: note.picture ?? null };
     },
     look(id: number) {
       const data = Number.isSafeInteger(id) ? file.notes.look(id) : undefined;
@@ -212,9 +215,11 @@ const BaselineHost = resource((file: BaselineFile) => {
       state.notes = ids.map((one) => state.notes.find((n) => n.id === one)!);
       return { id };
     },
-    remove(id: number) {
+    remove(id: number, saw?: Partial<Saw>) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors remove notes.", { code: "forbidden" });
       if (!Number.isSafeInteger(id)) throw new StatewireReject("No such note.", { code: "not-found" });
+      const note = state.notes.find((n) => n.id === id);
+      if (note && !sameNote(note, saw)) throw new StatewireReject("Someone has changed that note since, so it stays.", { code: "changed" });
       // A note already gone answers as removed: the tool is idempotent, so a retry after a lost answer isn't an error.
       if (!file.notes.remove(id)) return { removed: id };
       state.notes = state.notes.filter((n) => n.id !== id);
