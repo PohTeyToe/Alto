@@ -10,7 +10,8 @@ import { parseLiveWorkerId } from "./live-workers/model";
 type Address = { path: string; shown: string };
 const byId = new Map<string, Address>();
 /** The addresses an open file had before it was renamed or moved: the page's URL and its history may still name them. A file that has one now goes first. */
-const before = new Map<string, Address[]>();
+const before = new Map<string, Set<string>>();
+let byPath: Map<string, string> | undefined;
 
 /** A path's segments decoded, to compare an address however a browser encoded it. */
 const decoded = (p: string) => {
@@ -24,9 +25,28 @@ const decoded = (p: string) => {
 /** Live file `id` is the cloud file at `path`, shown as `shown` (with its app's extension), both percent-encoded as the cloud gives them; undefined: none. */
 export function setFileAddress(id: string, address: Address | undefined): void {
   const was = byId.get(id);
-  if (was && was.path !== address?.path) before.set(id, [...(before.get(id) ?? []), was]);
+  if (was?.path === address?.path && was?.shown === address?.shown) return;
+  if (was && was.path !== address?.path) {
+    const paths = before.get(id) ?? new Set<string>();
+    paths.add(decoded(was.path)).add(decoded(was.shown));
+    before.set(id, paths);
+  }
+  byPath = undefined;
   if (address) byId.set(id, address);
   else byId.delete(id);
+}
+
+function addressIndex(): Map<string, string> {
+  const paths = new Map<string, string>();
+  const add = (path: string, id: string) => {
+    if (!paths.has(path)) paths.set(path, id);
+  };
+  for (const [id, a] of byId) {
+    add(decoded(a.path), id);
+    add(decoded(a.shown), id);
+  }
+  for (const [id, old] of before) for (const path of old) add(path, id);
+  return paths;
 }
 
 /** The address live file `id`'s tab shows, percent-encoded, if it is a cloud file whose address is known. */
@@ -51,9 +71,6 @@ export function tabAt(pathname: string): { id: string; page?: string } | undefin
   // A LiveWorker id names a host's file, not a tab: the route opens it (src/pages/LiveWorkerOpen.tsx).
   if (m) return parseLiveWorkerId(m[1]) ? undefined : { id: m[1], page: m[2] };
   const { address, page } = splitAddress(pathname);
-  const want = decoded(address);
-  const at = (a: Address) => decoded(a.path) === want || decoded(a.shown) === want;
-  for (const [id, a] of byId) if (at(a)) return { id, page };
-  for (const [id, all] of before) if (all.some(at)) return { id, page };
-  return undefined;
+  const id = (byPath ??= addressIndex()).get(decoded(address));
+  return id === undefined ? undefined : { id, page };
 }
