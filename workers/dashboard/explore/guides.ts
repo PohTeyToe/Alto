@@ -216,8 +216,11 @@ export function docs(files = true): Plugin {
       });
     },
     resolveId: (id) => (id === INDEX || id === ARTICLES || id.startsWith(CHAPTER) ? "\0" + id : undefined),
-    watchChange(id) {
-      if (watched.has(id)) pending = undefined;
+    watchChange(id, { event }) {
+      if (!watched.has(id)) return;
+      pending = undefined;
+      // Without fsevents (on Linux) the watcher lets go of a deleted file. Given it again, it waits for the file to be made again.
+      if (event === "delete") watcher?.add(id);
     },
     // Any of the files may change any of the modules. Not addWatchFile in load, which gives the watcher every file again.
     hotUpdate({ file, modules }) {
