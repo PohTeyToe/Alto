@@ -60,8 +60,7 @@ Put it under the category Explore lists it in for the team, by what it is for: `
 - An app that keeps such a file's work in the frame (`"alto": { "movesIn": true }`) moves it into the file's backend with
   `useMoveIn` (`alto-ui/move-in`), which asks before work joins a file in use or one others can open, only ever adds, goes on after a
   move was cut short, and says what stays on the device. It is drawn by `MoveQuestion` with the kit, by `MoveNotes` with `alto-ui`.
-  Shortcuts and Riff still have a move of their own (`apps/shortcuts/src/library.ts`, `apps/riff/src/engine/store.ts`),
-  which asks nobody: don't start from either.
+  Riff still has a move of its own (`apps/riff/src/engine/store.ts`), which asks nobody: don't start from it.
 - Data merged by whose write is newest (a live text two pages write, as Canvas's link board): stamp a change
   max(now, the newest stamp seen + 1), never the bare clock, which is behind on some page.
   Two pages can stamp alike, so such a merge needs a tie-break every page agrees on (Canvas compares the versions'

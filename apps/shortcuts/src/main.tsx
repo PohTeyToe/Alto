@@ -35,6 +35,8 @@ import {
 } from "alto-ui/kit";
 import { usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
+import type { Moved } from "alto-ui/move-in";
+import { MoveQuestion } from "alto-ui/move-question";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { change, edited, type Edit } from "./edit";
@@ -102,13 +104,15 @@ type FileProps = {
   connection?: Connection;
   edit: (input: Edit) => Promise<{ rev: number }>;
   problem: string;
+  /** What this device kept for the file, on its way into it. */
+  moved?: Moved;
 };
 
 type Values = Partial<Omit<Shortcut, "id">>;
 /** What was typed and isn't saved yet, and the shortcut as it was when the typing began. */
 type Draft = { base: Shortcut; values: Values; problem?: string };
 
-function App({ state, worker, connection, edit, problem }: FileProps) {
+function App({ state, worker, connection, edit, problem, moved }: FileProps) {
   const { shortcuts } = state;
   const editable = useCanWrite(worker);
   const [selected, select] = useState<string>();
@@ -422,7 +426,8 @@ function App({ state, worker, connection, edit, problem }: FileProps) {
           <li>Press Run or {keys("mod+enter")}, review the list, then copy or download it. Running never changes another file.</li>
         </ol>
       </Dialog>
-      <Toasts connection={connection} canEdit={editable} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <Toasts connection={connection} canEdit={editable} toasts={moved?.toast ? [...toasts, moved.toast] : toasts} onClose={(id) => (moved?.close(id), setToasts((all) => all.filter((t) => t.id !== id)))} />
+      <MoveQuestion question={moved?.question} />
     </>
   );
 }

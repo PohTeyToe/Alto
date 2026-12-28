@@ -82,8 +82,8 @@ another `list`. With `ask: true`, send an empty `input`. The `changed` event car
 for `wait_for_events`. Agents cannot run a shortcut or see a run's results.
 
 Signed-out files use temporary device storage shared by tabs. Export a copy to keep it. When a file
-moves to a host, the owner's device copy can initialize an untouched file. It never replaces edits
-on the host.
+moves to a host, the owner's device copy goes in by itself only while the file is untouched and nobody
+else can open it. Otherwise the page asks first, and adds the shortcuts beside the file's own.
 
 - A file holds 50 shortcuts and up to 100 KiB of JSON. Each shortcut holds up to 16 steps.
 - A note can contain 20,000 characters. Longer pastes stay visible with a warning so you can shorten

@@ -1,10 +1,11 @@
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { errorText as message } from "alto-ui/error-text";
+import { markOf, MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useRef, useState } from "react";
 import { useStatewire, type Statewire } from "statewire";
 import { applyEdit, edited, same, type Commands, type Edit } from "./edit";
-import { examples, readShortcuts, type Library } from "./model";
+import { examples, readShortcuts, type Library, type Shortcut } from "./model";
 
 const key = (id: string) => "shortcuts:" + id;
 const initial = { shortcuts: examples, rev: 0 };
@@ -28,31 +29,66 @@ function cached(id: string): Library | undefined {
   return { shortcuts: readShortcuts(shortcuts), rev };
 }
 
-/** Pending changes are drawn over the newest file until the host accepts or refuses them. */
-function optimistic(draft: Library, command: Statewire.Command<Commands>) {
+/** Pending changes are drawn over the newest file until the host accepts or refuses them. Not what a move sends (alto-ui/move-in MOVING). */
+function optimistic(draft: Library, command: Statewire.Command<Commands>, sent: { localMeta: unknown }) {
+  if (sent.localMeta === MOVING) return;
   const [edit] = command.params;
   applyEdit(draft, edit);
 }
 
+const MOVE_WORDS: MoveWords = {
+  moving: "Moving your shortcuts from this device…",
+  parts: (n) => `${n} ${n === 1 ? "shortcut" : "shortcuts"}`,
+  file: "this file",
+  elsewhere: { text: "Some shortcuts you made signed out may still be only on this device", detail: "To finish, open the file they were moving into in this browser." },
+};
+
+/**
+ * How the shortcuts this device kept for the file go into it (alto-ui/move-in): as its library while nobody has changed
+ * that, else beside its own. An example nobody changed doesn't count as theirs. One they changed goes in under an id of
+ * its own: every file has the examples under the same ids, so what a file has there says nothing of theirs.
+ */
+function moveOf(id: string, to: string, file: () => Library, edit: (change: Edit) => Promise<unknown>): MoveIn {
+  const library = () => cached(id)?.shortcuts.map((s) => (examples.some((e) => e.id === s.id && !same(e, s)) ? { ...s, id: markOf(s) } : s));
+  return {
+    key: key(id),
+    to,
+    read() {
+      const all = library();
+      if (!all) return undefined;
+      const mine = all.filter((s) => !examples.some((e) => same(e, s)));
+      return { parts: (mine.length || file().rev ? mine : all).map((s) => ({ id: s.id, what: s })) };
+    },
+    empty: () => !file().rev,
+    // The examples of a file nobody changed are no one's.
+    there: (part) => (file().rev ? file().shortcuts.find((s) => s.id === part) : undefined),
+    next: (left) => left,
+    async add(parts, got) {
+      const all = library();
+      if (!file().rev && all) {
+        await edit({ kind: "moveIn", shortcuts: all });
+        for (const p of parts) got(p.id);
+        return;
+      }
+      for (const p of parts) {
+        await edit({ kind: "add", shortcut: p.what as Shortcut });
+        got(p.id);
+      }
+    },
+    copy: (part, id) => [{ of: part.id, part: { id, what: { ...(part.what as Shortcut), id } } }],
+    drop: () => localStorage.removeItem(key(id)),
+  };
+}
+
 export function useHosted(id: string, worker: LiveWorker, moveIn: boolean) {
   const [transport] = useState(() => cloudTransport<Library, Commands>(worker));
-  const { state, commands, connection } = useStatewire<Library | undefined, Commands>({ transport, optimistic });
-  const [moving, setMoving] = useState(moveIn);
-  const [problem, setProblem] = useState("");
-  useEffect(() => {
-    if (!moving || !state) return;
-    async function move(library: Library) {
-      const local = cached(id);
-      if (!local) return;
-      if (!library.rev) await commands.edit({ kind: "moveIn", shortcuts: local.shortcuts });
-      else if (!same(library.shortcuts, local.shortcuts)) throw new Error("This file already has edits. Its separate device copy is still on this device.");
-      if (cached(id)?.rev === local.rev) localStorage.removeItem(key(id));
-    }
-    void move(state)
-      .catch((e) => setProblem(message(e)))
-      .finally(() => setMoving(false));
-  }, [!!state, moving]);
-  return { state: moving ? undefined : state, connection, edit: commands.edit, problem };
+  const { state, getState, commands, invoke, outbox, connection } = useStatewire<Library | undefined, Commands>({ transport, optimistic });
+  const sendMove = useMoveSend({ invoke, outbox });
+  const moved = useMoveIn(!!state && moveIn, () => [moveOf(id, worker.id, getState as () => Library, (change) => sendMove("edit", change))], MOVE_WORDS);
+  // Shown once what is here went in or the person is asked: a change made before that would count as the file's own.
+  const [shown, setShown] = useState(!moveIn);
+  if (!shown && state && !moved.moving) setShown(true);
+  return { state: shown ? state : undefined, connection, edit: commands.edit, problem: "", moved };
 }
 
 /** A file with no host yet. Serialize edits across tabs and always read the latest copy inside the lock. */
