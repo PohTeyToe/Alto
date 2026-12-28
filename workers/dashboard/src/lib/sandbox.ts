@@ -5,7 +5,7 @@ import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/i
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "./backend";
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "./hosted";
 import { checkLoadedBuild } from "../sandbox/loaded-build";
-import { hex, sha256, sha256Hex } from "./swbn/digest";
+import { hex, sha256, sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import {
   accountNow,
   CloudError,

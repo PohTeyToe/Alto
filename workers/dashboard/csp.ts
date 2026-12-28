@@ -1,6 +1,6 @@
 // The dashboard page's Content-Security-Policy (workers/dashboard/worker.ts).
 
-import { sha256 } from "./src/lib/swbn/digest";
+import { sha256 } from "../../packages/app-bundle/src/swbn/digest";
 import { STARTUP } from "./startup";
 import { ENTRY_RETRY } from "./entry-retry";
 import { REMOTE_BROKER_PATH } from "./src/lib/broker-path";

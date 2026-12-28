@@ -1,4 +1,4 @@
-import { hex, sha256 } from "./swbn/digest";
+import { hex, sha256 } from "../../../../packages/app-bundle/src/swbn/digest";
 
 // Only look up our own build's file. No app chooses a shell URL or puts bytes in the shell cache.
 const runtime = import.meta.env?.ALTO_REACT as { path: string; sha256: string; length: number } | undefined;

@@ -10,7 +10,7 @@ import { readBundleMeta } from "./bundle-meta";
 import { connectDevServer, type DevEvent, type DevLink, type DevTransport } from "./dev-server";
 import { newPlacement } from "./origins";
 import { waited } from "./stale-chunks";
-import { sha256Hex } from "./swbn/digest";
+import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { labelForId } from "./swbn/identity";
 import { isSigned } from "./swbn/integrity";
 

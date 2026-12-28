@@ -21,7 +21,7 @@ import { parseMcpListing, type McpListing } from "./swbn/mcp-listing";
 import { compareReleases, releaseLabel } from "./swbn/release";
 import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead, type KeptPart } from "./swbn/range";
 import { readWbn } from "./swbn/wbn";
-import { hex } from "./swbn/digest";
+import { hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { packedFiles } from "./pack";
 import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "./app-source";

@@ -7,7 +7,7 @@
 // the link's id, so the owner can copy a live link again from any device.
 // A rotation keeps a link's lifetime (makeLink): the links that replaced the
 // keys from before links never expire.
-import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
+import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { toBase64Url } from "../../packages/app-bundle/src/swbn/keys";
 import { randomId, timingSafeEqual } from "./b64";
 import type { GrantRole } from "../dashboard/src/lib/live-workers/model";

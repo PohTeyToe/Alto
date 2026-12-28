@@ -22,7 +22,7 @@ import { say } from "../lib/say";
 import { getLiveFile, type LiveFile } from "../lib/live-files";
 import { startId } from "../lib/tab-ids";
 import { StartPane } from "../start/StartPane";
-import { sha256Hex } from "../lib/swbn/digest";
+import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";

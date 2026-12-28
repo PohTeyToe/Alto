@@ -10,7 +10,7 @@ import { labelForId, parseDid } from "../dashboard/src/lib/swbn/identity";
 import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./dbat";
 import { type Deployed } from "./deploy";
-import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
+import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, CLIENT_IP_HEADER, DEVICE_HEADER, ROLE_CAP_PARAM, SERVER_REDIRECT_HEADER, SHELL_CALL_HEADER, roleCapOf } from "../dashboard/src/lib/cloud-headers";
 import { isDisplayVersion, parseBuild } from "../dashboard/src/lib/swbn/release";
 import { hostsText } from "../dashboard/src/lib/swbn/network";

@@ -7,7 +7,7 @@ import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { toBase64Url } from "../../app-bundle/src/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { bytesHash, innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
-import { sha256Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
+import { sha256Hex } from "../../app-bundle/src/swbn/digest.ts";
 import { readManifest, type ManifestInfo } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { embedRecordKeys, manifestKept, readEmbedCache, writeEmbedRecord } from "./embed-cache.ts";
 import type { Release } from "../../../workers/dashboard/src/lib/swbn/release.ts";

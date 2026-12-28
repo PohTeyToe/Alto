@@ -29,7 +29,7 @@ import { keepFloor } from "./floor";
 import { identitySummary, verifyRangeHead, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { VerifyError } from "../../../packages/app-bundle/src/swbn/verify-error";
 import { HEAD_READ, HttpRangeSource, keptParts, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, outage, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
-import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
+import { hex, sha256Hex, sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScripts } from "./range";
 

@@ -22,7 +22,7 @@ import { bundleObject } from "../dashboard/src/lib/bundle-url";
 import { partsProofs, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
 import { MAX_HEAD, parseHead } from "../dashboard/src/lib/swbn/range";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
-import { hex } from "../dashboard/src/lib/swbn/digest";
+import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { compareReleases, releaseLabel } from "../dashboard/src/lib/swbn/release";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, PublisherUnavailableError, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { People, type AppPerson } from "./people";

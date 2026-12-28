@@ -29,7 +29,7 @@ import { fileName } from "../dashboard/src/lib/shown-name";
 import { isGrantRole, liveWorkerId, parseLiveWorkerId, type GrantRole } from "../dashboard/src/lib/live-workers/model";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys";
-import { sha256 } from "../dashboard/src/lib/swbn/digest";
+import { sha256 } from "../../packages/app-bundle/src/swbn/digest";
 
 const LINK_MS = 15 * 60_000;
 /** Changes one admin's sign-in may ask for in an hour, refused ones too: an answer says who owns a file, and who is on it. */

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { committedApps } from "./committed-apps.mjs";
 import { keyedDid, newDid, oldDid } from "../workers/dashboard/app-moves.ts";
 import { uploadParts } from "../workers/dashboard/src/lib/swbn/parts.ts";
-import { hex } from "../workers/dashboard/src/lib/swbn/digest.ts";
+import { hex } from "../packages/app-bundle/src/swbn/digest.ts";
 import { parseAppBundle } from "../packages/app-bundle/src/swbn/sections.ts";
 import { BUNDLE_MAX_BYTES } from "../workers/dashboard/src/lib/swbn/updates.ts";
 

@@ -1,5 +1,5 @@
 import { findManifestAt, manifestPaths, openingTags, readBootManifest } from "./swbn/boot-manifest.ts";
-import { equal } from "./swbn/digest.ts";
+import { equal } from "../../../../packages/app-bundle/src/swbn/digest.ts";
 import { pathOfUrl, readWbn, wbnText } from "./swbn/wbn.ts";
 import { writeAppBundle, type Exchange } from "../../../../packages/app-bundle/src/swbn/sections.ts";
 import { platformFields, withPlatformFields } from "./swbn/platform-key.ts";

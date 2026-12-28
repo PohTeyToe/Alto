@@ -9,7 +9,7 @@
 //
 // WebCrypto only: the sandbox's boot page and service worker, the dashboard
 // and Node share this file.
-import { equal, hex, sha256, sha256Hex } from "./digest.ts";
+import { equal, hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest.ts";
 import { FormatError, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { decodeResponse } from "../../../../../packages/app-bundle/src/swbn/sections.ts";
 import { bootManifestInfo, findManifestAsync, type ManifestJson } from "./boot-manifest.ts";

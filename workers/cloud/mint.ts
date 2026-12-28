@@ -56,7 +56,7 @@ import { personStore } from "./town";
 import { FROM_MINT, newDid } from "../dashboard/app-moves";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "./deploy";
-import { hex } from "../dashboard/src/lib/swbn/digest";
+import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { didFetcher, type R2BucketLike } from "./worker";
 import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
 import { readManifest } from "../dashboard/src/lib/swbn/manifest";

@@ -18,7 +18,7 @@ import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures, 
 import { type BootManifestInfo } from "./boot-manifest.ts";
 import { readManifest, type ManifestInfo } from "./manifest.ts";
 import { parseHead, verifyHead, type RangeHead } from "./range.ts";
-import { equal, hex, sha256 } from "./digest.ts";
+import { equal, hex, sha256 } from "../../../../../packages/app-bundle/src/swbn/digest.ts";
 import { VerifyError } from "../../../../../packages/app-bundle/src/swbn/verify-error.ts";
 import {
   asRelease,

@@ -6,7 +6,7 @@ import { bundleMeta, iconDataUrl } from "./bundle-meta";
 import { isSigned } from "./swbn/integrity";
 import { manifestInfo, manifestPaths, type ManifestInfo } from "./swbn/manifest";
 import { BundleRangeError, HttpRangeSource, KeptSource, outage, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
-import { hex } from "./swbn/digest";
+import { hex } from "../../../../packages/app-bundle/src/swbn/digest";
 
 export interface BundleAt {
   url: string;

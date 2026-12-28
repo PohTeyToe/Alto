@@ -52,7 +52,7 @@ import { askNetworkUpdate } from "../lib/network-question";
 import { shownName } from "../lib/shown-name";
 import { asTrust, followedFeed, PublisherUnavailableError } from "../lib/swbn/identity";
 import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "../lib/swbn/verify";
-import { sha256Hex, sha512Hex } from "../lib/swbn/digest";
+import { sha256Hex, sha512Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "../lib/sandbox-frame";
 import { bootTarget } from "../lib/origins";
 import { DEV_ORIGINS } from "../lib/remote-apps";

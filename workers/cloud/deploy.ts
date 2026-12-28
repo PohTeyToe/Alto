@@ -2,14 +2,14 @@
 // runs before it stores a bundle (workers/dashboard/src/lib/swbn/verify.ts), then reads the
 // backend out of the verified bytes. Nothing reaches the Worker Loader that
 // did not pass here.
-import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
+import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../../packages/app-bundle/src/swbn/keys";
 import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
 import type { RoleName } from "../../packages/app-bundle/src/app-roles";
 import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
-import { hex } from "../dashboard/src/lib/swbn/digest";
+import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../dashboard/src/lib/swbn/release";
 import { verifyBundle, verifyRangeHead, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
 import { pathOfUrl, readWbn } from "../dashboard/src/lib/swbn/wbn";

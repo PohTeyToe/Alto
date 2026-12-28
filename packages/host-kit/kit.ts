@@ -95,7 +95,7 @@ export async function committedMove(
   if (!(await verifyMove(from, to, { proof: move.proof, op: move.op }, keys))) return undefined;
   return to;
 }
-export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/digest";
+export { sha512Hex } from "../app-bundle/src/swbn/digest";
 export { packFiles } from "../../workers/dashboard/src/lib/pack";
 // Kit 62: the reader of a shell's error reports, the cloud's own: it checks each and takes addresses out of its message.
 export { readErrorReports, type ErrorReport } from "../../workers/dashboard/src/lib/error-reports";

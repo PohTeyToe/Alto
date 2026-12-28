@@ -1,5 +1,5 @@
 import { copyOf } from "../../app-moves";
-import { equal, sha256Hex } from "./swbn/digest";
+import { equal, sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
 import { APPS, committed, done, KEYS, LIVE_FILES, META, PUBLISHED_PREFIX, REMOVED_PREFIX, req, store, transaction } from "./db";
 import { listDevApps } from "./dev-store";

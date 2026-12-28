@@ -31,7 +31,7 @@ import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { removalOf } from "./remove-app";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { deleteKey, getSigner, hasKey, newSigningKey, signBuild, signerOf } from "./signing";
-import { sha256Hex } from "./swbn/digest";
+import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { parseDid, signMoveOp, type MoveOp } from "./swbn/identity";
 import { namedBundle } from "./swbn/integrity";
 import { ERASE_PATH } from "../../../sandbox/src/config";
