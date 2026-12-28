@@ -60,7 +60,7 @@ import { readBundleMeta } from "../lib/bundle-meta";
 import { isSigned, namedBundle, parseSignedBundle, type SignedBundle } from "../lib/swbn/integrity";
 import { didFeeds, pinRefuses } from "../lib/app-source";
 import { readCapped } from "../lib/swbn/did-fetch";
-import { readCbor } from "../lib/swbn/cbor";
+import { readCbor } from "../../../../packages/app-bundle/src/swbn/cbor";
 import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "../lib/swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "../lib/swbn/release";
 import { hostClient, loadHosts } from "../lib/live-workers/saved-hosts";

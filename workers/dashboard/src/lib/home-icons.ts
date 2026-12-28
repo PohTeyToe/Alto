@@ -3,7 +3,7 @@
 // there, stays on the device it was put on. And of an icon that was removed the account keeps a mark that says nothing
 // of what it was. Pure.
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
-import { sha256Sync } from "./swbn/sha256";
+import { sha256Sync } from "../../../../packages/app-bundle/src/swbn/sha256";
 
 /** Whether an icon is a file's or a folder's on another host than the Alto cloud (apps.ts pinKey). */
 export function onOwnHost(icon: string): boolean {

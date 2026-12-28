@@ -14,7 +14,7 @@ import type { Sql } from "./drive";
 import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
 import { isKeptBack, namesOf, plainName } from "./public-names";
 import { isConfirmed, isMember } from "../dashboard/store";
-import { sha256Sync } from "../dashboard/src/lib/swbn/sha256";
+import { sha256Sync } from "../../packages/app-bundle/src/swbn/sha256";
 import type { Membership } from "./auth";
 
 /** One account changes its handle at most once in this long. */

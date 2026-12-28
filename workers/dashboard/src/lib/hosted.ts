@@ -7,7 +7,7 @@
 // the same URL and checked like an install (appBytes).
 import { addApp, appToInstallOver, broughtMarks, fetchBundle, getHomeLayout, installBundle, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "./apps";
 import { bundleHash, bytesHash, verifyRangeHead } from "./swbn/verify";
-import { VerifyError } from "./swbn/verify-error";
+import { VerifyError } from "../../../../packages/app-bundle/src/swbn/verify-error";
 import { committed, req, store } from "./db";
 import { isStorePath } from "../../store";
 import { DEV_ORIGINS } from "./remote-apps";

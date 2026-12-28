@@ -1,6 +1,6 @@
 // Zero-dependency Web Bundle (version b2) reader on top of cbor.ts.
 // Shared by the sandbox (boot page, service worker), dashboard, @alto-os/host, and Node.
-import { decodeCbor, readCbor, type CborItem } from "./cbor.ts";
+import { decodeCbor, readCbor, type CborItem } from "../../../../../packages/app-bundle/src/swbn/cbor.ts";
 
 /** A bundle URL's path: what a file is listed and served under. */
 export function pathOfUrl(url: string, base = "/"): string {

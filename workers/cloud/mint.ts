@@ -27,7 +27,7 @@
 import { appStore, movedTo, storageDid } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../dashboard/src/lib/swbn/integrity";
-import { resignedLayout } from "../dashboard/src/lib/swbn/sections";
+import { resignedLayout } from "../../packages/app-bundle/src/swbn/sections";
 import { bootManifestInfo } from "../dashboard/src/lib/swbn/boot-manifest";
 import { HEAD_READ, MAX_HEAD } from "../dashboard/src/lib/swbn/range";
 import { bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";

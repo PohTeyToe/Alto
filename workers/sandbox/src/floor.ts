@@ -3,7 +3,7 @@
 // service worker as it reads the DID again under a running copy (sw.ts maybeRecheck).
 import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity.ts";
 import { parseBuild, releaseLabel, type Release } from "../../dashboard/src/lib/swbn/release.ts";
-import { VerifyError } from "../../dashboard/src/lib/swbn/verify-error.ts";
+import { VerifyError } from "../../../packages/app-bundle/src/swbn/verify-error.ts";
 
 /**
  * Keeps the floor of the publisher's document as `identity` read it just now, never one from the parent's Trust (asTrust

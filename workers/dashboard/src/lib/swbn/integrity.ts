@@ -2,13 +2,13 @@
 // signs its build hash. Verification uses only WebCrypto, so the sandbox runs it in the browser.
 import { equal, hex, sha512 } from "./digest.ts";
 import { compressP384, formatKey, parseMultikey, toMultikey, verifySignature, type PublicKey } from "./keys.ts";
-import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, SIGNED_LINES, signedText, withSignatures, writeAppBundle, type AppBundleHead, type DecodedResponse, type Exchange } from "./sections.ts";
-import { sha256Sync } from "./sha256.ts";
+import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, SIGNED_LINES, signedText, withSignatures, writeAppBundle, type AppBundleHead, type DecodedResponse, type Exchange } from "../../../../../packages/app-bundle/src/swbn/sections.ts";
+import { sha256Sync } from "../../../../../packages/app-bundle/src/swbn/sha256.ts";
 import { bootManifestInfo, findManifestAt, linkManifest, pageTitle, type ManifestJson } from "./boot-manifest.ts";
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
 import { platformFields, withPlatformFields } from "./platform-key.ts";
-import { decodeCbor, readCbor } from "./cbor.ts";
-import { VerifyError } from "./verify-error.ts";
+import { decodeCbor, readCbor } from "../../../../../packages/app-bundle/src/swbn/cbor.ts";
+import { VerifyError } from "../../../../../packages/app-bundle/src/swbn/verify-error.ts";
 
 export { FormatError };
 
