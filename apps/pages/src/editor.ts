@@ -644,6 +644,8 @@ export class Editor {
     const next = this.blocks;
     const edit = diff(this.#phantom ? [] : prev, next);
     if (!Object.keys(edit).length) return;
+    // START has the same id for everyone: two who begin an empty page at once write in one block, each from nothing.
+    if (this.#phantom) edit.from = [START];
     this.#phantom = false;
     for (const b of edit.put ?? []) this.#from.delete(b.id);
     if (!undoing) {
