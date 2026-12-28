@@ -215,7 +215,8 @@ itself. If you started this and the code is the same, name the agent, type the p
 file of the app on this host, also ones made later. Another app needs an approval of its own.
 
 The sign-in lasts until it goes unused for 30 days, or you end it: in Alto's Manage accounts, or with `altod devices`
-and `altod revoke <device>`. Its next request is then refused, and a stream it has open ends at its next chunk.
+and `altod revoke <device>`. Its next request is then refused, as is one whose body is still arriving, and a stream it
+has open ends at its next chunk.
 
 A tool that waits for a change (`wait_for_events`, up to 25 seconds) fits in the default `--call-ms` (30 seconds). Past
 that, altod stops the file's box: the call fails, and pages open on the file reconnect. Keep it above 25000 if your

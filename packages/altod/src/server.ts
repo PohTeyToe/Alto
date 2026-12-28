@@ -127,6 +127,9 @@ function isMcpPath(first: string): boolean {
 /** What a stream whose sign-in has ended fails with. */
 const SIGN_IN_ENDED = new Error("The sign-in this answer was streaming to has ended.");
 
+/** The refusal for a caller whose sign-in or app token has ended since its request began; undefined while it lasts. */
+type Ended = () => Response | undefined;
+
 export type Altod = Awaited<ReturnType<typeof createAltod>>;
 
 /** Why this Node can't run boxes, or undefined: the kit's storage in a box uses node:sqlite as Node 24 has it. */
@@ -325,8 +328,11 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   }
 
   /** Every call to a file. One whose answer breaks off midway says so in the file's log. */
-  async function callFile(id: string, request: Request): Promise<Response> {
-    // The file can change while we check its build or read the body. Recheck before Pinboard takes a slot.
+  async function callFile(id: string, request: Request, ended: Ended): Promise<Response> {
+    // The sign-in can end and the file can change while we check its build or read the body, which can take minutes.
+    // Recheck both before Pinboard takes a slot.
+    const refused = ended();
+    if (refused) return refused;
     const file = store.file(id);
     const gone = classGone(file);
     if (gone) return gone;
@@ -341,13 +347,13 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       }
     }
     const res = await worker.fetch(request);
-    if (!res.body) return res;
+    if (!res.body) return whileValid(res, ended, request.method);
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
     void res.body.pipeTo(writable).catch((e: unknown) => {
       // A box altod stopped (its file deleted or moved to a new build) is no fault.
       if (e instanceof SandboxError && e.code !== "stopped") appLog.line(id, `an answer was cut short: ${boxLog(e)}`);
     });
-    return new Response(readable, res);
+    return whileValid(new Response(readable, res), ended, request.method);
   }
 
   /** Runs a file's due schedules, on the build it has: only the owner's own call moves a file to a newer one (gate). */
@@ -359,7 +365,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       return { why: "This file's build isn't on this host any more.", busy: false };
     const call = new Request(`${INTERNAL}/${id}/control/wake`, { method: "POST" });
     const detail: Pick<NotWoken, "missing"> = {};
-    const res = refused ? file : await wakeDetail.run(detail, callFile, id, call);
+    const res = refused ? file : await wakeDetail.run(detail, callFile, id, call, () => undefined);
     if (res.ok) return;
     const { message } = (await res.json().catch(() => ({}))) as { message?: string };
     // Deleted meanwhile.
@@ -468,7 +474,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     return classGone(current);
   }
 
-  async function actor(request: Request, app: string, segments: string[]): Promise<Response> {
+  async function actor(request: Request, app: string, segments: string[], ended: Ended): Promise<Response> {
     const id = segments[0] ?? "";
     // A file shown inside another app (alto.embedFile, a widget on Home) runs as a viewer at most, and not as its owner
     // for this host's own calls. The cap only lowers, so any caller may send it.
@@ -542,7 +548,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
             headers: { "content-type": "application/json", ...(cap ? { [ROLE_CAP_HEADER]: cap } : {}) },
             body: JSON.stringify({ method: body.method, args: Array.isArray(body.args) ? body.args : [] }),
           });
-          return fromBoxes(await callFile(id, call));
+          return fromBoxes(await callFile(id, call, ended));
         }
         case "_delete":
           return fail(405, "method", "POST.");
@@ -554,7 +560,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (isUpgrade(request)) return noSockets();
     const refused = await checkCall(id, request, !cap);
     if (refused) return refused;
-    return toApp(request, id, rest, FETCH_BYTES);
+    return toApp(request, id, rest, FETCH_BYTES, ended);
   }
 
   const isUpgrade = (request: Request) => (request.headers.get("upgrade") ?? "").toLowerCase() === "websocket";
@@ -566,6 +572,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     id: string,
     rest: string[],
     max: number,
+    ended: Ended,
     agent?: AgentCaller,
   ): Promise<Response> {
     const method = request.method;
@@ -574,8 +581,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       return fail(413, "too-big", `Request bodies to a live file here are capped at ${max / 1024 / 1024} MB.`);
     // readBytes checks Content-Length even for a missing body, then returns the same bytes as for an empty stream.
     const body = request.body === null ? null : bytes;
-    // A body can take minutes to arrive, and its agent's sign-in may have ended meanwhile.
-    if (agent && !agent.live()) return signInEnded();
     // What the caller sent for the host stays with the host: the app never sees its token or proof, nor what a proxy
     // added about them. Pinboard's own headers (pinboard-epoch tears an instance down) are for this process to set, never
     // a caller, and so is the agent.
@@ -588,7 +593,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const url = new URL(request.url);
     const inner = new URL(`${INTERNAL}/${id}/app/${rest.join("/")}${url.search}`);
     if (!inner.pathname.startsWith(`/file/${id}/app/`) || /\\|%5c/i.test(inner.pathname)) return fail(400, "bad-path", "Not a path of this live file.");
-    return fromBoxes(await callFile(id, new Request(inner, { method, headers, body })));
+    return fromBoxes(await callFile(id, new Request(inner, { method, headers, body }), ended));
   }
 
   /**
@@ -609,10 +614,18 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   }
 
   /**
-   * The answer, its body ending in an error at the first chunk after `valid()` turns false: a stream stops when the
-   * sign-in or app token it was opened with ends (`altod revoke` or `passwd`, from any process, or the token's expiry).
+   * The app's answer to a `method` call, while the sign-in or app token the call came with lasts (`altod revoke` or
+   * `passwd`, from any process, or the token's expiry). Ended by now, a read gets the refusal. Any other call may have
+   * taken effect, so it gets a 503 that says so, as the cloud's cutAnswer: callers send a refused one (401) again.
+   * Later, the body ends in an error at the first chunk after it.
    */
-  function whileValid(res: Response, valid: () => boolean): Response {
+  async function whileValid(res: Response, ended: Ended, method: string): Promise<Response> {
+    const refused = ended();
+    if (refused) {
+      await res.body?.cancel();
+      if (method === "GET" || method === "HEAD") return refused;
+      return fail(503, "access-ended", "The sign-in or app token this call came with ended while it ran. It may have gone through: check before you try again.");
+    }
     if (res.body === null) return res;
     const reader = res.body.getReader();
     const body = new ReadableStream<Uint8Array>(
@@ -620,7 +633,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         async pull(c) {
           const { done, value } = await reader.read();
           if (done) return c.close();
-          if (valid()) return c.enqueue(value);
+          if (!ended()) return c.enqueue(value);
           c.error(SIGN_IN_ENDED);
           await reader.cancel(SIGN_IN_ENDED);
         },
@@ -659,8 +672,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (segments[0] !== "actor" || segments.length < 3) return answer(fail(404, "not-found", "This host answers an app's own calls to its files only."));
     const id = ownId(segments[1]!);
     if (!id) return answer(fail(404, "no-actor", "There's no such live file here."));
-    const res = await actor(request, claims.aud, [id, ...segments.slice(2)]);
-    return answer(whileValid(res, () => claims.exp * 1000 > now()));
+    const ended = () => (claims.exp * 1000 > now() ? undefined : fail(401, "bad-token", "This app token has expired."));
+    return answer(await actor(request, claims.aud, [id, ...segments.slice(2)], ended));
   }
 
   /** This host's own id for a file named in full, host part included, as Alto names it to apps and agents. */
@@ -694,12 +707,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (path === "agent") return request.method === "GET" ? json({ surface: "mcp" }) : fail(405, "method", "GET.");
     if (isUpgrade(request)) return noSockets();
     if (!(await runnableBuild({ store, dataDir }, file.build))) return fail(409, "build-gone", "The files of this file's build are gone from this host. Open the file in Alto, which sends the build again.");
-    const answered = await toApp(request, file.id, rest, RPC_BYTES, agent);
-    if (!agent.live()) {
-      await answered.body?.cancel();
-      return signInEnded();
-    }
-    const res = whileValid(answered, agent.live);
+    const ended = () => (agent.live() ? undefined : signInEnded());
+    const res = await toApp(request, file.id, rest, RPC_BYTES, ended, agent);
     // The app's answer on this host's own origin sets no cookie there, and nothing keeps it (the cloud's sealAnswer).
     res.headers.delete("set-cookie");
     res.headers.set("cache-control", "no-store");
@@ -713,6 +722,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const segments = url.pathname.slice(HOST_API.length + 1).split("/");
     const method = request.method;
     const head = segments[0];
+    const ended = () => (store.token(auth.hash) ? undefined : signIn.ended());
     if (head === "token" && segments.length === 1 && method === "DELETE") return signIn.revoke(auth);
     if (head === "files" && segments.length === 1 && method === "GET") {
       // The shell needs the listed bundle before it can make a call that would settle the file.
@@ -773,6 +783,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         return fail(400, "bad-hash", "A bundle's hash is its build hash (64 hex digits).");
       const bytes = await readBytes(request, MAX_BUNDLE_BYTES);
       if (!bytes) return fail(413, "too-big", `A bundle is at most ${MAX_BUNDLE_BYTES / 1024 / 1024} MB.`);
+      const refused = ended();
+      if (refused) return refused;
       try {
         const build = await keepBundle({ store, dataDir, now: now(), ...(options.lookup ? { lookup: options.lookup } : {}) }, app, hash, bytes);
         log(`kept ${app} ${build.record.version}${build.record.build !== undefined ? ` (${build.record.build})` : ""}`);
@@ -785,6 +797,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (head === "error-reports" && segments.length === 1 && method === "POST") {
       const text = await readBytes(request, REPORTS_BYTES);
       if (!text) return fail(413, "too-big", "Send at most 256 KB of reports.");
+      const refused = ended();
+      if (refused) return refused;
       let body: unknown;
       try {
         body = JSON.parse(new TextDecoder().decode(text));
@@ -798,7 +812,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       for (const r of kept) appLog.line(`page error in ${app}`, `${r.code}: ${r.message}${r.count > 1 ? ` (x${r.count})` : ""}`);
       return json({ kept: kept.length }, 202);
     }
-    if (head === "actor" && segments.length >= 2) return whileValid(await actor(request, app, segments.slice(1)), () => store.token(auth.hash) !== undefined);
+    if (head === "actor" && segments.length >= 2) return actor(request, app, segments.slice(1), ended);
     return fail(404, "not-found", "Not a route of this host.");
   }
 

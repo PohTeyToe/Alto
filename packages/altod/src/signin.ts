@@ -363,16 +363,19 @@ export function createSignIn(options: SignInOptions) {
     );
   }
 
+  const refuse = (status: number, error: string, message: string) =>
+    Response.json({ error, message }, { status, headers: { ...cors(), ...(status === 401 ? { "www-authenticate": `DPoP error="${error}"` } : {}) } });
+  /** What a shell gets once its sign-in is over. */
+  const ended = () => refuse(401, SIGN_IN_ENDED, "This host no longer takes this sign-in. Sign in to it again from Alto.");
+
   /** Who a request to the host's API is: its token, held to its key and its client's origin; or the refusal. */
   async function verify(request: Request): Promise<Authorized | Response> {
-    const refuse = (status: number, error: string, message: string) =>
-      Response.json({ error, message }, { status, headers: { ...cors(), ...(status === 401 ? { "www-authenticate": `DPoP error="${error}"` } : {}) } });
     const m = /^DPoP ([A-Za-z0-9_-]{32,256})$/.exec(request.headers.get("authorization") ?? "");
     if (!m) return refuse(401, SIGN_IN_ENDED, "Sign in to this host from Alto (Manage accounts).");
     const accessToken = m[1]!;
     const hash = await sha256(accessToken);
     const row = store.token(hash);
-    if (!row) return refuse(401, SIGN_IN_ENDED, "This host no longer takes this sign-in. Sign in to it again from Alto.");
+    if (!row) return ended();
     const path = new URL(request.url).pathname;
     const proof = await dpopKey(
       { proof: request.headers.get("dpop"), method: request.method, url: `${origin}${path}`, accessToken, jkt: row.jkt, now: now() },
@@ -403,6 +406,7 @@ export function createSignIn(options: SignInOptions) {
     logout,
     token,
     verify,
+    ended,
     wrongPassword,
     revoke: (auth: Authorized) => {
       store.revokeToken(auth.hash);
