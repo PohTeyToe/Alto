@@ -1095,7 +1095,7 @@ export function DevLogs({ logs }: { logs: LogEntry[] }) {
   const foot = useFoot(list, 24);
   // Cleared: from there it goes along again.
   useEffect(() => {
-    if (!logs.length) foot.along = true;
+    if (!logs.length) foot.toFoot();
   }, [logs]);
 
   return (

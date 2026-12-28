@@ -47,7 +47,7 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, talk:
     talk.current++;
     setWriting(false);
     setSaid(() => start ?? START);
-    foot.along = true;
+    foot.toFoot();
   }, [id]);
   const given = useRef("");
   given.current = JSON.stringify(start);
@@ -62,7 +62,7 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, talk:
     const count = said.filter((one) => one.mine).length;
     setSaid(() => [...said, { id: `you ${said.length}`, mine: true, text }]);
     setWriting(true);
-    foot.along = true;
+    foot.toFoot();
     let answer: string;
     let failed = false;
     try {

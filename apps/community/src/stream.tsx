@@ -154,11 +154,9 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     put.current = box.scrollTop;
     foot.moved();
   };
-  // Also as a long message is drawn, a moment after it came (alto-ui/markdown).
+  // The newest message in view as it comes, while the person is at the foot; the channel opens at its foot.
   const foot = useFoot(scroller, 48, { onKept: () => (put.current = scroller.current!.scrollTop) });
 
-  // The newest message in view as it comes, while the person is at the foot; the channel opens at its foot.
-  useLayoutEffect(foot.keep, [newest?.id, waiting.length, !!stream]);
   // Read up to the newest while the page is in view.
   useEffect(() => {
     if (!newest || newest.n <= 0) return;
@@ -439,7 +437,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
       </div>
       {canPost ? (
         <Composer key={place.id} place={place} returned={returned} mentionable={mentionable} replying={replying} replyName={replying ? nameOf(replying.author) : ""} replyAgent={replyAgent} onCancelReply={() => setReplying(undefined)} uploads={uploads} dropping={dropping} onAttach={onAttach} onRetryUpload={onRetryUpload} onRemoveUpload={onRemoveUpload} onSend={(text) => {
-          foot.along = true;
+          foot.toFoot();
           search.current.over = true;
           onSend(text, replying?.id);
           setReplying(undefined);

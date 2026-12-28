@@ -101,15 +101,20 @@ function follow(edge: number) {
 }
 
 /**
- * Keeps the list `box` scrolls at its foot as what is in it grows (words that come, a picture that loads late) or its room
- * shrinks (a phone's keyboard), for as long as the person is there. `keep` does it at once, for an effect as something is
- * added. The handlers go on the element that scrolls. Where the page scrolls it itself, `moved` says so, and `show` goes
- * to a row; `along` set to true goes back to the foot with the next. `onKept`: it was put at its foot.
+ * Keeps the list `box` scrolls at its foot as what is in it changes (words that come, a picture that loads late) or its room
+ * shrinks (a phone's keyboard), for as long as the person is there. The handlers go on the element that scrolls; nothing
+ * has to be called as something is added. `toFoot` takes the person there, `show` to a row; where the page scrolls it in
+ * another way, `moved` says so. `onKept`: it was put at its foot.
  */
 export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { onKept }: { onKept?: () => void } = {}) {
   const [foot] = useState(() => follow(edge));
   const kept = useRef(onKept);
   kept.current = onKept;
+  /**
+   * As rows go at the top, a browser holds on to those in view: right for who is reading further up. At the foot it would
+   * hold on to old ones, and where as much comes as goes the size stays the same, so nothing would tell.
+   */
+  const anchor = () => box.current?.style.setProperty("overflow-anchor", foot.along ? "none" : "auto");
   const keep = () => {
     const node = box.current;
     if (!node) return;
@@ -122,6 +127,7 @@ export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { onKe
   useEffect(() => {
     const node = box.current;
     if (!node) return;
+    anchor();
     const sizes = new ResizeObserver(keep);
     const watch = () => {
       sizes.disconnect();
@@ -135,26 +141,47 @@ export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { onKe
       others.disconnect();
     };
   }, []);
-  const { onWheel, onTouchStart, onTouchMove, onKeyDown } = foot;
+  const settle = (is: boolean) => {
+    foot.along = is;
+    anchor();
+  };
+  const then =
+    <E,>(handle: (e: E) => void) =>
+    (e: E) => {
+      handle(e);
+      anchor();
+    };
   return {
     /** Whether it goes along. */
     get along() {
       return foot.along;
     },
     set along(is: boolean) {
-      foot.along = is;
+      settle(is);
     },
-    keep,
+    toFoot(): void {
+      settle(true);
+      keep();
+    },
     /** Brings `row` to the middle. It goes along from there only where that is the foot. */
     show(row: Element): void {
       const node = box.current;
       if (!node) return;
       const [at, room] = [row.getBoundingClientRect(), node.getBoundingClientRect()];
       const to = node.scrollTop + (at.top + at.bottom - room.top - room.bottom) / 2;
-      foot.along = footOf(node) - to <= edge;
+      settle(footOf(node) - to <= edge);
       row.scrollIntoView({ block: "center", behavior: "smooth" });
     },
     moved: () => box.current && foot.moved(box.current),
-    handlers: { onScroll: () => box.current && foot.onScroll(box.current), onWheel, onTouchStart, onTouchMove, onKeyDown },
+    handlers: {
+      onScroll(): void {
+        if (box.current) foot.onScroll(box.current);
+        anchor();
+      },
+      onWheel: then(foot.onWheel),
+      onTouchStart: foot.onTouchStart,
+      onTouchMove: then(foot.onTouchMove),
+      onKeyDown: then(foot.onKeyDown),
+    },
   };
 }

@@ -1016,13 +1016,10 @@ function Thread({ chat, held, original, running, made, onProblem, onLink, at, pa
   const box = useRef<HTMLDivElement>(null);
   // The newest words stay in view until the person scrolls away from them.
   const foot = useFoot(box, 60);
-  useLayoutEffect(foot.keep);
   // What the person sends takes them back to them.
   const asked = !!running;
   useLayoutEffect(() => {
-    if (!asked) return;
-    foot.along = true;
-    foot.keep();
+    if (asked) foot.toFoot();
   }, [asked]);
   const messages = held?.messages ?? [];
   const last = messages[messages.length - 1];

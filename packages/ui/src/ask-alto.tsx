@@ -99,7 +99,6 @@ function Messages({ assistant, about, starts }: { assistant: Assistant } & Omit<
   // A long answer is drawn a moment after its words came (markdown.tsx).
   const foot = useFoot(box, 24);
   useEffect(() => void markdown(), []);
-  useLayoutEffect(foot.keep, [turns]);
   return (
     <div ref={box} className="chat-scroll" {...foot.handlers}>
       {turns.length ? (
