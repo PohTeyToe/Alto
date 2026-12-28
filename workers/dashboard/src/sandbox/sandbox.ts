@@ -1914,9 +1914,11 @@ export function launch(
               if (liveFile?.guest && access.liveWorker === liveFile.actor && (access.day || access.role)) tellRefused(liveFile.id, access.day || access.role === "viewer" ? { code: "guest-day", message: DAY_OVER } : undefined);
               const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
               if (access.day) {
-                // It answers: what was said, or was about to be, of no answer goes.
-                if (own) late = void clearTimeout(late);
-                if (own && problem === "no-answer") found(null);
+                // The file answers: whatever was said over it, or was about to be, goes, as with any answer of its own.
+                if (own) {
+                  late = void clearTimeout(late);
+                  found(null);
+                }
                 return;
               }
               if (own && access.state === "ok") read = true;
