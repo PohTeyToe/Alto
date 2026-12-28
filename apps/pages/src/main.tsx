@@ -1520,10 +1520,14 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   if (coding && !project) setCoding(false);
   /** How far down its writing was as the tab opened, for the way back. */
   const depth = useRef(0);
-  const turn = (code: boolean) => {
+  /** To its Code tab, or back. A page that runs goes on with what was changed there; `start`: it runs from now on. */
+  const turn = (code: boolean, start = false) => {
+    // The files with what was typed last in them, which may still be on its way: read before the tab goes, and its fields with it.
+    const now = unsaved.size ? files.map((f) => ({ ...f, text: unsaved.get(f.path) ?? f.text })) : files;
     setAnnotating(false);
     if (code) depth.current = root.current!.closest(".page")!.scrollTop;
     setCoding(code);
+    if (start || (coding && !code && ran && JSON.stringify(ran.files) !== JSON.stringify(now))) setRan({ files: now });
   };
   useLayoutEffect(() => {
     root.current!.closest(".page")!.scrollTop = coding ? 0 : depth.current;
@@ -1535,19 +1539,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   /** Its files as they run since Run was pressed: no example runs before. */
   const [ran, setRan] = useState<Ran>();
   const edited = useMemo(() => !!ran && ran.files !== files && JSON.stringify(ran.files) !== JSON.stringify(files), [ran, files]);
-  /** The files with what was typed last in them, which may still be on its way. Read before the Code tab goes, and its fields with it. */
-  const asTyped = () => (unsaved.size ? files.map((f) => ({ ...f, text: unsaved.get(f.path) ?? f.text })) : files);
-  const run = () => {
-    const now = asTyped();
-    turn(false);
-    setRan({ files: now });
-  };
-  /** Back on Preview, a page that runs goes on with what was changed. */
-  const onCode = (code: boolean) => {
-    const now = asTyped();
-    turn(code);
-    if (!code && ran && JSON.stringify(ran.files) !== JSON.stringify(now)) setRan({ files: now });
-  };
+  const run = () => turn(false, true);
   /** The files this person took away here, or renamed: what was last typed in one doesn't bring it back. */
   const [taken] = useState(() => new Set<string>());
   /** The files as last drawn: a field that goes saves from the draw before, which still has the file that was taken away. */
@@ -1913,7 +1905,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
               edited={edited}
               running={!!ran}
               scripted
-              onCode={onCode}
+              onCode={turn}
               onRun={run}
               onStop={() => setRan(undefined)}
             />
