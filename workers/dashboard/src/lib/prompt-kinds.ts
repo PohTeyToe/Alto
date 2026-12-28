@@ -1,7 +1,7 @@
 // Alto's own questions, one list for the two places that read them: Layout mounts the prompt layer while any is
 // waiting, and PermissionPrompts shows one dialog at a time, the first kind here with a question. A new kind is added
 // here only (each keeps its queue in its own module: prompt-queue.ts).
-import { currentLimitNotice, currentPrompt, currentSetupNotice, onPrompts } from "./permissions";
+import { currentLimitNotice, currentPrompt, currentSetupNotice, onPrompts } from "../permissions/permissions";
 import { currentInsteadPrompt, onInsteadPrompts } from "./ai-instead";
 import { currentOwnerPrompt, onOwnerPrompts } from "./owner-prompts";
 import { currentDeletePrompt, onDeletePrompts } from "./delete-question";

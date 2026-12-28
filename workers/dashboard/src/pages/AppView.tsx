@@ -71,7 +71,7 @@ import { PageSkeleton } from "../components/SkeletonReveal";
 import { allLiveFiles, filesOfOthers, getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, shownHere, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../tabs/tab-ids";
 import { askInsteadOnOpen } from "../lib/ai-instead";
-import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
+import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../permissions/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
 import { appUrl, cleanAppPath, moveFor, otherLoad, pageAt, pageStep, withParam, type PageStep } from "../lib/app-url";
 import { canPush, countWrite, waiting, writeNow, writeSoon, type PageWrite } from "../lib/page-writes";
@@ -529,7 +529,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const navigateNow = useRef(navigate);
   navigateNow.current = navigate;
   // The mic, the clipboard and the local network go into the frame only once the app has the grant (frameAllowFor in
-  // src/lib/permissions.ts); alto.voice needs no delegation. The app asks for the clipboard when it needs it; an app
+  // src/permissions/permissions.ts); alto.voice needs no delegation. The app asks for the clipboard when it needs it; an app
   // that declares the local network is asked about as it opens, before it launches, and not again once dismissed (requestPermission).
   // The frame launches once they're read: its allow counts only when it navigates. Grants belong to the signer (`did`),
   // so the frame launches only with the grants of the bundle it runs: an update signed by another key reads (and asks)

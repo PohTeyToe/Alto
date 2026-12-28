@@ -1,5 +1,5 @@
 // Signed in, the account is the one copy of each app's AI grant and limit, its GitHub and Atmosphere grants and its
-// notifications grant (src/lib/permissions.ts inAccount). Every change to one is an op in this outbox, kept on the device and tagged with
+// notifications grant (src/permissions/permissions.ts inAccount). Every change to one is an op in this outbox, kept on the device and tagged with
 // the account it was made under, and sent in order until the account takes it. What the shell reads is the account's
 // answer with that account's waiting ops on top, so a change holds from the moment it's made: a Reset made while an
 // earlier upload waits replaces that upload, a limit set before the grant reaches the account goes after it, and No

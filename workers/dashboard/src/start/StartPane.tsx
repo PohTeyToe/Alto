@@ -34,7 +34,7 @@ import { signIn } from "../lib/sign-in";
 import { askHostsAgain } from "../lib/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import { launch } from "../lib/sandbox";
-import { frameAllowFor, grantsOf } from "../lib/permissions";
+import { frameAllowFor, grantsOf } from "../permissions/permissions";
 import { ready } from "../lib/opening";
 import { useOpenApp } from "../lib/use-open-app";
 import { NewFilePanel } from "./NewFilePanel";

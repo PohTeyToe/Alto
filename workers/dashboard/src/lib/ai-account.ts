@@ -7,7 +7,7 @@
 import { loadAccount } from "./cloud";
 import { RefusalError, answeredBody } from "./cloud-refusal";
 import { accountResource, decisionPut, type Clicked } from "./account-resource";
-import { moveSignedOutGrants } from "./permissions";
+import { moveSignedOutGrants } from "../permissions/permissions";
 import { flush } from "../permissions/grant-outbox";
 import { CapabilityError, OtherProviderError } from "./capabilities/errors";
 import { forgetAnthropicKey, loadAiSettings } from "./capabilities/settings";
@@ -77,7 +77,7 @@ export function takeAiPolicy(as: string, did: string, policy: CloudPolicy | null
 }
 
 /**
- * Signed in, once per page: a copy of the account's key goes from this device (dropKeyCopy), this device's signed-out grants move into the outbox (src/lib/permissions.ts
+ * Signed in, once per page: a copy of the account's key goes from this device (dropKeyCopy), this device's signed-out grants move into the outbox (src/permissions/permissions.ts
  * moveSignedOutGrants), and the outbox sends what waits (src/permissions/grant-outbox.ts). The key on this device never goes
  * to the account unasked: only Settings saves it.
  */

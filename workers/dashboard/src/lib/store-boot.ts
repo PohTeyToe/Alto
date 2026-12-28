@@ -3,7 +3,7 @@
 import type { InstalledApp } from "./apps";
 import { BOOT_PATH } from "../../../sandbox/src/config";
 import { getSalt, runsOn } from "./origins";
-import { frameAllowFor } from "./permissions";
+import { frameAllowFor } from "../permissions/permissions";
 import { sandboxOrigin } from "./sandbox";
 import { createSandboxFrame, type SandboxFrame, type SandboxFrameOptions } from "./sandbox-frame";
 import { chainOf, copyKey, labelInChain } from "../../../../packages/app-bundle/src/swbn/identity";

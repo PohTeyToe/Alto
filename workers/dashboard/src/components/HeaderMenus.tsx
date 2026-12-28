@@ -6,7 +6,7 @@ import { useAccounts, useCloudSignIn } from "../lib/accounts";
 import { appWithBundleId, type InstalledApp } from "../lib/apps";
 import { setDefaultHost } from "../lib/live-workers/saved-hosts";
 import { CLOUD } from "../lib/live-workers/model";
-import { grantsOf, requestPermission } from "../lib/permissions";
+import { grantsOf, requestPermission } from "../permissions/permissions";
 import { shownName } from "../lib/shown-name";
 import { applyUpdate, usePwa } from "../lib/pwa";
 import { openSettings } from "../settings/open";

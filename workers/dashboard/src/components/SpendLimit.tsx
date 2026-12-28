@@ -10,7 +10,7 @@ import { limitOf, localSpent, onBudgetChanged, setLimit } from "../lib/ai-budget
 import { loadCloudAi, onCloudAiChanged } from "../lib/ai-account";
 import type { Unread } from "../permissions/grant-outbox";
 import { useAccount } from "../lib/cloud";
-import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "../lib/permissions";
+import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "../permissions/permissions";
 import { ghostButton } from "./Button";
 import { noticeLine, settingsAside, settingsHint, settingsSaved } from "./looks";
 
