@@ -28,8 +28,23 @@ export async function together(server: ServerRepo, repo: string, at: string, as:
 async function run(server: ServerRepo, repo: string, at: string, as: string, writes: boolean): Promise<void> {
   const was = await read(repo, at);
   const sent = new Map(was.sent?.files);
-  const said = was.sent?.message ?? { text: "", v: 0 };
-  const known = was.sent?.last ?? 0;
+  let said = was.sent?.message ?? { text: "", v: 0 };
+  let known = was.sent?.last ?? 0;
+  const tried = was.sent?.tried;
+  if (tried) {
+    // An answer got lost, or the page went before it: what is there of that is what this device had sent.
+    const has = await server.draftRead(as, known);
+    for (const f of has.files) {
+      if (sent.get(f.path)?.v === f.v || !tried.files.some(([p]) => p === f.path)) continue;
+      const its = f.size === null ? null : await server.draftFile(as, f.path);
+      // Gone since the list.
+      if (its === undefined) continue;
+      const oid = its && (await blobId(its.data));
+      if (tried.files.some(([p, o]) => p === f.path && o === oid)) sent.set(f.path, { v: its?.v ?? f.v, oid, base: f.base });
+    }
+    if (tried.messages.includes(has.message.text)) said = has.message;
+    known = has.v || known;
+  }
   const oids = new Map(await Promise.all([...was.changes].map(async ([p, data]) => [p, data && (await blobId(data))] as const)));
 
   const changed = [...was.changes]
@@ -39,6 +54,19 @@ async function run(server: ServerRepo, repo: string, at: string, as: string, wri
   const drop = [...sent].filter(([p]) => !was.changes.has(p)).map(([path, { v }]) => ({ path, was: v }));
   const typed = was.message !== said.text;
   const message = typed && (writes || !was.message) ? { text: was.message, was: said.v } : undefined;
+  if (put.length || message)
+    await settle(repo, at, (now) => ({
+      now,
+      sent: {
+        files: [...sent],
+        message: said,
+        last: known,
+        tried: {
+          files: [...(tried?.files ?? []).filter(([p, o]) => !put.some((n) => n.path === p && n.oid === o)), ...put.map((p): [string, string | null] => [p.path, p.oid])],
+          messages: [...new Set([...(tried?.messages ?? []), ...(message ? [message.text] : [])])],
+        },
+      },
+    }));
   const { there, got } = put.length || drop.length || message ? await server.draftSave(as, known, { put, drop, message }) : { there: await server.draftRead(as, known), got: new Map<string, number>() };
 
   /** Changed here, and not taken by the server. */

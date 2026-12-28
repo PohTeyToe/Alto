@@ -27,7 +27,7 @@ const keptOf = (d: Draft | undefined): Kept => ({ changes: new Map(d?.changes), 
 const holds = (d: Kept) => d.changes.size > 0 || !!d.message;
 const put = (all: Map<string, Draft>, id: string, { changes, bases, message }: Kept) =>
   // One that the server has more of stays, to say there what is gone.
-  holds({ changes, bases, message }) || all.get(id)?.sent?.files.length || all.get(id)?.sent?.message.text ? all.set(id, { ...all.get(id), id, changes: [...changes], bases: [...bases].filter(([p]) => changes.has(p)), message }) : all.delete(id);
+  holds({ changes, bases, message }) || all.get(id)?.sent?.files.length || all.get(id)?.sent?.message.text || all.get(id)?.sent?.tried ? all.set(id, { ...all.get(id), id, changes: [...changes], bases: [...bases].filter(([p]) => changes.has(p)), message }) : all.delete(id);
 
 /** What a page changed since it last read `was`: only that is written, so two windows' changes come together. */
 export function since(was: Kept, now: Kept) {

@@ -37,6 +37,8 @@ export interface Sent {
   message: { text: string; v: number };
   /** The last number it gave then: where it doesn't know it any more, it was taken back to before, and what is missing there isn't gone. */
   last: number;
+  /** What it sent and heard no answer to: there, it is this device's own, and nobody else's. */
+  tried?: { files: [string, string | null][]; messages: string[] };
 }
 
 let dbPromise: Promise<IDBDatabase> | undefined;
