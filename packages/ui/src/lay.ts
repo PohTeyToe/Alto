@@ -24,18 +24,77 @@ export function lay(base: string, mine: string, theirs: string): { text: string;
 const linesOf = (text: string) => `\n${text.split("\n").map((line) => line.trimEnd()).join("\n").replace(/^\n+|\n+$/g, "")}\n`;
 
 /** Whether `own` has `text` already, as lines of its own: "no" isn't in "I know". */
-export const has = (own: string, text: string) => linesOf(own).includes(linesOf(text));
+const has = (own: string, text: string) => linesOf(own).includes(linesOf(text));
 
-/** Words sent with those they were changed from, whose answer didn't say that the file has them. */
-export type Unsure = { from: string; text: string };
-/** Whether what was typed in `sent` stands in `file`: `holds` also says yes where it can't tell, and then words that never reached the file would go. */
-const kept = ({ from, text }: Unsure, file: string) => {
+/** A save on its way: the words sent, and the file's they were changed from. */
+export type Save = { from: string; text: string; n: number; before: Save[] };
+/**
+ * Whether `file` has what was typed in a save nobody answered, so it isn't laid in twice: it stands there once more than
+ * before. A letter or two do that by chance, so for those what changed around them has to say so too (alto-ui/rebase's holds).
+ */
+const reached = ({ from, text }: Pick<Save, "from" | "text">, file: string) => {
   const { from: at, toB } = stretch(from, text);
   const typed = text.slice(at, toB).trim();
-  return !typed || file.split(typed).length > from.split(typed).length;
+  return typed ? file.split(typed).length > from.split(typed).length && (typed.length > 3 || holds(from, text, file)) : holds(from, text, file);
 };
-/** What a field's words are changed from, as the file now says `file`: `sent`, where the file has it after all (its answer was lost), so it isn't laid in twice; else `from`. */
-export const baseOf = (from: string, sent: Unsure | undefined, file: string): string => (sent && holds(sent.from, sent.text, file) && kept(sent, file) ? sent.text : from);
+/** The last of `saves` that `file` has. */
+const lastIn = (saves: readonly Save[], file: string) => saves.filter((save) => reached(save, file)).at(-1);
+
+/**
+ * What the words in a field were changed from, while its saves go out and are answered, fail, or are never answered: a
+ * save that failed may have reached the file all the same, which only shows in the file's next words. One field, one Base.
+ */
+export class Base {
+  #from: string;
+  /** The saves that failed since the file was heard, and that it didn't have then: one may still show in its next words. */
+  #unsure: Save[] = [];
+  #n = 0;
+
+  constructor(file: string) {
+    this.#from = file;
+  }
+
+  /** The file's words the field's are changed from now, or those last sent. */
+  get from(): string {
+    return this.#from;
+  }
+
+  /** The file says `file`: answers what the field's words were changed from, to lay the two together. */
+  heard(file: string): string {
+    const was = lastIn(this.#unsure, file)?.text ?? this.#from;
+    this.#unsure = [];
+    this.#from = file;
+    return was;
+  }
+
+  /** The field's words go out. */
+  sent(text: string): Save {
+    // What failed before is in these words too: once they are in the file, that says nothing of the earlier save.
+    const save = { from: this.#from, text, n: ++this.#n, before: this.#unsure };
+    this.#unsure = [];
+    this.#from = text;
+    return save;
+  }
+
+  /** The file has the save, and with it whatever failed before it. */
+  kept(save: Save): void {
+    this.#unsure = this.#unsure.filter((other) => other.n > save.n);
+  }
+
+  /** The save failed, and the file says `file` now. Answers whether its words are to be laid into the field again: the file's were heard without them meanwhile. */
+  failed(save: Save, file: string): boolean {
+    const { from, text, before } = save;
+    const there = lastIn([...before, save], file);
+    if (this.#from === text) {
+      this.#from = there?.text ?? from;
+      this.#unsure = there ? [] : [...before, save];
+      return false;
+    }
+    if (there === save) return false;
+    this.#unsure = [...this.#unsure, { ...save, from: this.#from, text: lay(from, text, this.#from).text }];
+    return true;
+  }
+}
 
 /** `text` below `own`, or in its place when that is blank; `own` as it is when it has it already. */
 export const below = (own: string, text: string) => (!text.trim() || has(own, text) ? own : own.trim() ? `${own.trimEnd()}\n\n${text}` : text);

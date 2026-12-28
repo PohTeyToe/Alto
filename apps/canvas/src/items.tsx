@@ -3,7 +3,7 @@
 // transform pans and zooms them all. Colors are the board's inks (styles.css), so each has its dark sheet.
 import { Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { escapes } from "alto-ui/keys";
-import { baseOf, lay, type Unsure } from "alto-ui/lay";
+import { Base, lay, type Save } from "alto-ui/lay";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Color, Dash, Fill, Font, Item, LineItem, NoteItem, PenItem, ShapeItem, TextItem } from "../backend/src/board";
 import { arrowPath, linePath, shapePath, strokePath, type Pt } from "./geometry";
@@ -82,8 +82,9 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
   /** The height the item needs to hold its words: a text is as tall as they are, a note has its margins around them. */
   const need = () => (item.kind === "text" ? node.current!.parentElement!.offsetHeight : node.current!.offsetHeight + 32);
   /** `given`: the words as the board last got them from here, or had them; undefined when it didn't take them. `typed`: something was, since the caret came. */
-  const [at] = useState(() => ({ board: item.text, text: item.text, from: item.text, given: undefined as string | undefined, caret: 0, typed: false, composing: false, open: false, sent: undefined as Unsure | undefined }));
+  const [at] = useState(() => ({ board: item.text, text: item.text, base: new Base(item.text), failed: [] as Save[], waits: undefined as Given | undefined, given: undefined as string | undefined, caret: 0, typed: false, composing: false, open: false }));
   at.board = item.text;
+  const [, drawAgain] = useState(0);
   useLayoutEffect(() => {
     const el = node.current!;
     if (!at.open && el.textContent !== item.text) el.textContent = item.text;
@@ -95,11 +96,10 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
   /** Lays what somebody else wrote since together with what is here. */
   const hear = () => {
     const el = node.current;
-    if (!el || !at.open || at.composing || at.board === at.from) return;
+    if (!el || !at.open || at.composing || at.board === at.base.from) return;
     const mine = written();
-    const both = lay(baseOf(at.from, at.sent, at.board), mine, at.board);
-    at.sent = undefined;
-    at.from = at.given = at.board;
+    const both = lay(at.base.heard(at.board), mine, at.board);
+    at.given = at.board;
     at.text = both.text;
     if (both.text === mine) return;
     const [start, end] = selectionIn(el) ?? [at.caret, at.caret];
@@ -108,31 +108,44 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     setWords(el, both.text, [both.text.slice(to, till) === mine.slice(start, end) ? to : till, till]);
     at.caret = till;
   };
+  /** What the board didn't take, once this is drawn without it: until then `item` still has those words, as if the board did. */
+  const settle = () => {
+    for (const sent of at.failed.splice(0)) {
+      if (!at.base.failed(sent, at.board) || !node.current) continue;
+      // The board's words were heard without them, and so these are too by now.
+      const again = lay(sent.from, sent.text, written());
+      if (again.text !== at.text) setWords(node.current, (at.text = again.text), [again.text.length, again.text.length]);
+    }
+    const how = at.waits;
+    at.waits = undefined;
+    if (how) give(how);
+  };
+  useLayoutEffect(() => settle());
   useLayoutEffect(hear, [item.text]);
   const give = (how: Given) => {
     clearTimeout(pause.current);
     const el = node.current;
     if (!at.open) return;
+    if (at.failed.length) {
+      // Until the next draw nobody knows what these words are changed from. As they go from the page there is none.
+      if (how !== "left" && how !== "hidden") return void (at.waits = how);
+      settle();
+    }
     if (el) at.text = written();
-    const { text, from } = at;
+    const { text, base } = at;
     const typed = text !== at.given || !el;
     if (how === "left") at.open = false;
     // Text with no words goes as the caret leaves it, not before.
     if (how !== "left" && (!typed || (item.kind === "text" && !text.trim()))) return;
-    at.given = at.from = text;
+    at.given = text;
+    const sent = base.sent(text);
     // Without the least height the item keeps meanwhile: the words' own, and the margins around them (styles.css).
-    void onText(typed ? text : undefined, el ? el.offsetHeight + (item.kind === "text" ? 8 : 32) : 0, how, from, at.caret).then((took) => {
-      if (took || !at.open) return;
-      // The board's words may be without them again, and these too by now.
-      if (at.from === text) {
-        at.from = baseOf(from, (at.sent = { from, text }), at.board);
-        at.given = undefined;
-        return;
-      }
-      at.sent = { from: at.from, text: lay(from, text, at.from).text };
-      const again = lay(from, text, written());
-      if (node.current && again.text !== at.text) setWords(node.current, (at.text = again.text), [again.text.length, again.text.length]);
+    void onText(typed ? text : undefined, el ? el.offsetHeight + (item.kind === "text" ? 8 : 32) : 0, how, sent.from, at.caret).then((took) => {
+      if (took) return base.kept(sent);
+      if (!at.open) return;
+      at.failed.push(sent);
       at.given = undefined;
+      drawAgain((n) => n + 1);
     });
   };
   const latest = useRef(give);
@@ -142,8 +155,9 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     const el = node.current!;
     at.open = true;
     at.typed = at.composing = false;
-    at.sent = undefined;
-    at.from = item.text;
+    // The same Base: words given before the caret left can still be refused.
+    at.base.heard(item.text);
+    at.waits = undefined;
     at.given = at.text = written();
     const hidden = () => document.visibilityState === "hidden" && latest.current("hidden");
     const leave = () => latest.current("hidden");

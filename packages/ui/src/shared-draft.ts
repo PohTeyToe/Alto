@@ -2,7 +2,7 @@
 // while its person types, laid together with theirs (lay.ts), and what they typed is saved with the words it was changed
 // from, so the file can lay it together too.
 import { useEffect, useRef, useState, type ChangeEvent, type CompositionEvent, type FocusEvent } from "react";
-import { baseOf, has, lay, layInto, type Unsure } from "./lay";
+import { Base, lay, layInto, type Save } from "./lay";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -18,48 +18,57 @@ const PAUSE_MS = 600;
 export function useSharedDraft(value: string, save: (text: string, from: string) => Promise<boolean>, { required = false } = {}) {
   /** What the field shows while somebody is in it, or while it has words the file hasn't; the file's own else. */
   const [draft, setDraft] = useState<string>();
+  const [, drawAgain] = useState(0);
   // Read and set by events, which may come between two draws: the field's words and the file's they were changed from never part.
-  const [at] = useState(() => ({ file: value, text: value, from: value, held: false, typed: false, composing: false, sent: undefined as Unsure | undefined, field: null as Field | null, pause: undefined as ReturnType<typeof setTimeout> | undefined }));
+  const [at] = useState(() => ({ file: value, text: value, base: new Base(value), failed: [] as Save[], waits: false, held: false, typed: false, composing: false, field: null as Field | null, pause: undefined as ReturnType<typeof setTimeout> | undefined }));
   at.file = value;
   const put = (text: string) => setDraft((at.text = text));
   const hold = () => {
     if (at.held) return;
     at.held = true;
-    at.sent = undefined;
-    at.from = at.file;
+    // The same Base: a save sent before the caret left can still fail.
+    at.base.heard(at.file);
     put(at.file);
   };
   /** What came from the file since, laid under what is in the field. Not into words being composed (Japanese, an accent). */
   const hear = () => {
-    if (!at.held || at.composing || at.file === at.from) return;
-    const from = baseOf(at.from, at.sent, at.file);
+    if (!at.held || at.composing || at.file === at.base.from) return;
+    const from = at.base.heard(at.file);
     const text = at.field ? layInto(at.field, from, at.field.value, at.file) : lay(from, at.text, at.file).text;
-    at.sent = undefined;
-    at.from = at.file;
     put(text);
   };
   const commit = async (going = false): Promise<boolean> => {
     clearTimeout(at.pause);
-    const [text, from] = [at.text.trim(), at.from];
-    if (!at.held || (required && !text) || (text === from.trim() && !going)) return true;
-    at.from = text;
-    if (await save(text, from)) return true;
-    // Not kept, so the file's words may be without them again, and the field's too by now.
-    if (at.from === text) at.from = baseOf(from, (at.sent = { from, text }), at.file);
-    else if (at.file !== text && !has(at.file, text)) {
-      at.sent = { from: at.from, text: lay(from, text, at.from).text };
-      const again = lay(from, text, at.text).text;
+    // Until the next draw nobody knows what the last save's words are changed from now (settle).
+    if (at.failed.length) return (at.waits = true), false;
+    const [text, base] = [at.text.trim(), at.base];
+    if (!at.held || (required && !text) || (text === base.from.trim() && !going)) return true;
+    const sent = base.sent(text);
+    if (await save(text, sent.from)) return base.kept(sent), true;
+    at.failed.push(sent);
+    drawAgain((n) => n + 1);
+    return false;
+  };
+  /** Saves that failed, once the page is drawn without them: until then `value` still has their words, as if the file did. */
+  const settle = () => {
+    for (const sent of at.failed.splice(0)) {
+      if (!at.base.failed(sent, at.file)) continue;
+      // The file's words were heard without them, and so the field's are too by now.
+      const again = lay(sent.from, sent.text, at.text).text;
       if (at.field) at.field.value = again;
       put(again);
     }
-    return false;
+    if (!at.waits) return;
+    at.waits = false;
+    void commit();
   };
-  const latest = useRef({ hear, commit });
-  latest.current = { hear, commit };
+  const latest = useRef({ hear, commit, settle });
+  latest.current = { hear, commit, settle };
+  useEffect(() => latest.current.settle());
   useEffect(() => latest.current.hear(), [value]);
   useEffect(() => {
     // Neither a pause nor the caret leaving comes when the tab is closed, reloaded or follows a link, or a phone puts it away.
-    const leave = () => void latest.current.commit();
+    const leave = () => (latest.current.settle(), void latest.current.commit());
     const hidden = () => document.visibilityState === "hidden" && leave();
     // Before what else hears the page go (capture), which sends or keeps what the file has by then.
     addEventListener("pagehide", leave, true);
@@ -67,6 +76,7 @@ export function useSharedDraft(value: string, save: (text: string, from: string)
     return () => {
       removeEventListener("pagehide", leave, true);
       document.removeEventListener("visibilitychange", hidden, true);
+      latest.current.settle();
       void latest.current.commit(!!at.field && at.typed);
     };
   }, []);
