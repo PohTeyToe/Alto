@@ -237,8 +237,6 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
     setToasts([{ id, text, busy: true }]);
     work.then(() => setToasts((all) => all.filter((t) => t.id !== id)), problem);
   }
-  /** Nothing in it yet but its welcome, so a copy can take its place (the host has the last word). */
-  const isNew = !state.threads.length && !state.agents.length && !state.categories.length && state.channels.every((c) => !c.last || c.id === state.community.welcome);
   const invite = () => void alto.share(worker.id).catch(problem);
 
   /** A thread that has something new for the person: they follow it (they have a marker in it), or it mentions them. */
@@ -364,7 +362,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
         toggles={{ right: false }}
         sizes={{ right: ["296px", "240px", "420px"] }}
         headers={{
-          left: <CommunityMenu name={state.community.name} isAdmin={isAdmin} canInvite={rank === "owner"} onInvite={invite} onDownload={() => busy("Preparing a copy", downloadCopy(worker, state.community.name))} onImport={rank === "owner" && isNew ? (file) => busy("Bringing the copy in", importCopy(send, file)) : undefined} onSettings={() => setEditing({ what: "community" })} onNewChannel={() => setEditing({ what: "channel", category: null })} onNewCategory={() => setEditing({ what: "category" })} />,
+          left: <CommunityMenu name={state.community.name} isAdmin={isAdmin} canInvite={rank === "owner"} onInvite={invite} onDownload={() => busy("Preparing a copy", downloadCopy(worker, state.community.name))} canImport={rank === "owner" && state.isNew} onImport={(file) => busy("Bringing the copy in", importCopy(send, file))} onSettings={() => setEditing({ what: "community" })} onNewChannel={() => setEditing({ what: "channel", category: null })} onNewCategory={() => setEditing({ what: "category" })} />,
           main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).map((p) => p.message)} pinned={() => send.pinned(channel.id)} threads={channel.forum ? [] : threads} unreadThread={unreadThread} onThread={openThread} inThread={!!thread} onMembers={toMembers} nameOf={nameOf} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onAgent={addAgent && (() => addAgent(channel.id))} onDelete={() => setDeleting({ channel })} onShare={invite} />,
           right: thread && channel ? (
             <ThreadHead
@@ -593,7 +591,7 @@ const ThreadStart = ({ thread, tags }: { thread: Thread; tags: string[] }) => (
 );
 
 /** The left header: the community's name as a pill, with its menu. */
-function CommunityMenu({ name, isAdmin, canInvite, onInvite, onDownload, onImport, onSettings, onNewChannel, onNewCategory }: { name: string; isAdmin: boolean; canInvite: boolean; onInvite: () => void; onDownload: () => void; onImport?: (file: File) => void; onSettings: () => void; onNewChannel: () => void; onNewCategory: () => void }) {
+function CommunityMenu({ name, isAdmin, canInvite, onInvite, onDownload, canImport, onImport, onSettings, onNewChannel, onNewCategory }: { name: string; isAdmin: boolean; canInvite: boolean; onInvite: () => void; onDownload: () => void; canImport: boolean; onImport: (file: File) => void; onSettings: () => void; onNewChannel: () => void; onNewCategory: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -629,7 +627,7 @@ function CommunityMenu({ name, isAdmin, canInvite, onInvite, onDownload, onImpor
         <Item icon={Download01Icon} onSelect={onDownload}>
           Download a copy
         </Item>
-        {onImport && (
+        {canImport && (
           <Item icon={Upload01Icon} onSelect={() => picker.current?.click()}>
             Bring in a copy
           </Item>
@@ -639,7 +637,8 @@ function CommunityMenu({ name, isAdmin, canInvite, onInvite, onDownload, onImpor
         const file = e.target.files?.[0];
         // The same file may be picked again.
         e.target.value = "";
-        if (file) onImport?.(file);
+        // Somebody may have written meanwhile: the host then says why it can't come in.
+        if (file) onImport(file);
       }} />
     </>
   );

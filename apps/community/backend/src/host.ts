@@ -297,7 +297,7 @@ export class Store {
     const pins = this.#sql(`SELECT channel, message, by_, at FROM pins ORDER BY at`).map((r) => ({ channel: String(r.channel), message: String(r.message), by: String(r.by_), at: Number(r.at) }));
     const reads: State["reads"] = {};
     for (const r of this.#sql(`SELECT user, stream, last_n FROM reads`)) (reads[String(r.user)] ??= {})[String(r.stream)] = Number(r.last_n);
-    return { community: this.community(), categories, channels, threads: this.threads(), members: this.members(people), agents: this.agents(), sessions: this.sessions(), pins, reads, mentions: this.unread(), here: [], removed: this.removed(people), touched: [] };
+    return { community: this.community(), categories, channels, threads: this.threads(), members: this.members(people), agents: this.agents(), sessions: this.sessions(), pins, reads, mentions: this.unread(), here: [], removed: this.removed(people), touched: [], isNew: this.isNew() };
   }
 
   agents(): Agent[] {
@@ -1586,6 +1586,11 @@ const CommunityHost = resource((file: CommunityFile) => {
     },
   });
 
+  // After each change of the state, whatever made it: the page offers to bring a copy in only while onlyNew takes one.
+  useEffect(() => {
+    const isNew = file.store.isNew();
+    if (state.isNew !== isNew) state.isNew = isNew;
+  });
   // Who is on the file, once the host is up; and again as Alto says someone came, went or changed role.
   useEffect(() => void refresh(), [file]);
   useEffect(

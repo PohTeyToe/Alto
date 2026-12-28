@@ -90,7 +90,7 @@ export type Pin = { channel: string; message: string; by: string; at: number };
  * page lets go of a removed agent's. `here`: who has the community open now.
  * `removed`: who was removed, by id, for the owner's pages alone (null for anyone else's). `touched`: the last messages
  * changed or deleted and the stream each is in, `v` counting up: a page that has one its stream's document no longer
- * holds reads it again.
+ * holds reads it again. `isNew`: whether a copy may still be brought in (host.ts Store.isNew).
  */
 export type State = {
   community: Community;
@@ -106,6 +106,7 @@ export type State = {
   here: string[];
   removed: Record<string, Removed> | null;
   touched: { id: string; stream: string; v: number }[];
+  isNew: boolean;
 };
 
 /** The words a reply quotes: the start of the message it answers and how many files it has, or that it was deleted. */
