@@ -7,6 +7,8 @@ import { SCHEDULE_LIMITS } from "./kit.ts";
 const CHECK_MS = 10_000;
 /** How soon a file that found every box slot in use is tried again. */
 const BUSY_MS = 5_000;
+// The kit exports this limit but omits it from its declaration.
+const { wakeGapMs } = SCHEDULE_LIMITS as typeof SCHEDULE_LIMITS & { wakeGapMs: number };
 
 type Next = number | "read";
 
@@ -38,6 +40,8 @@ export function createWakes(o: {
   // A read can wait alongside an existing wake. The wake may come first, or the kit may read the same
   // time and skip setting it again. A file still runs only one read or wake at a time.
   const next = new Map<string, number>();
+  // Eviction loses the kit's last wake time. Keep the gap even when the file has no schedules left.
+  const gaps = new Map<string, number>();
   const reads = new Map<string, Retry>();
   /** A failed wake is forgotten only when a wake succeeds, the box starts or the file is deleted. */
   const failing = new Map<string, Retry>();
@@ -52,9 +56,19 @@ export function createWakes(o: {
     if (!on) return;
     const wall = o.now();
     const monotonic = performance.now();
+    let delay = Infinity;
+    for (const [id, until] of gaps) {
+      if (until <= wall) gaps.delete(id);
+      else {
+        // As in Schedules, a clock set back can't make the last wake later than now.
+        const end = Math.min(until, wall + wakeGapMs);
+        if (end < until) gaps.set(id, end);
+        delay = Math.min(delay, end - wall);
+      }
+    }
     // Keep the requested time in `next` so starting the box can lift just the retry delay.
     const queue: { id: string; at: Next; wait: number }[] = Array.from(next, ([id, at]) => {
-      const wallWait = at - wall;
+      const wallWait = Math.max(at, gaps.get(id) ?? at) - wall;
       const retry = failing.get(id);
       return { id, at, wait: retry ? Math.max(wallWait, retry.until - monotonic) : wallWait };
     });
@@ -64,8 +78,8 @@ export function createWakes(o: {
       if (waking.size >= o.atOnce) return;
       if (waking.has(id)) continue;
       if (wait > 0) {
-        timer = setTimeout(tick, Math.min(Math.ceil(wait), CHECK_MS)).unref();
-        return;
+        delay = Math.min(delay, wait);
+        break;
       }
       if (at !== "read") {
         next.delete(id);
@@ -82,6 +96,7 @@ export function createWakes(o: {
         });
       waking.set(id, { ended });
     }
+    if (delay < Infinity) timer = setTimeout(tick, Math.min(Math.ceil(delay), CHECK_MS)).unref();
   }
 
   /** When a file wakes next, now that its wake ended: a failed one is tried again later each time, never before the time asked for since. */
@@ -145,6 +160,9 @@ export function createWakes(o: {
       else next.set(id, at);
       tick();
     },
+    woke(id: string, at: number) {
+      if (on && waking.get(id)?.asked !== "gone") gaps.set(id, at + wakeGapMs);
+    },
     /** `id`'s box started, for a call say: if its wakes failed, what kept it from starting is over, and what is due wakes it now. */
     started(id: string) {
       if (waking.has(id) || !failing.delete(id) || !next.has(id)) return;
@@ -155,6 +173,7 @@ export function createWakes(o: {
       const running = waking.get(id);
       if (running) running.asked = "gone";
       failing.delete(id);
+      gaps.delete(id);
       reads.delete(id);
       next.delete(id);
       tick();
@@ -167,6 +186,7 @@ export function createWakes(o: {
     async stop() {
       on = false;
       clearTimeout(timer);
+      gaps.clear();
       await Promise.all([...waking.values()].map((w) => w.ended));
     },
   };

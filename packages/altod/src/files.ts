@@ -76,6 +76,8 @@ export interface FilesOptions {
   onScheduleError?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
+  /** When a completed wake began, after its box was ready. */
+  onWoke: (file: string, at: number) => void;
   /** Queues a schedule read unless one is already waiting. */
   retryRead: (file: string, why: string) => void;
   /** Files whose schedules still need to be read on a retry or when the file opens. */
@@ -929,6 +931,7 @@ function openFile(o: FilesOptions) {
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
         await withWorker(async () => {});
+        const wokeAt = o.now();
         // A build switch between deliveries can fail before the next handler is called.
         const end = await schedules.run(
           async (...due) => {
@@ -952,6 +955,7 @@ function openFile(o: FilesOptions) {
         // Settling the file as its box started can have set the wake that run() takes as spent.
         schedules.forget();
         await schedules.arm();
+        o.onWoke(id, wokeAt);
         return new Response(null, { status: 204 });
       } catch (e) {
         // wakes.ts wakes the file again on its own: a schedule or a cancel until then sets the wake whatever it was.

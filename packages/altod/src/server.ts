@@ -279,6 +279,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           onAppLog: options.onLog ?? appLog.line,
           onScheduleError: options.onLog ?? scheduleError,
           setWake: wakes.set,
+          onWoke: wakes.woke,
           restores,
           onStarted: wakes.started,
           appOrigins: (did) => [...(appOrigins.get(did) ?? [])].sort(),
