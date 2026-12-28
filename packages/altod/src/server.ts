@@ -369,7 +369,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (!refused && !activeFiles.has(id) && !(await runnableBuild({ store, dataDir }, file.build)))
       return { why: "This file's build isn't on this host any more.", busy: false };
     const call = new Request(`${INTERNAL}/${id}/control/wake`, { method: "POST" });
-    const detail: Pick<NotWoken, "missing"> = {};
+    const detail: Pick<NotWoken, "hostDetail"> = {};
     const res = refused ? file : await wakeDetail.run(detail, callFile, id, call, () => undefined);
     if (res.ok) return;
     const { message } = (await res.json().catch(() => ({}))) as { message?: string };

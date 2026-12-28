@@ -18,8 +18,8 @@ type Retry = NotWoken & { tries: number; until: number };
 /** Why a file's schedules couldn't be read or run. Neither costs a handler a try. */
 export interface NotWoken {
   why: string;
-  /** The host's repair instructions can name different paths while the reason stays the same. */
-  missing?: string;
+  /** Different host errors and paths can give the caller the same message. */
+  hostDetail?: string;
   /** Every box slot is in use. */
   busy: boolean;
 }
@@ -116,7 +116,8 @@ export function createWakes(o: {
     const before = retries.get(id);
     const tries = before?.tries ?? 0;
     // Once for each reason, however often it is tried again.
-    if (failed.missing && failed.missing !== before?.missing) o.onLog(id, failed.missing);
+    if (failed.hostDetail && failed.hostDetail !== before?.hostDetail)
+      o.onLog(id, failed.hostDetail);
     if (failed.why !== before?.why) {
       const line = at === "read" ? failed.why : `its due schedules wait: ${failed.why}`;
       if (at === "read" || failed.busy) o.log(`${id}: ${line}`);

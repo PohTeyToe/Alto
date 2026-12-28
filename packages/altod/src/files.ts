@@ -438,9 +438,14 @@ interface DatabaseIdentities {
   box?: string | undefined;
 }
 
-// A wake can find missing data before taking a slot or inside an open box. Keep the paths
-// with that wake for logging, out of the response and separate from concurrent calls.
-export const wakeDetail = new AsyncLocalStorage<{ missing?: string }>();
+// Keep local paths with this wake for logging, out of the response and separate from concurrent calls.
+export const wakeDetail = new AsyncLocalStorage<{ hostDetail?: string }>();
+
+function logOpenError(o: Pick<FilesOptions, "onLog">, id: string, line: string) {
+  const wake = wakeDetail.getStore();
+  if (wake) wake.hostDetail = line;
+  else o.onLog?.(id, line);
+}
 
 /**
  * Refuses a file that has run and has lost a piece of its data (a backup without one of its folders, a disk that isn't
@@ -467,9 +472,7 @@ export function checkData(
   o.unarmed.add(id);
   if (!missing.length) throw new FileError("box-stopped", "This file's data was replaced on this host. Call it again to open what is there now.", 503);
   const line = `Did not open this file because its data is missing or incomplete at ${missing.join(", ")}. Stop altod first, then replace the file's whole boxes/${id} and host/${id} folders from a backup (README, "Attachment storage and backups").`;
-  const wake = wakeDetail.getStore();
-  if (wake) wake.missing = line;
-  else o.onLog?.(id, line);
+  logOpenError(o, id, line);
   throw new FileError(
     "data-missing",
     "This file's data is missing or incomplete on this host, so it can't open. Stop altod first, then replace the file's boxes/<id> and host/<id> folders from a backup. altod's log names the affected paths.",
@@ -503,7 +506,8 @@ function openError(o: OpenOptions, id: string, e: unknown) {
   if (o.unarmed.has(id) && isRetryableScheduleReadError(e))
     o.retryRead(id, `could not read its schedules: ${messageOf(e)}`);
   const full = noRoomToOpen(e, o.dataDir);
-  o.onLog?.(id, `Could not open this file${full ? " (the disk is full)" : ""}: ${messageOf(e)}`);
+  const line = `Could not open this file${full ? " (the disk is full)" : ""}: ${messageOf(e)}`;
+  logOpenError(o, id, line);
   const message = full
     ? "This host's disk is full, so it can't open this file. Free some space there, then try again."
     : "altod couldn't open this file; its log says why.";
