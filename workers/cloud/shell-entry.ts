@@ -45,6 +45,7 @@ import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../das
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./dbat";
 import { DECIDED_AGE_MAX_MS, type By } from "./decided";
+import type { AppStore } from "./app-store";
 import type { AppPerson } from "./people";
 import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
@@ -558,6 +559,9 @@ let dbatKeyCache: { signing: SigningKey; jwk: JsonWebKey } | undefined;
 /** What an access token says of itself. Only of one that #person has just verified. */
 const claimsIn = (accessToken: string) => JSON.parse(new TextDecoder().decode(fromBase64(accessToken.split(".")[1]!))) as { iat: number; sid?: string };
 
+/** An app's store as another object calls it: only the named calls, so the type check says which of the two (#storeOf, #storeToRead) a read belongs to. */
+type StoreCalls<K extends keyof AppStore> = { [M in K]: AppStore[M] extends (...args: infer A) => infer R ? (...args: A) => Promise<Awaited<R>> : never };
+
 export class ShellEntry extends WorkerEntrypoint<Env> {
   // --- DBAT (workers/cloud/dbat.ts): the dashboard's broker routes (workers/dashboard/dbat.ts) call these.
 
@@ -750,16 +754,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /** An app's builds uploaded to the App Store, newest first: the dashboard lists them in the app's feed. */
   async storeFeed(did: string): Promise<Upload[]> {
-    return (await this.#storeOf(did)).published(did);
+    return (await this.#storeToRead(did)).published(did);
   }
 
   /** `did`'s app's store, under the DID its data is kept by (did-alias.ts). */
-  async #storeOf(did: string): Promise<any> {
+  async #storeOf(did: string): Promise<StoreCalls<"fetch" | "partOpen" | "peopleOf" | "remove" | "setSecrets">> {
     return storeOf(this.ctx.exports, did);
   }
 
-  /** The same, only to read a public build from: doesn't wait for the list of moved apps while this isolate has a recent one. */
-  #storeToRead(did: string): Promise<any> {
+  /** The same, only to read public builds from: doesn't wait for the list of moved apps while this isolate has a recent one. */
+  #storeToRead(did: string): Promise<StoreCalls<"get" | "latest" | "published">> {
     return storeOf(this.ctx.exports, did, (work) => this.ctx.waitUntil(work));
   }
 
