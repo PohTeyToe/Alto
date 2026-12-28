@@ -418,6 +418,8 @@ export interface EditorOptions {
   page(): Page;
   /** The person changed the page: what changed. */
   onChange(edit: Edit): void;
+  /** A paste failed before changing the page. */
+  onProblem(error: unknown): void;
   /** What is selected, or the "/" or "@" being typed after, changed. */
   onSelect(): void;
   /** A key, before the editor acts on it. True: it is taken. */
@@ -1275,7 +1277,14 @@ export class Editor {
       return true;
     }
     if (data.types.some((type) => type !== "text/plain") || !text.includes("\n")) return false;
-    const pasted = fromText(text);
+    let pasted: Loose[];
+    try {
+      pasted = fromText(text);
+    } catch (error) {
+      e.preventDefault();
+      this.#opts.onProblem(error);
+      return true;
+    }
     if (!pasted.length) return false;
     e.preventDefault();
     s.insertNodes($nodes(pasted));

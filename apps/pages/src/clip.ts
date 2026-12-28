@@ -196,7 +196,12 @@ export function fromText(text: string): Loose[] {
       const rows = [cellsOf(line)];
       let j = i + 2;
       for (; j < lines.length && lines[j]!.includes("|") && lines[j]!.trim(); j++) rows.push(cellsOf(lines[j]!));
-      out.push({ kind: "table", text: tableText(rows.slice(0, TABLE.rows).map((r) => r.slice(0, TABLE.columns))) });
+      if (rows.length > TABLE.rows || rows.some((row) => row.length > TABLE.columns)) {
+        throw new Error(
+          `Split the table starting on line ${i + 1}. Each table can have up to ${TABLE.rows} rows and ${TABLE.columns} columns.`,
+        );
+      }
+      out.push({ kind: "table", text: tableText(rows) });
       i = j - 1;
       continue;
     }

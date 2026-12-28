@@ -1608,8 +1608,9 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   /** The sections of the "/" menu that have a row now. */
   const sections = GROUPS.filter((group) => found.some((k) => k.group === group));
 
+  const problem = (e: unknown) => say(errorText(e), true);
   // What the editor asks of the page reads the page as it is now.
-  const now = { state, send, found, at, slash, offering, tags, choose, openLink };
+  const now = { state, send, problem, found, at, slash, offering, tags, choose, openLink };
   const latest = useRef(now);
   latest.current = now;
 
@@ -1618,6 +1619,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
       id: newId,
       page: () => latest.current.state,
       onChange: (edit) => latest.current.send(edit),
+      onProblem: (e) => latest.current.problem(e),
       onSelect: redraw,
       onKey(e) {
         const { found, at, slash, offering, tags, choose } = latest.current;
@@ -2492,7 +2494,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
         </Panel>
       )}
       {/* The file Import reads, picked in the browser's own dialog. */}
-      <input ref={chooser} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onChange={(e) => (void bring(e.target.files?.[0]), (e.target.value = ""))} />
+      <input ref={chooser} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onChange={(e) => (void bring(e.target.files?.[0]).catch(problem), (e.target.value = ""))} />
       <Dialog open={!!templates} onOpenChange={(open) => !open && setTemplates(false)} title="Templates" about={templates === "here" && blank && canEdit ? "Pick one to start this page with." : "Pick one to start a new page with."} width={960}>
         <div className="templates">
           {TEMPLATES.map((t) => (

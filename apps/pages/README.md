@@ -11,6 +11,9 @@ both changed the same words both versions stand, one below the other
 (`alto-ui/lay-blocks`). An agent's edit replaces the block. The editor is Lexical (`src/editor.ts`); a
 block's words are inline Markdown (`backend/src/doc.ts` says how).
 
+- **Markdown tables.** When you import or paste plain text, Pages stops before
+  changing the page if a table exceeds 200 rows (including the header) or 20
+  columns. The alert gives the table's starting line so you can split it and try again.
 - **Subpages and links.** A page can be inside another (its `parent`), and a
   link can go to another of the person's pages (`page:<file id>`).
 - **"@"** opens a menu of who the page is shared with, a few days, and what
