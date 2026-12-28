@@ -242,14 +242,14 @@ export class Tree {
     return out;
   }
 
-  /** The names nothing new in a folder can have, lowercased: those in it (#inFolder), and those whose address is kept (#kept). */
-  #taken(folder: string, except?: { app?: string; id: string }): { has(name: string): boolean } {
-    const here = this.#inFolder(folder, except);
+  /** The names `who` (a file's app and id, or a folder's id) can't have in a folder, lowercased: those in it (#inFolder), and those whose address is kept (#kept). */
+  #taken(folder: string, who: { app?: string; id: string }): { has(name: string): boolean } {
+    const here = this.#inFolder(folder, who);
     const at = this.#folderPath(folder).map(key);
     const kept = (name: string) => {
       const kind = this.#kept([...at, name].join("/"));
       // One that had this very address, before that file was handed over, may come back to it.
-      return kind === "exact" || (kind === "ending" && !(except?.app && this.#had([...at, name], except.id)));
+      return kind === "exact" || (kind === "ending" && !(who.app && this.#had([...at, name], who.id)));
     };
     return { has: (name) => here.has(name) || kept(name) };
   }
@@ -315,7 +315,7 @@ export class Tree {
       return this.get(app, id)!;
     }
     if (folder !== ROOT && !this.#folder(folder)) folder = ROOT;
-    const name = freeName(baseName(base), this.#taken(folder));
+    const name = freeName(baseName(base), this.#taken(folder, { app, id }));
     this.sql.exec(`INSERT INTO files (app, id, folder, name, named, created, since) VALUES (?, ?, ?, ?, ?, ?, ?)`, app, id, folder, name, named ? 1 : null, now, this.#step());
     return this.get(app, id)!;
   }
@@ -329,7 +329,7 @@ export class Tree {
     if (!f.draft) throw new DriveError(`This file is saved already, as "${shown(f.name)}".`, "saved", 409);
     this.#needFolder(folder);
     const wanted = cleanName(raw);
-    if (this.#taken(folder).has(key(wanted))) {
+    if (this.#taken(folder, { app, id }).has(key(wanted))) {
       throw this.#nameTaken(folder, wanted, folder === ROOT ? "here" : "there");
     }
     this.sql.exec(`UPDATE files SET folder = ?, name = ?, named = 1, draft = NULL, since = ? WHERE app = ? AND id = ?`, folder, wanted, this.#step(), app, id);
@@ -368,7 +368,7 @@ export class Tree {
     const f = this.#needFile(app, id, from);
     this.#needFolder(folder);
     if (f.folder === folder && !f.draft) return f;
-    const taken = this.#taken(folder);
+    const taken = this.#taken(folder, { app, id });
     const name = f.draft && !f.named ? freeName(f.name, taken) : f.name;
     if (taken.has(key(name))) throw this.#nameTaken(folder, name, "there");
     this.#leaves(app, id);
@@ -392,7 +392,7 @@ export class Tree {
       return this.get(app, id);
     }
     const folder = f.folder === ROOT || this.#folder(f.folder) ? f.folder : ROOT;
-    const name = freeName(f.name, this.#taken(folder));
+    const name = freeName(f.name, this.#taken(folder, { app, id }));
     this.sql.exec(`UPDATE files SET trashed = NULL, folder = ?, name = ?, since = ? WHERE app = ? AND id = ?`, folder, name, this.#step(), app, id);
     return this.get(app, id);
   }
@@ -501,7 +501,7 @@ export class Tree {
     const n = this.sql.exec(`SELECT count(*) AS n FROM folders`).toArray()[0]!.n as number;
     if (n >= DRIVE_LIMITS.folders) throw new DriveError(`You can have at most ${DRIVE_LIMITS.folders} folders here.`, "too-many", 507);
     const id = newId();
-    this.sql.exec(`INSERT INTO folders (id, parent, name, created, color, icon, since) VALUES (?, ?, ?, ?, ?, ?, ?)`, id, parent, freeName(base, this.#taken(parent)), now, color, icon, this.#step());
+    this.sql.exec(`INSERT INTO folders (id, parent, name, created, color, icon, since) VALUES (?, ?, ?, ?, ?, ?, ?)`, id, parent, freeName(base, this.#taken(parent, { id })), now, color, icon, this.#step());
     return this.#folder(id)!;
   }
 
