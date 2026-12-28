@@ -42,7 +42,7 @@ export function Welcome() {
       {/* The video takes its room: with both, the last line is out of sight on a 720px screen. */}
       {!video && <AltoFace size={40} />}
       <h2 id="welcome-title" tabIndex={-1} autoFocus className={`${video ? "mt-0" : "mt-4"} mx-0 mb-0 text-title-lg leading-[30px] font-medium outline-none`}>
-        Welcome to Alto
+        Welcome to Alto <span className="sidebar-badge ml-1 inline-block align-middle">Developer preview</span>
       </h2>
       {video && (
         <button type="button" data-video={video.src} aria-label={`Play the video about Alto, ${video.length}`} className="relative block w-full h-auto mt-5 p-0 border-0 rounded-lg overflow-hidden aspect-[16/9] bg-muted">
