@@ -36,7 +36,64 @@ const ALTO = {
     ["if (event.key === 'Enter') {\n", "if (event.key === 'Enter') {\n            if (commitFirst(event)) return;\n"],
     ["else if (event.key === 'Escape') {", "else if (escapes(event)) {"],
   ],
-  // What someone else writes in the words a person is in: their caret stays, and a word being composed isn't touched.
+  // Someone else changes the shape of the table a person types in: the keyboard goes along with its cell.
+  // This entry and docEditable's were written in src/base by hand first and copied here: not yet run against a checkout of Base.
+  "DocTable.tsx": [
+    [
+`import { useState } from 'react';
+`,
+`import { useLayoutEffect, useRef, useState } from 'react';
+import { carried } from 'alto-ui/lay';
+import { movedCell } from 'alto-ui/lay-blocks';
+`,
+    ],
+    [
+`  const run = (action: DocTableAction, index: number) => setRows(applyDocTableAction(rows, action, index));
+`,
+`  const run = (action: DocTableAction, index: number) => setRows(applyDocTableAction(rows, action, index));
+
+  /* Someone else put in, took out or moved a row or a column: the keyboard goes along with the cell it is in. Looked at before this draw. */
+  const root = useRef<HTMLDivElement>(null);
+  const drawn = useRef(rows);
+  const held = heldCell(root.current);
+  useLayoutEffect(() => {
+    const was = drawn.current;
+    drawn.current = rows;
+    if (!held || JSON.stringify(was) === JSON.stringify(rows)) return;
+    const to = movedCell(was, rows, held);
+    if (to?.r === held.r && to.c === held.c) return;
+    const cell = to && cellAt(root.current, to);
+    /* Taken out itself: the cell in its place is another one, and nothing is typed into that unasked. */
+    if (!cell) return cellAt(root.current, held)?.blur();
+    cell.focus({ preventScroll: true });
+    window.getSelection()?.collapse(cell.firstChild ?? cell, carried(held.words, cell.textContent ?? '', held.at));
+  });
+`,
+    ],
+    [
+`<div className={cx('os-doc-table', readOnly && 'is-readonly', className)} onPointerLeave`,
+`<div ref={root} className={cx('os-doc-table', readOnly && 'is-readonly', className)} onPointerLeave`,
+    ],
+    [
+`/** The table block of a document: hairlines,`,
+`const cellAt = (root: HTMLElement | null, { r, c }: { r: number; c: number }) => root?.querySelectorAll('tr')[r]?.querySelectorAll<HTMLElement>('.os-doc-table-text')[c];
+/** The cell the keyboard is in, its words, and how many of them come before the caret. */
+function heldCell(root: HTMLElement | null) {
+  const cell = document.activeElement?.closest<HTMLElement>('.os-doc-table-text');
+  const selection = window.getSelection();
+  if (!root || !cell || !root.contains(cell) || !selection?.focusNode || !cell.contains(selection.focusNode)) return null;
+  const row = cell.closest('tr')!;
+  const before = document.createRange();
+  before.selectNodeContents(cell);
+  before.setEnd(selection.focusNode, selection.focusOffset);
+  return { r: [...root.querySelectorAll('tr')].indexOf(row), c: [...row.querySelectorAll('.os-doc-table-text')].indexOf(cell), at: before.toString().length, words: cell.textContent ?? '' };
+}
+
+/** The table block of a document: hairlines,`,
+    ],
+  ],
+  // What someone else writes in the words a person is in: their caret stays, and a word being composed isn't touched. Another
+  // kind of block is another element: the keyboard goes along into it.
   "shared/docEditable.tsx": [
     [
 `import { createElement, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
@@ -60,21 +117,28 @@ import { carried, lay } from 'alto-ui/lay';
     const was = el.textContent ?? '';
     shown.current = value;
     if (was === value) return;
-    const selection = window.getSelection();
-    const inside = selection?.rangeCount && el.contains(selection.anchorNode) && el.contains(selection.focusNode) ? selection.getRangeAt(0) : null;
-    const before = (node: Node, offset: number) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      range.setEnd(node, offset);
-      return carried(was, value, range.toString().length);
-    };
-    const places = inside && [before(inside.startContainer, inside.startOffset), before(inside.endContainer, inside.endOffset)];
+    const places = caretIn(el)?.map((at) => carried(was, value, at));
     el.textContent = value;
     /* The caret stays where it is in the words. */
     const words = el.firstChild ?? el;
-    if (places) selection?.setBaseAndExtent(words, places[0], words, places[1]);
+    if (places) window.getSelection()?.setBaseAndExtent(words, places[0]!, words, places[1]!);
   };
-  useLayoutEffect(show, [value]);
+  /* Another kind of block is another element: what is written into the old one goes on in the new one, with the caret where it was. */
+  const held = useRef<[number, number] | null>(null);
+  const tag = useRef(as);
+  useLayoutEffect(() => {
+    const at = tag.current === as ? null : held.current;
+    if (tag.current !== as) composing.current = false;
+    tag.current = as;
+    held.current = null;
+    const was = shown.current;
+    show();
+    const el = ref.current;
+    if (!at || !el) return;
+    el.focus({ preventScroll: true });
+    const words = el.firstChild ?? el;
+    window.getSelection()?.setBaseAndExtent(words, carried(was, value, at[0]), words, carried(was, value, at[1]));
+  }, [value, as]);
 `,
     ],
     [
@@ -91,6 +155,33 @@ import { carried, lay } from 'alto-ui/lay';
       show();
     },
 `,
+    ],
+    [
+`    ref: (el: HTMLElement | null) => {
+      ref.current = el;
+`,
+`    ref: (el: HTMLElement | null) => {
+      if (!el && ref.current && document.activeElement === ref.current) held.current = caretIn(ref.current);
+      ref.current = el;
+`,
+    ],
+    [
+`/** A plain-text \`contentEditable\` element`,
+`/** Where the selection starts and ends in an element's text, or null when it isn't in it. */
+function caretIn(el: HTMLElement): [number, number] | null {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !el.contains(selection.anchorNode) || !el.contains(selection.focusNode)) return null;
+  const { startContainer, startOffset, endContainer, endOffset } = selection.getRangeAt(0);
+  const before = (node: Node, offset: number) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.setEnd(node, offset);
+    return range.toString().length;
+  };
+  return [before(startContainer, startOffset), before(endContainer, endOffset)];
+}
+
+/** A plain-text \`contentEditable\` element`,
     ],
   ],
 };

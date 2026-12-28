@@ -26,6 +26,20 @@ export interface DocEditableProps {
   innerRef?: Ref<HTMLElement>;
 }
 
+/** Where the selection starts and ends in an element's text, or null when it isn't in it. */
+function caretIn(el: HTMLElement): [number, number] | null {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !el.contains(selection.anchorNode) || !el.contains(selection.focusNode)) return null;
+  const { startContainer, startOffset, endContainer, endOffset } = selection.getRangeAt(0);
+  const before = (node: Node, offset: number) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.setEnd(node, offset);
+    return range.toString().length;
+  };
+  return [before(startContainer, startOffset), before(endContainer, endOffset)];
+}
+
 /** A plain-text `contentEditable` element owned by a parent: it reports its text on input, and only writes to the DOM
     when the value it is given differs from what is there, so the caret stays put while typing. */
 export function DocEditable({ as = 'div', value, onChange, placeholder, readOnly, label, className, onKeyDown, onFocus, onBlur, innerRef }: DocEditableProps) {
@@ -40,24 +54,32 @@ export function DocEditable({ as = 'div', value, onChange, placeholder, readOnly
     const was = el.textContent ?? '';
     shown.current = value;
     if (was === value) return;
-    const selection = window.getSelection();
-    const inside = selection?.rangeCount && el.contains(selection.anchorNode) && el.contains(selection.focusNode) ? selection.getRangeAt(0) : null;
-    const before = (node: Node, offset: number) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      range.setEnd(node, offset);
-      return carried(was, value, range.toString().length);
-    };
-    const places = inside && [before(inside.startContainer, inside.startOffset), before(inside.endContainer, inside.endOffset)];
+    const places = caretIn(el)?.map((at) => carried(was, value, at));
     el.textContent = value;
     /* The caret stays where it is in the words. */
     const words = el.firstChild ?? el;
-    if (places) selection?.setBaseAndExtent(words, places[0], words, places[1]);
+    if (places) window.getSelection()?.setBaseAndExtent(words, places[0]!, words, places[1]!);
   };
-  useLayoutEffect(show, [value]);
+  /* Another kind of block is another element: what is written into the old one goes on in the new one, with the caret where it was. */
+  const held = useRef<[number, number] | null>(null);
+  const tag = useRef(as);
+  useLayoutEffect(() => {
+    const at = tag.current === as ? null : held.current;
+    if (tag.current !== as) composing.current = false;
+    tag.current = as;
+    held.current = null;
+    const was = shown.current;
+    show();
+    const el = ref.current;
+    if (!at || !el) return;
+    el.focus({ preventScroll: true });
+    const words = el.firstChild ?? el;
+    window.getSelection()?.setBaseAndExtent(words, carried(was, value, at[0]), words, carried(was, value, at[1]));
+  }, [value, as]);
 
   return createElement(as, {
     ref: (el: HTMLElement | null) => {
+      if (!el && ref.current && document.activeElement === ref.current) held.current = caretIn(ref.current);
       ref.current = el;
       if (typeof innerRef === 'function') innerRef(el);
       else if (innerRef) (innerRef as { current: HTMLElement | null }).current = el;

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { carried } from 'alto-ui/lay';
+import { movedCell } from 'alto-ui/lay-blocks';
 import { DropdownItem, DropdownMenu } from './DropdownMenu';
 import { Icon, type IconName } from './Icon';
 import { MenuSeparator } from './Menu';
@@ -85,6 +87,19 @@ export interface DocTableProps {
 
 const EMPTY: string[][] = Array.from({ length: 3 }, () => ['', '', '']);
 
+const cellAt = (root: HTMLElement | null, { r, c }: { r: number; c: number }) => root?.querySelectorAll('tr')[r]?.querySelectorAll<HTMLElement>('.os-doc-table-text')[c];
+/** The cell the keyboard is in, its words, and how many of them come before the caret. */
+function heldCell(root: HTMLElement | null) {
+  const cell = document.activeElement?.closest<HTMLElement>('.os-doc-table-text');
+  const selection = window.getSelection();
+  if (!root || !cell || !root.contains(cell) || !selection?.focusNode || !cell.contains(selection.focusNode)) return null;
+  const row = cell.closest('tr')!;
+  const before = document.createRange();
+  before.selectNodeContents(cell);
+  before.setEnd(selection.focusNode, selection.focusOffset);
+  return { r: [...root.querySelectorAll('tr')].indexOf(row), c: [...row.querySelectorAll('.os-doc-table-text')].indexOf(cell), at: before.toString().length, words: cell.textContent ?? '' };
+}
+
 /** The table block of a document: hairlines, a muted header row, and cells edited in place as plain text. The row
     under the pointer or caret shows a handle at its start and the column one at its top; each opens a menu to insert,
     move or delete. Bars along the bottom and the end add a row or a column. The menus are Base's DropdownMenu. */
@@ -97,6 +112,23 @@ export function DocTable({ value, defaultValue = EMPTY, onChange, header = true,
 
   const setCell = (r: number, c: number, text: string) => setRows(rows.map((row, i) => (i === r ? row.map((cell, j) => (j === c ? text : cell)) : row)));
   const run = (action: DocTableAction, index: number) => setRows(applyDocTableAction(rows, action, index));
+
+  /* Someone else put in, took out or moved a row or a column: the keyboard goes along with the cell it is in. Looked at before this draw. */
+  const root = useRef<HTMLDivElement>(null);
+  const drawn = useRef(rows);
+  const held = heldCell(root.current);
+  useLayoutEffect(() => {
+    const was = drawn.current;
+    drawn.current = rows;
+    if (!held || JSON.stringify(was) === JSON.stringify(rows)) return;
+    const to = movedCell(was, rows, held);
+    if (to?.r === held.r && to.c === held.c) return;
+    const cell = to && cellAt(root.current, to);
+    /* Taken out itself: the cell in its place is another one, and nothing is typed into that unasked. */
+    if (!cell) return cellAt(root.current, held)?.blur();
+    cell.focus({ preventScroll: true });
+    window.getSelection()?.collapse(cell.firstChild ?? cell, carried(held.words, cell.textContent ?? '', held.at));
+  });
 
   const handle = (axis: 'row' | 'column', index: number) => {
     const id = `${axis}-${index}`;
@@ -137,7 +169,7 @@ export function DocTable({ value, defaultValue = EMPTY, onChange, header = true,
   };
 
   return (
-    <div className={cx('os-doc-table', readOnly && 'is-readonly', className)} onPointerLeave={() => setAt(null)}>
+    <div ref={root} className={cx('os-doc-table', readOnly && 'is-readonly', className)} onPointerLeave={() => setAt(null)}>
       <div className="os-doc-table-scroll">
         <table className="os-doc-table-grid" aria-label={label}>
           <tbody>
