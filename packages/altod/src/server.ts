@@ -438,9 +438,9 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       await deletion;
       return json({ deleted: true });
     }
-    const file = parseHostLiveWorkerId(id) ? store.file(id) : undefined;
+    const row = parseHostLiveWorkerId(id) ? store.file(id) : undefined;
     // Another app's file is no file at all to this one.
-    if (!file || file.did !== app) return fail(404, "no-actor", "There's no such live file here.");
+    if (!row || row.did !== app) return fail(404, "no-actor", "There's no such live file here.");
     const rest = segments.slice(1);
     const first = rest[0] ?? "";
     const method = request.method;
@@ -449,6 +449,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       switch (first) {
         case "_info": {
           if (method !== "GET") return fail(405, "method", "GET.");
+          const file = needsRead(id) ? await settle(id) : row;
+          if (!file) return fail(404, "no-actor", "There's no such live file here.");
           const running = store.build(file.build)?.record;
           return json({
             id: file.id,
@@ -665,6 +667,10 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const head = segments[0];
     if (head === "token" && segments.length === 1 && method === "DELETE") return signIn.revoke(auth);
     if (head === "files" && segments.length === 1 && method === "GET") {
+      // The shell needs the listed bundle before it can make a call that would settle the file.
+      for (const id of new Set([...unarmed, ...restores.keys()])) {
+        if (needsRead(id)) await settle(id);
+      }
       const rows = store.files();
       // Once per build and one at a time, as a name's first read takes its whole bundle.
       const names = new Map<string, string | undefined>();
