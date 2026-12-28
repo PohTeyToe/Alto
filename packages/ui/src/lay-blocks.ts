@@ -225,20 +225,31 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
       continue;
     }
     if (theirs === base) continue;
-    const made = puts.get(at?.id ?? "");
-    const rest = made && !doc.blocks[made.id] && mine + of.words(made) === base ? made : undefined;
-    if (!rest && !pieces) continue;
+    // The new blocks right after it, the last with what it said to its end: it was cut there, with more put in between or not (Enter, a paste).
+    const made: { block: B; put: { id: string; after: string | null } }[] = [];
+    for (let put = at; put; ) {
+      const block = puts.get(put.id);
+      if (!block || doc.blocks[block.id] || of.words(block) === undefined || made.length > place.length) break;
+      made.push({ block, put });
+      put = place.find((p) => p.after === block.id);
+    }
+    const tail = made.length ? of.words(made.at(-1)!.block)! : "";
+    const kept = stretch(base, mine).from;
+    const cut = kept < base.length && tail.endsWith(base.slice(kept));
+    if (!cut && !pieces) continue;
     const all = pieces ?? [now];
-    const laid = rebase(base, rest ? mine + CUT + of.words(rest) : mine, all.map((piece) => of.words(piece)).join(END));
+    const laid = rebase(base, cut ? [mine, ...made.map((m) => of.words(m.block))].join(CUT) : mine, all.map((piece) => of.words(piece)).join(END));
     const texts = laid.text.split(END);
     if (laid.lost || texts.length !== all.length) continue;
     for (const [i, piece] of all.entries()) {
-      const [head, tail] = texts[i]!.split(CUT);
+      const [head, ...parts] = texts[i]!.split(CUT);
       if (piece.id === b.id) settle(head!);
       else if (head !== of.words(piece)) puts.set(piece.id, of.reworded(piece, head!));
-      if (tail === undefined) continue;
-      puts.set(rest!.id, of.reworded(rest!, tail));
-      at!.after = piece.id;
+      for (const [k, words] of parts.entries()) {
+        const { block, put } = made.shift()!;
+        puts.set(block.id, of.reworded(block, words));
+        if (!k) put.after = piece.id;
+      }
     }
   }
   for (const b of puts.values()) {

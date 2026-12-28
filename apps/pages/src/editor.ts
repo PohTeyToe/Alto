@@ -845,7 +845,10 @@ export class Editor {
     if (Object.keys(change).length) {
       const next = edited(this.blocks, change);
       const sel = again ? step.now : step.was;
-      this.#rebuild(next, sel && next.some((b) => b.id === sel.anchor.id) && next.some((b) => b.id === sel.focus.id) ? sel : undefined, UNDOING);
+      // Where it was in the words then: somebody else may have written before it since.
+      const then = again ? step.after : step.before;
+      const [anchor, focus] = [sel?.anchor, sel?.focus].map((at) => at && carryCaret(at, then.find((b) => b.id === at.id), next, BLOCKS, (b) => plain(runsOf(b))));
+      this.#rebuild(next, anchor && focus ? { anchor, focus } : undefined, UNDOING);
     }
     if (step.page) {
       const back = again ? turned(step.page.before, step.page.after, this.#opts.page()) : turned(step.page.after, step.page.before, this.#opts.page());
