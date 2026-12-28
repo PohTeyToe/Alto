@@ -530,13 +530,12 @@ export function readEdit(input: unknown, page: Page): Edit {
 
 /** The most characters a link's address has. */
 export const MAX_LINK = 2000;
-/** What ends an address that has had a ")" already: a space, or what begins a mark or an escape. */
-const OVER = /[\s[<\\*`]|~~|==/y;
 /**
  * Where the link whose address starts at `start` ends: its ")", or -1. An address can hold pairs of parentheses, as
  * agents and other apps write them. Pages wrote a "(" as it is and its ")" as "%29" until Dec 2026, also a "(" with no
- * ")" at all: such a link ends at the first ")". The page reads and writes links with this (src/inline.ts), and two
- * people's changes are laid together with it (below).
+ * ")" at all: where a space or another link comes before every pair is closed, the link ends at the first ")". What else
+ * marks words (*, ==, [) is found in addresses too, and ends none. The page reads and writes links with this
+ * (src/inline.ts), and two people's changes are laid together with it (below).
  */
 export function linkEnd(text: string, start: number): number {
   let depth = 0;
@@ -544,14 +543,13 @@ export function linkEnd(text: string, start: number): number {
   // Three times as long: each parenthesis can be written as three characters.
   for (let i = start; i < text.length && i - start <= 3 * MAX_LINK; i++) {
     const ch = text[i]!;
-    OVER.lastIndex = i;
     if (ch === ")") {
       if (!depth) return i;
       if (first < 0) first = i;
       depth--;
     } else if (ch === "(") depth++;
     else if (depth && text.startsWith("%29", i)) depth--;
-    else if (/\s/.test(ch) || (first >= 0 && OVER.test(text))) break;
+    else if (/\s/.test(ch) || text.startsWith("](", i)) break;
   }
   return first < 0 ? text.indexOf(")", start) : first;
 }
