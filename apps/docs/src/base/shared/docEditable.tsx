@@ -27,7 +27,7 @@ export interface DocEditableProps {
 }
 
 /** Where the selection starts and ends in an element's text, or null when it isn't in it. */
-function caretIn(el: HTMLElement): [number, number] | null {
+export function caretIn(el: HTMLElement): [number, number] | null {
   const selection = window.getSelection();
   if (!selection?.rangeCount || !el.contains(selection.anchorNode) || !el.contains(selection.focusNode)) return null;
   const { startContainer, startOffset, endContainer, endOffset } = selection.getRangeAt(0);

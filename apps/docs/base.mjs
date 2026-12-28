@@ -29,6 +29,14 @@ const ALTO = {
     ["if (event.key === 'Escape') {", "if (escapes(event)) {"],
     ["block.type !== 'code') {\n", "block.type !== 'code') {\n      if (commitFirst(event)) return;\n"],
     ["if (event.key !== 'Enter') return;", "if (event.key !== 'Enter' || composing(event) || commitFirst(event)) return;"],
+    // Enter replaces a selection inside one block. Keep Base's single cut when the selection extends outside it.
+    ["import { DocEditable, placeCaret }", "import { caretIn, DocEditable, placeCaret }"],
+    [
+      "const offset = caretOffset(event.currentTarget);",
+      "const [start, end = start] = caretIn(event.currentTarget) ?? [caretOffset(event.currentTarget)];",
+    ],
+    ["text.slice(offset)", "text.slice(end)"],
+    ["text.slice(0, offset)", "text.slice(0, start)"],
   ],
   "DocTopBar.tsx": [
     KEYS,
@@ -168,7 +176,7 @@ import { carried, lay } from 'alto-ui/lay';
     [
 `/** A plain-text \`contentEditable\` element`,
 `/** Where the selection starts and ends in an element's text, or null when it isn't in it. */
-function caretIn(el: HTMLElement): [number, number] | null {
+export function caretIn(el: HTMLElement): [number, number] | null {
   const selection = window.getSelection();
   if (!selection?.rangeCount || !el.contains(selection.anchorNode) || !el.contains(selection.focusNode)) return null;
   const { startContainer, startOffset, endContainer, endOffset } = selection.getRangeAt(0);

@@ -30,6 +30,9 @@ each item into editable blocks. For example, this creates two to-dos with the fi
 Bullets (`- `) and numbered lists (`1.`, `2.`, …) work too. The caret stays in the paragraph below the list,
 and Undo there takes the list out again. Other pastes keep the editor's usual plain-text behavior.
 
+Select text in a to-do and press Enter. Docs removes the selection and moves the text after it to a new,
+unchecked to-do. The first keeps its checked state, and the caret goes to the start of the new one.
+
 Limits: two people's edits to different blocks both stay; on one block the last one wins, whole. The editor is Base's
 light stand-in, so marks are on a whole block, and there are no links or nested lists yet. A document
 holds 2000 blocks of 20,000 characters, and 2,000,000 characters in all; the page puts back an edit past a limit and

@@ -6,7 +6,7 @@ import { DOC_BLOCK_LABELS, DOC_SLASH_BLOCKS, DOC_TEXT_BLOCKS, DocSlashMenu, filt
 import { DocTable } from './DocTable';
 import { Icon } from './Icon';
 import { cx } from './shared/cx';
-import { DocEditable, placeCaret } from './shared/docEditable';
+import { caretIn, DocEditable, placeCaret } from './shared/docEditable';
 import { useControlled } from './shared/useControlled';
 
 export interface DocBlock {
@@ -272,9 +272,9 @@ export function DocEditor({ value, defaultValue = START, onChange, title, defaul
         turnInto(index, 'paragraph');
         return;
       }
-      const offset = caretOffset(event.currentTarget);
-      const next = createDocBlock(isList(block.type) ? block.type : 'paragraph', text.slice(offset));
-      setBlocks([...blocks.slice(0, index), { ...block, text: text.slice(0, offset) }, next, ...blocks.slice(index + 1)]);
+      const [start, end = start] = caretIn(event.currentTarget) ?? [caretOffset(event.currentTarget)];
+      const next = createDocBlock(isList(block.type) ? block.type : 'paragraph', text.slice(end));
+      setBlocks([...blocks.slice(0, index), { ...block, text: text.slice(0, start) }, next, ...blocks.slice(index + 1)]);
       focusNext.current = { id: next.id, at: 'start' };
       return;
     }
