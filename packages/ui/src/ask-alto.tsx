@@ -44,7 +44,6 @@ const NOTHING: Offers = { rows: [], tab: "", next: () => {}, any: false, menu: (
 const useNothing: UseOffers = () => NOTHING;
 
 export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeholder, useOffers = useNothing }: { assistant: Assistant; useOffers?: UseOffers } & Words) {
-  const ready = useAssistant(assistant, (a) => a.ready);
   const open = useAssistant(assistant, (a) => a.open);
   const said = useAssistant(assistant, (a) => a.turns.length > 0);
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
@@ -56,7 +55,6 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
     if (!open && focus.current) bubble.current?.focus();
     focus.current = false;
   }, [open]);
-  if (!ready) return null;
   if (!open)
     return (
       <Tip label={busy ? "Alto is working" : "Ask Alto"} side="left">
@@ -243,7 +241,8 @@ function Composer({ assistant, placeholder, useOffers }: { assistant: Assistant;
   const [problem, setProblem] = useState<string>();
   // With a finger, a field that has the focus brings up the keyboard, over what there is to read.
   useLayoutEffect(() => {
-    if (matchMedia("(pointer: fine)").matches) field.current!.focus({ preventScroll: true });
+    if (matchMedia("(pointer: fine)").matches && !(assistant.cameBack && document.activeElement !== document.body)) field.current!.focus({ preventScroll: true });
+    assistant.cameBack = false;
   }, []);
   useLayoutEffect(() => {
     const el = field.current!;

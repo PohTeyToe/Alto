@@ -878,8 +878,11 @@ async function start() {
   }
   if (!id) return root.render(<Problem text="Open a Blueprints file from Alto's Home." />);
   fileId = id;
+  own = ownKept({
+    left: () => shown?.name === "blueprint" && setShown(withKept({ ...shown, asking: undefined })),
+    known: (_, now) => shown?.name === "blueprint" && shown.front && !now.has(askKey(shown.front.proposal.id)) && own.kept(askKey(shown.front.proposal.id)) !== undefined && setShown(withKept({ ...shown, asking: undefined })),
+  });
   try {
-    own = await ownKept();
     setWorker(await alto.liveWorkers.open(id));
   } catch (e) {
     return root.render(<Problem text={errorText(e)} />);

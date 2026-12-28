@@ -228,6 +228,11 @@ const JOBS: Record<Job, { label: string; icon: typeof Bot }> = { build: { label:
 /** The file open here, and the person's own (alto-ui/own-kept), for the composer's kept words: one for a new run, one per run to run again. */
 let fileId = "";
 let own!: Own;
+/** Counts the times what is kept became somebody's else: the composer starts again with what is there. */
+let turn = 0;
+const turns = new Set<() => void>();
+const startAgain = () => (turn++, turns.forEach((fn) => fn()));
+const useTurn = () => useSyncExternalStore((fn) => (turns.add(fn), () => turns.delete(fn)), () => turn);
 const composerKey = (from?: number) => `bakeoff:new-run:${fileId}:${from ?? "new"}`;
 type KeptRun = { prompt: string; job: Job; target: string; base?: string; test?: Test };
 
@@ -236,7 +241,8 @@ type KeptRun = { prompt: string; job: Job; target: string; base?: string; test?:
  * run, a web address to study and the mode; it runs here, `on`) and the send button. While it's empty, Bakeoff's tests
  * (store.ts TESTS) and example prompts to start from; a test fills in its prompt and base, and the run is labeled with it.
  */
-function NewRun({ client, from }: { client: Client; from?: Run }) {
+const NewRun = (props: { client: Client; from?: Run }) => <RunForm key={useTurn()} {...props} />;
+function RunForm({ client, from }: { client: Client; from?: Run }) {
   const offered = offeredAgents(client.state?.agents);
   const first = (from && from.agent in offered ? from.agent : (Object.keys(offered)[0] as Agent)) ?? "claude-code";
   const same = from?.agent === first;
@@ -724,13 +730,14 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
   const place = usePlace();
   const canEdit = useCanWrite(worker);
   const [again, setAgain] = useState(false);
+  const turn = useTurn();
   // What went wrong with the bar's Play, Open, Cancel, Stop or Remove, shown on the run's own page.
   const [problem, setProblem] = useState<string>();
   // Open again on its run when words typed into it were kept (the tab slept).
   useEffect(() => {
     setAgain(place.run !== undefined && !!own.kept(composerKey(place.run)));
     setProblem(undefined);
-  }, [place.run]);
+  }, [place.run, turn]);
   const runs = client.state?.runs;
   const run = place.run === undefined ? undefined : runs?.find((r) => r.id === place.run);
   return (
@@ -815,8 +822,8 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   }
   if (!id) return { problem: `Open a ${NAME} file from Alto's Home.` };
   fileId = id;
+  own = ownKept({ left: startAgain, known: (before, now) => !now.size && before(composerKey(placeOf(location.pathname, location.search).run)) !== undefined && startAgain() });
   try {
-    own = await ownKept();
     return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     alto.reportError("file-didnt-open", e);

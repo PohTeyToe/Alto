@@ -1416,7 +1416,23 @@ async function fileView(p: string): Promise<ReactNode> {
 }
 
 /** The file being edited and its text, kept for the person alone (alto-ui/own-kept) until Done or Cancel: one per repository. */
-let own!: Own;
+const own: Own = ownKept({
+  left() {
+    if (!started) return;
+    edits++;
+    editing = false;
+    void render();
+  },
+  // One left open before: its editor again, unless they have gone to another file.
+  known(_, now) {
+    if (!started || now.has(editKey())) return;
+    const left = keptEdit();
+    if (!left || (path && left.path !== path)) return;
+    path = left.path;
+    isFile = true;
+    void render();
+  },
+});
 type KeptEdit = { branch: string; path: string; was: string; text: string };
 const editKey = () => `codestorage:edit:${id}`;
 const keepEdit = (edit: KeptEdit | undefined) => own.keep(editKey(), edit);
@@ -2810,7 +2826,6 @@ document.addEventListener("visibilitychange", () => {
 });
 
 async function start() {
-  own = await ownKept();
   let file: Awaited<ReturnType<typeof alto.liveFile>>;
   try {
     file = await alto.liveFile();

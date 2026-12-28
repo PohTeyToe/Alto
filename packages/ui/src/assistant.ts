@@ -5,7 +5,7 @@
 import { alto, CloudError, type LanguageModelMessage, type LanguageModelTool, type Linkable } from "@alto-os/sdk";
 import { useRef, useSyncExternalStore } from "react";
 import type { Attached } from "./attach";
-import { ownKept, type Own } from "./own-kept";
+import { ownKept, type Follow, type Own } from "./own-kept";
 
 /** A piece of an answer: its words, or something it did, said once it is done. `failed`: it couldn't. */
 export type Part = { text: string } | { did: string; failed?: true };
@@ -34,8 +34,6 @@ type State = {
   open: boolean;
   /** Something was answered while the chat was closed. */
   news: boolean;
-  /** It is known who the person is, and what they said before is here. */
-  ready: boolean;
 };
 
 /** What a message is asked with. `input`: what goes with its words, the words in it. */
@@ -73,30 +71,31 @@ function newest(turns: Turn[]): Turn[] {
 /** An app's own extends it, with what a message is asked with. */
 export abstract class Assistant {
   readonly #key: string;
-  #own?: Own;
-  #state: State = { turns: [], words: "", files: [], open: false, news: false, ready: false };
+  readonly #own: Own;
+  #state: State;
+  /** It is open because it was when the page closed, not by a press just now: it takes no focus from what the person does. */
+  cameBack = false;
   #hear = new Set<() => void>();
   #stop = new AbortController();
 
   /** `file`: the one it is about, "" for none. */
   constructor(file: string) {
     this.#key = `chat.${file}`;
-    void ownKept().then((own) => {
-      const was = own.kept<Partial<State>>(this.#key);
-      own.onLeft(() => {
-        this.clear();
-        this.set({ words: "", files: [], open: false });
-      });
-      // What they said before comes first, then what they said here since the page opened.
-      own.onKnown(() => {
-        const was = own.kept<Partial<State>>(this.#key);
-        const { turns, words, files, open } = this.#state;
-        if (was) this.set({ turns: [...(was.turns ?? []).map(halted), ...turns], words: [was.words, words].filter(Boolean).join("\n\n"), files: [...(was.files ?? []), ...files], open: open || was.open === true });
-      });
-      this.#own = own;
-      // What was being answered when the page closed was stopped by that.
-      this.set({ turns: (was?.turns ?? []).map(halted), words: was?.words ?? "", files: was?.files ?? [], open: was?.open === true, ready: true });
-    });
+    const left = () => {
+      this.clear();
+      this.set({ words: "", files: [], open: false });
+    };
+    // What they said before comes first, then what they said here since the page opened.
+    const known: Follow["known"] = (before) => {
+      const was = before<Partial<State>>(this.#key);
+      const { turns, words, files, open } = this.#state;
+      this.cameBack = !open && was?.open === true;
+      if (was) this.set({ turns: [...(was.turns ?? []).map(halted), ...turns], words: [was.words, words].filter(Boolean).join("\n\n"), files: [...(was.files ?? []), ...files], open: open || was.open === true });
+    };
+    this.#own = ownKept({ left, known });
+    const was = this.#own.kept<Partial<State>>(this.#key);
+    // What was being answered when the page closed was stopped by that.
+    this.#state = { turns: (was?.turns ?? []).map(halted), words: was?.words ?? "", files: was?.files ?? [], open: was?.open === true, news: false };
   }
   /** Its tools say what each did with `did`. */
   protected abstract job(turn: Turn, did: (part: Part) => void): Job | Promise<Job>;
@@ -114,7 +113,7 @@ export abstract class Assistant {
     if (Object.entries(patch).every(([k, v]) => Object.is(this.#state[k as keyof State], v))) return;
     this.#state = { ...this.#state, ...patch };
     const { turns, words, files, open } = this.#state;
-    this.#own?.keep(this.#key, turns.length || words || files.length || open ? { turns: newest(turns), words, files, open } : undefined);
+    this.#own.keep(this.#key, turns.length || words || files.length || open ? { turns: newest(turns), words, files, open } : undefined);
     for (const fn of [...this.#hear]) fn();
   }
 

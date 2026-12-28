@@ -13,7 +13,7 @@ import { AppName } from "alto-ui/app-name";
 import { commitFirst, composing } from "alto-ui/keys";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
-import { ownKept, type Own } from "alto-ui/own-kept";
+import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { AppName as TagName, type AnyIcon, byTags, Confirm, Icon, IconButton, Item, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
@@ -91,8 +91,10 @@ interface Held {
   rev: number;
   failed?: string;
 }
-/** What is written and not sent, and what it links to: the person's own, as others may use this browser too. Here before the page is drawn (start). */
+/** What is written and not sent, and what it links to: the person's own, as others may use this browser too (start). */
 let mine!: Own;
+/** How the page on screen follows it. */
+const following: Follow = { left: () => {}, known: () => {} };
 /** A message the account hasn't said it has: the box it was sent from, where it goes, and its words, with what they link to, while they aren't back in that box. */
 type Unsent = { id: string; box: string; chat: string; text?: string; links?: Named[] };
 const unsent = () => mine.kept<Unsent[]>("unsent") ?? [];
@@ -297,6 +299,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
 
   /** Counts the times a message went back to its box, or out of it, or an idea was put there: the box starts again with what is in it. */
   const [boxes, setBoxes] = useState(0);
+  /** Counts the times it became known whose words are kept here: the box on the page takes up what is in it. */
+  const [known, setKnown] = useState(0);
   /** Puts an idea in the box of a new conversation, to read and send. What is attached there stays. */
   const fill = (idea: Idea) => (putIn("new", idea.ask, []), setBoxes((n) => n + 1));
   /** The idea to take the place of what the person typed, once they say so. */
@@ -490,22 +494,17 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
           note(m.id, m);
           setBoxes((n) => n + 1);
         });
-  }, []);
-  useEffect(() => mine.onLeft(() => (attached.clear(), setBoxes((n) => n + 1))), []);
-  // It is known only now who the person is: what they had written before is in the boxes again, over what they wrote since.
-  useEffect(
-    () =>
-      mine.onKnown((meanwhile) => {
-        const was = unsent();
-        if (meanwhile.has("unsent")) mine.keep("unsent", [...was, ...(meanwhile.get("unsent") as Unsent[])], "now");
-        for (const box of new Set([...meanwhile.keys()].flatMap((key) => /^(?:text|links):(.*)$/.exec(key)?.[1] ?? []))) {
-          const all = joined({ text: mine.kept(`text:${box}`) ?? "", links: mine.kept(`links:${box}`) ?? [] }, { text: (meanwhile.get(`text:${box}`) as string | undefined) ?? "", links: (meanwhile.get(`links:${box}`) as Named[] | undefined) ?? [] });
-          putIn(box, all.text, all.links);
-        }
-        setBoxes((n) => n + 1);
-      }),
-    [],
-  );
+  }, [known]);
+  following.left = () => (attached.clear(), setBoxes((n) => n + 1));
+  // What they had written before is in the boxes again, over what they wrote since.
+  following.known = (before, now) => {
+    if (now.has("unsent")) mine.keep("unsent", [...(before<Unsent[]>("unsent") ?? []), ...(now.get("unsent") as Unsent[])], "now");
+    for (const box of new Set([...now.keys()].flatMap((key) => /^(?:text|links):(.*)$/.exec(key)?.[1] ?? []))) {
+      const all = joined({ text: before(`text:${box}`) ?? "", links: before(`links:${box}`) ?? [] }, { text: (now.get(`text:${box}`) as string | undefined) ?? "", links: (now.get(`links:${box}`) as Named[] | undefined) ?? [] });
+      putIn(box, all.text, all.links);
+    }
+    setKnown((n) => n + 1);
+  };
   // A message that is back in its box, once it is seen to be there: it leaves the box, and nobody has to look for it.
   useEffect(() => {
     let current = true;
@@ -525,7 +524,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       }, () => {});
     }
     return () => void (current = false);
-  }, [state.chats, fresh, reading, boxes, worker, go]);
+  }, [state.chats, fresh, reading, boxes, known, worker, go]);
   const oldAgain = async (listed: boolean) => {
     const chats = listed ? await listOld() : undefined;
     const here = chats?.map(({ id, at }) => ({ id, at })) ?? (await hereOld());
@@ -673,7 +672,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
             />
           )}
           {cant && <Waiting connection={connection} worker={worker} what="chat" />}
-          {canEdit && !reading && <Composer key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
+          {canEdit && !reading && <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
@@ -1212,7 +1211,9 @@ function atEnd(box: TagBox) {
   return box;
 }
 
-function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read }: {
+function Composer({ known, chat, empty, running, waiting, model, gateway, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read }: {
+  /** Another one: what is kept of the box may be another. */
+  known: number;
   chat: string;
   empty: boolean;
   running?: Run;
@@ -1243,12 +1244,13 @@ function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode
   // Words not sent yet come back with the conversation, after a restart of the page too.
   const [text, setText] = useState(() => mine.kept<string>(`text:${chat}`) ?? "");
   const type = (next: string) => (setText(next), mine.keep(`text:${chat}`, next || undefined));
-  // The same box in another tab.
+  // The same box in another tab, or what was in it before it was known whose it is.
   useEffect(() => {
     const changed = () => (setText(mine.kept<string>(`text:${chat}`) ?? ""), setNamed(mine.kept(`links:${chat}`) ?? []));
+    changed();
     addEventListener("storage", changed);
     return () => removeEventListener("storage", changed);
-  }, [chat]);
+  }, [chat, known]);
   const [files, setFiles] = useState<Attached[]>(() => attached.get(chat) ?? []);
   const change = (next: Attached[]) => (attached.set(chat, next), setFiles(next));
   const [sending, setSending] = useState(false);
@@ -1396,16 +1398,13 @@ async function start(): Promise<{ worker?: LiveWorker; first?: First; problem?: 
     // Without a file, signed out say, Alto says over the page what it takes, with Sign in.
     const id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Chat" }))?.ids[0];
     if (!id) return { problem: "Open Chat from Alto's Home." };
-    const theirs = ownKept();
+    mine = ownKept({ left: () => following.left(), known: (...had) => following.known(...had) });
     const opens = alto.liveWorkers.open(id);
     const chat = named() ?? justMade();
     const first = chat ? { chat, got: readChat(new LiveWorker(id), chat) } : undefined;
     // One that fails is read again once the list is here, which says why.
     first?.got.catch(() => {});
-    // First, as it may fail, and nobody would hear of that while the other is awaited.
-    const worker = await opens;
-    mine = await theirs;
-    return { worker, first };
+    return { worker: await opens, first };
   } catch (e) {
     return { problem: e instanceof CloudError && e.code === "signed-out" ? "Sign in to chat: your conversations are kept in your account." : errorText(e) };
   }

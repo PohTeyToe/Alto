@@ -10,7 +10,11 @@
 //   alto:signed-out   it is nobody's from now on. Where nobody signed out, and only the sign-in ended, it stays theirs.
 // As the app opens, what is here of anybody else of that host goes, and nobody's once somebody is there. An app that isn't
 // open as they sign out doesn't hear of it: what it has stays on the device, where no page shows it to anybody else, until
-// it opens for the next person. While it isn't known who it is (no token came), it is kept for as long as the page is there.
+// it opens for the next person.
+//
+// Nothing waits for it: an app draws with what `kept` answers, and hears once it is known who it is (Follow). Until then what
+// it keeps is only in the page, for as long as that is there. And nothing is written over that the page hasn't seen: what
+// the person had there from before waits until the page has dropped its own, and then comes back.
 import { backend, CloudError } from "@alto-os/sdk";
 import { forget, keep, kept } from "./kept";
 
@@ -18,46 +22,94 @@ export type Own = {
   kept<T>(key: string): T | undefined;
   /** As alto-ui/kept's. */
   keep(key: string, value: unknown, now?: "now"): void;
-  /** Calls `fn` as the person signs out: nothing of theirs is kept any more, and what the page shows of it is to go. */
-  onLeft(fn: () => void): () => void;
+};
+/** How an app follows, with what it shows. `kept` answers for whoever it is by then. */
+export type Follow = {
+  /** The person signed out: what the page shows of theirs is to go. */
+  left(): void;
   /**
-   * Calls `fn` once it is somebody's else than before (they signed in, or a token came after all), with what the page kept
-   * meanwhile, by its key: `kept` then answers what they had from before, for `fn` to keep both. What it keeps nothing
-   * under takes the place of that.
+   * It is known who it is, or it is somebody's else than before: the page shows what `kept` answers now. That is what the
+   * page has, else what they had from before. An app that can join the two keeps that here. `before`: what they had under
+   * a key. `now`: what the page has, by its key.
    */
-  onKnown(fn: (meanwhile: ReadonlyMap<string, unknown>) => void): () => void;
+  known(before: <T>(key: string) => T | undefined, now: ReadonlyMap<string, unknown>): void;
 };
 
 const OWN = "own ";
 /** Whose it is while nobody is signed in: somebody of their own. */
 const NOBODY = `${OWN}nobody `;
+/** Before the key, in a person's place: what waits until the page has dropped what it has under that key, as a list. */
+const LATER = "later ";
 /** From before it was kept by person: nobody knows whose it is, so nobody gets it. None is left after January 27, 2027 (kept.ts KEEP_DAYS). */
 const OLD = /^((pages|registry|baseline)\.chat\.|(text|links|visit|blueprints:ask|bakeoff:new-run|codestorage:edit):|unsent$)/;
 /** How long after a token that failed the next is asked for: twice as long each time, up to the second. */
 const AGAIN_MS = [1000, 30_000] as const;
 
-async function open(): Promise<Own> {
+function open() {
   forget((key) => OLD.test(key));
   /** Where it is kept: a person's place or nobody's. None while they sign out, or while it isn't known who it is. */
   let at: string | undefined;
+  /** What the page has that is kept nowhere: all of it without a place, and what is `held`. */
   let here = new Map<string, unknown>();
-  /** The keys this page kept something under. */
+  /** The keys the page has read or kept something under, ever, and those since it is kept where it is now: it knows what is there. */
   const touched = new Set<string>();
-  const left = new Set<() => void>();
-  const known = new Set<(meanwhile: ReadonlyMap<string, unknown>) => void>();
-  /** The keys that `known` keeps something under, while it hears. */
-  let settling: Set<string> | undefined;
+  const seen = new Set<string>();
+  /**
+   * The keys the person had something under as they signed out, and where. Until the page has dropped or read one again it
+   * may still show theirs, and what it keeps there may be more of the same: that is never nobody's.
+   */
+  const held = new Set<string>();
+  let heldAt: string | undefined;
+  const following = new Set<Follow>();
+  /** The keys that an app joins, while it hears. */
+  let joining: Set<string> | undefined;
+
+  const later = (key: string) => kept<unknown[]>(at + LATER + key) ?? [];
+  const wait = (key: string, values: unknown[]) => keep(at + LATER + key, values.length ? values : undefined);
+  const own: Own = {
+    kept: <T>(key: string) => {
+      touched.add(key);
+      if (held.delete(key)) here.delete(key);
+      if (!at) return here.get(key) as T | undefined;
+      seen.add(key);
+      const value = kept<T>(at + key);
+      if (value !== undefined) return value;
+      const [next, ...rest] = later(key);
+      if (next === undefined) return undefined;
+      wait(key, rest);
+      keep(at + key, next);
+      return next as T;
+    },
+    keep: (key, value, now) => {
+      touched.add(key);
+      if (value === undefined) held.delete(key);
+      if (!at || held.has(key)) return void here.set(key, value);
+      joining?.add(key);
+      const had = joining || seen.has(key) ? undefined : kept<unknown>(at + key);
+      if (had !== undefined) {
+        if (value === undefined) return;
+        if (JSON.stringify(had) !== JSON.stringify(value)) wait(key, [had, ...later(key)]);
+      }
+      seen.add(key);
+      keep(at + key, value, now);
+    },
+  };
+
   /** It is kept at `place` from now on, with what the page has from where it was before. */
   const settle = (place: string) => {
     if (place === at) return;
-    const was = at;
-    const meanwhile = was ? new Map([...touched].map((key) => [key, kept(was + key)])) : here;
+    const has = [...(at ? [...touched].map((key) => [key, kept<unknown>(at + key)] as const) : []), ...here];
+    const now = new Map(has.filter(([key, value]) => value !== undefined && (place === heldAt || !held.has(key))));
+    for (const key of now.keys()) held.delete(key);
+    here = new Map([...here].filter(([key]) => held.has(key)));
     at = place;
-    here = new Map();
-    const both = (settling = new Set<string>());
-    for (const fn of known) fn(meanwhile);
-    settling = undefined;
-    for (const [key, value] of meanwhile) if (!both.has(key)) keep(place + key, value);
+    seen.clear();
+    const had = new Map([...now.keys()].map((key) => [key, kept<unknown>(place + key)]));
+    for (const [key, value] of now) own.keep(key, value);
+    joining = new Set();
+    for (const app of following) app.known(<T>(key: string) => (now.has(key) ? had.get(key) : kept(place + key)) as T | undefined, now);
+    for (const key of joining) if (had.get(key) !== undefined && JSON.stringify(had.get(key)) !== JSON.stringify(now.get(key))) wait(key, later(key).slice(1));
+    joining = undefined;
   };
   /** Counts what the shell said: an answer asked for before is of another time. */
   let turn = 0;
@@ -82,33 +134,28 @@ async function open(): Promise<Own> {
     if (e.source !== window.parent) return;
     const said = e.data?.type;
     if (said !== "alto:signing-out" && said !== "alto:signed-in" && said !== "alto:signed-out") return;
-    const theirs = !!at && at !== NOBODY;
     if (said === "alto:signing-out") {
       turn++;
+      for (const key of touched) if ((at ? kept(at + key) : here.get(key)) !== undefined) held.add(key);
+      heldAt = at;
       at = undefined;
       here.clear();
       forget((key) => key.startsWith(OWN) && !key.startsWith(NOBODY));
-      for (const fn of left) fn();
-    } else if (!theirs) {
+      for (const app of following) app.left();
+    } else if (!at || at === NOBODY) {
       turn++;
       if (said === "alto:signed-in") void ask();
       else settle(NOBODY);
     }
   });
-  await ask();
-  return {
-    kept: <T>(key: string) => (at ? kept<T>(at + key) : (here.get(key) as T | undefined)),
-    keep: (key, value, now) => {
-      settling?.add(key);
-      touched.add(key);
-      if (at) keep(at + key, value, now);
-      else here.set(key, value);
-    },
-    onLeft: (fn) => (left.add(fn), () => void left.delete(fn)),
-    onKnown: (fn) => (known.add(fn), () => void known.delete(fn)),
-  };
+  void ask();
+  return { own, following };
 }
 
-let asked: Promise<Own> | undefined;
-/** The person's own, once it is known who they are. A page is one person's: Alto starts it again for another. */
-export const ownKept = (): Promise<Own> => (asked ??= open());
+let opened: ReturnType<typeof open> | undefined;
+/** The person's own, at once. A page is one person's: Alto starts it again for another. */
+export function ownKept(app: Follow): Own {
+  opened ??= open();
+  opened.following.add(app);
+  return opened.own;
+}
