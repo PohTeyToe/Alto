@@ -16,7 +16,6 @@ import community from "../../../community/public/icon.svg";
 import artifacts from "../../../artifacts/public/icon.svg";
 import braindump from "../../../braindump/public/icon.svg";
 import explore from "../../../explore/public/icon.svg";
-import { useKept } from "./kept";
 import "./widget.css";
 import "./favorite-apps.css";
 
@@ -41,8 +40,9 @@ const MOST = 8;
 /** How far from an icon the pointer still makes it grow, in pixels. */
 const REACH = 84;
 
+/** It keeps nothing. `onChange` gets the chosen ids each time they change, and `start` brings them back. */
 export default function FavoriteApps({ apps = APPS, start = apps.slice(0, MOST - 1).map((app) => app.id), onOpen, onChange }: { apps?: App[]; start?: string[]; onOpen?: (id: string) => void; onChange?: (ids: string[]) => void }) {
-  const [ids, setIds] = useKept(onChange ? undefined : "favorite-apps", start);
+  const [ids, setIds] = useState(start);
   const [choosing, setChoosing] = useState(false);
   const [opened, setOpened] = useState<string>();
   const near = (e: PointerEvent<HTMLElement>, gone?: boolean) => {

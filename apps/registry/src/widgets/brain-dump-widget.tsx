@@ -2,7 +2,6 @@
 import { ArrowTurnBackwardIcon, LeftToRightListBulletIcon, StickyNote01Icon, TextAlignLeftIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { useEffect, useState, type CSSProperties } from "react";
-import { useKept } from "./kept";
 import "./widget.css";
 import "./brain-dump-widget.css";
 
@@ -49,9 +48,10 @@ function Comes({ onPick }: { onPick: (thought: string) => void }) {
   );
 }
 
-/** `onFormat`: takes the words and the kind, and gives back its items. Without it they are the words' own lines and sentences. */
-export default function BrainDumpWidget({ start = "", onFormat }: { start?: string; onFormat?: (text: string, kind: Kind) => Promise<string[]> }) {
-  const [text, setText] = useKept("brain-dump-widget", start);
+/** It keeps nothing. `onChange` gets the words each time they change, and `start` brings them back. `onFormat`: takes the words and the kind, and gives back its items. Without it they are the words' own lines and sentences. */
+export default function BrainDumpWidget({ start = "", onChange, onFormat }: { start?: string; onChange?: (text: string) => void; onFormat?: (text: string, kind: Kind) => Promise<string[]> }) {
+  const [text, setText] = useState(start);
+  const write = (to: string) => (setText(to), onChange?.(to));
   const [made, setMade] = useState<{ kind: Kind; items: string[] }>();
   const [busy, setBusy] = useState(false);
   const make = async (kind: Kind) => {
@@ -83,8 +83,8 @@ export default function BrainDumpWidget({ start = "", onFormat }: { start?: stri
         </div>
       ) : (
         <>
-          <textarea aria-label="Everything on your mind" placeholder="What's on your mind?" value={text} onChange={(e) => setText(e.target.value)} />
-          {!text && <Comes onPick={(one) => setText(`${one}. `)} />}
+          <textarea aria-label="Everything on your mind" placeholder="What's on your mind?" value={text} onChange={(e) => write(e.target.value)} />
+          {!text && <Comes onPick={(one) => write(`${one}. `)} />}
         </>
       )}
       <footer>

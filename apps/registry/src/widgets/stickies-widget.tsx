@@ -2,7 +2,6 @@
 import { Add01Icon, ArrowTurnBackwardIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, type CSSProperties } from "react";
-import { useKept } from "./kept";
 import "./widget.css";
 import "./stickies-widget.css";
 
@@ -17,9 +16,9 @@ const SAMPLE: Note[] = [
 /** How each lies in the pile. */
 const LEANS = [-1.5, 3, -5, 6];
 
-/** Its notes stay in this browser. An app that has its own gives them, and `onChange` gets every note each time one is written on or added. */
-export default function StickiesWidget({ notes: given, onChange }: { notes?: Note[]; onChange?: (notes: Note[]) => void }) {
-  const [notes, setNotes] = useKept(given ? undefined : "stickies-widget", given ?? SAMPLE);
+/** It keeps nothing. `onChange` gets every note each time one is written on or added, and `notes` brings them back. */
+export default function StickiesWidget({ notes: start = SAMPLE, onChange }: { notes?: Note[]; onChange?: (notes: Note[]) => void }) {
+  const [notes, setNotes] = useState(start);
   const [top, setTop] = useState(0);
   const save = (next: Note[]) => (setNotes(next), onChange?.(next));
   const add = () => {

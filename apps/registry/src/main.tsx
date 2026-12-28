@@ -116,4 +116,11 @@ function App() {
   );
 }
 
+// Its widgets keep nothing. What build 42 kept under these names is taken out.
+try {
+  for (const name of ["brain-dump-widget", "stickies-widget", "favorite-apps"]) localStorage.removeItem(name);
+} catch {
+  // Storage is blocked, so there is nothing.
+}
+
 createRoot(document.getElementById("root")!).render(<App />);
