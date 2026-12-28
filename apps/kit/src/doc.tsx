@@ -1,7 +1,8 @@
 // One of the skill's pages, as Markdown. Its front matter is for agents: what a page is called is said by the page.
 import { Markdown } from "alto-ui/markdown";
 import { useMemo, type ComponentProps, type ReactElement } from "react";
-import { Code, CopyButton } from "alto-ui/kit/code";
+import { Code } from "alto-ui/kit/code";
+import { CopyButton } from "alto-ui/kit/copy-button";
 import { go } from "./route";
 
 function Fence({ children }: ComponentProps<"pre">) {

@@ -8,7 +8,7 @@ import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type HT
 import { formatSize } from "../files";
 import { keep, kept } from "../kept";
 import { Icon, IconButton, ScrollFade, Segments, SkeletonReveal } from "../kit";
-import { CopyButton } from "../kit/code";
+import { CopyButton } from "../kit/copy-button";
 import { FilesSplit, KindIcon, type FilesAt } from "../kit/code-files";
 import { AppPicture, Words } from "./parts";
 import { readCode, readTries, type CodeFile, type ListedApp, type Tries } from "./says";

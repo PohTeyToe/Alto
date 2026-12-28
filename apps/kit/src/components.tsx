@@ -1,7 +1,8 @@
 // The kit's pieces, each running from its file in examples/, with that file's own code in a tab beside it.
 import { ArrowUpRight01Icon, Note01Icon } from "@hugeicons/core-free-icons";
 import { cx, IconButton, Pop, Segments } from "alto-ui/kit";
-import { Code, CopyButton } from "alto-ui/kit/code";
+import { Code } from "alto-ui/kit/code";
+import { CopyButton } from "alto-ui/kit/copy-button";
 import { memo, startTransition, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { Pieces, Stage } from "./pieces";
 

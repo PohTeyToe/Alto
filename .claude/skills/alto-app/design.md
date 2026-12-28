@@ -134,7 +134,7 @@ written under it.
 | open something else under the row that was pressed | `Fold`, so it slides open. Never there at once |
 | fill in a few things over the page | `Dialog`, its buttons in `foot`. For what can't be undone, `Confirm` |
 | look through a list, or fill in more than a dialog holds, over the page | `Drawer`, from the side, and from the foot on a phone |
-| show code | `Code` from `alto-ui/kit/code`, always with its `language`; `CopyButton` beside anything else to copy. Never code in one color |
+| show code | `Code` from `alto-ui/kit/code`, always with its `language`; `CopyButton` from `alto-ui/kit/copy-button` beside anything else to copy. Never code in one color |
 | show what an agent did on the way to its answer | `Trace` with a `TraceStep` for each thing: thinking, a tool, its sources. The title is a sentence that says how it went |
 | show what a conversation made, read and used | `ThreadSummary`, in a `.card` or a `Pop` |
 | show where the others in a file are | `PersonCaret` in the text, with `PersonSelection` before it; `PersonBox` around a block they picked; `PersonPointer` over a board. A color each from `PEOPLE_COLORS` |

@@ -2,7 +2,7 @@
 // drawn, so a long table scrolls as a short one does. A cell that is cut short is whole at the foot once it is pressed.
 import { ArrowDown01Icon, ArrowUp01Icon } from "@hugeicons/core-free-icons";
 import { Icon, IconButton } from "alto-ui/kit";
-import { CopyButton } from "alto-ui/kit/code";
+import { CopyButton } from "alto-ui/kit/copy-button";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { extensionOf } from "alto-ui/file-kinds";
 import { Tools, useWhole, type ViewerProps } from "../viewer";

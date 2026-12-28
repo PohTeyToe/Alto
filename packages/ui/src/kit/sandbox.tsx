@@ -3,7 +3,8 @@
 import { ArrowRight01Icon, Folder01Icon, ReloadIcon } from "@hugeicons/core-free-icons";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
 import { Fragment, useState, type ReactNode } from "react";
-import { Code, CopyButton } from "./code";
+import { Code } from "./code";
+import { CopyButton } from "./copy-button";
 import { FilesSplit, KindIcon, type FilesAt } from "./code-files";
 import { Icon } from "./icons";
 import { cx, IconButton, ScrollFade, Segments } from "./index";

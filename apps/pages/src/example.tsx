@@ -3,7 +3,7 @@
 // after its code changed runs it again. It loads as it comes into sight, and is as high as what it draws.
 import { PlayIcon } from "@hugeicons/core-free-icons";
 import { Icon } from "alto-ui/kit";
-import { CopyButton } from "alto-ui/kit/code";
+import { CopyButton } from "alto-ui/kit/copy-button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX, type SandboxFile } from "../backend/src/doc";
 import { CodeField } from "./code-field";

@@ -8,6 +8,7 @@ import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { useCopy } from "alto-ui/use-copy";
 import { AppIcon } from "../components/AppIcon";
 import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../components/BesideFiles";
 import { SignInAgain } from "../components/SignInAgain";
@@ -1563,7 +1564,7 @@ function useAppsByDid(): Map<string, AppSummary> {
 
 /** A URL on one line: its middle gives way first, so its start and its end (the session's id) stay readable. */
 function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?: boolean }) {
-  const [copied, setCopied] = useState(false);
+  const { said, copy } = useCopy(text);
   const tail = Math.min(18, Math.floor(text.length / 2));
   return (
     <div className={quiet ? `${agentsCopy} quiet` : agentsCopy}>
@@ -1574,16 +1575,11 @@ function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?:
       </code>
       <button
         className={ghostButton}
-        aria-label={`Copy ${label}`}
-        onClick={() =>
-          void navigator.clipboard.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          })
-        }
+        aria-label={said ?? `Copy ${label}`}
+        onClick={copy}
       >
-        <Icon name={copied ? "tick-02" : "copy-01"} size={14} />
-        {copied ? "Copied" : "Copy"}
+        <Icon name={said === "Copied" ? "tick-02" : "copy-01"} size={14} />
+        {said ?? "Copy"}
       </button>
     </div>
   );

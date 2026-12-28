@@ -1,7 +1,7 @@
 // The tokens as kit.css has them, light and dark, with the values of those it takes from shared.css, and the sizes design.md sets.
 import css from "../../../packages/ui/src/kit/kit.css?raw";
 import shared from "../../../packages/ui/src/kit/shared.css?raw";
-import { CopyButton } from "alto-ui/kit/code";
+import { CopyButton } from "alto-ui/kit/copy-button";
 
 const tokens = (block: string) => [...block.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map((m) => [m[1]!, m[2]!] as const);
 const blocks = (sheet: string) => /:root[^{]*\{([\s\S]*?)\n\}[\s\S]*?prefers-color-scheme: dark\) \{\s*:root[^{]*\{([\s\S]*?)\n {2}\}/.exec(sheet) ?? [];

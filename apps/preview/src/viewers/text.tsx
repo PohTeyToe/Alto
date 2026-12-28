@@ -1,7 +1,8 @@
 // Text and code, in color where its language is known, and Markdown as the document it makes (document.tsx). A long one shows its start: the rest is a download away.
 import { BookOpen01Icon, SourceCodeIcon, TextWrapIcon } from "@hugeicons/core-free-icons";
 import { IconButton, Segments } from "alto-ui/kit";
-import { Code, CopyButton } from "alto-ui/kit/code";
+import { Code } from "alto-ui/kit/code";
+import { CopyButton } from "alto-ui/kit/copy-button";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { extensionOf } from "alto-ui/file-kinds";
 import { Tools, type ViewerProps } from "../viewer";

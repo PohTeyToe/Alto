@@ -1,6 +1,7 @@
 import { MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { IconButton, Item, Menu, WebPreview, type AnyIcon } from "alto-ui/kit";
 import { FigmaLogo, GithubLogo, NotionLogo } from "alto-ui/kit/logos";
+import { useCopy } from "alto-ui/use-copy";
 import { useState } from "react";
 
 const PAGES: Record<string, string> = {
@@ -19,6 +20,7 @@ export default function Browser() {
   const [picked, setPicked] = useState<string>();
   const tab = tabs.find((t) => t.id === open)!;
   const address = tab.been[tab.at]!;
+  const { said, copy } = useCopy(address);
   const [host = "", path = ""] = address.split("/");
   const away = host in MARKS;
   const change = (to: Partial<Tab>) => setTabs(tabs.map((t) => (t === tab ? { ...t, ...to } : t)));
@@ -50,7 +52,7 @@ export default function Browser() {
         <div className="pill">
           <Menu label="More" align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
             <Item onSelect={() => window.print()}>Print</Item>
-            <Item onSelect={() => void navigator.clipboard.writeText(address)}>Copy the address</Item>
+            <Item keepOpen onSelect={copy}>{said ?? "Copy the address"}</Item>
           </Menu>
         </div>
       }

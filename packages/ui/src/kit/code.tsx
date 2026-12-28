@@ -5,8 +5,6 @@ import { highlightFence } from "../highlight";
 import { CopyButton } from "./copy-button";
 import { cx } from "./index";
 
-export { CopyButton };
-
 /** `language` as a fence names it: "tsx", "python", "sh". One without a grammar here, or not known yet, is plain. `bare`: only the code, where its place has a frame and a copy button of its own. */
 export function Code({ code, language = "", title, bare }: { code: string; language?: string; title?: string; bare?: boolean }) {
   const [colored, setColored] = useState<{ code: string; language: string; html?: string }>();
