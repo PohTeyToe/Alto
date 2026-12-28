@@ -3,12 +3,7 @@
 // state is what the page shows, read from there when the host is built and kept in step by each command.
 //
 //   State   { notes: [{ id, text, at, by?, picture? }], here }   from the foot of the wall up, so a new one is last (order.ts); picture: when it was put on, and `look` has it. by: who added it, themselves or their agent. here: who has the file open (alto-ui/here-host)
-//   Tools   list {}                         anyone on the file: the notes, each with its rev
-//           add { text }                    owner, editor: a new note; answers its id and rev
-//           change { id, rev, text }        owner, editor: what a note says; refused where it isn't at `rev` any more
-//           move { id, under? }             owner, editor: a note to another place on the wall
-//           remove { id, rev }              owner, editor: the same; one already gone answers as removed
-//           wait_for_events { names?, cursor? }   statewire's: waits for `added`
+//   Tools   below: each says itself what it does and takes
 //   Events  added   a new note, from the page or an agent
 //
 // Its events live in the file's SQLite too (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker

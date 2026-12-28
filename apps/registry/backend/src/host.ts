@@ -1,11 +1,7 @@
 // A registry file's Statewire host: the components a team added, for the page and for agents (MCP), in the file's SQLite.
 //
 //   State   { components }                  in the order they were added
-//   Tools   list {}                         anyone on the file: each component's name, title and note
-//           read { name }                   and its files and version
-//           add { title, about?, files }    owner, editor: a new component; answers the name it installs as and its version
-//           save { name, version, title, about?, files }   owner, editor: refused where someone saved it since `version`
-//           remove { name, version }        owner, editor: the same; one already gone answers as removed
+//   Tools   below: each says itself what it does and takes
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { asSeen, beginning, whyNot } from "alto-ui/as-seen";

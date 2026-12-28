@@ -4,13 +4,7 @@
 // command.
 //
 //   State   { files: [{ id, path, text, version }] }
-//   Tools   list {}                    anyone on the project: each file's path, length and version
-//           read { path }              anyone on the project: one file's text and its version
-//           write { path, text, version? }   owner, editor: makes the file, or replaces the text it had at `version`
-//           rename { from, to }        owner, editor; one already at `to` answers as renamed
-//           remove { path, version }   owner, editor: only the text it had at `version` (an empty file asks for none); one
-//                                      already gone answers as removed
-//           wait_for_events { names?, cursor? }   statewire's: waits for `changed`
+//   Tools   below: each says itself what it does and takes
 //   Events  changed   a file written, renamed or removed, from the page or an agent
 //
 // A write says which version of the text it changed. When that isn't the file's any more, nothing is replaced unseen: an

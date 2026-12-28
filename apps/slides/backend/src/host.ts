@@ -6,15 +6,7 @@
 //   State   { text, rev, at, replaced?, beforeAgents? }   the deck's Markdown, its revision (1 up per change), when
 //                                              it changed, the last version a page's typing replaced, and the deck from
 //                                              before agents' latest run of changes (below)
-//   Tools   read {}                            anyone on the file: the deck, its revision, its slides' titles, and
-//                                              those two versions, whole
-//           write { text, rev }                owner, editor: the whole deck, only if it is still that revision
-//                                              (destructiveHint)
-//           set_slide { slide, rev, markdown } owner, editor: one slide, by its number (1 is the first) and the rev read
-//                                              answered for it: refused where another stands there by now
-//           add_slide { markdown, after? }     owner, editor: a new slide after that one (0: first; default: last)
-//           remove_slide { slide, rev }        owner, editor: the same
-//           wait_for_events { names?, cursor? }   statewire's: waits for `changed`
+//   Tools   below: each says itself what it does and takes
 //   Events  changed   the deck changed, on the page or by an agent
 //
 // The page writes the whole deck as the person types, with the revision it is based on: each change it hears is merged

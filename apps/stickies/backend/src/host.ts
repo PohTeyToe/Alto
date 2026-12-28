@@ -3,13 +3,7 @@
 // (Store); the state is what the page shows, read from there when the host is built and kept in step by each command.
 //
 //   State   { notes: [{ id, text, color, x, y, at }] }   oldest first (board.ts)
-//   Tools   list {}                         anyone on the file: the stickies, each with its rev
-//           add { text?, color?, x?, y? }   owner, editor: a new sticky, at the first free place unless told where; answers its id and rev
-//           write { id, rev?, text }        owner, editor: a sticky's words; refused where it has some and isn't at `rev` any more
-//           paint { id, color }             owner, editor: its color
-//           move { id, x, y }               owner, editor: where it is on the board
-//           remove { id, rev? }             owner, editor: the same; one already gone answers as removed
-//           wait_for_events { names?, cursor? }   statewire's: waits for `added`
+//   Tools   below: each says itself what it does and takes
 //   Events  added   a new sticky, from the page or an agent
 //
 // The page makes a new sticky's id, so adding it again (a retry after a lost answer, or this browser's own stickies

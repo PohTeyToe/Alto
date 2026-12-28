@@ -4,11 +4,7 @@
 //
 //   State   { original: { id, name, type, size, at } | null }
 //   Page    begin, then each part (PUT /parts/<id>/<n>), then finish, which shows it to everyone; cancel; rename
-//   Tools   info {}                  anyone on the file: what the original is
-//           read { from?, bytes? }   anyone: the words of a text or a table, a stretch at a time
-//           write { name, text }     owner, editor: a text or a table in place of what is there
-//           rename { name }          owner, editor
-//           wait_for_events { names?, cursor? }   statewire's: waits for `replaced`
+//   Tools   below: each says itself what it does and takes
 //   Events  replaced   another original is shown, from the page or an agent
 //
 // Hooks come from "react", which this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as
