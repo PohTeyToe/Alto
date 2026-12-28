@@ -163,7 +163,7 @@ function show(p) {
   for (const a of p.apps) {
     if (a.files.length) console.log(`  ${a.app}: ${n(a.files.length, "file")}`);
     for (const f of a.files)
-      console.log(`    ${f.className}/${f.name}${f.called ? `  "${f.called}"` : ""}${f.size ? `  ${Math.ceil(f.size / 1024)} KB` : ""}${f.deleted ? `  in Trash since ${day(f.deleted)}` : ""}${f.people ? `  USED BY ${n(f.people, "OTHER PERSON").replace("PERSONs", "PEOPLE")}` : ""}${f.handOver ? "  WAITING TO BE HANDED OVER" : ""}${f.openWeb ? "  OPEN TO THE WEB" : ""}`);
+      console.log(`    ${f.className}/${f.name}${f.called ? `  "${f.called}"` : ""}${f.size ? `  ${Math.ceil(f.size / 1024)} KB` : ""}${f.deleted ? `  in Trash since ${day(f.deleted)}` : ""}${f.people ? `  USED BY ${n(f.people, "OTHER PERSON").replace("PERSONs", "PEOPLE")}` : ""}${f.handOver === "waits" ? "  WAITING TO BE HANDED OVER" : f.handOver ? "  DIDN'T SAY WHETHER IT WAITS TO BE HANDED OVER: plan again" : ""}${f.openWeb ? "  OPEN TO THE WEB" : ""}`);
   }
   const knowing = p.apps.filter((a) => !a.files.length && !a.shared);
   const more = [

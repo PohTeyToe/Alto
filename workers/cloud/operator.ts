@@ -45,8 +45,8 @@ type All = Record<(typeof ALL)[number], string[]>;
 
 interface AppPlan {
   app: string;
-  /** Theirs, in Trash too: deleted. `handOver`: somebody is asked to take it over and hasn't answered (hand-over.ts). */
-  files: (StoreAbout["owned"][number] & { called?: string; handOver?: true })[];
+  /** Theirs, in Trash too: deleted. `handOver`: somebody is asked to take it over and hasn't answered (hand-over.ts), or the file didn't say. */
+  files: (StoreAbout["owned"][number] & { called?: string; handOver?: "waits" | "unknown" })[];
   /** Other people's they are on: they leave them. */
   shared: number;
 }
@@ -294,7 +294,8 @@ export class Operator extends WorkerEntrypoint<Env> {
     });
     await each(apps.flatMap((a) => a.files.filter((f) => f.people > 0 && f.deleted === undefined).map((f) => ({ app: a.app, f }))), async ({ app, f }) => {
       const look: HandOverLook | No = await within(async () => (await appRunner(x, await storageDid(x, app), f).platformHandOverLook(user)) as HandOverLook | No).catch((): No => ({ error: "silent", message: "", status: 503 }));
-      if ("ask" in look && look.ask) f.handOver = true;
+      if ("ask" in look && look.ask) f.handOver = "waits";
+      else if ("error" in look) f.handOver = "unknown";
     });
     const published: Plan["published"] = [];
     for (const [store, at] of this.#stores(user, slug)) {
