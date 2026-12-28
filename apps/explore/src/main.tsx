@@ -20,7 +20,8 @@ import { LANGUAGES, detected } from "../../../workers/dashboard/explore/strings"
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 
 const LIST = "https://alto-os.com/explore/list.json";
-const DOCS = { href: "https://alto-os.com/docs", target: "_blank" } as const;
+/** A page of Alto's, in a tab of the browser: this app is in a frame of its own. */
+const link = (path: string) => ({ href: `https://alto-os.com${path}`, target: "_blank" }) as const;
 const words = LANGUAGES.find((l) => l.code === detected)!.strings;
 
 function Explore() {
@@ -98,7 +99,7 @@ function Explore() {
           )}
         </p>
       )}
-      <Apps apps={apps} t={t} open={add} onDetails={(app) => void show(app)} beside={{ open: beside }} docs={DOCS} added={added} adding={adding} end={<IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
+      <Apps apps={apps} t={t} open={add} onDetails={(app) => void show(app)} beside={{ open: beside }} link={link} added={added} adding={adding} end={<IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
       <SearchDialog
         label={t.searchAlto}
         placeholder={t.searchAlto}

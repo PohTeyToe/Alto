@@ -148,6 +148,7 @@ main {
 
 /* The directory (Apps.tsx), in the design system's Explore layout: a head with search, then sections of catalog rows. */
 .ex-explore {
+  --ex-pad: var(--space-24);
   box-sizing: border-box;
   container-type: inline-size;
   display: flex;
@@ -216,6 +217,8 @@ main {
 }
 /* The apps under their headings, and the docs, a shelf a category. */
 .ex-explore-shelves {
+  /* Clear of the bar over the page, for the card that leads here. */
+  scroll-margin-top: 80px;
   display: flex;
   flex-direction: column;
   gap: var(--space-32);
@@ -225,7 +228,7 @@ main {
   flex-direction: column;
   gap: var(--space-12);
 }
-.ex-explore h2 {
+.ex-explore-section > h2 {
   margin: 0;
   font-size: 14px;
   line-height: 20px;
@@ -335,6 +338,7 @@ main {
 }
 @media (max-width: 360px) {
   .ex-explore {
+    --ex-pad: var(--space-16);
     padding-inline: var(--space-16);
   }
   /* The tabs closer together too: with their longest words (Spanish, French) the search button after them still fits. */

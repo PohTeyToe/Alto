@@ -1,10 +1,11 @@
-// The explore page's directory, after the design system's Explore and Catalog: a title, then every app the store lists
+// The explore page's directory, after the design system's Explore and Catalog: a title, what Alto is for on wide cards (Featured.tsx), then every app the store lists
 // (./store-apps.ts) by name, as catalog rows under their categories. A press on one opens its details in a
 // sheet (AppDetails.tsx). Search is in the bar above (Explore.tsx).
-import type { MouseEvent, ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { IconButton, ListRow, Tooltip } from "./ds";
+import { Featured, type LinkTo } from "./Featured";
 import type { Strings } from "./strings";
 import { STORE_NAME } from "../src/name";
 
@@ -14,15 +15,16 @@ type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => vo
 /**
  * `apps`: what is listed. `end`: a button at the end of the title's row (the shell's page has its search there).
  * `catalog`: where the list itself is, as data, linked under the apps, for whoever may read it.
- * `docs`: goes to Alto's own docs, a row under Help, where the page can.
+ * `link`: a link to one of Alto's pages: the cards', and the docs', a row under Help.
  */
-export function Apps({ apps, end, catalog, docs, ...shows }: Shows & { apps: App[]; end?: ReactNode; catalog?: string; docs?: DocsLink }) {
+export function Apps({ apps, end, catalog, link, ...shows }: Shows & { apps: App[]; end?: ReactNode; catalog?: string; link: LinkTo }) {
+  const list = useRef<HTMLDivElement>(null);
   const { t } = shows;
   const sorted = [...apps].sort((a, b) => a.name.localeCompare(b.name));
   const shelves = [
     ...Object.entries(t.categories).map(([key, label]) => ({ key, label, apps: sorted.filter((app) => app.category === key) })),
     { key: "other", label: t.catOther, apps: sorted.filter((app) => !Object.hasOwn(t.categories, app.category)) },
-  ].filter((shelf) => shelf.apps.length > 0 || (docs && shelf.key === "help"));
+  ].filter((shelf) => shelf.apps.length > 0 || shelf.key === "help");
   return (
     <div className="ex-explore" data-deploy-check="explore">
       <header className="ex-explore-head">
@@ -32,9 +34,10 @@ export function Apps({ apps, end, catalog, docs, ...shows }: Shows & { apps: App
         </div>
         {end}
       </header>
-        <div className="ex-explore-shelves">
+      <Featured apps={apps} t={t} link={link} onDetails={shows.onDetails} shelves={() => list.current?.scrollIntoView({ block: "start" })} />
+        <div ref={list} className="ex-explore-shelves">
           {shelves.map(({ key, ...shelf }) => (
-            <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} docs={key === "help" ? docs : undefined} />
+            <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} docs={key === "help" ? link("/docs") : undefined} />
           ))}
           {/* The list itself, as the file Alto reads it from. */}
           {catalog && (
@@ -49,11 +52,8 @@ export function Apps({ apps, end, catalog, docs, ...shows }: Shows & { apps: App
   );
 }
 
-/** Where Docs goes, and its press; in the Explore app a page of Alto's, in a tab of the browser. */
-type DocsLink = { href: string; onClick?: (e: MouseEvent) => void; target?: "_blank" };
-
 /** Apps under a heading. */
-function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: string; apps: App[]; docs?: DocsLink }) {
+function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: string; apps: App[]; docs?: ReturnType<LinkTo> }) {
   return (
     <section className="ex-explore-section" aria-labelledby={id}>
       <h2 id={id}>{label}</h2>

@@ -9,6 +9,7 @@ import { storeApps } from "./store-apps.ts";
 import { docs } from "./guides.ts";
 import { legal } from "./legal.ts";
 import { mac } from "./mac.ts";
+import { scopedCss } from "./scoped-css.ts";
 import { fileRetry } from "../../../scripts/file-retry.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -16,7 +17,7 @@ const root = join(import.meta.dirname, "..");
 export default defineConfig({
   root,
   publicDir: false,
-  plugins: [fileRetry(), react(), storeApps(true), docs(), legal(), mac()],
+  plugins: [fileRetry(), scopedCss, react(), storeApps(true), docs(), legal(), mac()],
   build: {
     outDir: "dist",
     emptyOutDir: false,

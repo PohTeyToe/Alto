@@ -10,7 +10,7 @@ export const COMPONENTS: Pieces = [
   ["autocomplete", "Autocomplete", "Suggests words as they are typed, and takes any others too. Arrow keys and Enter pick one. When it has to be one of the list, use a menu."],
   ["avatar", "Avatar", "A person's picture, or their initials where there is none or it doesn't load. An icon for a thing. Put their name beside it."],
   ["calendar", "Calendar", "A month that stays on the page, to pick a day from, or the first and last of a few with range. Arrow keys move through the days."],
-  ["carousel", "Carousel", "Things side by side, a few at a time, when there are more than fit. Swipe it, or use its buttons or the arrow keys. What everybody has to see doesn't go in one."],
+  ["carousel", "Carousel", "Things side by side, a few at a time, when there are more than fit. Swipe it, or use its buttons or the arrow keys. With large its children are big cards, as at the top of Explore. What everybody has to see doesn't go in one."],
   ["checkbox", "Checkbox", "To choose any of several. Over them all, one with mixed while only some are chosen. For one thing that is on or off, use a switch."],
   ["collapsible", "Collapsible", "One section that opens under its name, with how many are in it at the end. For a set of questions, use an accordion."],
   ["color-picker", "Color picker", "Any color, from its swatch or typed as a hex. Inside, it can be hex, RGB or HSL. With alpha it can be see-through. Presets are for the ones people mostly want. onSave comes when a drag ends."],

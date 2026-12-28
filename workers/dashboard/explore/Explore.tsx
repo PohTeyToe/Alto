@@ -13,7 +13,7 @@ import { AltoForMac } from "./AltoForMac";
 import { MAC_TITLE } from "./mac-words";
 import { keywordsFor } from "./doc-terms";
 import { SearchPreview, type Found } from "./SearchPreview";
-import { docAt, isLegal, pageAt, type PAGES } from "./pages";
+import { docAt, isLegal, pageAt } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 import { PlacesHere } from "./places";
 import { leave, signIn } from "../src/lib/sign-in";
@@ -164,7 +164,7 @@ export function Explore({ shell }: { shell?: InShell }) {
     return () => removeEventListener("popstate", back);
   }, []);
   /** A link to one of them, shown without a page load. */
-  const link = (to: keyof typeof PAGES, name: string) => ({
+  const link = (to: string, name: string) => ({
     label: name,
     href: to,
     current: page === pageAt(to),
@@ -173,6 +173,11 @@ export function Explore({ shell }: { shell?: InShell }) {
       e.preventDefault();
       turnTo(to);
     },
+  });
+  /** The same, for a link with words of its own. Chat is behind sign-in, which only the shell's page can say. */
+  const linkTo = (to: string) => ({
+    href: to,
+    onClick: to === "/chat" && !shell ? (e: MouseEvent) => plainPress(e) && (e.preventDefault(), signIn(to)) : link(to, "").onClick,
   });
   const t = LANGUAGES.find((l) => l.code === lang)!.strings;
   // The bar's Log in, and Create, which goes to Chat through sign-in.
@@ -247,7 +252,7 @@ export function Explore({ shell }: { shell?: InShell }) {
       )}
       <Main className="ex-main">
         {page === "explore" ? (
-          <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} catalog={shell?.store?.catalog} docs={{ href: "/docs", onClick: link("/docs", t.docs).onClick }} />
+          <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} catalog={shell?.store?.catalog} link={linkTo} />
         ) : page === "docs" ? (
           <ErrorBoundary
             resetOn={path}

@@ -1,0 +1,54 @@
+// The top of Explore: what Alto is for, on wide cards in the kit's Carousel, after the App Store's stories. A card's words are at
+// its side and its picture beside them (./FeaturedArt.tsx), and a press on it goes to the page that is about it. The kit's
+// styles are kept inside .explore-top (./scoped-css.ts), as the page around it is drawn in another design system's, and named
+// here one by one, as the shell takes none by itself.
+import "alto-ui/kit/shared.css?scoped=explore-top";
+import "alto-ui/kit.css?scoped=explore-top";
+import "alto-ui/kit/glass.css?scoped=explore-top";
+import "alto-ui/kit/glass-bar.css?scoped=explore-top";
+import "alto-ui/kit/carousel.css?scoped=explore-top";
+import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
+import { Carousel } from "alto-ui/kit/carousel";
+import type { MouseEvent, ReactNode } from "react";
+import type { App } from "./AppDetails";
+import { AppsArt, AgentArt, FilesArt, MacArt, MakeArt, TogetherArt } from "./FeaturedArt";
+import type { Strings } from "./strings";
+import "./featured.css";
+
+/** A link to one of Alto's pages by its path: a page of the shell's or the landing page's own, or, in the Explore app, a tab of the browser. */
+export type LinkTo = (path: string) => { href: string; onClick?: (e: MouseEvent) => void; target?: "_blank" };
+
+/** `to`: the page it goes to. Without one it goes down to the apps. `bg`: one of the kit's wallpapers. In English, as the docs are. */
+type Story = { about: string; title: string; text: string; to?: string; bg: string; art: (apps: App[], onDetails: (app: App) => void) => ReactNode };
+const STORIES: Story[] = [
+  { about: "Make your own", title: "Say it, and it’s an app", text: "Tell Chat what you need, try it, then keep it on Home.", to: "/chat", bg: "dusk", art: () => <MakeArt /> },
+  { about: "Get started", title: "Apps for everyday work", text: "Think on a board, write a page, give a talk. Press one to look inside.", bg: "ember", art: (apps, onDetails) => <AppsArt apps={apps} onDetails={onDetails} /> },
+  { about: "Agents", title: "Your agent works here too", text: "Connect the assistant you already use to a file, and work on it together.", to: "/docs/connect-an-agent", bg: "lagoon", art: () => <AgentArt /> },
+  { about: "Work together", title: "Everyone on the same board", text: "Invite people to a file and see each other’s changes as they happen.", to: "/docs/sharing", bg: "meadow", art: () => <TogetherArt /> },
+  { about: "Yours to keep", title: "What you make is a file you own", text: "Keep it private, share it, or take a copy with you.", to: "/docs/web-apps-as-files", bg: "sky", art: (apps) => <FilesArt apps={apps} /> },
+  { about: "Alto for Mac", title: "Alto in your Dock", text: "A window of its own, with the same apps and files.", to: "/mac", bg: "slate", art: (apps) => <MacArt apps={apps} /> },
+];
+
+/** `shelves`: goes to the apps under the cards. */
+export function Featured({ apps, t, link, shelves, onDetails }: { apps: App[]; t: Strings; link: LinkTo; shelves: () => void; onDetails: (app: App) => void }) {
+  return (
+    <div className="explore-top" lang="en">
+      <Carousel label={t.featured} large>
+        {STORIES.map(({ about, title, text, to, bg, art }) => (
+          // The wallpaper's dark colors in both themes, for the white words on it.
+          <article key={title} className="story" style={{ background: bgGradient(bgColors(bg, true)) }}>
+            {to ? <a className="story-open" aria-label={title} {...link(to)} /> : <button type="button" className="story-open" aria-label={title} onClick={shelves} />}
+            <div className="story-words">
+              <span>{about}</span>
+              <h2>{title}</h2>
+              <p>{text}</p>
+            </div>
+            <div className="story-art">
+              <div>{art(apps, onDetails)}</div>
+            </div>
+          </article>
+        ))}
+      </Carousel>
+    </div>
+  );
+}
