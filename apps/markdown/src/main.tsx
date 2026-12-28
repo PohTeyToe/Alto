@@ -41,8 +41,6 @@ let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let lastTitle: string | undefined;
 /** The cloud copy, once this document is a live file. */
 let live: LiveText | undefined;
-/** Where this document is kept: in this browser alone, in the cloud on a link of its own (`live`), or in its file on a host (`worker`). */
-let home: "device" | "link" | "host" = "device";
 /** The file's LiveWorker, when the file is on a host: it holds the text, and this device keeps none. */
 let worker: LiveWorker | undefined;
 /** Writes on their way (flush). */
@@ -212,8 +210,11 @@ async function write(): Promise<boolean> {
       saved = sent;
       channel.postMessage({ type: "saved", id });
     }
-  } else await saveDoc(id, text).catch(() => (stored = false));
-  live?.save(text);
+  } else {
+    // First: when the page goes, nothing after a wait is carried out any more.
+    live?.save(text);
+    await saveDoc(id, text).catch(() => (stored = false));
+  }
   nameFile();
   unstored = !stored;
   // A try that fails for a while (offline, say) stores nothing either: what the file refused still stands.
@@ -264,7 +265,6 @@ function applyRemote(incoming: string) {
 
 function attach(file: LiveText) {
   live = file;
-  home = "link";
   file.onChange(applyRemote);
   file.onStatus((s) => {
     if (s.state === "offline" || s.state === "error") say(s.message, 0);
@@ -274,7 +274,8 @@ function attach(file: LiveText) {
 
 function typed(value: string) {
   text = value;
-  if (home === "device") {
+  // Only here: neither in a file on a host nor in the cloud on a link of its own.
+  if (!worker && !live) {
     saveTimer ??= setTimeout(() => void flush(), DEVICE_SAVE_MS);
     return;
   }
@@ -445,7 +446,6 @@ const MOVE_WORDS: MoveWords = {
 /** A file on a host: its text is the LiveWorker's. */
 async function startOnHost(actor: string) {
   worker = await alto.liveWorkers.open(actor);
-  home = "host";
   const doc = await worker.call<{ text: string; rev: number }>("read");
   rev = doc.rev;
   text = saved = doc.text;
