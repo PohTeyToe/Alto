@@ -1194,8 +1194,11 @@ function realOf(ctx) {
 function expire(ws) {
   try {
     apply(WS_CLOSE, ws, [4401, "token expired"]);
+    socketEnded();
   } catch {}
 }
+/** Tells the supervisor that the platform ended a socket here, before its page answers (#tellOpen). */
+let socketEnded = () => {};
 // A socket the app accepts itself ends with the token it was opened with, whenever it is accepted. It keeps the file in
 // memory while it is open, so a timer costs nothing until then, and goes once it has closed (as its own state says: the app
 // can dispatch a close event itself).
@@ -1247,6 +1250,7 @@ function wrap(Base, name) {
       realOf(ctx);
       const state = this.#state;
       state.env = env;
+      socketEnded = () => this.#tellOpen();
       // What it was given is used up: its supervisor hears it at once.
       state.short = () => {
         const p = state.platform;
@@ -1435,6 +1439,7 @@ function wrap(Base, name) {
           n++;
         } catch {}
       }
+      this.#tellOpen();
       return n;
     }
     /** Someone lost access or their role changed: the WebSockets they opened close (4403), each let in under the old one. */

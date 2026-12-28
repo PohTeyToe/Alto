@@ -535,10 +535,10 @@ export class GuestCount extends DurableObject<Env> {
     if (given || !counted) this.#add(d, net, given || GUEST_COST.read + (least >= GUEST_COST.start ? GUEST_COST.start : 0));
     return { day, given };
   }
-  /** Whether draft `id`, refused before, may ask again: what the edge wants to know before it wakes the draft (app-entry.ts). */
-  more(id: string): boolean {
+  /** Whether draft `id`, refused before for `needs`, may ask again: what the edge wants to know before it wakes the draft (app-entry.ts). */
+  more(id: string, needs: number): boolean {
     const net = this.#all().get(id);
-    return net === undefined || this.#left(this.#today(), net) >= FIRST_USE;
+    return net === undefined || this.#left(this.#today(), net) >= Math.max(FIRST_USE, needs);
   }
   /** Draft `id` didn't need `cost` of what it was given on `day`. */
   back(id: string, cost: number, day: number): void {

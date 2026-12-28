@@ -32,7 +32,7 @@ import type { AppPerson } from "./people";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
 import { AGENT_REFUSED } from "./names";
-import { DAY_OVER, GUEST_NO_MS, guestMay, isGuest, nextDay } from "./guest-id";
+import { DAY_OVER, GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id";
 import { guestApp } from "./guest";
 import { readableRedirect } from "./server-redirect";
 import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
@@ -149,8 +149,10 @@ function forwardedHeaders(request: Request): Headers {
 /** Whose id in an app a token named (people.ts), by app and id: a pair never changes. */
 const ownIds = new Map<string, string>();
 
-/** Guests' drafts their runners closed, until when they aren't asked again: by guest and file. */
-const shutUntil = new Map<string, number>();
+/** Guests' drafts their runners closed, until when they aren't asked again and what they need to open: by guest and file. */
+const shutUntil = new Map<string, { until: number; needs: number }>();
+/** When the count is asked again that didn't answer. */
+const COUNT_SILENT_MS = 30_000;
 
 /** What the shell names its browser (DEVICE_HEADER). */
 const DEVICE = /^[0-9a-f-]{36}$/;
@@ -252,15 +254,16 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       if (!guestMay(target, request.method)) return no();
       // Closed: its runner sleeps, and isn't woken before there may be more for it.
       const key = `${claims.sub} ${target.name}`;
-      let until = shutUntil.get(key) ?? 0;
-      if (until && until <= Date.now()) {
+      const shut = shutUntil.get(key);
+      let until = shut?.until ?? 0;
+      if (shut && until <= Date.now()) {
         const id = liveWorkerId({ host: "cloud", name: target.className, key: target.name });
-        const more: boolean = await this.ctx.exports.GuestCount.getByName("all").more(id).catch(() => true);
-        until = more ? 0 : Math.min(Date.now() + GUEST_NO_MS, nextDay());
+        const more: boolean | undefined = await this.ctx.exports.GuestCount.getByName("all").more(id, shut.needs).catch(() => undefined);
+        until = more ? 0 : askAgainAt(Math.min(Date.now() + (more === undefined ? COUNT_SILENT_MS : GUEST_NO_MS), nextDay()));
         if (more) shutUntil.delete(key);
-        else shutUntil.set(key, until);
+        else shutUntil.set(key, { ...shut, until });
       }
-      if (until) return fail("guest-day", DAY_OVER, 429, { until });
+      if (until) return fail("guest-day", DAY_OVER, 429, { until: Math.max(until, Date.now() + 5_000) });
     }
     if (target.kind === "whoami") return json({ user: await this.#idIn(app, claims.sub), app: claims.aud });
     if (target.kind === "agree") {
@@ -391,9 +394,13 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       throw e;
     }
     if (guest && res.status === 429 && target.kind === "actor") {
-      const said = (await res.clone().json().catch(() => null)) as { error?: unknown; until?: unknown } | null;
+      const said = (await res.clone().json().catch(() => null)) as { error?: unknown; until?: unknown; needs?: unknown } | null;
       if (shutUntil.size >= 10_000) shutUntil.clear();
-      if (said?.error === "guest-day" && typeof said.until === "number") shutUntil.set(`${claims.sub} ${target.name}`, said.until);
+      if (said?.error === "guest-day" && typeof said.until === "number") {
+        shutUntil.set(`${claims.sub} ${target.name}`, { until: said.until, needs: typeof said.needs === "number" ? said.needs : 0 });
+        // Without what it needs, which is ours to know.
+        res = fail("guest-day", DAY_OVER, 429, { until: said.until });
+      }
     }
     if (res.status !== 201) await unmake();
     if (target.kind === "create" && res.ok) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(app);

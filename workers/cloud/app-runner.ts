@@ -23,7 +23,7 @@ import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeL
 import { loggedAlarm } from "./alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, GUEST_SPARE_ROWS, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { Schedules } from "./schedules";
-import { DAY_OVER, GUEST, GUEST_COST, GUEST_NO_MS, isGuest, nextDay } from "./guest-id";
+import { DAY_OVER, GUEST, GUEST_COST, GUEST_NO_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
@@ -1127,7 +1127,10 @@ export class AppRunner extends DurableObject<Env> {
     const account = this.#guestAccount();
     if (account?.day !== today()) return fail("try-again", "Alto was interrupted. Try again.", 503);
     if (account.state !== "open") call.cap = "viewer";
-    if (account.state === "closed") return fail("guest-day", DAY_OVER, 429, { until: this.#guestOver(account) ? nextDay() : Math.min((account.no ?? Date.now()) + GUEST_NO_MS, nextDay()) });
+    if (account.state === "closed") {
+      const until = this.#guestOver(account) ? nextDay() : Math.min((account.no ?? Date.now()) + GUEST_NO_MS, nextDay());
+      return fail("guest-day", DAY_OVER, 429, { until: askAgainAt(until), needs: Math.ceil(this.#guestLeast(account)) });
+    }
     // What isn't a page's command has no beginning to be refused at (runtime.ts): an agent's call, or one of a method.
     if (account.state === "open" && account.left < this.#guestNeed(account) && (call.target.call === "_rpc" || (call.target.path === "/mcp" && call.target.call === undefined))) {
       return fail("guest-fast", GUEST_FAST, 429);
@@ -1239,17 +1242,20 @@ export class AppRunner extends DurableObject<Env> {
    * The facet is gone, and not by this runner. It may have been idle, which is nothing; or it ended itself in the middle of
    * a command that needed more than the draft held (runtime.ts). The next one says so as it is attached, unless its isolate
    * went too: then a call that failed with it does (`sure`), or that it had only just started. Else, were a page still
-   * connected to it, it wasn't idle, and what it wrote last isn't known (#guestUnsaid).
+   * connected to it, or did a call fail as it went, it wasn't idle, and what it wrote last isn't known (#guestUnsaid).
    */
   #guestLost(sure = false) {
     if (!isGuest(this.#meta()?.owner ?? "")) return;
     // Once for each: what else failed with it says so later.
     this.#ended++;
     if (sure || Date.now() - this.#attachedAt < GUEST_YOUNG_MS) this.#guestCut = true;
-    else if (this.#guestSockets) this.#guestSilent = true;
+    else if (this.#guestSockets || this.#guestFailed) this.#guestSilent = true;
   }
   #guestCut = false;
   #guestSilent = false;
+  /** The last call into the facet when one failed with an error not ours: the app's own, or the facet went with it. A later one that is answered says it is still there. */
+  #guestFailed = 0;
+  #guestCalls = 0;
   /** The sockets pages have open on the facet, as it says (runtime.ts #tellOpen). */
   #guestSockets = 0;
   async platformGuestOpen(sockets: unknown, nth: unknown): Promise<void> {
@@ -1266,6 +1272,8 @@ export class AppRunner extends DurableObject<Env> {
     const lost = (a.lost ?? 0) + 1;
     this.#guestKeep({ ...a, spent: a.spent + (lost > GUEST_COST.losses ? held : 0), left: a.left - held, lost });
     log("guest-lost", { app: this.#meta()?.app, lost, dollars: held / 1e6 });
+    // Once a day for each draft; its name makes it a case of nomOS's, one for all.
+    if (lost === GUEST_COST.losses + 1) log("guest-lost-error", { message: `Drafts of people without an account lose their inner object more than ${GUEST_COST.losses} times a day with a page connected and no word why: somebody means to, or something of ours ends it` });
     await this.#guestAsking;
     await this.#guestAsk();
   }
@@ -1401,7 +1409,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#guestTold = { writes: 0, heard: 0, billed: 0 };
     // Higher than any this object gave before it was itself started again.
     this.#guestNth = Math.max(Date.now(), this.#guestNth + 1);
-    this.#guestSockets = 0;
+    this.#guestSockets = this.#guestFailed = 0;
     const [may, need] = this.#guestMay(this.#guestAccount());
     return { most: this.#kv.get<number>("guest-most") ?? GUEST.bytes, may, need, nth: this.#guestNth };
   }
@@ -2905,11 +2913,15 @@ export class AppRunner extends DurableObject<Env> {
       } while (this.#mayRun().running.bundleHash !== running.bundleHash);
       const which = this.#budget.facet;
       const ended = this.#ended;
+      const call = ++this.#guestCalls;
       this.#busy++;
       try {
         await this.#upgraded(facet, running);
         const answer = await fn(facet);
-        if (!isUnattached(answer)) return answer;
+        if (!isUnattached(answer)) {
+          if (call > this.#guestFailed) this.#guestFailed = 0;
+          return answer;
+        }
         if (answer instanceof Response) await answer.body?.cancel().catch(() => {});
       } catch (e) {
         if (!(e instanceof FacetUnattached)) {
@@ -2917,6 +2929,10 @@ export class AppRunner extends DurableObject<Env> {
           if (this.#ended === ended && e instanceof Error && e.message.includes(FACET_RESTARTED)) {
             this.#attached = false;
             this.#guestLost(true);
+          } else if (this.#ended === ended && !this.#guestFailed && isGuest(this.#meta()?.owner ?? "")) {
+            this.#guestFailed = this.#guestCalls;
+            // Whether it is still there.
+            void this.#guestCounted().catch(() => {});
           }
           throw e;
         }
