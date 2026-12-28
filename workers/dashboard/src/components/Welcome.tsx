@@ -66,6 +66,8 @@ export function Welcome() {
           </li>
         ))}
       </ul>
+      {/* Every way to sign in leads there while the gate is on (wrangler.alto.jsonc ALTO_DISCORD_GATE): this goes with it. */}
+      <p className="mt-5 mx-0 mb-0 text-caption leading-caption text-muted-foreground">Signing in includes joining Alto's Discord.</p>
     </Dialog>
   );
 }
