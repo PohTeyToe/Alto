@@ -1,11 +1,11 @@
 // A tab's content, small, wherever a tab is pictured: on its card in all tabs (AllTabs.tsx), and in the preview under
-// it in the strip (TabPreview.tsx). A tab that is running is shown as it is: its pane stays mounted where it is
+// it in the strip (TabPreview.tsx); and a page of the shell's, beside its row in the sidebar (RowPicture.tsx). A tab that is running is shown as it is: its pane stays mounted where it is
 // (pages/AppView.tsx AppHost) and is only moved over its picture by a transform, so no app loads again. A page of the
 // shell that isn't in front is shown as it was when it was left, or, not opened since Alto loaded, drawn for the picture.
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Route, Routes } from "react-router";
 import { altoDesktop } from "../lib/alto-desktop";
-import { HOME_TAB_ID, pageTabAt } from "../tabs/tab-ids";
+import { HOME_TAB_ID, NEW_TAB_ID, pageTabAt } from "../tabs/tab-ids";
 import { onPersonHere } from "../lib/person-here";
 import { getTabs } from "../tabs/tabs";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -15,6 +15,8 @@ import { Wallpaper } from "./Wallpaper";
 
 const Agents = lazy(() => import("../pages/Agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("../pages/Explore").then((m) => ({ default: m.Explore })));
+const Trash = lazy(() => import("../pages/Trash").then((m) => ({ default: m.Trash })));
+const NewTabPane = lazy(() => import("../start/NewTabPane").then((m) => ({ default: m.NewTabPane })));
 
 /** The shell's pages as they were when the person last left each, by its tab: the page's own elements, which React has let go of. */
 const left = new Map<string, HTMLElement>();
@@ -41,7 +43,7 @@ export function useLeftPages(main: RefObject<HTMLElement | null>) {
 }
 
 /** A page that is coming, at the size of a picture of one: filling it, where the page's own column would be a speck. */
-export const SmallSkeleton = () => <div className="[zoom:0.4]"><PageSkeleton /></div>;
+const SmallSkeleton = () => <div className="[zoom:0.4]"><PageSkeleton /></div>;
 
 /** A page of the shell's laid out at the page's size and scaled to what it is in. */
 function ScaledPage({ children, clear, onDrawn }: { children: ReactNode; /** It has no ground of its own. */ clear?: boolean; onDrawn?: () => void }) {
@@ -68,11 +70,11 @@ function LeftPage({ page }: { page: HTMLElement }) {
 /**
  * The shell's page of tab `id`, filling what it is in; a skeleton while its code is on its way. `icon` for one that
  * isn't only drawn, until it was opened: an agent's session, and Agents in Alto Desktop, where the app draws a part of
- * its own over the page. Home is over its wallpaper, and until it was opened is that and its icon.
+ * its own over the page. Home is over its wallpaper, and until it was opened is that and its icon. `front`: the page's own
+ * element, where it is the one in front, to show as it is now.
  */
-export function TabPage({ id, icon }: { id: string; icon: ReactNode }) {
-  const page = left.get(id);
-  const [drawn, setDrawn] = useState(false);
+export function TabPage({ id, icon, front }: { id: string; icon: ReactNode; front?: HTMLElement }) {
+  const page = front ?? left.get(id);
   const at = tabHref(id);
   if (id === HOME_TAB_ID)
     return (
@@ -82,6 +84,12 @@ export function TabPage({ id, icon }: { id: string; icon: ReactNode }) {
       </div>
     );
   if (!page && at.startsWith("/agents") && (at !== "/agents" || altoDesktop())) return icon;
+  return <DrawnPage at={at} icon={icon} page={page} />;
+}
+
+/** The shell's page at the address `at`, filling what it is in: as it was left (`page`), or drawn for this; a skeleton while its code is on its way, and `icon` if it can't be. */
+export function DrawnPage({ at, icon, page }: { at: string; icon: ReactNode; page?: HTMLElement }) {
+  const [drawn, setDrawn] = useState(false);
   const draw = (of: ReactNode) => <ScaledPage onDrawn={() => setDrawn(true)}>{of}</ScaledPage>;
   return (
     <ErrorBoundary fallback={() => icon}>
@@ -95,6 +103,10 @@ export function TabPage({ id, icon }: { id: string; icon: ReactNode }) {
                 {/* Explore itself, not its route's StoreOpen, which goes to the person's store. */}
                 <Route path="explore" element={draw(<Explore />)} />
                 <Route path="agents" element={draw(<Agents />)} />
+                <Route path="docs/:slug?" element={draw(<Explore />)} />
+                <Route path="trash" element={draw(<Trash />)} />
+                {/* Not in front, so its pane is out of sight but for this, and it takes no focus. */}
+                <Route path={`apps/${NEW_TAB_ID}`} element={draw(<div className="contents [&_.app-pane]:visible!"><NewTabPane active={false} side /></div>)} />
               </Routes>
             </Suspense>
           </SkeletonReveal>

@@ -5,7 +5,7 @@ import { LazyPart } from "./ErrorBoundary";
 import { folderPicture } from "alto-ui/folder";
 import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "../lib/pinned";
 import { useLocation, useNavigate } from "react-router";
-import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
+import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection, type RowPreview } from "alto-ui/kit/sidebar";
 import { usePeek } from "alto-ui/kit/peek";
 import { useAccounts, useCloudSignIn } from "../lib/accounts";
 import { useAssistant } from "../lib/assistant";
@@ -43,6 +43,7 @@ import { useHelp } from "./Help";
 import { Icon, IconSwap } from "./Icon";
 import { FileGlyph } from "./Glyph";
 import { UnderPanel } from "./Panels";
+import { FilePicture, IconPicture, PagePicture } from "./RowPicture";
 import { Tooltip } from "./Tooltip";
 import { flatBar } from "./looks";
 
@@ -254,10 +255,15 @@ function MenuFold({ label, end, children }: { label: string; end?: ReactNode; ch
   );
 }
 
+// A row's picture, on the card beside the sidebar (RowPicture.tsx).
+const pageOf = (at: string, icon: ReactNode): RowPreview => (on) => <PagePicture at={at} icon={icon} on={on} />;
+const fileOf = (file: HomeFile): RowPreview => (on) => <FilePicture file={file} on={on} />;
+const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () => <IconPicture colors={colors}>{icon}</IconPicture>;
+
 /**
  * What is in the panel, laid out as Agentbase's: New, a new tab, and under it Home and the shell's other pages
  * (HeaderNav.tsx), each lit while that is where the person is; then Recents, the files the person had open last, the
- * newest first; then Help & docs and Trash; and at its foot the person, over Alto's menu.
+ * newest first; then Help & docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
  */
 function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
@@ -293,14 +299,14 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
       nav={
         <div className="relative isolate [&_a[aria-current]]:bg-transparent! [&_a[aria-current]]:transition-none! no-hover:[&_a:not(:focus-visible)]:bg-transparent! motion-reduce:[&_a]:transition-none! contrast-more:[&_a[aria-current]]:underline! forced-colors:[&_a[aria-current]]:underline!">
           <span ref={selection} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-1 h-8 rounded-[14px] bg-kit-hover motion-safe:can-hover:data-slide:[transition:transform_220ms_var(--kit-ease)]" />
-          <SidebarItem media={<Icon name="add-01" />} selected={onNewTab} {...to(newTab, onNew)}>
+          <SidebarItem media={<Icon name="add-01" />} selected={onNewTab} preview={pageOf(newTab, <Icon name="add-01" />)} {...to(newTab, onNew)}>
             New
           </SidebarItem>
-          <SidebarItem media={<Icon name="home-01" />} selected={onHome} {...to("/", () => onPage("/"))}>
+          <SidebarItem media={<Icon name="home-01" />} selected={onHome} preview={pageOf("/", <Icon name="home-01" />)} {...to("/", () => onPage("/"))}>
             Home
           </SidebarItem>
           {pages.map((p) => (
-            <SidebarItem key={p.href} media={p.media} selected={p.selected} {...to(p.href, () => onPage(p.href))}>
+            <SidebarItem key={p.href} media={p.media} selected={p.selected} preview={pageOf(p.href, p.media)} {...to(p.href, () => onPage(p.href))}>
               {p.name}
             </SidebarItem>
           ))}
@@ -308,10 +314,10 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
       }
       last={
         <>
-          <SidebarItem media={<Icon name="book-open-01" />} selected={inDocs(pathname)} {...to(DOCS)}>
+          <SidebarItem media={<Icon name="book-open-01" />} selected={inDocs(pathname)} preview={pageOf(DOCS, <Icon name="book-open-01" />)} {...to(DOCS)}>
             {DOCS_NAME}
           </SidebarItem>
-          <SidebarItem media={<Icon name="delete-02" />} selected={pathname === "/trash"} {...to("/trash")}>
+          <SidebarItem media={<Icon name="delete-02" />} selected={pathname === "/trash"} preview={pageOf("/trash", <Icon name="delete-02" />)} {...to("/trash")}>
             Trash
           </SidebarItem>
         </>
@@ -591,6 +597,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
       media={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
       // Its start page, or the home file it opens on.
       selected={!!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`))}
+      preview={iconOf(app.icon, <AppIcon name={app.name} icon={app.icon} appKey={app.key} />)}
       onClick={() => openOf(app)}
       end={<More name={app.name}>{acts.items(app)}</More>}
     >
@@ -606,6 +613,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
         key={r.file.key}
         media={<FileGlyph app={r.file.app} name={r.file.title} size={16} />}
         selected={!!tab && r.file.liveFile?.id === tab}
+        preview={fileOf(r.file)}
         onClick={() => openFile(r.file)}
         end={
           <More name={r.name}>
@@ -631,6 +639,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
         key={r.draft.id}
         media={<AppIcon name={r.draft.name} icon={r.draft.icon} appKey={r.draft.id} />}
         selected={pathname === `/dev/${r.draft.id}`}
+        preview={iconOf(r.draft.icon, <AppIcon name={r.draft.name} icon={r.draft.icon} appKey={r.draft.id} />)}
         {...to(`/dev/${r.draft.id}`)}
         end={
           <More name={r.name}>
@@ -684,6 +693,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
                 <SidebarItem
                   key={folderPin(host, id)}
                   media={<img className="flex-none" src={folderPicture({ color })} alt="" width={16} height={16} draggable={false} />}
+                  preview={iconOf(undefined, <img src={folderPicture({ color })} alt="" width={56} height={56} draggable={false} />)}
                   onClick={open}
                   end={
                     <More name={name}>
@@ -706,6 +716,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
               key={file.key}
               media={<FileGlyph app={file.app} name={file.title} size={16} />}
               selected={!!tab && file.liveFile?.id === tab}
+              preview={fileOf(file)}
               onClick={() => openFile(file)}
               end={
                 <More name={file.title}>

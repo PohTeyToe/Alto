@@ -1,23 +1,30 @@
-// What is on a tab, under it while the pointer rests on it in the strip: the tab's own content, small (LiveTab.tsx), and
-// its whole name, which the strip may cut. It eases in from its tab, and is one card for all of them: on the next tab
-// it slides there, and what is on it cross-fades. A tab whose app sleeps wakes for it, as a hover on any tab wakes its
-// app (lib/opening.ts), and has a skeleton until the app has painted. None for what is on the page already, nor for a finger.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+// What is on a tab, under it while the pointer rests on it in the strip: the kit's PreviewCard, as beside a row of the
+// sidebar, whose pictures here roll sideways from one tab to the next, over the tab's whole name, which the strip may
+// cut. A page of the shell's rolls as it is (components/RowPicture.tsx); an app's tab as its icon, and once it is in
+// front its own content is over that, live (components/LiveTab.tsx). A tab whose app sleeps wakes for it, as a hover on
+// any tab wakes its app (lib/opening.ts), and has its icon until the app has painted. None for what is on the page
+// already, nor for a finger.
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { PreviewCard } from "alto-ui/kit/preview-card";
+import { lay, panesOf, release } from "../components/LiveTab";
+import { IconPicture, PagePicture } from "../components/RowPicture";
 import { keepOpening, useOpenings, useShowing } from "../lib/opening";
-import { isBuiltinId, isPageId } from "./tab-ids";
-import { useTabInfo } from "./tabs";
-import { SmallSkeleton, TabPage, lay, panesOf, release } from "../components/LiveTab";
-import { SkeletonReveal } from "../components/SkeletonReveal";
-import { TabIcon } from "./TabParts";
+import { HOME_TAB_ID, NEW_TAB_ID, isBuiltinId, isPageId } from "./tab-ids";
+import { useTabInfo, useTabs } from "./tabs";
+import { TabIcon, tabHref } from "./TabParts";
 
+/** The card's width, that of the picture in front, and the room over and under it (alto-ui/kit/preview-card.css .is-across). */
 const WIDTH = 280;
-const PAD = 6;
-const RADIUS = 9;
+const PICTURE = 216;
+const ROOM = 16;
+const RADIUS = 8;
 /** A picture is in the page's shape, but no higher than this: a tall page's end is cut. */
 const TALLEST = 200;
-/** How long one tab's content takes to give way to the next's. */
-const FADE_MS = 200;
+/** How long the pictures take to roll, near enough: then what is live comes over the one in front. */
+const ROLL_MS = 380;
+/** How long what is live takes to go. */
+const FADE_MS = 120;
 
 /** The tab whose preview shows; `out`: it is going. */
 export type Peek = { id: string; tab: HTMLElement; out?: boolean };
@@ -25,10 +32,13 @@ export type Peek = { id: string; tab: HTMLElement; out?: boolean };
 export const PEEK_OUT_MS = 150;
 
 const mainOf = (el: Element) => el.closest(".shell")!.querySelector<HTMLElement>(":scope > main")!;
+/** What rolls as it is: a page of the shell's, and the new tab's. */
+const rolls = (id: string) => isPageId(id) || id === NEW_TAB_ID;
 
 export function TabPreview({ peek: { id, tab, out } }: { peek: Peek }) {
   const name = useTabInfo(id)?.name ?? "…";
-  // The tab it is on, over the ones it came from while they fade.
+  const tabs = [HOME_TAB_ID, ...useTabs()];
+  // The tab it is on, and the ones it came from while what was live of them goes.
   const [ids, setIds] = useState([id]);
   if (!ids.includes(id)) setIds([...ids, id]);
   useEffect(() => {
@@ -41,48 +51,51 @@ export function TabPreview({ peek: { id, tab, out } }: { peek: Peek }) {
   const at = tab.getBoundingClientRect();
   const under = tab.closest("header")!.getBoundingClientRect().bottom;
   const left = Math.max(8, Math.min(at.left, window.innerWidth - WIDTH - 8));
-  const height = Math.min(TALLEST, ((WIDTH - 2 * PAD) * (main.getBoundingClientRect().bottom - under)) / main.clientWidth);
+  const height = Math.min(TALLEST, (PICTURE * (main.getBoundingClientRect().bottom - under)) / main.clientWidth);
 
   return createPortal(
-    <div
-      aria-hidden
-      className={`tab-preview fixed left-0 z-30 rounded-[15px] bg-kit-surface shadow-kit-menu pointer-events-none select-none [transition:translate_300ms_var(--kit-ease),scale_250ms_var(--kit-ease),opacity_150ms_ease-out] motion-reduce:[transition:none] starting:opacity-0 starting:[scale:0.94] ${out ? "opacity-0 [scale:0.97]" : ""}`}
-      style={{ width: WIDTH, padding: PAD, top: under + 6, translate: `${left}px 0`, transformOrigin: `${at.left + at.width / 2 - left}px 0` }}
-    >
-      <div className="relative overflow-hidden rounded-[9px] bg-background [box-shadow:0_0_0_1px_var(--tile-edge)]" style={{ height }}>
-        {ids.map((of) => (
-          <Content key={of} id={of} on={of === id} first={of === first} height={height} />
-        ))}
-      </div>
-      <div className="pt-1.5 px-1 pb-0.5 overflow-hidden text-ellipsis whitespace-nowrap text-ink text-ui leading-ui">{name}</div>
-    </div>,
+    <PreviewCard
+      across
+      className="tab-preview fixed left-0 z-30 select-none text-ui leading-ui"
+      style={{ "--high": `${height + 2 * ROOM}px`, top: under + 6, transformOrigin: `${at.left + at.width / 2 - left}px 0` } as CSSProperties}
+      at={tabs.indexOf(id)}
+      to={`${left}px`}
+      out={out}
+      faces={tabs.map((of) => ({ key: of, face: (near) => near && <Face id={of} on={of === id} /> }))}
+      front={ids.filter((of) => !rolls(of)).map((of) => <Live key={of} id={of} on={of === id} first={of === first} />)}
+      foot={name}
+    />,
     tab.closest(".shell")!,
   );
 }
 
-/** What is on tab `id`, filling the picture; fading out once it isn't `on`. `first`: the card came with it, so it needs no fade of its own. */
-function Content({ id, on, first, height }: { id: string; on: boolean; first: boolean; height: number }) {
+/** Tab `id`'s picture, which rolls. */
+function Face({ id, on }: { id: string; on: boolean }) {
   const info = useTabInfo(id);
-  return (
-    <div className={`absolute inset-0 flex items-center justify-center text-(color:--kit-ink-3) [--icon:36px] [&_.icon-tile]:rounded-[8px] [transition:opacity_200ms_ease-in-out] motion-reduce:[transition:none] ${first ? "" : "starting:opacity-0"} ${on ? "" : "opacity-0"}`}>
-      {isPageId(id) ? <TabPage id={id} icon={<TabIcon info={info} name={info?.name ?? "…"} id={id} size={36} />} /> : <Pane id={id} on={on} height={height} />}
-    </div>
-  );
+  const icon = <TabIcon info={info} name={info?.name ?? "…"} id={id} size={40} />;
+  return rolls(id) ? <PagePicture at={tabHref(id)} icon={icon} on={on} /> : <IconPicture colors={info?.icon}>{icon}</IconPicture>;
 }
 
-/** A tab's pane, laid over its place here, which it follows as the card moves and fades. */
-function Pane({ id, on, height }: { id: string; on: boolean; height: number }) {
+/** What is on tab `id` itself, over its picture once that is in front and the app has painted: its pane, laid over its place here, which it follows as the card moves and fades. `first`: the card came with it, so nothing rolls. */
+function Live({ id, on, first }: { id: string; on: boolean; first: boolean }) {
   const place = useRef<HTMLDivElement>(null);
   const opening = useOpenings().includes(id);
   const painted = useShowing(id) || isBuiltinId(id);
+  const [still, setStill] = useState(first);
+  useEffect(() => {
+    const t = setTimeout(() => setStill(true), ROLL_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const [shown, setShown] = useState(false);
 
   // An app that woke for this stays while it is looked at.
   useEffect(() => (opening && on ? keepOpening(id) : undefined), [id, opening, on]);
 
   useLayoutEffect(() => {
     const to = place.current!;
-    const el = painted ? panesOf(mainOf(to), id)[0] : undefined;
+    const el = painted && still ? panesOf(mainOf(to), id)[0] : undefined;
     if (!el) return;
+    setShown(true);
     const base = el.getBoundingClientRect();
     // Fixed, where it already is: out of the page's bounds, which would cut it, and over the panels and the page.
     Object.assign(el.style, { position: "fixed", left: `${base.left}px`, top: `${base.top}px`, width: `${base.width}px`, height: `${base.height}px`, zIndex: "31", pointerEvents: "none" });
@@ -98,14 +111,10 @@ function Pane({ id, on, height }: { id: string; on: boolean; height: number }) {
     return () => {
       cancelAnimationFrame(frame);
       release(el);
+      setShown(false);
     };
-  }, [id, painted]);
+  }, [id, painted, still]);
 
-  return (
-    <div className="absolute inset-0">
-      <SkeletonReveal loading={!painted} skeleton={<SmallSkeleton />}>
-        <div ref={place} style={{ height }} />
-      </SkeletonReveal>
-    </div>
-  );
+  // It has a ground, as a start page's pane is clear, and a fine edge around it, as an app may be as white as the card.
+  return <div ref={place} className={`absolute inset-0 rounded-[8px] bg-background [box-shadow:0_0_0_1px_var(--tile-edge)] motion-safe:[transition:opacity_120ms_ease-out] ${shown && on ? "" : "opacity-0"}`} />;
 }

@@ -2,29 +2,103 @@
 // its foot. It is as wide as its place: the left one of `Panels`, or a column of the page. An entry of its own, with
 // sidebar.css, so Alto's shell loads it without the rest of the kit.
 import { UnfoldMoreIcon } from "@hugeicons/core-free-icons";
-import { useId, useState, type ButtonHTMLAttributes, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { createPortal } from "react-dom";
 import { keep, kept } from "../storage/kept";
 import { Avatar } from "./avatar";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
 import { Fold } from "./fold";
+import { PreviewCard } from "./preview-card";
 import { ScrollFade } from "./scroll-fade";
+
+/** A row's picture, for the card beside the sidebar. `on`: it is the one in front; else only its edge shows, over or under that. */
+export type RowPreview = (on: boolean) => ReactNode;
+
+/** How long the pointer rests on a row before the card comes, which then follows it at once, and how long after it left the rows the card goes. */
+const REST_MS = 200;
+const LEFT_MS = 100;
+/** The card's height and width (preview-card.css), and its room to the sidebar and the window's edges. */
+const CARD = [170, 224] as const;
+const GAP = 8;
+
+/** The rows' pictures by their ids, and what a row the pointer or the keyboard comes to (none: it left) or a press says to the card. */
+type Previews = { of: Map<string, RowPreview>; point: (row?: HTMLElement) => void; hide: () => void };
+const PreviewsHere = createContext<Previews | undefined>(undefined);
+
+/** The card beside the sidebar: the picture of the row pointed at, as PreviewList has it beside a name. */
+function usePreviews() {
+  const nav = useRef<HTMLElement>(null);
+  const [at, setAt] = useState<{ id: string; rows: string[]; x: number; y: number }>();
+  const shown = useRef(false);
+  shown.current = !!at;
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const previews = useMemo((): Previews => {
+    const show = (row?: HTMLElement) => {
+      // A menu or a dialog has the person's eye.
+      if (!row?.isConnected || document.querySelector("[role=menu], dialog:modal")) return setAt(undefined);
+      const { top, height } = row.getBoundingClientRect();
+      const x = nav.current!.getBoundingClientRect().right + GAP;
+      const room = CARD[0] / 2 + GAP;
+      if (x + CARD[1] > innerWidth) return setAt(undefined);
+      const rows = [...nav.current!.querySelectorAll<HTMLElement>("[data-preview]")].filter((r) => !r.closest("[inert]"));
+      setAt({ id: row.dataset.preview!, rows: rows.map((r) => r.dataset.preview!), x, y: Math.max(room, Math.min(innerHeight - room, top + height / 2)) });
+    };
+    return {
+      of: new Map(),
+      point: (row) => {
+        clearTimeout(timer.current);
+        if (row && shown.current) show(row);
+        else timer.current = setTimeout(show, row ? REST_MS : LEFT_MS, row);
+      },
+      hide: () => {
+        clearTimeout(timer.current);
+        setAt(undefined);
+      },
+    };
+  }, []);
+  const card =
+    at &&
+    previews.of.has(at.id) &&
+    createPortal(
+      <PreviewCard
+        className="sidebar-preview"
+        style={{ left: at.x }}
+        to={`${at.y}px`}
+        at={at.rows.indexOf(at.id)}
+        faces={at.rows.map((id) => ({ key: id, face: (near) => near && previews.of.get(id)?.(id === at.id) }))}
+      />,
+      document.body,
+    );
+  return { nav, previews, card };
+}
 
 /** `end`: a button beside the name, such as Search. `nav`: the pages, which stay put while what is under them scrolls. `last`: rows that stay put under that, such as Settings. `foot`: a `SidebarAccount`, or rows. */
 export function Sidebar({ label, name, end, nav, last, foot, children }: { label: string; name?: ReactNode; end?: ReactNode; nav?: ReactNode; last?: ReactNode; foot?: ReactNode; children?: ReactNode }) {
+  const { nav: root, previews, card } = usePreviews();
+  // The keyboard's row scrolls into sight, and its picture comes with it; under a pointer the rows only pass by.
+  const scrolled = () => {
+    const row = root.current!.querySelector<HTMLElement>("[data-preview]:focus-visible");
+    if (row) previews.point(row);
+    else previews.hide();
+  };
   return (
-    <nav className="sidebar" aria-label={label}>
-      {(name || end) && (
-        <div className="sidebar-name">
-          <span>{name}</span>
-          {end}
-        </div>
-      )}
-      {nav && <div className="sidebar-nav">{nav}</div>}
-      <ScrollFade className="sidebar-list">{children}</ScrollFade>
-      {last && <div className="sidebar-nav">{last}</div>}
-      {foot && <div className="sidebar-foot">{foot}</div>}
-    </nav>
+    <PreviewsHere value={previews}>
+      <nav ref={root} className="sidebar" aria-label={label} onPointerDown={previews.hide} onScrollCapture={scrolled}>
+        {(name || end) && (
+          <div className="sidebar-name">
+            <span>{name}</span>
+            {end}
+          </div>
+        )}
+        {nav && <div className="sidebar-nav">{nav}</div>}
+        <ScrollFade className="sidebar-list">{children}</ScrollFade>
+        {last && <div className="sidebar-nav">{last}</div>}
+        {foot && <div className="sidebar-foot">{foot}</div>}
+      </nav>
+      {card}
+    </PreviewsHere>
   );
 }
 
@@ -58,14 +132,26 @@ export const SidebarGroup = ({ label, children }: { label: string; children: Rea
   </div>
 );
 
-/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. */
-export function SidebarItem({ icon, media, selected, note, badge, end, href, onClick, onDoubleClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; href?: string; onClick?: (e: MouseEvent<HTMLElement>) => void; onDoubleClick?: () => void; children: ReactNode }) {
+/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. `preview`: its picture, which a card beside the sidebar shows while the pointer rests on the row or the keyboard is on it, and rolls to the next row's as PreviewList does. */
+export function SidebarItem({ icon, media, selected, note, badge, end, preview, href, onClick, onDoubleClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; preview?: RowPreview; href?: string; onClick?: (e: MouseEvent<HTMLElement>) => void; onDoubleClick?: () => void; children: ReactNode }) {
   // A name too long for its row slides along to show the rest of itself under the pointer.
   const [slide, setSlide] = useState(0);
   const enter = (e: PointerEvent<HTMLElement>) => {
     const box = e.currentTarget.querySelector(".sidebar-text")!;
     setSlide(Math.max(0, box.scrollWidth - box.clientWidth));
+    if (preview && e.pointerType === "mouse") previews?.point(e.currentTarget);
   };
+  const leave = () => {
+    setSlide(0);
+    if (preview) previews?.point();
+  };
+  const id = useId();
+  const previews = useContext(PreviewsHere);
+  useLayoutEffect(() => {
+    if (!preview || !previews) return;
+    previews.of.set(id, preview);
+    return () => void previews.of.delete(id);
+  }, [id, preview, previews]);
   const inside = (
     <>
       {icon ? <Icon name={icon} /> : media}
@@ -76,7 +162,7 @@ export function SidebarItem({ icon, media, selected, note, badge, end, href, onC
       {note != null && <small>{note}</small>}
     </>
   );
-  const row = { "aria-current": selected ? ("page" as const) : undefined, onClick, onDoubleClick, onPointerEnter: enter, onPointerLeave: () => setSlide(0) };
+  const row = { "aria-current": selected ? ("page" as const) : undefined, onClick, onDoubleClick, "data-preview": preview && id, onPointerEnter: enter, onPointerLeave: leave, onFocus: (e: FocusEvent<HTMLElement>) => preview && e.currentTarget.matches(":focus-visible") && previews?.point(e.currentTarget), onBlur: () => preview && previews?.point() };
   return (
     <div className={cx("sidebar-item", !!end && "has-end")}>
       {href ? (

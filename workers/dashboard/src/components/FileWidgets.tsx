@@ -5,7 +5,7 @@
 // and are not in the cards: a drag reorders Home's icons, and a frame moved in the document starts over. Nothing in
 // one takes a press: the widget under it opens the file, and a drag moves it. While icons are in hand the frames are
 // out of the way, and each is back over its card once they have settled.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { accountNow, onAccount } from "../lib/cloud";
 import type { LiveFile } from "../lib/live-files";
 import { showFileIn } from "../sandbox/sandbox";
@@ -34,13 +34,13 @@ export const WIDGET_SIZES = [
   { value: "large", label: "Large widget", icon: "layout-bottom" },
 ] as const;
 
-function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolean; onState: (key: string, state: WidgetState | undefined) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(false);
+/** Runs the file `show` names in `box`, itself, read-only, for as long as it is on the page. `key`: another one starts anew. Answers whether it is drawn, or can't be. */
+export function useLiveFile(box: RefObject<HTMLElement | null>, key: string, show: FileWidget["show"], onState?: (state: WidgetState | undefined) => void): WidgetState | undefined {
+  const [state, setState] = useState<WidgetState>();
   /** Counts up as its frame starts anew. */
   const [tries, setTries] = useState(0);
-  const latest = useRef({ widget, onState });
-  latest.current = { widget, onState };
+  const latest = useRef({ show, onState });
+  latest.current = { show, onState };
 
   // The frame: started for the widget, and taken away with it. One that failed starts anew, once, when the person has
   // signed in since it started (from another tab: in this one the page loads again). Whatever failed it doesn't matter,
@@ -62,11 +62,11 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
     const say = (state: WidgetState | undefined) => {
       if (gone || failed) return;
       failed = state === "failed";
-      setShown(state === "shown");
-      latest.current.onState(latest.current.widget.key, state);
+      setState(state);
+      latest.current.onState?.(state);
       retry();
     };
-    void latest.current.widget
+    void latest.current
       .show(box.current!)
       .then(({ appId, liveFile }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: () => say("failed") }))
       .then(
@@ -77,9 +77,15 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
       gone = true;
       offAccount();
       stop?.();
-      latest.current.onState(latest.current.widget.key, undefined);
+      latest.current.onState?.(undefined);
     };
-  }, [widget.key, tries]);
+  }, [box, key, tries]);
+  return state;
+}
+
+function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolean; onState: (key: string, state: WidgetState | undefined) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const shown = useLiveFile(box, widget.key, widget.show, (state) => onState(widget.key, state)) === "shown";
 
   // Over its card, wherever that is now: after every render of Home, and when the window or the card changes size.
   useLayoutEffect(() => {

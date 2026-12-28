@@ -100,6 +100,7 @@ export * from "./glass-sheet";
 export * from "./quote-card";
 export * from "./composer";
 export * from "./people";
+export * from "./preview-card";
 export * from "./preview-list";
 export { cx } from "./cx";
 export { keep } from "./keep";

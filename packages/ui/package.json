@@ -85,6 +85,8 @@
     "./kit/peek": "./src/kit/peek.ts",
     "./kit/sidebar": "./src/kit/sidebar.tsx",
     "./kit/sidebar.css": "./src/kit/sidebar.css",
+    "./kit/preview-card": "./src/kit/preview-card.tsx",
+    "./kit/preview-card.css": "./src/kit/preview-card.css",
     "./kit/sign-menu": "./src/kit/sign-menu.tsx",
     "./kit/theme": "./src/kit/theme.tsx",
     "./kit.css": "./src/kit/kit.css",

@@ -217,6 +217,12 @@ button.sidebar-account:is(:hover, :focus-visible, [aria-expanded="true"]) {
 .sidebar-account > svg {
   flex: none;
 }
+/* The card beside a sidebar whose rows have pictures. */
+.sidebar-preview {
+  position: fixed;
+  top: 0;
+  z-index: 30;
+}
 @media (prefers-reduced-motion: reduce) {
   .sidebar-text[data-slides] > span {
     transition: none !important;
