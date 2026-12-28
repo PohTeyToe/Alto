@@ -3,9 +3,9 @@
 //   State   { components }                  in the order they were added
 //   Tools   list {}                         anyone on the file: each component's name, title and note
 //           read { name }                   and its files and version
-//           add { title, about?, files }    owner, editor: a new component; answers the name it installs as
+//           add { title, about?, files }    owner, editor: a new component; answers the name it installs as and its version
 //           save { name, version, title, about?, files }   owner, editor: refused where someone saved it since `version`
-//           remove { name }                 owner, editor; one already gone answers as removed
+//           remove { name, version }        owner, editor: the same; one already gone answers as removed
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { asSeen, beginning, whyNot } from "alto-ui/as-seen";
@@ -177,8 +177,8 @@ const RegistryHost = resource((store: Store) => {
         },
       }),
       remove: tool({
-        description: "Removes a component by its name, for everyone on the file. Send the version read or list gave you: it is refused where somebody saved it since, with what it is now. One already gone answers as removed.",
-        parameters: { type: "object", properties: { name: { type: "string" }, version: { type: "integer" } }, required: ["name"] },
+        description: "Removes a component by its name, for everyone on the file. Send the version read, list, add or save gave you: it is refused where somebody saved it since, with what it is now. One already gone answers as removed.",
+        parameters: { type: "object", properties: { name: { type: "string" }, version: { type: "integer" } }, required: ["name", "version"] },
         annotations: { destructiveHint: true, idempotentHint: true },
         execute: async ({ name, version }, { caller }) => {
           const there = state.components.find((c) => c.name === name);

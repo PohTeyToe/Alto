@@ -364,18 +364,21 @@ const CanvasHost = resource((file: CanvasFile) => {
         execute: ({ ids }) => ({ items: state.items.filter((i) => (ids as string[]).includes(i.id)).map(withRev) }),
       }),
       add: tool({
-        description: "Puts items on the board. Each needs its kind; the rest is filled in when left out: an id, a place at the board's middle, a usual size and look, and the top of the pile. To join two items, add a line with from and to as their ids. Answers the ids, in order.",
+        description: "Puts items on the board. Each needs its kind; the rest is filled in when left out: an id, a place at the board's middle, a usual size and look, and the top of the pile. To join two items, add a line with from and to as their ids. Answers the ids, in order, and as revs, by id, the rev of each with words, which change and remove ask for.",
         parameters: { type: "object", properties: { items: { type: "array", items: ITEM } }, required: ["items"] },
         execute: async ({ items }, { caller }) => {
           const named = (Array.isArray(items) ? items : []).map((item) => ({ ...(item as object), id: (item as { id?: string } | null)?.id ?? crypto.randomUUID() }));
-          await commands.as(caller).add(named as Item[]);
+          const done = commands.as(caller).add(named as Item[]);
+          // Of the words it sent alone: under an id that was there already, others may stand, which it hasn't read.
+          const revs = Object.fromEntries((named as { id: string; text?: unknown }[]).flatMap(({ id, text }) => (typeof text === "string" && text && state.items.some((i) => i.id === id && "text" in i && i.text === text) ? [[id, markOf(text)]] : [])));
+          await done;
           const ids = named.map((i) => i.id);
           worked(caller, ids);
-          return { ids };
+          return { ids, revs };
         },
       }),
       change: tool({
-        description: "Changes items: each change is an item's id and the fields to change, such as { id, x, y } to move it or { id, rev, text } to rewrite it: rev is the one list, get or change answered for its words, and where somebody has changed those since, the whole call is refused, with what they say now. null takes group, lock, from or to away. A change for an item that is gone does nothing. Answers the ids changed, and the new revs of those rewritten, by id.",
+        description: "Changes items: each change is an item's id and the fields to change, such as { id, x, y } to move it or { id, rev, text } to rewrite it: rev is the one list, get, add or change answered for its words, and where somebody has changed those since, the whole call is refused, with what they say now. null takes group, lock, from or to away. A change for an item that is gone does nothing. Answers the ids changed, and the new revs of those rewritten, by id.",
         parameters: { type: "object", properties: { changes: { type: "array", items: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } }, required: ["changes"] },
         annotations: { idempotentHint: true },
         execute: async ({ changes }, { caller }) => {
@@ -391,7 +394,7 @@ const CanvasHost = resource((file: CanvasFile) => {
         },
       }),
       remove: tool({
-        description: "Takes items off the board, by their ids. They are gone for everyone on it. revs: for each item with words, by its id, the rev list, get or change answered for it. Where somebody has changed the words of one since, the whole call is refused, with what it says now.",
+        description: "Takes items off the board, by their ids. They are gone for everyone on it. revs: for each item with words, by its id, the rev list, get, add or change answered for it. Where somebody has changed the words of one since, the whole call is refused, with what it says now.",
         parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" } }, revs: { type: "object" } }, required: ["ids"] },
         annotations: { destructiveHint: true, idempotentHint: true },
         execute: async ({ ids, revs }, { caller }) => {

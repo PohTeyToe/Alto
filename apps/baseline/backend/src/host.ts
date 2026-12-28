@@ -3,11 +3,11 @@
 // state is what the page shows, read from there when the host is built and kept in step by each command.
 //
 //   State   { notes: [{ id, text, at, by?, picture? }], here }   from the foot of the wall up, so a new one is last (order.ts); picture: when it was put on, and `look` has it. by: who added it, themselves or their agent. here: who has the file open (alto-ui/here-host)
-//   Tools   list {}                         anyone on the file: the notes
-//           add { text }                    owner, editor: a new note; answers its id
-//           change { id, text }             owner, editor: what a note says
+//   Tools   list {}                         anyone on the file: the notes, each with its rev
+//           add { text }                    owner, editor: a new note; answers its id and rev
+//           change { id, rev, text }        owner, editor: what a note says; refused where it isn't at `rev` any more
 //           move { id, under? }             owner, editor: a note to another place on the wall
-//           remove { id }                   owner, editor; one already gone answers as removed
+//           remove { id, rev }              owner, editor: the same; one already gone answers as removed
 //           wait_for_events { names?, cursor? }   statewire's: waits for `added`
 //   Events  added   a new note, from the page or an agent
 //
@@ -229,7 +229,7 @@ const BaselineHost = resource((file: BaselineFile) => {
   });
 
   /** An agent's change of a note's words, or its removal: only over the note it read (`rev`). `to`: what it writes; words that are there already are its own call, sent again. */
-  const asRead = (id: number, rev: string | undefined, to?: string) => {
+  const asRead = (id: number, rev: string, to?: string) => {
     const there = state.notes.find((n) => n.id === id);
     if (!there) return;
     const more = there.picture !== undefined;
@@ -246,13 +246,13 @@ const BaselineHost = resource((file: BaselineFile) => {
         execute: () => ({ notes: state.notes.map((n) => ({ ...n, rev: revOf(n) })) }),
       }),
       add: tool({
-        description: `Adds a note, up to ${MAX_CHARS} characters. Answers its id.`,
+        description: `Adds a note, up to ${MAX_CHARS} characters. Answers its id, and its rev, which change and remove ask for.`,
         parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
-        execute: ({ text }, { caller }) => commands.as(caller).add(text, null, null, true),
+        execute: async ({ text }, { caller }) => ({ ...(await commands.as(caller).add(text, null, null, true)), rev: revOf({ text: words(text) }) }),
       }),
       change: tool({
-        description: `Changes what a note says, by its id. Send all of its new text, up to ${MAX_CHARS} characters, and the rev list or change answered for it. Refused where somebody has changed it since, with what it says now. Answers its id and new rev.`,
-        parameters: { type: "object", properties: { id: { type: "integer" }, text: { type: "string" }, rev: { type: "string" } }, required: ["id", "text"] },
+        description: `Changes what a note says, by its id. Send all of its new text, up to ${MAX_CHARS} characters, and the rev list, add or change answered for it. Refused where somebody has changed it since, with what it says now. Answers its id and new rev.`,
+        parameters: { type: "object", properties: { id: { type: "integer" }, text: { type: "string" }, rev: { type: "string" } }, required: ["id", "text", "rev"] },
         annotations: { idempotentHint: true },
         execute: async ({ id, text, rev }, { caller }) => {
           asRead(id, rev, text);
@@ -269,8 +269,8 @@ const BaselineHost = resource((file: BaselineFile) => {
         execute: ({ id, under }, { caller }) => commands.as(caller).move(id, under ?? null),
       }),
       remove: tool({
-        description: "Removes a note by its id. rev: the one list or change answered for it. Refused where somebody has changed it since, with what it says now.",
-        parameters: { type: "object", properties: { id: { type: "integer" }, rev: { type: "string" } }, required: ["id"] },
+        description: "Removes a note by its id. rev: the one list, add or change answered for it. Refused where somebody has changed it since, with what it says now.",
+        parameters: { type: "object", properties: { id: { type: "integer" }, rev: { type: "string" } }, required: ["id", "rev"] },
         annotations: { destructiveHint: true, idempotentHint: true },
         execute: ({ id, rev }, { caller }) => {
           asRead(id, rev);

@@ -3,12 +3,12 @@
 // (Store); the state is what the page shows, read from there when the host is built and kept in step by each command.
 //
 //   State   { notes: [{ id, text, color, x, y, at }] }   oldest first (board.ts)
-//   Tools   list {}                         anyone on the file: the stickies
-//           add { text?, color?, x?, y? }   owner, editor: a new sticky, at the first free place unless told where; answers its id
-//           write { id, text }              owner, editor: a sticky's words
+//   Tools   list {}                         anyone on the file: the stickies, each with its rev
+//           add { text?, color?, x?, y? }   owner, editor: a new sticky, at the first free place unless told where; answers its id and rev
+//           write { id, rev?, text }        owner, editor: a sticky's words; refused where it has some and isn't at `rev` any more
 //           paint { id, color }             owner, editor: its color
 //           move { id, x, y }               owner, editor: where it is on the board
-//           remove { id }                   owner, editor; one already gone answers as removed
+//           remove { id, rev? }             owner, editor: the same; one already gone answers as removed
 //           wait_for_events { names?, cursor? }   statewire's: waits for `added`
 //   Events  added   a new sticky, from the page or an agent
 //
@@ -194,15 +194,15 @@ const StickiesHost = resource((file: StickiesFile) => {
         execute: () => ({ notes: state.notes.map((n) => ({ ...n, rev: markOf(n.text) })) }),
       }),
       add: tool({
-        description: `Puts up a sticky, with up to ${MAX_CHARS} characters of text (none for a blank one), a color (yellow unless given) and a place (x and y together; the first free one unless given). Answers its id.`,
+        description: `Puts up a sticky, with up to ${MAX_CHARS} characters of text (none for a blank one), a color (yellow unless given) and a place (x and y together; the first free one unless given). Answers its id, and its rev, which write and remove ask for.`,
         parameters: { type: "object", properties: { text: { type: "string" }, color: { type: "string", enum: COLORS }, x: { type: "integer" }, y: { type: "integer" } } },
-        execute: ({ text, color, x, y }, { caller }) => {
+        execute: async ({ text, color, x, y }, { caller }) => {
           const at = typeof x === "number" && typeof y === "number" ? { x, y } : freeSpot(state.notes);
-          return commands.as(caller).add(crypto.randomUUID(), (color as Color | undefined) ?? "yellow", at.x, at.y, text ?? "");
+          return { ...(await commands.as(caller).add(crypto.randomUUID(), (color as Color | undefined) ?? "yellow", at.x, at.y, text ?? "")), rev: markOf(text ?? "") };
         },
       }),
       write: tool({
-        description: `Replaces a sticky's text, by its id, with up to ${MAX_CHARS} characters. rev: the one list or write answered for the text you change; a blank one needs none. Refused where somebody has written on it since, with what it says now. Answers its id and new rev.`,
+        description: `Replaces a sticky's text, by its id, with up to ${MAX_CHARS} characters. rev: the one list, add or write answered for the text you change; a blank one needs none. Refused where somebody has written on it since, with what it says now. Answers its id and new rev.`,
         parameters: { type: "object", properties: { id: { type: "string" }, text: { type: "string" }, rev: { type: "string" } }, required: ["id", "text"] },
         annotations: { idempotentHint: true },
         execute: async ({ id, text, rev }, { caller }) => {
@@ -226,7 +226,7 @@ const StickiesHost = resource((file: StickiesFile) => {
         execute: ({ id, x, y }, { caller }) => commands.as(caller).move(id, x, y),
       }),
       remove: tool({
-        description: "Takes a sticky down, by its id. It is gone for everyone on the board. rev: the one list or write answered for it; a blank one needs none. Refused where somebody has written on it since, with what it says now.",
+        description: "Takes a sticky down, by its id. It is gone for everyone on the board. rev: the one list, add or write answered for it; a blank one needs none. Refused where somebody has written on it since, with what it says now.",
         parameters: { type: "object", properties: { id: { type: "string" }, rev: { type: "string" } }, required: ["id"] },
         annotations: { destructiveHint: true, idempotentHint: true },
         execute: ({ id, rev }, { caller }) => {
