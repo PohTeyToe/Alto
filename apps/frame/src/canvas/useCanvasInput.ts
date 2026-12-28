@@ -78,8 +78,11 @@ type Gesture =
   | { kind: "pen-handle"; anchor: Vec; startScreen: Vec; penBefore: EditorState["pen"] }
   /** On the path's first point: the path closes when the pointer lifts, so a pinch that begins here saves nothing. */
   | { kind: "pen-close" }
-  /** A press that changed the selection (or opened a text) and moves nothing: it only holds what to put back. */
-  | { kind: "select"; selectionBefore: string[]; openedText: boolean };
+  /**
+   * A press that changed the selection and moves nothing: it only holds what to put back. `opens`: a text, by its id, that
+   * opens as the press ends. Opened as it begins, the browser would take the keyboard out of it again with the rest of the press.
+   */
+  | { kind: "select"; selectionBefore: string[]; opens?: string };
 
 interface GestureEvent extends UIEvent {
   scale: number;
@@ -132,7 +135,6 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       gesture = null;
       if (g?.kind === "marquee") editor.set({ marquee: null, selection: g.selectionBefore });
       if (g?.kind === "move" || g?.kind === "select") editor.select(g.selectionBefore);
-      if (g?.kind === "select" && g.openedText) editor.set({ textEdit: null });
       if (g?.kind === "pen-handle") editor.set({ pen: g.penBefore });
       editor.cancelPreview();
     }
@@ -173,11 +175,8 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       }
       const picked = selectionTarget(doc, hit, selection, isDouble);
       // Every path below leaves a gesture holding the selection as it was, so a pinch can put it back.
-      const still = (openedText = false) => void (gesture = { kind: "select", selectionBefore: selection, openedText });
-      if (isDouble && picked.type === "text") {
-        startTextEdit(editor, picked, false);
-        return still(true);
-      }
+      const still = (opens?: string) => void (gesture = { kind: "select", selectionBefore: selection, opens });
+      if (isDouble && picked.type === "text") return still(picked.id);
       let next = selection;
       if (e.shiftKey) {
         next = selection.includes(picked.id) ? selection.filter((id) => id !== picked.id) : [...selection, picked.id];
@@ -461,7 +460,11 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
           return;
         case "pen-close":
           return finishPen(editor, true);
-        case "select":
+        case "select": {
+          const text = g.opens ? editor.getState().doc.nodes[g.opens] : undefined;
+          if (text?.type === "text") startTextEdit(editor, text, false);
+          return;
+        }
         case "pen-handle":
         case "pan":
           return;
