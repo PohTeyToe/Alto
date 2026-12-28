@@ -3,16 +3,13 @@
 // and before the shell adds the app by link (ShellEntry GET /offers).
 import { isTeamOnly } from "../dashboard/team-apps";
 import { appStore, storageDid } from "./did-alias";
-import type { AppStore } from "./app-store";
 
 /** By the membership their latest sign-in named (handles.ts), without the extra members. Someone with none kept isn't of the team. */
 export async function isOffered(exports: any, user: string, did: string): Promise<boolean> {
   if (!isTeamOnly(did)) return true;
   if ((await exports.Directory.getByName("all").memberNow(user, "")) === true) return true;
   const store = appStore(exports, await storageDid(exports, did));
-  const [files, trash]: [ReturnType<AppStore["liveWorkersOf"]>, ReturnType<AppStore["trashOf"]>] = await Promise.all([store.liveWorkersOf(user), store.trashOf(user)]);
-  // One shared with them has an owner named: it isn't theirs.
-  return files.some((f) => f.owner === undefined) || trash.length > 0;
+  return store.ownsFile(user);
 }
 
 export const NOT_OFFERED = "This app isn't open to new people yet.";

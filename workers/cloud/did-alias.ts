@@ -109,25 +109,31 @@ function follow(map: Map<string, string>, did: string): string {
   return at;
 }
 
-/** The DID `did`'s app keeps its storage under: itself, unless it is a committed move's target. */
-export async function storageDid(exports: any, did: string): Promise<StorageDid> {
-  if (!did.startsWith("did:")) return keptDid(did);
-  return keptDid(follow((await moves(exports)).back, did));
+/** One request's lookups share a snapshot, including while the first read is in flight. */
+export function didBatch(exports: any) {
+  let pending: Promise<Known> | undefined;
+  const read = () => (pending ??= moves(exports));
+  return {
+    async storageDid(did: string): Promise<StorageDid> {
+      return keptDid(did.startsWith("did:") ? follow((await read()).back, did) : did);
+    },
+    async publicDid(did: string): Promise<string> {
+      return did.startsWith("did:") ? follow((await read()).forward, did) : did;
+    },
+    async forDevices<T>(byApp: Record<string, T>) {
+      return deviceNames(await read(), byApp);
+    },
+    async allDids(did: StorageDid): Promise<string[]> {
+      const out: string[] = [did];
+      const { forward } = await read();
+      for (let at: string = did, i = 0; i < MAX_HOPS && forward.has(at); i++) out.push((at = forward.get(at)!));
+      return out;
+    },
+  };
 }
 
-/** The newest DID of `did`'s app: itself, unless it moved. What devices are told. */
-export async function publicDid(exports: any, did: string): Promise<string> {
-  if (!did.startsWith("did:")) return did;
-  return follow((await moves(exports)).forward, did);
-}
-
-/** Every DID the app kept under `did` has had since, its newest last: what a device may still run it as. */
-export async function allDids(exports: any, did: StorageDid): Promise<string[]> {
-  const out: string[] = [did];
-  const { forward } = await moves(exports);
-  for (let at: string = did, i = 0; i < MAX_HOPS && forward.has(at); i++) out.push((at = forward.get(at)!));
-  return out;
-}
+export const storageDid = (exports: any, did: string) => didBatch(exports).storageDid(did);
+export const publicDid = (exports: any, did: string) => didBatch(exports).publicDid(did);
 
 /** Where `did`'s app moved, when it did: such a DID takes no new deployments or secrets. */
 export async function movedTo(exports: any, did: string): Promise<string | undefined> {
@@ -139,8 +145,7 @@ export async function movedTo(exports: any, did: string): Promise<string | undef
  * every DID of the app, so a device still on the old DID and one on the new read the same. One kept under a DID that
  * has since moved onto another's storage is set aside, like that DID's data.
  */
-export async function forDevices<T>(exports: any, byApp: Record<string, T>): Promise<Record<string, T>> {
-  const { back, forward } = await moves(exports);
+function deviceNames<T>({ back, forward }: Known, byApp: Record<string, T>): Record<string, T> {
   const out: Record<string, T> = {};
   for (const [did, v] of Object.entries(byApp)) {
     if (back.has(did)) continue;
@@ -155,7 +160,8 @@ export async function forDevices<T>(exports: any, byApp: Record<string, T>): Pro
  * what the account says stands, back under the DIDs the device sent.
  */
 export async function forAccount<T>(exports: any, patch: Record<string, T>): Promise<{ kept: Record<string, T>; answer: <U>(stands: Record<string, U>) => Record<string, U> }> {
-  const names = await Promise.all(Object.keys(patch).map(async (did) => [did, await storageDid(exports, did)] as const));
+  const batch = didBatch(exports);
+  const names = await Promise.all(Object.keys(patch).map(async (did) => [did, await batch.storageDid(did)] as const));
   return {
     kept: Object.fromEntries(names.map(([did, kept]) => [kept, patch[did]!])),
     answer: (stands) => Object.fromEntries(names.filter(([, kept]) => Object.hasOwn(stands, kept)).map(([did, kept]) => [did, stands[kept]!])),

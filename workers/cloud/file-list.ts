@@ -3,9 +3,8 @@
 // comes in parts (?parts): a line for the person's folders, their agent sessions in Trash (which are no app's) and the
 // apps to wait for, then one for each app, as it is in.
 import { errorKind, twice } from "./agentbase";
-import { allDids, appStore, keptDid } from "./did-alias";
+import { appStore, didBatch, keptDid } from "./did-alias";
 import type { AppStore } from "./app-store";
-import type { Deployed } from "./deploy";
 import { ROOT, type DriveFile } from "./drive";
 import { addressPath } from "../dashboard/src/lib/address";
 import { bundleUrl } from "../dashboard/src/lib/bundle-url";
@@ -24,8 +23,12 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
   const began = Date.now();
   const directory = exports.Directory.getByName("all");
   // Their handle starts their files' paths (claimed here the first time, as on /me).
-  const [noted, mine, handle, trashedSessions]: [string[], ReturnType<Drive["list"]>, string, ReturnType<Workspace["trashedSessions"]> | null] = await Promise.all([
-    exports.Inbox.getByName(user).apps(),
+  const batch = didBatch(exports);
+  const aliases = (exports.Inbox.getByName(user).apps() as Promise<string[]>).then((noted) =>
+    Promise.all(noted.map(async (kept) => [kept, await batch.allDids(keptDid(kept))] as const)),
+  );
+  const [names, mine, handle, trashedSessions]: [Awaited<typeof aliases>, ReturnType<Drive["list"]>, string, ReturnType<Workspace["trashedSessions"]> | null] = await Promise.all([
+    aliases,
     exports.Drive.getByName(user).list(),
     directory.claim(user, accountHandle),
     // Null: they couldn't be read, which Trash says (loadTrash). The files don't wait or fail for it.
@@ -35,7 +38,7 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
   const apps = new Map<string, string[]>();
   /** Each of those and every DID it has had, so a device that still runs it as an older one finds it, and an app in none has no files. */
   const dids: Record<string, string[]> = {};
-  for (const [kept, all] of await Promise.all(noted.map(async (kept) => [kept, await allDids(exports, keptDid(kept))] as const))) {
+  for (const [kept, all] of names) {
     const did = all.at(-1)!;
     apps.set(did, [...(apps.get(did) ?? []), kept]);
     dids[did] = [...new Set([...(dids[did] ?? []), ...all])];
@@ -64,21 +67,23 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
   const others = new Set<string>();
   const read = async (kept: string, did: string) => {
     const store = appStore(exports, keptDid(kept));
-    const [liveWorkers, trashed, latest]: [ReturnType<AppStore["liveWorkersOf"]>, ReturnType<AppStore["trashOf"]>, Deployed | null] = await Promise.all([
-      store.liveWorkersOf(user),
-      store.trashOf(user),
-      store.latest(),
-    ]);
-    if (!latest) return { files: [], trash: [] };
+    const listed: ReturnType<AppStore["fileList"]> = await store.fileList(user);
+    if (!listed) return { files: [], trash: [] };
     // The app's newest build here, for a device without it.
-    const app = { did, src: bundleUrl(latest.did, latest.bundleHash) };
+    const { liveWorkers, trashed } = listed;
+    const app = { did, src: bundleUrl(listed.did, listed.hash) };
     // Someone else's: its name and its address; which of their folders it is in stays theirs.
     const theirs = new Map<string, { title: string; path?: string }>();
-    const owners = [...new Set(liveWorkers.flatMap((f) => (f.owner && f.owner !== user ? [f.owner] : [])))];
+    const owners = new Map<string, { app: string; id: string }[]>();
+    for (const { owner, id } of liveWorkers) {
+      if (!owner || owner === user) continue;
+      const ids = owners.get(owner) ?? [];
+      ids.push({ app: kept, id });
+      owners.set(owner, ids);
+    }
     await Promise.all(
-      owners.map(async (owner) => {
+      [...owners].map(async ([owner, ids]) => {
         others.add(owner);
-        const ids = liveWorkers.filter((f) => f.owner === owner).map((f) => ({ app: kept, id: f.id }));
         const [got, theirHandle]: [((DriveFile & { path?: string[] }) | null)[], string | null] = await Promise.all([
           exports.Drive.getByName(owner).names(ids).catch(() => []),
           directory.handleOf(owner),
@@ -91,12 +96,14 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
     );
     return {
       // Who is in the shared ones is /actors/people.
-      files: liveWorkers.map(({ owner, people: _p, peopleCount: _n, ...f }) => ({ ...f, app, ...(owner && owner !== user ? theirs.get(f.id) : named.get(`${kept} ${f.id}`)) })),
+      files: liveWorkers.map(({ owner, ...f }) => ({ ...f, app, ...(owner && owner !== user ? theirs.get(f.id) : named.get(`${kept} ${f.id}`)) })),
       // In every app, so a device without an app still lists (and restores) its deleted files.
       trash: trashed.map(({ name: _n, role: _r, ...t }) => ({ ...t, app })),
     };
   };
 
+  const headMs = Date.now() - began;
+  let firstFileMs: number | undefined;
   const took: number[] = [];
   const parts = [...apps].map(async ([app, kept]): Promise<AppFiles> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -104,6 +111,7 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
     try {
       // Asked again at once where it failed: a store that restarts for a deploy fails what it was doing.
       const all = await Promise.race([Promise.all(kept.map((k) => read(k, app).catch(() => read(k, app)))), over]);
+      if (all.some((part) => part.files.length)) firstFileMs ??= Date.now() - began;
       return { app, files: all.flatMap((a) => a.files), trash: all.flatMap((a) => a.trash) };
     } catch (e) {
       log("files-store-silent", { app, ms: Date.now() - began, message: e instanceof Error ? e.message.slice(0, 200) : String(e) });
@@ -116,7 +124,7 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
   /** Logs how long it took, once every app is in: `most` is when all but the slowest were. */
   const logged = Promise.all(parts).then((all) => {
     const files = all.reduce((n, p) => n + ("files" in p ? p.files.length : 0), 0);
-    log("files-listed", { ms: Date.now() - began, most: took.at(-2) ?? 0, late: took.filter((ms) => ms > LATE_MS).length, apps: all.length, files, owners: others.size });
+    log("files-listed", { ms: Date.now() - began, headMs, firstFileMs, most: took.at(-2) ?? 0, late: took.filter((ms) => ms > LATE_MS).length, apps: all.length, files, owners: others.size });
   });
   return { head: { handle, folders: mine.folders, trashedSessions, apps: [...apps.keys()], dids }, parts, logged };
 }

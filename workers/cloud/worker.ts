@@ -57,7 +57,7 @@ import { readJson } from "./bodies";
 import { gatewayResponse, isAltoGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
 import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manifest";
 import { AiAccount } from "./ai-account";
-import { appRunner, appStore, storageDid, type StorageDid } from "./did-alias";
+import { appRunner, appStore, didBatch, storageDid, type StorageDid } from "./did-alias";
 import type { StoreAbout } from "./app-store";
 import { type AiGrant, aiByRole, builtInRefuses } from "./roles";
 import { listedHolders, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
@@ -1257,7 +1257,8 @@ export class Workspace extends DurableObject<Env> {
     const x = this.ctx.exports;
     if (!c.apps) {
       const [noted, drive]: [string[], { files: { app: string }[] }] = await Promise.all([x.Inbox.getByName(c.user).apps(), x.Drive.getByName(c.user).list()]);
-      c.apps = [...new Set(await Promise.all([...noted, ...drive.files.map((f) => f.app), ...this.#stored.apps()].filter((app) => app.startsWith("did:")).map((app) => storageDid(x, app))))];
+      const batch = didBatch(x);
+      c.apps = [...new Set(await Promise.all([...noted, ...drive.files.map((f) => f.app), ...this.#stored.apps()].filter((app) => app.startsWith("did:")).map(batch.storageDid)))];
     }
     const app = c.apps[0] as StorageDid | undefined;
     if (app) {

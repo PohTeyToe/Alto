@@ -1,7 +1,7 @@
 // ShellEntry: the Worker entrypoint the shell (the dashboard) calls: the cloud's API for the person signed in there.
 // Moved out of worker.ts as it was.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { appRunner, appStore, forAccount, forDevices, keptDid, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
+import { appRunner, appStore, didBatch, forAccount, keptDid, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./auth";
 import { labelForId, labelForUrl, parseDid } from "../dashboard/src/lib/swbn/identity";
@@ -199,7 +199,7 @@ export async function pushRoute(request: Request, path: string, user: string, en
       return undefined;
     });
     // Each app's grant is kept under the DID its data is (did-alias.ts), which its notices name it by.
-    return json({ key: key?.publicKey ?? null, apps: await forDevices(exports, await inbox.pushApps()) } satisfies PushSummary);
+    return json({ key: key?.publicKey ?? null, apps: await didBatch(exports).forDevices(await inbox.pushApps()) } satisfies PushSummary);
   }
   if (path === "/push/apps" && request.method === "PUT") {
     const body = (await jsonBody(request)) as Record<string, unknown> | null;
@@ -249,7 +249,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
     // Each app's grant, limit and spend are kept under the DID its data is (did-alias.ts).
     if (path === "/ai" && request.method === "GET") {
       const s: AiSummary = await account.summary();
-      return json({ ...s, apps: await forDevices(exports, s.apps) });
+      return json({ ...s, apps: await didBatch(exports).forDevices(s.apps) });
     }
     if (path === "/ai/refused" && request.method === "GET") {
       const url = new URL(request.url);
@@ -381,11 +381,12 @@ async function connectionsRoute(request: Request, path: string, user: string, en
   // own origins (the dashboard forwards the request at its own URL, and only writes from that origin).
   const origin = new URL(request.url).origin;
   const fromShell = () => shellOrigins(env).includes(origin);
+  const batch = didBatch(exports);
   // A file of `app` in the cloud, named by the DID its data is kept under (did-alias.ts), which its runner checks calls by.
   const runnerOf = async (app: string, liveWorker: string) => {
     const ref = parseLiveWorkerId(liveWorker);
     if (!ref || ref.host !== "cloud") return undefined;
-    const kept = await storageDid(exports, app);
+    const kept = await batch.storageDid(app);
     return { ref, app: kept, stub: appRunner(exports, kept, { className: ref.name, name: ref.key }) };
   };
   /** What a custom connection is added for, as the shell names it: the app, and one of its files the person may write to. */
@@ -404,10 +405,10 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       const no: { error: string; message: string } | null = await file.stub.platformConnectionRefusal({ app: file.app, className: file.ref.name, user });
       if (no) return fail(no.error, no.message, 403);
     }
-    return { app: await storageDid(exports, app), url, ...(typeof liveWorker === "string" ? { liveWorker } : {}), ...(typeof label === "string" ? { label } : {}) };
+    return { app: await batch.storageDid(app), url, ...(typeof liveWorker === "string" ? { liveWorker } : {}), ...(typeof label === "string" ? { label } : {}) };
   };
   /** A custom or shared connection, its app named by its newest DID. */
-  const newest = async <T extends { app: string }>(c: T): Promise<T> => ({ ...c, app: await publicDid(exports, c.app) });
+  const newest = async <T extends { app: string }>(c: T): Promise<T> => ({ ...c, app: await batch.publicDid(c.app) });
   /** The connection, added: the file it is for keeps its id (AppRunner platformConnectionBind), or it is taken back. */
   const added = async (c: CustomSummary | { refused: RefusalCode; message: string }, via: string): Promise<Response> => {
     if ("refused" in c) return refused(c);
@@ -436,7 +437,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       );
       // What the person allowed each app, and the app each custom one is for, are kept under the DID the app's data is
       // (did-alias.ts), as its files name it when they call.
-      const providers = Object.fromEntries(await Promise.all(Object.entries(s.providers).map(async ([id, p]) => [id, { ...p, apps: await forDevices(exports, p.apps) }] as const)));
+      const providers = Object.fromEntries(await Promise.all(Object.entries(s.providers).map(async ([id, p]) => [id, { ...p, apps: await batch.forDevices(p.apps) }] as const)));
       return json({ providers, custom: await Promise.all(custom.map(newest)), shared: await Promise.all(s.shared.map(newest)) });
     }
     if (path === "/connections/call" && request.method === "POST") {
@@ -762,9 +763,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
    * what it stores under the DID the app's data was made under.
    */
   async #newest<T extends { app: string; path?: string }>(items: T[]): Promise<T[]> {
+    const batch = didBatch(this.ctx.exports);
     return Promise.all(
       items.map(async (i) => {
-        const did = await publicDid(this.ctx.exports, i.app);
+        const did = await batch.publicDid(i.app);
         if (did === i.app) return i;
         const path = typeof i.path === "string" && i.path.startsWith(`/a/${encodeURIComponent(i.app)}/`) ? `/a/${encodeURIComponent(did)}/${i.path.slice(`/a/${encodeURIComponent(i.app)}/`.length)}` : i.path;
         return { ...i, app: did, ...(path !== undefined ? { path } : {}) };
