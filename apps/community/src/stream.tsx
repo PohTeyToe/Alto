@@ -5,6 +5,7 @@
 import { ArrowTurnBackwardIcon, ArrowUp02Icon, Attachment01Icon, BubbleChatIcon, Cancel01Icon, Copy01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
 import { type LiveWorker } from "@alto-os/sdk";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { KEPT, OWN } from "alto-ui/kept-names";
 import { Avatar, Fold, IconButton, Item, LearnMore, Menu, ShimmerText, TextReveal } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { Markdown } from "alto-ui/markdown";
@@ -472,18 +473,49 @@ function EditField({ text, blank, onSave, onCancel }: { text: string; blank: boo
 /** What the person writes in a stream, as this page has it. */
 const drafts = new Map<string, string>();
 // This browser keeps them too, so a restart of the page loses none: by the community's file and the person, whom the page
-// knows a moment after it opens (draftsOf). Nobody else's are ever shown, and they go once someone else opens a community
-// on the same host, or one opens signed out (dropDrafts).
-const DRAFTS = "community:draft:";
-/** Where this page's are kept: "<file>:<person>:". Unset until the person is known. */
+// knows a moment after it opens (draftsOf). Nobody else's are ever shown. They go as the person signs out: here while a
+// community is open, else by Alto, which knows them by their name (alto-ui/kept-names OWN); and where the sign-in only ended,
+// once someone else opens a community on the same host, or one opens signed out (dropDrafts).
+const DRAFTS = `${KEPT}${OWN}draft `;
+/** Where this page's are kept: "<file>:<person>:". Unset until the person is known, and once they signed out. */
 let mine: string | undefined;
-const keptKeys = () => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter((k) => k.startsWith(DRAFTS));
+const keptKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(DRAFTS));
+const keepAt = (key: string, value: string) => localStorage.setItem(key, JSON.stringify({ value, at: Date.now() }));
+const keptAt = (key: string): string => {
+  try {
+    return String((JSON.parse(localStorage.getItem(key) ?? "null") as { value?: unknown } | null)?.value ?? "");
+  } catch {
+    return "";
+  }
+};
+try {
+  // Their name before Dec 28, 2026, which no sign-out cleared.
+  const was = "community:draft:";
+  for (const key of Object.keys(localStorage).filter((k) => k.startsWith(was))) {
+    keepAt(DRAFTS + key.slice(was.length), localStorage.getItem(key)!);
+    localStorage.removeItem(key);
+  }
+} catch {
+  // Storage blocked or full: they stay as they are.
+}
+let before: string | undefined;
+addEventListener("message", (e: MessageEvent<{ type?: unknown } | null>) => {
+  if (e.source !== window.parent) return;
+  if (e.data?.type === "alto:signing-out" && mine !== undefined) {
+    before = mine;
+    mine = undefined;
+    drafts.clear();
+    dropDrafts();
+  }
+  // Back: somebody else gets a page of their own.
+  if (e.data?.type === "alto:signed-in") mine ??= before;
+});
 const draftOf = (stream: string) => drafts.get(stream) ?? "";
 function setDraft(stream: string, text: string) {
   drafts.set(stream, text);
   if (mine === undefined) return;
   try {
-    if (text) localStorage.setItem(DRAFTS + mine + stream, text);
+    if (text) keepAt(DRAFTS + mine + stream, text);
     else localStorage.removeItem(DRAFTS + mine + stream);
   } catch {
     // Storage full or blocked: keepDrafts says so.
@@ -508,7 +540,7 @@ export function draftsOf(file: string, person: string) {
     for (const key of keptKeys()) {
       if (key.startsWith(DRAFTS + mine)) {
         const stream = key.slice((DRAFTS + mine).length);
-        setDraft(stream, both(localStorage.getItem(key)!, draftOf(stream)));
+        setDraft(stream, both(keptAt(key), draftOf(stream)));
       } else if ((key.startsWith(host) || key.startsWith(`${DRAFTS}${file}:`)) && !key.includes(`:${person}:`)) localStorage.removeItem(key);
     }
   } catch {
@@ -530,7 +562,7 @@ export function keepDrafts(): boolean {
   if (!written.length) return true;
   if (mine === undefined) return false;
   try {
-    for (const [stream, text] of written) localStorage.setItem(DRAFTS + mine + stream, both(localStorage.getItem(DRAFTS + mine + stream) ?? "", text));
+    for (const [stream, text] of written) keepAt(DRAFTS + mine + stream, both(keptAt(DRAFTS + mine + stream), text));
     return true;
   } catch {
     return false;
@@ -587,9 +619,15 @@ function Composer({ place, returned, mentionable, replying, replyName, replyAgen
   // Words put back before a draft may be too many: they stay here to be cut.
   const long = [...text].length > LIMITS.chars;
   const ready = !uploading && !long && !wait && (!!text.trim() || uploads.length > 0);
-  useEffect(() => setDraft(place.id, text), [place.id, text]);
+  /** The draft as the box last read or kept it: only a change is kept. The box is there before it is known whose the kept ones are. */
+  const same = useRef(text);
+  useEffect(() => {
+    if (text === same.current) return;
+    same.current = text;
+    setDraft(place.id, text);
+  }, [place.id, text]);
   // A message put back is in the draft by now.
-  useEffect(() => setText(draftOf(place.id)), [returned]);
+  useEffect(() => setText((same.current = draftOf(place.id))), [returned]);
   useEffect(() => {
     if (!replying) return;
     box.current?.focus();
