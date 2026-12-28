@@ -426,17 +426,23 @@ export default function Docs({ article, go, missing, focusOnOpen }: { article?: 
       cancelAnimationFrame(frame);
     };
   }, [doc]);
+  // Back should restore the line where the reader followed the link, including in the shell's scroller.
+  function rememberPosition() {
+    const docTop = root.current?.closest(".main")?.scrollTop ?? scrollY;
+    history.replaceState({ ...history.state, docTop }, "");
+  }
   function visit(href: string) {
-    if (doc && href.startsWith(docPath(doc) + "#")) {
-      // Back should restore the line where the reader followed the link, including in the shell's scroller.
-      const docTop = root.current?.closest(".main")?.scrollTop ?? scrollY;
-      history.replaceState({ ...history.state, docTop }, "");
-    }
+    if (doc && href.startsWith(docPath(doc) + "#")) rememberPosition();
     go(href);
   }
   function follow(e: MouseEvent) {
-    const href = plainPress(e) && (e.target as Element).closest("a[data-doc]")?.getAttribute("href");
+    if (!plainPress(e) || e.defaultPrevented) return;
+    const link = (e.target as Element).closest("a");
+    const href = link?.getAttribute("href");
     if (!href) return;
+    // The outline and the links on headings let the browser do the jump.
+    if (doc && href.startsWith("#")) rememberPosition();
+    if (!link?.hasAttribute("data-doc")) return;
     e.preventDefault();
     visit(href);
   }
