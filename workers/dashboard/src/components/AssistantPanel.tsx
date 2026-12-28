@@ -306,11 +306,12 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
 /** Signed out, that this browser still has conversations of Alto's earlier chat, while it isn't known whose: Chat, which asks, opens only signed in. */
 function EarlierChats() {
   const { signInLabel } = useCloudSignIn();
-  const [any, setAny] = useState(false);
+  const [any, setAny] = useState<Awaited<ReturnType<typeof import("../lib/old-chats").hasOldChats>>>();
   useEffect(() => {
     let current = true;
     import("../lib/old-chats").then(({ hasOldChats }) => hasOldChats()).then((has) => current && setAny(has), () => {});
     return () => void (current = false);
   }, []);
+  if (any === "some") return <p>This browser keeps conversations from Alto's earlier chat for the account that used it.</p>;
   return any && <p>This browser still has conversations from Alto's earlier chat. {signInLabel} to move them to your account, if they are yours.</p>;
 }

@@ -32,8 +32,6 @@ export interface Chat {
   /** When it was last added to. */
   at: number;
   messages: ChatMessage[];
-  /** The build of Dec 28, 2026 alone kept here whose it is. */
-  of?: string;
 }
 
 /** Whose one is, and, while that isn't known, the accounts that said it isn't theirs. */
@@ -57,14 +55,16 @@ const db = connection(() => {
 const store = async (mode: IDBTransactionMode) => (await db.transaction(STORE, mode)).objectStore(STORE);
 
 const every = async (): Promise<Chat[]> => (await req((await store("readonly")).getAll())) as Chat[];
-const isOf = (c: Chat, all: All) => all[c.id]?.of ?? c.of;
+/** Only their own answer counts: a build of Dec 28, 2026 wrote an `of` on the chat itself without asking. */
+const isOf = (c: Chat, all: All) => all[c.id]?.of;
 /** The conversations of `user`, the one added to last first. */
 export async function listChats(user: string): Promise<Chat[]> {
   const [chats, { all }] = await Promise.all([every(), whoseAll("readonly")]);
   return chats.filter((c) => isOf(c, all) === user).sort((a, b) => b.at - a.at);
 }
 export async function getChat(id: string, user: string): Promise<Chat | undefined> {
-  return (await listChats(user)).find((c) => c.id === id);
+  const [chat, { all }] = await Promise.all([store("readonly").then((s) => req(s.get(id)) as Promise<Chat | undefined>), whoseAll("readonly")]);
+  return chat && isOf(chat, all) === user ? chat : undefined;
 }
 /** Those that are nobody's yet, and that `user` didn't say aren't theirs: only to ask whose they are. */
 export async function freeChats(user?: string): Promise<Chat[]> {

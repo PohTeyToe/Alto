@@ -49,8 +49,10 @@ export async function noteEarly(): Promise<void> {
   const keys = (await req(meta.getAllKeys(IDBKeyRange.bound(HOME_OF, `${HOME_OF}\uffff`)))) as string[];
   await committed(meta.put(keys.map((key) => key.slice(HOME_OF.length)), EARLY));
 }
+const early = async () => ((await req((await store("readonly", META)).get(EARLY))) as string[] | undefined) ?? [];
+export const anyEarly = async (): Promise<boolean> => (await early()).length > 0;
 /** Whether `user` was among them, or nobody was: else they came here only after somebody else. */
 export async function earlyHere(user: string): Promise<boolean> {
-  const early = (await req((await store("readonly", META)).get(EARLY))) as string[] | undefined;
-  return !early?.length || early.includes(user);
+  const then = await early();
+  return !then.length || then.includes(user);
 }

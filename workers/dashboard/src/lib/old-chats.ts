@@ -27,7 +27,7 @@ import { deleteChat, freeChats, getChat, listChats, sayWhose, type Chat } from "
 import { CloudError, loadAccount } from "./cloud";
 import { getDevApp, letIntoDraft } from "./dev-apps";
 import { TELLS_PRESS, type FramePresses } from "./first-open";
-import { earlyHere } from "./person-here";
+import { anyEarly, earlyHere } from "./person-here";
 import { fileName } from "./shown-name";
 
 /** The Chat app, by its DID. */
@@ -42,8 +42,11 @@ export type OldChatsHere = { here: OldChatHere[]; unsure?: true; refused?: true;
 
 const isHere = (v: unknown): v is OldChatHere => !!v && typeof v === "object" && typeof (v as OldChatHere).id === "string" && typeof (v as OldChatHere).at === "number";
 const real = (c: Chat) => c.messages.length > 0;
-/** Whether this browser has any that aren't known to be somebody's: said while nobody is signed in. */
-export const hasOldChats = async (): Promise<boolean> => (await freeChats()).length > 0;
+/**
+ * Whether this browser has any that aren't known to be somebody's, for what is said while nobody is signed in. "some": an
+ * account was here before, so it isn't said that they go to whoever signs in: one new here isn't asked (unsureOf).
+ */
+export const hasOldChats = async (): Promise<"anybody's" | "some" | undefined> => ((await freeChats()).length ? ((await anyEarly()) ? "some" : "anybody's") : undefined);
 /** Whether there are some that `user` is to be asked about. Nobody could add one since Dec 25, 2026: an account new here since (person-here.ts earlyHere) isn't whose they are, where another was here before. */
 const unsureOf = async (user: string): Promise<boolean> => (await freeChats(user)).length > 0 && (await earlyHere(user));
 /** `count`: what Chat's builds to 0.0.9 read. */
