@@ -65,6 +65,9 @@ export const FRAME_TOKEN_KEY = "appos:frame-token"; // stored under its name fro
 /** Answered with Clear-Site-Data, for a page of the same origin only (api.ts): erasing an origin whole (erase.ts). */
 export const CLEAR_PATH = `${RESERVED_PREFIX}clear`;
 
+/** Always 404 (api.ts): where a download goes whose file the app couldn't give (downloads.ts). */
+export const NOT_SAVED_PATH = `${RESERVED_PREFIX}not-saved`;
+
 /** Answered with 204 No Content (api.ts): warms the subframe H2 socket pool on appos-keep without committing a document. */
 export const WARM_PATH = `${RESERVED_PREFIX}warm`;
 

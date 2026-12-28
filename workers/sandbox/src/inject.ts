@@ -3,6 +3,7 @@ import { checkAppPath, type appPath } from "./app-path.ts";
 import { watchSlowSpots } from "./slow-spots.ts";
 import { watchPageReports } from "./page-reports.ts";
 import { watchUse } from "./in-use.ts";
+import { downloadsScript } from "./downloads.ts";
 
 // A small script the service worker puts at the top of every HTML document
 // it serves. It forwards the app's console output and errors to the Alto
@@ -577,13 +578,13 @@ export const companionRelayScript = (app: string) => `(${companionRelay.toString
 
 /**
  * The agent, for an origin opened for `parent` (none recorded: null), and with `companion` (the app's companion origin)
- * the companionResponder, as one script's source.
+ * the companionResponder, as one script's source. The links to the app's files (downloads.ts) come with it.
  */
 export function agentSource(parent: string | null, companion?: string): string {
   const agent = `(${altoAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()}, ${watchPageReports.toString()}, ${watchUse.toString()});`;
   // After the agent, which throws on a page it stops: that page answers nobody.
   const responder = companion ? `(${companionResponder.toString()})(${JSON.stringify(companion)}, ${JSON.stringify(COMPANION_PATH)});` : "";
-  return agent + responder;
+  return agent + downloadsScript() + responder;
 }
 
 /**

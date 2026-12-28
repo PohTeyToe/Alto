@@ -63,7 +63,7 @@ An app's page may frame its own pages: a plain `<iframe src="/page.html">` on th
 
 ## What Alto's sandbox server learns
 
-The label, in the host name of every request for the sandbox's own files (boot page, service worker, assets), and the client's IP. The boot page reads DID documents from their publisher in the browser (a did:web host must send `Access-Control-Allow-Origin: *`), and a bundle at a URL from its own host; a bundle sent as bytes never reaches the server. With a salt, the label names neither the app nor the page. An app from a URL (never salted) is read from its own server in the browser (it must send `Access-Control-Allow-Origin: *`); its label, without a salt, names it to anyone who knows its URL and the page.
+The label, in the host name of every request for the sandbox's own files (boot page, service worker, assets), and the client's IP. The boot page reads DID documents from their publisher in the browser (a did:web host must send `Access-Control-Allow-Origin: *`), and a bundle at a URL from its own host; a bundle sent as bytes never reaches the server. The browser's own "Save link as…" asks the server for the link's path, which it answers 404 (`downloads.ts`); a click on a download link stays in the browser. With a salt, the label names neither the app nor the page. An app from a URL (never salted) is read from its own server in the browser (it must send `Access-Control-Allow-Origin: *`); its label, without a salt, names it to anyone who knows its URL and the page.
 
 ## Known limits
 

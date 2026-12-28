@@ -1,7 +1,8 @@
 // Cloudflare Worker for the sandbox origin, `<app-key>.apps.auiusercontent.com`.
 // Serves the built sandbox (workers/sandbox/dist) from Workers static assets and adds
-// the headers the boot page and service worker need. Paths with no file get
-// index.html, the "no app here" page, which tells Alto to boot the app.
+// the headers the boot page and service worker need. Navigations to a path with no
+// file get index.html, the "no app here" page, which tells Alto to boot the app;
+// downloads and the rest get a 404 (src/downloads.ts).
 // Once the service worker is installed it answers app paths itself.
 import { handleApi } from "./api";
 import { cachedResponse, type CachedAsset } from "../dashboard/src/lib/cached-asset";

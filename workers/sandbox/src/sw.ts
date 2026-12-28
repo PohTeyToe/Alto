@@ -35,6 +35,7 @@ import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../das
 import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
 import { compile } from "../../../packages/sdk/src/next/routes";
 import { appPath } from "./app-path";
+import { dispositionName, type SavedFile } from "./downloads";
 import { keepFloor } from "./floor";
 import { AI_GATEWAY_HOST } from "../../dashboard/src/lib/ai-gateway";
 
@@ -429,19 +430,23 @@ async function beforeApp(database: IDBDatabase): Promise<RangeBundle | undefined
   return bundle;
 }
 
-/** Serves a file of a range-loaded bundle. HTML documents are checked whole, then get the log/location agent. */
+/** Who asks for a file: a fetch event, or a page that saves one (saveFile). */
+type Asker = Pick<FetchEvent, "request" | "clientId" | "resultingClientId" | "waitUntil">;
+
+/** Serves a file of a range-loaded bundle. HTML documents are checked whole, then get the log/location agent, unless `save`d. */
 async function serveRange(
   bundle: RangeBundle,
   request: Request,
   url: URL,
   parent: string | null,
   waitUntil?: WaitUntil,
+  save = false,
 ): Promise<Response> {
   const navigate = request.mode === "navigate";
   const entry: FileEntry | undefined = bundle.find(url.pathname, navigate);
   if (!entry) {
-    // What an element or an import loads, never a page's own fetch, which may only ask whether a file is there.
-    const old = !navigate && request.destination ? await getDb().then(beforeApp).catch(() => undefined) : undefined;
+    // What an element or an import loads or a link saves, never a page's own fetch, which may only ask whether a file is there.
+    const old = !navigate && (save || request.destination) ? await getDb().then(beforeApp).catch(() => undefined) : undefined;
     const kept = old?.find(url.pathname, false);
     if (!old || !kept) return text(404, "Not found in bundle");
     try {
@@ -453,9 +458,9 @@ async function serveRange(
   try {
     // A file says its status and headers once read: it is read whole first, a big one too (once: range.ts #big), so
     // a file that can't be read now fails here, with a status and a reason, not as a broken stream.
-    const read = await bundle.file(entry, waitUntil);
+    const read = await bundle.file(entry, waitUntil, save);
     const type = Object.entries(entry.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
-    if (isDocument(type)) {
+    if (!save && isDocument(type)) {
       if (waitUntil) waitUntil(bundle.warmCachedStartup().catch(() => {}));
       return await serve({ path: entry.path, status: entry.status, headers: entry.headers, body: read }, null, parent);
     }
@@ -481,9 +486,10 @@ async function serveRange(
 
 /**
  * Serves a path of an app from a URL: the same path on its server, read straight from it (fetchOnAppServer: CORS, so
- * the server must send Access-Control-Allow-Origin: *; AUI-889, no proxy). HTML documents get the log/location agent.
+ * the server must send Access-Control-Allow-Origin: *; AUI-889, no proxy). HTML documents get the log/location agent,
+ * unless `save`d.
  */
-async function serveRemote(app: RemoteMeta, url: URL, parent: string | null): Promise<Response> {
+async function serveRemote(app: RemoteMeta, url: URL, parent: string | null, save = false): Promise<Response> {
   const upstream = new URL(url.pathname + url.search, app.base);
   let res: Response;
   try {
@@ -495,7 +501,7 @@ async function serveRemote(app: RemoteMeta, url: URL, parent: string | null): Pr
   const type = res.headers.get("content-type") ?? "application/octet-stream";
   const headers = { "content-type": type, "x-content-type-options": "nosniff" };
   if (NULL_BODY.has(status)) return new Response(null, { status, headers });
-  if (isDocument(type)) {
+  if (!save && isDocument(type)) {
     const page = withAgent(await res.text(), type, headers, { source: agent(parent) });
     return new Response(page.html, { status, headers: page.headers });
   }
@@ -621,7 +627,7 @@ async function inBundle(path: string): Promise<boolean> {
  * handle, or runs the server module itself, and model calls to the shell's AI.
  * The response streams back over a MessagePort.
  */
-async function relayToPage(event: FetchEvent): Promise<Response> {
+async function relayToPage(event: Asker): Promise<Response> {
   const request = event.request;
   const client = event.clientId ? await self.clients.get(event.clientId) : undefined;
   if (!client || client.type !== "window") return text(503, "Alto: only the app's page can reach its server.");
@@ -765,14 +771,38 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // A GET goes to the app's server only when the app has server routes and the bundle has no file at its path.
-  // Static bundle files always win over server routes, so an in-memory range bundle match bypasses routesOf() immediately.
-  const toServer = async () => {
-    if (served && ranged?.bundle?.find(url.pathname, false)) return false;
-    return (await forServer(url)) && !(await inBundle(url.pathname));
-  };
-  event.respondWith(maybeServer ? toServer().then((yes) => (yes ? relayToPage(event) : serveApp(event, url))) : serveApp(event, url));
+  event.respondWith(maybeServer ? toServer(url).then((yes) => (yes ? relayToPage(event) : serveApp(event, url))) : serveApp(event, url).then(asFile));
 });
+
+/**
+ * A navigation to a file of no known type (application/octet-stream): every browser saves one, but WebKit takes that
+ * type for HTML when it comes from here, and shows the file as text in the app's place. A type it has no name for it saves.
+ */
+function asFile(res: Response): Response {
+  if (!/^application\/octet-stream\b/i.test(res.headers.get("content-type") ?? "")) return res;
+  const headers = new Headers(res.headers);
+  headers.set("content-type", "application/x-download");
+  return new Response(res.body, { status: res.status, headers });
+}
+
+/**
+ * A GET goes to the app's server only when the app has server routes and the bundle has no file at its path. Static
+ * bundle files always win over server routes, so an in-memory range bundle match bypasses routesOf() immediately.
+ */
+async function toServer(url: URL): Promise<boolean> {
+  if (served && ranged?.bundle?.find(url.pathname, false)) return false;
+  return (await forServer(url)) && !(await inBundle(url.pathname));
+}
+
+/** The file a page's link with `download` names (downloads.ts), as fetch would answer it, but whole and as the app has it: no agent. */
+async function saveFile(event: ExtendableMessageEvent, clientId: string, href: string): Promise<SavedFile> {
+  const url = URL.parse(href);
+  if (url?.origin !== self.location.origin || url.pathname.startsWith(RESERVED_PREFIX)) return { error: "it isn't one of the app's files" };
+  const asker: Asker = { request: new Request(url), clientId, resultingClientId: "", waitUntil: (p) => event.waitUntil(p) };
+  const res = await ((await toServer(url)) ? relayToPage(asker) : serveApp(asker, url, true));
+  if (!res.ok) return { error: `${res.status} ${(await res.text()).slice(0, 200)}` };
+  return { blob: await res.blob(), name: dispositionName(res.headers.get("content-disposition")) };
+}
 
 /**
  * A parent's quick open (workers/dashboard/src/lib/sandbox.ts), with no boot page: OPEN_PATH?bundle=<the build the
@@ -790,7 +820,7 @@ const quickOpened = new Map<string, { targetPath: string; at: number; meta: Orig
 const QUICK_OPEN_MS = 1500;
 
 /** The snapshot quickOpen checked for this navigation, once, if it is that quick open's redirect target. */
-function takeQuickOpen(event: FetchEvent, url: URL): OriginMeta | undefined {
+function takeQuickOpen(event: Asker, url: URL): OriginMeta | undefined {
   const handed = event.resultingClientId ? quickOpened.get(event.resultingClientId) : undefined;
   if (handed) quickOpened.delete(event.resultingClientId);
   return handed && handed.targetPath === url.pathname && Date.now() - handed.at < QUICK_OPEN_MS ? handed.meta : undefined;
@@ -838,8 +868,8 @@ async function servedBuild(database: IDBDatabase, meta: OriginMeta, keys: string
   return (await verifiedBundle(database, meta))?.bundleHash;
 }
 
-/** An app file: the bundle's, or its remote server's. */
-async function serveApp(event: FetchEvent, url: URL): Promise<Response> {
+/** An app file: the bundle's, or its remote server's. `save`: for a download (saveFile), without the agent. */
+async function serveApp(event: Asker, url: URL, save = false): Promise<Response> {
     try {
       const database = await getDb();
       const navigate = event.request.mode === "navigate";
@@ -848,7 +878,7 @@ async function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       const parent = meta.parent ?? null;
       // A companion origin's storage is open to the code it runs: it serves only the bundle the app sent (verifiedBundle).
       const app = APP_ORIGIN ? undefined : await remoteApp(meta);
-      if (app) return await serveRemote(app, url, parent);
+      if (app) return await serveRemote(app, url, parent, save);
       // Keeping the worker alive must never fail a read: past the event's end waitUntil throws, and the work runs on
       // regardless.
       const waitUntil: WaitUntil = (p) => {
@@ -858,11 +888,11 @@ async function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       };
       const bundle = APP_ORIGIN ? (await verifiedBundle(database, meta))?.range : await rangeApp(database, navigate, meta, waitUntil);
       if (navigate && !APP_ORIGIN) waitUntil(routesOf(database).catch(() => {}));
-      if (bundle) return await serveRange(bundle, event.request, url, parent, waitUntil);
+      if (bundle) return await serveRange(bundle, event.request, url, parent, waitUntil, save);
       // A companion's navigation is a page of the bundle by its own path, never the app's page in its place.
       const range = navigate ? null : event.request.headers.get("range");
       const record = await verifiedLookup(database, meta, url.pathname, navigate && !APP_ORIGIN, range !== null);
-      if (record && record !== "tampered") return await serve(record, range, parent);
+      if (record && record !== "tampered") return save ? toResponse(record) : await serve(record, range, parent);
       // Nothing stored for this origin, or a page that was changed and is now
       // dropped with the rest: let the server's "no app here" page answer,
       // which tells Alto to boot the app the long way (on a companion
@@ -967,6 +997,7 @@ self.addEventListener("message", (event) => {
     nonce?: unknown;
     bundleHash?: unknown;
     hash?: unknown;
+    url?: unknown;
     parts?: unknown;
     fetch?: unknown;
   } | null;
@@ -979,6 +1010,17 @@ self.addEventListener("message", (event) => {
       self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(
         (list) => port?.postMessage(list.filter((c) => c.id !== asker).length),
         () => port?.postMessage(-1),
+      ),
+    );
+    return;
+  }
+  if (!APP_ORIGIN && data?.type === "alto:save-file" && typeof data.url === "string") {
+    if (!(event.source && "type" in event.source && event.source.type === "window")) return;
+    const port = event.ports[0];
+    event.waitUntil(
+      saveFile(event, event.source.id, data.url).then(
+        (file) => port?.postMessage(file),
+        (error) => port?.postMessage({ error: String(error) } satisfies SavedFile),
       ),
     );
     return;

@@ -17,6 +17,9 @@
 //   GET /__alto/warm
 //       204 No Content (no document commit, no renderer process): warms the browser's subframe HTTP/2 socket pool on
 //       appos-keep so cross-site app frames coalesce onto it.
+//   GET <any other path>, unless a page may answer it (src/downloads.ts)
+//       404: a download, or a file asked for where no service worker answers.
+import { mayAnswerPage, notSaved } from "./src/downloads.ts";
 import { CLEAR_PATH, EMBEDDER_SOURCES, WARM_PATH } from "./src/config.ts";
 
 /**
@@ -50,5 +53,6 @@ export function handleApi(request: Request): Promise<Response> | undefined {
       }),
     );
   }
+  if ((request.method === "GET" || request.method === "HEAD") && !mayAnswerPage(request, url.pathname)) return Promise.resolve(notSaved(request));
   return undefined;
 }

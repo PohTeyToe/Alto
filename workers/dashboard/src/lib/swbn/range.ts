@@ -696,21 +696,24 @@ export class RangeBundle {
     return run;
   }
 
-  /** A file's body, checked whole against its hash; its status and headers go on `entry`. */
-  async file(entry: FileEntry, waitUntil?: WaitUntil): Promise<Uint8Array> {
-    const res = decodeResponse(await this.#raw(entry, waitUntil));
+  /**
+   * A file's body, checked whole against its hash; its status and headers go on `entry`. `once`: a big one isn't kept
+   * in memory for the next read.
+   */
+  async file(entry: FileEntry, waitUntil?: WaitUntil, once = false): Promise<Uint8Array> {
+    const res = decodeResponse(await this.#raw(entry, waitUntil, once));
     entry.status = res.status;
     entry.headers = res.headers;
     return res.body;
   }
 
   /** A file's bytes as its hash covers them. */
-  async #raw(entry: FileEntry, waitUntil?: WaitUntil): Promise<Uint8Array> {
+  async #raw(entry: FileEntry, waitUntil?: WaitUntil, once = false): Promise<Uint8Array> {
     const memo = this.#memo.get(entry.offset) ?? this.#big.get(entry.offset);
     if (memo) return memo;
     const bytes = await this.#checked(fileKey(entry), entry.offset, entry.offset + entry.length, entry.sha256, entry.path, waitUntil, entry);
     if (bytes.byteLength <= PREFETCH_BYTES) this.#remember(entry.offset, bytes);
-    else {
+    else if (!once) {
       // The last BIG_KEPT big files.
       this.#big.delete(entry.offset);
       this.#big.set(entry.offset, bytes);
