@@ -1,6 +1,7 @@
 // Alto for Mac, at /mac: what it is, its download, and what to do with it. The one place that has the download
 // (../src/lib/mac-app.ts): the sidebar's button and the Agents page lead here.
-import { useEffect, useState } from "react";
+import { useCopy } from "alto-ui/use-copy";
+import { useState } from "react";
 import { altoDesktop } from "../src/lib/alto-desktop";
 import { askMacApp, onMac, useMacApp, type MacApp } from "../src/lib/mac-app";
 import { Button, Icon } from "./ds";
@@ -34,12 +35,7 @@ function Get() {
   const app = useMacApp();
   /** What the person took: the steps are that file's, whatever is out by the time they come back. The image's address leads to the zip while a new build has no image (worker.ts macDownload), so for it the site says at the press which it was. */
   const [started, setStarted] = useState<MacApp>();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const { said, copy } = useCopy(LINK);
   if (altoDesktop()) return <p className="mac-get">You have it: this is Alto for Mac.</p>;
   // Not known yet: its room stays, and nothing moves once it is.
   if (app === undefined) return <div className="mac-get" />;
@@ -48,8 +44,8 @@ function Get() {
     return (
       <div className="mac-get">
         <p>Open this page on your Mac to download it.</p>
-        <Button size="lg" variant="outline" onClick={() => void navigator.clipboard.writeText(LINK).then(() => setCopied(true), () => {})}>
-          {copied ? "Copied" : "Copy link"}
+        <Button size="lg" variant="outline" onClick={copy}>
+          {said ?? "Copy link"}
         </Button>
         <p className="mac-needs">{MAC_NEEDS}</p>
       </div>

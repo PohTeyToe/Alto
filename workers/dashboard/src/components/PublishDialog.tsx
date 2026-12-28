@@ -10,6 +10,7 @@ import { appBytes } from "../lib/hosted";
 import { signIn } from "../lib/sign-in";
 import { publicHeritage } from "../lib/heritage";
 import { withFields } from "../lib/swbn/integrity";
+import { useCopy } from "alto-ui/use-copy";
 import { ghostButton } from "./Button";
 import { Dialog, dialogActions } from "./Dialog";
 import { Skeleton } from "./SkeletonReveal";
@@ -36,7 +37,6 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
   const [done, setDone] = useState<string>();
   const [error, setError] = useState<string>();
   const [asking, setAsking] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (signedOut) return;
@@ -49,6 +49,7 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
   }, [signedOut]);
 
   const mine = state?.apps.find((a) => as.includes(a.did));
+  const { said, copy } = useCopy(mine?.page ?? "");
   // Their name is asked for once: not when it is on alto.town already.
   const asksName = !!state && (!state.confirmed || state.keptBack);
   const wanted = name.trim().toLowerCase().replace(/^@/, "");
@@ -157,8 +158,8 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
           <a className="flex-1 min-w-0 text-foreground underline underline-offset-2" href={page} target="_blank" rel="noopener noreferrer">
             {page.slice("https://".length)}
           </a>
-          <button type="button" className={ghostButton} onClick={() => void navigator.clipboard.writeText(page).then(() => setCopied(true), () => {})}>
-            {copied ? "Copied" : "Copy link"}
+          <button type="button" className={ghostButton} onClick={copy}>
+            {said ?? "Copy link"}
           </button>
         </div>
         <p className="mt-3 mb-0 text-muted-foreground" role="status">

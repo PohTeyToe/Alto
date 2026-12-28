@@ -7,7 +7,6 @@ import { type LiveWorker } from "@alto-os/sdk";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { Avatar, Fold, IconButton, Item, LearnMore, Menu, ShimmerText, TextReveal } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
-import { copyText } from "alto-ui/clipboard";
 import { Markdown } from "alto-ui/markdown";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { LIMITS, quoted, type Agent, type Member, type Message, type State, type Thread } from "../backend/src/community";
@@ -45,7 +44,7 @@ export function when(at: number): string {
 /** What a system line says happened. */
 const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed", imported: "brought this community in from a copy" };
 
-export function StreamView({ place, start, documents, send, touched, read, me, members, agents, working, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, mentionable, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
+export function StreamView({ place, start, documents, send, touched, read, me, members, agents, working, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, mentionable, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onCopy, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
   place: Place;
   /** What the top of its history says. */
   start?: ReactNode;
@@ -92,6 +91,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   onRetry: (p: Pending) => void;
   onEdit: (m: Message, text: string) => Promise<boolean>;
   onDelete: (m: Message) => void;
+  onCopy: (text: string) => void;
   onReact: (m: Message, emoji: string, on: boolean) => Promise<unknown>;
   onPin?: (m: Message, on: boolean) => void;
   /** Opens the thread from this message, or starts it. */
@@ -274,6 +274,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
                       }}
                       onCancelEdit={() => setEditing(undefined)}
                       onDelete={() => onDelete(m)}
+                      onCopy={() => onCopy(m.text)}
                       onReact={(emoji, on) => onReact(m, emoji, on)}
                       onPin={onPin && ((on) => onPin(m, on))}
                       onJump={(id) => void jump(id)}
@@ -331,7 +332,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   );
 }
 
-function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, nameOf, thread, threadUnread, onThread, pinned, flash, editing, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onReact, onPin, onJump, files, children }: {
+function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, nameOf, thread, threadUnread, onThread, pinned, flash, editing, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onCopy, onReact, onPin, onJump, files, children }: {
   m: Message;
   run: boolean;
   name: string;
@@ -356,6 +357,7 @@ function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, name
   onEdited: (text: string) => Promise<void>;
   onCancelEdit: () => void;
   onDelete: () => void;
+  onCopy: () => void;
   onReact: (emoji: string, on: boolean) => Promise<unknown>;
   onPin?: (on: boolean) => void;
   onJump: (id: string) => void;
@@ -417,7 +419,7 @@ function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, name
               </Item>
             )}
             {m.text && (
-              <Item icon={Copy01Icon} onSelect={() => void copyText(m.text)}>
+              <Item icon={Copy01Icon} onSelect={onCopy}>
                 Copy text
               </Item>
             )}

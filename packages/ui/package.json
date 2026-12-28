@@ -52,6 +52,7 @@
     "./kit/calendar": "./src/kit/calendar.tsx",
     "./kit/chart": "./src/kit/chart.tsx",
     "./kit/code": "./src/kit/code.tsx",
+    "./kit/copy-button": "./src/kit/copy-button.tsx",
     "./kit/code-files": "./src/kit/code-files.tsx",
     "./kit/bg": "./src/kit/bg.tsx",
     "./kit/bg-choice": "./src/kit/bg-choice.tsx",

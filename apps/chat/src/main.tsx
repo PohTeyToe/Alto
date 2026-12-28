@@ -6,7 +6,7 @@
 // It runs in a tab of its own and beside another app (a narrow panel), so everything works at 320px. Drawn with the kit
 // (alto-ui/kit, .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, AiMagicIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, CloudUploadIcon, Copy01Icon, Delete02Icon, Download01Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, RefreshIcon, Settings01Icon, SourceCodeIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiMagicIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, CloudUploadIcon, Delete02Icon, Download01Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, RefreshIcon, Settings01Icon, SourceCodeIcon, StopIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, LiveWorker, type AssistantContext, type EmbeddedSelection } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
@@ -15,10 +15,10 @@ import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { AppName as TagName, type AnyIcon, byTags, Confirm, Icon, IconButton, Item, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
+import { CopyButton } from "alto-ui/kit/copy-button";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
 import { useCanWrite } from "alto-ui/live";
-import { useCopy } from "alto-ui/use-copy";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type StatewireClient } from "statewire";
@@ -1090,11 +1090,10 @@ function App({ made, rev, onProblem }: { made: Made; rev: number; onProblem: (e:
 /** Under an answer: its words copied, and the newest one written again. */
 function Under({ parts, onAgain }: { parts: Part[]; onAgain?: () => void }) {
   const words = parts.flatMap((p) => (p.type === "text" ? [p.text.trim()] : [])).join("\n\n");
-  const { said, copy } = useCopy(words);
   if (!words && !onAgain) return null;
   return (
     <div className="chat-under" data-newest={onAgain ? "" : undefined}>
-      {words && <IconButton swap size={14} icon={said === "Copied" ? Tick02Icon : Copy01Icon} label={said ?? "Copy"} onClick={copy} />}
+      {words && <CopyButton text={words} size={14} />}
       {onAgain && <IconButton size={14} icon={RefreshIcon} label="Regenerate" onClick={onAgain} />}
     </div>
   );

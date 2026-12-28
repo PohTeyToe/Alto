@@ -9,8 +9,8 @@ import { keep } from "./keep";
 /** Whether the page reaches its file (useStatewire's `connection`): offline, it says so, and Try again once it stopped. */
 export type Connection = { reconnect: () => void } & ({ degraded: false } | { degraded: true; status: "retrying" | "stopped"; message?: string });
 
-/** Its mark says what it is before its words do: `good` a green tick, `problem` a red one to read, `busy` a ring that turns. `detail`: a second, quieter line. `media`: a picture or a logo in place of the mark. `action`: the way on. Any toast goes with a swipe up, but one that is `busy` with an `action`: closing it would hide the action while the work goes on, so it stays till that is over, with no Dismiss. */
-export type Toast = { id: number; text: string; good?: boolean; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void }; detail?: string; media?: ReactNode };
+/** Its mark says what it is before its words do: `good` a green tick, `problem` a red one to read, `busy` a ring that turns. `detail`: a second, quieter line. `media`: a picture or a logo in place of the mark. `action`: the way on. Any toast goes with a swipe up, but one that is `busy` with an `action`: closing it would hide the action while the work goes on, so it stays till that is over, with no Dismiss. An action that `stays` leaves the toast there, whose label then says what came of it. */
+export type Toast = { id: number; text: string; good?: boolean; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void; stays?: boolean }; detail?: string; media?: ReactNode };
 const stays = (t: Toast) => !!t.busy && !!t.action;
 /** No toasts, as one list: a new one at every render would read as a change each time. */
 const NONE: Toast[] = [];
@@ -42,7 +42,7 @@ export function ToastCard({ toast: t, offline, onClose, className, ...props }: {
           onMouseDown={keep}
           onClick={() => {
             t.action!.run();
-            onClose?.();
+            if (!t.action!.stays) onClose?.();
           }}
         >
           {t.action.label}

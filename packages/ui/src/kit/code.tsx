@@ -1,16 +1,11 @@
 // Code in color, with a button that copies it. Each language's grammar is loaded the first time it is needed, from the app's
 // own files (../highlight.ts). An entry of its own, so an app without code doesn't load the highlighter.
-import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { highlightFence } from "../highlight";
-import { useCopy } from "../use-copy";
-import { cx, IconButton } from "./index";
+import { CopyButton } from "./copy-button";
+import { cx } from "./index";
 
-/** A button that copies and says it did. */
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
-  const { said, copy } = useCopy(text);
-  return <IconButton swap icon={said === "Copied" ? Tick02Icon : Copy01Icon} label={said ?? label} onClick={copy} />;
-}
+export { CopyButton };
 
 /** `language` as a fence names it: "tsx", "python", "sh". One without a grammar here, or not known yet, is plain. `bare`: only the code, where its place has a frame and a copy button of its own. */
 export function Code({ code, language = "", title, bare }: { code: string; language?: string; title?: string; bare?: boolean }) {

@@ -14,6 +14,7 @@ import { useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/mov
 import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
 import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
+import { copyText } from "alto-ui/clipboard";
 import { useCopy } from "alto-ui/use-copy";
 import { Copy, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -288,12 +289,21 @@ function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string
   const { state, getState, commands, invoke, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
   const sendMove = useMoveSend({ invoke, outbox, connection });
   const canEdit = useCanWrite(worker);
-  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, (...dump) => sendMove("takeIn", ...dump))), MOVE_WORDS);
+  /** What came of copying a dump too long to move: its notice says it, and stays, as the dump is only here. */
+  const [said, setSaid] = useState<string>();
+  useEffect(() => {
+    if (!said) return;
+    const soon = setTimeout(() => setSaid(undefined), 3000);
+    return () => clearTimeout(soon);
+  }, [said]);
+  const copyLong = (text: string) => void copyText(text).then(() => setSaid("Copied"), () => setSaid("Couldn't copy"));
+  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, (...dump) => sendMove("takeIn", ...dump), copyLong)), MOVE_WORDS);
+  const toast = moved.toast?.action?.stays && said ? { ...moved.toast, action: { ...moved.toast.action, label: said } } : moved.toast;
   if (!state) return <Waiting connection={connection} worker={worker} loading="Loading the dump…" failed="The dump didn't load." />;
   return (
     <>
       <Offline connection={connection} unsaved={canEdit} className="mx-auto mt-3 max-w-2xl px-gutter" />
-      <MoveNotes moved={moved} />
+      <MoveNotes moved={{ ...moved, toast }} />
       <Dump state={state} commands={commands} outbox={outbox} canEdit={canEdit} />
     </>
   );
@@ -307,7 +317,7 @@ const MAX_CHARS = 100_000;
  * signed out with no file) moves into the file `to` (alto-ui/move-in): all of it in one command, which puts its text
  * and its formatted versions below the file's own (Commands.takeIn). What the file has already isn't added twice.
  */
-function moveOf(key: string, to: string, file: () => State, takeIn: (...args: Parameters<Commands["takeIn"]>) => Promise<unknown>): MoveIn {
+function moveOf(key: string, to: string, file: () => State, takeIn: (...args: Parameters<Commands["takeIn"]>) => Promise<unknown>, copy: (text: string) => void): MoveIn {
   return {
     key,
     to,
@@ -318,7 +328,7 @@ function moveOf(key: string, to: string, file: () => State, takeIn: (...args: Pa
     cant() {
       const text = kept(key)?.text ?? "";
       if (below(file().text, text).length <= MAX_CHARS) return undefined;
-      return { text: "A dump you made signed out is only on this device", detail: "It is too long to add to this file.", action: { label: "Copy it", run: () => void navigator.clipboard.writeText(text) } };
+      return { text: "A dump you made signed out is only on this device", detail: "It is too long to add to this file.", action: { label: "Copy it", stays: true, run: () => copy(text) } };
     },
     empty: () => !file().text.trim() && !file().outputs.length,
     // An output gets another id there, so what was changed here since is added again.

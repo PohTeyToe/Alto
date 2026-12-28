@@ -12,6 +12,7 @@ import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/s
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Avatar, ChoiceField, Confirm, GooeyPlus, IconButton, Item, Line, Menu, Pop, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
+import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
@@ -237,6 +238,17 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
     setToasts([{ id, text, busy: true }]);
     work.then(() => setToasts((all) => all.filter((t) => t.id !== id)), problem);
   }
+  /** The menu it was picked in is closed: a toast says it. */
+  const copy = (text: string) => {
+    const id = Date.now();
+    copyText(text).then(
+      () => {
+        setToasts([{ id, text: "Copied", good: true }]);
+        setTimeout(() => setToasts((all) => all.filter((t) => t.id !== id)), 1500);
+      },
+      () => setToasts([{ id, text: "Couldn't copy", problem: true }]),
+    );
+  };
   const invite = () => void alto.share(worker.id).catch(problem);
 
   /** A thread that has something new for the person: they follow it (they have a marker in it), or it mentions them. */
@@ -332,6 +344,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
     onRetry: post,
     onEdit: (m: Message, text: string) => run(send.edit(m.id, text)),
     onDelete: (m: Message) => setDeleting({ message: m }),
+    onCopy: copy,
     onReact: (m: Message, emoji: string, on: boolean) => run(send.react(m.id, emoji, on)),
     onSeen: (m: { id: string; n: number }) => {
       // Sent before the stream is up, it waits for it.

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Fold } from "alto-ui/kit/fold";
+import { useCopy } from "alto-ui/use-copy";
 import { Avatar } from "./Avatar";
 import { useAccounts, type ShellAccount } from "../lib/accounts";
 import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOut, useAccount, type AllowedShell, type FileAgent } from "../lib/cloud";
@@ -106,7 +107,7 @@ export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => v
 }
 
 function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefault: boolean }) {
-  const [copied, setCopied] = useState(false);
+  const { said, copy } = useCopy(a.id ?? "");
   return (
     <li className="account-row p-4 [.account-row+&]:border-t [.account-row+&]:border-t-border [&_.avatar]:w-10 [&_.avatar]:h-10" aria-label={`${a.label} on ${a.hostLabel}`}>
       <div className="account-row-head flex items-center flex-wrap gap-[8px_12px]">
@@ -146,8 +147,8 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
             <dt>Alto ID</dt>
             <dd>
               <code>{a.id}</code>
-              <button type="button" className={ghostButton} onClick={() => void navigator.clipboard.writeText(a.id!).then(() => setCopied(true))}>
-                {copied ? "Copied" : "Copy"}
+              <button type="button" className={ghostButton} onClick={copy}>
+                {said ?? "Copy"}
               </button>
             </dd>
           </div>
