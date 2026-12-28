@@ -145,7 +145,7 @@ import { carried, lay } from 'alto-ui/lay';
 `      onChange?.(text);
     },
 `,
-`      const words = shown.current === value ? text : lay(shown.current, text, value).text;
+`      const words = shown.current === value ? text : lay(shown.current, text, value, true).text;
       shown.current = text;
       onChange?.(words);
     },

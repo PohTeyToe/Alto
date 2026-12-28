@@ -106,10 +106,10 @@ export function bothCells(was: string[][], a: string[][], b: string[][]): string
       const line = out[row(r)];
       const there = line?.[column(c)];
       if (there === undefined) return undefined;
-      // Two who began in one empty cell wrote two things: a space keeps them apart, the one who writes now first, so the caret stays with its words.
+      // Two who began in one empty cell wrote two things: a space keeps them apart, the one who writes now first, so the caret stays with its words. The spaces they typed stay: the next key is changed from the words as they are.
       const begun = beganTwice(cell, mine, there);
       if (begun) {
-        line![column(c)] = `${mine.trimEnd()} ${there.trimStart()}`;
+        line![column(c)] = `${mine} ${there}`;
         continue;
       }
       // Its words stand there whole, beside another's: which of two alike they are ("A A") makes no difference.

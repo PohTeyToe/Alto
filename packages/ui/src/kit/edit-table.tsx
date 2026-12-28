@@ -68,7 +68,7 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
   };
   const type = (r: number, c: number, field: HTMLTextAreaElement) => {
     // While a word is composed the cell may show less than it has by now.
-    const words = lay(shown.current.words, field.value, rows[r]![c]!).text;
+    const words = lay(shown.current.words, field.value, rows[r]![c]!, true).text;
     if (composed) setComposed({ r, c, words: field.value });
     look(field);
     change(rows.map((row, i) => (i === r ? row.map((was, j) => (j === c ? words : was)) : row)));

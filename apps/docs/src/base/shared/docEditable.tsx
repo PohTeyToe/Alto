@@ -97,7 +97,7 @@ export function DocEditable({ as = 'div', value, onChange, placeholder, readOnly
       /* A browser leaves a lone <br> in an emptied element; the model holds "". */
       const text = el.textContent ?? '';
       if (text === '' && el.firstChild) el.textContent = '';
-      const words = shown.current === value ? text : lay(shown.current, text, value).text;
+      const words = shown.current === value ? text : lay(shown.current, text, value, true).text;
       shown.current = text;
       onChange?.(words);
     },

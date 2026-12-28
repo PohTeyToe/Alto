@@ -5,10 +5,14 @@ import { holds, rebase, stretch } from "./rebase";
 /**
  * `mine`, changed from `base`, over the file as it is now (`theirs`): both changes (alto-ui/rebase). Where both changed
  * the same words theirs stay, and the lines written in `mine` go below, so nobody's words go. `move` takes an offset
- * in `mine` to the new text, for the caret.
+ * in `mine` to the new text, for the caret. `line`: a text of one line (a table's cell): what two wrote in an empty one
+ * stands side by side, `mine` first, as the file has it (lay-blocks' bothCells).
  */
-export function lay(base: string, mine: string, theirs: string): { text: string; move: (offset: number) => number } {
-  const both = rebase(base, mine, theirs);
+export function lay(base: string, mine: string, theirs: string, line = false): { text: string; move: (offset: number) => number } {
+  // Two who began in one empty text wrote two, not one.
+  const begun = !base.trim() && !!mine.trim() && !!theirs.trim() && mine !== theirs;
+  if (begun && line) return { text: `${mine} ${theirs}`, move: (i) => i };
+  const both = begun ? { lost: true as const } : rebase(base, mine, theirs);
   const { from, to, toB } = stretch(base, mine);
   // In what is being typed the caret stays there; anywhere else it stays with the words around it.
   if (!both.lost) return { text: both.text, move: (i) => ((to > from || toB > from) && i >= from && i <= toB ? both.move(i) : carried(mine, both.text, i)) };
