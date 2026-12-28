@@ -3,7 +3,7 @@
 import { CLOUD } from "../lib/live-workers/model";
 import { filesChange } from "./files-app";
 import type { HomeFile } from "../lib/files";
-import { eraseAppData, openShare } from "../lib/sandbox";
+import { eraseAppData, openShare } from "../sandbox/sandbox";
 
 /**
  * Renames, moves, deletes or shares the file. The page asked before a delete already, and says so (deleteGuards).

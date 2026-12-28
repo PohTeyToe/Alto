@@ -5,7 +5,7 @@ import { listApps } from "./apps";
 import { lastWord, unsentIn } from "./build-moves";
 import { personNow, signOut } from "./cloud";
 import { askSure } from "./delete-question";
-import { eraseOwn, openFrames } from "./sandbox";
+import { eraseOwn, openFrames } from "../sandbox/sandbox";
 import { sayWhile } from "./say";
 import { noteSigningOut } from "./signing-out";
 

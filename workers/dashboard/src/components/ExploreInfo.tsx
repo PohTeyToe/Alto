@@ -24,7 +24,7 @@ import { hostLabel, openHomeFile, stillComing, type FileTree, type HomeFile } fr
 import { appOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../files/files-app";
 import { openOther, OTHER } from "../lib/other-apps";
 import { usePinned } from "../lib/pinned";
-import { OPEN_FORK, tryApp, type ForkAsk } from "../lib/sandbox";
+import { OPEN_FORK, tryApp, type ForkAsk } from "../sandbox/sandbox";
 import { say } from "../lib/say";
 import { hostsThat, useFiles } from "../files/use-files";
 import { useOpenApp } from "../lib/use-open-app";

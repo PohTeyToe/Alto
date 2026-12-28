@@ -6,7 +6,7 @@ import { useNavigate } from "react-router";
 import { openStoreApp, type CatalogApp } from "./catalog";
 import { openApp } from "./files";
 import { openAt, type OpenAt } from "./opening";
-import { markOpenStart } from "./sandbox";
+import { markOpenStart } from "../sandbox/sandbox";
 import { looksUp } from "./timing-watch";
 
 /** A list row's line about an app: its description's first sentence, which says what the app is. The rest is on its start page. One line fits about 42 characters. */

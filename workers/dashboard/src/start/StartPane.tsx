@@ -33,7 +33,7 @@ import { accountNeeded, newHosts, pickFiles, saveFile } from "../files/picker";
 import { signIn } from "../lib/sign-in";
 import { askHostsAgain } from "../lib/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
-import { launch } from "../lib/sandbox";
+import { launch } from "../sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../permissions/permissions";
 import { ready } from "../lib/opening";
 import { useOpenApp } from "../lib/use-open-app";

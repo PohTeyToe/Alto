@@ -4,7 +4,7 @@ import type { NavigateFunction } from "react-router";
 import { tabAt } from "../lib/file-addresses";
 import { appUrl } from "../lib/app-url";
 import type { OpenAt } from "../lib/opening";
-import { markOpenStart } from "../lib/sandbox";
+import { markOpenStart } from "../sandbox/sandbox";
 import { getTabs, isHeld, replaceTab } from "../tabs/tabs";
 import { renameScreen } from "../lib/windows";
 

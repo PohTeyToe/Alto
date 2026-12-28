@@ -17,7 +17,7 @@ import { clearLogs, getLogs, markRunning, onLogs, pushLog, type LogEntry } from 
 import { changerNames, makerName } from "../drafts/draft-changers";
 import { newPlacement } from "../lib/origins";
 import { frameAllowFor, grantsOf } from "../permissions/permissions";
-import { launch } from "../lib/sandbox";
+import { launch } from "../sandbox/sandbox";
 import { say } from "../lib/say";
 import { getLiveFile, type LiveFile } from "../lib/live-files";
 import { startId } from "../tabs/tab-ids";

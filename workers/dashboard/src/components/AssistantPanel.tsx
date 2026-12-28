@@ -22,7 +22,7 @@ import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "
 import { appManifest } from "../lib/hosted";
 import { focusFrame, letGo, opening } from "../sandbox/frame-focus";
 import { requestPermission } from "../permissions/permissions";
-import { showAssistant } from "../lib/sandbox";
+import { showAssistant } from "../sandbox/sandbox";
 import { signIn } from "../lib/sign-in";
 import { useTabInfo } from "../tabs/tabs";
 import { useCloudSignIn } from "../lib/accounts";
