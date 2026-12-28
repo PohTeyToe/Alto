@@ -21,7 +21,34 @@ export interface Blocks<B extends { id: string }> {
 }
 export type BlocksEdit<B> = { put?: B[]; place?: { id: string; after: string | null }[]; remove?: string[]; from?: B[] };
 
-/** A table's cells, changed twice from `was`: cell by cell, also where one of the two put in or took out a row or a column. Undefined where both changed the same words, or both its shape. */
+/**
+ * Where each line of a table's cells (its rows, or its columns) is once lines were put in or taken out in one place and
+ * somebody typed in others: where the most cells still say the same. -1 for one that is gone.
+ */
+function moved(before: string[][], after: string[][]): (line: number) => number {
+  const by = after.length - before.length;
+  if (!by) return (i) => i;
+  const alike = (a: string[], b: string[]) => {
+    const rest = [...b];
+    return a.filter((cell) => rest.includes(cell) && rest.splice(rest.indexOf(cell), 1)).length;
+  };
+  // Lines before `at` stay, ones after it (and after what was taken out there) move.
+  const to = (at: number) => (i: number) => (i < at ? i : i < at - Math.min(by, 0) ? -1 : i + by);
+  let best = { at: 0, score: -1 };
+  for (let at = 0; at <= before.length + Math.min(by, 0); at++) {
+    const score = before.reduce((sum, line, i) => (to(at)(i) < 0 ? sum : sum + alike(line, after[to(at)(i)]!)), 0);
+    if (score >= best.score) best = { at, score };
+  }
+  return to(best.at);
+}
+const turned = (rows: string[][]) => (rows[0] ?? []).map((_, c) => rows.map((row) => row[c] ?? ""));
+/** Where a table's cell is once somebody else made its rows `now`. Undefined where it is gone. */
+export function movedCell(was: string[][], now: string[][], { r, c }: { r: number; c: number }): { r: number; c: number } | undefined {
+  const to = { r: moved(was, now)(r), c: moved(turned(was), turned(now))(c) };
+  return to.r < 0 || to.c < 0 ? undefined : to;
+}
+
+/** A table's cells, changed twice from `was`: cell by cell, also where one of the two put in or took out rows or columns. Undefined where both changed the same words, or both its shape. */
 export function bothCells(was: string[][], a: string[][], b: string[][]): string[][] | undefined {
   const wide = (rows: string[][]) => rows[0]?.length ?? 0;
   const alike = (rows: string[][]) => rows.length === was.length && wide(rows) === wide(was);
@@ -29,15 +56,7 @@ export function bothCells(was: string[][], a: string[][], b: string[][]): string
   // `typed` has its cells where they were; `out` has every cell of `typed` that changed put where it is in it now.
   const typed = alike(a) ? a : b;
   const out = (alike(a) ? b : a).map((row) => [...row]);
-  if (out.length !== was.length && wide(out) !== wide(was)) return undefined;
-  const shift = (before: string[], after: string[]) => {
-    if (before.length === after.length) return (i: number) => i;
-    const d = stretch(before, after);
-    return (i: number) => (i < d.from ? i : i >= d.to ? i + d.toB - d.to : -1);
-  };
-  const lines = (rows: string[][]) => rows.map((row) => JSON.stringify(row));
-  const columns = (rows: string[][]) => (rows[0] ?? []).map((_, c) => JSON.stringify(rows.map((row) => row[c])));
-  const [row, column] = [shift(lines(was), lines(out)), shift(columns(was), columns(out))];
+  const [row, column] = [moved(was, out), moved(turned(was), turned(out))];
   for (const [r, words] of was.entries())
     for (const [c, cell] of words.entries()) {
       const mine = typed[r]?.[c] ?? "";
@@ -141,7 +160,7 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
   // First the words that went somewhere else, a block cut in two (Enter), and two made one (Backspace), while somebody else wrote in them.
   for (const b of edit.put ?? []) {
     const [then, now] = [from.get(b.id), doc.blocks[b.id]];
-    if (!then) continue;
+    if (!then || of.same(then, b)) continue;
     const at = place.find((p) => p.after === b.id);
     const pieces = went(then, order, doc.blocks, of);
     if (pieces && pieces[0]!.id !== b.id) {

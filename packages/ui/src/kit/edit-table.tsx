@@ -4,19 +4,41 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { TABLE } from "../file-rules";
 import { commitFirst, composing } from "../keys";
 import { carried, lay } from "../lay";
+import { movedCell } from "../lay-blocks";
 import { cx, Icon, Item, Line, Menu, Tip } from "./index";
 import "./edit-table.css";
 
 type At = { r: number; c: number };
 
-/** `rows`: its cells, as many in each, the first row its headings. Without `onChange` it is only read. The row and the column the keyboard is in have a grip, whose menu inserts, moves and deletes, and Tab past the last cell makes a row. `focus`: the keyboard starts in its first cell. `onChange` answers false for rows it doesn't take. Someone else may change `rows` while the keyboard is in a cell: the caret stays in its words. */
+/** `rows`: its cells, as many in each, the first row its headings. Without `onChange` it is only read. The row and the column the keyboard is in have a grip, whose menu inserts, moves and deletes, and Tab past the last cell makes a row. `focus`: the keyboard starts in its first cell. `onChange` answers false for rows it doesn't take. Someone else may change `rows` while the keyboard is in a cell: the caret stays in its words, also when their cell is somewhere else by then. */
 export function EditTable({ label, rows, focus, onChange }: { label: string; rows: string[][]; focus?: boolean; onChange?: (rows: string[][]) => void | boolean }) {
   const node = useRef<HTMLDivElement>(null);
+  /** The cell the keyboard goes to once the rows are drawn again. */
+  const next = useRef<At | undefined>(undefined);
+  const cell = ({ r, c }: At) => node.current?.querySelector<HTMLTextAreaElement>(`[data-cell="${r}:${c}"]`);
   /** What the cell the keyboard is in shows, and where the caret is in it. */
   const shown = useRef({ words: "", from: 0, to: 0 });
   /** The cell a word is being composed in (Japanese, an accent), and what it shows until that is done. */
   const [composed, setComposed] = useState<At & { words: string }>();
   const look = (field: HTMLTextAreaElement) => void (shown.current = { words: field.value, from: field.selectionStart, to: field.selectionEnd });
+  /** The rows as last drawn. */
+  const drawn = useRef(rows);
+  useLayoutEffect(() => {
+    const was = drawn.current;
+    drawn.current = rows;
+    if (next.current || (rows.length === was.length && rows[0]!.length === was[0]!.length)) return;
+    // Someone else put in or took out a row or a column: the keyboard goes along with the cell it is in.
+    const field = document.activeElement;
+    const [r, c] = field instanceof HTMLTextAreaElement && node.current?.contains(field) ? field.dataset.cell!.split(":").map(Number) : [];
+    const to = r === undefined ? undefined : movedCell(was, rows, { r, c: c! });
+    const there = to && cell(to);
+    if (!there || there === field) return;
+    const { words, from, to: till } = shown.current;
+    there.focus({ preventScroll: true });
+    there.setSelectionRange(carried(words, there.value, from), carried(words, there.value, till));
+    look(there);
+    setComposed(undefined);
+  });
   useLayoutEffect(() => {
     const field = document.activeElement;
     if (!(field instanceof HTMLTextAreaElement) || !node.current?.contains(field) || field.value === shown.current.words) return;
@@ -26,9 +48,6 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
   });
   /** The cell the keyboard is in, whose row and column show their grips. */
   const [at, setAt] = useState<At>();
-  /** The cell the keyboard goes to once the rows are drawn again. */
-  const next = useRef<At | undefined>(undefined);
-  const cell = ({ r, c }: At) => node.current?.querySelector<HTMLTextAreaElement>(`[data-cell="${r}:${c}"]`);
   useLayoutEffect(() => {
     if (focus) cell({ r: 0, c: 0 })?.focus({ preventScroll: true });
   }, [focus]);

@@ -415,6 +415,15 @@ export interface EditorOptions {
   onLink(): void;
 }
 
+/**
+ * An Undo's or a Redo's edit: a block it brings back may be there still, or again, as somebody else wrote in it. It says of
+ * such a block that it changes nothing in it, so their words stay.
+ */
+const back = ({ from = [], ...edit }: Edit): Edit => {
+  const all = [...from, ...(edit.put?.filter((b) => !from.some((f) => f.id === b.id)) ?? [])];
+  return { ...edit, ...(all.length && { from: all }) };
+};
+
 export class Editor {
   blocks: Block[] = [START];
   slash: Slash | undefined;
@@ -631,7 +640,7 @@ export class Editor {
       if (this.#undo.length > 200) this.#undo.shift();
       this.#redo = [];
     }
-    this.#opts.onChange(edit);
+    this.#opts.onChange(undoing ? back(edit) : edit);
   }
 
   /** Each row's element says which block it is and what kind, for the styles and for what finds blocks on the screen. */
@@ -828,9 +837,10 @@ export class Editor {
     const step = (again ? this.#redo : this.#undo).pop();
     if (!step || !this.#editable) return;
     (again ? this.#undo : this.#redo).push(step);
-    const change = again ? diff(step.before, step.after) : diff(step.after, step.before);
+    const change = back(again ? diff(step.before, step.after) : diff(step.after, step.before));
+    const had = new Set((again ? step.before : step.after).map((b) => b.id));
     // A block somebody else deleted since stays deleted: that is their change, not this person's.
-    const gone = new Set(change.from?.filter((b) => !carryCaret({ id: b.id, at: 0 }, b, this.blocks, BLOCKS)).map((b) => b.id));
+    const gone = new Set(change.from?.filter((b) => had.has(b.id) && !carryCaret({ id: b.id, at: 0 }, b, this.blocks, BLOCKS)).map((b) => b.id));
     if (change.put && gone.size) change.put = change.put.filter((b) => !gone.has(b.id));
     if (Object.keys(change).length) {
       const next = edited(this.blocks, change);
