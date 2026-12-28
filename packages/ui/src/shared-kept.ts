@@ -124,6 +124,12 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
     settle(older = 0) {
       if (!mine.length) return false;
       const settled = performance.now() - older;
+      // Still what this window wrote: nothing was taken out, so nothing is laid again.
+      if (!lacking() && !taken && get() === text) {
+        unkept = undefined;
+        mine = mine.filter(({ at }) => at > settled);
+        return mine.length > 0;
+      }
       if (look() === undefined && seen) {
         // Gone since: moved elsewhere with what it held, so it isn't put back.
         mine = [];

@@ -10,6 +10,8 @@ import { holds, rebase, stretch } from "./rebase";
  * that came to the file later, and stands below (above, in one line): its page knows, while the file hasn't answered the first words from there.
  */
 export function lay(base: string, mine: string, theirs: string, line = false, later = line): { text: string; move: (offset: number) => number } {
+  // A change laid twice comes to the same (shared-kept lays one again and again, over a text that has it already).
+  if (!line && !base.trim() && mine.trim() && has(theirs, mine)) return { text: theirs, move: (i) => Math.max(0, standsAt(mine.trim(), theirs)) + i };
   if (beganTwice(base, mine, theirs, line)) return line ? { text: `${mine} ${theirs}`, move: (i) => i } : { text: `${theirs.trimEnd()}\n\n${mine}`, move: (i) => theirs.trimEnd().length + 2 + i };
   const [there, here] = mine === theirs ? [-1, -1] : [standsAt(base, theirs, line, !later), standsAt(base, mine, line, !line)];
   if (there >= 0) {
