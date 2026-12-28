@@ -26,6 +26,8 @@ export type Own = {
   change<T>(key: string, to: (was: T | undefined) => T | undefined): void;
   /** As alto-ui/kept's. */
   keep(key: string, value: unknown, now?: "now"): void;
+  /** Who it is, for what an app keeps elsewhere: their host and their id there, or "nobody". Undefined until it is known, and while they sign out. */
+  who(): string | undefined;
   /** The keys that start with `prefix` and have something of theirs, without it: from before too, once it is known who it is. */
   keys(prefix: string): string[];
 };
@@ -71,6 +73,7 @@ function open() {
   const later = (key: string) => kept<unknown[]>(at + LATER + key) ?? [];
   const wait = (key: string, values: unknown[]) => keep(at + LATER + key, values.length ? values : undefined);
   const own: Own = {
+    who: () => at?.slice(OWN.length).trim(),
     kept: <T>(key: string) => {
       touched.add(key);
       if (held.delete(key)) here.delete(key);

@@ -96,13 +96,13 @@ import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
 import { renderMarkdown, scrollToSection } from "./markdown";
 import { bringIn, MoveFailed } from "./move";
 import { ServerRepo, type GitToken } from "./server";
-import { channel, deleteRepo, getMeta, hasRepo, loadDraft, loadFiles, openFs, putMeta, saveDraft, type Draft, type RepoMeta } from "./store";
+import { channel, deleteRepo, getMeta, hasRepo, loadFiles, openFs, putMeta, type RepoMeta } from "./store";
+import { claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, same, since, unclaimed, write, type Kept, type Staged } from "./staged";
 import { ago } from "alto-ui/ago";
 import { Avatar, fullDate, plural, When } from "./ui";
 
 type View = "code" | "history" | "branches" | "insights" | "clone" | "repos";
 /** Changes not committed yet: a path's new bytes, or null for deleted. */
-type Staged = Map<string, Uint8Array | null>;
 type Status = "added" | "modified" | "deleted";
 
 const NEW_NAME = "New repository";
@@ -157,6 +157,8 @@ let source = false;
 let naming = false;
 let editingAuthor = false;
 let editingDescription = false;
+/** Changes that no person's name is on are here (staged.ts): "ask" whether they are theirs, "no" once they said they aren't. */
+let someones: "ask" | "no" | undefined;
 /** The commit Commits shows, if one. */
 let shownCommit: string | undefined;
 /** The file or folder Commits lists the history of. */
@@ -180,7 +182,7 @@ let openFailed: string | undefined;
 let asking: { paths: string[]; answer: (a: Answer) => void } | undefined;
 type Answer = "replace" | "both" | "cancel";
 
-const snapshot = () => ({ status, naming, view, page, bar, started, openFailed, asking, name: meta?.name ?? "", branches: branchNames.length, moved: !!meta?.movedTo });
+const snapshot = () => ({ status, naming, view, page, bar, started, openFailed, asking, someones, name: meta?.name ?? "", branches: branchNames.length, moved: !!meta?.movedTo });
 let shown = snapshot();
 const redraws = new Set<() => void>();
 function redraw() {
@@ -314,29 +316,110 @@ async function switchBranch(next: string) {
 
 // --- Changes
 
-/** A save of the draft is due: until it's done, another window's draft doesn't replace this one's. */
-let draftDue = false;
-function draftSoon() {
+/** Whose changes the page has (own.who). None: it isn't known yet. A repository on this device has the device's. */
+let whose: string | undefined;
+const THIS_PAGE = crypto.randomUUID();
+void navigator.locks?.request(pageLock(THIS_PAGE), () => new Promise(() => {}));
+/** Where they are kept (staged.ts). */
+const slot = () => (local ? id : `${id}\n${whose ?? DOUBT + THIS_PAGE}`);
+/** They are as they were kept here last, by this window or another: what differs is still to be kept. */
+let kept: Kept = nothing();
+/** Counts whose they are: what a save for the one before answers isn't for this page any more. */
+let era = 0;
+let saves: Promise<unknown> = Promise.resolve();
+
+/** Keeps them after what goes on now; `ms` later for a message being typed, as each save writes all of them. */
+function draftSoon(ms = 0) {
   clearTimeout(draftTimer);
-  draftDue = true;
-  draftTimer = setTimeout(() => {
-    draftDue = false;
-    void saveDraft({ id, changes: [...changes], bases: [...bases].filter(([p]) => changes.has(p)), message }).catch(fail);
-  }, 300);
+  draftTimer = setTimeout(() => void saveStaged().catch(fail), ms);
+}
+// Nothing staged waits for a page that goes.
+const saveNow = () => void (started && !isNothing(since(kept, { changes, bases, message })) && saveStaged().catch(() => {}));
+addEventListener("pagehide", () => started && part(slot(), THIS_PAGE, since(kept, { changes, bases, message })));
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveNow());
+
+/** Keeps what the page changed, and takes what another window did meanwhile: whether there was any. */
+function saveStaged(): Promise<boolean> {
+  clearTimeout(draftTimer);
+  const at = slot();
+  const of = era;
+  const now = () => ({ changes: new Map(changes), bases: new Map(bases), message });
+  let was = now();
+  let change = since(kept, was);
+  const run = saves.then(async () => {
+    // Against what the save before this one left: what was taken back while that was on its way goes, too.
+    if (of === era) change = since(kept, (was = now()));
+    const there = await write(id, at, change);
+    if (!isNothing(change)) channel.postMessage({ type: "draft", id, at });
+    if (of !== era) return false;
+    kept = there;
+    const next = new Map(changes);
+    let others = false;
+    for (const p of new Set([...was.changes.keys(), ...there.changes.keys()])) {
+      // Changed again since: the next save's.
+      if (changes.has(p) !== was.changes.has(p) || changes.get(p) !== was.changes.get(p)) continue;
+      if (!there.changes.has(p)) others = next.delete(p) || others;
+      else if (next.has(p) && same(next.get(p), there.changes.get(p)) && (!there.bases.has(p) || there.bases.get(p) === bases.get(p))) there.changes.set(p, next.get(p)!);
+      else {
+        next.set(p, there.changes.get(p)!);
+        if (there.bases.has(p)) bases.set(p, there.bases.get(p)!);
+        others = true;
+      }
+    }
+    if (others) changes = next;
+    if (message === was.message && message !== there.message) {
+      message = there.message;
+      others = true;
+    }
+    // One kept before bases were: its changes count as made on the head shown now.
+    for (const p of changes.keys()) if (!bases.has(p)) bases.set(p, await oidAt(p));
+    return others;
+  });
+  saves = run.catch(() => {});
+  return run;
+}
+
+/** It moved here from this device as they opened it, so its changes are theirs. */
+let adopted = false;
+/** The page has the changes of who it is now: what it has from before that was known goes along, never to somebody else. */
+async function followStaged() {
+  const now = own.who();
+  if (local || now === undefined || now === whose) return;
+  const before = slot();
+  const theirs = whose === undefined || whose === "nobody";
+  if (!theirs) await saveStaged().catch(() => {});
+  if (own.who() !== now) return;
+  era++;
+  whose = now;
+  kept = nothing();
+  const along = { changes: new Map(changes), bases, message };
+  if (!theirs) ((changes = new Map()), (bases = new Map()), (message = ""));
+  const of = era;
+  if (adopted && now !== "nobody") await claim(id, now, id);
+  await saveStaged();
+  // Kept under their name by now. What else is there stays, and is asked about.
+  if (theirs) await movedOut(id, before, along);
+  if (of !== era) return;
+  someones = now !== "nobody" && canWrite && (await unclaimed(id, now)) ? "ask" : undefined;
+}
+/** They said whether those are theirs. */
+async function answerWhose(mine: boolean | "undo") {
+  const who = whose;
+  if (!who) return;
+  if (mine === true) {
+    await saveStaged();
+    await claim(id, who);
+    channel.postMessage({ type: "draft", id, at: slot() });
+    await saveStaged();
+  } else await notTheirs(id, who, mine === false);
+  someones = mine === true ? undefined : mine === false ? "no" : "ask";
+  await render();
 }
 
 /** Changes `p` to `data`; `was`, what the head shown has there (oidAt), is its base if this is its first change. */
 function put(p: string, data: Uint8Array | null, was: string | null) {
   if (!changes.has(p)) bases.set(p, was);
   changes.set(p, data);
-}
-
-/** Takes a kept draft as the changes. One kept before bases were: its changes count as made on the head shown now. */
-async function takeDraft(draft: Draft | undefined) {
-  changes = new Map(draft?.changes ?? []);
-  message = draft?.message ?? "";
-  bases = new Map(draft?.bases ?? []);
-  for (const p of changes.keys()) if (!bases.has(p)) bases.set(p, await oidAt(p));
 }
 
 /** Changed paths that `tip` has other than as they were when first changed: each one's id there now (or null). */
@@ -446,13 +529,15 @@ async function commit(typed?: { name: HTMLInputElement; email: HTMLInputElement 
       say(`${named([...moved.keys()])} changed on ${branch} since your edit. Commit again to keep your version.`, 0);
       return void (await render());
     }
-    const oid = await repo.commit({ branch, message, author, changes, expect: tip ?? null });
+    const [staged, said] = [new Map(changes), message];
+    const oid = await repo.commit({ branch, message: said, author, changes: staged, expect: tip ?? null });
     own.keep(AUTHOR_KEY, author);
     editingAuthor = false;
-    changes = new Map();
-    message = "";
+    // What was staged or written meanwhile, here or in another window, isn't in it.
+    changes = new Map([...changes].filter(([p, data]) => !staged.has(p) || !same(staged.get(p), data)));
+    if (message === said) message = "";
     editing = false;
-    await saveDraft({ id, changes: [], message: "" });
+    await saveStaged();
     moveTo(oid);
     say(`Committed ${oid.slice(0, 7)} to ${branch}.`);
     await render();
@@ -1425,6 +1510,24 @@ const own: Own = ownKept({
   left() {
     if (!started) return;
     edits++;
+    if (!local) {
+      // Kept for them, and gone from the page.
+      void saveStaged().catch(() => {});
+      era++;
+      whose = undefined;
+      kept = nothing();
+      // Nor a page that says what they staged.
+      if (changes.has(path)) {
+        path = "";
+        isFile = false;
+        page = { place: "", node: null };
+      }
+      creating = undefined;
+      changes = new Map();
+      bases = new Map();
+      message = "";
+      someones = undefined;
+    }
     // At once: until the page is made again, a key could still go into theirs.
     if (editing) page = { place: "", node: null };
     editing = false;
@@ -1433,8 +1536,8 @@ const own: Own = ownKept({
   },
   // One left open before: its editor again, unless they have gone to another file.
   known(before, now) {
-    // The commit bar knows its author.
-    if (started) redraw();
+    // The commit bar knows its author, and the changes are theirs.
+    if (started) void followStaged().then(render, fail);
     if (now.has(editKey())) return own.keep(editKey(), [...listOf(now.get(editKey()) as KeptEdits), ...listOf(before<KeptEdits>(editKey()))]);
     if (started) void reopen().then((there) => (there ? render() : undefined));
   },
@@ -2324,7 +2427,7 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
             className="h-control-lg min-w-48 flex-1"
             onChange={(e) => {
               message = e.target.value;
-              draftSoon();
+              draftSoon(300);
             }}
             onKeyDown={enter}
           />
@@ -2436,9 +2539,8 @@ async function adopt() {
     return say(`Couldn't move ${named ?? "the repository"} to the server: it stays on this device. ${e instanceof Error ? e.message : String(e)}`, 0);
   }
   // Nothing of it stays on this device; its file says where it went (moved in place: it is this file).
-  const draft = await loadDraft(id);
-  await deleteRepo(id);
-  if (draft) await saveDraft(draft);
+  await deleteRepo(id, true);
+  adopted = true;
   say(`Moved ${named ?? "the repository"} to the server.`, 4000);
   if (named) await rename(named);
 }
@@ -2727,6 +2829,33 @@ const Notice = () => (
   </div>
 );
 
+/** Changes are here from before Forge noted whose they are: nothing of them shows until the person says that they are theirs. */
+const Someones = ({ said }: { said: "ask" | "no" }) => (
+  <div role="note" className="shrink-0 border-b bg-sidebar">
+    <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-gutter py-2.5">
+      <span className="min-w-0 flex-1 basis-72">
+        {said === "ask" ? "This browser has changes to this repository that weren't committed, and Forge doesn't know whose they are. Are they yours?" : "They won't show in your account. Nothing was deleted."}
+      </span>
+      <span className="flex gap-2">
+        {said === "ask" ? (
+          <>
+            <Button variant="outline" size="sm" onClick={() => void answerWhose(true).catch(fail)}>
+              They're mine
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => void answerWhose(false).catch(fail)}>
+              Not mine
+            </Button>
+          </>
+        ) : (
+          <Button variant="outline" size="sm" onClick={() => void answerWhose("undo").catch(fail)}>
+            Undo
+          </Button>
+        )}
+      </span>
+    </div>
+  </div>
+);
+
 /** Before an upload replaces files with changes not committed yet: replace them, keep both, or upload nothing. */
 function UploadAsk({ paths, answer }: { paths: string[]; answer: (a: Answer) => void }) {
   const one = paths.length === 1;
@@ -2773,6 +2902,7 @@ function Forge() {
     <div className="flex h-dvh flex-col text-body">
       <Header v={v} />
       {v.started && local && !v.moved && <Notice />}
+      {v.someones && <Someones said={v.someones} />}
       <main ref={(e) => void (scroller = e)} className="min-h-0 flex-1 overflow-y-auto">
         {/* Each place is a page of its own: nothing typed on one stays on the next. */}
         {v.page.node ? (
@@ -2827,17 +2957,16 @@ alto.onLiveFileRemoved(async (ids) => {
 });
 
 // Another tab of this origin saved: this repository (reload it), or named one (the list).
-channel.addEventListener("message", async (e: MessageEvent<{ type: string; id: string }>) => {
+channel.addEventListener("message", async (e: MessageEvent<{ type: string; id: string; at?: string }>) => {
   if (!repo) return;
   if (e.data?.id === id && e.data.type === "saved" && local) {
     local.fs.load(await loadFiles(id));
     local.reset();
     moveTo(await local.head(branch));
     await render();
-  } else if (e.data?.id === id && e.data.type === "draft" && !draftDue) {
-    // Another window kept or committed this repository's changes: take them, so a save here doesn't put back an older draft.
-    await takeDraft(await loadDraft(id));
-    await render();
+  } else if (e.data?.type === "draft" && started && e.data.at === slot()) {
+    // Another window kept or committed this person's changes: they come here, beside what this one hasn't kept yet.
+    if (await saveStaged()) await render();
   } else if (e.data?.id === id && e.data.type === "meta") {
     meta = (await getMeta(id)) ?? meta;
     void nameFile();
@@ -2909,9 +3038,11 @@ async function start() {
   }
   branch = remembered && names.includes(remembered) ? remembered : await repo.defaultBranch();
   moveTo(await repo.head(branch));
-  await takeDraft(await loadDraft(id));
+  // A person's once it is known who it is (followStaged).
+  await saveStaged();
   void nameFile();
   started = true;
+  await followStaged();
   await reopen();
   await render();
 }

@@ -4,7 +4,7 @@
 //           where the repository is (on the server, or here, or moved)
 //   git     a repository on this device (v1): its files, [repo, path] → bytes.
 //           A repository on the server keeps nothing here (server.ts).
-//   drafts  changes not yet committed, so closing the tab loses nothing
+//   drafts  changes not yet committed, so closing the tab loses nothing: one record for a repository and a person (staged.ts)
 //   moves   unused since a file moves to the server in place (main.tsx adopt())
 import { RepoFs } from "./fs";
 
@@ -20,7 +20,10 @@ export interface RepoMeta {
 }
 
 export interface Draft {
+  /** The repository's id alone: one of this device, or from before Dec 28, 2026, when nobody noted whose it is. Else with whose it is after a line end. */
   id: string;
+  /** Whose it isn't, as they said, while nobody knows whose it is. */
+  not?: string[];
   changes: [string, Uint8Array | null][];
   /** Each changed path's blob id when it was first changed (null: none there). A draft from before them has none. */
   bases?: [string, string | null][];
@@ -28,6 +31,8 @@ export interface Draft {
 }
 
 let dbPromise: Promise<IDBDatabase> | undefined;
+/** It, once it is open: a page that goes has no time to wait. */
+let dbOpen: IDBDatabase | undefined;
 function db() {
   dbPromise ??= new Promise((resolve, reject) => {
     const open = indexedDB.open(DB, 2);
@@ -38,7 +43,7 @@ function db() {
       if (!names.contains("drafts")) open.result.createObjectStore("drafts", { keyPath: "id" });
       if (!names.contains("moves")) open.result.createObjectStore("moves", { keyPath: "from" });
     };
-    open.onsuccess = () => resolve(open.result);
+    open.onsuccess = () => resolve((dbOpen = open.result));
     open.onerror = () => reject(open.error);
   });
   return dbPromise;
@@ -88,15 +93,31 @@ export async function openFs(id: string): Promise<RepoFs> {
   }, await loadFiles(id));
 }
 
-export async function loadDraft(id: string): Promise<Draft | undefined> {
-  return req((await db()).transaction("drafts").objectStore("drafts").get(id) as IDBRequest<Draft | undefined>);
+/** After a draft's id, with a page's: what that page had no time to add to it as it went (staged.ts). */
+export const PARTING = "\r";
+/** Every draft of the repository `id`, whoever's. */
+const draftsOf = (id: string) => IDBKeyRange.bound(id, `${id}${PARTING}\uffff`);
+/**
+ * Changes the drafts of the repository `id` in one transaction, so no window writes over what another one just did: `change`
+ * gets them all by their ids and puts, replaces or deletes there. Answers what `change` does.
+ */
+export async function inDrafts<T>(id: string, change: (all: Map<string, Draft>) => T): Promise<T> {
+  const t = (await db()).transaction("drafts", "readwrite");
+  const s = t.objectStore("drafts");
+  const was = new Map(((await req(s.getAll(draftsOf(id)))) as Draft[]).map((d) => [d.id, d]));
+  const now = new Map(was);
+  const answer = change(now);
+  for (const at of was.keys()) if (!now.has(at)) s.delete(at);
+  for (const [at, draft] of now) if (was.get(at) !== draft) s.put(draft);
+  await done(t);
+  return answer;
 }
 
-export async function saveDraft(draft: Draft) {
-  const s = (await db()).transaction("drafts", "readwrite").objectStore("drafts");
-  if (draft.changes.length || draft.message) await req(s.put(draft));
-  else await req(s.delete(draft.id));
-  channel.postMessage({ type: "draft", id: draft.id });
+/** Puts `draft` as the page goes: one write, with nothing read first and nothing waited for. */
+export function putParting(draft: Draft) {
+  const t = dbOpen?.transaction("drafts", "readwrite");
+  t?.objectStore("drafts").put(draft);
+  t?.commit?.();
 }
 
 /** Whether this origin keeps a repository's files for `id` (a v1 repository on this device). */
@@ -104,11 +125,11 @@ export async function hasRepo(id: string): Promise<boolean> {
   return (await req((await db()).transaction("git").objectStore("git").count(range(id)))) > 0;
 }
 
-/** Deletes a repository: the person deleted its file in Alto. */
-export async function deleteRepo(id: string) {
+/** Deletes a repository: the person deleted its file in Alto, or (`moved`) it is on the server now, and its drafts stay. */
+export async function deleteRepo(id: string, moved = false) {
   const t = (await db()).transaction(["repos", "git", "drafts"], "readwrite");
   t.objectStore("repos").delete(id);
   t.objectStore("git").delete(range(id));
-  t.objectStore("drafts").delete(id);
+  if (!moved) t.objectStore("drafts").delete(draftsOf(id));
   await done(t);
 }
