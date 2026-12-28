@@ -411,6 +411,8 @@ const GUEST_FAST = "This draft changes too fast. Try again in a moment.";
 const GUEST_READING_ROWS = 500;
 /** The loads whose code our store was asked for and hasn't answered yet, by id: they outlive a file's object, as loads.ts's do. */
 const loading = new Set<string>();
+/** With what is left to spare past every limit (runtime.ts). */
+const GUEST_READ_MOST = GUEST_READING_ROWS + GUEST_SPARE_ROWS;
 /** The time a call pays for that leaves nothing open. */
 const GUEST_CALL_MS = 30_000;
 /** The rows that keep it: the account, "sockets-until" and the alarm. */
@@ -1478,7 +1480,9 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #guestUnsaid(): Promise<void> {
     const a = this.#guestAccount();
-    if (!a || a.state !== "open" || !isGuest(this.#meta()?.owner ?? "")) return;
+    if (!a || !isGuest(this.#meta()?.owner ?? "")) return;
+    // Only read, it holds nothing to write with, but a few rows it may (#guestMay).
+    if (a.state !== "open") return this.#guestSpend(GUEST_READ_MOST * GUEST_COST.row);
     const held = Math.max(0, a.left);
     const lost = (a.lost ?? 0) + 1;
     this.#guestAccountNow = { ...a, spent: a.spent + (lost > GUEST_COST.losses ? held : 0), left: a.left - held, lost };
@@ -1494,7 +1498,8 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #guestLarge(rows?: number): Promise<void> {
     const a = this.#guestAccount();
-    if (!a || a.state !== "open" || !isGuest(this.#meta()?.owner ?? "")) return;
+    if (!a || !isGuest(this.#meta()?.owner ?? "")) return;
+    if (a.state !== "open") return this.#guestSpend((rows ?? GUEST_READ_MOST) * GUEST_COST.row);
     const cost = rows === undefined ? Math.max(0, a.left) : rows * GUEST_COST.row;
     this.#guestAccountNow = { ...a, spent: a.spent + cost, left: a.left - cost, more: a.more ? GUEST_COST.holdMost : GUEST_COST.holdMore };
     log("guest-command-large", { app: this.#meta()?.app, rows });

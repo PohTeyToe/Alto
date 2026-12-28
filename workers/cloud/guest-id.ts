@@ -48,7 +48,8 @@ export const GUEST = {
  * enough for the largest command on its board and asks for more in time; what it still has as it goes to rest it gives back.
  * At `day` nothing more is given: no draft is made, and one that has used up what it holds is only read, until the next day
  * or until others give enough back, for `read` more in all, and can be claimed always. A draft that had `draft` itself, or whose network had its share, stops the same
- * way, alone. So a day costs at worst `day`, and for each of GUEST.live drafts a `start` and a `read`: 29 + 5,000 x 0.004 = $49.
+ * way, alone. So a day costs at worst `day`, and for each of GUEST.live drafts a `start` and a `read`: 29 + 5,000 x 0.004 = $49. Were our own app to fail
+ * as it starts, the last such start before a draft closes isn't counted either (app-runner.ts GUEST_READ_MOST): $4 more.
  */
 export const GUEST_COST = {
   day: 29_000_000,
