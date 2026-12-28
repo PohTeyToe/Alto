@@ -43,14 +43,28 @@ export function pendingIndex(storage: () => DurableObject["ctx"]["storage"]["kv"
     return at;
   }
 
-  /** Still to be sent, though it hasn't changed: a send under way still counts, unless another took the entry out meanwhile. */
-  function keep(what: Entry) {
-    const left = read();
-    if (typeof what === "string" ? left?.facts?.includes(what) : left?.users.includes(what.user)) return;
-    add(what);
+  const has = (what: Entry) => (typeof what === "string" ? read()?.facts?.includes(what) : read()?.users.includes(what.user)) === true;
+
+  /** The last send of each entry that is under way or waits for the one before it. */
+  const sending = new Map<string, Promise<void>>();
+  /** One send of an entry at a time: an older one that came after a newer one would undo it. So once an entry is out of the store, nothing this run of the file sent about it is on its way; what a run before a restart sent still may be. */
+  async function send(what: Entry, deliver: () => Promise<void>) {
+    const id = key(what);
+    const before = sending.get(id);
+    const run = (async () => {
+      await before?.catch(() => {});
+      // The one before it sent it as it is now.
+      if (!before || has(what)) await sendNow(what, deliver);
+    })();
+    sending.set(id, run);
+    try {
+      await run;
+    } finally {
+      if (sending.get(id) === run) sending.delete(id);
+    }
   }
 
-  async function send(what: Entry, deliver: () => Promise<void>) {
+  async function sendNow(what: Entry, deliver: () => Promise<void>) {
     const id = key(what);
     const version = changed.get(id);
     await deliver();
@@ -78,5 +92,5 @@ export function pendingIndex(storage: () => DurableObject["ctx"]["storage"]["kv"
     storage().put("unindexed", { ...left, tries, at } satisfies Unindexed);
   }
 
-  return { read, add, keep, send, retry };
+  return { read, add, send, retry };
 }

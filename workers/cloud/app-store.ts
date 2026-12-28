@@ -506,8 +506,9 @@ export class AppStore extends DurableObject<Env> {
     this.ctx.storage.sql.exec(`UPDATE rooms SET updated = ? WHERE class = ? AND name = ?`, at, className, name);
   }
 
-  /** `user` accepted an invite of `owner`'s to one of this app's files (AppRunner platformAnswerInvite). */
+  /** `user` accepted an invite of `owner`'s to one of this app's files (AppRunner platformAnswerInvite). Both said yes to the app before that: one it doesn't know was forgotten since (forgetPerson). */
   acceptInvite(owner: string, user: string) {
+    if (![owner, user].every((u) => this.#people.has(u) || this.#knew(u))) return;
     this.#people.of(owner);
     this.#people.of(user);
     this.ctx.storage.sql.exec(`INSERT OR IGNORE INTO accepted (owner, user) VALUES (?, ?)`, owner, user);

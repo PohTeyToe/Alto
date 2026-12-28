@@ -367,6 +367,10 @@ const FORK_ABANDONED_MS = 86400_000;
 /** A share link that opens nothing: never made, turned off, expired, or its file gone. One answer, so none says which, nor that there is a file. */
 const noLink = () => fail("bad-key", "This share link doesn't work. It may be cut short, turned off or expired. Ask for a new one.", 403);
 const REMOVED = "The file's owner removed you. Only they can add you again.";
+/** Their account is being deleted, or was (#closed), which isn't the owner's to hear. */
+const CANT_SHARE: AdminRefusal = { code: "cant-share", message: "This file can't be shared with them, so nothing was changed.", status: 409 };
+/** They left, or were taken off, while their role was being changed (#setMember). */
+const NOT_ON_IT: AdminRefusal = { code: "changed", message: "They aren't on this file any more, so nothing was changed.", status: 409 };
 /** The most characters of a file's name the question before a join shows. */
 const NAME_SHOWN = 80;
 
@@ -549,20 +553,30 @@ export class AppRunner extends DurableObject<Env> {
 
   /** The ids `users` have in this app, by user. Kept here once read: they never change. */
   async #idsOf(users: string[]): Promise<Record<string, string>> {
-    const kept = () => this.#kv.get<Record<string, string>>("ids") ?? {};
-    let ids = kept();
+    const ids = this.#kv.get<Record<string, string>>("ids") ?? {};
     const missing = [...new Set(users)].filter((u) => !Object.hasOwn(ids, u));
     if (!missing.length) return ids;
+    return this.#naming(missing, this.#askIds(missing));
+  }
+  async #askIds(missing: string[]): Promise<Record<string, string>> {
     const store = this.#store(this.#meta()!.app);
     const old = this.#kv.get<string[]>("old-people") ?? [];
     const known = missing.filter((u) => old.includes(u));
     // The app's other files name them the same: its store hears of them, but this file knows already.
-    if (known.length) this.ctx.waitUntil(store.peopleOf(known, known).catch(() => {}));
+    if (known.length) this.ctx.waitUntil(this.#naming(known, store.peopleOf(known, known)).catch(() => {}));
     const fresh = missing.filter((u) => !old.includes(u));
     const got: Record<string, AppPerson> = fresh.length ? await store.peopleOf(fresh) : {};
-    ids = { ...kept(), ...Object.fromEntries(known.map((u) => [u, u])), ...Object.fromEntries(fresh.map((u) => [u, got[u]!.id])) };
+    const ids = { ...this.#kv.get<Record<string, string>>("ids"), ...Object.fromEntries(known.map((u) => [u, u])), ...Object.fromEntries(fresh.map((u) => [u, got[u]!.id])) };
     this.#kv.put("ids", ids);
     return ids;
+  }
+
+  /** What asks the app's store about people, and writes down what it says, by whom it is about: a file that forgets one of them waits for it (platformForgetPerson). */
+  #namings = new Map<Promise<unknown>, string[]>();
+  #naming<T>(users: string[], work: Promise<T>): Promise<T> {
+    const done: Promise<unknown> = work.then(() => {}, () => {}).then(() => this.#namings.delete(done));
+    this.#namings.set(done, users);
+    return work;
   }
 
   async #idOf(user: string): Promise<string> {
@@ -583,11 +597,14 @@ export class AppRunner extends DurableObject<Env> {
     const kept = () => this.#kv.get<string[]>("agreed") ?? [];
     const known = [...(this.#kv.get<string[]>("old-people") ?? []), ...kept()];
     const ask = users.filter((u) => !known.includes(u));
-    // A store that doesn't answer said no yes.
-    const got: Record<string, AppPerson> = ask.length ? await this.#store(this.#meta()!.app).peopleOf(ask).catch(() => ({})) : {};
-    const now = ask.filter((u) => got[u]?.agreed);
-    if (now.length) this.#kv.put("agreed", [...new Set([...kept(), ...now])]);
-    return new Set([...known, ...now]);
+    if (!ask.length) return new Set(known);
+    return this.#naming(ask, (async () => {
+      // A store that doesn't answer said no yes.
+      const got: Record<string, AppPerson> = await this.#store(this.#meta()!.app).peopleOf(ask).catch(() => ({}));
+      const now = ask.filter((u) => got[u]?.agreed);
+      if (now.length) this.#kv.put("agreed", [...new Set([...kept(), ...now])]);
+      return new Set([...known, ...now]);
+    })());
   }
 
   /** `user` said yes to the app knowing who they are: joined, took an invite, shared this file or opened it to the web. */
@@ -1740,7 +1757,11 @@ export class AppRunner extends DurableObject<Env> {
     drop<string>("old-people", (u) => u === user);
     drop<AccessEvent>("access-queue", (e) => e.user === user);
     drop<SessionEvent>("session-events", (e) => e.user === user);
-    return knew;
+    // What still asks the store about them would write them down again, here and there: once it is over, from the start.
+    const asking = [...this.#namings].filter(([, users]) => users.includes(user)).map(([done]) => done);
+    if (!asking.length) return knew;
+    await Promise.all(asking);
+    return (await this.platformForgetPerson(user)) || knew;
   }
 
   /**
@@ -3667,7 +3688,6 @@ export class AppRunner extends DurableObject<Env> {
     if (!this.#meta()) throw new FileGone();
     this.#pendingIndex.add(what);
     if (await within(INDEX_SEND_MS, this.#indexed(meta, what)).catch(() => false)) return;
-    this.#pendingIndex.keep(what);
     await this.#wakeForIndex();
   }
 
@@ -3757,6 +3777,16 @@ export class AppRunner extends DurableObject<Env> {
     return has.includes(true);
   }
 
+  /**
+   * Whether `who`'s account is being deleted, or was (closing.ts): nothing new is written of them. Asked right before the
+   * write: from the lock on it takes over an hour until what there is of them goes (LOCK_MS). Not by their standing, which
+   * says "closed" of an account that accounts disabled too, and may be out of date.
+   */
+  async #closed(who: string): Promise<boolean> {
+    const closing: { locked: number | null } | null = await this.ctx.exports.Directory.getByName("all").closingOf(who);
+    return !!closing && closing.locked !== null;
+  }
+
   /** Invites `who` as `role` (again: a new role, the same expiry), into their Home's Invited, with a notice the first time. */
   async #sendInvite(meta: Meta, who: string, role: GrantRole): Promise<Response | undefined> {
     const all = this.#invites();
@@ -3771,6 +3801,7 @@ export class AppRunner extends DurableObject<Env> {
       directory.handleOf(who),
       this.ctx.exports.Inbox.getByName(who).profile().catch(() => null),
     ]);
+    if (await this.#closed(who)) return fail(CANT_SHARE.code, CANT_SHARE.message, CANT_SHARE.status);
     const now = Date.now();
     const at = had?.at ?? now;
     const expiresAt = had?.expiresAt ?? now + INVITE_MS;
@@ -3917,13 +3948,15 @@ export class AppRunner extends DurableObject<Env> {
       // pending: who was invited by this call (invited, the owner's view, lists every one).
       return refused ?? json({ ...(await view()), pending: who });
     }
+    if (role !== null && !(who in g.grants) && (await this.#closed(who))) return fail(CANT_SHARE.code, CANT_SHARE.message, CANT_SHARE.status);
     if (role === null && !(who in g.grants)) {
       // Out already: their lists hear it again, for a removal from before the runner kept what the index hadn't heard.
       await this.#index(meta, { user: who });
       return json(await view());
     }
     const done = await this.#setMember(meta, who, role);
-    const rotated = "rotated" in done ? done.rotated : undefined;
+    if ("refused" in done) return fail(done.refused.code, done.refused.message, done.refused.status);
+    const { rotated } = done;
     // The link made in place of one this removal ended, with its key: the Share sheet's to show, never an app's.
     return json({ ...(await view()), ...(rotated && call.shell ? { rotated } : {}) });
   }
@@ -3949,6 +3982,8 @@ export class AppRunner extends DurableObject<Env> {
    * which sees the file as it is written to: it may refuse, or write along. Answers a link that took an old one's place.
    */
   async #setMember(meta: Meta, who: string, role: GrantRole | null, { before, left = false }: { before?: () => AdminRefusal | undefined; left?: boolean } = {}): Promise<{ refused: AdminRefusal } | { rotated?: { id: string; key: string; role: GrantRole } }> {
+    const on = () => who in this.#grants().grants;
+    const wasOn = on();
     let lost: Link[];
     let made: { link: Link; key: string }[];
     const ids = (links: Link[]) => links.map((l) => l.id).join();
@@ -3957,7 +3992,8 @@ export class AppRunner extends DurableObject<Env> {
       made = await Promise.all(lost.filter((l) => linkState(l, Date.now()) === "live").map((l) => makeLink(this.#linkSecret(), l.role, meta.owner, Date.now(), l)));
       // Another change came in while the keys were made: from the start.
     } while (ids(this.#linksLost(who, role, left)) !== ids(lost));
-    const refused = before?.();
+    // Off it meanwhile: a changed role would put them back.
+    const refused = role !== null && wasOn && !on() ? NOT_ON_IT : before?.();
     if (refused) return { refused };
     const was = this.#grants().grants[who];
     if (lost.length) {
@@ -4375,6 +4411,7 @@ export class AppRunner extends DurableObject<Env> {
     if ("refused" in first) return first;
     const { id, person, role, owner, was, link, until } = input;
     if (role === "signer") return { refused: CHANGED_SINCE };
+    if (role !== null && (await this.#closed(person))) return { refused: CANT_SHARE };
     const r = await this.#setMember(this.#meta()!, person, role, { before: () => {
       const now = this.#adminLook(input);
       if ("refused" in now) return now.refused;
