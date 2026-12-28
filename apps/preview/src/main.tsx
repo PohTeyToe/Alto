@@ -13,9 +13,9 @@ import { formatSize } from "alto-ui/files";
 import { useCanWrite } from "alto-ui/live";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire } from "statewire";
+import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
-import { MAX_BYTES, PART } from "../backend/src/store";
+import { BAD_NAME, isName, MAX_BYTES, mayRename, PART } from "../backend/src/store";
 import { Reader, send } from "./parts";
 import { NoViewer, Progress, type ViewerProps } from "./viewer";
 
@@ -38,9 +38,14 @@ const KINDS: Record<Kind, { icon: AnyIcon; View?: ComponentType<ViewerProps> }> 
   other: { icon: File01Icon },
 };
 
+/** A new name shows as it is given, and the next change is made to what has it. */
+function optimistic(draft: State, { method, params }: Statewire.Command<Commands>) {
+  if (method === "rename" && draft.original && mayRename(draft.original, params[0], params[1])) draft.original = { ...draft.original, name: params[0] };
+}
+
 function Preview({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, getState, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
   const original = state?.original;
   const reader = useMemo(() => (original ? new Reader(worker, original) : undefined), [worker, original?.id]);
@@ -63,12 +68,14 @@ function Preview({ worker }: { worker: LiveWorker }) {
     if (!file.size) return void problem(new Error(`${file.name} is empty, or is a folder.`));
     if (file.size > MAX_BYTES) return void problem(new Error(`${file.name} is ${formatSize(file.size)}. A file is at most ${MAX_BYTES / PART} MB.`));
     const id = crypto.randomUUID();
+    // What it takes the place of, as this was pressed.
+    const saw = getState()?.original?.id ?? "";
     const stopping = new AbortController();
     setSending({ name: file.name, share: 0, stop: () => stopping.abort() });
     try {
       await commands.begin(id, file.name, file.type, file.size);
       await send(worker, id, file, (share) => setSending((s) => s && { ...s, share }), stopping.signal);
-      await commands.finish(id);
+      await commands.finish(id, saw);
       named(file.name);
     } catch (e) {
       stopping.abort();
@@ -192,7 +199,7 @@ function Preview({ worker }: { worker: LiveWorker }) {
       <Confirm open={!!replacement} onOpenChange={(open) => !open && setReplacement(undefined)} title={`Replace ${original?.name ?? "this file"}?`} action="Replace" onAction={() => void put(replacement!)}>
         {replacement?.name} takes its place for everyone, and what is here now is gone.
       </Confirm>
-      {original && <Rename open={renaming} name={original.name} onOpenChange={setRenaming} onRename={(name) => commands.rename(name).then(() => named(name))} />}
+      {original && <Rename open={renaming} name={original.name} onOpenChange={setRenaming} onRename={(name) => void commands.rename(name, { id: original.id, name: original.name }).then(() => named(name), problem)} />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </div>
   );
@@ -246,7 +253,7 @@ const Empty = ({ canEdit, onPick }: { canEdit: boolean; onPick: () => void }) =>
     </div>
   );
 
-function Rename({ open, name, onOpenChange, onRename }: { open: boolean; name: string; onOpenChange: (open: boolean) => void; onRename: (name: string) => Promise<unknown> }) {
+function Rename({ open, name, onOpenChange, onRename }: { open: boolean; name: string; onOpenChange: (open: boolean) => void; onRename: (name: string) => void }) {
   const [text, setText] = useState(name);
   const [why, setWhy] = useState<string>();
   useEffect(() => {
@@ -254,8 +261,11 @@ function Rename({ open, name, onOpenChange, onRename }: { open: boolean; name: s
   }, [open]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!text.trim()) return;
-    onRename(text.trim()).then(() => onOpenChange(false), (e: unknown) => setWhy(errorText(e)));
+    const name = text.trim();
+    if (!isName(name)) return setWhy(BAD_NAME);
+    // It shows at once (optimistic), and the dialog doesn't wait for the answer: with the line stopped, the first press on "Try again" would only close it.
+    onOpenChange(false);
+    onRename(name);
   };
   return (
     <Dialog

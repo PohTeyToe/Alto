@@ -18,20 +18,22 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
+import { asSeen } from "alto-ui/as-seen";
 import { kindOf } from "alto-ui/file-kinds";
-import { MAX_BYTES, PART, type Original, type Store } from "./store";
+import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw, type Store } from "./store";
 
 export type State = { original: Original | null };
 export type Commands = {
   begin(id: string, name: string, type: string, size: number): { id: string };
-  finish(id: string): Original;
+  /** `saw`: the id of the original there was for whoever puts this one in its place, "" for none (alto-ui/as-seen); another one put here since stays. */
+  finish(id: string, saw?: string): Original;
   cancel(id: string): { canceled: string };
-  rename(name: string): { name: string };
+  /** `saw`: the original it was for them, its id and name; one that has another by now keeps it. */
+  rename(name: string, saw?: Saw): { name: string };
 };
 
 const ID = /^[A-Za-z0-9-]{8,40}$/;
 const TYPE = /^[\w.+-]+\/[\w.+-]+$/;
-const MAX_NAME = 200;
 /** The most one read answers, in bytes: about what an agent takes in at once. */
 const MAX_READ = 100_000;
 
@@ -41,7 +43,7 @@ const reject = (message: string, code: string): never => {
 
 function nameOf(name: unknown): string {
   const text = typeof name === "string" ? name.trim() : "";
-  if (!text || text.length > MAX_NAME || /[/\\\p{Cc}]/u.test(text)) reject(`A name is 1 to ${MAX_NAME} characters, without slashes.`, "bad-name");
+  if (!isName(text)) reject(BAD_NAME, "bad-name");
   return text;
 }
 const idOf = (id: unknown): string => (typeof id === "string" && ID.test(id) ? id : reject("An upload's id is 8 to 40 letters, digits or dashes.", "bad-id"));
@@ -97,8 +99,10 @@ const PreviewHost = resource((file: PreviewFile) => {
       if (!canWrite(this)) reject("Only the file's owner and editors put a file here.", "forbidden");
       return begin(file.store, id, name, type, size);
     },
-    finish(id: string) {
+    finish(id: string, saw?: string) {
       if (!canWrite(this)) reject("Only the file's owner and editors put a file here.", "forbidden");
+      const there = state.original?.id ?? "";
+      if (there !== id && !asSeen(there, saw)) reject("Someone has put another file here since, so it stays.", "changed");
       const { now, another } = finish(file.store, id);
       state.original = now;
       if (another) file.events.emit("replaced", infoOf(now), this.caller);
@@ -109,10 +113,11 @@ const PreviewHost = resource((file: PreviewFile) => {
       await file.store.cancel(idOf(id));
       return { canceled: id };
     },
-    rename(name: string) {
+    rename(name: string, saw?: Saw) {
       if (!canWrite(this)) reject("Only the file's owner and editors rename it.", "forbidden");
       if (!state.original) reject("There is no file here yet.", "nothing-here");
       const text = nameOf(name);
+      if (!mayRename(state.original!, text, saw)) reject("Someone has renamed this or put another file here since, so its name stays.", "changed");
       state.original = file.store.rename(text);
       return { name: text };
     },
