@@ -511,10 +511,8 @@ const lists = (() => {
       show({});
     },
     known(_, had) {
-      if (lost) {
-        lost = false;
-        reload();
-      }
+      // Each time: after a sign-out nobody is there first, and then who signs in.
+      if (lost) reload();
       // Read already, before it was known whose it is: that is the later one.
       if (had.has(LISTED)) return own.keep(LISTED, had.get(LISTED));
       const kept = own.kept<Listed[]>(LISTED);
