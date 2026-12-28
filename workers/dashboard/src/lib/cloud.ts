@@ -401,7 +401,8 @@ const forgetLeft = async (written?: Promise<void>) => {
   const [, apps] = await Promise.all([words, import("./left-in-apps").then((m) => m.forgetInApps(left.at, left.apps))]);
   // Another sign-out since has a note of its own.
   if (readLeft()?.at !== left.at) return;
-  const tries = left.tries + 1;
+  // The network went meanwhile: no try either.
+  const tries = left.tries + (navigator.onLine ? 1 : 0);
   if (apps.length && tries < LEFT_TRIES && Date.now() - left.at < LEFT_MS) localStorage.setItem(LEFT, JSON.stringify({ at: left.at, tries, apps } satisfies Left));
   else localStorage.removeItem(LEFT);
 };
@@ -438,12 +439,20 @@ export function watchSignOut(): void {
 }
 /** As a page starts: does the rest of a sign-out. A sign-in that only ended leaves no mark. */
 export const finishSignOut = (): void => {
-  try {
-    if (localStorage.getItem(LEFT)) void forgetLeft().catch(() => {});
-  } catch {
-    // Storage off: nothing is left.
-  }
+  let ran = false;
+  const go = () => {
+    // Once in a page, and only with Alto itself in reach: without a network no app answers, and that is no try.
+    if (ran || !inReach()) return;
+    ran = true;
+    void forgetLeft().catch(() => {});
+  };
+  void loadAccount().then(go);
+  // The sign-in is read again, soon after a read that found no network, too.
+  onAccountChanged(go);
+  window.addEventListener("online", () => void loadAccount(true).then(go));
 };
+/** Alto has just said who is signed in, or that nobody is: not so without a network, or on one that answers for it (a hotel's sign-in page). */
+const inReach = () => navigator.onLine && (account.status === "signed-in" || account.status === "signed-out");
 
 // --- Bundles
 
