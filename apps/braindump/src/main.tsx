@@ -10,7 +10,7 @@ import { Button, cn, confirm } from "alto-ui";
 import { carriedOut, errorText } from "alto-ui/error-text";
 import { radioKeys } from "alto-ui/keys";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
-import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
 import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
@@ -289,9 +289,10 @@ type Source = {
 /** The file's own dump, live for everyone on it. `moveIn`: where this browser kept dumps, to move into it (moveOf). */
 function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, getState, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, getState, commands, invoke, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
+  const sendMove = useMoveSend({ invoke, outbox });
   const canEdit = useCanWrite(worker);
-  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, commands.takeIn)), MOVE_WORDS);
+  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, (...dump) => sendMove("takeIn", ...dump))), MOVE_WORDS);
   if (!state) return <Waiting connection={connection} worker={worker} loading="Loading the dump…" failed="The dump didn't load." />;
   return (
     <>
