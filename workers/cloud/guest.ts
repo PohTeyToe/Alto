@@ -475,6 +475,10 @@ export class GuestCount extends DurableObject<Env> {
     const n = this.#nets.get(net) ?? { all: 0, late: 0 };
     return Math.max(0, Math.min(GUEST_COST.day - d.all, GUEST_COST.share - n.all, isTight(d) ? GUEST_COST.shareTight - n.late : Infinity));
   }
+  /** Whether a network's draft that needs `least` can have it now. */
+  #fits(d: Day, net: string, least: number): boolean {
+    return least <= this.#left(d, net);
+  }
   /** An address as it is kept here: nobody reads it back from this. */
   async #key(address: string): Promise<string> {
     let salt = this.ctx.storage.kv.get<string>("salt");
@@ -493,7 +497,7 @@ export class GuestCount extends DurableObject<Env> {
   async room(address: string): Promise<"ok" | "full" | "day"> {
     const net = await this.#key(address);
     if (this.#isFull(net)) return "full";
-    return this.#left(this.#today(), net) >= FIRST_USE ? "ok" : "day";
+    return this.#fits(this.#today(), net, FIRST_USE) ? "ok" : "day";
   }
   /** A new draft from `address`: whether it may be, or why not. */
   async take(id: string, address: string): Promise<"ok" | "full" | "day"> {
@@ -503,7 +507,7 @@ export class GuestCount extends DurableObject<Env> {
     const d = this.#today();
     if (this.#isFull(net)) return "full";
     // Room for its first use too, or it would be read-only as it is made.
-    if (this.#left(d, net) < FIRST_USE) return "day";
+    if (!this.#fits(d, net, FIRST_USE)) return "day";
     live.set(id, net);
     this.#places.set(net, (this.#places.get(net) ?? 0) + 1);
     this.#pace();
@@ -530,15 +534,14 @@ export class GuestCount extends DurableObject<Env> {
     const net = this.#all().get(id);
     const d = this.#today(day);
     if (d.day !== day || net === undefined) return { day: d.day, given: 0 };
-    const left = this.#left(d, net);
-    const given = least <= left ? Math.min(cost, left) : 0;
+    const given = this.#fits(d, net, least) ? Math.min(cost, this.#left(d, net)) : 0;
     if (given || !counted) this.#add(d, net, given || GUEST_COST.read + (least >= GUEST_COST.start ? GUEST_COST.start : 0));
     return { day, given };
   }
   /** Whether draft `id`, refused before for `needs`, may ask again: what the edge wants to know before it wakes the draft (app-entry.ts). */
   more(id: string, needs: number): boolean {
     const net = this.#all().get(id);
-    return net === undefined || this.#left(this.#today(), net) >= Math.max(FIRST_USE, needs);
+    return net === undefined || this.#fits(this.#today(), net, needs || FIRST_USE);
   }
   /** Draft `id` didn't need `cost` of what it was given on `day`. */
   back(id: string, cost: number, day: number): void {

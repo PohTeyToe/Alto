@@ -32,7 +32,7 @@ import type { AppPerson } from "./people";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
 import { AGENT_REFUSED } from "./names";
-import { DAY_OVER, GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id";
+import { DAY_OVER, GUEST_COST, GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id";
 import { guestApp } from "./guest";
 import { readableRedirect } from "./server-redirect";
 import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
@@ -149,8 +149,8 @@ function forwardedHeaders(request: Request): Headers {
 /** Whose id in an app a token named (people.ts), by app and id: a pair never changes. */
 const ownIds = new Map<string, string>();
 
-/** Guests' drafts their runners closed, until when they aren't asked again and what they need to open: by guest and file. */
-const shutUntil = new Map<string, { until: number; needs: number }>();
+/** Guests' drafts their runners closed, until when they aren't asked again, what they need to open, and when that day ends: by guest and file. */
+const shutUntil = new Map<string, { until: number; needs: number; day: number }>();
 /** When the count is asked again that didn't answer. */
 const COUNT_SILENT_MS = 30_000;
 
@@ -258,7 +258,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       let until = shut?.until ?? 0;
       if (shut && until <= Date.now()) {
         const id = liveWorkerId({ host: "cloud", name: target.className, key: target.name });
-        const more: boolean | undefined = await this.ctx.exports.GuestCount.getByName("all").more(id, shut.needs).catch(() => undefined);
+        const more: boolean | undefined = await this.ctx.exports.GuestCount.getByName("all").more(id, shut.needs + (Date.now() >= shut.day ? GUEST_COST.start : 0)).catch(() => undefined);
         until = more ? 0 : askAgainAt(Math.min(Date.now() + (more === undefined ? COUNT_SILENT_MS : GUEST_NO_MS), nextDay()));
         if (more) shutUntil.delete(key);
         else shutUntil.set(key, { ...shut, until });
@@ -397,7 +397,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       const said = (await res.clone().json().catch(() => null)) as { error?: unknown; until?: unknown; needs?: unknown } | null;
       if (shutUntil.size >= 10_000) shutUntil.clear();
       if (said?.error === "guest-day" && typeof said.until === "number") {
-        shutUntil.set(`${claims.sub} ${target.name}`, { until: said.until, needs: typeof said.needs === "number" ? said.needs : 0 });
+        shutUntil.set(`${claims.sub} ${target.name}`, { until: said.until, needs: typeof said.needs === "number" ? said.needs : 0, day: nextDay() });
         // Without what it needs, which is ours to know.
         res = fail("guest-day", DAY_OVER, 429, { until: said.until });
       }
