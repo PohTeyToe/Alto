@@ -11,7 +11,9 @@
 // the time in microseconds, or one more than the last. So none is given twice, also where everything of theirs went in between
 // or a restore took the file back, and no row need stay to count them:
 // a row under a person is work of theirs (fork-copy.ts SKIPPED). A change says which one it was made over (`was`): where
-// another device changed the same thing since, both stay, that one's beside it under a name of its own.
+// another device changed the same thing since, both stay, that one's beside it under a name of its own. Where the device itself
+// wrote what is there (`device`), its next one goes over that, also when it never heard the answer. Its saves are numbered: one
+// that arrives after a later one is refused, so nothing older comes back.
 import { beside, same } from "../shared/versions";
 import type { Sql } from "./sqlfs";
 
@@ -39,13 +41,15 @@ const SWEEP_LATE_MS = 10 * 60_000;
 const NEXT = "";
 /** So many of those are kept. A device that knows only an older one sends all of its person's again: it isn't lost, at worst it is back. */
 const LASTS = 20_000;
+/** How long the number of a device's last save is kept: no call is on its way for longer. */
+const CALLS_MS = 24 * 3600_000;
 /** How long those of somebody taken off the file stay, in case they come back. */
 export const LEFT_MS = 30 * 24 * 3600_000;
 
 /** A refusal in fixed words. */
 export class DraftRefused extends Error {
   constructor(
-    readonly code: "bad-request" | "draft-full" | "draft-file" | "draft-missing",
+    readonly code: "bad-request" | "draft-full" | "draft-file" | "draft-missing" | "draft-late",
     message: string,
   ) {
     super(message);
@@ -71,6 +75,9 @@ export interface DraftChange {
   put: { path: string; was?: number; base?: string | null; bytes?: Uint8Array | null; upload?: string }[];
   drop: { path: string; was: number }[];
   message?: { text: string; was?: number };
+  /** The name one browser's saves have here, by chance and for one person and repository alone, and the number of this one. */
+  device: string;
+  n: number;
 }
 
 /** Everybody who has something here. */
@@ -87,6 +94,11 @@ export class Drafts {
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_parts (user TEXT NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user, id, n))`);
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_left (user TEXT PRIMARY KEY, since INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS _private_last (user TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY (user, v))`);
+    // Under nobody (NEXT), as a person's row is work of theirs.
+    sql.exec(`CREATE TABLE IF NOT EXISTS _private_calls (user TEXT NOT NULL, device TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user, device))`);
+    // Which device wrote all of it: '' where more than one did, or it isn't known.
+    if (!this.#rows(`SELECT 1 FROM pragma_table_info('_private_files') WHERE name = 'device'`).length) sql.exec(`ALTER TABLE _private_files ADD COLUMN device TEXT NOT NULL DEFAULT ''`);
+    if (!this.#rows(`SELECT 1 FROM pragma_table_info('_private_notes') WHERE name = 'device'`).length) sql.exec(`ALTER TABLE _private_notes ADD COLUMN device TEXT NOT NULL DEFAULT ''`);
   }
 
   #rows(query: string, ...bindings: unknown[]) {
@@ -124,9 +136,10 @@ export class Drafts {
     return all;
   }
 
-  /** Uploads nobody finished go. With somebody's last one gone, nothing of theirs is left to wait for (sweep): no row stays under them. */
+  /** Uploads nobody finished go, and the numbers of calls long past. With somebody's last one gone, nothing of theirs is left to wait for (sweep): no row stays under them. */
   #expire(now: number) {
     this.sql.exec(`DELETE FROM _private_parts WHERE at < ?`, now - PARTS_MS);
+    this.sql.exec(`DELETE FROM _private_calls WHERE at < ?`, now - CALLS_MS);
     this.sql.exec(`DELETE FROM _private_left WHERE user <> ? AND user NOT IN (${THEIRS})`, NEXT);
   }
 
@@ -169,7 +182,11 @@ export class Drafts {
 
   /** Keeps a change of theirs, whole or not at all, and answers what they have then. */
   save(user: string, change: DraftChange, now = Date.now()): DraftState {
+    const { device } = change;
     return this.transaction(() => {
+      if (Number(this.#rows(`SELECT n FROM _private_calls WHERE user = ? AND device = ?`, NEXT, device)[0]?.n ?? 0) >= change.n) throw new DraftRefused("draft-late", "A later change of this browser's is here.");
+      this.sql.exec(`INSERT OR REPLACE INTO _private_calls (user, device, n, at) VALUES (?, ?, ?, ?)`, NEXT, device, change.n, now);
+      const its = new Set(this.#rows(`SELECT path FROM _private_files WHERE user = ? AND device = ?`, user, device).map((r) => String(r.path)));
       const was = this.read(user);
       let v = Math.max(was.v, now * 1000, this.#last());
       const there = new Map(was.files.map((f) => [f.path, f]));
@@ -177,30 +194,35 @@ export class Drafts {
         const bytes = p.upload === undefined ? (p.bytes ?? null) : this.#upload(user, p.upload);
         if (bytes && bytes.byteLength > DRAFT_LIMITS.fileBytes) throw new DraftRefused("draft-file", `A file is at most ${DRAFT_LIMITS.fileBytes / MB} MB here.`);
         const old = there.get(p.path);
-        // Another device changed it since: unless to the same, that one stays beside this one. A deletion has nothing to keep.
-        if (old && old.v !== p.was && old.size !== null && !(bytes && old.size === bytes.byteLength && same(bytes, this.#bytes(user, p.path, old.size)))) {
+        // Another device changed it since: unless to the same, which is both's, that one stays beside this one. A deletion has nothing to keep.
+        const unseen = !!old && old.v !== p.was && !its.has(p.path) && old.size !== null;
+        const both = unseen && !!bytes && old.size === bytes.byteLength && same(bytes, this.#bytes(user, p.path, old.size!));
+        if (unseen && !both) {
           const to = beside(p.path, "other device", there);
-          this.sql.exec(`UPDATE _private_files SET path = ?, v = ?, base = NULL, based = 1 WHERE user = ? AND path = ?`, to, ++v, user, p.path);
+          this.sql.exec(`UPDATE _private_files SET path = ?, v = ?, base = NULL, based = 1, device = '' WHERE user = ? AND path = ?`, to, ++v, user, p.path);
           this.sql.exec(`UPDATE _private_data SET path = ? WHERE user = ? AND path = ?`, to, user, p.path);
           there.set(to, { ...old, path: to, v });
         }
         this.#drop(user, p.path);
-        this.sql.exec(`INSERT INTO _private_files (user, path, v, base, based, size) VALUES (?, ?, ?, ?, ?, ?)`, user, p.path, ++v, p.base ?? null, p.base === undefined ? 0 : 1, bytes ? bytes.byteLength : null);
+        this.sql.exec(`INSERT INTO _private_files (user, path, v, base, based, size, device) VALUES (?, ?, ?, ?, ?, ?, ?)`, user, p.path, ++v, p.base ?? null, p.base === undefined ? 0 : 1, bytes ? bytes.byteLength : null, both ? "" : device);
         for (let n = 0; bytes && n * CHUNK < bytes.byteLength; n++) this.sql.exec(`INSERT INTO _private_data (user, path, n, data) VALUES (?, ?, ?, ?)`, user, p.path, n, bytes.slice(n * CHUNK, (n + 1) * CHUNK));
         there.set(p.path, { path: p.path, v, size: bytes ? bytes.byteLength : null });
         if (p.upload !== undefined) this.sql.exec(`DELETE FROM _private_parts WHERE user = ? AND id = ?`, user, p.upload);
       }
       // One that another device changed since stays.
-      for (const { path, was: over } of change.drop) if (there.get(path)?.v === over && there.delete(path)) this.#drop(user, path), v++;
+      for (const { path, was: over } of change.drop) if ((there.get(path)?.v === over || its.has(path)) && there.delete(path)) this.#drop(user, path), v++;
       let { text, v: messageV } = was.message;
-      if (change.message && change.message.text !== text) {
+      let writer = String(this.#rows(`SELECT device FROM _private_notes WHERE user = ?`, user)[0]?.device ?? "");
+      const seen = !text || messageV === (change.message?.was ?? 0) || writer === device;
+      if (change.message && (change.message.text !== text || !seen)) {
         const mine = change.message.text;
-        text = messageV === (change.message.was ?? 0) || !text || mine.includes(text) ? mine : text.includes(mine) ? text : `${text}\n${mine}`;
+        text = seen || mine.includes(text) ? mine : text.includes(mine) ? text : `${text}\n${mine}`;
+        writer = seen ? device : "";
         if (text.length > DRAFT_LIMITS.messageChars) throw new DraftRefused("draft-full", "This commit message is too long.");
         messageV = ++v;
       }
       if (there.size > DRAFT_LIMITS.files) throw new DraftRefused("draft-full", FULL);
-      if (there.size || text) this.sql.exec(`INSERT OR REPLACE INTO _private_notes (user, v, message, message_v) VALUES (?, ?, ?, ?)`, user, v, text, messageV);
+      if (there.size || text) this.sql.exec(`INSERT OR REPLACE INTO _private_notes (user, v, message, message_v, device) VALUES (?, ?, ?, ?, ?)`, user, v, text, messageV, writer);
       else {
         this.sql.exec(`DELETE FROM _private_notes WHERE user = ?`, user);
         this.sql.exec(`DELETE FROM _private_left WHERE user = ?`, user);
@@ -295,8 +317,8 @@ export function readFrame(body: Uint8Array): { head: Record<string, unknown>; re
 
 export function readChange(body: Uint8Array): DraftChange {
   const { head, rest } = readFrame(body);
-  const { put = [], drop = [], message } = head as { put?: unknown; drop?: unknown; message?: unknown };
-  if (!Array.isArray(put) || !Array.isArray(drop) || put.length + drop.length > 2 * DRAFT_LIMITS.files) throw bad();
+  const { put = [], drop = [], message, device, n } = head as { [name: string]: unknown };
+  if (!isId(device) || !isV(n) || !Array.isArray(put) || !Array.isArray(drop) || put.length + drop.length > 2 * DRAFT_LIMITS.files) throw bad();
   let at = 0;
   const seen = new Set<string>();
   const once = (path: unknown): string => {
@@ -305,6 +327,8 @@ export function readChange(body: Uint8Array): DraftChange {
     return path;
   };
   const change: DraftChange = {
+    device,
+    n,
     put: put.map((p: Record<string, unknown> | null) => {
       const path = once(p?.path);
       const { was, base, size, upload } = p!;

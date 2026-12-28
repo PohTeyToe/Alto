@@ -32,14 +32,19 @@ export interface Draft {
   sent?: Sent;
 }
 export interface Sent {
-  /** Each path's version there, with the blob id it had (null: deleted) and its base's (undefined: not known). */
+  /**
+   * Each path's version there, with the blob id it had (null: deleted) and its base's (undefined: not known). The id is UNSURE
+   * from before a change of it is sent until the answer: what is there may be either, and it goes again whatever it is here.
+   */
   files: [string, { v: number; oid: string | null; base?: string | null }][];
-  message: { text: string; v: number };
+  message: { text: string; v: number; unsure?: boolean };
   /** The last number it gave then: where it doesn't know it any more, it was taken back to before, and what is missing there isn't gone. */
   last: number;
-  /** What it sent and heard no answer to: there, it is this device's own, and nobody else's. */
-  tried?: { files: [string, string | null][]; messages: string[] };
+  /** The name this record's saves have on the server, and the last number one had: it takes none after a later one (drafts.ts). */
+  device?: string;
+  n?: number;
 }
+export const UNSURE = "";
 
 let dbPromise: Promise<IDBDatabase> | undefined;
 /** It, once it is open: a page that goes has no time to wait. */

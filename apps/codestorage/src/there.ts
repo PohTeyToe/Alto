@@ -3,10 +3,14 @@
 // device did there comes back. The server decides where both changed one thing: it keeps both, the other beside it.
 //
 // Nothing of the device's that the server hasn't is dropped here. What it had goes only once the server says it is gone.
+//
+// An answer can get lost, and a save can arrive long after it was sent. So before one goes, the record says that what it
+// changes is UNSURE there, and it goes again, as it is by then, until an answer comes. Each has a number: the server takes none
+// after a later one, and knows which text a device wrote, so that this device's next one goes over it and another's stays beside.
 import { CloudError } from "@alto-os/sdk";
-import type { ServerRepo } from "./server";
+import type { DraftSaved, ServerRepo } from "./server";
 import { blobId, read, settle, type Kept } from "./staged";
-import type { Sent } from "./store";
+import { UNSURE, type Sent } from "./store";
 import { same } from "./versions";
 
 /**
@@ -17,10 +21,13 @@ export async function together(server: ServerRepo, repo: string, at: string, as:
   try {
     await run(server, repo, at, as, writes);
   } catch (e) {
-    if (!(e instanceof CloudError && e.code === "taken-back")) throw e;
+    const code = e instanceof CloudError ? e.code : "";
     // The repository was restored to before. Nothing it lacks now was dropped by the person: this device's copy stays, and all of
     // it goes again. It counts as there only once the server answered that it has it.
-    await settle(repo, at, (now) => ({ now, sent: { files: [], message: { text: "", v: 0 }, last: 0 } }));
+    if (code === "taken-back") await settle(repo, at, (now) => ({ now, sent: { files: [], message: { text: "", v: 0 }, last: 0 } }));
+    // A later number of this name's was there: a copy of this browser's data is in use elsewhere, too. This one takes a new name.
+    else if (code === "draft-late") await settle(repo, at, (now) => ({ now, sent: { device: undefined } }));
+    else throw e;
     await run(server, repo, at, as, writes);
   }
 }
@@ -28,23 +35,8 @@ export async function together(server: ServerRepo, repo: string, at: string, as:
 async function run(server: ServerRepo, repo: string, at: string, as: string, writes: boolean): Promise<void> {
   const was = await read(repo, at);
   const sent = new Map(was.sent?.files);
-  let said = was.sent?.message ?? { text: "", v: 0 };
-  let known = was.sent?.last ?? 0;
-  const tried = was.sent?.tried;
-  if (tried) {
-    // An answer got lost, or the page went before it: what is there of that is what this device had sent.
-    const has = await server.draftRead(as, known);
-    for (const f of has.files) {
-      if (sent.get(f.path)?.v === f.v || !tried.files.some(([p]) => p === f.path)) continue;
-      const its = f.size === null ? null : await server.draftFile(as, f.path);
-      // Gone since the list.
-      if (its === undefined) continue;
-      const oid = its && (await blobId(its.data));
-      if (tried.files.some(([p, o]) => p === f.path && o === oid)) sent.set(f.path, { v: its?.v ?? f.v, oid, base: f.base });
-    }
-    if (tried.messages.includes(has.message.text)) said = has.message;
-    known = has.v || known;
-  }
+  const said = was.sent?.message ?? { text: "", v: 0 };
+  const known = was.sent?.last ?? 0;
   const oids = new Map(await Promise.all([...was.changes].map(async ([p, data]) => [p, data && (await blobId(data))] as const)));
 
   const changed = [...was.changes]
@@ -52,22 +44,36 @@ async function run(server: ServerRepo, repo: string, at: string, as: string, wri
     .map(([path, data]) => ({ path, was: sent.get(path)?.v, base: was.bases.get(path), data, oid: oids.get(path)! }));
   const put = writes ? changed : [];
   const drop = [...sent].filter(([p]) => !was.changes.has(p)).map(([path, { v }]) => ({ path, was: v }));
-  const typed = was.message !== said.text;
+  const typed = !!said.unsure || was.message !== said.text;
   const message = typed && (writes || !was.message) ? { text: was.message, was: said.v } : undefined;
-  if (put.length || message)
-    await settle(repo, at, (now) => ({
-      now,
-      sent: {
-        files: [...sent],
-        message: said,
-        last: known,
-        tried: {
-          files: [...(tried?.files ?? []).filter(([p, o]) => !put.some((n) => n.path === p && n.oid === o)), ...put.map((p): [string, string | null] => [p.path, p.oid])],
-          messages: [...new Set([...(tried?.messages ?? []), ...(message ? [message.text] : [])])],
-        },
-      },
-    }));
-  const { there, got } = put.length || drop.length || message ? await server.draftSave(as, known, { put, drop, message }) : { there: await server.draftRead(as, known), got: new Map<string, number>() };
+  const saved: DraftSaved = { got: new Map() };
+  if (put.length || drop.length || message) {
+    let device = "";
+    let n = 0;
+    await settle(repo, at, (now, before) => {
+      device = before.device ?? crypto.randomUUID();
+      n = (before.device && before.n) || 0;
+      const files = new Map(sent);
+      for (const { path, was = 0 } of [...put, ...drop]) files.set(path, { ...files.get(path), v: was, oid: UNSURE });
+      // One for each call it may take.
+      return { now, sent: { files: [...files], message: message ? { ...said, unsure: true } : said, device, n: n + put.length + 2 } };
+    });
+    try {
+      await server.draftSave(as, known, { put, drop, message, device, n }, saved);
+    } catch (e) {
+      // The calls that were answered needn't go again.
+      const { there, got } = saved;
+      if (there)
+        await settle(repo, at, (now, before) => {
+          const files = new Map(before.files);
+          for (const { path, oid, base } of put) if (got.has(path)) files.set(path, { v: got.get(path)!, oid, base });
+          return { now, sent: { files: [...files], last: there.v } };
+        });
+      throw e;
+    }
+  }
+  const { got } = saved;
+  const there = saved.there ?? (await server.draftRead(as, known));
 
   /** Changed here, and not taken by the server. */
   const unsent = new Set(writes ? [] : changed.map((p) => p.path));
@@ -92,7 +98,8 @@ async function run(server: ServerRepo, repo: string, at: string, as: string, wri
       // Changed here since, or not sent: it stays as it is, over the version it was changed on.
       const own = local.changes.has(p) !== was.changes.has(p) || !same(local.changes.get(p), was.changes.get(p)) || local.bases.get(p) !== was.bases.get(p) || unsent.has(p);
       if (own) {
-        const over = f && (f.data === undefined ? f : sent.get(p));
+        // Another device's that this one hasn't taken stays unseen, also if this one's is what it was before.
+        const over = f && (f.data === undefined ? f : sent.has(p) && { ...sent.get(p)!, oid: UNSURE });
         if (over) files.push([p, { v: over.v, oid: over.oid, base: over.base }]);
         continue;
       }
@@ -108,10 +115,10 @@ async function run(server: ServerRepo, repo: string, at: string, as: string, wri
       }
       files.push([p, { v: f.v, oid: f.oid, base: f.base }]);
     }
-    let text = there.message;
+    let text: Sent["message"] = there.message;
     if (local.message === was.message && (!typed || message)) next.message = text.text;
     // Typed on since: over what this device sent, or else over what it knew.
-    else if (!(message && text.text === was.message)) text = said;
+    else if (!(message && text.text === was.message)) text = { ...said, unsure: true };
     return { now: next, sent: { files, message: text, last: there.v || known } };
   });
 }

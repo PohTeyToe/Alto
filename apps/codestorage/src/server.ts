@@ -49,6 +49,14 @@ export interface DraftSend {
   put: { path: string; was?: number; base?: string | null; data: Uint8Array | null; oid: string | null }[];
   drop: { path: string; was: number }[];
   message?: { text: string; was?: number };
+  /** The name of the device's saves, and the number before the first one's (backend/drafts.ts DraftChange). */
+  device: string;
+  n: number;
+}
+/** What came of a save by now: what is there after its last answer, and which version each file of the change got in its own call. One that has another there was changed by another device in between. */
+export interface DraftSaved {
+  there?: DraftThere;
+  got: Map<string, number>;
 }
 /** The most bytes of files in one call: Alto carries 1 MB in all. */
 const DRAFT_CALL = 800 * 1024;
@@ -97,20 +105,17 @@ export class ServerRepo {
     if (res.status === 404) return undefined;
     return { data: new Uint8Array(await res.arrayBuffer()), v: Number(res.headers.get("x-draft-v")) };
   }
-  /**
-   * Saves a change, in as many calls as it takes. Answers what is there after the last, and which version each file of the
-   * change got in its own call: one that has another by then was changed by another device in between.
-   */
-  async draftSave(as: string, known: number, { put, drop, message }: DraftSend): Promise<{ there: DraftThere; got: Map<string, number> }> {
-    const got = new Map<string, number>();
-    let there: DraftThere | undefined;
+  /** Saves a change, in as many calls as it takes: at most one for each file and two more. `saved` says how far it came. */
+  async draftSave(as: string, known: number, { put, drop, message, device, n }: DraftSend, saved: DraftSaved): Promise<void> {
     let head: Record<string, unknown>[] = [];
     let parts: Uint8Array[] = [];
     let size = 0;
     const send = async (more: Partial<DraftSend> = {}) => {
-      there = (await (await this.draft("save", { as, known, put: head, ...more }, parts)).json()) as DraftThere;
+      const there = (await (await this.draft("save", { as, known, device, n: ++n, put: head, ...more }, parts)).json()) as DraftThere;
+      saved.there = there;
       known = there.v;
-      for (const f of there.files) if (head.some((h) => h.path === f.path)) got.set(f.path, f.v);
+      const its = new Set(head.map((h) => h.path));
+      for (const f of there.files) if (its.has(f.path)) saved.got.set(f.path, f.v);
       [head, parts, size] = [[], [], 0];
     };
     // First, so what comes has their room.
@@ -120,7 +125,7 @@ export class ServerRepo {
       if (head.length && (big || size + (data?.byteLength ?? 0) > DRAFT_CALL || head.length >= 500)) await send();
       if (big) {
         // Under what it is: tried again, it goes on with the same upload.
-        for (let n = 0; n * DRAFT_CALL < data.byteLength; n++) await this.draft("part", { as, known, id: oid, n }, [data.subarray(n * DRAFT_CALL, (n + 1) * DRAFT_CALL)]);
+        for (let i = 0; i * DRAFT_CALL < data.byteLength; i++) await this.draft("part", { as, known, id: oid, n: i }, [data.subarray(i * DRAFT_CALL, (i + 1) * DRAFT_CALL)]);
         head.push({ ...p, upload: oid });
         await send();
         continue;
@@ -128,8 +133,7 @@ export class ServerRepo {
       head.push({ ...p, size: data && data.byteLength });
       if (data) (parts.push(data), (size += data.byteLength));
     }
-    if (head.length || message || !there) await send({ message });
-    return { there: there!, got };
+    if (head.length || message) await send({ message });
   }
 
   /** Branches, the default one, the name and the caller's role, read once until something changes. */

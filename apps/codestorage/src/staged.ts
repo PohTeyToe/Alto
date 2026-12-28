@@ -27,7 +27,7 @@ const keptOf = (d: Draft | undefined): Kept => ({ changes: new Map(d?.changes), 
 const holds = (d: Kept) => d.changes.size > 0 || !!d.message;
 const put = (all: Map<string, Draft>, id: string, { changes, bases, message }: Kept) =>
   // One that the server has more of stays, to say there what is gone.
-  holds({ changes, bases, message }) || all.get(id)?.sent?.files.length || all.get(id)?.sent?.message.text || all.get(id)?.sent?.tried ? all.set(id, { ...all.get(id), id, changes: [...changes], bases: [...bases].filter(([p]) => changes.has(p)), message }) : all.delete(id);
+  holds({ changes, bases, message }) || all.get(id)?.sent?.files.length || all.get(id)?.sent?.message.text || all.get(id)?.sent?.message.unsure ? all.set(id, { ...all.get(id), id, changes: [...changes], bases: [...bases].filter(([p]) => changes.has(p)), message }) : all.delete(id);
 
 /** What a page changed since it last read `was`: only that is written, so two windows' changes come together. */
 export function since(was: Kept, now: Kept) {
@@ -100,11 +100,12 @@ export const read = (repo: string, at: string): Promise<Kept & { sent?: Sent }> 
     if (all.size !== had) put(all, at, now);
     return { ...now, sent: all.get(at)?.sent };
   });
-/** Puts what `change` makes of what is at `at`, with what the server has of it. */
-export const settle = (repo: string, at: string, change: (now: Kept) => { now: Kept; sent: Sent }): Promise<void> =>
+/** Puts what `change` makes of what is at `at`, with what it says anew of what the server has. */
+export const settle = (repo: string, at: string, change: (now: Kept, sent: Sent) => { now: Kept; sent: Partial<Sent> }): Promise<void> =>
   inDrafts(repo, (all) => {
-    const { now, sent } = change(whole(all, at));
-    all.set(at, { ...(all.get(at) ?? { id: at, changes: [], message: "" }), sent });
+    const before = all.get(at)?.sent ?? { files: [], message: { text: "", v: 0 }, last: 0 };
+    const { now, sent } = change(whole(all, at), before);
+    all.set(at, { ...(all.get(at) ?? { id: at, changes: [], message: "" }), sent: { ...before, ...sent } });
     put(all, at, now);
   });
 

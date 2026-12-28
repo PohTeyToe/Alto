@@ -484,7 +484,7 @@ export class Repo extends DurableObject<Env> {
       }
       return error(404, "not-found", "Not found.");
     } catch (e) {
-      if (e instanceof DraftRefused) return error(e.code === "draft-full" ? 507 : e.code === "draft-file" ? 413 : 400, e.code, e.message);
+      if (e instanceof DraftRefused) return error(e.code === "draft-full" ? 507 : e.code === "draft-file" ? 413 : e.code === "draft-late" ? 409 : 400, e.code, e.message);
       if (e instanceof BodyTooLarge) return error(413, "too-big", "Send less at a time.");
       // Its class alone: its words may quote a path or a text.
       console.error("draft-failed", e instanceof Error ? e.name : typeof e);
