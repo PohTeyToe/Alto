@@ -55,9 +55,13 @@ export function loadWorked(name: string, id: string): void {
 /**
  * A start under `id` failed with `e`, which may be a failed load the loader kept from before this isolate. Not where the
  * code came: then it is the app's, whatever its words are, or an app could have a new id, which costs, at each start.
+ * True for a failed load: the facet has to be ended, as a runtime may keep one that failed to start, too, and never ask
+ * for its class, and so for the next id, again (workerd until December 2026 did).
  */
-export function startFailed(name: string, id: string, e: unknown): void {
-  if (!loads.get(name)?.worked && (isUnread(e) || isRestart(e))) loadFailed(name, id);
+export function startFailed(name: string, id: string, e: unknown): boolean {
+  if (loads.get(name)?.worked || !(isUnread(e) || isRestart(e))) return false;
+  loadFailed(name, id);
+  return true;
 }
 
 const UNREAD = "Alto couldn't load this app's code just now. Try again.";

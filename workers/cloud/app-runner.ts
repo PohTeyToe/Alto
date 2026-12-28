@@ -2881,7 +2881,7 @@ export class AppRunner extends DurableObject<Env> {
           answer = await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), info);
         } catch (e) {
           // The loader may have kept a failure from before this isolate, which knows nothing of it.
-          if (this.#load && this.#ended === ended) startFailed(this.#load.name, this.#load.id, e);
+          if (this.#load && this.#ended === ended && startFailed(this.#load.name, this.#load.id, e)) this.#endFacet(FACET_RESTARTED);
           // An update's constructor threw, and may have filled the file first.
           if (this.#updateDue(running) && !isRestart(e) && !isUnread(e)) await this.#measureUpdate(undefined, true);
           throw e;
