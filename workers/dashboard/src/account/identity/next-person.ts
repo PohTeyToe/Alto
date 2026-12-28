@@ -8,6 +8,7 @@
 // turn.
 import { accountNow, loadAccount, onAccountChanged } from "../session";
 import { PERSON_HEADER } from "../../../../../packages/protocol/src/cloud-headers";
+import { goWithoutFrames } from "../../runtime/sandbox/leave-frame";
 
 /** Whose page this is: the first person known here. */
 let mine: string | undefined;
@@ -18,7 +19,7 @@ export function startOverForNextPerson(): void {
     const account = accountNow();
     if (account.status !== "signed-in") return;
     mine ??= account.user.id;
-    if (account.user.id !== mine) location.reload();
+    if (account.user.id !== mine) goWithoutFrames(() => location.reload());
   };
   look();
   onAccountChanged(look);

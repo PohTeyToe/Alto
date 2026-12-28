@@ -3,16 +3,17 @@ import { forgetLeftDrafts } from "../../files/drafts/drafts-left";
 import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson } from "./sign-in";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
 import { loadAccount, onAccountChanged, accountNow, personNow, beginSignOut } from "../session";
+import { END_SIGN_IN } from "../../../../../packages/protocol/src/cloud-headers";
+import { appsLeave, goWithoutFrames } from "../../runtime/sandbox/leave-frame";
 
 /**
- * Signs out of Alto and of assistant-ui. A top-level POST to aui-auth's
- * /api/auth/logout, never a fetch: the worker revokes this sign-in's refresh
- * token (RFC 7009) and clears its cookies, then sends the browser to accounts'
- * end-session with the token's logout proof, which ends the accounts session
- * (and every app's refresh token under it) and comes back to
- * /api/auth/logout-complete, then the landing page. A fetch can't follow that redirect:
- * accounts' session cookie only goes along on a top-level navigation, so the
- * accounts session stayed and the next sign-in went straight through.
+ * Signs out of Alto and of assistant-ui, in two steps. First a fetch (endSignIn), a logout of aui-auth's: the worker revokes
+ * this sign-in's refresh token (RFC 7009) and clears its cookies, so that Alto's own ends whatever becomes of this page, which an
+ * open app could hold up. Then the page itself goes where the worker says: to accounts' end-session with the token's logout proof,
+ * which ends the accounts session (and every app's refresh token under it) and comes back to /api/auth/logout-complete, then the
+ * landing page. That has to be the page: accounts' session cookie only goes along on a top-level navigation. With no answer, or
+ * from a server that doesn't know the fetch, the whole of it is a form the page posts to /api/auth/logout: once, as a second could
+ * sign out whoever signed in meanwhile. A page it didn't take away goes to Alto's address, where watchSignOut takes it up.
  * POST, because link prefetching runs a GET; same-origin, which aui-auth checks.
  */
 export function signOut() {
@@ -21,6 +22,7 @@ export function signOut() {
   // Until a page has read that they are (watchSignOut): this may find no network.
   const user = personNow();
   leaves = true;
+  cover();
   if (user) {
     noteSigningOut({ user, by: Date.now() });
     forgetLeftDrafts(user);
@@ -59,9 +61,41 @@ export function signOut() {
   // The next page goes on with what this one has no time for.
   void forgetLeft(written).catch(() => {});
   const words = written.catch(() => {});
-  void Promise.race([Promise.all([pushEnded, left, opened, words]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
+  // The open apps' last words, while the sign-in they go with still counts.
+  const apps = appsLeave();
+  void Promise.race([Promise.all([pushEnded, left, opened, words, apps]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))])
+    .then(endSignIn)
+    // An app that still hangs had its time.
+    .then((to) => (to ? goWithoutFrames(() => location.assign(to)) : goWithoutFrames(() => form.submit(), () => location.assign("/"))));
 }
 const SIGN_OUT_PUSH_MS = 1_500;
+let over: HTMLDialogElement | undefined;
+/**
+ * Says so over all of Alto, from the moment it signs out until the page goes: what was theirs is out of sight, and nothing under it can
+ * be typed in or pressed. A dialog of the browser's own, not React's, so that no part of Alto that fails takes it along.
+ */
+function cover(): void {
+  if (over?.isConnected) return;
+  const it = (over = document.createElement("dialog"));
+  it.className = "sign-out-cover m-0 p-0 border-0 w-full h-full max-w-none max-h-none outline-none bg-background text-muted-foreground text-ui leading-ui";
+  it.setAttribute("aria-label", "Signing out");
+  it.setAttribute("closedby", "none");
+  const words = it.appendChild(document.createElement("p"));
+  words.className = "m-0 h-full flex items-center justify-center";
+  words.setAttribute("role", "status");
+  words.textContent = "Signing out…";
+  // Escape: a browser without closedby closes it.
+  it.addEventListener("close", () => it.isConnected && it.showModal());
+  document.body.append(it);
+  it.showModal();
+}
+const END_MS = 5_000;
+/** Ends Alto's own sign-in: where the page goes to end accounts' as well, or undefined with no answer in END_MS. */
+const endSignIn = (): Promise<string | undefined> =>
+  fetch(END_SIGN_IN, { method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(END_MS) })
+    .then((res) => (res.ok ? res.json() : undefined))
+    .then((said: { to?: unknown } | undefined) => (typeof said?.to === "string" ? said.to : undefined))
+    .catch(() => undefined);
 /**
  * When somebody signed out, until what they left here is forgotten: that takes longer than their page has (agent-commands.ts,
  * a request that holds a lock; left-in-apps.ts, a page for each app). `apps`: those that didn't answer yet, after `tries`.
@@ -121,7 +155,10 @@ export function watchSignOut(): void {
   // A page set aside had no timer.
   document.addEventListener("visibilitychange", look);
   window.addEventListener("pageshow", (e) => {
-    if (e.persisted) leaves = false;
+    if (e.persisted) {
+      leaves = false;
+      over?.remove();
+    }
     look();
   });
 }

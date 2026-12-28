@@ -34,6 +34,8 @@ function askPage(frame: HTMLIFrameElement, type: string, ms: number, more?: Reco
     } catch {
       return resolve(undefined);
     }
+    // On its way out (leave-frame.ts): there is no page to ask.
+    if (origin === "null") return resolve(undefined);
     const done = (answer?: Record<string, unknown>) => {
       clearTimeout(timer);
       window.removeEventListener("message", heard);

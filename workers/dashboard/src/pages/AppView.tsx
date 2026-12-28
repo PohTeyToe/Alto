@@ -12,6 +12,7 @@ import { launch, type AccessProblem, type OpenTiming } from "../runtime/sandbox/
 import { openSettings } from "../shell/settings/open";
 import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame, opening } from "../runtime/sandbox/frame-focus";
+import { LINGER_MS, leaveFrame } from "../runtime/sandbox/leave-frame";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { followEntry } from "../files/browser/drive-entry";
 import { signIn } from "../account/sign-in/sign-in";
@@ -223,7 +224,6 @@ const NOTICE_AGAIN_MS = 24 * 60 * 60 * 1000;
 const UNSAVED_MS = 3 * 60 * 1000;
 
 /** How long a closed or sleeping tab's frame lives on, hidden, before it is removed (AppHost). */
-const LINGER_MS = 1200;
 
 /**
  * Open tabs' panes. Only active, side-window, start-page, and recently used
@@ -305,25 +305,33 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
   }
   for (const id of rawOpenings) wanted.add(id);
   const orderRef = useRef<string[]>([]);
+  const inner = useRef<HTMLDivElement>(null);
   // A pane that goes (its tab closed or put to sleep) stays mounted, hidden, for LINGER_MS: the app's own autosave
   // (Markdown's, Frame's, half a second after the last edit) runs and commits while its frame is alive. Some browsers
   // (WebKit) drop a write the page starts as its frame is removed.
   const lingering = useRef(new Map<string, number>());
+  /** Then its frames leave (leaveFrame), and it is unmounted once they have: whether they have, by pane. */
+  const leaving = useRef(new Map<string, { gone: boolean }>());
+  /** How often each pane was opened again too late to be the one that lingered: a new one then. */
+  const renewed = useRef(new Map<string, number>());
   /** How often each pane was opened again while it lingered. */
   const reopens = useRef(new Map<string, number>());
   const [, wake] = useState(0);
   const now = Date.now();
   for (const id of orderRef.current) if (!wanted.has(id) && !lingering.current.has(id)) lingering.current.set(id, now + LINGER_MS);
-  for (const [id, until] of lingering.current) {
+  for (const id of [...lingering.current.keys()]) {
     // Wanted again in time (its tab reopened): the same frame, so what it still has in flight holds it again. It is an
     // open all the same, which takes an update that is ready (AppPane's `reopens`).
-    if (wanted.has(id)) {
+    const left = leaving.current.get(id);
+    if (wanted.has(id) && !left) {
       frameKept(id);
       reopens.current.set(id, (reopens.current.get(id) ?? 0) + 1);
-    } else if (until <= now) {
+    } else if (left && (left.gone || wanted.has(id))) {
       frameGone(id);
       reopens.current.delete(id);
+      if (wanted.has(id)) renewed.current.set(id, (renewed.current.get(id) ?? 0) + 1);
     } else continue;
+    leaving.current.delete(id);
     lingering.current.delete(id);
   }
   const mounted = orderRef.current.filter((id) => wanted.has(id) || lingering.current.has(id));
@@ -331,8 +339,19 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
   orderRef.current = mounted;
   useEffect(() => {
     if (!lingering.current.size) return;
-    const next = Math.min(...lingering.current.values());
-    const timer = setTimeout(() => wake((n) => n + 1), Math.max(0, next - Date.now()) + 10);
+    const waits = [...lingering.current].filter(([id]) => !leaving.current.has(id));
+    if (!waits.length) return;
+    const timer = setTimeout(() => {
+      for (const [id, until] of waits) {
+        if (until > Date.now()) continue;
+        const now = { gone: false };
+        leaving.current.set(id, now);
+        const frames = inner.current!.querySelectorAll<HTMLIFrameElement>(`.app-pane[data-app-id="${CSS.escape(id)}"] iframe`);
+        void Promise.all([...frames].map(leaveFrame)).then(() => ((now.gone = true), wake((n) => n + 1)));
+      }
+      // The next one's wait.
+      wake((n) => n + 1);
+    }, Math.max(0, Math.min(...waits.map(([, until]) => until)) - Date.now()) + 10);
     return () => clearTimeout(timer);
   });
 
@@ -343,9 +362,9 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
     // a side window, whose bar is at the host's top; they are over the shell's wallpaper, so this is clear under them.
     <div className={`app-host absolute top-[var(--header-h)] [&:has(.page-pane.active):not(:has(.side-bar))]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""} [&:has(.page-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent [&:is(:not(:has(.page-pane.active)),:has(.side-bar))_.page-pane]:[--header-h:0px]`} aria-hidden={active ? undefined : true}>
       {/* Clear of the sides already, so what is in it counts them as nothing. */}
-      <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background [&:has(.page-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent">
+      <div ref={inner} className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background [&:has(.page-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent">
         {mounted.map((id) => (
-          <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} reopens={reopens.current.get(id)} />
+          <TabPane key={`${id} ${renewed.current.get(id) ?? 0}`} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} reopens={reopens.current.get(id)} />
         ))}
         {openings.length > 0 && <div className="app-cover absolute inset-0 -z-1 visible bg-background pointer-events-none" />}
         {side && <SideWindow id={side} />}
@@ -824,8 +843,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       { startPath, liveFile, early, paints: true, covers: true, hold: () => holdAwake(id), looked: () => isShowing.current && document.visibilityState === "visible", seen: seenNow() },
     );
     return () => {
-      // Remove the iframe first so its pagehide handler flushes pending writes before launch() drains its data ports.
-      iframe.remove();
+      // The frame goes first: its pagehide handler flushes pending writes while launch() drains its data ports.
+      void leaveFrame(iframe);
       frame.current = null;
       navigation.detach();
       stop();

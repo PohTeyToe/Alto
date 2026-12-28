@@ -13,7 +13,7 @@ const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(scriptHash))).join(
  * `apps`: the app origins frames may load from. `issuer`: the accounts issuer
  * sign-out goes through, or undefined while sign-in isn't set up.
  *
- * form-action: the one form is Sign out (src/account/sign-in/sign-out.ts signOut), a POST to
+ * form-action: the one form is Sign out (src/account/sign-in/sign-out.ts signOut, where its fetch got no answer), a POST to
  * this origin's /api/auth/logout that redirects to accounts' end-session and
  * back. Browsers check a form's redirects against form-action too, so the
  * issuer's origin is listed; nothing else is, but on the sign-in page that posts to Alto Desktop (`formTo`: a port of

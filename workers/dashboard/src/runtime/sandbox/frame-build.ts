@@ -3,6 +3,7 @@ import type { InstalledApp } from "../../apps/records/model";
 import { whenQuiet } from "../../apps/updates/build-moves";
 import { grantsOf, type Grants } from "../permissions/permissions";
 import { holds } from "../../apps/updates/release-app-tabs";
+import { leaveFrame } from "./leave-frame";
 
 type Running = { frame: HTMLIFrameElement; stop(): void };
 type Hold = () => () => void;
@@ -38,8 +39,8 @@ export async function keepOnBuild(
     revision++;
     waiting?.();
     waiting = undefined;
-    // Removal lets the page flush writes through the still open ports.
-    running?.frame.remove();
+    // As it leaves, the page flushes writes through the still open ports.
+    if (running) void leaveFrame(running.frame);
     running?.stop();
     running = undefined;
   };
