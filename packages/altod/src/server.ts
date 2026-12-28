@@ -13,7 +13,23 @@ import { withPlainCookies } from "./cookies.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
-import { AGENT_HEADER, CAPACITY_REFUSAL, DEFAULT_STORAGE_MB, FileError, REFUSAL_HEADER, armSchedules, boxDir, boxLog, checkData, fileObject, hostDir, type ActiveFile, type BoxLimits, type FilesOptions } from "./files.ts";
+import {
+  AGENT_HEADER,
+  CAPACITY_REFUSAL,
+  DEFAULT_STORAGE_MB,
+  FileError,
+  REFUSAL_HEADER,
+  armSchedules,
+  boxDir,
+  boxLog,
+  checkData,
+  fileObject,
+  hostDir,
+  wakeDetail,
+  type ActiveFile,
+  type BoxLimits,
+  type FilesOptions,
+} from "./files.ts";
 import {
   APP_HEADER,
   BLOB_LIMITS,
@@ -194,6 +210,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     },
     wake: wakeFile,
     log,
+    onLog,
     scheduleError,
   });
   async function finishDeletion(id: string) {
@@ -341,13 +358,14 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (!refused && !activeFiles.has(id) && !(await runnableBuild({ store, dataDir }, file.build)))
       return { why: "This file's build isn't on this host any more.", busy: false };
     const call = new Request(`${INTERNAL}/${id}/control/wake`, { method: "POST" });
-    const res = refused ? file : await callFile(id, call);
+    const detail: Pick<NotWoken, "missing"> = {};
+    const res = refused ? file : await wakeDetail.run(detail, callFile, id, call);
     if (res.ok) return;
     const { message } = (await res.json().catch(() => ({}))) as { message?: string };
     // Deleted meanwhile.
     if (!store.file(id)) return;
     if (res.headers.get(REFUSAL_HEADER) === CAPACITY_REFUSAL) return { why: `all ${maxBoxes} box slots are in use (--max-boxes).`, busy: true };
-    return { why: message ?? `its box answered ${res.status}.`, busy: false };
+    return { ...detail, why: message ?? `its box answered ${res.status}.`, busy: false };
   }
 
   const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...cors(), ...headers } });

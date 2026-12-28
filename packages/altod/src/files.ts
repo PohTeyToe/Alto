@@ -433,6 +433,10 @@ interface DatabaseIdentities {
   box?: string | undefined;
 }
 
+// A wake can find missing data before taking a slot or inside an open box. Keep the paths
+// with that wake for logging, out of the response and separate from concurrent calls.
+export const wakeDetail = new AsyncLocalStorage<{ missing?: string }>();
+
 /**
  * Refuses a file that has run and has lost a piece of its data (a backup without one of its folders, a disk that isn't
  * mounted): opened, it would get a new, empty one in its place, as if nothing were wrong. Every altod has made all
@@ -457,10 +461,10 @@ export function checkData(
   // Once it opens again its schedules may be others.
   o.unarmed.add(id);
   if (!missing.length) throw new FileError("box-stopped", "This file's data was replaced on this host. Call it again to open what is there now.", 503);
-  o.onLog?.(
-    id,
-    `Did not open this file because its data is missing or incomplete at ${missing.join(", ")}. Stop altod first, then replace the file's whole boxes/${id} and host/${id} folders from a backup (README, "Attachment storage and backups").`,
-  );
+  const line = `Did not open this file because its data is missing or incomplete at ${missing.join(", ")}. Stop altod first, then replace the file's whole boxes/${id} and host/${id} folders from a backup (README, "Attachment storage and backups").`;
+  const wake = wakeDetail.getStore();
+  if (wake) wake.missing = line;
+  else o.onLog?.(id, line);
   throw new FileError(
     "data-missing",
     "This file's data is missing or incomplete on this host, so it can't open. Stop altod first, then replace the file's boxes/<id> and host/<id> folders from a backup. altod's log names the affected paths.",
