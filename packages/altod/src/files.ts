@@ -74,6 +74,8 @@ export interface FilesOptions {
   onScheduleError?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
+  /** Queues a schedule read unless one is already waiting. */
+  retryRead: (file: string, why: string) => void;
   /** Files whose schedules still need to be read on a retry or when the file opens. */
   unarmed: Set<string>;
   /** For files restored from a build we lack, the error if the selected build is still older. */
@@ -457,30 +459,29 @@ interface Live {
   updating: boolean;
 }
 
+function openError(o: FilesOptions, id: string, e: unknown) {
+  if (e instanceof FileError) return e;
+  const full = noRoomToOpen(e, o.dataDir);
+  o.onLog?.(id, `Could not open this file${full ? " (the disk is full)" : ""}: ${messageOf(e)}`);
+  const message = full
+    ? "This host's disk is full, so it can't open this file. Free some space there, then try again."
+    : "altod couldn't open this file; its log says why.";
+  return new FileError("host-error", message, 500);
+}
+
 export function fileObject(o: FilesOptions) {
   const open = openFile(o);
   return pinned(async (ctx) => {
     try {
       return await open(ctx);
     } catch (e) {
-      // checkData's, which has logged why. Ended by the call: Pinboard makes an instance that ends as it opens again at once.
-      if (e instanceof FileError) {
-        return {
-          fetch() {
-            ctx.abort();
-            return answer(e, "host-error", 500);
-          },
-        };
-      }
       // Answered here, in altod's words: the 500 Pinboard would give could as well be an app's own.
-      const full = noRoomToOpen(e, o.dataDir);
-      o.onLog?.(ctx.id, `Could not open this file${full ? " (the disk is full)" : ""}: ${messageOf(e)}`);
-      const message = full ? "This host's disk is full, so it can't open this file. Free some space there, then try again." : "altod couldn't open this file; its log says why.";
+      const error = openError(o, ctx.id, e);
       return {
         fetch() {
-          // The next call opens it anew.
+          // Ended by the call: Pinboard makes an instance that ends as it opens again at once.
           ctx.abort();
-          return Response.json({ error: "host-error", message }, { status: 500 });
+          return answer(error, "host-error", 500);
         },
       };
     }
@@ -557,10 +558,15 @@ function openFile(o: FilesOptions) {
     const schedules = schedulesIn(db, id, clock, (_, { attempt, attempts, retryInMs, message }) => {
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
     });
-    if (o.unarmed.has(id)) {
-      await schedules.arm();
+    const arm = async () => {
+      try {
+        await schedules.arm();
+      } catch (e) {
+        ctx.abort();
+        throw openError(o, id, e);
+      }
       o.unarmed.delete(id);
-    }
+    };
     const offered = {
       profiles: () => people,
       // As the cloud's platformMembers: members and roles leave the owner out, and this host has nobody else.
@@ -636,7 +642,20 @@ function openFile(o: FilesOptions) {
     const logEnd = (e: SandboxError) => o.onAppLog?.(id, `its box ended: ${boxLog(e)}`);
 
     const start = async (row: FileRow): Promise<Live> => {
-      const from = finishUpgrade(row);
+      // Setting even a null alarm cancels the startup read that can still correct a stale build.
+      let from;
+      try {
+        from = finishUpgrade(row);
+      } catch (e) {
+        if (o.unarmed.has(id)) {
+          // A file missing at startup has no retry yet. A missing build still needs its wake.
+          if (isRetryableScheduleReadError(e))
+            o.retryRead(id, `could not read its schedules: ${messageOf(e)}`);
+          else await arm();
+        }
+        throw e;
+      }
+      if (o.unarmed.has(id)) await arm();
       const build = await runnableBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
       const { record } = build;

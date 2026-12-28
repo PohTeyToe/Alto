@@ -247,6 +247,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           onAppLog: options.onLog ?? appLog.line,
           onScheduleError: options.onLog ?? scheduleError,
           setWake: wakes.set,
+          retryRead: (id, why) => wakes.retryRead(id, { why, busy: false }),
           unarmed,
           restores,
           onStarted: wakes.started,
