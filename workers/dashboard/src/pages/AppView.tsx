@@ -447,6 +447,15 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   /** The frame moved while the person had the caret or an open menu in it: said until they press in it, and the new page isn't given the keyboard, where it would take the rest of their words for its shortcuts. */
   const [placeGone, setPlaceGone] = useState(false);
   const noFocus = useRef(false);
+  /** The frame goes for another; `placed`: with the person's place in it. One that goes before they pressed in it changes nothing. */
+  const leavesPlace = (placed: boolean) => {
+    noFocus.current ||= placed;
+    setPlaceGone(noFocus.current);
+  };
+  const placeBack = () => {
+    noFocus.current = false;
+    setPlaceGone(false);
+  };
   /** Tells the reads of the app's record which build the frame runs now. */
   const moved = useRef<(a: InstalledApp) => void>(undefined);
   /** When the open file's backend was last asked which build it runs. */
@@ -691,8 +700,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       looked: () => isShowing.current && document.visibilityState === "visible",
       reopened: () => reopenedAt.current,
       move: (placed) => {
-        noFocus.current = placed;
-        setPlaceGone(placed);
+        leavesPlace(placed);
         moveTo(next);
       },
       // Closed, the notice is back a day later: an app may say "not now" for as long as it likes.
@@ -729,7 +737,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       held: (why) => {
         if (isUnsaved(why)) stop ??= whileUnsaved({ ...use, after: UNSAVED_MS, say: (now) => setSayUnsaved((was) => (was === "closed" ? was : now)), end: saved });
       },
-      pause: () => {
+      pause: (placed) => {
+        leavesPlace(placed);
         restartAt.current = at.current;
         // Now, not as React gets to it: what someone does in the meantime would go with it.
         frame.current?.remove();
@@ -1016,12 +1025,11 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       return;
     }
     if (!loaded || error || covered || !frame.current) return;
-    if (!noFocus.current) return focusFrame(frame.current);
-    noFocus.current = false;
+    if (!noFocus.current) focusFrame(frame.current);
   }, [routed, loaded, error, covered]);
   useEffect(() => {
     if (!placeGone) return;
-    const pressed = (e: MessageEvent) => e.source === frame.current?.contentWindow && (e.data as { type?: unknown } | null)?.type === "alto:pressed" && setPlaceGone(false);
+    const pressed = (e: MessageEvent) => e.source === frame.current?.contentWindow && (e.data as { type?: unknown } | null)?.type === "alto:pressed" && placeBack();
     // The rest of their words come to the shell's page, whose own keys aren't meant either (D: the other theme).
     const typed = (e: KeyboardEvent) => {
       if (!active || e.target !== document.body || e.key?.length !== 1 || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1209,7 +1217,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       {app && placeGone && loaded && !error && (
         <div className={frameNotice} role="status" data-place-gone>
           <span>{app.name} was updated. Click where you want to go on.</span>
-          <CloseNotice onClose={() => setPlaceGone(false)} />
+          <CloseNotice onClose={placeBack} />
         </div>
       )}
       {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => update(next)} onClose={close} />}

@@ -24,8 +24,8 @@ export interface Held {
   use?: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean };
   /** Hears, each time it is asked, what holds it here; undefined when nothing does. */
   held?(why: Waits | undefined): void;
-  /** Takes the frame away at once, in this turn. */
-  pause(): void;
+  /** Takes the frame away at once, in this turn. `placed`: the person had the caret or an open menu in it (build-moves.ts). */
+  pause(placed: boolean): void;
   resume(): void;
 }
 
@@ -55,11 +55,11 @@ async function here(appId: string, go: boolean): Promise<boolean> {
   const gone: Held[] = [];
   const free = await Promise.all(
     mine.map(async (h) => {
-      const why = await blockedNow(h);
+      const { why, placed = false } = (await blockedNow(h)) ?? {};
       h.held?.(why);
       if (why) return false;
       if (go && h.running()) {
-        h.pause();
+        h.pause(placed);
         gone.push(h);
       }
       return true;

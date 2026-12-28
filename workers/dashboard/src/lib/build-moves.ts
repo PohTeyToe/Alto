@@ -111,15 +111,21 @@ async function heldBy(o: Held, quiet: number, each = false): Promise<{ why?: Wai
   return { ...now, why: now.why ?? (working ? "call" : undefined), saved: !working && now.all.every((f) => f.saved) };
 }
 
-/** What holds `frames` on what they run: undefined once none waits and none was touched for `quiet` ms. */
-export const blockedBy = async (o: Held, quiet: number): Promise<Waits | undefined> => (await heldBy(o, quiet)).why;
+/** Whether the person had a place in one, which goes with its page: one the app put there itself, its new page does again. */
+const placedIn = (all: Frame[]) => all.some((f) => f.use?.placed && !f.use.untouched);
+
+/** What holds `frames` on what they run: no `why` once none waits and none was touched for `quiet` ms. `placed`: placedIn. */
+export async function blockedBy(o: Held, quiet: number): Promise<{ why?: Waits; placed: boolean }> {
+  const { why, all } = await heldBy(o, quiet);
+  return { why, placed: placedIn(all) };
+}
 
 /**
  * Calls `move`, once, at the first moment none of `frames` holds something a new page wouldn't have. `working`: the
  * shell has work of theirs in flight. `looked`: the person sees them. `reopened`: when they opened the app again on
  * the frame it had: untouched since, it is quiet as one nobody looks at (AWAY_MS). `waits` hears what holds them, till
- * then, and `held`, once, that text or the app's word has held them for HELD_MS without a touch. `move` hears whether the
- * person had a place in one (`placed`), which is gone now; one the app put there itself, its new page does again. Answers how to stop.
+ * then, and `held`, once, that text or the app's word has held them for HELD_MS without a touch. `move` hears `placed`
+ * (placedIn). Answers how to stop.
  */
 export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean; reopened?: () => number | undefined; move: (placed: boolean) => void; waits?: (why: Waits) => void; held?: (why: Waits) => void }): () => void {
   let stopped = false;
@@ -139,7 +145,7 @@ export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () =>
     }
     if (!why) {
       stopped = true;
-      return o.move(all.some((f) => f.use?.placed && !f.use.untouched));
+      return o.move(placedIn(all));
     }
     o.waits?.(why);
     timer = setTimeout(() => void look(), why === "app" ? APP_ASK_MS : ASK_MS);
