@@ -124,8 +124,10 @@ export function Explore({ shell }: { shell?: InShell }) {
   // The shell's page has no bar: its search opens from a button beside its title.
   const [finding, setFinding] = useState(false);
   // Which of the page's own pages this is (pages.ts), and which page of the docs.
-  const [ownPath, setPath] = useState(location.pathname);
-  const path = shell ? shell.path : ownPath;
+  // A search can take the reader to a new section of the same article. pushState doesn't fire
+  // hashchange, so keep the whole address for links that follow the current section.
+  const [ownLocation, setOwnLocation] = useState(() => new URL(location.href));
+  const path = shell ? shell.path : ownLocation.pathname;
   const page = pageAt(path) ?? "explore";
   const doc = docs.find((d) => d.slug === docAt(path));
   // An article selected in Explore should get focus on arrival. Leave a direct visit alone.
@@ -138,7 +140,7 @@ export function Explore({ shell }: { shell?: InShell }) {
     if (to.includes("#") && to.split("#")[0] === path) toHeading(to.slice(to.indexOf("#")));
     if (shell) return shell.go(to, replace);
     history[replace ? "replaceState" : "pushState"](null, "", to);
-    setPath(location.pathname);
+    setOwnLocation(new URL(location.href));
     if (!location.hash) scrollTo({ top: 0, behavior: "instant" });
   };
   // Back on one of them. In the shell its page does this (src/pages/Explore.tsx), as it is what scrolls.
@@ -151,7 +153,7 @@ export function Explore({ shell }: { shell?: InShell }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
   useEffect(() => {
-    const back = () => setPath(location.pathname);
+    const back = () => setOwnLocation(new URL(location.href));
     addEventListener("popstate", back);
     return () => removeEventListener("popstate", back);
   }, []);
