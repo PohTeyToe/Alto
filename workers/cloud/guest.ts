@@ -9,7 +9,7 @@
 // again by the alarm: a draft leaves the list last.
 import { DurableObject } from "cloudflare:workers";
 import { DAY_OVER, GUEST, GUEST_APPS, GUEST_COST, guestCookie, guestOf, isGuest, newGuest } from "./guest-id";
-import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, didBatch, storageDid, type StorageDid } from "./did-alias";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../dashboard/src/lib/cloud-headers";
 import type { GuestClaim, GuestClaimed, GuestDelete, GuestDeleted, GuestDrafts, GuestMade, GuestMake } from "../dashboard/src/lib/guest-calls";
@@ -610,7 +610,8 @@ export async function guestRoute(request: Request, path: string, person: string 
   if (path === "/guest" && request.method === "GET") {
     if (!known) return json(null);
     const drafts: ReturnType<Guest["list"]> = await exports.Guest.getByName(known.guest).list();
-    return json({ guest: known.guest, drafts: await Promise.all(drafts.map(async (d) => ({ ...d, app: await publicDid(exports, d.app) }))) } satisfies GuestDrafts);
+    const batch = didBatch(exports);
+    return json({ guest: known.guest, drafts: await Promise.all(drafts.map(async (d) => ({ ...d, app: await batch.publicDid(d.app) }))) } satisfies GuestDrafts);
   }
   if ((path === "/guest/claim" || path === "/guest/delete") && request.method === "POST") {
     const claim = path === "/guest/claim";

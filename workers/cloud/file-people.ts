@@ -27,8 +27,8 @@ export async function filePeople(exports: any, user: string): Promise<Record<str
   const inTime = <T>(answer: Promise<T>): Promise<T | undefined> => Promise.race([answer, over]);
   try {
     const apps: string[] = (await inTime(exports.Inbox.getByName(user).apps() as Promise<string[]>)) ?? [];
-    const lists = await Promise.all(apps.map((kept) => inTime((appStore(exports, keptDid(kept)).liveWorkersOf(user) as Promise<ReturnType<AppStore["liveWorkersOf"]>>).catch(() => []))));
-    const shared = lists.flatMap((files) => files ?? []).flatMap(({ id, people, peopleCount }) => (people ? [{ id, people, peopleCount: peopleCount ?? people.length }] : []));
+    const lists = await Promise.all(apps.map((kept) => inTime((appStore(exports, keptDid(kept)).filePeopleOf(user) as Promise<ReturnType<AppStore["filePeopleOf"]>>).catch(() => []))));
+    const shared = lists.flatMap((files) => files ?? []);
     const ids = new Set<string>();
     const most = Math.max(0, ...shared.map((f) => f.people.length));
     for (let at = 0; at < most && ids.size < MAX_READ; at++) for (const f of shared) if (f.people[at] && ids.size < MAX_READ) ids.add(f.people[at].id);

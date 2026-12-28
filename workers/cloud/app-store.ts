@@ -1,6 +1,6 @@
 // AppStore: the Durable Object that keeps the cloud's apps (one per DID): bundle records and code, each app's files,
 // its feed poll, server secrets, uploads in parts, the App Store feed and the catalog cache. Moved out of worker.ts as it was.
-import { allDids, appRunner, appStore, keptDid, storageDid, setAside } from "./did-alias";
+import { appRunner, appStore, didBatch, keptDid, storageDid, setAside } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
@@ -74,7 +74,7 @@ const FEED_POLL_MS = 60_000;
 
 /** Polls a LiveWorker whose check failed is asked again on, for one feed build. */
 const FEED_RETRIES = 30;
-/** How many of a shared file's people a listing names, its owner among them (liveWorkersOf). */
+/** How many of a shared file's people a listing names, its owner among them (filePeopleOf). */
 const LISTED_PEOPLE = 20;
 
 const CHUNK = 1024 * 1024;
@@ -140,6 +140,7 @@ export class AppStore extends DurableObject<Env> {
     for (const col of ["deleted INTEGER", "title TEXT", "size INTEGER", "open_web INTEGER", "updated INTEGER", "storage INTEGER", "link_until INTEGER"]) {
       if (!has.has(col.split(" ")[0]!)) sql.exec(`ALTER TABLE rooms ADD COLUMN ${col}`);
     }
+    sql.exec(`CREATE INDEX IF NOT EXISTS rooms_owner ON rooms (owner, deleted)`);
     // Who uploaded each build, signed in, and its size (person-storage.ts): none for one from before Dec 25, 2026, or from a feed.
     sql.exec(`CREATE TABLE IF NOT EXISTS uploaded (hash TEXT PRIMARY KEY, user TEXT NOT NULL, bytes INTEGER NOT NULL)`);
     this.#people = new People(sql, (user) => this.#knew(user));
@@ -431,6 +432,10 @@ export class AppStore extends DurableObject<Env> {
     return this.ctx.storage.sql.exec(`SELECT owner FROM rooms WHERE class = ? AND name = ?`, className, name).toArray()[0]?.owner as string | undefined;
   }
 
+  ownsFile(user: string): boolean {
+    return this.ctx.storage.sql.exec(`SELECT 1 FROM rooms WHERE owner = ? LIMIT 1`, user).toArray().length > 0;
+  }
+
   /** How many files of this app they have, but for those in Trash. */
   ownedCount(owner: string): number {
     return this.ctx.storage.sql.exec(`SELECT count(*) AS n FROM rooms WHERE owner = ? AND deleted IS NULL`, owner).one().n as number;
@@ -498,10 +503,9 @@ export class AppStore extends DurableObject<Env> {
   /**
    * The LiveWorkers a user owns or holds a role in, newest owned first, with their size once measured and when they
    * last changed (`updated`, once known). `shared`: an owned one has someone else in it. `owner`: whose a granted one
-   * is (their Drive names it). `people`: a shared one's owner, then who else holds a role in it, the first few, by id and role;
-   * `peopleCount`: how many there are. `link`: a share link of an owned one works now (only its owner sees its links).
+   * is (their Drive names it). `link`: a share link of an owned one works now (only its owner sees its links).
    */
-  liveWorkersOf(user: string): { id: string; name: string; role: Role; home?: true; size?: number; openWeb?: true; storage?: number; shared?: true; owner?: string; updated?: number; people?: { id: string; role: Role }[]; peopleCount?: number; link?: true }[] {
+  liveWorkersOf(user: string): { id: string; name: string; role: Role; home?: true; size?: number; openWeb?: true; storage?: number; shared?: true; owner?: string; updated?: number; link?: true }[] {
     const sql = this.ctx.storage.sql;
     const out: ReturnType<AppStore["liveWorkersOf"]> = [];
     const home = this.homeOf(user);
@@ -511,10 +515,6 @@ export class AppStore extends DurableObject<Env> {
       ...(typeof r.storage === "number" ? { storage: r.storage } : {}),
       ...(typeof r.updated === "number" ? { updated: r.updated } : {}),
     });
-    const people = (r: Record<string, unknown>, owner: string) => {
-      const granted = sql.exec(`SELECT user, role, COUNT(*) OVER () AS n FROM grants WHERE class = ? AND name = ? ORDER BY rowid LIMIT ?`, r.class as string, r.name as string, LISTED_PEOPLE - 1).toArray();
-      return { people: [{ id: owner, role: "owner" as const }, ...granted.map((g) => ({ id: g.user as string, role: g.role as Role }))], peopleCount: 1 + ((granted[0]?.n as number | undefined) ?? 0) };
-    };
     const owned = sql.exec(
       `SELECT r.class, r.name, r.size, r.open_web, r.storage, r.updated, r.link_until, EXISTS (SELECT 1 FROM grants g WHERE g.class = r.class AND g.name = r.name) AS shared FROM rooms r WHERE r.owner = ? AND r.deleted IS NULL ORDER BY r.rowid DESC`,
       user,
@@ -527,7 +527,7 @@ export class AppStore extends DurableObject<Env> {
         role: "owner",
         ...(isHome && { home: true as const }),
         ...size(r),
-        ...(r.shared ? { shared: true as const, ...people(r, user) } : {}),
+        ...(r.shared ? { shared: true as const } : {}),
         ...(typeof r.link_until === "number" && r.link_until > Date.now() ? { link: true as const } : {}),
       });
     }
@@ -536,9 +536,38 @@ export class AppStore extends DurableObject<Env> {
       user,
     );
     for (const r of granted.toArray()) {
-      out.push({ id: liveWorkerId({ host: "cloud", name: r.class as string, key: r.name as string }), name: r.class as string, role: r.role as Role, ...size(r), shared: true, owner: r.owner as string, ...people(r, r.owner as string) });
+      out.push({ id: liveWorkerId({ host: "cloud", name: r.class as string, key: r.name as string }), name: r.class as string, role: r.role as Role, ...size(r), shared: true, owner: r.owner as string });
     }
     return out;
+  }
+
+  fileList(user: string) {
+    const latest = this.latest();
+    if (!latest) return null;
+    return { liveWorkers: this.liveWorkersOf(user), trashed: this.trashOf(user), did: latest.did, hash: latest.bundleHash };
+  }
+
+  /** Shared files in listing order, the owner first and grants in the order they were given. */
+  filePeopleOf(user: string) {
+    const rows = this.ctx.storage.sql.exec(
+      `WITH visible AS (
+         SELECT class, name, owner, 0 AS other, rowid AS pos FROM rooms WHERE owner = ?1 AND deleted IS NULL
+         UNION ALL
+         SELECT r.class, r.name, r.owner, 1, g.rowid FROM grants g JOIN rooms r USING (class, name) WHERE g.user = ?1 AND r.deleted IS NULL
+       ), members AS (
+         SELECT v.*, g.user, g.role, ROW_NUMBER() OVER (PARTITION BY v.other, v.pos ORDER BY g.rowid) AS i,
+                COUNT(*) OVER (PARTITION BY v.other, v.pos) AS n
+         FROM visible v JOIN grants g USING (class, name)
+       )
+       SELECT * FROM members WHERE i < ?2 ORDER BY other, pos DESC, i`,
+      user, LISTED_PEOPLE,
+    );
+    const files: { id: string; people: { id: string; role: Role }[]; peopleCount: number }[] = [];
+    for (const r of rows.toArray()) {
+      if (r.i === 1) files.push({ id: liveWorkerId({ host: "cloud", name: r.class as string, key: r.name as string }), people: [{ id: r.owner as string, role: "owner" }], peopleCount: 1 + (r.n as number) });
+      files.at(-1)!.people.push({ id: r.user as string, role: r.role as Role });
+    }
+    return files;
   }
 
   /** Whether this file exists at all, in Trash too: roleOf knows no file there. */
@@ -593,9 +622,10 @@ export class AppStore extends DurableObject<Env> {
   /** The stored bundle with the highest release, or null. */
   latest(): Deployed | null {
     let best: Deployed | null = null;
+    const removed = new Set(this.ctx.storage.kv.get<string[]>("store-removed"));
     for (const row of this.ctx.storage.sql.exec(`SELECT record FROM bundles`).toArray()) {
       const r = JSON.parse(row.record as string) as Deployed;
-      if (!this.#isRemoved(r.bundleHash) && (!best || releaseLess(releaseOf(best), releaseOf(r)))) best = r;
+      if (!removed.has(r.bundleHash) && (!best || releaseLess(releaseOf(best), releaseOf(r)))) best = r;
     }
     return best && storedDeployed(best);
   }
@@ -1193,7 +1223,7 @@ export class AppStore extends DurableObject<Env> {
     if (!ok) return { error: "no-proof", message: "Sign the removal, now, with a key the app's DID lists.", status: 403 };
     // What a DID that moved here had published before its move is in a store of its own still, its bytes public too.
     const kept = await storageDid(this.ctx.exports, did);
-    const aside = (await allDids(this.ctx.exports, kept)).filter((d) => d !== kept).map((d) => setAside(this.ctx.exports, d));
+    const aside = (await didBatch(this.ctx.exports).allDids(kept)).filter((d) => d !== kept).map((d) => setAside(this.ctx.exports, d));
     const theirs: string[] = (await Promise.all(aside.map((s): Promise<string[]> => s.buildHashes()))).flat();
     // Nothing awaits from here to the first delete.
     // Each proof removes once: one no later than the last removal's (the same proof, seen and sent again after the app

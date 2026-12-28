@@ -16,7 +16,7 @@
 // (seal-key.ts). Agents come off: each knows the file by its address, which starts with its owner's handle; that address
 // stays the file's (drive.ts MOVED). It is closed to the web unless the new owner says it stays open. What an app itself
 // kept of its owner's in the file goes with it: Alto can't see that, and says so before.
-import { appRunner, publicDid, storageDid } from "./did-alias";
+import { appRunner, didBatch, storageDid } from "./did-alias";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { fileName } from "../dashboard/src/lib/shown-name";
@@ -140,7 +140,8 @@ export async function handOverRoute(request: Request, path: string, user: string
   const on = env.ALTO_HAND_OVER === "1";
   if (path === "/hand-overs" && request.method === "GET") {
     const asks: HandOverAsk[] = on ? await exports.Inbox.getByName(user).handOvers() : [];
-    return json({ on, handOvers: await Promise.all(asks.map(async ({ to: _t, from: _f, ...a }) => ({ ...a, app: await publicDid(exports, a.app) }))) });
+    const batch = didBatch(exports);
+    return json({ on, handOvers: await Promise.all(asks.map(async ({ to: _t, from: _f, ...a }) => ({ ...a, app: await batch.publicDid(a.app) }))) });
   }
   const look = path === "/hand-overs/file" && request.method === "GET";
   if (!look && !(path === "/hand-overs" && request.method === "POST")) return fail("not-found", "Not found", 404);

@@ -285,7 +285,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       // So the user's other devices list them without the app (ShellEntry GET /actors).
       if (liveWorkers.length) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(app);
       // Whose a shared one is, who is in it and whether a link to it works stay the shell's (its GET /actors and /actors/people).
-      return json({ actors: liveWorkers.map(({ owner: _, people: _p, peopleCount: _n, link: _l, ...a }) => a) });
+      return json({ actors: liveWorkers.map(({ id, name, role, home, size, openWeb, storage, shared, updated }) => ({ id, name, role, home, size, openWeb, storage, shared, updated })) });
     }
     if (target.kind === "trash") {
       if (request.method !== "GET") return fail("method", "GET.", 405);
