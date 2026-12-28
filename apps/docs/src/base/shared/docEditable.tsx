@@ -35,7 +35,14 @@ export function caretIn(el: HTMLElement): [number, number] | null {
     const range = document.createRange();
     range.selectNodeContents(el);
     range.setEnd(node, offset);
-    return range.toString().length;
+    let at = range.toString().length;
+    if (el.tagName === 'PRE') {
+      for (const br of el.querySelectorAll('br')) {
+        if (br === el.lastChild || !range.intersectsNode(br)) break;
+        at++;
+      }
+    }
+    return at;
   };
   return [before(startContainer, startOffset), before(endContainer, endOffset)];
 }
@@ -48,14 +55,20 @@ export function DocEditable({ as = 'div', value, onChange, placeholder, readOnly
   /* What the element shows: `value`, but for a word being composed, when what someone else writes waits. */
   const shown = useRef(value);
   const composing = useRef(false);
+  /* In code, Enter inserts a <br>. The final <br> holds the caret on the last line and isn't part of the text. */
+  const read = (el: HTMLElement) => {
+    if (as !== 'pre' || !el.childElementCount) return el.textContent ?? '';
+    return el.lastChild instanceof HTMLBRElement ? el.innerText.replace(/\n$/, '') : el.innerText;
+  };
   const show = () => {
     const el = ref.current;
     if (!el || composing.current) return;
-    const was = el.textContent ?? '';
+    const was = read(el);
     shown.current = value;
     if (was === value) return;
     const places = caretIn(el)?.map((at) => carried(was, value, at));
     el.textContent = value;
+    if (as === 'pre' && value.endsWith('\n')) el.append(document.createElement('br'));
     /* The caret stays where it is in the words. */
     const words = el.firstChild ?? el;
     if (places) window.getSelection()?.setBaseAndExtent(words, places[0]!, words, places[1]!);
@@ -95,7 +108,7 @@ export function DocEditable({ as = 'div', value, onChange, placeholder, readOnly
     onInput: (event: { currentTarget: HTMLElement }) => {
       const el = event.currentTarget;
       /* A browser leaves a lone <br> in an emptied element; the model holds "". */
-      const text = el.textContent ?? '';
+      const text = read(el);
       if (text === '' && el.firstChild) el.textContent = '';
       const words = shown.current === value ? text : lay(shown.current, text, value, true).text;
       shown.current = text;
