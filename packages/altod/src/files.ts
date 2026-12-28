@@ -5,6 +5,7 @@
 // idle file's box, sooner when another file needs its slot (server.ts closeIdleAtCapacity), and the next request, or the next
 // schedule due (wakes.ts), starts it again on the same folder. A deleted file's row is gone before its instance is
 // evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -414,6 +415,9 @@ function checkData(o: FilesOptions, { id, ran }: FileRow, open?: DatabaseIdentit
   );
 }
 
+// scheduled() can fail during the lazy attach, before it sends this delivery to the box.
+const delivery = new AsyncLocalStorage<{ sent: boolean }>();
+
 interface Live {
   box: Sandbox.Instance;
   worker: BoxedLiveWorker;
@@ -656,7 +660,9 @@ function openFile(o: FilesOptions) {
         // Each wrapper attaches lazily. Order just those calls so a slow attach can't undo a later addition.
         let attaching: Promise<unknown> = Promise.resolve();
         const fetch = (r: Request) => {
-          if (r.headers.get("x-alto-call") !== "attach") return send(r);
+          const call = r.headers.get("x-alto-call");
+          if (call === "scheduled") delivery.getStore()!.sent = true;
+          if (call !== "attach") return send(r);
           const next = () => send(r);
           const response = attaching.then(next, next);
           attaching = response;
@@ -851,14 +857,11 @@ function openFile(o: FilesOptions) {
         // A build switch between deliveries can fail before the next handler is called.
         const end = await schedules.run(
           async (...due) => {
-            let called = false;
+            const attempt = { sent: false };
             try {
-              await withWorker((worker) => {
-                called = true;
-                return worker.scheduled(...due);
-              });
+              await withWorker((worker) => delivery.run(attempt, () => worker.scheduled(...due)));
             } catch (e) {
-              if (called) throw e;
+              if (attempt.sent) throw e;
               return new NotReached(e);
             }
           },
