@@ -1,6 +1,6 @@
 // The board a signed-out Home starts with: Alto's Home has a Canvas file called Welcome on it, under one id
 // (workers/dashboard/src/lib/apps.ts WELCOME_FILE), and the first time that file opens in a browser that has nothing
-// kept for it, this is the board. It says what Alto is to someone who has just arrived, in the board's own items, so
+// kept for it, this is the board. It gives someone who has just arrived a few things to try, in the board's own items, so
 // every part of it can be moved, changed or removed: after that it is the person's board as any other.
 import { addItems, DEFAULTS, itemOf, type Item, type State } from "../backend/src/board";
 import { ABOUT, EARLIER, NOTES, notes, ROW, SIDE, STEP, TITLE, WIDE } from "./welcome-words";
@@ -29,7 +29,7 @@ export function welcome(draft = false): State {
 const FITTED = 60;
 /**
  * Whether a board kept in a browser is the Welcome board as Alto drew it, with nothing done to it: the same items, each
- * where and what it was, but for the height its page gave the words. Those may be an earlier build's, which named Library otherwise.
+ * where and what it was, but for the height its page gave the words. Those may be an earlier build's (EARLIER).
  */
 export function isWelcome(board: State): boolean {
   const now = welcome();

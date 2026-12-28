@@ -253,7 +253,7 @@ export function Dashboard() {
   const asGuest = late && !settled && !signing && account !== "signed-in" && !keptHere.order.length && !pinsHere.length;
   const kept = asGuest ? FIRST_HOME : keptHere;
   const pins = asGuest ? [FIRST_HOME.pin] : pinsHere;
-  // A signed-out Home starts with Welcome, a Canvas board that says what Alto is: once (lib/apps.ts welcomeHome).
+  // A signed-out Home starts with Welcome, a Canvas board with a few things to try: once (lib/apps.ts welcomeHome).
   useEffect(() => {
     if (unknown) return;
     void (async () => {
