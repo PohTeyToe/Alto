@@ -728,6 +728,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         // Its boxes stop under the handlers that run now; those schedules are tried again at the next start.
         const woken = wakes.stop();
         const stopped = await Promise.allSettled([worker.close(), woken]);
+        // A deletion still needs the store after removing both folders. Its callers get any error.
+        while (deletions.size) await Promise.allSettled(deletions.values());
         for (const result of stopped) {
           if (result.status === "rejected") throw result.reason;
         }
