@@ -1,7 +1,8 @@
-// A frame went to its app's newer page (build-moves.ts, updates/release-app-tabs.ts) with the person's caret or an open menu in it, after
-// they hadn't touched it for a while. The new page doesn't have that place, so it isn't given the keyboard, where it would
-// take the rest of their words for its shortcuts, and whoever shows the frame says why until they press in it: a tab's
-// pane (AppView), the assistant's panel, an app to try in Explore, a page another app shows (sandbox.ts embedShell).
+// A frame went to its app's newer page (build-moves.ts, updates/release-app-tabs.ts) with the person's caret or an open menu
+// in it, after they hadn't touched it for a while. A tab's pane (AppView) and the assistant's panel give the new page the
+// keyboard for a moment, in case it puts the caret back in a field itself, and take it again if it doesn't: it would take
+// the rest of their words for its shortcuts (components/PlaceGone.tsx). An app to try in Explore and a page another app
+// shows (sandbox.ts embedShell) don't give it. Whoever shows a frame without the caret says why until they press in it.
 
 import { frameNotice } from "../components/looks";
 

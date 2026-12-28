@@ -962,11 +962,11 @@ function takeOpenStart() {
 /**
  * A frame shown outside a tab's pane (a page another app shows, a widget on Home), kept on its app's build as a pane is
  * (AppView): `start` runs it on `target`, and again on a newer build once one is applied and nothing in it waits.
- * `shows`: it only shows a file, and nobody works in it. `onPause`: it went for a moment (release-app-tabs.ts). `placeGone`: it went
- * for its newer page, or for a moment, with the person's place in it (place-gone.ts). Answers what takes
- * it away.
+ * `shows`: it only shows a file, and nobody works in it. `onGone`: the frame went, for its newer page or for a moment
+ * (release-app-tabs.ts), and what comes next hasn't loaded. `placeGone`: it went with the person's place in it
+ * (place-gone.ts), told before `onGone`. Answers what takes it away.
  */
-async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold: () => () => void) => Promise<{ frame: HTMLIFrameElement; stop: () => void }>, { hold, onPause, placeGone, shows = false }: { hold?: () => () => void; onPause?: () => void; placeGone?: (name: string) => void; shows?: boolean } = {}): Promise<() => void> {
+async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold: () => () => void) => Promise<{ frame: HTMLIFrameElement; stop: () => void }>, { hold, onGone, placeGone, shows = false }: { hold?: () => () => void; onGone?: () => void; placeGone?: (name: string) => void; shows?: boolean } = {}): Promise<() => void> {
   let work = 0;
   const counted = () => {
     const release = hold?.();
@@ -987,6 +987,13 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
     at?.stop();
     at = undefined;
   };
+  /** The frame goes, and another comes, now or later: every way it does goes through here, so its owner always hears that nothing is loaded. */
+  const goes = (placed: boolean, name: string) => {
+    waiting?.();
+    if (placed) placeGone?.(name);
+    stop();
+    onGone?.();
+  };
   const run = (next: InstalledApp) => {
     target = next;
     waiting?.();
@@ -1005,8 +1012,7 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
       working: () => work > 0,
       looked,
       move: (placed) => {
-        if (placed) placeGone?.(next.name);
-        stop();
+        goes(placed, next.name);
         run(next);
       },
     });
@@ -1017,12 +1023,7 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
     appId: target.id,
     running: () => !!at,
     ...(shows ? {} : { use: { frames: () => (at ? [at.frame] : []), working: () => work > 0, looked } }),
-    pause: (placed) => {
-      if (placed) placeGone?.(target.name);
-      waiting?.();
-      stop();
-      onPause?.();
-    },
+    pause: (placed) => goes(placed, target.name),
     resume: () => void getApp(target.id).then((now) => !ended && run(now ?? target)),
   });
   return () => {
@@ -1036,8 +1037,8 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
 
 /**
  * How a frame outside a tab's pane is doing: shown or not, or not opening and why. `placeGone`: its newer page of the app
- * `name` comes without the caret or the menu the person had in it, so its owner doesn't give it the keyboard, and says so
- * (place-gone.ts).
+ * `name` comes without the caret or the menu the person had in it, so its owner says so, at once or once that page got the
+ * keyboard and put no caret in a field (place-gone.ts).
  */
 type InBox = { loaded(on: boolean): void; fail(why: string): void; placeGone(name: string): void };
 
@@ -1060,7 +1061,7 @@ const frameIn = (box: HTMLElement, app: InstalledApp, embed: EmbedOf | undefined
       const onAccess = opts.front && ((_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here."));
       return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), ...(on.restart && { onRestart: on.restart }), onAccess, onAssistantKey: on.key }, { ...opts, ...(opts.liveFile && { liveFile: { ...opts.liveFile, did: target.bundleId } }), embed, hold }) };
     },
-    { hold, onPause: () => on.loaded(false), placeGone: on.placeGone },
+    { hold, onGone: () => on.loaded(false), placeGone: on.placeGone },
   );
 
 /** The live file `find` names, opened in `box` as its tab runs it, with the person's role: Browse's file to use or app to try, and the assistant's home file. */
@@ -1224,7 +1225,7 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
       const onAccess = (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.");
       return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), onAccess }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false, early }) };
     },
-    { shows: true, onPause: () => on.loaded(false) },
+    { shows: true, onGone: () => on.loaded(false) },
   );
 }
 
