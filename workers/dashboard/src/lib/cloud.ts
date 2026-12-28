@@ -122,9 +122,7 @@ function tell<T extends unknown[]>(all: Iterable<(...said: T) => void>, ...said:
     try {
       fn(...said);
     } catch (e) {
-      queueMicrotask(() => {
-        throw e;
-      });
+      reportError(e);
     }
   }
 }

@@ -1322,7 +1322,7 @@ export function launch(
   const agentsWatch: AgentsWatch = {
     watch: (file, first) => {
       unwatchAgents?.();
-      unwatchAgents = watchAgents(file, first, (sessions) => iframe.contentWindow?.postMessage({ type: "alto:agents", sessions }, origin));
+      unwatchAgents = watchAgents(file, first, (sessions) => frame.post({ type: "alto:agents", sessions }));
     },
     unwatch: () => {
       unwatchAgents?.();
@@ -1401,9 +1401,7 @@ export function launch(
   });
   // What the app keeps here for the person alone follows (alto-ui/own-kept), in no SDK type. A frame that has no address
   // yet hears nothing: its app asks who it is as it opens.
-  const offSignIn = onSignIn((now) => {
-    if (origin) iframe.contentWindow?.postMessage({ type: `alto:${now}` }, origin);
-  });
+  const offSignIn = onSignIn((now) => frame.post({ type: `alto:${now}` }));
   // The person's role in each LiveWorker this frame's calls reached, as the last answer said (null: not on it). The
   // first role heard is no change; a role after none (granted) is, and so is none after anything.
   const roles = new Map<string, Role | null>();
@@ -1412,7 +1410,7 @@ export function launch(
     const role = heardRole && embed?.role ? "viewer" : heardRole;
     const was = roles.get(liveWorker);
     roles.set(liveWorker, role);
-    if (role !== was && (role === null || was !== undefined)) iframe.contentWindow?.postMessage({ type: "alto:access", actor: liveWorker, role }, origin);
+    if (role !== was && (role === null || was !== undefined)) frame.post({ type: "alto:access", actor: liveWorker, role });
   };
   let latest: Promise<InstalledApp> | undefined;
   const currentApp = () => (latest ??= getApp(app.id).then((a) => a ?? app));
