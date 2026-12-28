@@ -320,11 +320,14 @@ function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession |
       .finally(() => (refreshing = undefined)));
   };
   /** A token to call with now, refreshed first when it is near its end. */
-  const access = async () => {
+  const access = async (): Promise<string> => {
     const row = store.row("token");
     const t = JSON.parse((await store.get("token")) ?? "null") as Tokens | null;
     if (!t) throw refuse("not-connected");
-    return needsRefresh(t) ? (await renewed(t, row)).access : t.access;
+    if (!needsRefresh(t)) return t.access;
+    // Another call's refresh may have ended while this one was opened: its refresh token is spent.
+    if (store.row("token") !== row) return access();
+    return (await renewed(t, row)).access;
   };
   return {
     async start(redirectUri) {
