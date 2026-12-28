@@ -24,11 +24,16 @@ interface CfServerSocket {
  * started with: until then, reading on is less than starting over, and a large file still opens on a slow line.
  */
 const MAX_WAITING = 4 * 1024 * 1024;
+/** What a page too far behind is told last: to attach again. */
+const FELL_BEHIND = JSON.stringify({ fin: { reason: "reconnect", code: "client-fell-behind" } });
+/** How long such a page may take nothing in before its socket is closed from here: a large message counts once it is through. */
+const STILL_MS = 120_000;
 
 /**
  * A Statewire handler's answer as a LiveWorker gives it: an attach over a WebSocket completed, any other as it came.
- * A page that is too far behind (MAX_WAITING) is let go: it attaches again and gets the state as it is by then, and
- * sends the commands again that it has no answer for, as after any lost connection.
+ * A page that is too far behind (MAX_WAITING) hears nothing more but that it is to attach again, and gets the state as it
+ * is by then. It reads that after all that waits for it, so until it closes the socket itself its commands are still
+ * taken; the new attach has their answers.
  */
 export function withSocket(res: Response): Response {
   const up = upgradeOf(res);
@@ -44,16 +49,30 @@ export function withSocket(res: Response): Response {
   let onMessage: ((ev: { data: unknown }) => void) | null = null;
   let onClose: ((ev?: unknown) => void) | null = null;
   server.addEventListener("message", (ev) => onMessage?.({ data: ev.data }));
-  server.addEventListener("close", (ev) => onClose?.(ev));
+  let still: ReturnType<typeof setInterval> | undefined;
+  server.addEventListener("close", (ev) => {
+    clearInterval(still);
+    onClose?.(ev);
+  });
   // The size of the first message, the whole state, and of all so far.
   let first = 0;
   let sent = 0;
   up.attach({
     send: (data) => {
+      if (still) return;
       const waiting = server.bufferedAmount;
       const updates = sent - waiting < first ? waiting - first : waiting;
-      // Statewire closes a socket whose send throws.
-      if (updates > MAX_WAITING + first) throw new Error("The page is too far behind.");
+      if (updates > MAX_WAITING + first) {
+        server.send(FELL_BEHIND);
+        let left = Infinity;
+        still = setInterval(() => {
+          if (server.bufferedAmount < left) return void (left = server.bufferedAmount);
+          clearInterval(still);
+          // Statewire closes the socket then.
+          onClose?.();
+        }, STILL_MS);
+        return;
+      }
       server.send(data);
       sent += server.bufferedAmount - waiting;
       first ||= sent;
