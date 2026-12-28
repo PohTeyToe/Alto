@@ -20,6 +20,7 @@ import { ApiUses } from "../packages/sdk/src/apis.ts";
 import { apisGate, uncommented } from "../packages/sdk/src/apis-gate.ts";
 import { bundleBackend, reactShim } from "../packages/sdk/src/backend-build.ts";
 import { startupAssets } from "../packages/sdk/src/startup.ts";
+import { afterBuild } from "../scripts/after-build.ts";
 import { dependencyList } from "../scripts/dependency-list.ts";
 import { reactRuntime } from "../scripts/react-runtime.ts";
 import { mcpListingPath } from "../packages/app-bundle/src/swbn/mcp-listing.ts";
@@ -41,21 +42,6 @@ type Csp = Record<string, string | undefined>;
  * before it (workers/sandbox/src/frame-policy.md). Not on Vite's dev server, whose React refresh is an inline script.
  */
 const PAGE_CSP: Csp = { "script-src": "'self'", "object-src": "'none'", "base-uri": "'none'" };
-
-/**
- * What a build does once it has written the page. Only then: closeBundle also runs after a failed build, without its
- * error (Vite 8), and an error of `run`'s own would be the one shown (packages/sdk/src/vite.ts does the same).
- */
-function afterBuild(name: string, run: () => Promise<void>): Plugin {
-  let written = false;
-  return {
-    name,
-    apply: "build",
-    buildStart: () => void (written = false),
-    writeBundle: () => void (written = true),
-    closeBundle: async () => void (written && (await run())),
-  };
-}
 
 export function staticApp(root: string, port: number, { backend, startup = [], csp = {} }: { backend?: string; startup?: string[]; csp?: Csp } = {}) {
   const name = basename(root);

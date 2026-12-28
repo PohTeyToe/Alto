@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { build, type InlineConfig, type Plugin } from "vite";
 import { linux } from "./linux/vite.ts";
 import { staticApp } from "../static-app.vite.ts";
+import { afterBuild } from "../../scripts/after-build.ts";
 import { type BuiltinAssets, collectBuiltins, type LocalBuiltin, workbenchBuiltins } from "./builtins.ts";
 import { EXTENSION_HOST_PAGE, extensionHostPage } from "./workbench/extension-host-page.ts";
 
@@ -49,24 +50,20 @@ function builtinList(): Plugin {
 }
 
 function builtinExtensions(): Plugin {
-  return {
-    name: "code-builtin-extensions",
-    apply: "build",
-    async closeBundle() {
-      for (const builtin of builtins) {
-        const out = resolve(dist, builtin.name);
-        for (const file of builtin.files) {
-          await mkdir(dirname(join(out, file)), { recursive: true });
-          await copyFile(join(builtin.dir, file), join(out, file));
-        }
-        await build(extension(builtin, true));
-        for (const [file, make] of Object.entries(await assetsOf(builtin))) await writeFile(join(out, file), make());
+  return afterBuild("code-builtin-extensions", async () => {
+    for (const builtin of builtins) {
+      const out = resolve(dist, builtin.name);
+      for (const file of builtin.files) {
+        await mkdir(dirname(join(out, file)), { recursive: true });
+        await copyFile(join(builtin.dir, file), join(out, file));
       }
-      // ALTO_CODE_LOCAL=1: a bundle for a local sandbox (README, "Code").
-      const page = resolve(dist, EXTENSION_HOST_PAGE);
-      writeFileSync(page, extensionHostPage(readFileSync(page, "utf8"), { local: process.env.ALTO_CODE_LOCAL === "1" }));
-    },
-  };
+      await build(extension(builtin, true));
+      for (const [file, make] of Object.entries(await assetsOf(builtin))) await writeFile(join(out, file), make());
+    }
+    // ALTO_CODE_LOCAL=1: a bundle for a local sandbox (README, "Code").
+    const page = resolve(dist, EXTENSION_HOST_PAGE);
+    writeFileSync(page, extensionHostPage(readFileSync(page, "utf8"), { local: process.env.ALTO_CODE_LOCAL === "1" }));
+  });
 }
 
 /** `pnpm app dev code` serves each extension's folder, building its extension.js and making its assets on each request. */
