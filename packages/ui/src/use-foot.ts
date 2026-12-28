@@ -1,10 +1,25 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject, type TouchEvent, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject, type SyntheticEvent, type TouchEvent, type WheelEvent } from "react";
 
 /** Where the foot was this long ago is the foot for who goes down: words that come fast push it on ahead of them. */
 const LATELY_MS = 300;
+/** A finger that goes sideways goes up or down a little, too. */
+const SLIP = 8;
 const UP = ["ArrowUp", "PageUp", "Home"];
 const DOWN = ["ArrowDown", "PageDown", "End", " "];
 const footOf = (box: Element) => box.scrollHeight - box.clientHeight;
+/**
+ * Whether what was pressed or turned scrolls the list: not in a menu or a dialog of a row's, which stands over the page,
+ * and not in what still scrolls that way itself, such as a long code block.
+ */
+function scrollsList(e: SyntheticEvent, up: boolean): boolean {
+  const box = e.currentTarget;
+  if (e.defaultPrevented || !box.contains(e.target as Element)) return false;
+  for (let at = e.target as Element; at !== box; at = at.parentElement!) {
+    const { position, overflowY } = getComputedStyle(at);
+    if (position === "fixed" || (/auto|scroll/.test(overflowY) && (up ? at.scrollTop > 0 : at.scrollTop < footOf(at) - 1))) return false;
+  }
+  return true;
+}
 const typing = (at: EventTarget) => (at as Element).matches("input, textarea, [contenteditable]");
 
 /**
@@ -21,9 +36,10 @@ function follow(edge: number) {
   let downAt = -Infinity;
   /** Where the foot has been since LATELY_MS ago, the oldest first. */
   let feet: { at: number; foot: number }[] = [];
-  const goes = (box: Element, up: boolean) => {
+  const goes = (e: SyntheticEvent, up: boolean) => {
+    if (!scrollsList(e, up)) return;
     if (!up) downAt = performance.now();
-    else if (box.scrollTop > 0) along = false;
+    else if (e.currentTarget.scrollTop > 0) along = false;
   };
   return {
     get along() {
@@ -48,7 +64,7 @@ function follow(edge: number) {
     onScroll(box: Element): void {
       // By its bar, say. Not where what is in it changed: a browser then moves it so that what is in view stays there.
       if (box.scrollTop < top) {
-        if (box.scrollHeight === high && footOf(box) - box.scrollTop > 1) along = false;
+        if (box.scrollHeight === high && footOf(box) - box.scrollTop > SLIP) along = false;
       } else if (box.scrollTop > top) {
         const now = performance.now();
         while (feet.length > 1 && feet[1]!.at <= now - LATELY_MS) feet.shift();
@@ -59,19 +75,19 @@ function follow(edge: number) {
       high = box.scrollHeight;
     },
     onWheel(e: WheelEvent): void {
-      // With ctrl it is a pinch, which zooms.
-      if (e.deltaY && !e.ctrlKey) goes(e.currentTarget, e.deltaY < 0);
+      // With ctrl it is a pinch, which zooms. Sideways is for wide code.
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && !e.ctrlKey) goes(e, e.deltaY < 0);
     },
     onTouchStart: (e: TouchEvent): void => void (finger = e.touches[0]!.clientY),
     onTouchMove(e: TouchEvent): void {
       const { clientY } = e.touches[0]!;
-      if (clientY !== finger) goes(e.currentTarget, clientY > finger);
+      if (clientY !== finger) goes(e, clientY > finger);
       finger = clientY;
     },
     onKeyDown(e: KeyboardEvent): void {
       if (typing(e.target)) return;
-      if (UP.includes(e.key) || (e.key === " " && e.shiftKey)) goes(e.currentTarget, true);
-      else if (DOWN.includes(e.key)) goes(e.currentTarget, false);
+      if (UP.includes(e.key) || (e.key === " " && e.shiftKey)) goes(e, true);
+      else if (DOWN.includes(e.key)) goes(e, false);
     },
   };
 }
