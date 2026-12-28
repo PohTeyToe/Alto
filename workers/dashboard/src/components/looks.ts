@@ -2,6 +2,13 @@
 // beside it. This module imports nothing, so sharing a look never ties one component to another's imports (the
 // explore page's build must not reach the shell's pages through a skeleton).
 
+/**
+ * Search's and Settings' own colours: two grays, a dialog (its --bg) and the card on it, lighter than the shell's other
+ * raised surfaces in the dark. So their quiet text and red are lighter there too, for 4.5:1 on the lightest ground each
+ * stands on: --muted and --danger on the card, --find-ink-2 on a picked row, --find-ink-3 on the dialog and the card.
+ */
+export const findTokens = "[--find-edge:light-dark(#ebebeb,#ffffff14)] [--find-tile:light-dark(#0000000b,#ffffff12)] [--find-tile-2:light-dark(#00000014,#ffffff1c)] [--find-card:light-dark(#f3f3f3,#353536)] [--find-card-edge:light-dark(#0000000c,#ffffff0f)] [--find-icon:#8f8f8f] [--find-ink-2:light-dark(#5c5c5c,#b0b0b0)] [--find-ink-3:light-dark(#686868,#9e9e9e)] [--muted:light-dark(#686868,#a3a3a3)] [--danger:light-dark(#701315,#ff7277)]";
+
 export const errorLine = "error text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui";
 
 export const switchToggle = "switch appearance-none flex-none relative w-8 h-5 m-0 rounded-full bg-overlay cursor-pointer [transition:background-color_250ms_cubic-bezier(0.22,1,0.36,1)] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-[50%] after:bg-background after:shadow-thumb after:[transition:transform_250ms_cubic-bezier(0.22,1,0.36,1)] checked:bg-solid checked:[&::after]:[transform:translateX(12px)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2";

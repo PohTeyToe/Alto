@@ -51,7 +51,7 @@ import { ghostButton } from "./Button";
 import { SignInAgain } from "./SignInAgain";
 import { SESSION_APP } from "../lib/agent-sessions";
 import { ConfirmDialog } from "./HomeSheets";
-import { panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "./looks";
+import { findTokens, panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "./looks";
 
 
 const settingsRow = "settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3";
@@ -125,7 +125,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
           <Icon name={f.icon} size={16} />
           <span>
             {f.name}
-            {f.within && <span className="find-ext text-(color:--find-ink-3)"> in {f.within}</span>}
+            {f.within && <span className="find-ext text-(color:--find-ink-3) [[aria-current]_&]:text-(color:--find-ink-2)"> in {f.within}</span>}
           </span>
         </button>
       ))}
@@ -146,9 +146,9 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
     // Settings: Search's dialog, as wide, a little taller and in the middle. Its field goes across the top with Close
     // at its end; under it the panes' names and the pane on its card, a handle to drag between them
     // (react-resizable-panels). On a phone the names run across, over the pane.
-    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="settings-dialog open:flex [&.settings-dialog]:backdrop:bg-[#0000004d] [--dialog-width:760px] [&.settings-dialog]:[--bg:light-dark(#e9e7e8,#2b2b2c)] [--find-edge:light-dark(#ebebeb,#ffffff14)] [--find-tile:light-dark(#0000000b,#ffffff12)] [--find-tile-2:light-dark(#00000014,#ffffff1c)] [--find-card:light-dark(#f3f3f3,#353536)] [--find-card-edge:light-dark(#0000000c,#ffffff0f)] [--find-ink-2:light-dark(#666666,#b0b0b0)] [--find-ink-3:#8f8f8f] flex-col [&.settings-dialog]:p-0 overflow-hidden [&.settings-dialog]:[box-shadow:inset_0_0_0_1px_var(--find-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] [&.settings-dialog]:text-ui [&.settings-dialog]:leading-ui [&.settings-dialog]:[--dialog-line:var(--find-tile-2)] h-[min(560px,var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))] [&.settings-dialog]:max-h-none m-auto [&_:is(.settings-hint,_.settings-row,_.grant-list_li)]:text-[length:inherit] [&_:is(.settings-hint,_.settings-row,_.grant-list_li)]:leading-[inherit]" aria-label="Settings">
+    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className={`settings-dialog open:flex [&.settings-dialog]:backdrop:bg-[#0000004d] [--dialog-width:760px] [&.settings-dialog]:[--bg:light-dark(#e9e7e8,#2b2b2c)] ${findTokens} flex-col [&.settings-dialog]:p-0 overflow-hidden [&.settings-dialog]:[box-shadow:inset_0_0_0_1px_var(--find-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] [&.settings-dialog]:text-ui [&.settings-dialog]:leading-ui [&.settings-dialog]:[--dialog-line:var(--find-tile-2)] h-[min(560px,var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))] [&.settings-dialog]:max-h-none m-auto [&_:is(.settings-hint,_.settings-row,_.grant-list_li)]:text-[length:inherit] [&_:is(.settings-hint,_.settings-row,_.grant-list_li)]:leading-[inherit]`} aria-label="Settings">
       <header className="settings-search flex items-center flex-none pr-3">
-        <label className="find-field flex items-center gap-2.5 h-13 py-0 pr-3.5 pl-4.5 cursor-text [&>svg]:flex-none [&>svg]:text-(color:--find-ink-3) [&>input]:flex-1 [&>input]:min-w-0 [&>input]:p-0 [&>input]:[border:none] [&>input]:rounded-none [&>input]:[background:none] [&>input]:text-inherit [&>input]:[font-family:inherit] [&>input]:[font-weight:inherit] [&>input]:[font-style:inherit] [&.find-field]:[&>input]:text-[length:15px] [&>input]:leading-[20px] [&>input]:[outline:none] [&>input::placeholder]:text-(color:--find-ink-3) [&&.find-field]:pointer-coarse:[&>input]:text-[length:16px] flex-1 min-w-0">
+        <label className="find-field flex items-center gap-2.5 h-13 py-0 pr-3.5 pl-4.5 cursor-text [&>svg]:flex-none [&>svg]:text-(color:--find-icon) [&>input]:flex-1 [&>input]:min-w-0 [&>input]:p-0 [&>input]:[border:none] [&>input]:rounded-none [&>input]:[background:none] [&>input]:text-inherit [&>input]:[font-family:inherit] [&>input]:[font-weight:inherit] [&>input]:[font-style:inherit] [&.find-field]:[&>input]:text-[length:15px] [&>input]:leading-[20px] [&>input]:[outline:none] [&>input::placeholder]:text-(color:--find-ink-3) [&&.find-field]:pointer-coarse:[&>input]:text-[length:16px] flex-1 min-w-0">
           <Icon name="search-01" />
           <input
             type="text"
@@ -195,7 +195,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
             {names}
           </Panel>
           {/* No line of its own: the card's edge is the line. Its grip still shows under the pointer. */}
-          <Separator className={`${panelHandle} settings-handle [background:none] [&::before]:bg-(color:--find-ink-3)`} />
+          <Separator className={`${panelHandle} settings-handle [background:none] [&::before]:bg-(color:--find-icon)`} />
           <Panel id="settings-pane" className={`${settingsDialog} ${settingsPane}`}>
             {shown}
           </Panel>
