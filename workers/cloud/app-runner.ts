@@ -46,6 +46,7 @@ import { cleanImage, cleanName } from "./token";
 import { NO_STORE, fail, json } from "./answers";
 import { forkAsk, forkCaller, forkTarget } from "./fork";
 import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
+import { cleanText } from "../dashboard/src/lib/shown-name";
 import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "./export";
 import { streamOf, zip, type ZipEntry } from "./zip";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub, type CopySink } from "./fork-copy";
@@ -341,6 +342,12 @@ const FORK_ABANDONED_MS = 86400_000;
 type Fact = "web" | "links" | "room" | "trash";
 /** One thing the index holds of a file: a fact, or one person's role. */
 type Entry = Fact | { user: string };
+/** A share link that opens nothing: never made, turned off, expired, or its file gone. One answer, so none says which, nor that there is a file. */
+const noLink = () => fail("bad-key", "This share link doesn't work. It may be cut short, turned off or expired. Ask for a new one.", 403);
+const REMOVED = "The file's owner removed you. Only they can add you again.";
+/** The most characters of a file's name the question before a join shows. */
+const NAME_SHOWN = 80;
+
 /** "unindexed": what the app's index may not have yet, how often sending it failed, and when it is sent next (AppRunner #index). `title`: the file's as it went to Trash. */
 interface Unindexed {
   users: string[];
@@ -645,6 +652,11 @@ export class AppRunner extends DurableObject<Env> {
     let meta = this.#meta();
     // A fork still being copied is no file yet.
     if (meta?.forking) return fail("no-actor", "This live file does not exist.", 404);
+    // What a share link gives, asked before joining: ahead of everything that says whether there is a file (#invitation).
+    if (target.call === "_invitation" && !call.agent && !call.from && !call.session && !call.beside) {
+      if (!call.shell) return fail("shell-only", "Only Alto itself asks what a share link gives.", 403);
+      return this.#invitation(request, meta?.app === call.app && meta.className === target.className && meta.deleted === undefined ? meta : undefined, user);
+    }
     // An agent's file token reaches a LiveWorker that exists, and only its fetch(): anything else is the edge's 401.
     if (call.agent && (!meta || meta.app !== call.app || meta.className !== target.className || target.call !== undefined)) return agentRefused();
     if (call.from) {
@@ -3302,6 +3314,36 @@ export class AppRunner extends DurableObject<Env> {
     return json({ id: made.link.id, key: made.key, role, expiresAt: made.link.expiresAt }, 201);
   }
 
+  /**
+   * POST { key }: what the link gives this person, for the shell to say before they join (ShareOpen): the role they would
+   * have, the file's name, and its owner's handle and picture. The same link lets them in to see all of it. It joins no one
+   * and notes nothing. A member the link gives no more hears that they are one. A key that opens nothing, whatever became
+   * of its link or the file, is answered as for a file that never was (NO_LINK). The owner is their handle, as in an invite
+   * (#sendInvite), never a name they chose.
+   */
+  async #invitation(request: Request, meta: Meta | undefined, user: string): Promise<Response> {
+    if (request.method !== "POST") return fail("method", "POST { key }.", 405);
+    const body = (await jsonBody(request)) as { key?: unknown } | null;
+    const link = await linkForKey(meta ? await this.#links() : {}, typeof body?.key === "string" ? body.key : "");
+    const now = meta && rolesOf(this.#grants(), user)[0];
+    const open = !!link && linkState(link, Date.now()) === "live";
+    const cap = this.#joinCaps()[user];
+    if (now && !(open && link.role === "editor" && now === "viewer" && cap === undefined)) return json({ member: true, role: now });
+    if (!meta || !open) return noLink();
+    if (cap === null) return fail("forbidden", REMOVED, 403);
+    const [named, handle, profile]: [DriveFile | null, string | null, Profile | null] = await Promise.all([
+      this.#named(meta),
+      this.ctx.exports.Directory.getByName("all").handleOf(meta.owner).catch(() => null),
+      this.ctx.exports.Inbox.getByName(meta.owner).profile().catch(() => null),
+    ]);
+    // Read again after the wait: it may have been turned off, or the file deleted.
+    const still = (await this.#links())[link.id];
+    if (!still || linkState(still, Date.now()) !== "live" || this.#meta()?.deleted !== undefined) return noLink();
+    const name = cleanText(named?.name, NAME_SHOWN);
+    const image = cleanImage(profile?.image);
+    return json({ role: cap ?? link.role, ...(name ? { name } : {}), owner: { ...(handle ? { handle } : {}), ...(image ? { image } : {}) } });
+  }
+
   async #join(request: Request, user: string, isMember: boolean): Promise<Response> {
     if (isMember && request.method !== "POST") return json({ joined: true });
     if (request.method !== "POST") return fail("method", "POST { key }.", 405);
@@ -3321,10 +3363,9 @@ export class AppRunner extends DurableObject<Env> {
       }
       return json({ joined: true, ...(now ? { role: now } : {}) });
     }
-    if (!link || state === "revoked") return fail("bad-key", "This share link is not valid (it may have been replaced).", 403);
-    if (state === "expired") return fail("link-expired", "This share link has expired. Ask for a new one.", 403);
+    if (!link || state !== "live") return noLink();
     const cap = this.#joinCaps()[user];
-    if (cap === null) return fail("forbidden", "The file's owner removed you. Only they can add you again.", 403);
+    if (cap === null) return fail("forbidden", REMOVED, 403);
     const role = cap ?? link.role;
     const meta = this.#meta()!;
     const g = this.#grants();

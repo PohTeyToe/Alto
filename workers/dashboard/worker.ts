@@ -803,6 +803,9 @@ function appAnswer(answer: Response): Response {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
+/** Whose address a call comes from, for the cloud's limits per address: this Worker's word, over any the client sent. */
+const setClientIp = (headers: Headers, request: Request) => headers.set(CLIENT_IP_HEADER, request.headers.get("cf-connecting-ip") ?? "unknown");
+
 /**
  * A request to the cloud's AppEntry. A call a deploy or Cloudflare cut off (workers/cloud/runner-reset.ts
  * isRestart) gets the 503 the cloud answers for one; anything else throws as it came.
@@ -841,6 +844,7 @@ async function appBackend(request: Request, env: Env, direct: string | undefined
   }
   const headers = new Headers(request.headers);
   headers.delete("cookie");
+  setClientIp(headers, request);
   const target = new URL(url.pathname.slice("/api/cloud/app".length) + url.search, "https://alto-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
@@ -1011,7 +1015,9 @@ async function cli(request: Request, env: Env): Promise<Response> {
     if (!env.CLOUD_APP) return Response.json({ error: "no-cloud" }, { status: 404 });
     if (!auth?.startsWith("Bearer ")) return Response.json({ error: "signed-out", message: "Send the app token as a bearer." }, { status: 401, headers: noStore });
     const target = new URL(`/v1/${app[2]}${url.search}`, "https://alto-cloud.internal");
-    return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers: new Headers(h), body: write ? request.body : undefined, redirect: "manual" }));
+    const headers = new Headers(h);
+    setClientIp(headers, request);
+    return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" }));
   }
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   // The webhook relay's host side (workers/cloud/relay.ts), the person's file tree (workers/cloud/drive.ts), a file's address

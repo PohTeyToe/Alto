@@ -4,13 +4,14 @@ import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./did
 import { randomId } from "./b64";
 import { NOT_OFFERED, isOffered } from "./offers";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
+import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { labelForId, parseDid } from "../dashboard/src/lib/swbn/identity";
 import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./dbat";
 import { type Deployed } from "./deploy";
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_PARAM, SHELL_CALL_HEADER, roleCapOf } from "../dashboard/src/lib/cloud-headers";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, CLIENT_IP_HEADER, DEVICE_HEADER, ROLE_CAP_PARAM, SHELL_CALL_HEADER, roleCapOf } from "../dashboard/src/lib/cloud-headers";
 import { isDisplayVersion, parseBuild } from "../dashboard/src/lib/swbn/release";
 import { hostsText } from "../dashboard/src/lib/swbn/network";
 import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, proofOf, type InstanceTarget } from "./routing";
@@ -277,6 +278,10 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
       await store.allowServerNetwork(claims.sub, record.network);
       return json({ allowed: true });
+    }
+    if (target.kind === "actor" && (target.call === "_join" || target.call === "_invitation") && this.env.LINKS_LIMIT) {
+      const ip = request.headers.get(CLIENT_IP_HEADER);
+      if (!(await this.env.LINKS_LIMIT.limit({ key: ip === null ? claims.sub : ipBucket(ip) })).success) return fail("rate-limited", "Too many share links opened from this network. Try again in a minute.", 429);
     }
     let instance: InstanceTarget;
     if (target.kind === "create") {
