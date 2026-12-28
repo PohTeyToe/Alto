@@ -71,6 +71,7 @@ import {
 import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type LiveWorkerProfile } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
+import { ownKept } from "alto-ui/own-kept";
 import { AskAlto } from "alto-ui/ask-alto";
 import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
@@ -86,7 +87,7 @@ import { Float, menuKey, SignRows } from "alto-ui/kit/sign-menu";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { addComment, apply, CODES, COMMENTS, diff, editComment, filesFrom, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type SandboxFile, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
@@ -474,16 +475,54 @@ function LinkForm({ href, pages, onSet }: { href?: string; pages: Listed[]; onSe
 
 /** One of the person's pages, as their list shows it: its file, and what the page says of itself (its name while it can't be asked). */
 export type Listed = About & { file: AppFile };
-const LISTED = "pages.list";
-/** The list as it was last read on this device: shown at once the next time, while it is read again. */
-function listKept(): Listed[] | undefined {
+/**
+ * The person's list as it was last read, for every list on the page: kept on this device for them alone (alto-ui/own-kept),
+ * so it shows at once the next time, while it is read again, and never to whoever uses the browser after them.
+ */
+const LISTED = "pages:list";
+const lists = (() => {
+  let now: { pages?: Listed[]; failed?: string } = {};
+  /** Counts the sign-outs: a list asked for before one is of the person before. */
+  let turn = 0;
+  const showing = new Set<() => void>();
+  const show = (next: typeof now) => {
+    now = next;
+    for (const fn of showing) fn();
+  };
+  const own = ownKept({
+    left() {
+      turn++;
+      show({});
+    },
+    known(_, had) {
+      // Read already, before it was known whose it is: that is the later one.
+      if (had.has(LISTED)) return own.keep(LISTED, had.get(LISTED));
+      const kept = own.kept<Listed[]>(LISTED);
+      if (!now.pages && Array.isArray(kept) && kept.every((p) => typeof p?.file?.address === "string")) show({ pages: kept });
+    },
+  });
   try {
-    const kept = JSON.parse(localStorage.getItem(LISTED) ?? "null") as Listed[] | null;
-    return Array.isArray(kept) && kept.every((p) => typeof p?.file?.address === "string") ? kept : undefined;
+    // Before Dec 28, 2026 it was kept for whoever came next.
+    localStorage.removeItem("pages.list");
   } catch {
-    return undefined;
+    // Storage blocked: nothing was kept.
   }
-}
+  return {
+    now: () => now,
+    on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)),
+    reload: () => {
+      const asked = turn;
+      listPages().then(
+        (pages) => {
+          if (asked !== turn) return;
+          own.keep(LISTED, pages);
+          show({ pages });
+        },
+        (e: unknown) => asked === turn && show({ ...now, failed: errorText(e) }),
+      );
+    },
+  };
+})();
 /** Pinned pages first, then the one opened or changed last. */
 async function listPages(): Promise<Listed[]> {
   const files = await alto.files.list();
@@ -533,22 +572,8 @@ function tree(pages: Listed[]): (Listed & { depth: number })[] {
  * is called (as the list is shown). `failed`: why they couldn't be read, while there are none to show.
  */
 function usePages(): { pages?: Listed[]; failed?: string; reload: () => void } {
-  const [pages, setPages] = useState(listKept);
-  const [failed, setFailed] = useState<string>();
-  const reload = useCallback(() => {
-    listPages().then(
-      (read) => {
-        setPages(read);
-        try {
-          localStorage.setItem(LISTED, JSON.stringify(read));
-        } catch {
-          // It is read again the next time.
-        }
-      },
-      (e: unknown) => setFailed(errorText(e)),
-    );
-  }, []);
-  return useMemo(() => ({ pages, failed, reload }), [pages, failed, reload]);
+  const now = useSyncExternalStore(lists.on, lists.now);
+  return useMemo(() => ({ ...now, reload: lists.reload }), [now]);
 }
 
 /** A page's icon as it is said: its emoji, or its glyph's name. */

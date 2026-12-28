@@ -413,21 +413,10 @@ function askDiscard() {
   void confirm({ title: `Discard ${plural(files.length, "change")}?`, text: `Your changes and commit message are dropped${also}. This can't be undone.`, action: "Discard" }).then((yes) => yes && discard());
 }
 
+/** Who commits: the person's alone, as the next one would commit in their name. */
 function readAuthor(): Author | undefined {
-  try {
-    const a = JSON.parse(localStorage.getItem(AUTHOR_KEY) ?? "null") as Author | null;
-    return a?.name && a.email ? a : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function writeAuthor(a: Author) {
-  try {
-    localStorage.setItem(AUTHOR_KEY, JSON.stringify(a));
-  } catch {
-    /* storage blocked: asked again next time */
-  }
+  const a = own.kept<Author>(AUTHOR_KEY);
+  return a?.name && a.email ? a : undefined;
 }
 
 let committing = false;
@@ -458,7 +447,7 @@ async function commit(typed?: { name: HTMLInputElement; email: HTMLInputElement 
       return void (await render());
     }
     const oid = await repo.commit({ branch, message, author, changes, expect: tip ?? null });
-    writeAuthor(author);
+    own.keep(AUTHOR_KEY, author);
     editingAuthor = false;
     changes = new Map();
     message = "";
@@ -1426,6 +1415,12 @@ async function fileView(p: string): Promise<ReactNode> {
 }
 
 /** The files being edited and their text, kept for the person alone (alto-ui/own-kept) until Done or Cancel: a repository's together, the last one typed in first. */
+try {
+  // Before Dec 28, 2026 the author was kept for whoever came next.
+  localStorage.removeItem(AUTHOR_KEY);
+} catch {
+  // Storage blocked: none was kept.
+}
 const own: Own = ownKept({
   left() {
     if (!started) return;
@@ -1438,6 +1433,8 @@ const own: Own = ownKept({
   },
   // One left open before: its editor again, unless they have gone to another file.
   known(before, now) {
+    // The commit bar knows its author.
+    if (started) redraw();
     if (now.has(editKey())) return own.keep(editKey(), [...listOf(now.get(editKey()) as KeptEdits), ...listOf(before<KeptEdits>(editKey()))]);
     if (started) void reopen().then((there) => (there ? render() : undefined));
   },
