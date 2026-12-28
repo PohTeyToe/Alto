@@ -176,6 +176,8 @@ export interface AppPermission {
   /** AI's, once allowed: its daily limit (null: none), what it spent today where that is known, and the limits there are to pick beside an amount of one's own. */
   spend?: { limit: number | null; label: string; spent?: string; choices: { limit: number | null; label: string }[] };
 }
+/** What the question for a daily AI limit of one's own says. */
+export const customLimitText = (name: string) => `About how much ${name} can spend on AI each day, in dollars. Alto estimates the cost.`;
 /** Reads them ("brief" without what AI spent, for a table), after taking one back: "off" for good, "ask" until its next use, or after setting AI's "limit", in dollars a day. Allowing one is Alto's own to ask. */
 export const permissionsOf = (app: ListedApp, op: "read" | "brief" | `off=${string}` | `ask=${string}` | `limit=${number | "none"}`) =>
   keepSaid("permissions", app, (ask(`permissions:${op}:${app.key}`) as Promise<{ permissions: AppPermission[] }>).then((a) => a.permissions));

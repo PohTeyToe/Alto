@@ -118,7 +118,7 @@ const updates: Record<string, { mode?: string; status?: string; error?: string; 
 updates["app:board"] = { ...updates["app:board"], status: "Couldn't reach example.com.", error: "Couldn't reach example.com." };
 const LIMITS: { limit: number | null; label: string }[] = [...[1, 5, 20].map((limit) => ({ limit, label: `$${limit}/day` })), { limit: null, label: "No limit" }];
 /** What each app may use: Docs was allowed AI up to $20 a day, Slides refused it, Board asks for GitHub, and the others ask for nothing. */
-const AI = { cap: "ai", name: "AI", detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to the daily limit you set." };
+const AI = { cap: "ai", name: "AI", detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to about the daily limit you set. Alto estimates the cost, and each app has its own limit." };
 const permissions: Record<string, { cap?: string; name: string; detail: string; state: string; spend?: { limit: number | null; label: string; spent?: string; choices: typeof LIMITS } }[]> = {
   "app:docs": [
     { ...AI, state: "granted", spend: { limit: 20, label: "$20/day", spent: "$0.42", choices: LIMITS } },
