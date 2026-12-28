@@ -8,6 +8,7 @@
 // importer or the owner can delete it, after a confirm.
 import type { TrajectoryDocument } from "@assistant-ui/trajectory";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
+import { Boundary } from "alto-ui/boundary";
 import { type LiveWorker } from "@alto-os/sdk";
 import { Button, confirm } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
@@ -121,7 +122,9 @@ export function SessionPage({ worker, session, onDeleted }: { worker: LiveWorker
       ) : (
         <article aria-label="Trace" className="flex min-w-0 flex-col gap-6 pb-5">
           {shown.pending > 0 && !problem && <p className="text-meta text-muted-foreground">{`Reading ${shown.pending === 1 ? "a sub-agent's log" : `${shown.pending} sub-agents' logs`}…`}</p>}
-          <TrajectoryTranscript document={shown.document} />
+          <Boundary of={shown.document}>
+            <TrajectoryTranscript document={shown.document} />
+          </Boundary>
         </article>
       )}
     </div>

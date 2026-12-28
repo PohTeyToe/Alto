@@ -7,6 +7,7 @@ import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { fromTracehub } from "@assistant-ui/trajectory/convert";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
+import { Boundary } from "alto-ui/boundary";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -229,7 +230,9 @@ function SessionView({ session, people }: { session: TraceSession; people: Perso
           {person?.name ?? session.uploader.name} · uploaded {when(session.uploadedAt)}
         </span>
       </p>
-      <TrajectoryTranscript document={document} />
+      <Boundary of={document}>
+        <TrajectoryTranscript document={document} />
+      </Boundary>
     </section>
   );
 }
