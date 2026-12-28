@@ -664,23 +664,23 @@ export async function liveWorkerRequest(app: BackendApp, id: string, path: strin
 export async function callByDid(did: string, id: string, call: "_purge", body: { deleted: number }): Promise<void>;
 export async function callByDid(did: string, id: string, call: "_openweb" | "_members", body: unknown, method?: "POST" | "DELETE", still?: string): Promise<void>;
 export async function callByDid(did: string, id: string, call: "_purge" | "_openweb" | "_members", body: unknown, method: "POST" | "DELETE" = "POST", still?: string): Promise<void> {
-  await limitedCall(did, id, method, still, (signal) => sendByDid(did, id, call, method, body, signal));
+  await limitedCall(did, id, "change", still, (signal) => sendByDid(did, id, call, method, body, signal));
 }
 /**
  * What a share link gives, before the person joins (pages/ShareOpen.tsx): the role, the file's name and who owns it; or
  * that they are on it already. It joins no one. The key goes in the body, never in an address.
  */
 export type LinkGives = { member: true } | { member?: undefined; role: "editor" | "viewer"; name?: string; owner: { handle?: string; image?: string } };
-export const askLink = (did: string, id: string, key: string) => limitedCall<LinkGives>(did, id, "POST", undefined, (signal) => sendByDid(did, id, "_invitation", "POST", { key }, signal));
-/** Joins a file by its link's key, and answers the role they got, which may be less than askLink said a moment before. */
-export const joinByLink = (did: string, id: string, key: string) => limitedCall<{ role?: string }>(did, id, "POST", undefined, (signal) => sendByDid(did, id, "_join", "POST", { key }, signal));
+export const askLink = (did: string, id: string, key: string) => limitedCall<LinkGives>(did, id, "read", undefined, (signal) => sendByDid(did, id, "_invitation", "POST", { key }, signal));
+/** Joins a file by its link's key, with the role the file gives then, whatever askLink said a moment before. */
+export const joinByLink = (did: string, id: string, key: string) => limitedCall(did, id, "change", undefined, (signal) => sendByDid(did, id, "_join", "POST", { key }, signal));
 /**
  * Deletes for good a cloud file Alto made and nobody has yet: half an upload, a file to try an app on. The cloud deletes
  * for good only what is in Trash, as of when it went there, so it goes there first. Stopped between the two, it is in
  * Trash, which empties itself.
  */
 export async function discardByDid(did: string, id: string): Promise<void> {
-  const { deleted } = await limitedCall<{ deleted: number }>(did, id, "POST", undefined, (signal) => sendByDid(did, id, "_delete", "POST", {}, signal));
+  const { deleted } = await limitedCall<{ deleted: number }>(did, id, "change", undefined, (signal) => sendByDid(did, id, "_delete", "POST", {}, signal));
   await callByDid(did, id, "_purge", { deleted });
 }
 /** That call itself: the cloud's answer, a refusal too. */
@@ -713,19 +713,20 @@ export async function fileCopy(did: string, id: string, signal?: AbortSignal): P
 
 /** The shell's Share sheet: a file's people, links and info, as its host answers them (limitedCall). */
 export async function shareCall<T>(app: FileApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage", method = "GET", body?: unknown, still?: string): Promise<T> {
-  return limitedCall<T>(app.did, id, method, still, (signal) => actorCall(app, id, call, method, body, signal));
+  return limitedCall<T>(app.did, id, method === "GET" ? "read" : "change", still, (signal) => actorCall(app, id, call, method, body, signal));
 }
 
 /**
  * The answer of one of the shell's own calls on a file, sent by `send`: limited (answer-limit.ts), and the host's refusal
- * thrown. `still`: for a call that takes something away, what may be so all the same when no answer says ("Ada may still
- * have access"); without one it isn't known, and that is what is thrown.
+ * thrown. `kind`: whether it changes anything, which its method doesn't say (askLink posts a key). `still`: for a call
+ * that takes something away, what may be so all the same when no answer says ("Ada may still have access"); without one
+ * it isn't known, and that is what is thrown.
  */
-async function limitedCall<T>(did: string, id: string, method: string, still: string | undefined, send: (signal: AbortSignal) => Promise<Response>): Promise<T> {
-  if (method !== "GET") dropWarmedInfo(id);
+async function limitedCall<T>(did: string, id: string, kind: "read" | "change", still: string | undefined, send: (signal: AbortSignal) => Promise<Response>): Promise<T> {
+  if (kind === "change") dropWarmedInfo(id);
   const host = parseLiveWorkerId(id)?.host ?? CLOUD;
   const from = host === CLOUD ? "The Alto cloud" : host;
-  const asked = still ? "closing" : method === "GET" ? "read" : "change";
+  const asked = still ? "closing" : kind;
   // "unsure": a code of its own, so an app that asked for it (Library, Files) hears these words (sandbox.ts told).
   const late = () => (still ? new CloudError("unsure", maybeStill(from, still)) : new CloudError("unreachable", `${from} didn't answer. ${asked === "read" ? "Try again." : "It may be done all the same: look before you try again."}`));
   return limited(asked, late, async (signal, heard) => {
@@ -735,7 +736,7 @@ async function limitedCall<T>(did: string, id: string, method: string, still: st
     });
     heard();
     // Closing to the web, members, links, room: the person's own change, so the file list is read again.
-    if (res.ok && method !== "GET") dropLiveWorkersCache(did);
+    if (res.ok && kind === "change") dropLiveWorkersCache(did);
     const out = (await res.json().catch(() => null)) as (T & { error?: string; message?: string; unsent?: boolean }) | null;
     if (res.ok && out) return out;
     // Taking away, a failure on the way (cloud-refusal.ts) is no answer either, unless it was never asked.

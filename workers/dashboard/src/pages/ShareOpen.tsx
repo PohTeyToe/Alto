@@ -162,8 +162,7 @@ export function ShareOpen() {
   const navigate = useNavigate();
   const [error, setError] = useState<{ text: string; signedOut: boolean } | null>(null);
   // A share link's question: join the file, as the app it opens in (none known yet for a team app). `answer` says yes or no.
-  // `less`: they joined, and got a lower role than the question said: told before the file opens.
-  const [asking, setAsking] = useState<{ app?: string; gives: LinkGives & { member?: undefined }; less?: true; answer: (yes: boolean) => void } | null>(null);
+  const [asking, setAsking] = useState<{ app?: string; gives: LinkGives & { member?: undefined }; answer: (yes: boolean) => void } | null>(null);
   const [signedOut, setSignedOut] = useState<{ app?: string } | null>(null);
   const armed = useArmed();
 
@@ -206,19 +205,15 @@ export function ShareOpen() {
           const gives = await askLink(did, id, key);
           // On it already, and the link gives no more.
           if (gives.member) return true;
-          const ask = async (less?: true, role = gives.role) => {
-            if (dead) return false;
-            const yes = await new Promise<boolean>((answer) => setAsking({ app, gives: { ...gives, role }, less, answer }));
-            setAsking(null);
-            return yes;
-          };
-          if (!(await ask())) {
-            if (!dead) void navigate("/", { replace: true });
+          if (dead) return false;
+          const yes = await new Promise<boolean>((answer) => setAsking({ app, gives, answer }));
+          setAsking(null);
+          if (!yes) {
+            void navigate("/", { replace: true });
             return false;
           }
-          // The owner may have changed the link meanwhile: what the file says now counts.
-          const { role } = await joinByLink(did, id, key);
-          return gives.role === "editor" && role === "viewer" ? await ask(true, "viewer") : true;
+          await joinByLink(did, id, key);
+          return true;
         } catch (e) {
           if (!(e instanceof CloudError && e.code === "signed-out")) throw e;
           return out();
@@ -266,11 +261,11 @@ export function ShareOpen() {
     );
   }
   if (asking) {
-    const { app, gives, less, answer } = asking;
+    const { app, gives, answer } = asking;
     const can = gives.role === "editor" ? "You can edit" : "You can view";
     return (
       <div className={shareOpen} role="dialog" aria-labelledby="share-open-ask" aria-describedby="share-open-file">
-        <h2 id="share-open-ask">{less ? "You joined, to view only" : "Join this shared file?"}</h2>
+        <h2 id="share-open-ask">Join this shared file?</h2>
         {/* The file's name is its owner's words: in a frame of its own, cut to a line or two, apart from Alto's. */}
         <div id="share-open-file" className="flex items-center gap-3 w-full max-w-100 min-w-0 py-3 px-4 border border-border rounded-md bg-background text-left">
           <Avatar label={gives.owner.handle ?? "?"} image={gives.owner.image} />
@@ -281,15 +276,13 @@ export function ShareOpen() {
           </span>
           <span className="text-ui whitespace-nowrap">{can}</span>
         </div>
-        <p>{less ? "The link gave less by the time you joined. Ask the owner if you need to edit." : "People on the file will see your name, handle and picture. Only join files from people you know."}</p>
+        <p>People on the file will see your name, handle and picture. Only join files from people you know.</p>
         <div className="flex gap-2 mt-1">
-          {!less && (
-            <Button className="secondary" onClick={() => answer(false)}>
-              Not now
-            </Button>
-          )}
+          <Button className="secondary" onClick={() => answer(false)}>
+            Not now
+          </Button>
           <Button disabled={!armed} onClick={() => answer(true)}>
-            {less ? "Open file" : "Join"}
+            Join
           </Button>
         </div>
       </div>
