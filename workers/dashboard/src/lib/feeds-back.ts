@@ -1,5 +1,5 @@
 // Remove after Mar 15, 2027, with its call (updates.ts startUpdateChecks) and home-sync.ts accountApps.
-import { listApps } from "./apps";
+import { listApps, type AppSummary } from "./apps";
 import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "./catalog";
 import { accountApps } from "./home-sync";
 import { readBuild, saveHosted } from "./hosted";
@@ -14,17 +14,23 @@ import { storeChecked } from "./updates";
  * that was here, its record of update checks, and storeApp's has neither.
  */
 export async function giveFeedsBack(): Promise<void> {
-  const lost = (await listApps()).filter((a) => a.followsUrl && a.bundleUrl && !a.updates);
+  const lost: AppSummary[] = [];
+  for (const app of await listApps()) {
+    if (app.followsUrl && app.bundleUrl && !app.updates && !(await liveFilesOf(app.id)).some((f) => f.from === "link")) lost.push(app);
+  }
   if (!lost.length) return;
   const named = [...FOR_EVERYONE.flatMap((raw) => catalogEntry(raw) ?? []), ...((await storeAsked()) ? await loadCatalog().catch(() => []) : []), ...(await accountApps()).map((a) => awayEntry(a))];
   for (const app of lost) {
     const entry = named.find((c) => c.feed && c.id === app.bundleId && c.bundle === app.bundleUrl);
-    if (!entry || (await liveFilesOf(app.id)).some((f) => f.from === "link")) continue;
-    // Once the feed answers: till then it is as it was.
-    const build = await newestBuild(entry);
-    const read = build && (await readBuild(build.entry, entry.id).catch(() => undefined));
-    if (!read) continue;
-    await saveHosted(read, { kind: "url", value: read.url });
-    await storeChecked(app.id, build.entry, build.checked);
+    if (!entry) continue;
+    try {
+      const build = await newestBuild(entry);
+      const read = build && (await readBuild(build.entry, entry.id));
+      if (!read) continue;
+      await saveHosted(read, { kind: "url", value: read.url });
+      await storeChecked(app.id, build.entry, build.checked);
+    } catch {
+      // It is as it was, and the next scan tries again.
+    }
   }
 }
