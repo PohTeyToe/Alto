@@ -758,6 +758,11 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return storeOf(this.ctx.exports, did);
   }
 
+  /** The same, only to read a public build from: doesn't wait for the list of moved apps while this isolate has a recent one. */
+  #storeToRead(did: string): Promise<any> {
+    return storeOf(this.ctx.exports, did, (work) => this.ctx.waitUntil(work));
+  }
+
   /**
    * `items` with each `app` (and an `/a/<DID>/…` path) naming the app by its newest DID (did-alias.ts): the cloud keeps
    * what it stores under the DID the app's data was made under.
@@ -1084,7 +1089,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // members (workers/dashboard/worker.ts storeOnlyLatest): the hash is what opens a build.
       const did = didIn(latest[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      const r: Deployed | null = await (await this.#storeOf(did)).latest();
+      const r: Deployed | null = await (await this.#storeToRead(did)).latest();
       return r
         ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
         : fail("not-found", "The cloud has no build of this app.", 404);
@@ -1184,11 +1189,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (m) {
       const did = didIn(m[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      const store = await this.#storeOf(did);
       // Read-only and public, for every app, members-only store apps' too: the hash is the capability. Anyone with a
       // share link, or a feed that lists the build, fetches it.
       if (request.method === "GET" && m[2] && m[3]) {
-        const r: Deployed | null = await store.get(m[2]);
+        const r: Deployed | null = await (await this.#storeToRead(did)).get(m[2]);
         return r
           ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
           : fail("not-found", "Unknown bundle.", 404);
@@ -1202,7 +1206,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         // A body that doesn't say its size counts as the most one may be.
         const over = await overBuilds(this.ctx.exports, by, Math.min(Number(request.headers.get("content-length")) || BUNDLE_MAX_BYTES, BUNDLE_MAX_BYTES));
         if (over) return over;
-        return store.fetch(
+        return (await this.#storeOf(did)).fetch(
           new Request(`https://store/put?did=${encodeURIComponent(did)}&by=${encodeURIComponent(by)}`, {
             method: "POST",
             body: request.body,

@@ -140,7 +140,7 @@ export class DidMoves extends DurableObject<Env> {
   /**
    * Every committed move: what devices follow, the whole list, so the host never learns which apps a device has. A
    * device sees a move only SETTLE_MS after it commits (`settled`), by when every isolate of the cloud has it too
-   * (did-alias.ts reads it unsettled, at most FRESH_MS old): no device runs the new DID before the cloud puts it on the
+   * (did-alias.ts reads it unsettled, at most OLD_MS old): no device runs the new DID before the cloud puts it on the
    * old one's storage.
    */
   committed(settled = true): DidMove[] {
