@@ -109,8 +109,12 @@ type FileProps = {
 };
 
 type Values = Partial<Omit<Shortcut, "id">>;
-/** What was typed and isn't saved yet, and the shortcut as it was when the typing began. */
+/** Each unsaved field keeps the value it had when typing in it began. */
 type Draft = { base: Shortcut; values: Values; problem?: string };
+
+function originalValues(base: Shortcut, values: Values) {
+  return Object.fromEntries(Object.keys(values).map((key) => [key, base[key as keyof Values]]));
+}
 
 function App({ state, worker, connection, edit, problem, moved }: FileProps) {
   const { shortcuts } = state;
@@ -130,6 +134,7 @@ function App({ state, worker, connection, edit, problem, moved }: FileProps) {
   const { input: note, ...rest } = draft?.values ?? {};
   const typed: Values = note === undefined || saved?.ask ? rest : { ...rest, input: note };
   const oversize = (typed.input?.length ?? 0) > MAX_INPUT;
+  const base = draft ? { ...saved, ...originalValues(draft.base, draft.values) } : saved;
   const current = saved && draft ? { ...saved, ...typed } : saved;
   const picker = useRef<HTMLInputElement>(null);
   const full = shortcuts.length >= MAX_SHORTCUTS;
@@ -175,8 +180,7 @@ function App({ state, worker, connection, edit, problem, moved }: FileProps) {
 
   function type(values: Values) {
     if (!editable || !saved) return;
-    // A remote edit during typing must not become the basis of our next save.
-    setDrafts((all) => put(all, { base: draft?.base ?? saved, values: { ...draft?.values, ...values } }));
+    setDrafts((all) => put(all, { base, values: { ...draft?.values, ...values } }));
   }
 
   async function saveTyped(leaving = false) {
@@ -184,7 +188,6 @@ function App({ state, worker, connection, edit, problem, moved }: FileProps) {
     const { input, ...others } = typed;
     const values: Values = input === undefined || oversize ? others : typed;
     if (!Object.keys(values).length) return false;
-    const { base } = draft;
     // Once queued, App owns the pending edit and restores refusals. Let the kit schedule the next
     // draft immediately, even when only whitespace differs while this save is in flight.
     take(values);
@@ -193,7 +196,7 @@ function App({ state, worker, connection, edit, problem, moved }: FileProps) {
         const newer = all.find((d) => d.base.id === base.id);
         // On a slow connection two saves can be refused in turn. The later one has the newer words.
         const kept = newer && !newer.problem ? { ...values, ...newer.values } : { ...newer?.values, ...values };
-        return put(all, { base: { ...(newer?.base ?? base), ...Object.fromEntries(Object.keys(values).map((key) => [key, base[key as keyof Values]])) }, values: kept, problem });
+        return put(all, { base: { ...(newer?.base ?? base), ...originalValues(base, values) }, values: kept, problem });
       });
     }, leaving);
     return true;
@@ -201,8 +204,6 @@ function App({ state, worker, connection, edit, problem, moved }: FileProps) {
 
   function update(values: Values) {
     if (!editable || !saved) return;
-    // Built on what is being typed there, if anything is: both go in one edit.
-    const base = draft && Object.keys(values).some((key) => key in draft.values) ? { ...saved, ...Object.fromEntries(Object.keys(values).map((key) => [key, draft.base[key as keyof Values]])) } : saved;
     take(values);
     void send(change(base, values), { ...saved, ...typed, ...values });
   }
