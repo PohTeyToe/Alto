@@ -69,7 +69,7 @@ type Gesture =
   | { kind: "scale"; handle: string; origin: Item[]; box: Box }
   | { kind: "rotate"; origin: Item[]; center: Pt; angle: number }
   | { kind: "end"; line: LineItem; which: "a" | "b"; fixed: Pt }
-  | { kind: "band"; start: Pt; kept: string[] }
+  | { kind: "band"; start: Pt; kept: string[]; end?: Pt }
   | { kind: "draw"; id: string; points: Pt[]; z: number }
   | { kind: "make"; id: string; start: Pt; from?: string; z: number }
   | { kind: "erase"; ids: Set<string> };
@@ -396,7 +396,17 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   // Picking
 
   /** An item and those grouped with it. */
-  const unit = (item: Item) => (item.group ? items.filter((i) => i.group === item.group).map((i) => i.id) : [item.id]);
+  const groups = useMemo(() => {
+    const all = new Map<string, string[]>();
+    for (const { group, id } of items) {
+      if (!group) continue;
+      const ids = all.get(group) ?? [];
+      ids.push(id);
+      all.set(group, ids);
+    }
+    return all;
+  }, [items]);
+  const unit = (item: Item) => (item.group ? groups.get(item.group)! : [item.id]);
   /** The item under a point of the window that a line can be joined to. */
   const joinable = (clientX: number, clientY: number, but?: string) => {
     for (const el of document.elementsFromPoint(clientX, clientY)) {
@@ -412,8 +422,15 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
 
   const pointers = useRef(new Map<number, Pt>());
   const lastDown = useRef({ at: 0, x: 0, y: 0 });
+  const pending = useRef<number>(undefined);
+  const stopPreview = () => {
+    if (pending.current !== undefined) cancelAnimationFrame(pending.current);
+    pending.current = undefined;
+  };
+  useLayoutEffect(() => stopPreview, []);
   /** Lets go of the gesture in hand without keeping what it did. */
   function drop() {
+    stopPreview();
     gesture.current = undefined;
     setPreview(undefined);
     setDraft(undefined);
@@ -485,7 +502,12 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         setSel([item.id]);
         return setEditing(item.id);
       }
-      if (e.shiftKey) return setSel(sel.includes(item.id) ? sel.filter((s) => !ids.includes(s)) : [...new Set([...sel, ...ids])]);
+      if (e.shiftKey) {
+        const next = new Set(sel);
+        const remove = next.has(item.id);
+        for (const id of ids) remove ? next.delete(id) : next.add(id);
+        return setSel([...next]);
+      }
       const already = sel.includes(item.id);
       const moving = (already ? sel : ids).flatMap((s) => real.get(s) ?? []).filter((i) => !i.lock);
       if (!already) setSel(ids);
@@ -573,6 +595,29 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     return { ...base, ...at, ...words, kind: "shape", size: 16, align: "center", shape, fill: look.fill, stroke: look.stroke, sw: look.strokeSize, dash: "solid" };
   }
 
+  function pickBand(g: Extract<Gesture, { kind: "band" }>, box: Box) {
+    const found = new Set(g.kept);
+    const taken = new Set<string>();
+    for (const item of items) {
+      if (item.lock || (item.group && taken.has(item.group)) || !touches(boundsOf(item, byId), box)) continue;
+      if (item.group) taken.add(item.group);
+      for (const id of unit(item)) found.add(id);
+    }
+    const ids = [...found];
+    if (ids.length !== sel.length || ids.some((id, i) => id !== sel[i])) setSel(ids);
+  }
+
+  const drawPreview = useEvent(() => {
+    pending.current = undefined;
+    const g = gesture.current;
+    if (g?.kind === "draw") setDraft(strokeOf(g));
+    if (g?.kind === "band" && g.end) {
+      const box = around([g.start, g.end]);
+      setBand(box);
+      pickBand(g, box);
+    }
+  });
+
   function onPointerMove(e: ReactPointerEvent) {
     const p = toBoard(e.clientX, e.clientY);
     if (e.pointerType !== "touch") pushPresence({ cursor: { x: R(p.x), y: R(p.y) } });
@@ -590,10 +635,9 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       return setView({ k, x: mid.x - ((g.mid.x - g.view.x) / g.view.k) * k, y: mid.y - ((g.mid.y - g.view.y) / g.view.k) * k });
     }
     if (g.kind === "band") {
-      const box = around([g.start, p]);
-      setBand(box);
-      const found = items.filter((item) => !item.lock && touches(boundsOf(item, byId), box)).flatMap(unit);
-      return setSel([...new Set([...g.kept, ...found])]);
+      g.end = p;
+      pending.current ??= requestAnimationFrame(() => flushSync(drawPreview));
+      return;
     }
     if (g.kind === "draw") {
       const last = g.points.at(-1)!;
@@ -601,7 +645,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       g.points.push(p);
       // A stroke at its most points loses every other one, so a long stroke keeps its whole path.
       if (g.points.length * 2 > MAX_POINTS) g.points = g.points.filter((_, i) => i % 2 === 0 || i === g.points.length - 1);
-      return setDraft(strokeOf(g));
+      pending.current ??= requestAnimationFrame(() => flushSync(drawPreview));
+      return;
     }
     if (g.kind === "erase") {
       for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
@@ -716,6 +761,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     if (!pointers.current.delete(e.pointerId)) return;
     const g = gesture.current;
     if (!g) return;
+    stopPreview();
     gesture.current = undefined;
     setBand(undefined);
     setGuides([]);
@@ -728,6 +774,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       return;
     }
     if (e.type === "pointercancel") return drop();
+    if (g.kind === "band" && g.end) return pickBand(g, around([g.start, toBoard(e.clientX, e.clientY)]));
     if (g.kind === "move") {
       if (g.moved && preview) run(settle({ change: [...preview.values()] }, items, real));
       else if (g.only) setSel(g.only);
@@ -737,7 +784,11 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       if (preview) run(settle({ change: [...preview.values()] }, items, real));
       return;
     }
-    if (g.kind === "draw") return run({ add: [strokeOf(g)] });
+    if (g.kind === "draw") {
+      const stroke = strokeOf(g);
+      setDraft(stroke);
+      return run({ add: [stroke] });
+    }
     if (g.kind === "erase") return run(settle({ remove: [...g.ids] }, items, real));
     if (g.kind === "make") {
       const item = draft ?? made(g, g.start, e, true);
@@ -1151,7 +1202,11 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         style={{ backgroundSize: `${step}px ${step}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
         onPointerDown={onPointerDown}
         // What is in hand is drawn in the frame its pointer moved in, not in a task React finds time for after it.
-        onPointerMove={(e) => flushSync(() => onPointerMove(e))}
+        onPointerMove={(e) => {
+          const g = gesture.current;
+          if (!g || g.kind === "band" || g.kind === "draw") onPointerMove(e);
+          else flushSync(() => onPointerMove(e));
+        }}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onPointerLeave={() => pushPresence({ cursor: undefined }, true)}
