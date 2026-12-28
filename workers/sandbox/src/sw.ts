@@ -810,8 +810,10 @@ function giveHanded(id: string): Response {
   if (!file) return new Response(null, { status: 204 });
   file.given?.();
   const name = encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(file.name))).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
-  // No type of its own: WebKit would put that type's ending on the name.
-  return new Response(file.blob, { headers: { "content-type": "application/x-download", "content-disposition": `attachment; filename*=UTF-8''${name}`, "x-content-type-options": "nosniff" } });
+  // A named file goes without its type: WebKit would put that type's ending on the name. One with no name goes with it, for
+  // the browser to choose both (asFile says why never as application/octet-stream).
+  const type = name || /^(application\/octet-stream\b.*)?$/i.test(file.blob.type) ? "application/x-download" : file.blob.type;
+  return new Response(file.blob, { headers: { "content-type": type, "content-disposition": name ? `attachment; filename*=UTF-8''${name}` : "attachment", "x-content-type-options": "nosniff" } });
 }
 
 /** How many redirects of the app's server a download follows. */

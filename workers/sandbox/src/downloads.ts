@@ -72,7 +72,7 @@ export function watchDownloads(reserved: string, notSaved: string, handed: strin
       const base64 = /;\s*base64\s*$/i.test(m[1]);
       // Percent-encoded bytes, one character each.
       const bytes = unescape(m[2]);
-      return new Blob([Uint8Array.from(base64 ? atob(bytes) : bytes, (c) => c.charCodeAt(0))]);
+      return new Blob([Uint8Array.from(base64 ? atob(bytes) : bytes, (c) => c.charCodeAt(0))], { type: m[1].replace(/;\s*base64\s*$/i, "") });
     } catch {
       return undefined;
     }
@@ -84,7 +84,7 @@ export function watchDownloads(reserved: string, notSaved: string, handed: strin
   };
   let before = Promise.resolve();
   let handing = false;
-  /** Gives the person `blob`, as a file called `name`. */
+  /** Gives the person `blob`, as a file called `name`, or without one as the browser names it. */
   const give = (blob: Blob, name: string) => {
     if (byBlob) {
       const href = URL.createObjectURL(blob);
@@ -94,7 +94,7 @@ export function watchDownloads(reserved: string, notSaved: string, handed: strin
       return;
     }
     // One after another: a navigation ends the one before it that has no answer yet.
-    before = before.then(() => handOver(blob, name)).catch((e: unknown) => failed("not handed over", String(e), name));
+    before = before.then(() => handOver(blob, name)).catch((e: unknown) => failed("not handed over", String(e), name || "download"));
   };
   const handOver = async (blob: Blob, name: string) => {
     const answer = await ask<{ id: string }>({ type: "alto:hand-over", blob, name });
@@ -141,7 +141,7 @@ export function watchDownloads(reserved: string, notSaved: string, handed: strin
         link.removeAttribute("href");
         queueMicrotask(() => link.hasAttribute("href") || link.setAttribute("href", href));
       }
-      if (made) give(made, download || "download");
+      if (made) give(made, download);
       else void start(url, download);
     });
   for (const type of ["click", "auxclick"]) window.addEventListener(type, watch, true);
