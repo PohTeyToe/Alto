@@ -1,5 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
+import { pendingIndex, type Entry } from "./files/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
 import { SESSION_ID } from "./agent-sessions";
 import { randomId, timingSafeEqual } from "./b64";
@@ -353,30 +354,12 @@ type RefusalMarker = true | { before: number };
 const FORK_PARTS = 100;
 /** A fork left unfinished this long is deleted. */
 const FORK_ABANDONED_MS = 86400_000;
-/**
- * What the app's index holds of a file beside people's roles, and only the file changes: whether it is open to the web,
- * until when a link works, its room, whether it is in Trash and others have work in it there, and whose it is once that changed (hand-over.ts). (Its size and when it changed are sent again as it is used.)
- */
-type Fact = "web" | "links" | "room" | "trash" | "work" | "owner";
-/** One thing the index holds of a file: a fact, or one person's role. */
-type Entry = Fact | { user: string };
 /** A share link that opens nothing: never made, turned off, expired, or its file gone. One answer, so none says which, nor that there is a file. */
 const noLink = () => fail("bad-key", "This share link doesn't work. It may be cut short, turned off or expired. Ask for a new one.", 403);
 const REMOVED = "The file's owner removed you. Only they can add you again.";
 /** The most characters of a file's name the question before a join shows. */
 const NAME_SHOWN = 80;
 
-/** "unindexed": what the app's index may not have yet, how often sending it failed, and when it is sent next (AppRunner #index). `title`: the file's as it went to Trash. */
-interface Unindexed {
-  users: string[];
-  facts?: Fact[];
-  title?: string | null;
-  tries: number;
-  at: number;
-}
-/** The wait before that is sent again: this, four times as long after each try, INDEX_WAIT_MAX_MS at most. */
-const INDEX_WAIT_MS = 10_000;
-const INDEX_WAIT_MAX_MS = 6 * 3600_000;
 /** How long the index is waited for: by whoever made the change, and by a wake that has more to do. An answer that comes later still counts. */
 const INDEX_SEND_MS = 10_000;
 
@@ -474,6 +457,7 @@ export class AppRunner extends DurableObject<Env> {
   #callerTickets = new Map<string, CallerTicket>();
   /** Calls into the facet now running (#withFacet). */
   #busy = 0;
+  readonly #pendingIndex = pendingIndex(() => this.#kv);
   /** The running build's onUpgrade while it runs, and that build: every call into the facet waits for it (#upgraded). */
   #upgrading?: { bundleHash: string; run: Promise<void> };
   /** The rows the running facet had written at the last call that may write; a change AppStore hasn't heard yet, and when it last did (#noteChange). */
@@ -495,7 +479,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#dropCopies();
     void this.#shut();
     // The object before this one ended with something on its way to the index.
-    if (this.#kv.get("unindexed")) this.ctx.waitUntil(this.#wakeForIndex().catch((e) => log("index-wake-error", { message: e instanceof Error ? e.message : String(e) })));
+    if (this.#pendingIndex.read()) this.ctx.waitUntil(this.#wakeForIndex().catch((e) => log("index-wake-error", { message: e instanceof Error ? e.message : String(e) })));
   }
 
   /**
@@ -596,7 +580,7 @@ export class AppRunner extends DurableObject<Env> {
         const maker = this.#kv.get<Maker>("maker");
         // While the app doesn't start, whatever arms this: a schedule its failing onUpgrade makes, say.
         const own = at === null ? Infinity : Math.max(at, this.#kv.get<NotStarted>("not-started")?.until ?? 0);
-        const next = Math.min(own, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#kv.get<Unindexed>("unindexed")?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity, this.#kv.get<HandOver>("hand-over")?.due ?? Infinity);
+        const next = Math.min(own, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#pendingIndex.read()?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity, this.#kv.get<HandOver>("hand-over")?.due ?? Infinity);
         return next === Infinity ? storage.deleteAlarm() : storage.setAlarm(next);
       },
       log: (event, fields) => log(event, { app: this.#meta()?.app, ...fields }),
@@ -1570,7 +1554,7 @@ export class AppRunner extends DurableObject<Env> {
       knew = true;
     }
     // Sent later, it would have the index know them again.
-    if (this.#kv.get<Unindexed>("unindexed")?.users.includes(user) && !(await this.#indexed(meta, { user }))) throw new Error("The app's index didn't hear that they left.");
+    if (this.#pendingIndex.read()?.users.includes(user) && !(await this.#indexed(meta, { user }))) throw new Error("The app's index didn't hear that they left.");
     for (const g of this.#agents().revokeUser(user)) await this.#agentGone(g);
     // They can save nothing more by now.
     if (await this.#forgetPrivate(user)) knew = true;
@@ -3428,7 +3412,7 @@ export class AppRunner extends DurableObject<Env> {
         return as(() => this.#meta()?.deleted, async (deleted) => {
           if (deleted === undefined) return this.#finishRestore(meta);
           const mayHold = this.#kv.get("private") !== undefined;
-          await store.trash(meta.app, className, name, meta.owner, this.#kv.get<Unindexed>("unindexed")?.title ?? null, deleted, mayHold);
+          await store.trash(meta.app, className, name, meta.owner, this.#pendingIndex.read()?.title ?? null, deleted, mayHold);
           await this.#drive(meta).trash(meta.app, this.#id(meta));
           // Here, not as a fact of its own: a restore that comes late has all of this sent again.
           if (mayHold) await store.setOthersWork(className, name, await this.#othersWork(meta));
@@ -3445,44 +3429,26 @@ export class AppRunner extends DurableObject<Env> {
   /** The same, and then "unindexed" has it no more. False: it couldn't. */
   async #indexed(meta: Meta, what: Entry): Promise<boolean> {
     try {
-      await this.#send(meta, what);
+      await this.#pendingIndex.send(what, () => this.#send(meta, what));
     } catch (e) {
       log("index-error", { app: meta.app, what: typeof what === "string" ? what : "role", message: e instanceof Error ? e.message : String(e) });
       return false;
     }
-    const left = this.#kv.get<Unindexed>("unindexed");
-    if (!left) return true;
-    const users = typeof what === "string" ? left.users : left.users.filter((u) => u !== what.user);
-    const facts = left.facts?.filter((f) => f !== what) ?? [];
-    if (users.length || facts.length) this.#kv.put("unindexed", { ...left, users, facts } satisfies Unindexed);
-    else this.#kv.delete("unindexed");
     return true;
   }
 
   /**
    * Every change of what the app's index holds of this file goes there through here. When the index can't be told, or a
    * restart comes first, the file sends it again by itself (alarm, constructor): nobody has to make the change again.
-   * Called with nothing awaited since the change, so both are one write; a caller that has to wait calls #unindexed first.
+   * Called with nothing awaited since the change, so both are one write; a caller that has to wait records the pending entry first.
    * Deleted for good meanwhile, there is no change to tell of (#kv kept none), and the caller hears so.
    */
   async #index(meta: Meta, what: Entry): Promise<void> {
     if (!this.#meta()) throw new FileGone();
-    this.#unindexed(what);
+    this.#pendingIndex.add(what);
     if (await within(INDEX_SEND_MS, this.#indexed(meta, what)).catch(() => false)) return;
-    this.#unindexed(what);
+    this.#pendingIndex.add(what);
     await this.#wakeForIndex();
-  }
-
-  /** Keeps that `what` is still to be sent (#index), INDEX_WAIT_MS from now at the latest. `title`: of a file going to Trash. */
-  #unindexed(what: Entry, title?: string | null) {
-    const was = this.#kv.get<Unindexed>("unindexed");
-    this.#kv.put("unindexed", {
-      users: [...new Set([...(was?.users ?? []), ...(typeof what === "string" ? [] : [what.user])])],
-      facts: [...new Set([...(was?.facts ?? []), ...(typeof what === "string" ? [what] : [])])],
-      title: title === undefined ? was?.title : title,
-      tries: 0,
-      at: Math.min(was?.at ?? Infinity, Date.now() + INDEX_WAIT_MS),
-    } satisfies Unindexed);
   }
 
   /**
@@ -3490,18 +3456,18 @@ export class AppRunner extends DurableObject<Env> {
    * restart in between, which is what has the rest sent (constructor). The wake holds nobody up, since nobody is in it.
    */
   async #trashUnindexed(title?: string | null): Promise<void> {
-    this.#unindexed("trash", title);
+    const at = this.#pendingIndex.add("trash", title);
     this.#schedulesOnce?.forget();
-    await this.ctx.storage.setAlarm(this.#kv.get<Unindexed>("unindexed")!.at);
+    await this.ctx.storage.setAlarm(at);
   }
 
   /** Wakes the file by when "unindexed" is sent next (alarm). Without one it does nothing. */
   async #wakeForIndex(): Promise<void> {
-    if (!this.#kv.get("unindexed")) return;
+    if (!this.#pendingIndex.read()) return;
     // Left in a file deleted for good: it would wake for this without end.
     if (!this.#meta()) return void this.#kv.delete("unindexed");
     const set = await this.ctx.storage.getAlarm();
-    const next = this.#kv.get<Unindexed>("unindexed")?.at;
+    const next = this.#pendingIndex.read()?.at;
     if (next === undefined || (set !== null && set <= next)) return;
     this.#schedulesOnce?.forget();
     await this.ctx.storage.setAlarm(next);
@@ -3518,7 +3484,7 @@ export class AppRunner extends DurableObject<Env> {
     // Out: being on it again later doesn't bring the ask back.
     if (role === null && this.#kv.get<HandOver>("hand-over")?.to === user) this.#dropHandOver(meta);
     // In the same write: a restart before the index has it leaves this to say so.
-    this.#unindexed({ user });
+    this.#pendingIndex.add({ user });
     const vias = this.#vias();
     if (role === null) delete vias[user];
     else if (!was || how.via) vias[user] = { via: how.via ?? "direct" };
@@ -3776,7 +3742,7 @@ export class AppRunner extends DurableObject<Env> {
     const was = this.#grants().grants[who];
     if (lost.length) {
       this.#kv.put("links", { ...this.#kv.get<Record<string, Link>>("links"), ...Object.fromEntries([...lost.map((l) => ({ ...l, revokedAt: Date.now() })), ...made.map((m) => m.link)].map((l) => [l.id, l])) });
-      this.#unindexed("links");
+      this.#pendingIndex.add("links");
     }
     // What the owner takes away stays away (#joinCaps). Leaving on one's own changes nothing here.
     if (!left) {
@@ -4024,7 +3990,7 @@ export class AppRunner extends DurableObject<Env> {
   async #reserve(meta: Meta, user: string): Promise<No | undefined> {
     const bytes = await this.#stored();
     this.#kv.put("hand-reserved", user);
-    this.#unindexed("owner");
+    this.#pendingIndex.add("owner");
     await this.#wakeForIndex();
     await this.#store(meta.app).setComing(meta.className, meta.name, user);
     const use: StorageUse & { ok: boolean } = await this.ctx.exports.Workspace.getByName(user).storageSet(user, "files", fileKey(meta), bytes, true);
@@ -4079,10 +4045,7 @@ export class AppRunner extends DurableObject<Env> {
     const at = Date.now();
     this.#queueAccess({ type: "role", user: from, role: "editor", rev: this.#bump(), at });
     this.#queueAccess({ type: "role", user, ...(was ? { was } : {}), rev: this.#bump(), at });
-    this.#unindexed({ user: from });
-    this.#unindexed({ user });
-    this.#unindexed("owner");
-    this.#unindexed("web");
+    this.#pendingIndex.add([{ user: from }, { user }, "owner", "web"]);
     this.#refusedTold.clear();
     log("handed-over", { app: meta.app, class: meta.className, from, to: user });
   }
@@ -5667,12 +5630,9 @@ export class AppRunner extends DurableObject<Env> {
     }
     // What the app's index hasn't got yet: in Trash too, since what is put back is listed as it was.
     const meta = this.#meta();
-    const owed = this.#kv.get<Unindexed>("unindexed");
-    if (meta && owed && Date.now() >= owed.at) {
-      await within(INDEX_SEND_MS, Promise.all([...owed.users.map((user) => ({ user })), ...(owed.facts ?? [])].map((what: Entry) => this.#indexed(meta, what)))).catch(() => {});
-      const left = this.#meta() && this.#kv.get<Unindexed>("unindexed");
-      if (left) this.#kv.put("unindexed", { ...left, tries: left.tries + 1, at: Date.now() + Math.min(INDEX_WAIT_MS * 4 ** (left.tries + 1), INDEX_WAIT_MAX_MS) } satisfies Unindexed);
-    }
+    if (meta) await this.#pendingIndex.retry((entries) =>
+      within(INDEX_SEND_MS, Promise.all(entries.map((what) => this.#indexed(meta, what)))).catch(() => {}),
+    );
     if (Date.now() >= (this.#kv.get<number>("sockets-until") ?? Infinity)) await this.#closeExpired();
     await this.#handOverDue();
     await this.#woken();
