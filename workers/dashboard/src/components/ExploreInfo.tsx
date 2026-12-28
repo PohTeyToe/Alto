@@ -1,6 +1,6 @@
 // The panel beside Explore: all there is to say of the app whose row was pressed, and what can be done with it. It is the
 // one Library has (alto-ui/app-info), with its own styles kept inside it (../../explore/scoped-css.ts), and Alto answers it
-// right here, as it answers Library's (lib/files-app.ts appSays). Signed out the store's lists can't be read, so it says
+// right here, as it answers Library's (files/files-app.ts appSays). Signed out the store's lists can't be read, so it says
 // what Explore's own row does. It is drawn in Layout's place beside the page (PagePanels.tsx BesidePage), out of the
 // scrolling page and of its styles.
 import "alto-ui/kit/motion.css?scoped=app-info";
@@ -21,7 +21,7 @@ import { CATEGORIES, OTHER_CATEGORY } from "../../explore/categories";
 import { onAppsChanged } from "../lib/apps";
 import { CloudError, useAccount } from "../lib/cloud";
 import { hostLabel, openHomeFile, stillComing, type FileTree, type HomeFile } from "../lib/files";
-import { appOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../lib/files-app";
+import { appOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../files/files-app";
 import { openOther, OTHER } from "../lib/other-apps";
 import { usePinned } from "../lib/pinned";
 import { OPEN_FORK, tryApp, type ForkAsk } from "../lib/sandbox";

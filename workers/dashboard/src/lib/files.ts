@@ -10,7 +10,7 @@
 import { noteAppOpened } from "./opened-apps";
 import { deviceId } from "./account-resource";
 import { bytesHash } from "./swbn/integrity";
-import { forksOf, mayFork } from "./file-fork";
+import { forksOf, mayFork } from "../files/file-fork";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { signedOutOf } from "./live-workers/saved-hosts";
 import { signIn } from "./sign-in";

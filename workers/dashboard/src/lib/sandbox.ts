@@ -29,7 +29,7 @@ import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "../drafts/drafts";
 import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
-import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "./files-app";
+import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "../files/files-app";
 import { ADD, addOthers, openedOther, openOther, OTHER } from "./other-apps";
 import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "./public-apps";
 import { watchAiGateway } from "./roles-account";
@@ -479,7 +479,7 @@ async function cloudRequest(
       return {};
     }
     case "alto:files-do": {
-      // The Files app: rename, move, delete (the shell asks first), share, fork and Trash, and its hosts' folders (src/lib/files-app.ts). Any
+      // The Files app: rename, move, delete (the shell asks first), share, fork and Trash, and its hosts' folders (src/files/files-app.ts). Any
       // other app: rename, move, delete and share on one of its own files, named by its address (alto.files.list()),
       // as its own start page's menu does; a move names the folder by its path, and the shell asks before a delete.
       const files = mayListFiles(did);
@@ -502,7 +502,7 @@ async function cloudRequest(
     }
     case "alto:files-all":
     case "alto:files-open-in": {
-      // The Files app only: every file's place, never its data (src/lib/files-app.ts).
+      // The Files app only: every file's place, never its data (src/files/files-app.ts).
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app lists every file.");
       if (msg.type === "alto:files-all") return { ...(await allFiles(did, isBrowseApp(did) && (current.build ?? 0) >= BROWSE_ASKS_AGAIN, (current.build ?? 0) >= BROWSE_PARTS)) };
       // New › App in Browse.

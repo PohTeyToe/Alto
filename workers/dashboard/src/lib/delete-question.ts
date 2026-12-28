@@ -1,6 +1,6 @@
 // Alto's own question before a file is deleted, in one place: what Delete does to each file (files.ts deleteKind), in
 // words. The start page asks it of the files selected there (src/start/StartPane.tsx). The shell asks it when an app
-// deletes a file (alto.files.delete: the Files app any file, another app one of its own; src/lib/files-app.ts), so no
+// deletes a file (alto.files.delete: the Files app any file, another app one of its own; src/files/files-app.ts), so no
 // app has to know, or guess, whether Delete trashes a file, deletes it for good or only takes it off the person's list.
 
 import { DEVICE, deleteKind, type HomeFile } from "./files";

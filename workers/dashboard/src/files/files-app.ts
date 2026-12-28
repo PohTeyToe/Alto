@@ -7,48 +7,48 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, oldFavorites, PIN, pinKey, removeHomePins, showOnHome, sourceLabel, type AppSummary, type HomePin, type InstalledApp, type SavedHome } from "./apps";
+import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, oldFavorites, PIN, pinKey, removeHomePins, showOnHome, sourceLabel, type AppSummary, type HomePin, type InstalledApp, type SavedHome } from "../lib/apps";
 import { copyOf } from "../../app-moves";
-import { accountsOf } from "./accounts";
+import { accountsOf } from "../lib/accounts";
 import { forkPlan } from "./file-fork";
-import { forkFile, forkRefusal } from "./fork";
-import { worksOutside } from "./works-outside";
-import { appFileText, builtListing, servesMcp, builtFiles, type BuiltFile } from "./hosted";
-import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "./dependency-list";
-import { callByDid, fileCopy } from "./backend";
-import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, FOLDERS, ownCloudTree, peopleComing, loadAccount } from "./cloud";
-import { cloudSignIn, liveWorkerHosts } from "./live-workers/hosts";
-import { parseHostInput } from "./live-workers/host-client";
-import { CLOUD, purgeAt } from "./live-workers/model";
-import { addHost, loadHosts } from "./live-workers/saved-hosts";
-import { listDevApps, promotedApp } from "./dev-store";
-import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
-import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile, type TrashFile } from "./files";
+import { forkFile, forkRefusal } from "../lib/fork";
+import { worksOutside } from "../lib/works-outside";
+import { appFileText, builtListing, servesMcp, builtFiles, type BuiltFile } from "../lib/hosted";
+import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../lib/dependency-list";
+import { callByDid, fileCopy } from "../lib/backend";
+import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, FOLDERS, ownCloudTree, peopleComing, loadAccount } from "../lib/cloud";
+import { cloudSignIn, liveWorkerHosts } from "../lib/live-workers/hosts";
+import { parseHostInput } from "../lib/live-workers/host-client";
+import { CLOUD, purgeAt } from "../lib/live-workers/model";
+import { addHost, loadHosts } from "../lib/live-workers/saved-hosts";
+import { listDevApps, promotedApp } from "../lib/dev-store";
+import { deleteAsk, leaveAsk, type DeletePrompt } from "../lib/delete-question";
+import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile, type TrashFile } from "../lib/files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
-import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker";
-import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "./pinned";
-import { getLiveFile, notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
-import { openWebTarget } from "./open-web-close.ts";
-import { removalOf, removeSaid } from "./remove-app";
-import { triedInCloud } from "./try-files";
-import { isBrowseApp, mayListFiles, slotKeys, TUCKED } from "./public-apps";
-import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "./permissions";
-import { loadCloudAi } from "./ai-account";
-import { limitOf, localSpent, setLimit } from "./ai-budget";
-import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "./ai-spend";
-import { loadRoles } from "./roles-account";
-import { loadCloudConnections } from "./connections-account";
-import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "./other-apps";
-import { publisherLabel } from "./publisher";
-import { declares } from "./swbn/manifest";
-import { storeOpen } from "./catalog";
-import { say, sayWhile } from "./say";
-import { fileName } from "./shown-name";
-import { HOME_TAB_ID, NEW_TAB_ID, STORE_ID } from "./tab-ids";
-import { mine } from "./brought";
-import { channelOptions, checkForUpdate, currentChannel, feedUrl, followedAddress, installUpdate, setChannel, setUpdateMode, takesUpdates, updateMode, updateStatus } from "./updates";
-import { releaseLabel } from "./swbn/release";
-import type { UpdateMode } from "./swbn/updates";
+import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "../lib/picker";
+import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "../lib/pinned";
+import { getLiveFile, notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "../lib/live-files";
+import { openWebTarget } from "../lib/open-web-close.ts";
+import { removalOf, removeSaid } from "../lib/remove-app";
+import { triedInCloud } from "../lib/try-files";
+import { isBrowseApp, mayListFiles, slotKeys, TUCKED } from "../lib/public-apps";
+import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "../lib/permissions";
+import { loadCloudAi } from "../lib/ai-account";
+import { limitOf, localSpent, setLimit } from "../lib/ai-budget";
+import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "../lib/ai-spend";
+import { loadRoles } from "../lib/roles-account";
+import { loadCloudConnections } from "../lib/connections-account";
+import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../lib/other-apps";
+import { publisherLabel } from "../lib/publisher";
+import { declares } from "../lib/swbn/manifest";
+import { storeOpen } from "../lib/catalog";
+import { say, sayWhile } from "../lib/say";
+import { fileName } from "../lib/shown-name";
+import { HOME_TAB_ID, NEW_TAB_ID, STORE_ID } from "../lib/tab-ids";
+import { mine } from "../lib/brought";
+import { channelOptions, checkForUpdate, currentChannel, feedUrl, followedAddress, installUpdate, setChannel, setUpdateMode, takesUpdates, updateMode, updateStatus } from "../lib/updates";
+import { releaseLabel } from "../lib/swbn/release";
+import type { UpdateMode } from "../lib/swbn/updates";
 
 /**
  * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as
@@ -602,7 +602,7 @@ export async function permissionsOf(asked: string, pressed: boolean): Promise<{ 
   } else if (op) {
     if (!isCapability(cap)) throw new CloudError("bad-request", "Alto has no such permission.");
     // One listening now stops, as a Turn off in Settings does.
-    if (cap === "microphone") void import("./capabilities/voice").then((voice) => voice.stopVoice(did));
+    if (cap === "microphone") void import("../lib/capabilities/voice").then((voice) => voice.stopVoice(did));
     await setGrant(did, cap, op === "off" ? "denied" : undefined);
   }
   const [answers, roles] = await Promise.all([grantsOf(did), loadRoles()]);

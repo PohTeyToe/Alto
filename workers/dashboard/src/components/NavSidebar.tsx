@@ -1,5 +1,5 @@
 import { createContext, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
-import { canRename, changeFile } from "../lib/change-file";
+import { canRename, changeFile } from "../files/change-file";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { LazyPart } from "./ErrorBoundary";
 import { folderPicture } from "alto-ui/folder";

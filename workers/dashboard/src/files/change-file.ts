@@ -1,9 +1,9 @@
 // What the shell's own pages do to a file from its menu (a start page's card, the sidebar's row): rename, move,
-// delete or share it, as the Files app does (lib/files-app.ts).
-import { CLOUD } from "./live-workers/model";
+// delete or share it, as the Files app does (files/files-app.ts).
+import { CLOUD } from "../lib/live-workers/model";
 import { filesChange } from "./files-app";
-import type { HomeFile } from "./files";
-import { eraseAppData, openShare } from "./sandbox";
+import type { HomeFile } from "../lib/files";
+import { eraseAppData, openShare } from "../lib/sandbox";
 
 /**
  * Renames, moves, deletes or shares the file. The page asked before a delete already, and says so (deleteGuards).
