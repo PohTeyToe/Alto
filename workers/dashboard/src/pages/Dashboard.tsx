@@ -70,7 +70,7 @@ import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { showHome } from "../lib/first-picture";
 import { useHomeView } from "../lib/home-view";
 import { useStorePlace } from "../lib/store-role";
-import { STORE_ID, STORE_PATH } from "../lib/tab-ids";
+import { STORE_ID, STORE_PATH } from "../tabs/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { fileShellTiming } from "../lib/error-filing";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";

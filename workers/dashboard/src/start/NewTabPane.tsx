@@ -1,4 +1,4 @@
-// A new tab's page (lib/tab-ids.ts NEW_TAB_ID), which the strip's plus opens: as a browser's new tab is, a field to
+// A new tab's page (tabs/tab-ids.ts NEW_TAB_ID), which the strip's plus opens: as a browser's new tab is, a field to
 // search from, what the person pinned, the shell's own pages, and what they may want next, the files and apps they used
 // last, over Home's wallpaper. Each is a tile: its picture over its name, as Home has its icons. A name typed in the field is searched for
 // here, in the page, as Search's dialog finds it (components/QuickOpen.tsx useFound).
@@ -31,7 +31,7 @@ import { browseAt, openBrowse } from "../lib/open-browse";
 import { appPin, folderPin, pinnedThings, usePinned } from "../lib/pinned";
 import { failed } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
-import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../lib/tab-ids";
+import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../tabs/tab-ids";
 import { closeTab, replaceTab, setTabInfo } from "../tabs/tabs";
 import { useFiles } from "../files/use-files";
 import { useKept } from "../lib/use-kept";

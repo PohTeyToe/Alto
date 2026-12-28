@@ -8,7 +8,7 @@ import { ROLES } from "../../../../packages/app-bundle/src/app-roles";
 import { CHAT_ENTRY } from "./public-apps";
 import { pickedApp, roleHolder, type Holder } from "./role-holder";
 import { plainName } from "./shown-name";
-import { HOME_TAB_ID, NEW_TAB_ID } from "./tab-ids";
+import { HOME_TAB_ID, NEW_TAB_ID } from "../tabs/tab-ids";
 import { STORE_NAME } from "../name";
 import { useTabInfo, useTabSelection } from "../tabs/tabs";
 

@@ -44,7 +44,7 @@ import { useFiles } from "../files/use-files";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useAddMenu } from "../apps/NewApp";
 import { closeTab, setTabInfo } from "../tabs/tabs";
-import { startAppId } from "../lib/tab-ids";
+import { startAppId } from "../tabs/tab-ids";
 import { become, pickedHere } from "./become";
 import type { LiveFile } from "../lib/live-files";
 import { alone, errorLine, floatBar, appMessage, appPane, appLoading, appStage, appFrame, barFocus, marqueeBand } from "../components/looks";

@@ -2,7 +2,7 @@ import type { DevApp } from "../lib/dev-store";
 import type { EmbeddedSelection } from "../lib/embeds";
 import { useSyncExternalStore } from "react";
 import { deviceStore } from "../lib/device-store";
-import { LIBRARY_ID, STORE_ID, isBuiltinId } from "../lib/tab-ids";
+import { LIBRARY_ID, STORE_ID, isBuiltinId } from "./tab-ids";
 import { noteActivity, startWork } from "../lib/work";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the

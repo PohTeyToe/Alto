@@ -25,7 +25,7 @@ import { hostsThat, useFiles } from "../files/use-files";
 import { searchName } from "../../former-names";
 import { openSettings } from "../settings/open";
 import { type SettingsPane, SETTINGS_FINDS } from "../settings/panes";
-import { STORE, STORE_PATH } from "../lib/tab-ids";
+import { STORE, STORE_PATH } from "../tabs/tab-ids";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../name";
 
 const findNote = "find-note m-0 p-2.5 text-(color:--find-ink-2) [&.error]:text-danger";

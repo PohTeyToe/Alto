@@ -1,12 +1,12 @@
 // Where the shell's pages are named. Home, which is Alto, is the first tab, always there (Layout.tsx HomeTab). The
-// other, Explore, opens as a tab (lib/tab-ids.ts PAGE_TABS), so the strip is where it shows while it is open; it is
+// other, Explore, opens as a tab (tabs/tab-ids.ts PAGE_TABS), so the strip is where it shows while it is open; it is
 // picked in the sidebar, under New, from a phone's menu (both NavSidebar.tsx), and from a new tab's page
 // (start/NewTabPane.tsx). Two more open in a tab and are not listed here: Chat, which the assistant's face has, and
 // Agents, which is in Settings (Settings.tsx AgentsSection).
 import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import { useStorePlace } from "../lib/store-role";
-import { STORE_PATH } from "../lib/tab-ids";
+import { STORE_PATH } from "../tabs/tab-ids";
 import { useTabInfo } from "../tabs/tabs";
 import { activeAppId } from "../pages/AppView";
 import { AppIcon } from "./AppIcon";

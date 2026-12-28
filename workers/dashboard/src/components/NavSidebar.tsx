@@ -14,7 +14,7 @@ import { glassParts, onThemeChanged, sidebarFloats } from "../lib/theme";
 import { useOpenedApps } from "../lib/opened-apps";
 import { useRemovals } from "../lib/remove-app";
 import { isAppItself } from "../lib/live-files";
-import { NEW_TAB_ID, startId } from "../lib/tab-ids";
+import { NEW_TAB_ID, startId } from "../tabs/tab-ids";
 import { isUnread } from "../lib/cloud";
 import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { openHomeFile, type HomeFile } from "../lib/files";

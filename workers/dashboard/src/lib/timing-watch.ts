@@ -9,7 +9,7 @@ import { OPEN_AGENT_SESSION } from "./agent-start";
 import { tabAt } from "./file-addresses";
 import { OPEN_LIVE_FILE } from "./sandbox";
 import { OPEN_DRAFT } from "./shell-actions";
-import { NEW_TAB_ID, isStartId } from "./tab-ids";
+import { NEW_TAB_ID, isStartId } from "../tabs/tab-ids";
 import { getTabInfo } from "../tabs/tabs";
 import { appPlace, timingRows, type NETS, type Part, type Timing, type What } from "./timings";
 

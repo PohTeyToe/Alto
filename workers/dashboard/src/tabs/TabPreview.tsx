@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepOpening, useOpenings, useShowing } from "../lib/opening";
-import { isBuiltinId, isPageId } from "../lib/tab-ids";
+import { isBuiltinId, isPageId } from "./tab-ids";
 import { useTabInfo } from "./tabs";
 import { SmallSkeleton, TabPage, lay, panesOf, release } from "../components/LiveTab";
 import { SkeletonReveal } from "../components/SkeletonReveal";

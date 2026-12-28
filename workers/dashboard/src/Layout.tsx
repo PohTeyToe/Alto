@@ -46,7 +46,7 @@ import { saveTab } from "./drafts/drafts";
 import { SaveDraft } from "./drafts/SaveDraft";
 import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
-import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageTabAt } from "./lib/tab-ids";
+import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageTabAt } from "./tabs/tab-ids";
 import { accountNow, guestOf, useAccount } from "./lib/cloud";
 import { useBrought } from "./lib/brought";
 import { EXPLORE_ENTRY, isExploreApp } from "./lib/public-apps";
@@ -149,7 +149,7 @@ export function Layout() {
     if (linked && !isDraftId(linked)) openTab(linked);
   }, []);
   useEffect(() => setMain(location.pathname), [location.pathname]);
-  // A page of the shell that opens as a tab (lib/tab-ids.ts PAGE_TABS) has its tab in the strip while the person is on
+  // A page of the shell that opens as a tab (tabs/tab-ids.ts PAGE_TABS) has its tab in the strip while the person is on
   // it, however they came, and the tab remembers where in the page they were. Explore is a page only while no app that is
   // here has the store's role: that app opens in a tab of its own, in this one's place (pages/StoreOpen.tsx). While
   // everyone's is the app, there is no tab until it is known who has it.
@@ -425,7 +425,7 @@ export function Layout() {
            (--bar-surface, --bar-shadow). --header-h is its height, with the status bar's inset: the page, an app's pane
            (.app-host) and the panels start under it. It is one row, of what is open: the sidebar's toggle; Back and
            Forward (HistoryButtons.tsx; a phone has its own); Alto, which is Home, as a tab that is always there and has no
-           Close (HomeTab); the open apps' tabs, the shell's own pages among them (lib/tab-ids.ts PAGE_TABS); and at
+           Close (HomeTab); the open apps' tabs, the shell's own pages among them (tabs/tab-ids.ts PAGE_TABS); and at
            its end, while there are any, Update (a new version waits), the agents pinned to it (PinnedAgents) and Home's
            Tips; then two buttons as one group: a new tab, whose page is where one goes from and searches (start/NewTabPane.tsx),
            so the pages have no links here beside their own tabs, and all tabs (AllTabs.tsx). It has,

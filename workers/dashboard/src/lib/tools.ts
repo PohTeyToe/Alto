@@ -4,7 +4,7 @@ import { createLiveFile, liveFilesOf } from "./live-files";
 import type { Template } from "./dev-apps";
 import { listDevApps, promotedApp } from "./dev-store";
 import { getLogs } from "./logs";
-import { isDraftId } from "./tab-ids";
+import { isDraftId } from "../tabs/tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
 
 const devApps = () => import("./dev-apps");

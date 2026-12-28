@@ -20,7 +20,7 @@ import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
 import { say } from "../lib/say";
 import { getLiveFile, type LiveFile } from "../lib/live-files";
-import { startId } from "../lib/tab-ids";
+import { startId } from "../tabs/tab-ids";
 import { StartPane } from "../start/StartPane";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { promoteDevApp } from "../lib/tools";
