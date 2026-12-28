@@ -921,7 +921,8 @@ export class AppRunner extends DurableObject<Env> {
     else headers.delete("x-alto-origin");
     // When the token this came with runs out. Statewire's attach and any WebSocket stay open past the request and end then,
     // and their page or program comes back with a new token: Statewire's by itself (@alto-os/sdk/statewire), a WebSocket by
-    // the runtime. An app's other event streams (an answer being written) go on until the app ends them.
+    // the runtime. A page's or a command line's other event streams (an answer being written) go on until the app ends them;
+    // an agent's end with its token (#track, below).
     const { exp } = call.direct ?? call.agent ?? call;
     if (exp) headers.set("x-alto-expires", String(exp * 1000));
     else headers.delete("x-alto-expires");
