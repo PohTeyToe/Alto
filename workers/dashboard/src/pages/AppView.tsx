@@ -500,6 +500,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const routed = active && !side;
   /** Where the app is, in one value: whoever writes it into the history has to say what is so before the app has. */
   const at = useRef<AppPlace>(undefined);
+  /** The app said where it is and was sent on to the page the step names: until its next word the step is right, not `at`. */
+  const sentOn = useRef(false);
   // What the frame is on its way to: `step`, the app follows a link of its own to another page; a path, a step of the
   // shell's (`load`: on another load than it shows; `left`: the page has said it goes there).
   const coming = useRef<{ step: true } | { path: string; load: boolean; tries: number; left?: boolean; asked?: boolean } | undefined>(undefined);
@@ -793,6 +795,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       getTabPath(id);
     restartAt.current = undefined;
     at.current = coming.current = leftKey.current = undefined;
+    sentOn.current = false;
     const origin = sandboxOrigin(runsOn(app));
     let ran = false;
     /** The app's page was sent on as it loaded (onLocation), and hasn't answered yet that the shell owns its history. */
@@ -882,6 +885,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
             at.current = now === undefined ? null : { path: now, state: was?.state ?? null, doc };
             return;
           }
+          sentOn.current = false;
           const is = (at.current = now === undefined ? null : { path: now, state: step.state, doc });
           setTabPath(id, now);
           // The address named another page while the app launched: it goes there, and the address stays.
@@ -895,6 +899,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           if (tellsOwner)
             iframe.contentWindow?.postMessage({ type: "alto:own-history", own: ownsHistory.current, pages: true, ...(landed && next && { scroll: scrolls.current.get(stepKey.current) }) }, origin);
           if (asked) {
+            sentOn.current = true;
             const load = otherLoad(asked, { doc });
             leaving = tellsOwner && !load;
             if (load) coming.current = { path: asked.path, load, tries: 0 };
@@ -1081,7 +1086,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         const ext = shownExtension({ ext: extension }, path);
         const shownPath = ext && !path.toLowerCase().endsWith(`.${ext.toLowerCase()}`) ? `${path}.${ext}` : path;
         setFileAddress(id, { path, shown: shownPath });
-        showInUrl(id, at.current, navigateNow.current, false);
+        showInUrl(id, sentOn.current || coming.current ? undefined : at.current, navigateNow.current, false);
       };
     });
     return entry.stop;
