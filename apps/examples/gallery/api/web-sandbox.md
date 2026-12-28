@@ -118,7 +118,12 @@ For a streamed open, the boot page can send `alto:stream-range` to its service w
 
 Use a regular link such as `<a href="/sample.txt" download="notes.txt">Save notes</a>`. Include `sample.txt` in the bundle or serve it from the app. A filename in `Content-Disposition` takes precedence over the one in the link.
 
-When someone follows a same-origin download link, the sandbox asks its service worker for the file with `alto:save-file`. The reply on the message port contains the bytes as a `Blob` and an optional filename, or an error. The browser’s **Save link as** command can skip the page script that handles the click.
+Click the link to test it. The browser’s **Save link as** command can skip the page script. For a file the app generates in memory, give the link a `blob:` URL and set `download` to the suggested filename.
+
+If you’re tracing a download, the sandbox handles these messages for you.
+
+- `alto:save-file` asks the service worker to read a file at an HTTP or HTTPS address on the app’s origin. It follows up to five redirects from the app’s server. The reply contains a `Blob` and an optional filename, or an error.
+- In browsers that need an attachment URL, `alto:hand-over` gives the worker the bytes and filename. The worker returns an ID. The page requests `/__alto/handed/<id>` and waits for `alto:handed` before starting another download. The reply means the worker served or released the file. It can’t tell you whether someone saved it.
 
 ### Updates and removal
 
@@ -151,6 +156,7 @@ Keep these paths out of app routes. The sandbox handles the entire `/__alto/` pr
 | `/__alto/open` | Open a stored app directly |
 | `/__alto/proof` | Read an origin proof when available |
 | `/__alto/warm` | Warm a connection. A 204 response is expected. |
+| `/__alto/handed/` | Serve an attachment once by ID. An unused ID expires after ten seconds. |
 | `/__alto/not-saved` | Signal a failed download to the browser. Check the app’s console for the original path and error. |
 | `/__alto/assets/` and `/__alto/fonts/` | Sandbox scripts and fonts |
 | `/__alto/companion` and `/__alto/companion-relay.js` | Start a companion and forward its bundle |
