@@ -7,9 +7,10 @@ import { CopyButton } from "alto-ui/kit/copy-button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SandboxFile } from "../../shared/sandbox/files";
 import { MAX } from "../backend/src/doc";
-import { CodeField } from "./code-field";
+import { CodeField } from "../../shared/sandbox/code-field";
 import { examplePage } from "../../shared/sandbox/react";
-import { Frame, Tabs } from "./sandbox";
+import { Frame } from "../../shared/sandbox/Frame";
+import { Tabs } from "./sandbox";
 import "./example.css";
 
 /** The page's files as they were when Run was pressed. A new one runs every example again. */

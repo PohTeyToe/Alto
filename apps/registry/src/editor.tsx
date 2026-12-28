@@ -10,7 +10,7 @@ import type { useOnce } from "alto-ui/once";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { useStatewire } from "statewire";
 import { SANDBOX } from "../../shared/sandbox/files";
-import { Files } from "../../pages/src/sandbox";
+import { FileEditor } from "../../shared/sandbox/FileEditor";
 import type { Commands, State } from "../backend/src/host";
 import { draftOf, EXAMPLE, MAX, type Component, type Draft, type SandboxFile } from "../backend/src/item";
 import type { Desk } from "./assistant";
@@ -154,7 +154,7 @@ export function Editor({ component: opened, components, commands, once, connecti
           </Field>
         </div>
         <div className="editor-code">
-          <Files name="registry" files={draft.files} most={SANDBOX.files} canEdit dark={dark} onChange={(files) => (setDraft((d) => ({ ...d, files })), true)} onProblem={(text) => say({ text, problem: true })} />
+          <FileEditor name="registry" files={draft.files} most={SANDBOX.files} canEdit dark={dark} onChange={(files) => (setDraft((d) => ({ ...d, files })), true)} onProblem={(text) => say({ text, problem: true })} />
         </div>
         <div className="editor-view">
           {ran ? (

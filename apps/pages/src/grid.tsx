@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GRID, gridText, MAX, type Cell } from "../backend/src/doc";
 import { gridIn } from "./clip";
 import { PIECES } from "./pieces";
-import { Frame, Tabs } from "./sandbox";
+import { Frame } from "../../shared/sandbox/Frame";
+import { Tabs } from "./sandbox";
 import "./grid.css";
 
 /** What stands around a cell's HTML: the kit, in the page's own light or dark whatever the system's is, and its pieces in the middle. */

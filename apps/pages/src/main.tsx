@@ -102,10 +102,11 @@ import { IconPicker } from "./icon-picker";
 import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type Writer } from "./comments";
 import { Peers, whereNow, type Cursor } from "./peers";
 import { reach } from "./reach";
-import { unsaved } from "./code-field";
+import { unsaved } from "../../shared/sandbox/code-field";
 import { Example, type Ran } from "./example";
 import { componentsOf } from "../../shared/sandbox/react";
-import { Files, Sandbox, SandboxHead } from "./sandbox";
+import { FileEditor } from "../../shared/sandbox/FileEditor";
+import { Sandbox, SandboxHead } from "./sandbox";
 import { DocTable } from "./table";
 import { sayDay, TagMenu, useOffers, useTags, type Tag, type TagSources } from "./tagging";
 import { BIT, COLORS, fromMarkdown, inAlto, isTag, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
@@ -1913,7 +1914,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
           {project && annotating && <Annotate onPick={annotate} onClose={() => setAnnotating(false)} />}
           {coding && (
             <div className="project-code">
-              <Files name={file} files={files} most={PROJECT.files} canEdit={canEdit} dark={dark} onChange={rewrite} onText={retype} onProblem={(text) => say(text, true)} />
+              <FileEditor name={file} files={files} most={PROJECT.files} canEdit={canEdit} dark={dark} onChange={rewrite} onText={retype} onProblem={(text) => say(text, true)} />
             </div>
           )}
           {/* Each folds open as it comes and shut as it goes (the kit's Fold), so the title under them never jumps. */}
