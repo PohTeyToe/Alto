@@ -12,42 +12,39 @@ const SPAN_MS = 10_000;
 /** Writes in SPAN_MS, the frames' own too, from which no step is added. */
 const MANY = 70;
 
-let recent: number[] = [];
-/** `step`: the one it is for, by React Router's count; `key`: its name for it, which a step pushed in its place later doesn't have. */
-type Waiting = { step: number | undefined; key: string | undefined; write: PageWrite; put: (write: PageWrite) => void };
-let pending: Waiting | undefined;
-/** What waited for a step the person left meanwhile. */
-let left: Waiting | undefined;
+const recent: number[] = [];
+/** Router indices can be reused after Back and a new push. Only the original key can take the write. */
+type Waiting = { key: string | undefined; write: PageWrite; put: (write: PageWrite) => void };
+const pending = new Map<number | undefined, Waiting>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let last = -Infinity;
 
 /** A write in the history, by the shell or as an app's frame reports. */
 export function countWrite(): void {
   recent.push(performance.now());
+  if (recent.length > MANY) recent.shift();
 }
 
 /** Whether a step can be added now. */
 export function canPush(): boolean {
-  const from = performance.now() - SPAN_MS;
-  recent = recent.filter((at) => at > from);
-  return recent.length < MANY;
+  return recent.length < MANY || recent[0]! <= performance.now() - SPAN_MS;
 }
 
-const stepShown = () => (window.history.state as { idx?: number } | null)?.idx;
-const keyShown = () => (window.history.state as { key?: string } | null)?.key;
+const stepShown = () => window.history.state as { idx?: number; key?: string } | null;
 
 /** What the step that shows will say once a gathered write is in; undefined with none waiting for it. */
 export function waiting(): PageWrite | undefined {
-  if (pending && pending.step !== stepShown()) {
-    left = pending;
-    pending = undefined;
-  }
-  return pending?.write;
+  const step = stepShown();
+  const item = pending.get(step?.idx);
+  return item && item.key === step?.key ? item.write : undefined;
 }
 
 /** The step that shows takes `write`, by `put`, which throws when the browser refuses it: at once, or with what else comes soon. */
 export function writeSoon(write: PageWrite, put: (write: PageWrite) => void): void {
-  pending = { step: stepShown(), key: keyShown(), write, put };
+  const step = stepShown();
+  pending.delete(step?.idx);
+  pending.set(step?.idx, { key: step?.key, write, put });
+  if (pending.size > 200) pending.delete(pending.keys().next().value);
   if (timer === undefined) next(last + EVERY_MS - performance.now());
 }
 
@@ -60,29 +57,21 @@ function next(ms: number) {
 export function writeNow(): void {
   clearTimeout(timer);
   timer = undefined;
-  const now = waiting() && pending;
+  const step = stepShown();
+  const now = pending.get(step?.idx);
   if (!now) return;
-  pending = undefined;
+  pending.delete(step?.idx);
+  if (now.key !== step?.key) return;
   last = performance.now();
   try {
     now.put(now.write);
     countWrite();
   } catch {
-    pending ??= now;
-    timer = setTimeout(writeNow, AGAIN_MS);
+    if (!pending.has(step?.idx)) pending.set(step?.idx, now);
+    timer ??= setTimeout(writeNow, AGAIN_MS);
   }
 }
 
-// Before React Router and AppView read the step the person went to: what waited was for the one they left, and goes in
-// once they are there again.
-window.addEventListener("popstate", () => {
-  clearTimeout(timer);
-  timer = undefined;
-  left = pending ?? left;
-  pending = undefined;
-  if (!left || left.step !== stepShown() || left.key !== keyShown()) return;
-  pending = left;
-  left = undefined;
-  writeNow();
-}, { capture: true });
+// Restore the destination before React Router reads its state.
+window.addEventListener("popstate", writeNow, { capture: true });
 window.addEventListener("pagehide", writeNow);
