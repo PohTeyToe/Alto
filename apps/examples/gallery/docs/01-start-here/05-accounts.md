@@ -29,10 +29,12 @@ Check **Storage** under **Alto Cloud**. During the alpha, the [file allowance](h
 
 **Experimental.** If you run an Alto host or have an account on one, you can keep files there. Use a host you trust with their contents. Ask its operator about backups, deletion and sharing. For example, `altod` is a single-person host. You can’t invite someone to edit a file there.
 
+**Is the host on this computer?** Safari can’t use an address such as `http://localhost:8787` from alto-os.com. Chrome can: choose **Allow** when it asks whether Alto may reach this computer. An `https` address works in both, and from your other devices. For `altod`, `packages/altod/README.md` in your Alto checkout shows how to put HTTPS in front.
+
 1. In **Manage accounts**, choose **Add account → Custom…**. Enter the address the host gave you, such as `home.example.com` or `you@home.example.com`.
-2. Choose **Continue**. Check the site, sign in there and approve Alto.
+2. Choose **Continue**. Check the site, sign in there and approve Alto. If Alto couldn’t reach the host before you allowed it, choose **Continue** again.
 3. Back in **Manage accounts**, choose **Make default** to put new files there. Existing files stay where they are. You can change the default back at any time.
-4. Open **Canvas** and choose **New**. Check that the host is ticked under **Keep it on**, then choose **Create**. Add a note and close the tab.
+4. Open **Canvas** and choose **New**. Check that the host is ticked under **Keep it on**, or named after **Kept on** if it’s your only one. Then choose **Create**. Add a note and close the tab.
 5. In **Library**, select the host under **Locations**. On a phone, first open the panel at Library’s top left. Reopen the board and look for your note. If it opens beside Library, choose **Open here** for the full window.
 
 **Sign out** beside an account disconnects this device from that host. Signing out of Alto Cloud leaves other hosts connected. If you [lose a device](04-devices.md#if-you-lose-a-device), end its sign-in on each host.
