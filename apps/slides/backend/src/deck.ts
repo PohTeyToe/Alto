@@ -15,15 +15,33 @@ interface Slide {
 /** What goes between two slides when a slide is added. */
 export const SEPARATOR = "\n\n---\n\n";
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+interface Fence {
+  mark: string;
+  indent: number;
+}
+
+const OPEN = /^( {0,3}(?:(?:[-*+]|\d{1,9}[.)]) {1,4})*)(`{3,}|~{3,})/;
+const CLOSE = /^( *)(`{3,}|~{3,})\s*$/;
 const BREAK = /^---[ \t]*$/;
 
 /** The code fence open after `line`, given the one open before it (undefined: none): split and titleOf both read code this way. */
-function fenceAfter(fence: string | undefined, line: string): string | undefined {
-  const mark = FENCE.exec(line)?.[1];
+function fenceAfter(fence: Fence | undefined, line: string): Fence | undefined {
+  if (!line.includes("```") && !line.includes("~~~")) return fence;
+  // Markdown counts indentation in columns, including the space after a list marker.
+  if (line.includes("\t")) line = line.split("\t").reduce((left, right) => left + " ".repeat(4 - (left.length % 4)) + right);
+  if (fence) {
+    const close = CLOSE.exec(line);
+    if (!close || !close[2].startsWith(fence.mark)) return fence;
+    // A closing fence can be indented up to three spaces past the start of the list item's content.
+    const indent = close[1].length - fence.indent;
+    return indent >= 0 && indent <= 3 ? undefined : fence;
+  }
+  const open = OPEN.exec(line);
+  if (!open) return;
+  const [start, prefix, mark] = open;
   // A backtick fence's info string has no backtick: ```sum``` on its own line is inline code, as Markdown renders it.
-  if (!fence) return mark && !(mark[0] === "`" && line.slice(line.indexOf(mark) + mark.length).includes("`")) ? mark : undefined;
-  return mark && mark[0] === fence[0] && mark.length >= fence.length && !line.trim().slice(mark.length).trim() ? undefined : fence;
+  if (mark[0] === "`" && line.includes("`", start.length)) return;
+  return { mark, indent: prefix.trim() ? prefix.length : 0 };
 }
 
 const tidy = (text: string) => text.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
@@ -33,7 +51,7 @@ export function split(deck: string): Slide[] {
   if (!deck.trim()) return [];
   const slides: Slide[] = [];
   let from = 0;
-  let fence: string | undefined;
+  let fence: Fence | undefined;
   let blank = true;
   let at = 0;
   for (const line of deck.split("\n")) {
@@ -87,17 +105,17 @@ const plain = (heading: string) =>
 
 /** The slide's first heading (`# Title`, or `Title` over `===` or `---`), as plain text, or undefined. */
 export function titleOf(slide: string): string | undefined {
-  let fence: string | undefined;
+  let fence: Fence | undefined;
   let paragraph: string[] = [];
   for (const raw of slide.split("\n")) {
-    // A line's first 500 characters only: ATX and plain() backtrack quadratically on a long run of spaces or underscores.
-    const line = raw.slice(0, 500).replace(/\r$/, "");
     const inCode = fence;
-    fence = fenceAfter(fence, line);
+    fence = fenceAfter(fence, raw);
     if (inCode || fence) {
       paragraph = [];
       continue;
     }
+    // A line's first 500 characters only: ATX and plain() backtrack quadratically on a long run of spaces or underscores.
+    const line = raw.slice(0, 500).replace(/\r$/, "");
     const heading = ATX.exec(line)?.[1] ?? (paragraph.length && UNDERLINE.test(line) ? paragraph.join(" ") : undefined);
     if (heading) return plain(heading) || undefined;
     paragraph = line.trim() && !NOT_PARAGRAPH.test(line) ? [...paragraph, line.trim()] : [];
