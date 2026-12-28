@@ -7,9 +7,16 @@ const dimensions = z.number().int().min(64).max(4096);
 const coord = z.number().int().min(-1_000_000).max(1_000_000);
 const position = z.strictObject({ x: coord, y: coord, width: dimensions, height: dimensions });
 const styleNames = new Set(("display flex flexDirection flexWrap flexGrow flexShrink flexBasis alignSelf alignItems alignContent justifyContent gap rowGap columnGap padding paddingTop paddingRight paddingBottom paddingLeft margin marginTop marginBottom marginLeft marginRight width height minWidth minHeight maxWidth maxHeight background backgroundColor color borderRadius border borderWidth borderStyle borderColor opacity boxShadow fontSize fontFamily fontWeight fontStyle textAlign textTransform textDecoration lineHeight letterSpacing whiteSpace objectFit aspectRatio overflow").split(" "));
+const cssFunctions = new Set([
+  "calc", "min", "max", "clamp", "fit-content",
+  "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark",
+  "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
+]);
 const css = z.union([
   z.number().min(-10000).max(10000),
-  z.string().min(1).max(200).refine((s) => /^[\w #$%.,()+/'"-]+$/.test(s) && !/(?:url|image|element|paint|var|attr|src)\s*\(/i.test(s) && !/\d{6}|\d[eE][+-]?\d/.test(s.replace(/#[a-f0-9]{3,8}/gi, ""))),
+  z.string().min(1).max(200).regex(/^[\w #$%.,()+/'"-]+$/)
+    .refine((s) => !/\d{6}|\d[eE][+-]?\d/.test(s.replace(/#[a-f0-9]{3,8}/gi, "")))
+    .refine((s) => [...s.matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => cssFunctions.has(name!.toLowerCase())), "Use colors, gradients or sizing functions."),
 ]);
 const styleKey = z.string().refine((k) => styleNames.has(k));
 const style = z.record(styleKey, css);
@@ -106,10 +113,11 @@ export function readDesign(input: unknown): Design {
   if (list.length > 1000) throw new Error("A design holds up to 1,000 layers.");
   const byId = new Map(list.map((n) => [n.id, n]));
   if (byId.size !== list.length) throw new Error("Every layer needs a unique ID.");
-  let budget = 2500;
+  let rendered = 0;
   let characters = 2_000_000;
   function visit(n: Layer, depth: number) {
-    if (--budget < 0 || depth > 20) throw new Error("Too many nested layers or circular instances.");
+    if (depth > 20) throw new Error("Too many nested layers or circular instances.");
+    if (n.kind !== "instance" && ++rendered > 2500) throw new Error("A design can display up to 2,500 layers including component contents.");
     characters -= (n.src?.length ?? 0) + (n.bind ? doc.data[n.bind]?.length ?? 0 : n.text.length);
     if (characters < 0) throw new Error("Too much repeated content. Use fewer instances or smaller images.");
     if ((depth === 0) !== (n.kind === "board") || (n.kind === "board") !== !!n.frame) throw new Error("Only artboards go on the canvas.");
