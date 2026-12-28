@@ -76,8 +76,14 @@ const defaultData = () => {
   const dir = join(base, "altod");
   const old = join(base, OLD_DATA_NAME);
   const hasDatabase = (folder: string) => ["apposd.sqlite", "altod.sqlite"].some((name) => databaseExists(join(folder, name)));
-  if (hasDatabase(dir) || !statSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
-  return hasDatabase(old) ? old : dir;
+  if (hasDatabase(dir)) return dir;
+  const target = statSync(old, { throwIfNoEntry: false });
+  if (!target && lstatSync(old, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error(
+      `The link ${JSON.stringify(old)} points to a missing folder. Restore its target or pass --data to use another folder.`,
+    );
+  }
+  return target?.isDirectory() && hasDatabase(old) ? old : dir;
 };
 /** The data folder's name before the rename to altod (Dec 2026). */
 const OLD_DATA_NAME = "apposd";

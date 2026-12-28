@@ -532,6 +532,8 @@ Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the comman
   renamed: a host made before the rename keeps its `apposd` folder. A database in `altod` takes precedence; if only
   `apposd` has one, altod uses that folder. Both default paths and the path you pass to `--data` can be symbolic
   links. altod checks the target folder's owner and permissions.
+  If `altod` has no database and `apposd` links to a missing folder, altod stops before `init` can create a second
+  host. Restore the linked folder (for example, reconnect the drive) or pass `--data` to use another folder.
   Only one altod runs on a folder: a second `start` on it, on any port, exits with code `1` before it touches a file
   or a box. The other commands work beside a running host. The running host holds `lock.sqlite` in the folder, and the
   system lets go of it when the host ends, even in a crash. Leave that file there: left over, it never stops a start.
