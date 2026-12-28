@@ -54,12 +54,15 @@ function untied(doc: Doc, parentIds: Iterable<string | null>): { doc: Doc; ops: 
   return ops.length ? { doc: apply(doc, ops).doc, ops } : { doc, ops };
 }
 
+/** A person's delete of a layer, which names what they saw in it: what someone else wrote or put in it since stays. */
+const deleteOf = (node: SceneNode): Op => ({ type: "delete", id: node.id, saw: sawIn(node) });
+
 /** Deletes the nodes and everything inside them (children before parents). */
 export function deleteOps(doc: Doc, ids: readonly string[]): Op[] {
   return topLevelIds(doc, ids).flatMap((id) =>
     subtree(doc, id)
       .reverse()
-      .map((n): Op => ({ type: "delete", id: n.id, saw: sawIn(n) })),
+      .map(deleteOf),
   );
 }
 
@@ -146,7 +149,7 @@ export function ungroupOps(doc: Doc, ids: readonly string[]): { ops: Op[]; child
       id: child.id,
       props: { parentId: group.parentId, index: keys[i] as string, ...placementIn(current, child, group.parentId) },
     }));
-    step.push({ type: "delete", id });
+    step.push(deleteOf(group));
     current = apply(current, step).doc;
     ops.push(...step);
     childIds.push(...children.map((child) => child.id));
