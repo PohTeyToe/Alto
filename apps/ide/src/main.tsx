@@ -63,16 +63,20 @@ const refusal = (e: unknown) => (e instanceof StatewireSendError ? (e.failure as
 type Edit = { text: string; base: string; version: string; clash?: boolean; refused?: string };
 interface Writes {
   write: (id: string, text: string, version: string) => Promise<{ version: string }>;
-  /** A write that didn't go through, or may have. */
-  failed: (e: unknown) => void;
+  /** A file's writes go unanswered, again and again, while it keeps trying; or no longer. */
+  late: (yes: boolean) => void;
   /** Someone else removed a file with text typed in it that the project never had. */
   removed: (path: string, text: string) => void;
 }
 
+/** The toast that says a save is still being tried: one, however often it is said. */
+const LATE = -1;
+
 /**
  * What is typed in each file and isn't in the project yet: written 600ms after the last key. Text the project refused
- * stays, so nothing typed is lost, and goes again with the next key or ⌘S. When the file has changed since the typing
- * began, the two changes are merged and written; where they clash, it waits for the person (keepMine, takeTheirs).
+ * stays, so nothing typed is lost, and goes again with the next key or ⌘S. A write whose answer was lost goes again by
+ * itself. When the file has changed since the typing began, the two changes are merged and written; where they clash, it
+ * waits for the person (keepMine, takeTheirs).
  */
 function useEdits(project: Writes) {
   // What the page draws from. `edits` stays the same object, so what it answers isn't asked for again by itself.
@@ -84,6 +88,10 @@ function useEdits(project: Writes) {
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     /** Each file's writes, one after another: the next is over the text the last one left. */
     const sending = new Map<string, Promise<boolean>>();
+    /** The files with a write on its way. */
+    const writing = new Set<string>();
+    /** The texts of each file's writes whose answers were lost: the project may have one of them. */
+    const unsure = new Map<string, Set<string>>();
     const paths = new Map<string, string>();
     /** The files this person removes, whose typing goes with them. */
     const removing = new Set<string>();
@@ -95,28 +103,49 @@ function useEdits(project: Writes) {
     const drop = (id: string) => {
       clearTimeout(timers.get(id));
       timers.delete(id);
+      unsure.delete(id);
       set(Object.fromEntries(Object.entries(typed).filter(([other]) => other !== id)));
     };
     async function write(id: string): Promise<boolean> {
+      let lost = 0;
+      const answered = () => {
+        if (lost > 1) latest.current.late(false);
+        lost = 0;
+      };
       for (;;) {
         const edit = typed[id];
-        if (!edit) return true;
+        if (!edit) {
+          answered();
+          return true;
+        }
         let version: string;
+        writing.add(id);
         try {
           ({ version } = await latest.current.write(id, edit.text, edit.version));
         } catch (e) {
+          writing.delete(id);
+          if (!(e instanceof StatewireSendError && e.failure.fate === "rejected")) {
+            // The page is going.
+            if (e instanceof StatewireSendError && "cause" in e.failure && e.failure.cause === "unmount") return false;
+            if (typed[id]) unsure.set(id, new Set(unsure.get(id)).add(edit.text));
+            if (++lost > 1) latest.current.late(true);
+            await new Promise((done) => setTimeout(done, Math.min(1000 * 2 ** (lost - 1), 15_000)));
+            continue;
+          }
+          answered();
           const { code, payload } = refusal(e);
           // A file that is gone is keep's to tell.
           if (code !== "stale") {
-            // One whose answer was lost may be written all the same, which the project's next state tells (keep).
-            if (!(e instanceof StatewireSendError && e.failure.fate === "rejected")) latest.current.failed(e);
-            else if (code !== "not-found" && typed[id]) put(id, { ...typed[id], refused: errorText(e) });
+            if (code !== "not-found" && typed[id]) put(id, { ...typed[id], refused: errorText(e) });
             return false;
           }
           const theirs = payload as Stale;
           const now = typed[id];
           if (!now) return true;
-          const both = mergeLines(now.base, now.text, theirs.text);
+          // Their text may be this page's own, by the write whose answer was lost.
+          const own = unsure.get(id)?.has(theirs.text);
+          unsure.delete(id);
+          const both = own ? { text: now.text, clash: false } : mergeLines(now.base, now.text, theirs.text);
           if (both.clash) {
             put(id, { ...now, clash: true });
             return false;
@@ -124,6 +153,9 @@ function useEdits(project: Writes) {
           put(id, { text: both.text, base: theirs.text, version: theirs.version });
           continue;
         }
+        writing.delete(id);
+        unsure.delete(id);
+        answered();
         const now = typed[id];
         // Unless more was typed meanwhile: that goes when its own time comes.
         if (now?.text === edit.text) drop(id);
@@ -166,12 +198,20 @@ function useEdits(project: Writes) {
           removing.delete(id);
         }
       },
-      /** What was typed goes once the project has it, by a write whose answer was lost too. In a file that is gone it goes as well, but is handed over first when someone else removed it. */
+      /**
+       * When the project turns out to have a write whose answer was lost, the typing is over that text now. That a file
+       * reads like the typing says nothing else: an undo does too, while the write before it is on its way. What is
+       * typed in a file that is gone goes with it, but is handed over first when someone else removed it.
+       */
       keep(files: File[]) {
         for (const file of files) paths.set(file.id, file.path);
         for (const [id, edit] of Object.entries(typed)) {
           const file = files.find((f) => f.id === id);
-          if (file?.text === edit.text) drop(id);
+          if (file && !writing.has(id) && unsure.get(id)?.has(file.text)) {
+            unsure.delete(id);
+            if (file.text === edit.text) drop(id);
+            else put(id, { text: edit.text, base: file.text, version: file.version });
+          }
           if (file) continue;
           drop(id);
           if (!removing.has(id)) latest.current.removed(paths.get(id)!, edit.text);
@@ -191,7 +231,7 @@ function Project({ worker }: { worker: LiveWorker }) {
   const files = state?.files;
   const { edits, typed } = useEdits({
     write: (id, text, version) => commands.write(id, text, version),
-    failed: say,
+    late: (yes) => setToasts((all) => (yes ? [{ id: LATE, text: "It isn't clear yet whether your last changes are saved. Still trying.", problem: true }] : all.filter((t) => t.id !== LATE))),
     removed: (path, text) => setToasts([{ id: Date.now(), text: `${nameOf(path)} was removed while you typed in it.`, problem: true, action: { label: "Bring back", run: () => void bringBack(path, text) } }]),
   });
   useEffect(() => {
