@@ -21,6 +21,7 @@ interface GitFs {
   flush(): Promise<void>;
 }
 
+import { parentsOf, targetOf, treeOf } from "./links";
 import { GITDIR, RefClash, validRef } from "./refs";
 import { readTree, treeBytes, unsafeName } from "./tree";
 export { GITDIR, RefClash, StoreFull, TooManyRefs } from "./refs";
@@ -235,8 +236,6 @@ const infoOf = (c: Commit): CommitInfo => {
   const { name, ...rest } = madeBy(c);
   return { oid: c.oid, subject: c.commit.message.trim().split("\n")[0] ?? "", author: name, ...rest };
 };
-/** What a tag names: its first line, "object " and the id. */
-const taggedBy = (tag: Uint8Array) => new TextDecoder().decode(tag.subarray(7, 47));
 /** When it was committed, for the order of a walk: one that doesn't say comes last. */
 const committed = (c: Commit) => c.commit.committer?.timestamp || 0;
 /** One person across their commits: by email, else by name. */
@@ -637,7 +636,9 @@ export class Repo<F extends GitFs = GitFs> {
 
   async readCommit(oid: string): Promise<Commit> {
     try {
-      return await git.readCommit({ ...this.o, oid });
+      const c = await git.readCommit({ ...this.o, oid });
+      // Ids may be written in capitals: as every other reading has them.
+      return { ...c, commit: { ...c.commit, tree: c.commit.tree.toLowerCase(), parent: c.commit.parent.map((p) => p.toLowerCase()) } };
     } catch (e) {
       // isomorphic-git gives up on a commit whose author is written in no way it knows ("author nobody"): it has none, then.
       const { type, bytes } = await this.readObject(oid);
@@ -645,15 +646,8 @@ export class Repo<F extends GitFs = GitFs> {
       const text = new TextDecoder().decode(bytes);
       const end = text.indexOf("\n\n");
       const heads = (end < 0 ? text : text.slice(0, end)).split("\n");
-      const tree = /^tree ([0-9a-f]{40})$/.exec(heads[0]!)?.[1];
+      const tree = treeOf(bytes);
       if (!tree) throw e;
-      // Only those right after the tree are its parents to git; one further down is a line it keeps and doesn't read.
-      const parent: string[] = [];
-      for (const h of heads.slice(1)) {
-        const oid = /^parent ([0-9a-f]{40})$/.exec(h)?.[1];
-        if (!oid) break;
-        parent.push(oid);
-      }
       const who = (key: string) => {
         const m = new RegExp(`^${key} (?:(.*) )?<(.*)> (\\d+) ([-+]\\d{4})$`).exec(heads.find((h) => h.startsWith(`${key} `)) ?? "");
         if (!m) return undefined;
@@ -661,15 +655,15 @@ export class Repo<F extends GitFs = GitFs> {
         // As git counts it: minutes behind UTC.
         return { name, email: email!, timestamp: Number(at), timezoneOffset: -Number(`${zone![0]}1`) * (Number(zone!.slice(1, 3)) * 60 + Number(zone!.slice(3))) };
       };
-      return { oid, commit: { tree, parent, author: who("author"), committer: who("committer"), message: end < 0 ? "" : text.slice(end + 2) }, payload: "" };
+      return { oid, commit: { tree, parent: parentsOf(bytes), author: who("author"), committer: who("committer"), message: end < 0 ? "" : text.slice(end + 2) }, payload: "" };
     }
   }
 
   /** The tree `oid` is, or the one of the commit it is: its id and entries (tree.ts). */
   private async tree(oid: string): Promise<{ oid: string; tree: TreeEntry[] }> {
     const { type, bytes } = await this.readObject(oid);
-    // Its first line: "tree " and the id.
-    if (type === "commit") return this.tree(new TextDecoder().decode(bytes.subarray(5, 45)));
+    const of = type === "commit" ? treeOf(bytes) : undefined;
+    if (of) return this.tree(of);
     if (type !== "tree") throw new Error(`${oid} is a ${type}, not a folder.`);
     return { oid, tree: readTree(bytes) };
   }
@@ -961,7 +955,9 @@ export class Repo<F extends GitFs = GitFs> {
         await walk(commit.tree);
         for (const p of commit.parent) await walk(p);
       } else if (type === "tag") {
-        await walk(taggedBy(bytes));
+        const of = targetOf(bytes);
+        if (!of) throw new Error("A tag of this repository is damaged.");
+        await walk(of);
       } else if (type === "tree") {
         for (const e of readTree(bytes)) {
           if (e.type === "tree") await walk(e.oid);
@@ -1020,7 +1016,10 @@ export class Repo<F extends GitFs = GitFs> {
       if (want.has(oid)) found.add(oid);
       const type = await this.typeOf(oid);
       if (type === "commit") stack.push(...((await this.readCommit(oid).catch(() => undefined))?.commit.parent ?? []));
-      else if (type === "tag") stack.push(taggedBy((await this.readObject(oid)).bytes));
+      else if (type === "tag") {
+        const of = targetOf((await this.readObject(oid)).bytes);
+        if (of) stack.push(of);
+      }
     }
     return found;
   }

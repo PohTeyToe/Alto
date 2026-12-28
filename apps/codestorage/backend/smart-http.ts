@@ -14,7 +14,8 @@ import { validRef } from "../src/refs";
 import { objectsToSend, packOf, TooManyObjects } from "./fetch";
 import { PackIntake } from "./intake";
 import { ReadTooMuch, type PackObjects } from "./objects";
-import { targetOf, type Reach } from "./reach";
+import { targetOf } from "../src/links";
+import type { Reach } from "./reach";
 import { REFS_MAX, type SqlFs } from "./sqlfs";
 
 const enc = new TextEncoder();

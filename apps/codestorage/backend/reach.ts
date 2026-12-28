@@ -24,7 +24,8 @@
 // the last write, and the next goes on from there. It stops while its request still has RESERVE of its budget to answer
 // with; a question it hasn't reached the answer to by then is told to ask again (StillWalking). So a history of any
 // length is walked in parts.
-import { OID, type Repo } from "../src/git";
+import type { Repo } from "../src/git";
+import { parentsOf, targetOf } from "../src/links";
 import { ifThere } from "./fetch";
 import { NoTurn } from "./gate";
 import { bytesOf, hexOf, READ_BUDGET, ReadTooMuch, type PackObjects } from "./objects";
@@ -48,7 +49,6 @@ export class StillWalking extends Error {
   }
 }
 
-const ascii = new TextDecoder("ascii");
 const blob = (v: unknown) => (v == null ? new Uint8Array() : v instanceof Uint8Array ? v : new Uint8Array(v as ArrayBuffer));
 /** Ids (hex) as one run of 20-byte ids, and back. */
 const runOf = (ids: string[]) => {
@@ -57,25 +57,6 @@ const runOf = (ids: string[]) => {
   return out;
 };
 const idsOf = (run: Uint8Array) => Array.from({ length: run.byteLength / 20 }, (_, i) => hexOf(run, i * 20));
-
-/** A commit's parents, each once, from its header: its tree's line, then a line a parent. */
-function parentsOf(bytes: Uint8Array): string[] {
-  const out = new Set<string>();
-  let at = bytes[0] === 0x74 /* tree */ ? 46 : 0;
-  while (bytes[at] === 0x70 /* parent */ && bytes[at + 47] === 0x0a) {
-    const id = ascii.decode(bytes.subarray(at + 7, at + 47));
-    if (!OID.test(id)) break;
-    out.add(id);
-    at += 48;
-  }
-  return [...out];
-}
-
-/** What an annotated tag points at. */
-export const targetOf = (bytes: Uint8Array) => {
-  const id = ascii.decode(bytes.subarray(7, 47));
-  return bytes[0] === 0x6f /* object */ && OID.test(id) ? id : undefined;
-};
 
 /** A turn at the gate for heavy work. */
 type Turn = <T>(fn: () => Promise<T>) => Promise<T>;
