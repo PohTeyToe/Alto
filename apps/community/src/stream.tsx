@@ -5,8 +5,6 @@
 import { ArrowTurnBackwardIcon, ArrowUp02Icon, Attachment01Icon, BubbleChatIcon, Cancel01Icon, Copy01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
 import { type LiveWorker } from "@alto-os/sdk";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { KEPT, OWN } from "alto-ui/kept-names";
-import { ownKept } from "alto-ui/own-kept";
 import { Avatar, Fold, IconButton, Item, LearnMore, Menu, ShimmerText, TextReveal } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { Markdown } from "alto-ui/markdown";
@@ -21,6 +19,7 @@ import { version } from "./saw";
 import { markMentions, useMentionPicker, type Mentionable } from "./mentions";
 import { EVERYONE } from "../backend/src/mentions";
 import { ReactButton, Reactions, useReactions } from "./reactions";
+import { draftOf, setDraft, unsent } from "./unsent";
 
 /** Whether the welcome's words came in already on this page: they do once. */
 let revealed = false;
@@ -137,7 +136,8 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
 
   const stopEditing = () => {
     setEditing(undefined);
-    unsent.edit = typed.current = undefined;
+    unsent.type("edit", place.id);
+    typed.current = undefined;
   };
   // The message being changed was deleted: what was typed over it stays.
   useEffect(() => {
@@ -286,7 +286,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
                       pinned={pinned.has(m.id)}
                       flash={flash === m.id}
                       editing={editing?.id === m.id && !m.deleted}
-                      onTyped={(text) => void (unsent.edit = typed.current = text)}
+                      onTyped={(text) => unsent.type("edit", place.id, (typed.current = text))}
                       reveal={firstRun && m.id === "welcome" && !revealed && (revealed = true)}
                       quoteName={m.reply ? nameOf(m.reply.author) : ""}
                       onReply={() => setReplying(m)}
@@ -496,96 +496,6 @@ function EditField({ text, blank, onTyped, onSave, onCancel }: { text: string; b
   );
 }
 
-/** What the person writes in the streams of this community, by stream, as this page has it. */
-let drafts: Drafts = {};
-type Drafts = Record<string, string>;
-let file = "";
-/** Two drafts of one stream as one: neither twice. */
-const both = (one: string, two: string) => (one.includes(two) ? one : two.includes(one) ? two : `${one}\n${two}`);
-const joined = (one: Drafts, two: Drafts) => Object.entries(two).reduce((all, [stream, text]) => ({ ...all, [stream]: both(all[stream] ?? "", text) }), one);
-let changed = () => {};
-/** Calls `fn` when the drafts are others than the composers show: read back, or gone with a sign-out. */
-export const onDrafts = (fn: () => void) => void (changed = fn);
-// This browser keeps them too, so a restart of the page loses none, for the person alone (alto-ui/own-kept): a community's
-// together, under its file.
-const key = () => `drafts:${file}`;
-const own = ownKept({
-  left() {
-    drafts = {};
-    // Read again, so what is typed from here on is kept again.
-    own.kept(key());
-    changed();
-  },
-  known(before, now) {
-    if (!file) return;
-    const typed = now.get(key()) as Drafts | undefined;
-    if (typed) own.keep(key(), joined(before<Drafts>(key()) ?? {}, typed));
-    drafts = own.kept<Drafts>(key()) ?? {};
-    changed();
-  },
-});
-/** The page is the community `id`'s: before it is drawn. */
-export function openDrafts(id: string) {
-  file = id;
-  drafts = own.kept<Drafts>(key()) ?? {};
-}
-const draftOf = (stream: string) => drafts[stream] ?? "";
-function setDraft(stream: string, text: string) {
-  const put = ({ [stream]: _, ...rest }: Drafts): Drafts => (text ? { ...rest, [stream]: text } : rest);
-  drafts = put(drafts);
-  // Another window's, in other streams, stay.
-  own.change<Drafts>(key(), (was) => {
-    const next = put(was ?? {});
-    return Object.keys(next).length ? next : undefined;
-  });
-}
-/** The draft of a stream that is gone, which goes with it. */
-export function takeDraft(stream: string): string {
-  const text = draftOf(stream);
-  setDraft(stream, "");
-  return text;
-}
-/** What the person wrote on this page that the file doesn't have: on its way, over a message, in a new post's dialog, and in the composers. */
-export const unsent = {
-  sending: [] as string[],
-  edit: undefined as string | undefined,
-  post: "",
-  all: () => [...unsent.sending, ...Object.values(drafts), unsent.edit ?? "", unsent.post].filter((t) => t.trim()),
-};
-/**
- * Drafts from before Dec 28, 2026, under the person (`me`) as the community knows them: theirs come along, anybody else's
- * go. None is left after January 28, 2027.
- */
-export function olderDrafts(me: string) {
-  try {
-    for (const was of ["community:draft:", `${KEPT}${OWN}draft `])
-      for (const at of Object.keys(localStorage).filter((k) => k.startsWith(was))) {
-        const [of, person, ...stream] = at.slice(was.length).split(":");
-        if (person === me && of !== file) continue;
-        const raw = localStorage.getItem(at)!;
-        if (person === me) setDraft(stream.join(":"), both(was.startsWith(KEPT) ? String((JSON.parse(raw) as { value: unknown }).value) : raw, draftOf(stream.join(":"))));
-        localStorage.removeItem(at);
-      }
-  } catch {
-    // Storage blocked: there are none.
-  }
-}
-/** Before the page restarts: whether this browser has every draft of this page. */
-export function keepDrafts(): boolean {
-  const written = Object.entries(drafts).filter(([, text]) => text.trim());
-  if (!written.length) return true;
-  // At once, and looked for: it isn't kept while it isn't known whose it is, nor where storage is full or blocked.
-  own.keep(key(), joined(own.kept<Drafts>(key()) ?? {}, drafts), "now");
-  try {
-    return Object.keys(localStorage).some((k) => {
-      if (!k.startsWith(KEPT + OWN) || !k.endsWith(` ${key()}`)) return false;
-      const there = (JSON.parse(localStorage.getItem(k)!) as { value?: Drafts }).value;
-      return written.every(([stream, text]) => there?.[stream]?.includes(text));
-    });
-  } catch {
-    return false;
-  }
-}
 /** When the person last wrote from this page in each channel in slow mode, for its wait. The file keeps its own. */
 const sentAt = new Map<string, number>();
 

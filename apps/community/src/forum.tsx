@@ -6,7 +6,7 @@ import { ago } from "alto-ui/ago";
 import { useEffect, useRef, useState } from "react";
 import { LIMITS, type Channel, type Thread } from "../backend/src/community";
 import { FormDialog } from "./form";
-import { unsent } from "./stream";
+import { unsent } from "./unsent";
 import { useMentionPicker, type Mentionable } from "./mentions";
 
 type Sort = "active" | "new";
@@ -125,12 +125,14 @@ export function PostDialog({ channel, mentionable, onPost, onClose }: { channel:
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const mention = useMentionPicker(box, text, setText, mentionable);
-  useEffect(() => {
-    unsent.post = [title, text].filter((t) => t.trim()).join("\n");
-    return () => void (unsent.post = "");
-  }, [title, text]);
+  // It stays when this only goes as its forum does, which takes it (main.tsx).
+  useEffect(() => unsent.type("post", channel.id, [title, text].filter((t) => t.trim()).join("\n")), [title, text]);
+  const close = () => {
+    unsent.type("post", channel.id);
+    onClose();
+  };
   return (
-    <FormDialog title={`New post in #${channel.name}`} action="Post" width={520} ready={!!title.trim() && !!text.trim()} onClose={onClose} onSubmit={() => onPost(dialog, title, tags.filter((t) => channel.tags.includes(t)), text)}>
+    <FormDialog title={`New post in #${channel.name}`} action="Post" width={520} ready={!!title.trim() && !!text.trim()} onClose={close} onSubmit={() => onPost(dialog, title, tags.filter((t) => channel.tags.includes(t)), text)}>
       <label className="panel-named">
         <span>Title</span>
         <span className="field">

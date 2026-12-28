@@ -32,7 +32,8 @@ import { EVERYONE } from "../backend/src/mentions";
 import { AgentDialog, AgentFace, hearsWords, useAgents } from "./agents";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { clock, drawn, saw, sawAll, sent as sentHere, version } from "./saw";
-import { keepDrafts, olderDrafts, onDrafts, openDrafts, putBack, StreamView, takeDraft, unsent, when, type Pending } from "./stream";
+import { putBack, StreamView, when, type Pending } from "./stream";
+import { keepDrafts, olderDrafts, onDrafts, openDrafts, unsent } from "./unsent";
 
 
 export type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
@@ -273,23 +274,21 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
     const said = (label: string) => setLost((all) => all.map((t) => (t.id === id ? { ...t, action: { ...t.action!, label } } : t)));
     setLost((all) => [...all, { id, text: `${what} What you wrote is still here.`, detail: [...text].length > 80 ? `${[...text].slice(0, 80).join("")}…` : text, problem: true, action: { label: "Copy", stays: true, run: () => void copyText(text).then(() => said("Copied"), () => said("Couldn't copy")) } }]);
   };
-  const waiting = useRef(pending);
-  waiting.current = pending;
+  // Before what follows takes them.
+  useEffect(() => void (unsent.sending = pending.filter((p) => !p.sent).map((p) => ({ stream: p.thread ?? p.channel, text: p.text }))), [pending]);
   /** The channels and threads there are, by what they are called. */
   const streams = useRef(new Map<string, string>());
   useEffect(() => {
     const now = new Map([...state.channels.map((c) => [c.id, `#${c.name}`] as const), ...state.threads.map((t) => [t.id, `“${t.title}”`] as const)]);
     for (const [id, name] of streams.current) {
       if (now.has(id)) continue;
-      const mine = waiting.current.filter((p) => !p.sent && (p.thread ?? p.channel) === id);
-      const words = [...mine.map((p) => p.text), takeDraft(id)].filter((t) => t.trim()).join("\n");
-      if (mine.length) setPending((all) => all.filter((p) => !mine.includes(p)));
+      const words = unsent.take(id);
+      setPending((all) => (all.some((p) => !p.sent && (p.thread ?? p.channel) === id) ? all.filter((p) => p.sent || (p.thread ?? p.channel) !== id) : all));
+      setEditing((e) => (e?.what === "post" && e.channel.id === id ? undefined : e));
       if (words) keepLost(`${name} was deleted.`, words);
     }
     streams.current = now;
   }, [state.channels, state.threads]);
-  // For the page of someone who was removed, which has nothing else.
-  useEffect(() => void (unsent.sending = pending.filter((p) => !p.sent).map((p) => p.text)), [pending]);
   const uploads = useUploads(worker, (id) => send.discard(id), problem);
   // Alto wants to restart the page. Only the page has a message the file hasn't taken, the files attached to one not
   // sent, and words whose place is gone, till their notice is closed; drafts are kept in this browser. For what else is open, a message being changed, say, Alto looks for itself.
