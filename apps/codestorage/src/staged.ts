@@ -37,29 +37,36 @@ export function since(was: Kept, now: Kept) {
     message: now.message !== was.message ? now.message : undefined,
   };
 }
-type Since = ReturnType<typeof since>;
-export const isNothing = (s: Since) => !s.put.length && !s.drop.length && s.message === undefined;
+/** `committed`: what each path is on the head since a commit of this page's. Whatever is changed there again was changed on that. */
+type Since = ReturnType<typeof since> & { committed?: ReadonlyMap<string, string | null> };
+export const isNothing = (s: Since) => !s.put.length && !s.drop.length && s.message === undefined && !s.committed?.size;
+
+/** The draft at `at`, with what pages that closed still had to add to it laid over it: the later words. */
+function whole(all: Map<string, Draft>, at: string): Kept {
+  const now = keptOf(all.get(at));
+  for (const [id, d] of all) {
+    if (!id.startsWith(at + PARTING)) continue;
+    for (const [p, data] of d.changes) now.changes.set(p, data);
+    for (const [p, base] of d.bases ?? []) now.bases.set(p, base);
+    if (d.message) now.message = d.message;
+    all.delete(id);
+  }
+  return now;
+}
 
 /** Writes `change` over what is at `at`, and reads what is there then. */
 export const write = (repo: string, at: string, change: Since): Promise<Kept> =>
   inDrafts(repo, (all) => {
-    const now = keptOf(all.get(at));
-    let more = false;
-    for (const [part, d] of all) {
-      if (!part.startsWith(at + PARTING)) continue;
-      for (const [p, data] of d.changes) now.changes.set(p, data);
-      for (const [p, base] of d.bases ?? []) now.bases.set(p, base);
-      if (d.message) now.message = d.message;
-      all.delete(part);
-      more = true;
-    }
-    if (isNothing(change) && !more) return now;
+    const had = all.size;
+    const now = whole(all, at);
+    if (isNothing(change) && all.size === had) return now;
     for (const [p, data] of change.drop) if (same(now.changes.get(p), data)) now.changes.delete(p);
     for (const [p, data, base] of change.put) {
       now.changes.set(p, data);
       if (base === undefined) now.bases.delete(p);
       else now.bases.set(p, base);
     }
+    for (const [p, base] of change.committed ?? []) if (now.changes.has(p)) now.bases.set(p, base);
     if (change.message !== undefined) now.message = change.message;
     put(all, at, now);
     return now;
@@ -111,10 +118,11 @@ export async function claim(repo: string, who: string, only?: string): Promise<v
   const isFree = await free(repo);
   await inDrafts(repo, (all) => {
     const to = `${repo}\n${who}`;
-    const now = keptOf(all.get(to));
-    for (const d of [...all.values()]) {
-      if (only === undefined ? !isFree(d.id) || d.not?.includes(who) : d.id.split(PARTING)[0] !== only) continue;
-      const more = keptOf(d);
+    const now = whole(all, to);
+    // Each with its parting notes: those are its own later words, not another draft.
+    const theirs = new Set([...all.values()].filter((d) => (only === undefined ? isFree(d.id) && !d.not?.includes(who) : d.id.split(PARTING)[0] === only)).map((d) => d.id.split(PARTING)[0]!));
+    for (const id of theirs) {
+      const more = whole(all, id);
       for (const [p, data] of more.changes) {
         if (now.changes.has(p) && same(now.changes.get(p), data)) continue;
         // One deleted there and changed here is changed.
@@ -125,7 +133,7 @@ export async function claim(repo: string, who: string, only?: string): Promise<v
         else if (more.bases.has(p)) now.bases.set(p, more.bases.get(p)!);
       }
       if (more.message && !now.message.includes(more.message)) now.message = [now.message, more.message].filter(Boolean).join("\n");
-      all.delete(d.id);
+      all.delete(id);
     }
     put(all, to, now);
   });
@@ -137,4 +145,12 @@ function beside(p: string, taken: Staged): string {
     const to = `${start} (earlier${n > 1 ? ` ${n}` : ""})${end ?? ""}`;
     if (!taken.has(to)) return to;
   }
+}
+/** What git calls a file with these bytes: a commit's blob, known here without asking. */
+export async function blobId(data: Uint8Array): Promise<string> {
+  const head = new TextEncoder().encode(`blob ${data.byteLength}\0`);
+  const all = new Uint8Array(head.length + data.byteLength);
+  all.set(head);
+  all.set(data, head.length);
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-1", all))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

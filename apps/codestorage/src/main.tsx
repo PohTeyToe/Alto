@@ -97,7 +97,7 @@ import { renderMarkdown, scrollToSection } from "./markdown";
 import { bringIn, MoveFailed } from "./move";
 import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, hasRepo, loadFiles, openFs, putMeta, type RepoMeta } from "./store";
-import { claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, same, since, unclaimed, write, type Kept, type Staged } from "./staged";
+import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, same, since, unclaimed, write, type Kept, type Staged } from "./staged";
 import { ago } from "alto-ui/ago";
 import { Avatar, fullDate, plural, When } from "./ui";
 
@@ -338,17 +338,17 @@ const saveNow = () => void (started && !isNothing(since(kept, { changes, bases, 
 addEventListener("pagehide", () => started && part(slot(), THIS_PAGE, since(kept, { changes, bases, message })));
 document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveNow());
 
-/** Keeps what the page changed, and takes what another window did meanwhile: whether there was any. */
-function saveStaged(): Promise<boolean> {
+/** Keeps what the page changed, and takes what another window did meanwhile: whether there was any. `committed`: as staged.ts has it. */
+function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boolean> {
   clearTimeout(draftTimer);
   const at = slot();
   const of = era;
   const now = () => ({ changes: new Map(changes), bases: new Map(bases), message });
   let was = now();
-  let change = since(kept, was);
+  let change = { ...since(kept, was), committed };
   const run = saves.then(async () => {
     // Against what the save before this one left: what was taken back while that was on its way goes, too.
-    if (of === era) change = since(kept, (was = now()));
+    if (of === era) change = { ...since(kept, (was = now())), committed };
     const there = await write(id, at, change);
     if (!isNothing(change)) channel.postMessage({ type: "draft", id, at });
     if (of !== era) return false;
@@ -537,7 +537,10 @@ async function commit(typed?: { name: HTMLInputElement; email: HTMLInputElement 
     changes = new Map([...changes].filter(([p, data]) => !staged.has(p) || !same(staged.get(p), data)));
     if (message === said) message = "";
     editing = false;
-    await saveStaged();
+    // One of them changed again, here or there, was changed on this commit: at the next, nobody else has changed it since.
+    const blobs = new Map(await Promise.all([...staged].map(async ([p, data]) => [p, data && (await blobId(data))] as const)));
+    for (const [p, blob] of blobs) if (changes.has(p)) bases.set(p, blob);
+    await saveStaged(blobs);
     moveTo(oid);
     say(`Committed ${oid.slice(0, 7)} to ${branch}.`);
     await render();
