@@ -29,6 +29,7 @@ import {
   boxEndsShort,
   checkPages,
   headerOf,
+  isRetryableScheduleReadError,
   noRoomToOpen,
   rollsBack,
   transaction,
@@ -92,7 +93,6 @@ const HOST_DATABASE = "host.sqlite";
 /** How long a write there waits while something else, such as a backup tool, reads it. */
 const LOCK_MS = 1_000;
 const SQLITE_BUSY = 5;
-const SQLITE_LOCKED = 6;
 /** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
 const SEAL_KEY = "seal-key";
 /** Its 32 bytes in base64url. */
@@ -326,8 +326,7 @@ export async function armSchedules(
     try {
       settleBuild(db, o.store, file);
     } catch (e) {
-      const code = ((e as { errcode?: number })?.errcode ?? 0) & 0xff;
-      if (code === SQLITE_BUSY || code === SQLITE_LOCKED) throw e;
+      if (isRetryableScheduleReadError(e)) throw e;
       o.onLog?.(id, `Could not note which build its data is from; its next call tries again: ${messageOf(e)}`);
     }
     await schedulesIn(db, id, o).arm();
