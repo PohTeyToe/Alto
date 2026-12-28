@@ -126,7 +126,8 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   // A thread's first is the message it started from.
   const messages = [...(!more && stream?.root ? [stream.root] : []), ...(older?.messages ?? []).filter((m) => m.n < from), ...doc];
   // The one being changed stays, over the others, when those around it have gone from the list.
-  if (editing && held?.id === editing.id && !messages.some((m) => m.id === held.id)) messages.unshift(held);
+  const apart = editing && held?.id === editing.id && !messages.some((m) => m.id === held.id) ? held : undefined;
+  if (apart) messages.unshift(apart);
   const shown = new Set(messages.map((m) => m.id));
   const waiting = pending.filter((p) => !shown.has(p.id));
   const newest = messages.at(-1);
@@ -178,14 +179,15 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     }, { root: scroller.current });
     seen.observe(el);
     return () => seen.disconnect();
-  }, [more, messages[0]?.id]);
+  }, [more, messages[apart ? 1 : 0]?.id]);
 
   /** The message `find` picks from the list's rows, reading older ones until it is here; nothing if there is none, or they can't be read. */
   async function reach(find: (rows: HTMLElement[]) => HTMLElement | undefined): Promise<HTMLElement | undefined> {
     for (;;) {
       // Looked at again after each read: the person may have gone to another channel, or closed the thread.
       if (!scroller.current) return undefined;
-      const rows = [...scroller.current.querySelectorAll<HTMLElement>("[data-id]")];
+      // Not the message being changed while it is kept apart: what came between it and the next isn't here.
+      const rows = [...scroller.current.querySelectorAll<HTMLElement>("[data-id]:not([data-apart])")];
       const row = find(rows);
       if (row || !(await readOlder())) return row;
     }
@@ -253,7 +255,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
           {stream && !messages.length && !waiting.length && <p className="quiet stream-empty">No messages yet. Say hello.</p>}
           <ol className="messages" aria-label={`Messages in ${place.label}`}>
             {messages.map((m) => {
-              const run = previous && !m.replyTo && m.authorKind !== "system" && previous.authorKind === m.authorKind && previous.author === m.author && m.at - previous.at < RUN_MS && newAt !== m.id;
+              const run = previous && previous !== apart && !m.replyTo && m.authorKind !== "system" && previous.authorKind === m.authorKind && previous.author === m.author && m.at - previous.at < RUN_MS && newAt !== m.id;
               previous = m;
               const author = byId.get(m.author);
               const thread = threads?.get(m.id);
@@ -273,6 +275,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
                     <MessageRow
                       m={m}
                       run={!!run}
+                      apart={m === apart}
                       name={nameOf(m.author)}
                       image={author?.image}
                       me={me}
@@ -356,9 +359,11 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   );
 }
 
-function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, nameOf, thread, threadUnread, onThread, pinned, flash, editing, onTyped, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onCopy, onReact, onPin, onJump, files, children }: {
+function MessageRow({ m, run, apart, name, image, me, canWrite, canReply, isAdmin, nameOf, thread, threadUnread, onThread, pinned, flash, editing, onTyped, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onCopy, onReact, onPin, onJump, files, children }: {
   m: Message;
   run: boolean;
+  /** It is over the others, whose neighbour it isn't. */
+  apart: boolean;
   name: string;
   image?: string;
   me?: string;
@@ -397,7 +402,7 @@ function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, name
   const body = m.deleted ? <p className="message-gone">Message deleted</p> : <Markdown text={m.text} rehype={m.mentions && [markMentions(m.mentions)]} />;
   const mentionsMe = !mine && m.mentions?.some((x) => x.id === me || x.id === EVERYONE);
   return (
-    <li data-n={m.n} data-id={m.id} className={`message${run ? " is-run" : ""}${mentionsMe ? " is-mention" : ""}${flash ? " is-flash" : ""}`} tabIndex={-1}>
+    <li data-n={m.n} data-id={m.id} data-apart={apart || undefined} className={`message${run ? " is-run" : ""}${mentionsMe ? " is-mention" : ""}${flash ? " is-flash" : ""}`} tabIndex={-1}>
       {m.reply && (
         <button type="button" className="quote" onClick={() => onJump(m.reply!.id)}>
           <QuoteBend />
