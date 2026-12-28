@@ -21,7 +21,7 @@ import {
 import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
 import { openSettings } from "../settings/open";
 import { primeSalt, runsOn } from "../lib/origins";
-import { focusFrame, opening } from "../lib/frame-focus";
+import { focusFrame, opening } from "../sandbox/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { loadAccount, useAccount, type Account } from "../lib/cloud";
 import { followEntry } from "../lib/drive-entry";
