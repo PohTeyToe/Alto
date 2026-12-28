@@ -17,12 +17,12 @@
   }
 }
 
-/* This page's ground (--ground in ds/tokens.css and dark.css), for the fade under a phone's header, which is outside it (../src/Layout.tsx phoneGround). */
-.shell:has(.explore-page) {
-  --page-ground: #fcfcfc;
+/* The window has this page's ground too (--ground in ds/tokens.css and dark.css), so it goes on behind a panel beside the page. */
+.shell:has(.main > .explore-page) {
+  background: #fcfcfc;
 }
-.shell:has(.explore-page[data-theme="dark"]) {
-  --page-ground: #111111;
+.shell:has(.main > .explore-page[data-theme="dark"]) {
+  background: #111111;
 }
 
 /* On a phone the account and assistant occupy the bottom corners. Every page here ends above them,
