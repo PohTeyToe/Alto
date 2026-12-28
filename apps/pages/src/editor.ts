@@ -48,6 +48,7 @@ import {
   OUTDENT_CONTENT_COMMAND,
   PASTE_COMMAND,
   REDO_COMMAND,
+  SKIP_DOM_SELECTION_TAG,
   SKIP_SCROLL_INTO_VIEW_TAG,
   UNDO_COMMAND,
   type LexicalEditor,
@@ -579,8 +580,13 @@ export class Editor {
         if (carried) this.#select(carried);
         else if (!inPlace) $setSelection(null);
       },
-      { tag: [REMOTE, SKIP_SCROLL_INTO_VIEW_TAG], discrete: true },
+      { tag: [REMOTE, SKIP_SCROLL_INTO_VIEW_TAG, ...this.#elsewhere()], discrete: true },
     );
+  }
+
+  /** For an update while the keyboard is outside the words, in a table's cell or the title: Lexical would put the selection back where it last was in them, and the keyboard with it. */
+  #elsewhere(): string[] {
+    return document.activeElement === this.#root ? [] : [SKIP_DOM_SELECTION_TAG];
   }
 
   /** The selection as the screen has it now. */
@@ -1013,7 +1019,7 @@ export class Editor {
         const row = $getNodeByKey(key);
         if ($isTableNode(row)) row.setText(text);
       },
-      { discrete: true },
+      { tag: this.#elsewhere(), discrete: true },
     );
   }
 
