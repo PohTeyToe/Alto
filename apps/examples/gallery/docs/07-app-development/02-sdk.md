@@ -43,6 +43,8 @@ Use `await alto.liveFile()` first. Four answers are common.
 | A file with `actors` | It’s a workspace. Handle the results for each file separately. One host may be unavailable. |
 | A file without a worker | Check whether it’s device-only or a [guest link](#guest-links). Don’t replace it with an empty cloud file. |
 
+If someone signs in with an existing device file, `movesIn` lets Alto give it a worker. Use the same `file.id` to find the local data, even after `file.actor` appears. [Move a note without losing an edit](11-move-a-file.md).
+
 **Three identifiers have different jobs.** Use `file.id` for state associated with this file in the shell, `file.actor` for its LiveWorker and `address` from `alto.files.list()` to open a listed item. A rename can change an address. Some addresses work only in the picker.
 
 ### Add an Open button
@@ -110,8 +112,7 @@ Save while the person works. Don’t wait for a close event. Frame storage such 
 - `alto.onRestart(fn)` lets you finish saving before an automatic restart. Return `true` only if everything is saved, including open dialogs. Return `false` to ask Alto to try again. A manual update can still go ahead.
 - `alto.restart()` starts a new frame. Save **before** calling it. It skips the listener and doesn’t resolve on success.
 - `alto.onUpgrade(fn)` reports a change from the previous local version label. Cache loss can look like a first visit. `alto.checkForUpdate()` asks Alto to check the feed.
-- For deleted **local files**, register [`alto.onLiveFileRemoved(fn)`](#/sdk-files/current-file) before your first Alto call. Delete the entries for the IDs it supplies. Cleanup can run more than once. For lost access to a hosted file, use [`alto.onAccess`](#/sdk-files/sharing-and-access).
-- Declare `movesIn` only if your app can safely transfer existing device data to the correct hosted file and confirm it arrived before removing the local copy.
+- For deleted **local files**, register [`alto.onLiveFileRemoved(fn)`](#/sdk-files/file-cleanup) before your first Alto call. Delete the entries for the IDs it supplies. Cleanup can run more than once. For lost access to a hosted file, use [`alto.onAccess`](#/sdk-files/sharing-and-access).
 
 ## Fit into the shell
 

@@ -175,7 +175,7 @@ const SECTIONS = [
   ["use", "Help and privacy", "alpha", "troubleshooting", "your-data"],
   ["build", "Start building", "build-an-app", "web-apps-as-files", "build-in-alto", "local-development", "build-with-agents"],
   ["build", "App development", "manifest", "sdk", "nextjs-app", "fork-an-app"],
-  ["build", "Files and collaboration", "backends", "live-files", "statewire", "mcp"],
+  ["build", "Files and collaboration", "backends", "live-files", "statewire", "move-a-file", "mcp"],
   ["build", "AI and integrations", "ai-and-permissions", "agent-integration", "agent-results", "connections"],
   ["build", "Tools and releases", "cli", "debug-an-app", "publish-an-app", "distribute", "release-channels"],
   ["build", "Embed in a website", "embed-an-app", "host-options", "provide-ai"],

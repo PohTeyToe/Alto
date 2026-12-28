@@ -76,6 +76,11 @@ export function starterProjects(pages: Map<string, { text: string }>, kit: Files
       ...arrivalConfig,
       ...files("live-files", "public/manifest.webmanifest", "public/counter.js", "index.html", "main.js"),
     },
+    "move-a-file": {
+      ...pkg("meeting-place", sdk),
+      ...arrivalConfig,
+      ...files("move-a-file", "public/manifest.webmanifest", "public/card.js", "index.html", "main.js"),
+    },
     statewire: { ...pkg("arrivals-live", sync), ...statewire },
     mcp: {
       ...pkg("arrivals-tools", { ...sync, "@modelcontextprotocol/server": "2.6.0" }),

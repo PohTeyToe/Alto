@@ -4,7 +4,7 @@ Make a counter for a small event. Two people can count arrivals at different doo
 
 Each event is a **file**. Each hosted file runs a **LiveWorker**, a small backend with its own SQLite database. This version reads the latest count when you open the file, add a guest or press **Refresh**. For [two doors that update together](../02-web-apps-as-files.md#two-doors-one-file), add [Statewire](04-statewire.md) next.
 
-You can build the bundle without an account. To keep and share an actual counter, you’ll need [a signed-in Alto account](../01-start-here/02-sign-in.md) with a host that runs LiveWorkers. Start with test data.
+You can build the bundle without an account. To keep and share an actual counter, you’ll need [a signed-in Alto account](../01-start-here/02-sign-in.md) with a host that runs LiveWorkers. Start with test data. For an app people can use before signing in, [move a device file into an account](11-move-a-file.md).
 
 For the complete version, choose **Download project**, unzip it, run `npm install` in its folder and [build the app](#build-and-try-it). The rest of this guide walks through each file.
 
@@ -209,12 +209,12 @@ alto keygen "$HOME/.alto-keys/arrivals-test.key"
 alto sign . --key "$HOME/.alto-keys/arrivals-test.key" --build 1 --out ../arrivals-test.wbn
 ```
 
-In Alto, choose **New → App file** and select `arrivals-test.wbn`. This is a separate app from the development preview. Make a fresh event and add two guests. To update this test app later, keep the key, skip `keygen` and [sign a higher build](../06-developer-tools/03-distribute.md#one-file-to-pass-around).
+In Alto, choose **New → App file** and select `arrivals-test.wbn`. This is a separate app from the development preview. Make a fresh event and add two guests. When the host needs the signed build to run the file, Alto can send it automatically. You don’t have to publish the app in Explore. To update this test app later, keep the key, skip `keygen` and [sign a higher build](../06-developer-tools/03-distribute.md#one-file-to-pass-around).
 
 - **On your own**, open the same event in a second browser signed in to the same account. Add a guest in one, then choose **Refresh** in the other. Expect **3**. Both screens have your role.
 - **With a second account**, [invite them by handle](../02-apps-and-files/03-sharing.md#invite-someone) as a **Viewer**. They choose **Accept** on Home. Alto opens the event and can fetch the signed app from Alto cloud. They don’t need your project folder or the CLI.
 
-  Check that they see the total and **Refresh**, with no **Add guest** button. Change their role to **Editor**, reopen the event and try one addition at each door. Refresh both screens and check that the total rose by two.
+  Check that they see the total and **Refresh**, with no **Add guest** button. Change their role to **Editor**. Have them reopen the event so the page reads their new role. Try one addition at each door. Refresh both screens and check that the total rose by two.
 
 ## When a reply goes missing
 

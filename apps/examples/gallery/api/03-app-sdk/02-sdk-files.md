@@ -17,7 +17,13 @@ Import `{ alto }` from `@alto-os/sdk` and start with `await alto.liveFile()`. A 
 - With neither, check for a [guest text file](#live-text-links) or local data. Avoid creating a replacement record just because a host is down.
 - `await alto.newLiveFile()` makes a file in its own tab. It returns `{ id, kind }` or `null`. Use `alto.files.create()` to get the new worker ID in your existing page instead.
 
-**Which file needs cleanup?** If someone loses access to a **hosted file**, [listen for `alto.onAccess`](#sharing-and-access). The owner may still have the file.
+### Device files after sign-in
+
+In a bundled app with [`movesIn`](#/move-a-file), a local file can acquire an `actor` while keeping its `id` in the original profile. Your code moves the data and checks for a newer local or hosted copy. Website embeds don’t make this transition.
+
+### File cleanup
+
+If someone loses access to a **hosted file**, [listen for `alto.onAccess`](#sharing-and-access). The owner may still have the file.
 
 For **local files** deleted since the app last ran, register `alto.onLiveFileRemoved(fn)` once, before your first SDK call. The callback receives an array of local file IDs at launch. Resolve after deleting their cached data. If cleanup fails or the page closes early, Alto can deliver the same IDs again.
 
@@ -54,7 +60,7 @@ Use an address from the latest list. To avoid acting on a stale name, pass `{ fr
 
 ## Hosted files
 
-A `LiveWorker` represents one backend instance. The data belongs to that instance. Your app can have many files of the same class. [Build a shared counter](#/live-files).
+A `LiveWorker` represents one backend instance. The data belongs to that instance. Your app can have many files of the same class. You can [build a shared counter](#/live-files) or [move a device file to a host](#/move-a-file)..
 
 | Call | Result |
 | --- | --- |
