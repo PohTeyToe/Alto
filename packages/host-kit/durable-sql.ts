@@ -7,7 +7,7 @@
 // ArrayBuffer where node:sqlite hands back Uint8Array, its errors name SQLite's code in their message, and its cursor is
 // read once, by next(), iteration, raw(), toArray() or one(). durableStorage is a ctx.storage: that sql, a kv and
 // transactionSync. durableCtx is the ctx around it.
-import type { DatabaseSync, SQLInputValue, StatementSync } from "node:sqlite";
+import { constants, type DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
 import { isAnyArrayBuffer } from "node:util/types";
 import { Deserializer, Serializer } from "node:v8";
 
@@ -194,6 +194,19 @@ function boundValue(value: unknown): SQLInputValue {
   return `${value}`;
 }
 
+const PLATFORM = /^_cf_/i;
+const RENAMED_TO_PLATFORM = /\brename\s+to\s*["'`[]?_cf_/i;
+/** Whether what SQLite is asked to allow names a table, index, view or trigger of the platform's, as the cloud refuses it. */
+function namesPlatform(query: string, action: number, [first, second]: (string | null)[]): boolean {
+  // ANALYZE and REINDEX go over every table, and the cloud lets them.
+  if (action === constants.SQLITE_ANALYZE || action === constants.SQLITE_REINDEX) return false;
+  // SQLite says what table is altered, not its new name.
+  if (action === constants.SQLITE_ALTER_TABLE && RENAMED_TO_PLATFORM.test(query)) return true;
+  // An app's own table may have a column of such a name.
+  const column = action === constants.SQLITE_READ || action === constants.SQLITE_UPDATE;
+  return PLATFORM.test(first ?? "") || (!column && PLATFORM.test(second ?? ""));
+}
+
 /** `db` as a Durable Object's `ctx.storage.sql`. `cache`: each query prepared once (the bench's statements are many). */
 export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): DurableSql {
   const changes = db.prepare("SELECT total_changes() AS n");
@@ -214,47 +227,59 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): Du
     prepared?.set(query, statement);
     return statement;
   };
+  // The platform keeps the kv in a _cf_ table of the same database, which only the app's SQL is kept from. SQLite asks as
+  // it compiles a statement, and again when a changed schema makes it compile one anew as it runs. Node 24.10 and later.
+  let running: string | undefined;
+  db.setAuthorizer?.((action, ...names) => (running !== undefined && namesPlatform(running, action, names) ? constants.SQLITE_DENY : constants.SQLITE_OK));
+  const run = (query: string, values: unknown[]) => {
+    const bindings = values.map(boundValue);
+    if (bindings.length > DO_MAX_BINDINGS) throw new Error("too many SQL variables: SQLITE_ERROR");
+    // Each statement runs in turn, and the cursor is the last one's; only it may have parameters. A statement's
+    // sourceSQL is its own text, so what follows it is the rest of the query.
+    let { st, slots } = prepare(query);
+    for (let rest = query.slice(st.sourceSQL.length); rest.trim(); rest = rest.slice(st.sourceSQL.length)) {
+      if (slots.length)
+        throw new Error(
+          "When executing multiple SQL statements in a single call, only the last statement can have parameters.",
+        );
+      naming(() => st.run());
+      ({ st, slots } = prepare(rest));
+    }
+    if (bindings.length !== slots.length)
+      throw new Error("Wrong number of parameter bindings for SQL query.");
+    // Workerd binds every slot by position. Node takes the named ones separately, including their prefixes.
+    const named: Record<string, SQLInputValue> = {};
+    const positional: SQLInputValue[] = [];
+    for (let i = 0; i < bindings.length; i++) {
+      const name = slots[i];
+      const value = bindings[i]!;
+      if (name) named[name] = value;
+      else positional.push(value);
+    }
+    st.setReturnArrays(true);
+    // Only the final statement belongs to the cursor. Its change in total_changes() includes writes with RETURNING.
+    const before = totalChanges();
+    const rows = naming(() => st.all(named, ...positional)) as unknown as unknown[][];
+    const rowsWritten = Number(totalChanges() - before);
+    // SQLite recompiles a cached statement on execution after a schema change, even if it returns no rows.
+    const columnNames = st.columns().map((c) => c.name);
+    for (const row of rows) {
+      for (let i = 0; i < row.length; i++) {
+        const value = row[i];
+        if (typeof value === "bigint") row[i] = Number(value);
+        else if (value instanceof Uint8Array) row[i] = value.slice().buffer;
+      }
+    }
+    return cursor(columnNames, rows, rowsWritten);
+  };
   return {
     exec(query: string, ...values: unknown[]) {
-      const bindings = values.map(boundValue);
-      if (bindings.length > DO_MAX_BINDINGS) throw new Error("too many SQL variables: SQLITE_ERROR");
-      // Each statement runs in turn, and the cursor is the last one's; only it may have parameters. A statement's
-      // sourceSQL is its own text, so what follows it is the rest of the query.
-      let { st, slots } = prepare(query);
-      for (let rest = query.slice(st.sourceSQL.length); rest.trim(); rest = rest.slice(st.sourceSQL.length)) {
-        if (slots.length)
-          throw new Error(
-            "When executing multiple SQL statements in a single call, only the last statement can have parameters.",
-          );
-        naming(() => st.run());
-        ({ st, slots } = prepare(rest));
+      running = query;
+      try {
+        return run(query, values);
+      } finally {
+        running = undefined;
       }
-      if (bindings.length !== slots.length)
-        throw new Error("Wrong number of parameter bindings for SQL query.");
-      // Workerd binds every slot by position. Node takes the named ones separately, including their prefixes.
-      const named: Record<string, SQLInputValue> = {};
-      const positional: SQLInputValue[] = [];
-      for (let i = 0; i < bindings.length; i++) {
-        const name = slots[i];
-        const value = bindings[i]!;
-        if (name) named[name] = value;
-        else positional.push(value);
-      }
-      st.setReturnArrays(true);
-      // Only the final statement belongs to the cursor. Its change in total_changes() includes writes with RETURNING.
-      const before = totalChanges();
-      const rows = naming(() => st.all(named, ...positional)) as unknown as unknown[][];
-      const rowsWritten = Number(totalChanges() - before);
-      // SQLite recompiles a cached statement on execution after a schema change, even if it returns no rows.
-      const columnNames = st.columns().map((c) => c.name);
-      for (const row of rows) {
-        for (let i = 0; i < row.length; i++) {
-          const value = row[i];
-          if (typeof value === "bigint") row[i] = Number(value);
-          else if (value instanceof Uint8Array) row[i] = value.slice().buffer;
-        }
-      }
-      return cursor(columnNames, rows, rowsWritten);
     },
     /** The bytes in use, as workerd counts them: a delete lowers it, though the file keeps the freed pages for later writes. */
     get databaseSize() {
@@ -317,9 +342,10 @@ class ListIterator<T> extends StorageIterator<[string, T]> {
 
 /**
  * `db` as a Durable Object's `ctx.storage`: its sql, its synchronous kv and transactionSync, which nests. The kv is kept
- * in `db`, in workerd's own table for it (_cf_KV), made here rather than at its first use, which a rolled-back transaction
- * would undo. A value is structured-cloned in V8's own format, as workerd keeps it (not Node's, which writes a typed array
- * its own way), so a Date or a Uint8Array comes back as one, and the file's kv reads the same in workerd.
+ * in `db`, in workerd's own table for it (_cf_KV), made at the first put, as there: an app that drops every table it finds
+ * finds none it may not drop. A value is structured-cloned in V8's own format, as workerd keeps it (not Node's, which
+ * writes a typed array its own way), so a Date or a Uint8Array comes back as one, and the file's kv reads the same in
+ * workerd.
  */
 export function durableStorage(db: DatabaseSync) {
   const encode = (value: unknown) => {
@@ -328,10 +354,24 @@ export function durableStorage(db: DatabaseSync) {
     s.writeValue(value);
     return s.releaseBuffer();
   };
-  db.exec("CREATE TABLE IF NOT EXISTS _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID");
-  const get = db.prepare("SELECT value FROM _cf_KV WHERE key = ?");
-  const put = db.prepare("INSERT INTO _cf_KV VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value");
-  const remove = db.prepare("DELETE FROM _cf_KV WHERE key = ?");
+  // A new database gets its first page now: a host takes a file without one for lost.
+  if (!db.prepare("PRAGMA page_count").get()!.page_count) db.exec("PRAGMA user_version = 0");
+  const made = db.prepare("SELECT 1 FROM sqlite_master WHERE name = '_cf_KV'");
+  const prepare = () => ({
+    get: db.prepare("SELECT value FROM _cf_KV WHERE key = ?"),
+    put: db.prepare("INSERT INTO _cf_KV VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value"),
+    remove: db.prepare("DELETE FROM _cf_KV WHERE key = ?"),
+  });
+  let statements: ReturnType<typeof prepare> | undefined;
+  let committed = false;
+  /** The kv's statements, while it has its table. One made in a transaction still open may be rolled back, so it is looked for again. */
+  const kept = () => {
+    if (!committed) {
+      if (!made.get()) return;
+      committed = !db.isTransaction;
+    }
+    return (statements ??= prepare());
+  };
   let activeList: WeakRef<ListIterator<unknown>> | undefined;
   return {
     sql: durableSql(db),
@@ -339,7 +379,8 @@ export function durableStorage(db: DatabaseSync) {
     // and an object taken for named parameters.
     kv: {
       get: <T>(k: string) => {
-        const row = get.get(`${k}`) as { value: Uint8Array } | undefined;
+        const key = `${k}`;
+        const row = kept()?.get.get(key) as { value: Uint8Array } | undefined;
         return row ? decode<T>(row.value) : undefined;
       },
       list<T = unknown>(options?: KvListOptions): StorageIterator<[string, T]> {
@@ -369,7 +410,7 @@ export function durableStorage(db: DatabaseSync) {
           const after = Buffer.concat([bytes, KV_END]);
           if (after.compare(upper) < 0) upper = after;
         }
-        if (lower.compare(upper) >= 0) return new ListIterator<T>();
+        if (lower.compare(upper) >= 0 || !kept()) return new ListIterator<T>();
 
         activeList?.deref()?.invalidate();
         const query = db.prepare(
@@ -379,8 +420,19 @@ export function durableStorage(db: DatabaseSync) {
         activeList = new WeakRef(result);
         return result;
       },
-      put: (k: string, v: unknown) => void put.run(`${k}`, encode(v)),
-      delete: (k: string) => Number(remove.run(`${k}`).changes) > 0,
+      put(k: string, v: unknown) {
+        const row = [`${k}`, encode(v)] as const;
+        let table = kept();
+        if (!table) {
+          db.exec("CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID");
+          table = kept()!;
+        }
+        table.put.run(...row);
+      },
+      delete(k: string) {
+        const key = `${k}`;
+        return Number(kept()?.remove.run(key).changes ?? 0) > 0;
+      },
     },
     // A savepoint, so one inside another rolls back only its own writes when it throws, as a Durable Object's does.
     // The outermost one rolls the whole transaction back rather than releasing it, which would commit (and count as a
