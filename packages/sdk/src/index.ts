@@ -377,7 +377,7 @@ interface TargetState {
   /** A token asked for ahead of the first call that needs one (tokenAhead). */
   ahead?: Promise<void>;
   build?: Promise<string>;
-  /** The last call's way there, and the build that host said it runs: for a call that can't wait for either (leaving.fetch). */
+  /** The last call's way there, and the build that host said it runs: for a call that can't wait for either (lastCall). */
   last?: DirectBackend;
   hash?: string;
   connect?: Promise<boolean>;
@@ -448,7 +448,12 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
   return (st.last = direct);
 }
 
-leaving.fetch = (path, { method, headers, body }, asEver) => {
+/**
+ * Sends to the backend path `path` as the page goes, with the token it has. Where it can't for certain, `asEver` sends it
+ * as any other call: it has no token that is still good, never heard which build that host runs (asking for either takes
+ * time the page hasn't got), or `body` has no room beside what is still on its way (withKeepalive).
+ */
+function lastCall(path: string, { method, headers, body }: { method: string; headers: Headers; body?: string }, asEver: () => Promise<Response>): Promise<Response> {
   const id = /^\/actor\/([^/?#]+)/.exec(path)?.[1];
   const st = id === undefined ? undefined : targets.get(decodeURIComponent(id));
   const url = st?.last && backendUrlAt(st.last.host, path);
@@ -457,7 +462,7 @@ leaving.fetch = (path, { method, headers, body }, asEver) => {
   if (!url || !st.hash || !st.kept || st.kept.until + 60_000 <= Date.now()) return asEver();
   const own = directHeaders(st.last!, headers, st.kept.token, st.hash);
   return withKeepalive(body ?? "", (keepalive) => (keepalive ? fetch(url, { method, headers: own, body, keepalive, mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" }) : asEver()));
-};
+}
 
 /**
  * Where the broker of a target's host is: the hello's for the shell's own host (or a site's), else the shell's
@@ -505,7 +510,7 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
   const h = await getHello();
   const t = target ?? (await targetOf(h, h.grain?.actor ? `/actor/${encodeURIComponent(h.grain.actor)}/` : "/server/"));
   const st = stateOf(t);
-  // The host refused the one kept: a page that goes meanwhile sends nothing with it (leaving.fetch).
+  // The host refused the one kept: a page that goes meanwhile sends nothing with it (lastCall).
   if (fresh) st.kept = undefined;
   else await st.ahead;
   const now = Date.now();
@@ -1241,7 +1246,7 @@ export const backend = {
     // A page that goes has no time to wait for anything, and the browser drops what it sends (WebKit, when it goes to
     // another): sent so that it outlives the page (leaving.ts), once, or as ever where it can't be.
     const last = leaving.now && !req && method !== "GET" && (init.body == null || typeof init.body === "string") && !controlCall(path, method);
-    return last && leaving.fetch ? leaving.fetch(path, { method, headers, ...(init.body != null && { body: init.body as string }) }, asEver) : asEver();
+    return last ? lastCall(path, { method, headers, ...(init.body != null && { body: init.body as string }) }, asEver) : asEver();
   },
 
   /**
