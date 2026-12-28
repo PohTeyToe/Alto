@@ -1124,7 +1124,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         const ext = shownExtension({ ext: extension }, path);
         const shownPath = ext && !path.toLowerCase().endsWith(`.${ext.toLowerCase()}`) ? `${path}.${ext}` : path;
         setFileAddress(id, { path, shown: shownPath });
-        showInUrl(id, at.current, navigateNow.current, { push: false, state: atState.current });
+        showInUrl(id, at.current, navigateNow.current, { push: false, state: atState.current, doc: atDoc.current });
       };
     });
     // Its app names it as somebody writes (alto.setTitle), and people rename it here: its address is another one from then on.
@@ -1462,7 +1462,7 @@ const shownError = (e: unknown) => (e instanceof Error && e.message ? e.message 
  * they go Home) must not take the URL back. The app in the side window (`side`) has its steps there too, under the
  * same URL. True when a step was added.
  */
-function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>, step: { push: boolean; state: unknown; doc?: string }, side = false): boolean {
+function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>, step: { push: boolean; state: unknown; doc: string | undefined }, side = false): boolean {
   if (!shows(id, side)) return false;
   const { pathname, search, hash, state: kept } = stepNow();
   const here = pathname + search + hash;
