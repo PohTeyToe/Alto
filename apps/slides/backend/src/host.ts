@@ -31,7 +31,6 @@ import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, t
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { mayGo, notDone } from "alto-ui/as-seen";
-import { fencesClosed } from "alto-ui/markdown-fences";
 import { leftOpen, SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "./deck";
 
 /**
@@ -204,8 +203,7 @@ function oneSlide(markdown: unknown): string {
   const parts = split(markdown as string);
   if (parts.length > 1) reject("A slide can't hold a `---` line after a blank line: that starts another slide. Add each slide on its own, or write the whole deck.", "several-slides");
   const text = parts[0]?.text ?? "";
-  // Split forgives a closing fence left of its list item's text; the page draws what follows it as code.
-  if (leftOpen(text) || !fencesClosed(text)) reject("A code block in the slide isn't closed, so what follows it would read as code. Close each with its ``` (or ~~~); in a list, indent that line, and the code, as the item's text is.", "open-fence");
+  if (leftOpen(text)) reject("The slide ends in a code block that isn't closed, so what follows would read as code. Close it with its ``` (or ~~~); in a list, indent that line, and the code, as the item's text is.", "open-fence");
   return text;
 }
 

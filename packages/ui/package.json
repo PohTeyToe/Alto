@@ -112,7 +112,6 @@
     "./line-hunks": "./src/line-hunks.ts",
     "./live": "./src/live.tsx",
     "./markdown": "./src/markdown.tsx",
-    "./markdown-fences": "./src/markdown-fences.ts",
     "./markdown-limits": "./src/markdown-limits.ts",
     "./markdown-pictures": "./src/markdown-pictures.ts",
     "./markdown-settled": "./src/markdown-settled.ts",
