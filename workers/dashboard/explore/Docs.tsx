@@ -3,10 +3,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, t
 import { escapes } from "alto-ui/keys";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
+import { FreshDocLink } from "./FreshDocLink";
 import { type readChapter, useDownload } from "./doc-content";
 import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";
-import { docPath, freshDocPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
+import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon, IconButton } from "./ds";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 
@@ -370,7 +371,7 @@ function Article({ doc, chapter, retry, go }: Reading & { go: Go }) {
               <p>This article didn’t load.</p>
               <div className="ex-doc-retry">
                 <Button variant="outline" onClick={() => { retry(); reset(); }}>Try again</Button>
-                <a href={freshDocPath(doc)} target="_blank" rel="noopener">Open article in a new tab</a>
+                <FreshDocLink doc={doc}>Open article in a new tab</FreshDocLink>
               </div>
             </div>
           )}

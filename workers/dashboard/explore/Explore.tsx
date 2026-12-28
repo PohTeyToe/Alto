@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import docs from "virtual:docs";
+import { FreshDocLink } from "./FreshDocLink";
 import legal from "virtual:legal";
 import storeApps from "virtual:store-apps";
 import { Button, Footer, Icon, IconButton, IconSwap, NavBar, SearchDialog } from "./ds";
@@ -7,7 +8,7 @@ import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
 import { download, readChapter, useDownload } from "./doc-content";
-import { chapterOf, docIcon, docName, docPath, freshDocPath, plainPress, toHeading, type Doc } from "./doc-list";
+import { chapterOf, docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
 import { AltoForMac } from "./AltoForMac";
 import { MAC_TITLE } from "./mac-words";
 import { keywordsFor } from "./doc-terms";
@@ -28,7 +29,7 @@ function loadReader() {
 /** Load the reader and just this chapter together. The sidebar works even while the article is on its way. */
 function Reader({ label, doc, missing, go, focusOnOpen }: { label: string; doc?: Doc; missing: boolean; go: (path: string) => void; focusOnOpen: boolean }) {
   const [tries, setTries] = useState(0);
-  // Keep a failed download for this visit. A new visit can try again.
+  // The error boundary remounts Reader for a retry or a new visit.
   const [code] = useState(loadReader);
   const Docs = useDownload(code)?.default;
   const article = useMemo(() => doc && {
@@ -236,11 +237,14 @@ export function Explore({ shell }: { shell?: InShell }) {
         ) : page === "docs" ? (
           <ErrorBoundary
             resetOn={path}
-            fallback={() => (
+            fallback={(_, reset) => (
               <div className="ex-explore ex-failed" role="alert">
                 <p>{t.docsFailed}</p>
                 {shell ? (
-                  <a href={freshDocPath(doc)} target="_blank" rel="noopener">{t.openDocsTab}</a>
+                  <>
+                    <Button variant="outline" size="lg" onClick={reset}>{t.tryAgain}</Button>
+                    <FreshDocLink doc={doc}>{t.openDocsTab}</FreshDocLink>
+                  </>
                 ) : (
                   <Button variant="outline" size="lg" onClick={() => location.reload()}>
                     {t.reload}
