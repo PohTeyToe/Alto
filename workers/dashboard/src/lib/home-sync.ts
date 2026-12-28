@@ -21,6 +21,7 @@ import { say } from "./say";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { HOME_OF, personHere } from "./person-here";
 import type { LiveFile } from "./live-files";
+import { ShellError } from "./shell-error";
 
 /** What this browser keeps of an account's Home. */
 interface Kept {
@@ -240,7 +241,7 @@ interface Answer {
   refused?: string[];
   marks?: true;
 }
-class Refused extends Error {}
+class Refused extends ShellError {}
 async function post(user: string, body: object): Promise<{ answer: Answer; offset: number }> {
   const sent = Date.now();
   const res = await fetch(`/api/cloud/home?as=${encodeURIComponent(user)}`, {

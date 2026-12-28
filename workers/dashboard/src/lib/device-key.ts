@@ -22,6 +22,7 @@ import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "./k
 import { newPasskey, passkeySign } from "./passkey";
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 import { cloudWord } from "./live-workers/hosts";
+import { ShellError } from "./shell-error";
 
 const personNow = async (): Promise<string> => {
   const account = await loadAccount();
@@ -96,7 +97,7 @@ export async function makePasskey(): Promise<ThisDevice> {
 }
 
 /** The start wasn't confirmed here, whatever the reason: nothing was sent, and the computer can ask instead (startOnHost's `asksThere`). */
-export class NotConfirmed extends Error {}
+export class NotConfirmed extends ShellError {}
 
 async function confirmStart(browserKey: string, signed: Uint8Array<ArrayBuffer>): Promise<unknown> {
   const passkey = await shellPasskey(await personNow());

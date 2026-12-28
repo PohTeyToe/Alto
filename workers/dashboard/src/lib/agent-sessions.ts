@@ -12,6 +12,7 @@ import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpe
 import { signStart, thisDevice, type ThisDevice } from "./device-key";
 import type { AddedDevice } from "../../../cloud/agentbase";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
+import { ShellError } from "./shell-error";
 
 export interface SessionFile {
   /** One of the person's connections, not a file: its id and server. */
@@ -118,7 +119,7 @@ export interface SessionCall {
 /** The app a connection for agent sessions is bound to (workers/cloud/agent-sessions.ts SESSION_APP). */
 export const SESSION_APP = "agent-session";
 
-export class SessionError extends Error {
+export class SessionError extends ShellError {
   constructor(
     readonly code: string,
     message: string,

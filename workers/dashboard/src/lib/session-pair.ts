@@ -5,6 +5,7 @@ import { loadAccount } from "./cloud";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { sessionHosts } from "./live-workers/saved-hosts";
 import { cloudWord } from "./live-workers/hosts";
+import { ShellError } from "./shell-error";
 
 /**
  * Two sessions that go together, one on each of two of the person's servers, so an agent can have files of both: the
@@ -38,7 +39,7 @@ const NEUTRAL_NAME = "With a session on another server";
 
 /** The pair is of another Alto account than the one signed in now: nothing of it is read or changed. */
 export const OTHER_ACCOUNT = "other-user";
-class PairError extends Error {
+class PairError extends ShellError {
   constructor(
     readonly code: string,
     message: string,

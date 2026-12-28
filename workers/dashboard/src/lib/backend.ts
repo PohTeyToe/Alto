@@ -166,7 +166,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     if (signal.aborted) throw e;
     // `unsent`: said before the call went out (who is signed in, the app's token, its build), so nothing was done.
     if (e instanceof CloudError) return Response.json({ error: e.code, message: e.message, unsent: true }, { status: e.code === "signed-out" ? 401 : e.code === "removed" ? 410 : 503 });
-    return jsonError(503, "cloud-unavailable", e instanceof TypeError ? noAnswer() : String(e));
+    return jsonError(503, "cloud-unavailable", e instanceof TypeError ? noAnswer() : e instanceof Error ? e.message : String(e));
   }
 }
 

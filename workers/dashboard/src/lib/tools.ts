@@ -6,6 +6,7 @@ import { listDevApps, promotedApp } from "./dev-store";
 import { getLogs } from "./logs";
 import { isDraftId } from "../tabs/tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
+import { ShellError } from "./shell-error";
 
 const devApps = () => import("./dev-apps");
 
@@ -20,7 +21,7 @@ interface ToolHost {
 type ToolArgs = Record<string, unknown>;
 export type ToolImpl = (args: ToolArgs) => Promise<unknown>;
 
-class ToolError extends Error {}
+class ToolError extends ShellError {}
 
 function str(args: ToolArgs, key: string): string {
   const v = args[key];

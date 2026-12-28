@@ -119,6 +119,7 @@ import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import type { ErrorReport } from "../error-reports";
 import { ROLE_CAP_HEADER, isPlatformHeader } from "../cloud-headers";
 import { withKeepalive } from "../keepalive";
+import { ShellError } from "../shell-error";
 
 export const HOST_API = "/alto-host/v1";
 /**
@@ -161,7 +162,7 @@ interface HostDeps {
   fetch?: typeof fetch;
 }
 
-export class HostError extends Error {
+export class HostError extends ShellError {
   constructor(
     readonly code: string,
     message: string,

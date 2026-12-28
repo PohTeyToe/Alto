@@ -9,6 +9,7 @@ import { signIn } from "../lib/sign-in";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import type { AdminChangeView, AdminRole } from "../../../cloud/admin-changes";
 import { useCloudSignIn } from "../lib/accounts";
+import { ShellError } from "../lib/shell-error";
 
 // /admin/share/<id>: an admin of Alto confirms, with their passkey, a change of who somebody's file or an app's key is
 // shared with. An agent of theirs may have prepared it and handed them this link (scripts/admin-share.mjs), so the page
@@ -17,7 +18,7 @@ import { useCloudSignIn } from "../lib/accounts";
 type State = { step: "loading" } | { step: "ask" | "confirming"; view: AdminChangeView; failed?: string } | { step: "done" | "unsure"; view: AdminChangeView } | { step: "error"; message: string };
 
 /** A refusal: its words, and whether the cloud said that nothing was changed. Without that, no answer to a yes is a no. */
-class Refused extends Error {
+class Refused extends ShellError {
   constructor(
     message: string,
     readonly status: number,

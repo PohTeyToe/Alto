@@ -31,6 +31,7 @@ import { fileName } from "./shown-name";
 import { forgetLeftDrafts } from "../drafts/drafts-left";
 import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, forgetPerson, pressedHere } from "./sign-in";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
+import { ShellError } from "./shell-error";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
 const SIGNED_IN_ANSWER_MS = 10_000;
@@ -464,7 +465,7 @@ const inReach = () => navigator.onLine && (account.status === "signed-in" || acc
 // --- Bundles
 
 
-export class CloudError extends Error {
+export class CloudError extends ShellError {
   constructor(
     readonly code: string,
     message: string,

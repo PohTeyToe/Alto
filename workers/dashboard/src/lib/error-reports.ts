@@ -143,8 +143,8 @@ export function errorMessage(e: unknown): string {
 
 /** The errors' names a guest's report may say, the browser's own: which kind it was, and nothing of what it was about. */
 const ERROR_NAMES = ["TypeError", "ReferenceError", "RangeError", "SyntaxError", "AggregateError", "SecurityError", "QuotaExceededError", "NetworkError", "AbortError", "NotAllowedError", "NotFoundError", "NotSupportedError", "NotReadableError", "InvalidStateError", "InvalidAccessError", "InvalidCharacterError", "HierarchyRequestError", "OperationError", "EncodingError", "ConstraintError", "VersionError", "ReadOnlyError", "TransactionInactiveError", "DataError", "DataCloneError", "TimeoutError", "UnknownError", "Error"];
-/** And words of ours for what has no such name, by how its message starts: a browser's notice that a size settles a frame later (harmless), another site's script, whose error the browser hides, and Alto's own errors. */
-const ERROR_WORDS: Record<string, RegExp> = { "resize-loop": /^ResizeObserver loop /, "script-error": /^Script error\.?$/, "own-error": /^(?:Cloud|Capability|Ai|Dbat)Error(?::|$)/ };
+/** And words of ours for what has no such name, by how its message starts: a browser's notice that a size settles a frame later (harmless), another site's script, whose error the browser hides, and the shell's own errors (shell-error.ts; ai-call.ts has a name of its own). */
+const ERROR_WORDS: Record<string, RegExp> = { "resize-loop": /^ResizeObserver loop /, "script-error": /^Script error\.?$/, "own-error": /^A(?:lto|i)Error(?::|$)/ };
 
 /** The name an error's message starts with ("TypeError: …", or the name alone), or its word of ERROR_WORDS, else "other". */
 const nameIn = (message: string): string =>

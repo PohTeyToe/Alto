@@ -19,6 +19,7 @@
 // old one, still there because a tab from before the rename holds it, has it: a tab that old is rare now.
 //
 // Remove after Mar 15, 2027: a device not opened by then starts with empty databases under the new names.
+import { ShellError } from "./shell-error";
 
 const MOVES: [from: string, to: string][] = [
   ["appos", "alto"],
@@ -85,7 +86,7 @@ const settled = (tx: IDBTransaction) =>
   });
 
 /** A move that failed; `made`: the new database was made by it. */
-class MoveError extends Error {
+class MoveError extends ShellError {
   readonly made: boolean;
   constructor(cause: unknown, made: boolean) {
     super("move failed", { cause });

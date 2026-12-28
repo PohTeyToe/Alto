@@ -18,6 +18,7 @@ export const PUBLISHED_PREFIX = "published:";
 export const SAVED_HOSTS = "hosts";
 
 import { moveShellStorage, nameFor } from "./storage-move";
+import { ShellError } from "./shell-error";
 
 export function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -48,7 +49,7 @@ function notSaved(error: DOMException | null): Error {
 }
 
 /** What a browser that keeps nothing for Alto (blocked for the site, or failing) answers every ask of a database with. */
-export class StorageBlocked extends Error {}
+export class StorageBlocked extends ShellError {}
 const BLOCKED = new Set(["SecurityError", "UnknownError", "InvalidStateError"]);
 let tell: (name: string) => void;
 /** Settles, with the browser's name for it, once a database couldn't be opened for that, twice unless it was refused. */
