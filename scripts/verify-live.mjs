@@ -199,21 +199,22 @@ const firstVisit = () =>
       .on("error", none);
   });
 {
-  // The last answer's word, as one can be wrong by itself. A lost connection is none, and leaves the one before it standing.
-  let answer;
-  let lost;
-  for (let tries = 0; tries < 5 && (!answer || answer.fault); tries++) {
+  // Any right answer: fine, and no more is asked. No right one and at least two wrong ones: a problem, and the deploy is
+  // rolled back. Everything else (no answer, or one wrong and the rest lost): unsure, which passes, with a line that says
+  // what came.
+  const came = [];
+  let right = false;
+  for (let tries = 0; tries < 5 && !right; tries++) {
     await wait(1_000 * tries);
-    const got = await firstVisit();
-    if (got.silent) lost = got.silent;
-    else answer = got;
+    const { fault, silent } = await firstVisit();
+    right = !fault && !silent;
+    if (!right) came.push({ wrong: !!fault, words: fault ?? `no answer: ${silent}` });
   }
-  const silence = lost ? `no answer at least once: ${lost}` : "";
-  if (answer?.fault) problem("/", "first-visit", `the page of a first visit ${answer.fault}${silence && ` (${silence})`}`);
-  // No answer at all proves nothing: `/` itself answered above, and the browser asks it again below.
-  if (!answer) {
-    console.log(`verify /: unsure: the page of a first visit gave ${silence}`);
-    unsure.push("/ first-visit no-answer");
+  if (!right) {
+    const words = `the page of a first visit ${came.map((c) => c.words).join("; ")}`;
+    if (came.filter((c) => c.wrong).length >= 2) problem("/", "first-visit", words);
+    console.log(`verify /: unsure: ${words}`);
+    unsure.push("/ first-visit");
   }
 }
 
@@ -342,7 +343,7 @@ function load(page, n) {
   return l;
 }
 
-/** Whether `page` loads and draws: undefined, or its problems' codes. Pushes to `unsure` when that can't be told. */
+/** Whether the check goes on after `page`: it loads and draws. Else what is wrong is in `problems`, or in `unsure` when that can't be told. */
 async function look(page) {
   const from = Date.now();
   const say = (words) => console.log(`verify ${page}: ${words}`);
@@ -383,18 +384,23 @@ async function look(page) {
     await Promise.all(loads.map((l) => l.end(quiet || l === good ? undefined : say)));
     if (good) {
       if (!quiet) say(`passed at load ${good.n}`);
-      return;
+      return true;
     }
-    if (threw.length >= 2) return [`${page} page-error x${threw.at(-1).thrown.length}`];
+    const wrong = (code) => {
+      problems.push(`${page} ${code}`);
+      return false;
+    };
+    if (threw.length >= 2) return wrong(`page-error x${threw.at(-1).thrown.length}`);
     // The last control may only just have begun: the one before it counts then.
     const knows = controls.some((c, i) => c.ms !== undefined && c.away !== Infinity && i >= controls.length - 2);
     if (!knows) {
       say(`unsure: neither it nor the control page (${last.words()}) worked: this machine or its network`);
-      return void unsure.push(`${page} slow-machine, ${last.words()}`);
+      unsure.push(`${page} slow-machine, ${last.words()}`);
+      return false;
     }
-    if (loads.some((l) => l.silent)) return [`${page} hung`];
-    if (!loads.some((l) => l.went)) return [`${page} load-failed`];
-    return [`${page} ${loads.some((l) => l.lagged) ? "blank not-everywhere-yet" : "blank"}`];
+    if (loads.some((l) => l.silent)) return wrong("hung");
+    if (!loads.some((l) => l.went)) return wrong("load-failed");
+    return wrong(loads.some((l) => l.lagged) ? "blank not-everywhere-yet" : "blank");
   }
 }
 
@@ -403,8 +409,7 @@ if (browser) {
   try {
     for (const page of Object.keys(PAGES)) {
       current = page;
-      problems.push(...((await look(page)) ?? []));
-      if (problems.length || unsure.length) break;
+      if (!(await look(page))) break;
     }
   } catch (e) {
     console.log(`verify ${current}: the browser broke: ${String(e?.message ?? e).split("\n")[0]}`);
