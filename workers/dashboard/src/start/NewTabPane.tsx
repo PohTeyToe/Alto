@@ -19,7 +19,7 @@ import { Icon } from "../components/Icon";
 import { NavOpen } from "../components/NavSidebar";
 import { PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
 import { Wallpaper } from "../components/Wallpaper";
-import { HitIcon, NothingFound, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
+import { HitIcon, NothingFound, SHOWN, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
 import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";
 import { mine } from "../lib/brought";
@@ -39,8 +39,6 @@ import { become } from "./become";
 
 /** The most it suggests: two rows of tiles on a wide screen. */
 const SUGGESTED = 12;
-/** The most a name typed lists: more of the name finds the rest. */
-const FOUND = 12;
 
 // A tile's picture for what has an icon and no picture of its own (a page of the shell): the icon on a tile, as a file's is (components/Glyph.tsx).
 const iconTile = "flex-none grid place-items-center size-14 rounded-[22%] bg-popover text-ink-secondary [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [--icon:28px] [&>svg]:size-7 [&>.agent-dots]:scale-150";
@@ -139,7 +137,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const [on, setOn] = useState(0);
   const search = useFound(query);
   const { found, typed, missing } = search;
-  const hits: Hit[] = typed ? found.slice(0, FOUND) : [];
+  const hits: Hit[] = typed ? found.slice(0, SHOWN) : [];
   // The field has the keys as the tab comes to the front, as a browser's new tab does; not on a touch screen, where that brings the keyboard up.
   useEffect(() => {
     if (active && !matchMedia("(hover: none)").matches) field.current?.focus({ preventScroll: true });
@@ -200,7 +198,10 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                 if (composing(e) || (e.key === "Enter" && commitFirst(e))) return;
                 if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                   e.preventDefault();
-                  if (hits.length) setOn((on + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length);
+                  if (!hits.length) return;
+                  const to = (on + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length;
+                  setOn(to);
+                  document.getElementById(`new-tab-found-${to}`)?.scrollIntoView({ block: "nearest" });
                 } else if (e.key === "Enter") {
                   e.preventDefault();
                   if (hits[on]) pick(hits[on].open);
@@ -240,9 +241,9 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                   </button>
                 </li>
               ))}
-              {(found.length > FOUND || missing.length > 0) && (
+              {(found.length > SHOWN || missing.length > 0) && (
                 <li role="presentation" className="px-3 pt-2 text-(color:--kit-ink-2) text-ui leading-ui">
-                  {found.length > FOUND && <p className="m-0">{found.length - FOUND} more. Type more of the name to find them.</p>}
+                  {found.length > SHOWN && <p className="m-0">{found.length - SHOWN} more. Type more of the name to find them.</p>}
                   {missing.map((text) => <p key={text} className="m-0" role="alert">{text}</p>)}
                 </li>
               )}

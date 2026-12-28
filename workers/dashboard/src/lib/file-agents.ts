@@ -228,6 +228,15 @@ export function usePinnedAgents(signedIn: boolean, file: TabFile | null): Pinned
   return pinned.map((s) => ({ session: seen(s, hosts, f ?? { lw: "" }), here: !!f && s.files.some((x) => isFile(x, f)) }));
 }
 
+/** The person's live sessions in the Alto cloud, read again as `on` turns true: Search finds them by name. */
+export function useLiveSessions(on: boolean): PlacedSession[] {
+  const { sessions } = useSyncExternalStore(on ? listen : noop, none, none);
+  useEffect(() => {
+    if (on) void refresh();
+  }, [on]);
+  return on ? sessions.filter((s) => s.ended === undefined && s.where === undefined) : [];
+}
+
 /** Session `id` pinned to the top bar, or not; the bar shows it once read again. */
 export async function pin(id: string, on: boolean): Promise<void> {
   await setPinned(id, on);

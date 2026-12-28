@@ -1,10 +1,11 @@
 // Search's dialog, which ⌘K or Ctrl+K opens, laid out as aiellie.apps' is (apps/apps/src/find.tsx): a field over two parts, at
-// the left everything that was found, by kind (apps, drafts in Dev, Alto's places, files on this device or any host),
+// the left everything that was found, by kind (apps, those not added yet too, drafts in Dev, Alto's places, guides, agent sessions, folders, and files on this device or any host),
 // at the right the one the pointer or the keyboard is on, larger, with what it is and what Enter does. Found by name
 // (alto-ui/find, as the Files app's search), never by what's in a file, and opened as Home and Alto's menus open it.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import { shownExtension } from "alto-ui/file-kinds";
+import { folderPicture } from "alto-ui/folder";
 import { findByName } from "alto-ui/find";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
@@ -20,8 +21,12 @@ import { isExploreApp } from "../lib/public-apps";
 import { useStorePlace } from "../lib/store-role";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
+import { useLiveSessions } from "../lib/file-agents";
+import { browseAt, openBrowse } from "../lib/open-browse";
 import { openAt, type OpenAt } from "../lib/opening";
+import { useOthers } from "../lib/use-others";
 import { hostsThat, useFiles } from "../files/use-files";
+import { docPath, type Doc } from "../../explore/doc-list";
 import { searchName } from "../../former-names";
 import { openSettings } from "../settings/open";
 import { type SettingsPane, SETTINGS_FINDS } from "../settings/panes";
@@ -30,8 +35,8 @@ import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../name";
 
 const findNote = "find-note m-0 p-2.5 text-(color:--find-ink-2) [&.error]:text-danger";
 
-/** The most it lists: enough to pick from; more of the name finds the rest. */
-const SHOWN = 50;
+/** The most it lists, and a new tab's page: enough to pick from; more of the name finds the rest. */
+export const SHOWN = 50;
 
 /** Customize's, but for a phone, which has none. */
 const SIDEBAR = "Sidebar";
@@ -67,6 +72,15 @@ export function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean })
   );
 }
 
+/** Help's guides and examples, by title: read with the first name typed, as the docs' index is a file of its own. */
+function useGuides(on: boolean): Doc[] {
+  const [guides, setGuides] = useState<Doc[]>([]);
+  useEffect(() => {
+    if (on) void import("virtual:docs").then((m) => setGuides(m.default), () => {});
+  }, [on]);
+  return guides;
+}
+
 /**
  * Everything a name finds (all there is, for none typed): by kind, in the order the list has them, each kind's best
  * match first. Search's dialog lists it, and so does a new tab's page (start/NewTabPane.tsx), under its own field.
@@ -79,6 +93,11 @@ export function useFound(query: string) {
   const phone = useIsMobile();
   const [apps, setApps] = useState<AppSummary[] | Error>([]);
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
+  const typed = query.trim();
+  // What only a name typed finds is read once one is.
+  const { others, coming } = useOthers(apps instanceof Error ? undefined : apps, !!typed);
+  const sessions = useLiveSessions(signedIn && !!typed);
+  const guides = useGuides(!!typed);
   // Files wait on their hosts, and join the list as they come in.
   const tree = useFiles();
   useEffect(() => {
@@ -114,7 +133,6 @@ export function useFound(query: string) {
     icon: { file: f.app, name: f.title },
     open: async () => ({ tab: await openHomeFile(f) }),
   }));
-  const typed = query.trim();
   const installed = new Set((apps instanceof Error ? [] : apps).map((a) => a.id));
   const app = { group: "Apps", does: "Open" };
   // By kind, in the order the list has them: files last, as there are the most of them.
@@ -124,15 +142,19 @@ export function useFound(query: string) {
       // The store, by the names it had too.
       { ...app, key: "app:store", name: storePlace.name, finds: `${storePlace.name} ${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: storePlace, open: async () => ({ path: STORE_PATH }) },
     ],
+    typed ? others.map((o): Hit => ({ key: `other:${o.did}`, group: "Not added yet", name: o.name, finds: searchName(o.name, o.did), meta: o.description || "An app.", does: "Add and open", icon: { name: o.name, icon: o.icon, appKey: o.did }, open: async () => tabOf(await o.open()) })) : [],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "App drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
     PLACES.filter((p) => (typed || !p.within) && !(phone && p.name === SIDEBAR)).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     typed ? [
       { key: "place:docs", group: "Help", name: DOCS_NAME, finds: `${DOCS_NAME} Alto docs documentation guides support`, meta: "Guides for using Alto and building apps.", does: "Open", icon: "book-open-01", open: async () => ({ path: DOCS }) },
       { key: "place:troubleshooting", group: "Help", name: "Troubleshooting", finds: "Troubleshooting fix a problem", meta: "Find a missing file, check a save or get back into Alto.", does: "Open", icon: "help-circle", open: async () => ({ path: `${DOCS}/troubleshooting` }) },
+      ...guides.filter((d) => d.slug !== "troubleshooting").map((d): Hit => ({ key: `guide:${d.slug}`, group: "Help", name: d.title, meta: d.summary, does: "Open", icon: "book-open-01", open: async () => ({ path: docPath(d) }) })),
     ] : [],
+    sessions.map((s) => ({ key: `session:${s.id}`, group: "Agents", name: s.name, meta: "An agent session.", does: "Open", icon: "robot-01", open: async () => ({ path: `/agents/${s.id}` }) })),
     // Trash is the Alto cloud's: its page (pages/Trash.tsx).
     signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", open: async () => ({ path: "/trash" }) }] : [],
+    typed ? (loaded?.folders ?? []).map((d): Hit => ({ key: `folder:${d.host}:${d.id}`, group: "Folders", name: d.name, meta: `A folder on ${[hostLabel(d.host), ...folderNames(loaded!.folders, d.parent, d.host)].join(" › ")}.`, does: "Open", icon: { name: d.name, icon: folderPicture({ color: d.color }), appKey: d.id }, open: async () => tabOf(await openBrowse(browseAt(d.host, d.id))) })) : [],
     files,
   ];
   // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match
@@ -142,7 +164,7 @@ export function useFound(query: string) {
     apps instanceof Error && `Couldn't list your apps: ${apps.message}`,
     tree instanceof Error ? `Couldn't list your files: ${tree.message}` : unlisted(loaded) && `Some files aren't here: ${unlisted(loaded)}`,
   ].filter((text) => typeof text === "string");
-  return { found, typed, missing, waiting: !tree || hostsThat(loaded, "loading").length > 0, partly: !loaded || !!unlisted(loaded) };
+  return { found, typed, missing, waiting: coming || !tree || hostsThat(loaded, "loading").length > 0, partly: !loaded || !!unlisted(loaded) };
 }
 
 /** Goes where a pick goes: a pane of Settings, a page of the shell, or a tab. */

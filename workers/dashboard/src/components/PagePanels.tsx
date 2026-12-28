@@ -4,26 +4,23 @@
 // page's own; Apps has every app there is. On a phone the card is a sheet over the page.
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { getHomeLayout, listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../lib/apps";
+import { listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../lib/apps";
 import { useAssistant } from "../lib/assistant";
 import { mine } from "../lib/brought";
-import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "../lib/catalog";
-import { useAccount } from "../lib/cloud";
-import { addedByPerson } from "../lib/first-open";
+import { useStoreAccess } from "../lib/catalog";
 import { openApp } from "../lib/files";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { removeAppsConfirm } from "../lib/live-files";
-import { addOthers, openOther, otherLists, othersOf } from "../lib/other-apps";
 import { appPin } from "../lib/pinned";
-import { STARTERS, isExploreApp } from "../lib/public-apps";
+import { isExploreApp } from "../lib/public-apps";
 import { removeSaid, useRemovals } from "../lib/remove-app";
 import { failed, say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, setBackgroundMotion, setGlass, setSidebarFloats, setTheme, sidebarFloats, theme } from "../lib/theme";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
-import { copyOf } from "../../app-moves";
+import { useOthers, type Other } from "../lib/use-others";
 import { useAppActs, type Opens } from "./AppActs";
 import { AppIcon } from "./AppIcon";
 import { BackgroundChoice } from "./BackgroundChoice";
@@ -252,50 +249,6 @@ export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[
   );
 }
 
-/** An app that isn't the person's yet: the first open adds it, as Home's and Library's do. */
-interface Other {
-  did: string;
-  name: string;
-  icon?: string;
-  open: Opens;
-  add: () => Promise<unknown>;
-}
-
-/** The ones that aren't among `apps`: what the store lists for this person and what their other devices have, as in Library, or signed out the ones that work so. Not one with no build yet, nor the store itself or the assistant (useApps). */
-function useOthers(apps: AppSummary[] | undefined): Other[] {
-  const account = useAccount().status;
-  const guest = account === "signed-out" || account === "unavailable";
-  const store = useStorePlace().did;
-  const assistant = useAssistant()?.did;
-  const [others, setOthers] = useState<Other[]>([]);
-  useEffect(() => {
-    if (!apps || account === "loading") return;
-    if (guest) {
-      const starters = STARTERS.flatMap((raw) => catalogEntry(raw) ?? []).filter((c) => !copyOf(apps, c.id));
-      return setOthers(starters.map((c) => ({ did: c.id, name: c.name, icon: c.icon, open: () => openStoreApp(c), add: () => storeApp(c).then(({ id }) => addedByPerson(id)) })));
-    }
-    let timer: number | undefined;
-    let stale = false;
-    const read = async () => {
-      const [{ read: lists, coming }, home] = await Promise.all([otherLists(), getHomeLayout()]);
-      if (stale) return;
-      setOthers(
-        othersOf(lists, apps, home).flatMap(({ key, did, name, icon, soon }) =>
-          soon || did === store || did === assistant || isExploreApp(did) ? [] : [{ did, name, icon, open: () => openOther(key), add: () => addOthers(JSON.stringify([key])) }],
-        ),
-      );
-      if (coming) timer = window.setTimeout(() => void read().catch(() => {}), 500);
-    };
-    void read().catch(() => {});
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [apps, account, guest, store, assistant]);
-  // One added since they were read is the person's.
-  return useMemo(() => others.filter((o) => !copyOf(apps ?? [], o.did)), [others, apps]);
-}
-
 const appsGrid = "list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-1 [--icon:48px] [&>li.is-dragging]:opacity-35 [&>li.is-lifted_.icon-tile]:[transform:scale(1.08)]";
 
 /**
@@ -305,7 +258,7 @@ const appsGrid = "list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(84px
 function AppsList({ open }: { open: (what: Opens) => void }) {
   const listed = useApps();
   const apps = useMemo(() => listed && mine(listed), [listed]);
-  const others = useOthers(apps);
+  const { others } = useOthers(apps);
   const store = useStorePlace().name;
   const storeShown = useStoreAccess();
   const [menu, setMenu] = useState<{ of: string; x: number; y: number } | null>(null);
