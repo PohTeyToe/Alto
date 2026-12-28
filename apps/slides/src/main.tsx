@@ -72,11 +72,19 @@ function Thumbnail({ text, number, onOpen }: { text: string; number: number; onO
 
 /** The slides, one after another, filling the frame. Arrows, Space, Page Up and Down, Home, End; a tap on the left third goes back. */
 function Present({ slides, start, onExit }: { slides: string[]; start: number; onExit: (at: number) => void }) {
-  const [at, setAt] = useState(start);
+  const [{ slides: before, at }, setPosition] = useState({ slides, at: start });
   const stage = useRef<HTMLDivElement>(null);
   const last = slides.length - 1;
   const now = Math.min(at, last);
-  const go = (to: number) => setAt(Math.max(0, Math.min(to, last)));
+  const go = (to: number) => setPosition({ slides, at: Math.max(0, Math.min(to, last)) });
+
+  // A slide has no ID. Its Markdown identifies it only if it occurs once in both decks.
+  if (slides !== before) {
+    const text = before[at]!;
+    const match = slides.indexOf(text);
+    const unique = match >= 0 && slides.lastIndexOf(text) === match && before.indexOf(text) === before.lastIndexOf(text);
+    go(unique ? match : at);
+  }
 
   useEffect(() => stage.current?.focus(), []);
   // The screen stays on while presenting. The browser may say no (a low battery); presenting goes on without it. It
