@@ -96,6 +96,8 @@ Alto learns about role changes from responses to the page’s requests. A stream
 
 Use `await alto.share()` for the open worker, or `await alto.share(worker.id)` for a specific one. Call from a user action. The promise means the sheet opened. It doesn’t tell you who was invited.
 
+The owner can duplicate a file in Library. [See which data and settings carry over](07-liveworker-runtime.md#copies-and-exports).
+
 ### Storage and public access
 
 `await alto.requestStorage(bytes)` asks for the **total** space a file needs. Declare `alto.storage`. Check `{ allowed, bytes }` for the outcome and actual room. A host can reject with `host-limit`.

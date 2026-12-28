@@ -113,6 +113,7 @@ export const docTerms: Record<string, string[]> = {
   "liveworker-runtime#webhooks-and-signed-downloads": ["webhook", "signed download"],
   "liveworker-runtime#scheduled-work": ["cron", "cron job", "recurring job", "timer", "schedule", "onSchedule", "scheduled task", "cancel job", "run in background"],
   "liveworker-runtime#attachments": ["blob storage", "worker storage", "blobs", "upload parts", "store attachments", "attachment limits"],
+  "liveworker-runtime#copies-and-exports": ["copy worker", "duplicate LiveWorker", "copied job id", "no-export"],
   "liveworker-runtime#records-and-startup": ["sqlite quota", "database limits", "storage-full"],
   "liveworker-runtime#lifecycle-methods": ["onUpgrade", "schema migration", "upgrade failed", "worker events"],
   "liveworker-runtime#people-and-past-authors": ["member list", "list members", "past authors", "former members"],

@@ -33,6 +33,8 @@ A calendar file could read dates from a project file in the same app. Use [`this
 
 A file can [schedule a job](#/liveworker-runtime/scheduled-work) for midnight even if nobody has the page open. Save the ID to cancel it later. To tell the owner when a report is ready, [send a notification](#/liveworker-runtime/notifications). The person decides which devices receive it.
 
+When an owner [duplicates the file](#/liveworker-runtime/copies-and-exports), your records come along. The host leaves scheduled jobs on the original.
+
 ## A server module answers routes
 
 For Vite, configure the SDK plugin in `vite.config.mjs`. This example adds a route to a site with no file. For Next.js, [use the adapter](../06-developer-tools/04-nextjs-app.md) instead.
@@ -78,6 +80,8 @@ When a backend’s `fetch` follows a redirect to another origin, even from `exam
 - **Ranges and conditions.** `range`, `if-match`, `if-none-match`, `if-modified-since`, `if-unmodified-since` and `if-range`.
 
 Omit `network` when your backend needs no outbound access. `"public"` allows a much broader set of public destinations. A new build that expands access can require the file owner’s approval. Browser requests follow the page’s own origin and CORS rules.
+
+Adding a network destination or declaring `alto.connections` [turns off Library’s data export](#/liveworker-runtime/copies-and-exports) for files on that build.
 
 ## Configure server secrets
 

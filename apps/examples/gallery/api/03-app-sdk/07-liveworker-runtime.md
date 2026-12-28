@@ -85,6 +85,16 @@ Set up local tables in the constructor or on first use. **Wait for the first req
 
 After startup, `this.env.alto.instance` gives `{ className, name, owner }`. Here `name` is the instance key. `this.env.alto.version` identifies the running backend version, which can differ from the page’s.
 
+## Copies and exports
+
+In Alto cloud, only the owner can [duplicate a file or export its data](#/copies-and-trash/make-a-working-copy) in Library. Your app doesn’t have to be open.
+
+**Duplicate** creates a new instance with its own `name`. It gets the SQLite rows, key-value entries and attachments. Only the owner has access. Members, invite links, agents, file sign-ins, connections, scheduled jobs and web access stay with the original.
+
+For example, a copied ledger still has the weekly report’s job ID in storage, but the host has no job for that copy. Save `this.env.alto.instance.name` alongside the ID. If the name differs when you read it, show the schedule as off. Let the owner [schedule a new report](#scheduled-work) for this file.
+
+**Export data (.zip)** includes app records even if your UI hides them. When the running build lists hosts in `alto.network`, sets it to `"public"` or declares `alto.connections`, Alto disables this export. If readers need a spreadsheet, offer a CSV download of the rows they’re allowed to see.
+
 ## Attachments
 
 Keep the key and the reason you need it in SQLite. Use `const blobs = this.env.alto.blobs` for the bytes. Check for `undefined` on hosts without blob storage. Declare `"storage": true` inside `alto` so the page can [request more space](02-sdk-files.md#storage-and-public-access).
