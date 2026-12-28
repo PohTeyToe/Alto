@@ -114,8 +114,8 @@ export function eitherWay<B extends object>(from: B, mine: B, now: B): B {
   return out as B;
 }
 
-/** What the id of every block put beside another starts with. */
-const besideOf = (which: string) => `${which.slice(0, 48)}-`;
+/** What the id of every block put beside another starts with. Two dashes: an agent's "step-2" is no other version of its "step". */
+const besideOf = (which: string) => `${which.slice(0, 47)}--`;
 const hash = (text: string) => [...text].reduce((h, c) => (Math.imul(h, 31) + c.codePointAt(0)!) >>> 0, 7).toString(36);
 
 /** Where one block ends and the next begins, in the words of several looked at as one text: as they are, and where an edit cuts one. */
@@ -147,16 +147,15 @@ function went<B extends { id: string }>(was: B, order: readonly string[], blocks
     return into.length === 1 ? [blocks[into[0]!]!] : undefined;
   }
   const at = order.indexOf(was.id);
+  // Another version of it has its id in its own, and isn't always right below: more versions can be, or blocks put in there since.
+  const versions = order.flatMap((id) => (id.startsWith(besideOf(was.id)) ? blocks[id]! : []));
   // Whether a block has all of its words still, whatever somebody wrote in between.
   const has = (b: B) => {
     const theirs = of.words(b);
     return !!words && words.length > 2 && theirs !== undefined && theirs.length < 2 * words.length + 40 && hunksOf(words.split(""), theirs.split("")).every((h) => h.from === h.to);
   };
-  // More than one can be beside it, right below.
-  for (let i = at + 1; order[i]?.startsWith(besideOf(was.id)); i++) {
-    const beside = blocks[order[i]!]!;
-    if (of.says(beside) === says || (has(beside) && !has(now))) return [beside];
-  }
+  const beside = versions.find((b) => of.says(b) === says) ?? (versions.length && !has(now) ? versions.find(has) : undefined);
+  if (beside) return [beside];
   if (words === undefined || of.words(now) === undefined) return undefined;
   // Cut by an Enter or more, and maybe written on where it was cut: all its words are still there, in order.
   const cut = [now];
