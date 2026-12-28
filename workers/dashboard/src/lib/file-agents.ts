@@ -5,6 +5,7 @@
 // alto.agents.start and attach do.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { getApp, onAppsChanged, type InstalledApp } from "./apps";
+import { guestOf, useAccount } from "./cloud";
 import { getLiveFile, liveFileTitle, onLiveFilesChanged } from "./live-files";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { isBuiltinId } from "./tab-ids";
@@ -152,7 +153,9 @@ const noop = () => () => {};
 
 /** The person's sessions and hosts, watched while a tab with a file in the Alto cloud shows them. */
 function useKnown(file: TabFile | null): Known {
-  return useSyncExternalStore(inCloud(file) ? subscribe : noop, none, none);
+  // Without an account there are none.
+  const guest = !!guestOf(useAccount());
+  return useSyncExternalStore(inCloud(file) && !guest ? subscribe : noop, none, none);
 }
 
 const asFile = (f: TabFile): AgentsFile => ({ lw: f.lw });

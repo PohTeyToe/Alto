@@ -46,6 +46,7 @@ import { SaveDraft } from "./components/SaveDraft";
 import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageTabAt } from "./lib/tab-ids";
+import { accountNow, guestOf } from "./lib/cloud";
 import { useBrought } from "./lib/brought";
 import { EXPLORE_ENTRY, isExploreApp } from "./lib/public-apps";
 import { storeRole } from "./lib/store-role";
@@ -853,7 +854,7 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
           <AgentDots />
         </button>
       )}
-      {file && appManifest(file.app).mcp === true && (
+      {file && appManifest(file.app).mcp === true && !guestOf(accountNow()) && (
         <LazyPart background>
           <TabTools file={file} name={name} />
         </LazyPart>

@@ -13,14 +13,16 @@ import { bytesHash } from "./swbn/integrity";
 import { forksOf, mayFork } from "./file-fork";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { signedOutOf } from "./live-workers/saved-hosts";
+import { signIn } from "./sign-in";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "./live-workers/hosts";
 import { getApp, listApps, type AppSummary, type InstalledApp, openedHere, type Opened } from "./apps";
 import { pressedInAlto } from "./first-open";
-import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type FileApp, type HostList, type TrashEntry } from "./backend";
+import { guestDraftsOn, isGuestApp, tellRefused } from "./guest";
+import { buildOf, liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type FileApp, type HostList, type TrashEntry } from "./backend";
 import type { EndedWhy } from "../../../cloud/agent-sessions";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "./agent-sessions";
-import { appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, loadAccount, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
-import { claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
+import { accountNow, appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, guestOf, guestDrafts, loadAccount, makeGuestDraft, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
+import { beginAgain, claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, keepGuestDrafts, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installBuild, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
 import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
@@ -137,7 +139,8 @@ export function homeFiles(
     const at = g.openedAt ?? g.createdAt;
     const had = out.get(key);
     if (had && (had.at ?? 0) >= at) continue;
-    out.set(key, { key, app, ...titled(g.title, app), host, ...(g.actor ? { liveWorker: g.actor } : {}), ...(g.actors ? { workspace: g.actors } : {}), liveFile: g, at });
+    // A draft made without an account: only this browser knows of it (guest.ts), so what its host would say is said here.
+    out.set(key, { key, app, ...titled(g.title, app), host, ...(g.actor ? { liveWorker: g.actor } : {}), ...(g.guest ? { role: "owner" as const, draft: true as const } : {}), ...(g.actors ? { workspace: g.actors } : {}), liveFile: g, at });
   }
   for (const [appId, entries] of liveWorkers) {
     const app = byId.get(appId);
@@ -465,6 +468,8 @@ export async function installRef(ref: AppRef, opened: Opened | undefined): Promi
 export function deleteKind(f: HomeFile): "trash" | "delete" | "remove" {
   if (!f.liveWorker || f.workspace) return "delete";
   if (f.role && f.role !== "owner") return "remove";
+  // Without an account there is no Trash.
+  if (f.liveFile?.guest) return "delete";
   return f.host === CLOUD ? "trash" : "delete";
 }
 
@@ -492,7 +497,7 @@ export async function deleteFile(f: HomeFile, erase: Eraser): Promise<void> {
   // The file the person was asked about: not a new one that took its id since.
   if (!f.liveWorker || f.workspace) return f.liveFile ? deleteLiveFile(f.liveFile.id, erase, f.liveFile.createdAt) : undefined;
   if (kind === "remove") return hideLiveWorker(f.liveWorker, erase);
-  if (!(await signedInTo(f.host))) throw new Error(`Sign in to ${hostLabel(f.host)} to delete.`);
+  if (!(await signedInTo(f.host)) && !(f.liveFile?.guest && guestOf(await loadAccount()))) throw new Error(`Sign in to ${hostLabel(f.host)} to delete.`);
   try {
     await liveWorkerCall(await fileApp(f.app), f.liveWorker, "_delete", { title: savedName(f) });
   } catch (e) {
@@ -961,7 +966,7 @@ async function homeOf(app: InstalledApp): Promise<string | undefined> {
         if (!(e instanceof CloudError) || (e.code !== "signed-out" && e.code !== "no-cloud")) throw e;
         if (e.code === "signed-out" && keepsFilesOnHosts(app)) return startId(app.id);
         const [local] = homeFiles([app], await liveFilesOf(app.id), new Map(), { hidden: await hiddenLiveWorkers(), trashed: inTrash });
-        const id = local ? await openHomeFile(local) : (await newLiveFile(app)).id;
+        const id = local ? await openHomeFile(local) : (await newLiveFile(app, beginsInPage(app))).id;
         await wentWithout(id, without);
         return id;
       }
@@ -992,13 +997,86 @@ export async function newFile(app: InstalledApp, host?: string): Promise<string>
   } catch (e) {
     if (e instanceof CloudError && e.code === "signed-out" && keepsFilesOnHosts(app)) return startId(app.id);
     // No host to make it on (signed out of the cloud, or no cloud here): a file on this device, and the app says why.
-    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app)).id;
+    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app, beginsInPage(app))).id;
     throw e;
+  }
+}
+
+/**
+ * Whether a new file of this app that no host has begins in its page, and is made at the first change to it (makeBegun):
+ * a draft without an account (guest.ts), behind its switch.
+ */
+export const beginsInPage = (app: InstalledApp): boolean => guestDraftsOn() && !app.remote && isGuestApp(app.bundleId) && !!firstClass(app);
+
+/**
+ * The first change to a file that began in its page: it is made now, under the same id here, and its page goes on with it.
+ * Signed in, it is a file of the person's as New makes one; without an account, a draft of the guest's. Answers its
+ * LiveWorker: every window that asks for this file gets the same one. Throws why not; its page asks again by itself.
+ */
+export async function makeBegun(app: InstalledApp, id: string): Promise<string> {
+  const make = async () => {
+    const g = await getLiveFile(id);
+    if (!g || g.app !== app.id) throw new CloudError("no-file", "This file is no longer here.");
+    if (g.actor) return g.actor;
+    const cls = firstClass(app)!;
+    const account = await loadAccount();
+    if (account.status !== "signed-in" && account.status !== "signed-out") throw new CloudError("unreachable", "Alto can't reach the cloud right now.");
+    const guest = account.status === "signed-out";
+    // Nobody could be told apart from the next visitor: said, not made for nobody.
+    if (guest && !navigator.cookieEnabled) throw new CloudError("guest-cookies", "This browser blocks cookies, so Alto can't keep it. Allow them for this site, then reload.");
+    const once = await onceFor(g);
+    const actor = guest
+      ? await makeGuestDraft(app.bundleId, cls, await buildOf(backendApp(app)), once)
+      : (await newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), ...(app.home ? { home: "if-free" as const } : { draft: startsAsDraft(app) }), once })).id;
+    noteDraft(id, guest || startsAsDraft(app));
+    await moveLiveFileTo(id, actor, guest);
+    dropCloudTreeCache();
+    return actor;
+  };
+  try {
+    const actor = await (navigator.locks ? navigator.locks.request(`alto:move-file:${id}`, make) : make());
+    tellRefused(id, undefined);
+    return actor;
+  } catch (e) {
+    tellRefused(id, e instanceof CloudError && e.code.startsWith("guest-") ? e : undefined);
+    throw e;
+  }
+}
+
+/** Whether the cloud deleted the draft of live file `id`, made without an account. Not known (no answer): no. */
+export async function draftGone(id: string): Promise<boolean> {
+  const g = await getLiveFile(id);
+  if (!g?.guest || !g.actor) return false;
+  if (!guestOf(await loadAccount(true))) return accountNow().status === "signed-out";
+  return guestDrafts().then((there) => !there.some((d) => d.id === g.actor), () => false);
+}
+
+/** Leaves for the sign-in from live file `id`, back to it after: a draft deleted meanwhile is made anew then, from what its page still has. */
+export async function signInFrom(id: string, path = `/apps/${id}`): Promise<void> {
+  if (await draftGone(id)) await beginAgain(id);
+  signIn(path);
+}
+
+/** Puts this device's list of the drafts made without an account in step with the cloud's: one deleted there leaves it. */
+export async function readGuestDrafts(): Promise<void> {
+  const guest = guestOf(await loadAccount());
+  const there = guest ? await guestDrafts() : [];
+  await keepGuestDrafts(new Set(there.map((d) => d.id)), getTabs());
+  for (const { app: did, id } of there) {
+    const app = (await listApps()).find((a) => a.bundleId === did);
+    // One this browser forgot, as Safari does what pages keep: its cookie stays.
+    if (app && !(await findLiveWorkerLiveFile(app.id, id))) await createLiveFile(app, { kind: "cloud", actor: id, from: "home", guest: true });
   }
 }
 
 /** A host that can't take a new file now: signed out, no cloud here, or it doesn't answer. */
 const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host", "no-answer"]);
+
+/**
+ * What a file on this device is made under on a host. The same id every time: the next open, after one cut off midway, finds
+ * the LiveWorker it made. The device and the time are in it because an app's first file has the app's own id, everywhere and again.
+ */
+const onceFor = (g: LiveFile): Promise<string> => bytesHash(new TextEncoder().encode(`${deviceId()}\n${g.id}\n${g.createdAt}`));
 
 /** The class a file on this device becomes on a host, for an app whose files move there once the person is signed in; undefined for one whose files stay. */
 export const classMovedTo = (app: InstalledApp): string | undefined => (app.remote || !app.movesIn ? undefined : firstClass(app));
@@ -1024,9 +1102,7 @@ export async function moveToHost(app: InstalledApp, id: string): Promise<string 
     const make = (once?: string) => newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), once });
     let actor: string;
     try {
-      // The same id every time this file is moved: the next open, after a move cut off midway, finds the LiveWorker it
-      // made. The device and the time are in it because an app's first file has the app's own id, everywhere and again.
-      const once = await bytesHash(new TextEncoder().encode(`${deviceId()}\n${g.id}\n${g.createdAt}`));
+      const once = await onceFor(g);
       // That LiveWorker is in Trash since: another one.
       actor = (await make(once).catch((e) => (e instanceof CloudError && e.code === "exists" ? make() : Promise.reject(e)))).id;
     } catch (e) {

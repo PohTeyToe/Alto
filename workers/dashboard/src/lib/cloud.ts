@@ -25,6 +25,7 @@ import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
+import { GUEST_ID_HEADER } from "./cloud-headers";
 import { fileName } from "./shown-name";
 import { RETURN_ELSEWHERE, RETURN_HASH, forgetPerson } from "./sign-in";
 
@@ -68,13 +69,17 @@ export type Account =
   | { status: "loading" }
   /** No sign-in here (a dev dashboard), or, `unreachable`, the sign-in couldn't be read just now (read again soon). */
   | { status: "unavailable"; unreachable?: true }
-  | { status: "signed-out" }
+  /** `guest`: their browser has drafts made without an account, under this id (guest.ts). */
+  | { status: "signed-out"; guest?: string }
   | { status: "signed-in"; user: AccountUser };
 
 /** Whether who is signed in couldn't be read: nobody is said to be signed out then. It is read again by itself. */
 export const isUnread = (a: Account): boolean => a.status === "unavailable" && !!a.unreachable;
 /** What a page that needs the account says then. */
 export const UNREAD_WORDS = "Alto can't check your sign-in right now. It tries again by itself.";
+
+/** The guest whose browser this is, while nobody is signed in. */
+export const guestOf = (a: Account): string | undefined => (a.status === "signed-out" ? a.guest : undefined);
 
 let account: Account = { status: "loading" };
 const listeners = new Set<() => void>();
@@ -105,8 +110,9 @@ function holdForSignOut() {
   }, SIGN_OUT_MS);
 }
 if (accountChannel) {
-  accountChannel.onmessage = (e: MessageEvent<{ user?: unknown; signingOut?: unknown }>) => {
+  accountChannel.onmessage = (e: MessageEvent<{ user?: unknown; signingOut?: unknown; guest?: unknown }>) => {
     if (e.data?.signingOut === true) return holdForSignOut();
+    if (typeof e.data?.guest === "string") return beGuest(e.data.guest, false);
     const user = e.data?.user;
     if (typeof user !== "string" && user !== null) return;
     // Who is signed in now, as read after any sign-out: minting may go on.
@@ -131,6 +137,14 @@ function set(next: Account) {
   for (const fn of listeners) fn();
 }
 
+/** This browser is a guest's from now on: its first draft was made, here or (`tell` false) in another tab. */
+function beGuest(guest: string, tell = true) {
+  if (account.status !== "signed-out" || account.guest === guest) return;
+  set({ status: "signed-out", guest });
+  loading = Promise.resolve(account);
+  if (tell) accountChannel?.postMessage({ guest });
+}
+
 /** A sign-in that couldn't be read is read again by the next ask this long after. */
 const SESSION_RETRY_MS = 3_000;
 /** And by itself, waiting twice as long each time up to this: nothing on the page may ask again. */
@@ -149,9 +163,39 @@ async function readAccount(): Promise<Account> {
       return res.status >= 500 && configured ? { status: "unavailable", unreachable: true } : { status: "unavailable" };
     }
     const body = (await res.json()) as { user: AccountUser | null };
-    return body.user ? { status: "signed-in", user: body.user } : { status: "signed-out" };
+    const guest = res.headers.get(GUEST_ID_HEADER) ?? undefined;
+    if (!body.user) return { status: "signed-out", ...(guest && { guest }) };
+    // Before anything is asked for the person: what they made here without an account is theirs now.
+    if (guest) await claimDrafts(body.user.id);
+    return { status: "signed-in", user: body.user };
   } catch {
     return { status: "unavailable", unreachable: true };
+  }
+}
+
+/** How long a sign-in waits for the drafts made before it. */
+const CLAIM_MS = 6_000;
+/**
+ * Gives the person who just signed in the drafts this browser made without an account. Safe to ask again: one that got no
+ * answer, or that the Discord gate refused, is asked for at the next page, as the cookie is still there; and the dashboard
+ * Worker asks it itself before it gives out the person's first token.
+ */
+async function claimDrafts(user: string): Promise<void> {
+  try {
+    const res = await fetch("/api/cloud/guest/claim", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      signal: AbortSignal.timeout(CLAIM_MS),
+    });
+    if (!res.ok && res.status !== 409) return;
+    const { moved = [] } = (await res.json()) as { moved?: string[] };
+    // Another account's (409): nothing of them is here any more.
+    await (await import("./live-files")).draftsClaimed(user, res.ok ? moved : undefined);
+  } catch {
+    // Asked again at the next page.
   }
 }
 
@@ -499,7 +543,39 @@ function forgetTokens() {
   dropCloudTreeCache();
 }
 
-/** An app token for `did`, minted by the cloud for the signed-in person. */
+/**
+ * A guest's draft of `did`, made at the first change to a file that was in its page alone: the file's id. The answer has the
+ * app's token too, so nothing more is asked before the page reaches the file. `once`: the same for the same file, so a
+ * second ask finds the first's draft. Throws the cloud's refusal: guest-drafts, guest-limit, guest-off.
+ */
+export async function makeGuestDraft(did: string, name: string, hash: string, once: string): Promise<string> {
+  const { jkt } = await keyOfTokens();
+  const epoch = tokenEpoch;
+  const res = await signedInFetch(
+    "/api/cloud/guest/drafts",
+    { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: did, class: name, hash, jkt, once }) },
+    DRAFT_MS,
+  ).catch(() => {
+    throw new CloudError("unreachable", noAnswer());
+  });
+  // A limit, or drafts being off, in the cloud's own words whatever its status (readRefusal takes a 503 for one that is down).
+  const no = res.ok ? undefined : ((await res.clone().json().catch(() => null)) as { error?: unknown; message?: unknown } | null);
+  if (typeof no?.error === "string" && no.error.startsWith("guest-")) throw new CloudError(no.error, String(no.message));
+  const { id, guest, token, exp, lifetime } = await cloudAnswer<{ id: string; guest: string; token: string; exp: number; lifetime?: number }>(res).catch((e: unknown) => {
+    // Signed in meanwhile, in another tab.
+    if (e instanceof CloudError && e.code === "signed-in") void loadAccount(true);
+    throw e;
+  });
+  if (epoch === tokenEpoch) tokens.set(did, { token, exp, user: guest, ahead: lifetime ? (exp - lifetime) * 1000 - Date.now() : 0 });
+  beGuest(guest);
+  return id;
+}
+const DRAFT_MS = 15_000;
+
+/** The guest's drafts, as the cloud has them. */
+export const guestDrafts = async (): Promise<{ app: string; id: string; opened: number }[]> => (await readSoon<{ drafts: { app: string; id: string; opened: number }[] } | null>("/guest"))?.drafts ?? [];
+
+/** An app token for `did`, minted by the cloud for the signed-in person, or for a guest with a draft of it. */
 export async function appToken(did: string, fresh = false): Promise<AppToken> {
   if (signingOut) throw new CloudError("signed-out", "Signing out of Alto.");
   const cached = tokens.get(did);

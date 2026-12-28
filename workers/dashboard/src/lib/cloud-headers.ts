@@ -2,6 +2,15 @@
 
 /** The client's IP, set by the dashboard Worker from CF-Connecting-IP (anything the client sent is dropped): for the cloud's per-IP limits. */
 export const CLIENT_IP_HEADER = "x-alto-client-ip";
+/**
+ * Who has drafts here without an account (workers/cloud/guest-id.ts): the dashboard Worker brings the guest cookie's value
+ * to the cloud (anything the client sent is dropped), and keeps the one the cloud answers ("": the cookie goes). It is
+ * taken off the answer, since no page's script may read it.
+ */
+export const GUEST_HEADER = "x-alto-guest";
+export const GUEST_SET_HEADER = "x-alto-guest-set";
+/** On the answer that says who is signed in: the id of the guest whose cookie came with the ask. */
+export const GUEST_ID_HEADER = "x-alto-guest-id";
 /** On an app backend's answer: the role the request ran with, set by the cloud and never by the app. */
 export const ROLE_HEADER = "x-alto-role";
 /** On an AI call's answer, for the shell and not the app: why the cloud refused it, and when the call started. */

@@ -24,7 +24,9 @@ import { fetchCimd } from "./src/lib/cimd";
 import { cleanText, shownName } from "./src/lib/shown-name";
 import { CLICK_ARMING_SCRIPT } from "./src/lib/click-arming";
 import { isChain, parseDid, provesOrigin } from "./src/lib/swbn/identity";
+import { isGuestApp } from "./src/lib/guest";
 import { loopback, webOrigin } from "./src/lib/web-origin";
+import { guestCookie, type GuestCloud } from "./guest";
 import { BROKER_RENEW_MS, parseBrokerCookie, parseRefreshCookie, sidTag, type MintResult, type Requester } from "../cloud/dbat-record";
 
 export const BROKER_COOKIE = "__Host-dbat_session";
@@ -60,6 +62,13 @@ export interface DbatDeps {
    * not for certain (the request has a sign-in that couldn't be renewed: accounts unreachable, say), so nothing ends.
    */
   session(): Promise<{ session: DbatSession | null; setCookies: string[]; refusal?: Response | null; unsure?: boolean }>;
+  /** Someone without an account whose browser has drafts (guest.ts), in this host's own shell alone. A host without them has none. */
+  guest?: {
+    value: string | undefined;
+    mint(guest: string, requester: Requester, issuer: string): ReturnType<NonNullable<GuestCloud["guestMint"]>>;
+    /** Their drafts go to the account that signed in: the cookies to set. */
+    claim(accessToken: string): Promise<string[]>;
+  };
   /** The web shims apps run on, `{key}` for the label. */
   sandboxes: string[];
   /** Members-only's extra members, for the cloud's own check of a sign-in (workers/cloud/auth.ts MEMBERS_ONLY). */
@@ -196,6 +205,16 @@ async function mint(request: Request, deps: DbatDeps, via: "refresh" | "broker")
   const signedIn = who.ownShell ? await deps.session().catch(() => undefined) : undefined;
   if (who.ownShell && (!signedIn || signedIn.unsure)) return json({ error: "temporarily_unavailable" }, 503, signedIn?.setCookies ?? []);
   if (signedIn) set.push(...signedIn.setCookies);
+  // A guest's drafts: by their own cookie, with no broker or refresh cookie. Once signed in, the drafts are the account's first.
+  const guest = who.ownShell ? deps.guest?.value : undefined;
+  if (guest && signedIn?.session) set.push(...(await deps.guest!.claim(signedIn.session.accessToken)));
+  else if (guest) {
+    const g = await deps.guest!.mint(guest, who.requester, host.origin).catch(() => undefined);
+    if (!g) return json({ error: "temporarily_unavailable" }, 503, set);
+    // One whose drafts are gone, in a page that was on one: that page isn't asked to sign in for it, as the shell says what happened.
+    if (!g.ok && "did" in who.requester && isGuestApp(who.requester.did)) return json({ error: "temporarily_unavailable" }, 503, set);
+    return g.ok ? json({ token: g.token, expires_in: g.expires_in }, 200, [...set, ...(g.set ? [guestCookie(g.set)] : [])]) : json({ error: g.error }, STATUS[g.error] ?? 401, set);
+  }
   const current = signedIn ? (signedIn.session?.sid ?? null) : undefined;
   const once = async (c: string): Promise<MintResult | undefined> =>
     deps.cloud.dbatMint({ via, cookie: c, requester: who.requester, issuer: host.origin, ownShell: who.ownShell, ...(current !== undefined ? { current } : {}) }).catch(() => undefined);

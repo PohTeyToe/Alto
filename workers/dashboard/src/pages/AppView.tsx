@@ -83,7 +83,11 @@ import { Icon } from "../components/Icon";
 import { background } from "../lib/stale-chunks";
 import { OpenedBar } from "../components/OpenedBar";
 import { useBrought } from "../lib/brought";
-import { appLoading, appMessage, activeLook, appFrame, appPane } from "../components/looks";
+import { appLoading, appMessage, activeLook, appFrame, appPane, frameNotice } from "../components/looks";
+import { GuestDraft } from "../components/GuestDraft";
+import { DRAFT_GONE } from "../lib/guest";
+import { newFile } from "../lib/files";
+import { failed } from "../lib/say";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{
@@ -1029,7 +1033,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           <Button onClick={() => void startApp.current?.()}>Open</Button>
         </div>
       ) : access && unread && app ? (
-        <FileShut problem={access} app={app.name} account={account} onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)} onSwitch={() => openSettings("accounts")} />
+        <FileShut problem={liveFile?.guest && access !== "not-member" ? "guest-gone" : access} app={app.name} account={account} onNew={() => void newFile(app).then((made) => (closeTab(id), navigate(`/apps/${made}`)), failed)} onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)} onSwitch={() => openSettings("accounts")} />
       ) : (
         !loaded && (
           // Over the frame until the app has painted: a page's skeleton (PageSkeleton), never words. It fades in late,
@@ -1056,6 +1060,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           <StoreInstead onPress={instead} />
         </div>
       )}
+      {app && liveFile && (liveFile.guest || liveFile.unmade) && !unread && <GuestDraft id={id} app={app} liveFile={liveFile} shown={active && loaded && !error} />}
       {app && !next && sayUnsaved && sayUnsaved !== "closed" && <UnsavedNotice name={app.name} why={sayUnsaved} onClose={() => setSayUnsaved("closed")} />}
       {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => update(next)} onClose={close} />}
     </div>
@@ -1068,9 +1073,6 @@ export const StoreInstead = ({ onPress }: { onPress: () => void }) => (
     Use Alto's own list
   </button>
 );
-
-/** Where a notice about the app's frame stands: under where apps have their bars, at the top and the foot. */
-const frameNotice = "app-update absolute z-2 inset-x-0 top-14 w-max max-w-[calc(100%_-_24px)] mx-auto flex items-center gap-1 py-1 pr-1 pl-3.5 border border-border rounded-full bg-background text-foreground text-ui [box-shadow:0_4px_16px_rgb(0_0_0_/_0.1)] [&>span]:min-w-0 [&_button]:flex-none";
 
 const CloseNotice = ({ onClose }: { onClose: () => void }) => (
   <button type="button" className={ghostButton} aria-label="Close" onClick={onClose}>
@@ -1301,9 +1303,11 @@ function whoIs(account: Account) {
  * A file that didn't open here, in place of what its app draws without it (an empty board, say): why, and what to do. A
  * link without a key brings most people here, so it speaks to whoever got one.
  */
-function FileShut({ problem, app, account, onSignIn, onSwitch }: { problem: AccessProblem; app: string; account: Account; onSignIn: () => void; onSwitch: () => void }) {
+function FileShut({ problem, app, account, onSignIn, onSwitch, onNew }: { problem: AccessProblem | "guest-gone"; app: string; account: Account; onSignIn: () => void; onSwitch: () => void; onNew: () => void }) {
   const [title, text, action, act] =
-    problem === "signed-out"
+    problem === "guest-gone"
+      ? ["This draft was deleted", DRAFT_GONE, "New", onNew]
+      : problem === "signed-out"
       ? [`Sign in to open this ${app} file`, "It's in someone's account and opens for the people it's shared with. Sign in or create an account.", "Sign in", onSignIn]
       : problem === "not-member"
         ? [`This ${app} file isn't shared with you`, `You're signed in as ${whoIs(account)}. Ask the person who sent you the link to share the file with you, or switch to the account they shared it with.`, "Switch account", onSwitch]
@@ -1313,6 +1317,11 @@ function FileShut({ problem, app, account, onSignIn, onSwitch }: { problem: Acce
       <h2>{title}</h2>
       <p>{text}</p>
       {act && <Button onClick={act}>{action}</Button>}
+      {problem === "guest-gone" && (
+        <button type="button" className={ghostButton} onClick={onSignIn}>
+          Sign in
+        </button>
+      )}
     </div>
   );
 }

@@ -22,6 +22,7 @@ import { tellUnsaved } from "./lib/unsaved";
 import { listLiveFiles } from "./lib/live-files";
 import { startHomeSync } from "./lib/home-sync";
 import { finishSignOut, loadAccount, onPerson } from "./lib/cloud";
+import { readGuestDrafts } from "./lib/files";
 import { resumeHandoff } from "./lib/sign-in";
 import { backFromSignIn } from "./lib/sign-in-problem";
 import { syncAi } from "./lib/ai-account";
@@ -194,6 +195,8 @@ function start() {
     // Signed in: each app's AI grant and limit made here reach the account, and a copy of its AI key goes from this device.
     void loadAccount().then((a) => {
       if (a.status === "signed-in") void syncAi();
+      // Drafts made without an account that are gone by now leave this device's lists. Nothing waits for it.
+      else if (a.status === "signed-out") setTimeout(() => void readGuestDrafts().catch(() => {}), 3_000);
     });
     // What an app was tried on, left by a window that went without closing it.
     if (tryFiles().length) void import("./lib/try-files").then((m) => m.sweepTryFiles()).catch(() => {});

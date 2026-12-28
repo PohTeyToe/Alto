@@ -9,7 +9,7 @@
 // app's first live file (`primary`) owns what the origin held before live files.
 import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { ROLE_WORD, assistantNow } from "./assistant";
-import { WHOLE, accountNow, cloudTree, loadAccount, publishing } from "./cloud";
+import { WHOLE, accountNow, cloudTree, driveChange, loadAccount, publishing } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { onPersonHere, onlyPersonHere, personHere, personKnown } from "./person-here";
@@ -17,6 +17,7 @@ import { movePin, setPinned } from "./pinned";
 import { CHAT_ENTRY, mayListFiles } from "./public-apps";
 import { canPublish } from "./publisher";
 import { fileName } from "./shown-name";
+import { say } from "./say";
 import { signingIn } from "./sign-in";
 import { tabMemo } from "./tab-memo";
 
@@ -44,6 +45,10 @@ export interface LiveFile {
   of?: string;
   /** With `of` "": written before it was known who is signed in, so it isn't known whose it is either, until one who was here alone or the cloud's list says so. */
   unread?: true;
+  /** A draft made without an account (guest.ts): this browser's alone, until somebody signs in here or it is deleted. */
+  guest?: true;
+  /** Of a file on this device: it began in its page, and is made at the first change to it (files.ts makeBegun). */
+  unmade?: true;
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
   /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/AppView.tsx). */
@@ -84,6 +89,11 @@ const inCloud = (g: Pick<LiveFile, "actor" | "actors">) => [g.actor, ...(g.actor
 const early = new Set<string>();
 /** It isn't known whose it is. */
 const unowned = (g: LiveFile) => g.of === undefined || !!g.unread;
+/**
+ * The drafts made without an account that this page has seen while nobody was signed in, by id. Another tab that signs in
+ * makes them the account's before this one hears of the sign-in: they stay here until it does.
+ */
+const drafts = new Set<string>();
 /** The people whose every file the cloud has listed since the page loaded: what it didn't list to them, and had no owner, isn't theirs. */
 const listed = new Set<string>();
 
@@ -104,7 +114,10 @@ async function whose(): Promise<(g: LiveFile) => "ours" | "others" | "unsure"> {
   const user = personHere();
   const all = personKnown() && (user === null || (!!user && listed.has(user)));
   const only = user === undefined || (await onlyPersonHere(user));
+  if (user) drafts.clear();
   return (g) => {
+    if (g.guest && user === null) drafts.add(g.id);
+    if (user === null && drafts.has(g.id)) return "ours";
     if (user === undefined || !inCloud(g) || early.has(g.id)) return "ours";
     if (!unowned(g)) return g.of === "" || g.of === user ? "ours" : "others";
     if (only) return "ours";
@@ -166,7 +179,35 @@ export async function claimFiles(user: string, listed: ReadonlySet<string>): Pro
   const free = (g: LiveFile) => !g.of && inCloud(g) && [g.actor, ...(g.actors ?? [])].every((id) => !id || listed.has(id) || parseLiveWorkerId(id)?.host !== CLOUD);
   if (!(await allLiveFiles()).some(free)) return;
   const files = await store("readwrite", LIVE_FILES);
-  for (const g of ((await req(files.getAll())) as LiveFile[]).filter(free)) files.put({ ...g, of: user, unread: undefined });
+  for (const g of ((await req(files.getAll())) as LiveFile[]).filter(free)) files.put({ ...g, of: user, unread: undefined, guest: undefined });
+  await done(files.transaction);
+  notifyLiveFilesChanged();
+}
+
+/** `user` signed in where these drafts were made without an account (`moved`: their LiveWorkers), and has them now. Undefined: they are somebody else's by now, and leave this device. */
+export async function draftsClaimed(user: string, moved: readonly string[] | undefined): Promise<void> {
+  const files = await store("readwrite", LIVE_FILES);
+  const theirs = ((await req(files.getAll())) as LiveFile[]).filter((g) => g.guest);
+  for (const g of theirs) {
+    if (!moved) files.delete(g.id);
+    else if (g.actor && moved.includes(g.actor)) files.put({ ...g, of: user, guest: undefined });
+  }
+  await done(files.transaction);
+  if (theirs.length) notifyLiveFilesChanged();
+  // The name it had here: the cloud knew it only as a draft.
+  await Promise.all(theirs.map((g) => g.title && g.actor && moved?.includes(g.actor) && driveChange({ op: "rename", auto: true, app: g.did, id: g.actor, name: g.title.replace(/[/\\]/g, "-") }).catch(() => {})));
+  if (moved?.length) say(moved.length === 1 ? "Your draft is in your account now." : `Your ${moved.length} drafts are in your account now.`);
+}
+
+/**
+ * Leaves of the drafts made without an account those the cloud still has (`there`): the others were deleted. One whose tab is
+ * open here stays, as its page says so.
+ */
+export async function keepGuestDrafts(there: ReadonlySet<string>, open: readonly string[]): Promise<void> {
+  const gone = (g: LiveFile) => !!g.guest && !!g.actor && !there.has(g.actor) && !open.includes(g.id);
+  if (!(await allLiveFiles()).some(gone)) return;
+  const files = await store("readwrite", LIVE_FILES);
+  for (const g of ((await req(files.getAll())) as LiveFile[]).filter(gone)) files.delete(g.id);
   await done(files.transaction);
   notifyLiveFilesChanged();
 }
@@ -232,6 +273,10 @@ type NewLiveFile = {
   live?: { id: string; key: string };
   from: LiveFile["from"];
   title?: string;
+  /** It begins in its page (LiveFile.unmade). */
+  unmade?: true;
+  /** A draft made without an account (LiveFile.guest). */
+  guest?: true;
   /** The id it takes, for a file Home knows before it is made (apps.ts WELCOME_FILE): never the app's first, which takes the app's id. */
   id?: string;
 };
@@ -273,8 +318,10 @@ export async function findOrCreateLiveFile(
     app: app.id,
     did: app.bundleId,
     kind,
+    ...(opts.guest ? { guest: true as const } : {}),
     ...(kind === "cloud" ? (opts.actors ? { actors: [...opts.actors] } : { actor: opts.actor }) : {}),
     ...(kind === "local" && opts.live ? { live: { id: opts.live.id, key: opts.live.key } } : {}),
+    ...(kind === "local" && opts.unmade ? { unmade: true as const } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: nextName(app.name, existing) } : {}),
     from: opts.from,
     ...(first ? { primary: true } : {}),
@@ -353,12 +400,12 @@ export async function noteHostApps(host: string, listed: Iterable<string> | { di
 
 /**
  * A file on this device moved to a host (files.ts moveToHost): from now on it is LiveWorker `actor`, under the same
- * id, so its app finds what its frame kept for it and moves that in. Answers the file as it is now.
+ * id, so its app finds what its frame kept for it and moves that in. `guest`: a draft made without an account. Answers the file as it is now.
  */
-export async function moveLiveFileTo(id: string, actor: string): Promise<LiveFile | undefined> {
+export async function moveLiveFileTo(id: string, actor: string, guest = false): Promise<LiveFile | undefined> {
   const g = await getLiveFile(id);
   if (!g || g.kind !== "local" || g.live || g.actors) return g;
-  const moved = owned({ ...g, kind: "cloud", actor });
+  const moved = owned({ ...g, kind: "cloud", actor, unmade: undefined, ...(guest && { guest: true as const }) });
   await putLiveFile(moved);
   // Home finds it by its id here too (files-app.ts); Pinned by its key alone.
   movePin(id, actor);
@@ -366,9 +413,20 @@ export async function moveLiveFileTo(id: string, actor: string): Promise<LiveFil
   return moved;
 }
 
+/**
+ * A draft made without an account that the cloud deleted, while its page was still open: the file is one that isn't made yet
+ * again, so what the page has goes into a new one (alto-ui/begun), of whoever signs in.
+ */
+export async function beginAgain(id: string): Promise<void> {
+  const g = await getLiveFile(id);
+  if (!g?.guest) return;
+  await putLiveFile({ ...g, kind: "local", actor: undefined, guest: undefined, of: undefined, unmade: true, createdAt: Date.now() });
+  notifyLiveFilesChanged();
+}
+
 /** A new file on this device. New (on Home, or alto.newLiveFile()) makes a LiveWorker instead when the app has them (src/lib/files.ts). */
-export function newLiveFile(app: Pick<InstalledApp, "id" | "bundleId" | "name">) {
-  return createLiveFile(app, { from: "new" });
+export function newLiveFile(app: Pick<InstalledApp, "id" | "bundleId" | "name">, unmade = false) {
+  return createLiveFile(app, { from: "new", ...(unmade && { unmade }) });
 }
 
 // --- Removing

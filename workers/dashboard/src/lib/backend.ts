@@ -14,7 +14,8 @@
 //
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
 import type { InstalledApp } from "./apps";
-import { CloudError, dropCloudTreeCache, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
+import { isGuestApp } from "./guest";
+import { CloudError, dropCloudTreeCache, guestOf, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { noAnswer, readRefusal } from "./cloud-refusal";
 import { unpressed } from "./first-open";
 import { bundleHash } from "./swbn/verify";
@@ -56,6 +57,8 @@ export type FileApp = BackendApp | { did: string; bundle?: undefined };
 
 /** The app's build as hosts name it. */
 const hashOf = (app: BackendApp) => (app.hosted ? Promise.resolve(app.hosted.hash) : bundleHash(app.bundle));
+/** The hash of the app's build here. */
+export const buildOf = (app: BackendApp): Promise<string> => hashOf(app);
 /** What the cloud is sent to hold this build: the bundle, or how to get it. */
 const uploadOf = (app: BackendApp) => app.hosted ?? app.bundle;
 
@@ -95,8 +98,10 @@ type Message =
   /** One of the app's own calls, made straight to its host (@alto-os/sdk ownCall): what its answer said. */
   | { op: "seen"; id?: undefined; path: string; status: number; error?: string; "x-alto-role"?: string; "x-alto-ai-refused"?: string; "x-alto-ai-since"?: string };
 
-async function checkSignedIn() {
+/** `guest`: the app whose call it is, where one about a draft made without an account will do (guest.ts). */
+async function checkSignedIn(guest?: string) {
   const acct = await loadAccount();
+  if (guest !== undefined && guestOf(acct) && isGuestApp(guest)) return;
   if (acct.status === "unavailable" && acct.unreachable) throw new CloudError("unreachable", "Alto can't reach your account right now.");
   // This Alto has no cloud at all (no sign-in configured): an app's server runs in its page, as outside Alto.
   if (acct.status === "unavailable") throw new CloudError("no-cloud", "The Alto cloud is not available here.");
@@ -104,13 +109,13 @@ async function checkSignedIn() {
 }
 
 async function token(did: string, fresh = false) {
-  await checkSignedIn();
+  await checkSignedIn(did);
   return (await appToken(did, fresh)).token;
 }
 
 /** The app's token and its key's proof for one request, `method` to `url`: a proof is good once, so each try signs its own. */
 async function signed(did: string, method: string, url: URL, fresh = false) {
-  await checkSignedIn();
+  await checkSignedIn(did);
   const t = await appToken(did, fresh);
   return { bearer: t.token, proof: await appProof(t, method, url) };
 }
@@ -137,8 +142,9 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
   };
   try {
     // Signed out: say so before uploading the bundle for nothing; signed in, mint the token and check the bundle in parallel.
-    await checkSignedIn();
     const path = url.pathname.slice(BASE.length);
+    // Of a guest's, only their drafts: a new one is made by files.ts makeBegun alone.
+    await checkSignedIn(path.startsWith("/actor/") ? app.did : undefined);
     // Nor does the shell's own look at who is on a file need the build (callByDid): it doesn't wait for one going up.
     const aboutFile = headers.has(SHELL_CALL_HEADER) && /^\/actor\/[^/]+\/_(?:info|members)$/.test(path);
     const needsUpload = !(method === "GET" && /^\/(actors|trash)$/.test(path)) && !shellOnlyCall(path, method) && !aboutFile;
@@ -199,7 +205,7 @@ function cloudSide(app: BackendApp): CloudSide {
  * bundle goes up only if the cloud doesn't have it. `again`: the cloud said it lost it, so it goes up once more.
  */
 export async function uploadedBuild(app: BackendApp, again = false): Promise<string> {
-  await checkSignedIn();
+  await checkSignedIn(app.did);
   if (again) forgetUploaded(app.did, await hashOf(app));
   const [hash] = await Promise.all([ensureUploaded(app.did, uploadOf(app)), app.added && tellAgreed(app)]);
   await allowBuildNetwork(app, hash);
@@ -893,6 +899,10 @@ async function accessOf(res: Response, path: string): Promise<Access | undefined
   return undefined;
 }
 
+/** The answer to an app whose own file was made at its word (serveBackend's `begun`), as the cloud answers a create, and to one whose couldn't be. */
+const madeAnswer = (id: string | undefined) => (id === undefined ? undefined : Response.json({ id, name: parseLiveWorkerId(id)?.name, role: "owner", host: CLOUD }, { status: 201 }));
+const refusedAnswer = (e: unknown) => (e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(503, "try-again", "Alto couldn't make this file. It tries again."));
+
 /**
  * Serves one frame's handle port. `current` returns the app as it is now
  * (an update can replace the bundle while it runs). `onAccess` hears what
@@ -909,6 +919,8 @@ export function serveBackend(
   onShareCall?: (liveWorker: string) => void,
   cap?: "viewer",
   started: (making: boolean) => Promise<void> = () => Promise.resolve(),
+  /** Makes the file this frame runs, where it isn't made before its first change: its LiveWorker. Undefined when it isn't such a file. */
+  begun?: () => Promise<string | undefined>,
 ): () => void {
   const aborts = new Map<number, AbortController>();
   const sockets = new Map<number, WebSocket>();
@@ -938,7 +950,8 @@ export function serveBackend(
         res = jsonError(413, "too-big", "Request bodies are capped at 1 MB.");
       } else {
         const making = method === "POST" && /^\/actors\//.test(path);
-        if (making || (path.startsWith("/server/") && (await current()).network)) await started(making);
+        const made = making ? await begun?.().then(madeAnswer, refusedAnswer) : undefined;
+        if ((making && !made) || (path.startsWith("/server/") && (await current()).network)) await started(making);
         abort.signal.throwIfAborted();
         const app = await current();
         const headers = new Headers();
@@ -955,6 +968,7 @@ export function serveBackend(
         if (cap) headers.set(ROLE_CAP_HEADER, cap);
         abort.signal.throwIfAborted();
         res =
+          made ??
           warmed ??
           (await routeLiveWorker(app, { method, path, headers, body, signal: abort.signal }, cloudSide(app))) ??
           (await sendToCloud(app, url, method, headers, body, abort.signal));

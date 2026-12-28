@@ -21,7 +21,9 @@ export function deleteAsk(files: readonly HomeFile[]): { title: string; text: st
   }
   // Deleted for good, or a mix: a sentence for each kind there is, counted when they're mixed. A file on this device has
   // nobody else in it; one on a host does.
+  // Nobody else has a draft made without an account either.
   const here = files.map((f) => f.host === DEVICE);
+  if (files.every((f) => f.liveFile?.guest)) return { title: `Delete ${what}?`, text: `${one ? "It's" : "They're"} deleted for good. This can't be undone.`, action: "Delete" };
   const count = (k: string, device?: boolean) => kinds.filter((x, i) => x === k && (device === undefined || here[i] === device)).length;
   const [trash, gone, local, left] = [count("trash"), count("delete", false), count("delete", true), count("remove")];
   const who = (n: number) => (n === files.length ? (one ? "It" : "They") : String(n));

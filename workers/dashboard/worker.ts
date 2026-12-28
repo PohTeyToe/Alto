@@ -32,7 +32,7 @@ import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
-import { DESKTOP_APP, PERSON_HEADER, SIGNED_IN_COOKIE, CLIENT_IP_HEADER, isPlatformHeader, isProxyHeader } from "./src/lib/cloud-headers";
+import { DESKTOP_APP, PERSON_HEADER, SIGNED_IN_COOKIE, CLIENT_IP_HEADER, GUEST_HEADER, isPlatformHeader, isProxyHeader } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving, readRequestCapped } from "../cloud/bodies";
@@ -53,6 +53,7 @@ import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
+import { claimFirst, guestAnswer, guestIn, namingGuest, takesGuest, type GuestCloud } from "./guest";
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
 import { FORM_TO, APP_SITE_ASSOCIATION, handoffRoute } from "./handoff";
 import { beforeSignIn, discordAuthRoute, discordGateOn, discordRefusal, sharedFilePage, SIGN_IN_TAKES, type DiscordCloud } from "./discord-gate";
@@ -63,7 +64,7 @@ interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   /** Which uploaded version of the Worker this is. */
   VERSION?: { id: string };
-  CLOUD?: DbatCloud & DiscordCloud & {
+  CLOUD?: DbatCloud & DiscordCloud & GuestCloud & {
     fetch(request: Request): Promise<Response>;
     /** The record of sign-in renewals (workers/cloud/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
     renewalGet(id: string): Promise<string | null>;
@@ -291,7 +292,12 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
   ctx.waitUntil(handling.catch(() => {}));
   const { result, setCookies, stale } = await handling;
   if (!result) return null;
-  const res = (await sessionUnread(request, env, result, setCookies, stale)) ? unread() : await withConfirmed(request, env, result, setCookies);
+  const said = (await sessionUnread(request, env, result, setCookies, stale)) ? unread() : await withConfirmed(request, env, result, setCookies);
+  const { pathname } = new URL(request.url);
+  const res = pathname === "/api/auth/session" ? namingGuest(request, said) : said;
+  // Starting to sign in counts as opening the drafts made without an account: they are there when the person is back.
+  const guest = pathname === "/api/auth/login" ? guestIn(request) : undefined;
+  if (guest) ctx.waitUntil(Promise.resolve(env.CLOUD?.guestSeen?.(guest)).catch(() => {}));
   // Signed out (aui-auth answered its redirect): the broker cookie's sign-in ends too, its refresh cookies with it.
   if (env.CLOUD && request.method === "POST" && new URL(request.url).pathname === "/api/auth/logout" && res.status === 303) {
     setCookies.push(...(await endBrokerCookie(request, env.CLOUD)));
@@ -845,6 +851,7 @@ async function appBackend(request: Request, env: Env, direct: string | undefined
   const headers = new Headers(request.headers);
   headers.delete("cookie");
   setClientIp(headers, request);
+  headers.delete(GUEST_HEADER);
   const target = new URL(url.pathname.slice("/api/cloud/app".length) + url.search, "https://alto-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
@@ -894,10 +901,22 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   }
   // The Discord gate (discord-gate.ts): a dbcr page load gets its page, any other call its 403.
   const gate = open ? null : await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request));
-  if (gate) return withCookies(gate, setCookies);
+  if (gate) {
+    // Their drafts wait for them on the other side of the gate.
+    const waits = url.pathname === "/api/cloud/guest/claim" ? guestIn(request) : undefined;
+    if (waits) ctx.waitUntil(Promise.resolve(env.CLOUD.guestSeen?.(waits)).catch(() => {}));
+    return withCookies(gate, setCookies);
+  }
   const headers = pickHeaders(request, ["content-type", "content-length", DESKTOP_APP, PERSON_HEADER, ...(upgrade ? SOCKET_HEADERS : [])]);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
+  // Someone without an account, by their cookie (guest.ts). Signed in, their drafts are the account's before it gets a token.
+  if (takesGuest(url.pathname)) {
+    const guest = guestIn(request);
+    if (guest && session && url.pathname === "/api/cloud/token") setCookies.push(...(await claimFirst(request, session.accessToken, env.CLOUD)));
+    else if (guest) headers.set(GUEST_HEADER, guest);
+    setClientIp(headers, request);
+  }
   // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer.
   const forward = new Request(url, { method: request.method, headers, body: write ? request.body : undefined });
   let res: Response;
@@ -912,7 +931,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
     const { version, build, did } = (await res.json()) as { version: string; build?: number; did: string };
     res = Response.json({ version, build, did }, { headers: { "Cache-Control": "no-store" } });
   }
-  return withCookies(res, setCookies);
+  return withCookies(guestAnswer(res), setCookies);
 }
 
 /**
@@ -1204,6 +1223,11 @@ const extraMembers = (env: Env) => (membersOnly(env) ? (env.STORE_EXTRA_MEMBERS 
 function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatDeps {
   return {
     cloud,
+    guest: {
+      value: guestIn(request),
+      mint: async (guest, requester, issuer) => (await env.CLOUD?.guestMint?.({ guest, requester, issuer })) ?? { ok: false, error: "login_required" },
+      claim: (accessToken) => claimFirst(request, accessToken, env.CLOUD!),
+    },
     sandboxes: sandboxesOf(env),
     members: extraMembers(env),
     session: async () => {

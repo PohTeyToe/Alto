@@ -43,6 +43,7 @@ import { useFiles } from "../lib/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, accountNow, isUnread, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
+import { guestDraftsOn } from "../lib/guest";
 import { signIn, signingIn } from "../lib/sign-in";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
@@ -163,7 +164,7 @@ export function Dashboard() {
   /** What each file shown as a widget has to say under its frame (components/FileWidgets.tsx): shown, or can't be. */
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
   const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
-  /** Welcome has no file yet, as Home was first read: its card has the board's picture (components/WelcomeCard.tsx) until the frame is over it. */
+  /** Welcome has no file yet, or one nobody changed (LiveFile.unmade), as Home was first read: its card has the board's picture (components/WelcomeCard.tsx) until the frame is over it. */
   const [pictured, setPictured] = useState<boolean>();
   const welcomeShown = widgetStates[FIRST_HOME.pin.key] === "shown";
   useEffect(() => {
@@ -284,7 +285,7 @@ export function Dashboard() {
           setPins(pinned);
           setApps(new Map(list.map((a) => [a.id, a])));
           setLiveFiles(all);
-          setPictured((was) => was ?? !all.some((f) => f.id === WELCOME_FILE));
+          setPictured((was) => was ?? !all.some((f) => f.id === WELCOME_FILE && !f.unmade));
           setHidden(hide);
         },
         (e: Error) => {
@@ -585,7 +586,7 @@ export function Dashboard() {
     if (pin.id !== WELCOME_FILE) throw new Error(`${pinName(pin)} is gone. Its menu takes it off Home.`);
     // What a visitor waits for: Alto's own offline downloads begin once it shows (sandbox.ts reveal).
     prioritizeApp(CANVAS_ENTRY.id);
-    return findOrCreateLiveFile(await appFor(CANVAS_ENTRY), (all) => all.find((g) => g.id === WELCOME_FILE), { id: WELCOME_FILE, from: "new", title: pin.name });
+    return findOrCreateLiveFile(await appFor(CANVAS_ENTRY), (all) => all.find((g) => g.id === WELCOME_FILE), { id: WELCOME_FILE, from: "new", title: pin.name, ...(guestDraftsOn() && { unmade: true as const }) });
   }
   /**
    * What a file runs as when Home shows it itself, as a widget (components/FileWidgets.tsx; lib/files.ts fileShown).

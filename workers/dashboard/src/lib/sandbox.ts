@@ -11,6 +11,7 @@ import {
   createLiveText,
   driveChange,
   filesUnread,
+  guestOf,
   loadAccount,
   onAccount,
   resolvePath,
@@ -18,12 +19,11 @@ import {
 } from "./cloud";
 import { fileHost } from "../../../../packages/sdk/src/dbat.ts";
 import { cleanText } from "./shown-name";
-import { signIn } from "./sign-in";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
-import { DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, openHomeFile } from "./files";
+import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, makeBegun, moveToHost, newOf, openHomeFile, signInFrom } from "./files";
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
@@ -134,10 +134,12 @@ export interface ShareAsk {
 }
 /**
  * Opens the Share sheet on a cloud file, whose app needn't be on this device. A draft is saved first, in the Save dialog; nothing more opens when the person
- * cancels that. Throws while the cloud can't say whether it is one.
+ * cancels that. Throws while the cloud can't say whether it is one. A draft made without an account is shared once it is in
+ * one: the sheet says so, as of a file on this device.
  */
 export async function openShare(app: AppSummary, liveWorker: string, title?: string): Promise<void> {
-  if (await isCloudDraft(liveWorker)) {
+  if (guestOf(await loadAccount())) liveWorker = "";
+  else   if (await isCloudDraft(liveWorker)) {
     const saved = await saveFile((app.id && (await getApp(app.id))) || { ...app, bundle: new ArrayBuffer(0) }, liveWorker, { name: title && title !== "Untitled" ? title : app.name, heading: "Save before sharing" });
     if (!saved) return;
     title = saved.name;
@@ -285,7 +287,10 @@ async function cloudRequest(
     // A file on this device of an app with LiveWorkers moves to the person's host before the app learns which file it
     // runs (files.ts moveToHost), so the app only ever opens file.actor. No host, or none that answers in time: it
     // stays here for this launch. An app a link brought waits for the first press (first-open.ts): launch moves it then.
-    if (liveFile && !embed && !unpressed(current) && liveFile.kind === "local" && !liveFile.actor && !liveFile.live && !liveFile.actors) {
+    // One that began in its page is made at the first change to it instead (files.ts makeBegun).
+    const alone = !!liveFile && liveFile.kind === "local" && !liveFile.actor && !liveFile.live && !liveFile.actors;
+    const begins = alone && beginsInPage(current) && (!!liveFile.unmade || (await loadAccount()).status === "signed-out");
+    if (liveFile && alone && !begins && !embed && !unpressed(current)) {
       const actor = await Promise.race([
         moveToHost(current, liveFile.id).catch(() => {
           fileShellError("move-failed", "A file on this device didn't move to a host");
@@ -311,6 +316,9 @@ async function cloudRequest(
               ...(liveFile.actor ? { actor: liveFile.actor } : {}),
               ...(liveFile.actors ? { actors: liveFile.actors } : {}),
               ...(liveFile.title ? { title: liveFile.title } : {}),
+              // Read by alto-ui/begun, in no SDK type.
+              ...(begins ? { unmade: accountNow().status === "signed-in" ? "account" : true } : {}),
+              ...(liveFile.guest ? { guest: true } : {}),
             },
           }
         : {}),
@@ -636,7 +644,7 @@ async function cloudRequest(
       // Read afresh: a tab open since its sign-in ended still holds "signed-in", and would never go sign in.
       // Only from the signed-out state: a frame can't bounce a signed-in user away. Signed in, the app's next call
       // asks the broker again, which asks the host (and the host renews a stale broker cookie).
-      if ((await loadAccount(true)).status === "signed-out") signIn(launchLinks.get(here) ?? `/apps/${here}`);
+      if ((await loadAccount(true)).status === "signed-out") await signInFrom(here, launchLinks.get(here));
       return {};
     }
     case "alto:check-update": {
@@ -1259,8 +1267,9 @@ export function launch(
   if (waiting && app.network?.length) void pressed.then(() => currentApp()).then((a) => uploadedBuild(backendApp(a))).catch(() => {});
   // A file on this device it began on moves to the person's host after that, as a first open's does before the page
   // loads. The frame starts again on it, so only where nobody sees: once its pane or the window is out of sight and
-  // nothing in it waits to be saved. Else the next open moves it (alto:hello), or Share, which needs it there.
-  const local = !embed && app.movesIn && liveFile?.kind === "local" && !liveFile.live ? liveFile.id : undefined;
+  // nothing in it waits to be saved. Else the next open moves it (alto:hello), or Share, which needs it there. One that
+  // began in its page is made in it, with no new start (files.ts makeBegun).
+  const local = !embed && app.movesIn && liveFile?.kind === "local" && !liveFile.live && !(liveFile.unmade && beginsInPage(app)) ? liveFile.id : undefined;
   const moveIn = async (): Promise<string | undefined> => {
     if (!local || !onRestart || disposed) return undefined;
     const [a, file] = await Promise.all([currentApp(), getLiveFile(local)]);
@@ -2004,6 +2013,18 @@ export function launch(
               if (making) void wantsFile(true);
               return started();
             },
+            // The app says that the file it runs changed, which began in its page (hello's `unmade`): that file is made,
+            // and no other.
+            embed || !liveFile || liveFile.kind !== "local"
+              ? undefined
+              : async () => {
+                  const a = await currentApp();
+                  if (!beginsInPage(a)) return undefined;
+                  await started();
+                  const actor = await makeBegun(a, liveFile.id);
+                  Object.assign(liveFile, { kind: "cloud", actor });
+                  return actor;
+                },
           ),
         );
         post({ type: "alto:backend:reply", id: typeof id === "string" ? id : "" });

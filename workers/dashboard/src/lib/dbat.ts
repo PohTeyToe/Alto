@@ -7,7 +7,7 @@
 // first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (@alto-os/host's unstable_dbatBroker:
 // the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, createElement } from "react";
-import { loadAccount, useAccount } from "./cloud";
+import { guestOf, loadAccount, useAccount } from "./cloud";
 import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../packages/host/src/dbat";
 import { fileHost, onShellHost } from "../../../../packages/sdk/src/dbat";
 import { clientMetadata } from "../../client-metadata";
@@ -35,15 +35,16 @@ export function brokerHello(): { frame: string; host: string } | undefined {
  * because nobody is signed in, or something else (the account can't be read).
  */
 async function shellBroker(): Promise<{ dbat: { frame: string; host: string } } | { signedOut: boolean }> {
-  const { status } = await loadAccount();
-  if (status === "signed-in" && !mounted)
+  const account = await loadAccount();
+  // A guest's drafts have it too (guest.ts): the broker gives their apps a token by the guest's cookie.
+  if ((account.status === "signed-in" || guestOf(account)) && !mounted)
     await new Promise<void>((resolve) => {
       const done = () => (clearTimeout(late), mountWaiters.delete(done), resolve());
       const late = setTimeout(done, MOUNT_MS);
       mountWaiters.add(done);
     });
   const dbat = brokerHello();
-  return dbat ? { dbat } : { signedOut: status === "signed-out" };
+  return dbat ? { dbat } : { signedOut: account.status === "signed-out" };
 }
 
 /** The brokers of other hosts framed here, by the host's origin. */
@@ -290,7 +291,7 @@ function noteMiss(host: string): void {
 }
 
 /**
- * The broker's frame, while someone is signed in. Hidden until the broker asks for a tap (interaction_required: storage
+ * The broker's frame, while someone is signed in, or a guest has drafts here. Hidden until the broker asks for a tap (interaction_required: storage
  * access, which this host's own shell never needs), then shown whole at the foot of the page: its button counts a click
  * only when the frame is in full view.
  */
@@ -298,7 +299,7 @@ export function DbatBroker() {
   const account = useAccount();
   const ref = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(false);
-  const signedIn = account.status === "signed-in";
+  const signedIn = account.status === "signed-in" || !!guestOf(account);
   // It is there by the time who is signed in is known, for somebody who was here: it gives no token before an app asks.
   const framed = signedIn || (account.status === "loading" && wasSignedIn());
   useEffect(() => {

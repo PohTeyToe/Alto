@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { getApp, type InstalledApp } from "./apps";
 import { backendApp, isBlank } from "./backend";
-import { dropCloudTreeCache, loadAccount } from "./cloud";
+import { accountNow, dropCloudTreeCache, guestOf, loadAccount } from "./cloud";
 import type { TabFile } from "./file-agents";
 import { followEntry } from "./drive-entry";
 import { classMovedTo } from "./files";
@@ -82,6 +82,10 @@ export async function takeBlank(app: InstalledApp): Promise<string | undefined> 
   }
 }
 
+/** What asks to sign in to keep a draft made without an account (components/KeepDraft.tsx). */
+export const KEEP = "alto:keep-draft";
+const askToKeep = (id: string) => void window.dispatchEvent(new CustomEvent(KEEP, { detail: id }));
+
 /** Whether the file of tab `id` is a draft, which only its owner has: read again as files change here and as Alto gets the focus back (it may have been saved elsewhere). */
 export function useIsDraft(id: string, file: TabFile | null): boolean {
   const lw = file?.lw;
@@ -97,7 +101,10 @@ export function useIsDraft(id: string, file: TabFile | null): boolean {
     // Only the cloud has drafts.
     if (parseLiveWorkerId(lw)?.host !== CLOUD) return known(false);
     // Until it is read, what was known stands.
-    const entry = followEntry(lw, () => (file) => known(file?.draft === true));
+    // Without an account nothing lists it, and it is one till somebody signs in (guest.ts).
+    const entry = followEntry(lw, () => (file) => {
+      if (file || !guestOf(accountNow())) known(file?.draft === true);
+    });
     // Another window saved it, or made it: shown at once, and the cloud is asked afresh, as what this page read is older.
     const heard = (e: StorageEvent) => {
       const is = keptDrafts().includes(id);
@@ -127,7 +134,10 @@ export async function saveTab(id: string): Promise<void> {
   if (!file) return;
   const app = await getApp(file.app);
   if (!app?.extension) return;
+  // A draft made without an account: keeping it takes one. Signed in, this tab is back on it, and it is the person's.
+  if (file.guest && (await loadAccount()).status === "signed-out") return askToKeep(id);
   if (!file.actor) {
+    if (file.unmade) return say("Nothing to save yet");
     if (file.live) return say("Saved");
     if ((await loadAccount()).status !== "signed-out") return say("Saved on this device");
     // Signing in moves only some apps' files (files.ts moveToHost).
