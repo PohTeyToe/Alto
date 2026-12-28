@@ -26,9 +26,9 @@ const TOO_LARGE = "This file is too much to show as a page. This is its text.";
 const ELEMENTS_MAX = 100_000;
 const ADDRESSES_MAX = 2 * 1024 * 1024;
 
-/** Tags kept as they are. Anything else unknown keeps its text and loses the tag. */
+/** Tags kept as they are. Anything else unknown keeps its text and loses the tag; <ruby> too: Safari can't lay out many. */
 const KEEP = new Set(
-  "a abbr b bdi bdo blockquote br caption cite code dd del details dfn div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q rp rt ruby s samp small span strike strong sub summary sup table tbody td tfoot th thead tr tt u ul var wbr".split(
+  "a abbr b bdi bdo blockquote br caption cite code dd del details dfn div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp small span strike strong sub summary sup table tbody td tfoot th thead tr tt u ul var wbr".split(
     " ",
   ),
 );
