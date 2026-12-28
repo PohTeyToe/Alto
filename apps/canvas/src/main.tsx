@@ -11,19 +11,19 @@ import { CanvasIcon } from "@hugeicons/core-free-icons";
 import { alto, type LiveText } from "@alto-os/sdk";
 import { openBoard, type BoardFile, type LiveBoardFile } from "../../shared/board-file";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { useLiveBoard } from "../../shared/use-live-board";
 import { useAppName } from "alto-ui/app-name";
-import { draftOptions, PARTS, useBegun, useQueue, type Sent } from "alto-ui/begun";
+import { PARTS, type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
 import { useProfiles } from "alto-ui/here";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
-import { useCanWrite } from "alto-ui/live";
 import { markOf } from "alto-ui/as-seen";
-import { MOVING, movingOut, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { MOVING, movingOut, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire, type Statewire } from "statewire";
+import type { Statewire } from "statewire";
 import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type AgentNames, type Item, type LineItem, type Patch, type Presence, type Settings, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
@@ -185,21 +185,21 @@ const QUEUE = {
  * `file`: its id here, for a draft made without an account, or one that was and has changes left (leftOf). `begun`: the file isn't made before the first change to it, and starts as `first`, which goes into it before that change. `left`: what a page before this one did that
  * the file doesn't have.
  */
-function LiveBoard({ worker, file, moveIn, begun, left = [] }: LiveBoardFile) {
+function LiveBoard(board: LiveBoardFile) {
+  const { worker, file, moveIn, begun, left = [] } = board;
   const [first] = useState<State | undefined>(() => {
     if (!begun) return;
     return file === WELCOME_FILE && !left.length ? welcome(true) : { items: [], settings: DEFAULTS };
   });
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file, worker)));
-  const queue = useQueue<State>(file, QUEUE);
-  const { state, getState, commands, invoke, outbox, connection: line, setContext } = useStatewire<State | undefined, Commands>({
-    transport,
+  /** The data of the pictures this page has: for the page after it too, where the file is lost (whole). */
+  const images = useRef<Record<string, string>>(Object.fromEntries(left.flatMap(({ method, params }) => (method === "image" ? [params as [string, string]] : []))));
+  const { state, getState, send: sent, connection, note, onCloseNote, canEdit, sendMove, line, setContext } = useLiveBoard<State, Commands>(board, {
+    transport: cloudTransport<State, Commands>,
+    initialState: first,
     optimistic: fold,
-    ...(first && { initialState: first }),
-    ...(queue.queue && { materialize: queue.queue.materialize, materializeKey: queue.queue.turn }),
+    queue: QUEUE,
+    whole: (current) => wholeOf(current, images.current),
   });
-  const sendMove = useMoveSend({ invoke, outbox, connection: line });
-  const canEdit = useCanWrite(worker);
   const [tab] = useState(() => newId());
   const profiles = useProfiles(worker, (state?.peers ?? []).map((p) => p.user));
   // What the agents call themselves, where this person may see it (Canvas.agentNames); the others are an agent, unnamed.
@@ -211,8 +211,6 @@ function LiveBoard({ worker, file, moveIn, begun, left = [] }: LiveBoardFile) {
     for (const id of agents.split(" ")) asked.current.add(id);
     void worker.call<AgentNames>("agentNames").then(setAgentNames, () => {});
   }, [worker, agents]);
-  /** The data of the pictures this page has: for the page after it too, where the file is lost (whole). */
-  const images = useRef<Record<string, string>>(Object.fromEntries(left.flatMap(({ method, params }) => (method === "image" ? [params as [string, string]] : []))));
   // A picture's data comes from the file once; one put up here is known already.
   const known = useRef(new Map<string, Promise<string | null>>(Object.entries(images.current).map(([id, data]) => [id, Promise.resolve(data)])));
   const pictures = useCallback(
@@ -226,18 +224,6 @@ function LiveBoard({ worker, file, moveIn, begun, left = [] }: LiveBoardFile) {
     },
     [worker],
   );
-  const { send: sent, connection, note, onCloseNote } = useBegun<State, Send>({
-    begun,
-    queue,
-    connection: line,
-    commands,
-    invoke,
-    canEdit,
-    restore: left,
-    worker,
-    getState,
-    whole: () => (getState() ? wholeOf(getState()!, images.current) : []),
-  });
   /** What the board started with is on its way into the file. */
   const sown = useRef(!first);
   const send = useRef<Send>(sent);

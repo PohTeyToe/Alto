@@ -9,20 +9,20 @@ import "./styles.css";
 import { Add01Icon, ColorsIcon, Delete02Icon, DragDropHorizontalIcon, StickyNote02Icon } from "@hugeicons/core-free-icons";
 import { openBoard, type BoardFile, type LiveBoardFile } from "../../shared/board-file";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { useLiveBoard } from "../../shared/use-live-board";
 import { asSeen } from "alto-ui/as-seen";
 import { AppName } from "alto-ui/app-name";
-import { draftOptions, useBegun, useQueue, type Sent } from "alto-ui/begun";
+import { type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { useSharedDraft, type Kept } from "alto-ui/shared-draft";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
-import { useCanWrite } from "alto-ui/live";
-import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { MOVING, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire, type Statewire } from "statewire";
+import type { Statewire } from "statewire";
 import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, written, type Color, type Note, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 
@@ -81,18 +81,15 @@ const wholeOf = ({ notes }: State): Sent[] => notes.map(({ id, color, x, y, text
  * (movesOf). `file`: its id here, for a draft made without an account. `begun`: the file isn't made before the first change
  * to it (alto-ui/begun). `left`: what a page before this one did that the file doesn't have.
  */
-function LiveBoard({ worker, file, moveIn, begun, left = [] }: LiveBoardFile) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file, worker)));
-  const queue = useQueue<State>(file, QUEUE);
-  const { state, getState, commands, invoke, outbox, connection: line } = useStatewire<State | undefined, Commands>({
-    transport,
+function LiveBoard(board: LiveBoardFile) {
+  const { worker, moveIn, begun } = board;
+  const { state, getState, send, connection, note, onCloseNote, canEdit, sendMove } = useLiveBoard<State, Commands>(board, {
+    transport: cloudTransport<State, Commands>,
+    initialState: begun ? BLANK : undefined,
     optimistic,
-    ...(begun && { initialState: BLANK }),
-    ...(queue.queue && { materialize: queue.queue.materialize, materializeKey: queue.queue.turn }),
+    queue: QUEUE,
+    whole: wholeOf,
   });
-  const sendMove = useMoveSend({ invoke, outbox, connection: line });
-  const canEdit = useCanWrite(worker);
-  const { send, connection, note, onCloseNote } = useBegun<State, Send>({ begun, queue, connection: line, commands, invoke, canEdit, restore: left, worker, getState, whole: () => (getState() ? wholeOf(getState()!) : []) });
   const moved = useMoveIn(!!state, () => movesOf(moveIn, worker.id, getState as () => State, (...note) => sendMove("add", ...note)), MOVE_WORDS);
   if (!state)
     return (
