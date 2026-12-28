@@ -924,3 +924,28 @@ button.tag[aria-pressed="true"] {
   color: var(--ink-3);
   font-size: 12px;
 }
+
+/* What somebody who was removed had written: each as they wrote it, with Copy at its end. */
+.unsent {
+  display: grid;
+  gap: 8px;
+  width: min(480px, 100%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+.unsent > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  color: var(--ink);
+}
+.unsent p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

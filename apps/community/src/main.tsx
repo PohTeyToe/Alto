@@ -13,24 +13,26 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Avatar, ChoiceField, Confirm, GooeyPlus, IconButton, Item, Line, Menu, Pop, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { copyText } from "alto-ui/clipboard";
-import { errorText } from "alto-ui/error-text";
+import { errorText, refusedAs } from "alto-ui/error-text";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
 import { useOnce } from "alto-ui/once";
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire, type Statewire, type StatewireClient } from "statewire";
-import { channelName, LIMITS, quoted, SLOW, suggestedTitle, type Agent, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread, type Unread } from "../backend/src/community";
+import { channelName, LIMITS, moveChannel, place, quoted, SLOW, suggestedTitle, type Agent, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread, type Unread } from "../backend/src/community";
 import type { Commands } from "../backend/src/host";
 import { downloadCopy, importCopy } from "./copy";
 import { useFileDrop, useUploads } from "./files";
-import { FormDialog } from "./form";
+import { FormDialog, Stopped } from "./form";
 import { ForumView, PostDialog, replies, TagList, ThreadDialog } from "./forum";
 import type { Documents } from "./history";
 import type { Mentionable } from "./mentions";
 import { EVERYONE } from "../backend/src/mentions";
 import { AgentDialog, AgentFace, hearsWords, useAgents } from "./agents";
-import { draftsOf, dropDrafts, keepDrafts, putBack, StreamView, when, type Pending } from "./stream";
+import { CopyButton } from "alto-ui/kit/copy-button";
+import { clock, drawn, saw, sawAll, sent as sentHere, version } from "./saw";
+import { draftsOf, dropDrafts, keepDrafts, putBack, StreamView, takeDraft, unsent, when, type Pending } from "./stream";
 
 
 export type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
@@ -62,9 +64,21 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
     if (c && changes.adminsOnly !== undefined) c.adminsOnly = changes.adminsOnly;
     if (c && changes.slow !== undefined) c.slow = changes.slow;
   }
+  if (command.method === "channelMove") {
+    const [id, category, index] = command.params;
+    const c = draft.channels.find((ch) => ch.id === id);
+    if (c) moveChannel(draft.channels, c, category, index);
+  }
+  if (command.method === "categoryMove") {
+    const [id, index] = command.params;
+    const c = draft.categories.find((x) => x.id === id);
+    if (c) place([...draft.categories].sort((a, b) => a.pos - b.pos), c, index);
+  }
   if (command.method === "threadEdit") {
     const [id, changes] = command.params;
     const t = draft.threads.find((x) => x.id === id);
+    if (t && changes.title !== undefined) t.title = changes.title.trim() || t.title;
+    if (t && changes.tags !== undefined) t.tags = changes.tags;
     if (t && changes.solved !== undefined) t.solved = changes.solved;
     if (t && changes.locked !== undefined) t.locked = changes.locked;
   }
@@ -100,9 +114,10 @@ function LiveCommunity({ worker }: { worker: LiveWorker }) {
   const [me, setMe] = useState<string>();
   const live = connection.status === "connected";
   useEffect(() => {
-    if (live) void commands.me().then(({ id }) => ((self = id), setMe(id)), () => {});
+    const asked = Date.now();
+    if (live) void commands.me().then(({ id, now }) => (clock(now, asked), (self = id), setMe(id)), () => {});
   }, [live, commands]);
-  // Cut off, the page asks why: someone an admin removed is told so (the LiveWorker's door, index.ts), whatever they had open.
+  // Cut off, the page asks why: someone an admin removed is told so (the LiveWorker's door, index.ts), whatever they had open. Again after each Try again, as it may have happened since.
   const [gone, setGone] = useState(false);
   useEffect(() => {
     if (!connection.degraded) return;
@@ -115,8 +130,8 @@ function LiveCommunity({ worker }: { worker: LiveWorker }) {
       () => {},
     );
     return () => void (on = false);
-  }, [connection.degraded, worker]);
-  if (gone) return <Alone>You were removed from this community.</Alone>;
+  }, [connection.degraded, connection.status, worker]);
+  if (gone) return <Out />;
   if (!state) return <Waiting connection={connection} worker={worker} what="community" />;
   return <CommunityPage worker={worker} state={state} send={commands as unknown as Send} outbox={outbox} documents={documents} me={me} canEdit={canEdit} connection={connection} live={live} />;
 }
@@ -140,10 +155,16 @@ type Editing = { what: "channel"; channel?: Channel; category: string | null } |
 type Deleting = { channel: Channel } | { category: Category } | { message: Message } | { post: Thread } | { member: Member } | { agent: Agent };
 
 function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, connection, live }: { worker: LiveWorker; state: State; send: Send; outbox: StatewireClient.Outbox; documents?: Documents; me?: string; canEdit: boolean; connection: Connection; live: boolean }) {
+  drawn(state);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [picked, setPicked] = useState(lastShown);
   const [editing, setEditing] = useState<Editing>();
   const [deleting, setDeleting] = useState<Deleting>();
+  /** State's count as the open dialog showed what it changes: what somebody else changes after that isn't written over. */
+  const base = useRef<{ of?: Editing; v?: number }>({});
+  if (base.current.of !== editing) base.current = { of: editing, v: version() };
+  /** The deletes the file held back: the next press doesn't ask about newer messages again. */
+  const heldBack = useRef(new Set<string>()).current;
   /** The thread open in the right panel; a new object as it is opened again. */
   const [opened, setOpened] = useState<{ id: string; goTo?: { id: string } }>();
   /** A message to show in the open channel, as its view opens or in it. */
@@ -170,6 +191,16 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
   const marks = (me ? state.reads[me] : Object.values(state.reads)[0]) ?? {};
 
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
+  /** As `run`, for the open dialog. Refused as somebody changed it since, it stays with what was typed, and saves over that the next time. */
+  const save = (work: Promise<unknown>) =>
+    work.then(
+      () => true,
+      (e: unknown) => {
+        if (refusedAs(e) === "changed") base.current.v = version();
+        problem(e);
+        return false;
+      },
+    );
   const run = (work: Promise<unknown>) =>
     work.then(
       () => true,
@@ -206,6 +237,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
   // What went wrong before is over once it is tried again.
   const once: typeof sendOnce = (key, send) => (setToasts([]), sendOnce(key, send));
   function post(p: Pending) {
+    sentHere(p.id);
     setPending((all) => [...all.filter((x) => x.id !== p.id), { ...p, failed: false }]);
     // The file has it. Still waiting a moment later, it was deleted before this page saw it.
     const sent = () => {
@@ -222,15 +254,43 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
         // Last: with other files waiting there may not be room for all of these, which it says.
         return uploads.add(p.thread ?? p.channel, p.files.map((f) => f.file));
       }
+      // What it answers was deleted meanwhile: it goes without it.
+      if (p.replyTo && refusedAs(e) === "bad-reply-to") return post({ ...p, replyTo: undefined });
+      // Where it was written is gone: its words were said to be here still (below).
+      if (!streams.current.has(p.thread ?? p.channel)) return;
       setPending((all) => all.map((x) => (x.id === p.id ? { ...x, failed: true } : x)));
       problem(e);
     });
   }
+  /** What the person wrote somewhere that is gone, to copy: the page has no other place for it. */
+  const [lost, setLost] = useState<Toast[]>([]);
+  const keepLost = (what: string, text: string) => {
+    const id = Date.now() + Math.random();
+    const said = (label: string) => setLost((all) => all.map((t) => (t.id === id ? { ...t, action: { ...t.action!, label } } : t)));
+    setLost((all) => [...all, { id, text: `${what} What you wrote is still here.`, detail: [...text].length > 80 ? `${[...text].slice(0, 80).join("")}…` : text, problem: true, action: { label: "Copy", stays: true, run: () => void copyText(text).then(() => said("Copied"), () => said("Couldn't copy")) } }]);
+  };
+  const waiting = useRef(pending);
+  waiting.current = pending;
+  /** The channels and threads there are, by what they are called. */
+  const streams = useRef(new Map<string, string>());
+  useEffect(() => {
+    const now = new Map([...state.channels.map((c) => [c.id, `#${c.name}`] as const), ...state.threads.map((t) => [t.id, `“${t.title}”`] as const)]);
+    for (const [id, name] of streams.current) {
+      if (now.has(id)) continue;
+      const mine = waiting.current.filter((p) => !p.sent && (p.thread ?? p.channel) === id);
+      const words = [...mine.map((p) => p.text), takeDraft(id)].filter((t) => t.trim()).join("\n");
+      if (mine.length) setPending((all) => all.filter((p) => !mine.includes(p)));
+      if (words) keepLost(`${name} was deleted.`, words);
+    }
+    streams.current = now;
+  }, [state.channels, state.threads]);
+  // For the page of someone who was removed, which has nothing else.
+  useEffect(() => void (unsent.sending = pending.filter((p) => !p.sent).map((p) => p.text)), [pending]);
   const uploads = useUploads(worker, (id) => send.discard(id), problem);
-  // Alto wants to restart the page. Only the page has a message the file hasn't taken, and the files attached to one not
-  // sent; drafts are kept in this browser. For what else is open, a message being changed, say, Alto looks for itself.
+  // Alto wants to restart the page. Only the page has a message the file hasn't taken, the files attached to one not
+  // sent, and words whose place is gone, till their notice is closed; drafts are kept in this browser. For what else is open, a message being changed, say, Alto looks for itself.
   const onlyHere = useRef(false);
-  onlyHere.current = pending.some((p) => !p.sent) || uploads.uploads.length > 0;
+  onlyHere.current = pending.some((p) => !p.sent) || uploads.uploads.length > 0 || lost.length > 0;
   useEffect(() => alto.onRestart(() => (onlyHere.current || !keepDrafts() ? false : undefined)), []);
   /** Says what is going on while it takes long, and then what went wrong, if anything did. */
   function busy(text: string, work: Promise<unknown>) {
@@ -342,7 +402,8 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
     },
     onArrived: (ids: string[]) => setPending((all) => all.filter((p) => !ids.includes(p.id))),
     onRetry: post,
-    onEdit: (m: Message, text: string) => run(send.edit(m.id, text)),
+    onEdit: (m: Message, text: string, at?: number) => run(send.edit(m.id, text, saw(at))),
+    onLost: keepLost,
     onDelete: (m: Message) => setDeleting({ message: m }),
     onCopy: copy,
     onReact: (m: Message, emoji: string, on: boolean) => run(send.react(m.id, emoji, on)),
@@ -354,21 +415,28 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
   });
   /** What a delete is about to do: its question, its button and what goes. */
   function asks(d: Deleting): { title: string; action: string; about: string; run: () => Promise<unknown> } {
-    if ("channel" in d) return { title: `Delete #${d.channel.name}?`, action: "Delete", about: d.channel.forum ? "Its posts are gone for everyone, for good." : "Its messages are gone for everyone, for good.", run: () => send.channelDelete(d.channel.id) };
-    if ("category" in d) return { title: `Delete ${d.category.name}?`, action: "Delete", about: "Its channels stay, above every category.", run: () => send.categoryDelete(d.category.id) };
-    if ("member" in d) return { title: `Remove ${d.member.name ?? d.member.id}?`, action: "Remove", about: "They can't read or write here any more, and an invite link doesn't let them back in. Their messages stay.", run: () => send.kick(d.member.id) };
+    // Kept while the connection is gone, it arrives late: what others wrote after what this page knew of holds it back then.
+    const all = (key: string, ...n: (number | undefined)[]) => sawAll(Math.max(0, ...n.map((x) => x ?? 0)), heldBack.has(key));
+    if ("channel" in d) return { title: `Delete #${d.channel.name}?`, action: "Delete", about: d.channel.forum ? "Its posts are gone for everyone, for good." : "Its messages are gone for everyone, for good.", run: () => send.channelDelete(d.channel.id, all(d.channel.id, state.channels.find((c) => c.id === d.channel.id)?.last?.n, ...state.threads.filter((t) => t.channel === d.channel.id).map((t) => t.last?.n))) };
+    if ("category" in d) return { title: `Delete ${d.category.name}?`, action: "Delete", about: "Its channels stay, above every category.", run: () => send.categoryDelete(d.category.id, saw()) };
+    if ("member" in d) return { title: `Remove ${d.member.name ?? d.member.id}?`, action: "Remove", about: "They can't read or write here any more, and an invite link doesn't let them back in. Their messages stay.", run: () => send.kick(d.member.id, saw()) };
     if ("agent" in d) return { title: `Remove ${d.agent.name}?`, action: "Remove", about: `It can't read or write here any more. Its messages stay.${sessions.get(d.agent.id)?.startedHere ? " Its session ends." : ""}`, run: () => send.agentRemove(d.agent.id) };
     const from = "post" in d ? d.post : threads.find((t) => t.root === d.message.id);
     const root = "post" in d ? d.post.root : d.message.id;
     const about = !from || (!channel?.forum && !from.count) ? "It's gone for everyone." : deletePost(from) ? "The post and its replies are gone for everyone, for good." : "Its words are gone for everyone. The replies stay.";
-    return { title: from && channel?.forum && deletePost(from) ? "Delete this post?" : "Delete this message?", action: "Delete", about, run: () => send.delete(root) };
+    return { title: from && channel?.forum && deletePost(from) ? "Delete this post?" : "Delete this message?", action: "Delete", about, run: () => send.delete(root, all(root, state.threads.find((t) => t.root === root)?.last?.n)) };
   }
   const asking = deleting && asks(deleting);
+  const remove = (d: Deleting, work: Promise<unknown>) =>
+    void work.catch((e: unknown) => {
+      if (refusedAs(e) === "changed") heldBack.add("channel" in d ? d.channel.id : "post" in d ? d.post.root : "message" in d ? d.message.id : "");
+      problem(e);
+    });
   const panel = useRef<{ stay: boolean }>({ stay: false }).current;
   const toMembers = () => ((panel.stay = true), setOpened(undefined));
 
   return (
-    <>
+    <Stopped value={!!connection?.degraded && connection.status === "stopped"}>
       <Panels
         className="community"
         glassHeader
@@ -385,8 +453,8 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
               mine={canEdit && thread.by === me}
               onBack={toMembers}
               onEdit={() => setEditing({ what: "thread", thread })}
-              onSolved={(solved) => void run(send.threadEdit(thread.id, { solved }))}
-              onLocked={(locked) => void run(send.threadEdit(thread.id, { locked }))}
+              onSolved={(solved) => void run(send.threadEdit(thread.id, { solved }, saw()))}
+              onLocked={(locked) => void run(send.threadEdit(thread.id, { locked }, saw()))}
               onDelete={deletePost(thread) ? () => setDeleting({ post: thread }) : undefined}
             />
           ) : (
@@ -411,8 +479,8 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
             onDelete={(c) => setDeleting({ channel: c })}
             onRenameCategory={(category) => setEditing({ what: "category", category })}
             onDeleteCategory={(category) => setDeleting({ category })}
-            onMove={(c, category, index) => void run(send.channelMove(c.id, category, index))}
-            onMoveCategory={(c, index) => void run(send.categoryMove(c.id, index))}
+            onMove={(c, category, index) => void run(send.channelMove(c.id, category, index, { ...saw(), ...after(inCategory(category), c, index) }))}
+            onMoveCategory={(c, index) => void run(send.categoryMove(c.id, index, { ...saw(), ...after(categories, c, index) }))}
             onInvite={rank === "owner" ? invite : undefined}
           />
         }
@@ -429,7 +497,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
             firstRun={false}
             pending={pending.filter((p) => p.thread === thread.id)}
           />
-        ) : <MemberList members={state.members} agents={state.agents} sessions={sessions} channels={ordered} nameOf={nameOf} onEditAgent={(agent) => setEditing({ what: "agent", agent })} onRemoveAgent={(agent) => setDeleting({ agent })} onShowAgent={(id) => void run(alto.agents.show(sessions.get(id)!.id))} here={state.here} me={me} rank={rank} onAdmin={(m, on) => void run(send.setAdmin(m.id, on))} onRemove={(member) => setDeleting({ member })} />}
+        ) : <MemberList members={state.members} agents={state.agents} sessions={sessions} channels={ordered} nameOf={nameOf} onEditAgent={(agent) => setEditing({ what: "agent", agent })} onRemoveAgent={(agent) => setDeleting({ agent })} onShowAgent={(id) => void run(alto.agents.show(sessions.get(id)!.id))} here={state.here} me={me} rank={rank} onAdmin={(m, on) => void run(send.setAdmin(m.id, on, saw()))} onRemove={(member) => setDeleting({ member })} />}
       >
         <ThreadPanel opened={opened} thread={thread?.id} panel={panel} onClosed={() => setOpened(undefined)} />
         {channel?.forum ? (
@@ -463,7 +531,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
             pending={pending.filter((p) => p.channel === channel.id && !p.thread)}
             threads={new Map(threads.map((t) => [t.root, t]))}
             unreadThread={unreadThread}
-            onPin={(m, on) => void run(send.pin(m.id, on))}
+            onPin={(m, on) => void run(send.pin(m.id, on, saw()))}
             onThread={(m) => {
               const from = threads.find((t) => t.root === m.id);
               if (from) openThread(from.id);
@@ -481,16 +549,16 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
           </div>
         )}
       </Panels>
-      {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={() => setEditing(undefined)} onDone={(id) => openChannel(id)} send={send} once={once} problem={problem} />}
-      {editing?.what === "agent" && <AgentDialog agent={editing.agent} channel={editing.channel} channels={ordered} send={send} sessions={sessions} problem={problem} onClose={() => setEditing(undefined)} />}
-      {editing?.what === "category" && <CategoryDialog category={editing.category} onClose={() => setEditing(undefined)} send={send} once={once} problem={problem} />}
-      {editing?.what === "community" && <CommunityDialog name={state.community.name} about={state.community.about} removed={state.removed ?? {}} onBack={(id) => void run(send.unkick(id))} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
+      {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={() => setEditing(undefined)} onDone={(id) => openChannel(id)} send={send} once={once} save={save} base={base.current} />}
+      {editing?.what === "agent" && <AgentDialog agent={editing.agent} channel={editing.channel} channels={ordered} send={send} sessions={sessions} problem={(e) => void save(Promise.reject(e))} base={base.current} onClose={() => setEditing(undefined)} />}
+      {editing?.what === "category" && <CategoryDialog category={editing.category} onClose={() => setEditing(undefined)} send={send} once={once} save={save} base={base.current} />}
+      {editing?.what === "community" && <CommunityDialog name={state.community.name} about={state.community.about} removed={state.removed ?? {}} onBack={(id) => void run(send.unkick(id, saw()))} onClose={() => setEditing(undefined)} send={send} save={save} base={base.current} />}
       {editing?.what === "post" && (
         <PostDialog
           channel={state.channels.find((c) => c.id === editing.channel.id) ?? editing.channel}
           mentionable={mentionable}
           onClose={() => setEditing(undefined)}
-          onPost={(dialog, title, tags, text) => tried(once(dialog, (id) => send.postNew(id, editing.channel.id, title, tags, text)).then(({ id }) => openThread(id)), problem)}
+          onPost={(dialog, title, tags, text) => tried(once(dialog, (id) => (sentHere(id), send.postNew(id, editing.channel.id, title, tags, text, saw()))).then(({ id }) => openThread(id)), problem)}
         />
       )}
       {editing?.what === "threadNew" && (
@@ -502,7 +570,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
           onSave={async (title) => {
             try {
               // Someone may have started one from it meanwhile: that one's id comes back.
-              openThread((await send.threadNew(crypto.randomUUID(), editing.root.id, title === suggestedTitle(editing.root) ? null : title)).id);
+              openThread((await send.threadNew(crypto.randomUUID(), editing.root.id, title === suggestedTitle(editing.root) ? null : title, saw())).id);
               return true;
             } catch (e) {
               problem(e);
@@ -512,13 +580,16 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
         />
       )}
       {editing?.what === "thread" && (
-        <ThreadDialog name={channel?.forum ? "Edit post" : "Rename thread"} action="Save" was={editing.thread.title} wasTags={editing.thread.tags} tags={channel?.forum ? channel.tags : undefined} onClose={() => setEditing(undefined)} onSave={(title, tags) => run(send.threadEdit(editing.thread.id, { title, ...(channel?.forum ? { tags } : {}) }))} />
+        <ThreadDialog name={channel?.forum ? "Edit post" : "Rename thread"} action="Save" was={editing.thread.title} wasTags={editing.thread.tags} tags={channel?.forum ? channel.tags : undefined} onClose={() => setEditing(undefined)} onSave={(title, tags) => {
+          const changes = { ...(title.trim() !== editing.thread.title && { title }), ...(channel?.forum && String(tags) !== String(editing.thread.tags) && { tags }) };
+          return Object.keys(changes).length ? save(send.threadEdit(editing.thread.id, changes, saw(base.current.v))) : Promise.resolve(true);
+        }} />
       )}
-      <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title={asking?.title ?? ""} action={asking?.action ?? "Delete"} onAction={() => asking && run(asking.run())}>
+      <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title={asking?.title ?? ""} action={asking?.action ?? "Delete"} onAction={() => void (deleting && asking && remove(deleting, asking.run()))}>
         {asking?.about ?? ""}
       </Confirm>
-      <Toasts connection={connection} canEdit={canEdit} toasts={[...toasts, ...mentionToasts]} onClose={(id) => (setToasts((all) => all.filter((t) => t.id !== id)), setNews((all) => all.filter((m) => m.n !== id)))} />
-    </>
+      <Toasts connection={connection} canEdit={canEdit} toasts={[...lost, ...toasts, ...mentionToasts]} onClose={(id) => (setLost((all) => all.filter((t) => t.id !== id)), setToasts((all) => all.filter((t) => t.id !== id)), setNews((all) => all.filter((m) => m.n !== id)))} />
+    </Stopped>
   );
 }
 
@@ -1033,7 +1104,13 @@ function MemberList({ members, agents, sessions, channels, nameOf, onEditAgent, 
   );
 }
 
-function ChannelDialog({ editing, categories, send, once, problem, onClose, onDone }: { editing: Extract<Editing, { what: "channel" }>; categories: Category[]; send: Send; once: ReturnType<typeof useOnce>; problem: (e: unknown) => void; onClose: () => void; onDone: (id: string) => void }) {
+/** What a dialog that changes something takes: `save` says whether it went, and `base` has State's count as the dialog showed it. */
+type Saving = { save: (work: Promise<unknown>) => Promise<boolean>; base: { v?: number } };
+
+/** Where something is put in `list`, by the one before it. */
+const after = (list: { id: string }[], moved: { id: string }, index: number) => ({ after: index > 0 ? list.filter((t) => t.id !== moved.id).slice(0, index).at(-1)?.id ?? null : null });
+
+function ChannelDialog({ editing, categories, send, once, save, base, onClose, onDone }: Saving & { editing: Extract<Editing, { what: "channel" }>; categories: Category[]; send: Send; once: ReturnType<typeof useOnce>; onClose: () => void; onDone: (id: string) => void }) {
   const c = editing.channel;
   const [name, setName] = useState(c?.name ?? "");
   const [topic, setTopic] = useState(c?.topic ?? "");
@@ -1045,20 +1122,18 @@ function ChannelDialog({ editing, categories, send, once, problem, onClose, onDo
   const dialog = useRef(crypto.randomUUID()).current;
   const kept = channelName(name);
   const more = () => ({ topic, adminsOnly, slow: Number(slow), ...(forum ? { tags: tags.split(",") } : {}) });
-  async function submit(): Promise<boolean> {
-    try {
-      if (c) {
-        await send.channelEdit(c.id, { name, ...more() });
-        if ((c.category ?? "") !== category) await send.channelMove(c.id, category || null, Number.MAX_SAFE_INTEGER);
-        return true;
-      }
-      onDone((await once(dialog, (id) => send.channelNew(id, name, category || null, forum, more()))).id);
-      return true;
-    } catch (e) {
-      problem(e);
-      return false;
-    }
-  }
+  const submit = () =>
+    save(
+      (async () => {
+        if (!c) return onDone((await once(dialog, (id) => send.channelNew(id, name, category || null, forum, more(), saw()))).id);
+        // Only what was changed here: the rest may have been changed by somebody else since the dialog opened.
+        const all = { ...more(), topic: topic.trim(), ...(forum && { tags: [...new Set(tags.split(",").map((t) => t.trim()).filter(Boolean))] }) };
+        const changes = Object.fromEntries(Object.entries(all).filter(([part, value]) => String(value) !== String(c[part as keyof Channel])));
+        if (kept !== c.name) changes.name = name;
+        if (Object.keys(changes).length) await send.channelEdit(c.id, changes, saw(base.v));
+        if ((c.category ?? "") !== category) await send.channelMove(c.id, category || null, Number.MAX_SAFE_INTEGER, saw(base.v));
+      })(),
+    );
   return (
     <FormDialog title={c ? `Edit #${c.name}` : "New channel"} action={c ? "Save" : "Create"} ready={!!kept} onClose={onClose} onSubmit={submit}>
       <label className="panel-named">
@@ -1099,10 +1174,10 @@ function ChannelDialog({ editing, categories, send, once, problem, onClose, onDo
   );
 }
 
-function CategoryDialog({ category, send, once, problem, onClose }: { category?: Category; send: Send; once: ReturnType<typeof useOnce>; problem: (e: unknown) => void; onClose: () => void }) {
+function CategoryDialog({ category, send, once, save, base, onClose }: Saving & { category?: Category; send: Send; once: ReturnType<typeof useOnce>; onClose: () => void }) {
   const [name, setName] = useState(category?.name ?? "");
   const dialog = useRef(crypto.randomUUID()).current;
-  const submit = () => tried(category ? send.categoryRename(category.id, name) : once(dialog, (id) => send.categoryNew(id, name)), problem);
+  const submit = () => save(category ? send.categoryRename(category.id, name, saw(base.v)) : once(dialog, (id) => send.categoryNew(id, name, saw())));
   return (
     <FormDialog title={category ? `Rename ${category.name}` : "New category"} about={category ? undefined : "Categories group channels in the sidebar."} action={category ? "Save" : "Create"} ready={!!name.trim()} onClose={onClose} onSubmit={submit}>
       <label className="panel-named">
@@ -1116,11 +1191,15 @@ function CategoryDialog({ category, send, once, problem, onClose }: { category?:
 }
 
 /** The community's settings: its name, what it is for and, for the owner, who was removed. */
-function CommunityDialog({ name: was, about: wasAbout, removed, onBack, send, problem, onClose }: { name: string; about: string; removed: Record<string, Removed>; onBack: (id: string) => void; send: Send; problem: (e: unknown) => void; onClose: () => void }) {
-  const [name, setName] = useState(was);
-  const [about, setAbout] = useState(wasAbout);
+function CommunityDialog({ name: seenName, about: seenAbout, removed, onBack, send, save, base, onClose }: Saving & { name: string; about: string; removed: Record<string, Removed>; onBack: (id: string) => void; send: Send; onClose: () => void }) {
+  const [was] = useState({ name: seenName, about: seenAbout });
+  const [name, setName] = useState(was.name);
+  const [about, setAbout] = useState(was.about);
   return (
-    <FormDialog title="Community settings" action="Save" ready={!!name.trim()} onClose={onClose} onSubmit={() => tried(send.communityEdit({ name, about }), problem)}>
+    <FormDialog title="Community settings" action="Save" ready={!!name.trim()} onClose={onClose} onSubmit={() => {
+      const changes = { ...(name.trim() !== was.name && { name }), ...(about.trim() !== was.about && { about }) };
+      return Object.keys(changes).length ? save(send.communityEdit(changes, saw(base.v))) : Promise.resolve(true);
+    }}>
       <label className="panel-named">
         <span>Name</span>
         <span className="field">
@@ -1159,6 +1238,25 @@ const tried = (work: Promise<unknown>, problem: (e: unknown) => void) =>
     () => true,
     (e: unknown) => (problem(e), false),
   );
+
+/** For someone who was removed: only that, and what they wrote on this page and hadn't sent, to take with them. */
+function Out() {
+  const [words] = useState(() => unsent.all());
+  if (!words.length) return <Alone>You were removed from this community.</Alone>;
+  return (
+    <div className="alone">
+      <p role="alert">You were removed from this community. What you wrote and hadn't sent is still here.</p>
+      <ul className="unsent" aria-label="What you wrote">
+        {words.map((text, i) => (
+          <li key={i} className="card">
+            <p>{text}</p>
+            <CopyButton text={text} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function Alone({ children }: { children: string }) {
   return (

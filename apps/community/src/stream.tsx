@@ -16,6 +16,7 @@ import { MessageFiles, UploadTray, type Upload } from "./files";
 import { replies } from "./forum";
 import { useStream, type Documents } from "./history";
 import type { Send } from "./main";
+import { version } from "./saw";
 import { markMentions, useMentionPicker, type Mentionable } from "./mentions";
 import { EVERYONE } from "../backend/src/mentions";
 import { ReactButton, Reactions, useReactions } from "./reactions";
@@ -45,7 +46,7 @@ export function when(at: number): string {
 /** What a system line says happened. */
 const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed", imported: "brought this community in from a copy" };
 
-export function StreamView({ place, start, documents, send, touched, read, me, members, agents, working, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, mentionable, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onCopy, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
+export function StreamView({ place, start, documents, send, touched, read, me, members, agents, working, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, mentionable, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onLost, onDelete, onCopy, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
   place: Place;
   /** What the top of its history says. */
   start?: ReactNode;
@@ -90,7 +91,10 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   onRemoveUpload: (u: Upload) => void;
   onSend: (text: string, replyTo?: string) => void;
   onRetry: (p: Pending) => void;
-  onEdit: (m: Message, text: string) => Promise<boolean>;
+  /** `at`: State's count as its words were taken into the box. */
+  onEdit: (m: Message, text: string, at?: number) => Promise<boolean>;
+  /** What the person was writing has no place any more: what happened, and their words. */
+  onLost: (what: string, text: string) => void;
   onDelete: (m: Message) => void;
   onCopy: (text: string) => void;
   onReact: (m: Message, emoji: string, on: boolean) => Promise<unknown>;
@@ -104,7 +108,9 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
 }) {
   const { stream, older, readOlder, broke } = useStream(place.id, documents, send, touched, problem);
   const [replying, setReplying] = useState<Message>();
-  const [editing, setEditing] = useState<string>();
+  const [editing, setEditing] = useState<{ id: string; at?: number }>();
+  /** What is typed over that message now. */
+  const typed = useRef<string>(undefined);
   const [flash, setFlash] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -125,6 +131,18 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   useEffect(() => {
     if (waiting.length < pending.length) onArrived(pending.filter((p) => shown.has(p.id)).map((p) => p.id));
   }, [stream]);
+
+  const stopEditing = () => {
+    setEditing(undefined);
+    unsent.edit = typed.current = undefined;
+  };
+  // The message being changed was deleted: what was typed over it stays.
+  const over = editing && stream && !messages.some((m) => m.id === editing.id && !m.deleted);
+  useEffect(() => {
+    if (!over) return;
+    if (typed.current?.trim()) onLost("That message was deleted.", typed.current);
+    stopEditing();
+  }, [over]);
 
   // The newest message in view as it comes, while the person is at the foot; the channel opens at its foot.
   useLayoutEffect(() => {
@@ -265,15 +283,18 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
                       onThread={onThread && (thread || canPost) ? () => onThread(m) : undefined}
                       pinned={pinned.has(m.id)}
                       flash={flash === m.id}
-                      editing={editing === m.id}
+                      editing={editing?.id === m.id && !m.deleted}
+                      onTyped={(text) => void (unsent.edit = typed.current = text)}
                       reveal={firstRun && m.id === "welcome" && !revealed && (revealed = true)}
                       quoteName={m.reply ? nameOf(m.reply.author) : ""}
                       onReply={() => setReplying(m)}
-                      onEdit={() => setEditing(m.id)}
+                      onEdit={() => setEditing({ id: m.id, at: version() })}
                       onEdited={async (text) => {
-                        if (await onEdit(m, text)) setEditing(undefined);
+                        if (await onEdit(m, text, editing?.at)) stopEditing();
+                        // Changed somewhere else since: the next save is over what it says now.
+                        else setEditing((e) => e && { ...e, at: version() });
                       }}
-                      onCancelEdit={() => setEditing(undefined)}
+                      onCancelEdit={() => stopEditing()}
                       onDelete={() => onDelete(m)}
                       onCopy={() => onCopy(m.text)}
                       onReact={(emoji, on) => onReact(m, emoji, on)}
@@ -333,7 +354,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   );
 }
 
-function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, nameOf, thread, threadUnread, onThread, pinned, flash, editing, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onCopy, onReact, onPin, onJump, files, children }: {
+function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, nameOf, thread, threadUnread, onThread, pinned, flash, editing, onTyped, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onCopy, onReact, onPin, onJump, files, children }: {
   m: Message;
   run: boolean;
   name: string;
@@ -355,6 +376,7 @@ function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, name
   quoteName: string;
   onReply: () => void;
   onEdit: () => void;
+  onTyped: (text: string | undefined) => void;
   onEdited: (text: string) => Promise<void>;
   onCancelEdit: () => void;
   onDelete: () => void;
@@ -392,7 +414,7 @@ function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, name
           </div>
         )}
         {editing ? (
-          <EditField text={m.text} blank={!!m.files} onSave={onEdited} onCancel={onCancelEdit} />
+          <EditField text={m.text} onTyped={onTyped} blank={!!m.files} onSave={onEdited} onCancel={onCancelEdit} />
         ) : (
           <div className="message-text">
             {revealing ? <TextReveal>{body}</TextReveal> : body}
@@ -445,10 +467,12 @@ function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, name
 const QuoteBend = () => <span className="quote-bend" aria-hidden />;
 
 /** A message's words being changed: Enter saves, Escape leaves them. `blank`: they may all go, as its files stay. */
-function EditField({ text, blank, onSave, onCancel }: { text: string; blank: boolean; onSave: (text: string) => Promise<void>; onCancel: () => void }) {
+function EditField({ text, blank, onTyped, onSave, onCancel }: { text: string; blank: boolean; /** What is in the box, once it isn't the message's own words; undefined as it is saved or cancelled. */ onTyped: (text: string | undefined) => void; onSave: (text: string) => Promise<void>; onCancel: () => void }) {
   const [draft, setDraft] = useState(text);
   const ready = blank || !!draft.trim();
   const box = useRef<HTMLTextAreaElement>(null);
+  const [was] = useState(text);
+  useEffect(() => onTyped(draft === was ? undefined : draft), [draft]);
   useEffect(() => {
     const el = box.current!;
     el.focus();
@@ -521,6 +545,20 @@ function setDraft(stream: string, text: string) {
     // Storage full or blocked: keepDrafts says so.
   }
 }
+/** The draft of a stream that is gone, which goes with it. */
+export function takeDraft(stream: string): string {
+  const text = draftOf(stream);
+  setDraft(stream, "");
+  drafts.delete(stream);
+  return text;
+}
+/** What the person wrote on this page that the file doesn't have: on its way, over a message, in a new post's dialog, and in the composers. */
+export const unsent = {
+  sending: [] as string[],
+  edit: undefined as string | undefined,
+  post: "",
+  all: () => [...unsent.sending, ...drafts.values(), unsent.edit ?? "", unsent.post].filter((t) => t.trim()),
+};
 /** Two drafts of one stream as one: neither twice. */
 const both = (one: string, two: string) => (one.includes(two) ? one : two.includes(one) ? two : `${one}\n${two}`);
 

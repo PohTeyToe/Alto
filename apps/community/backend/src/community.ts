@@ -90,7 +90,8 @@ export type Pin = { channel: string; message: string; by: string; at: number };
  * page lets go of a removed agent's. `here`: who has the community open now.
  * `removed`: who was removed, by id, for the owner's pages alone (null for anyone else's). `touched`: the last messages
  * changed or deleted and the stream each is in, `v` counting up: a page that has one its stream's document no longer
- * holds reads it again. `isNew`: whether a copy may still be brought in (host.ts Store.isNew).
+ * holds reads it again. `isNew`: whether a copy may still be brought in (host.ts Store.isNew). `v`: counts the changes a
+ * late command could undo (Saw).
  */
 export type State = {
   community: Community;
@@ -107,7 +108,17 @@ export type State = {
   removed: Record<string, Removed> | null;
   touched: { id: string; stream: string; v: number }[];
   isNew: boolean;
+  v: number;
 };
+
+/**
+ * What a page had as something was pressed there, for a command that arrives after somebody else changed the same thing
+ * (alto-ui/as-seen). `v`: State's then, or as the dialog opened it was typed in. `page`: which page it is; its own
+ * changes don't hold its later ones back. For a delete, whose newer messages hold it back only when it comes late, so
+ * that a channel people go on writing in can go: `n`, the newest message it knew of in what goes, `own`, the messages it
+ * sent itself, and `at`, when it was pressed, by the file's clock.
+ */
+export type Saw = { v?: number; page: string; n?: number; own?: string[]; at?: number };
 
 /** The words a reply quotes: the start of the message it answers and how many files it has, or that it was deleted. */
 export type Quote = { id: string; author: string; authorKind: AuthorKind; text: string; files?: number; deleted?: true };
@@ -177,6 +188,26 @@ export const LIMITS = { channels: 100, categories: 20, chars: 4000, name: 32, ca
 
 /** Slow mode's waits, in seconds; 0 is off. */
 export const SLOW = [0, 5, 30, 60, 300] as const;
+
+/** `moved` in `list`, which is in order, at `index`: each at its place, 0, 1, 2… `save` hears of those that changed. */
+export function place<T extends { id: string; pos: number }>(list: T[], moved: T, index: number, save?: (t: T) => void): void {
+  const rest = list.filter((t) => t.id !== moved.id);
+  rest.splice(Math.max(0, Math.min(rest.length, Math.trunc(index))), 0, moved);
+  rest.forEach((t, i) => {
+    if (t.pos === i && t !== moved) return;
+    t.pos = i;
+    save?.(t);
+  });
+}
+/** The channels of a category, or above every one (null), in order. */
+export const siblings = (channels: Channel[], category: string | null) => channels.filter((c) => c.category === category).sort((a, b) => a.pos - b.pos);
+/** Channel `c` to `category`, at `index`; the ones it left close the gap. */
+export function moveChannel(channels: Channel[], c: Channel, category: string | null, index: number, save?: (c: Channel) => void): void {
+  const from = c.category;
+  c.category = category;
+  place(siblings(channels, category), c, index, save);
+  if (from !== category) siblings(channels, from).forEach((t, i) => t.pos !== i && ((t.pos = i), save?.(t)));
+}
 
 /** A thing's id, which whoever makes it picks: letters, digits, dashes and underscores. */
 export const ID = /^[A-Za-z0-9_-]{1,40}$/;

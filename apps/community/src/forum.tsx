@@ -6,6 +6,7 @@ import { ago } from "alto-ui/ago";
 import { useEffect, useRef, useState } from "react";
 import { LIMITS, type Channel, type Thread } from "../backend/src/community";
 import { FormDialog } from "./form";
+import { unsent } from "./stream";
 import { useMentionPicker, type Mentionable } from "./mentions";
 
 type Sort = "active" | "new";
@@ -124,6 +125,10 @@ export function PostDialog({ channel, mentionable, onPost, onClose }: { channel:
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const mention = useMentionPicker(box, text, setText, mentionable);
+  useEffect(() => {
+    unsent.post = [title, text].filter((t) => t.trim()).join("\n");
+    return () => void (unsent.post = "");
+  }, [title, text]);
   return (
     <FormDialog title={`New post in #${channel.name}`} action="Post" width={520} ready={!!title.trim() && !!text.trim()} onClose={onClose} onSubmit={() => onPost(dialog, title, tags.filter((t) => channel.tags.includes(t)), text)}>
       <label className="panel-named">

@@ -10,6 +10,7 @@ import { AGENT_RULES, LIMITS, type Agent, type Channel, type Message, type State
 import { FormDialog } from "./form";
 import { TagPicker } from "./forum";
 import type { Send } from "./main";
+import { saw } from "./saw";
 
 /**
  * The first words of a session started here. It hears events only once its agent runs, a while after it was added, so it
@@ -80,7 +81,7 @@ export function hearsWords(a: Agent, channels: Channel[]): string {
 }
 
 /** Adds an agent, or with `agent` changes the channels and what it hears of one of the person's own. */
-export function AgentDialog({ agent, channels, channel, send, sessions, problem, onClose }: {
+export function AgentDialog({ agent, channels, channel, send, sessions, problem, base, onClose }: {
   agent?: Agent;
   channels: Channel[];
   /** The channel whose menu it was opened from. */
@@ -89,6 +90,8 @@ export function AgentDialog({ agent, channels, channel, send, sessions, problem,
   /** The person's own agents' sessions (useAgents). */
   sessions: Map<string, AgentSession>;
   problem: (e: unknown) => void;
+  /** State's count as the dialog opened. */
+  base: { v?: number };
   onClose: () => void;
 }) {
   const id = useRef(`agent-${crypto.randomUUID().slice(0, 34)}`).current;
@@ -128,7 +131,7 @@ export function AgentDialog({ agent, channels, channel, send, sessions, problem,
       ready={!!chosen.length && (!!agent || !!name.trim())}
       width={440}
       onClose={onClose}
-      onSubmit={() => (agent ? done(() => send.agentEdit(agent.id, { channels: chosen, mode })) : add(() => alto.agents.start({ name: name.trim(), brief: BRIEF })))}
+      onSubmit={() => (agent ? done(() => send.agentEdit(agent.id, { ...(String([...chosen].sort()) !== String([...agent.channels].sort()) && { channels: chosen }), ...(mode !== agent.mode && { mode }) }, saw(base.v))) : add(() => alto.agents.start({ name: name.trim(), brief: BRIEF })))}
       other={agent ? undefined : { action: "One of my sessions", onSubmit: () => add(() => alto.agents.attach()) }}
     >
       {!agent && (

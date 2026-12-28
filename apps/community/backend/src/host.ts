@@ -54,7 +54,7 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { getStateHost, readFilter, StatewireReject, useOnConnect, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, toolResult, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { AGENT_ID, AGENT_RULES, agentName, channelName, ID, LIMITS, SLOW, STREAM_PROTOCOL, STREAM_SIZE, suggestedTitle, type Agent, type Attachment, type AuthorKind, type Category, type Channel, type Community, type Member, type Mention, type Message, type Pin, type Reaction, type Removed, type Role, type State, type Stream, type Thread } from "./community";
+import { AGENT_ID, AGENT_RULES, agentName, channelName, ID, LIMITS, moveChannel, place, siblings as inOrder, SLOW, STREAM_PROTOCOL, STREAM_SIZE, suggestedTitle, type Agent, type Attachment, type AuthorKind, type Category, type Channel, type Community, type Member, type Mention, type Message, type Pin, type Reaction, type Removed, type Role, type Saw, type State, type Stream, type Thread } from "./community";
 import { BadCopy, copyOf, Import, PARTS_CHARS, type CopyPart } from "./copy";
 import type { Files } from "./files";
 import { EVERYONE, EVERYONE_NAME, mentionsIn } from "./mentions";
@@ -62,39 +62,40 @@ import { EVERYONE, EVERYONE_NAME, mentionsIn } from "./mentions";
 export type { State };
 type ChannelSettings = { topic?: string; adminsOnly?: boolean; slow?: number; tags?: string[] };
 export type Commands = {
-  me(): { id: string };
+  me(): { id: string; now: number };
   view(stream: string, thread?: string): Record<string, never>;
   seen(stream: string, id: string): { n: number };
   history(stream: string, before: string, limit?: number): Stream;
   message(id: string): Message | null;
   send(channel: string, id: string, text: string, replyTo?: string | null, files?: string[], thread?: string): { id: string };
   discard(file: string): Record<string, never>;
-  edit(id: string, text: string): { id: string };
-  delete(id: string): { deleted: string };
+  edit(id: string, text: string, saw?: Saw): { id: string };
+  delete(id: string, saw?: Saw): { deleted: string };
   react(id: string, emoji: string, on: boolean): { id: string };
-  pin(id: string, on: boolean): { id: string };
+  pin(id: string, on: boolean, saw?: Saw): { id: string };
   pinned(channel: string): Message[];
-  threadNew(id: string, message: string, title: string | null): { id: string };
-  postNew(id: string, channel: string, title: string, tags: string[], text: string): { id: string };
-  threadEdit(id: string, changes: { title?: string; tags?: string[]; locked?: boolean; solved?: boolean }): { id: string };
-  communityEdit(changes: { name?: string; about?: string }): Record<string, never>;
-  channelNew(id: string, name: string, category: string | null, forum?: boolean, settings?: ChannelSettings): { id: string };
-  channelEdit(id: string, changes: ChannelSettings & { name?: string }): { id: string };
-  channelMove(id: string, category: string | null, index: number): { id: string };
-  channelDelete(id: string): { deleted: string };
-  categoryNew(id: string, name: string): { id: string };
-  categoryRename(id: string, name: string): { id: string };
-  categoryMove(id: string, index: number): { id: string };
-  categoryDelete(id: string): { deleted: string };
+  threadNew(id: string, message: string, title: string | null, saw?: Saw): { id: string };
+  postNew(id: string, channel: string, title: string, tags: string[], text: string, saw?: Saw): { id: string };
+  threadEdit(id: string, changes: { title?: string; tags?: string[]; locked?: boolean; solved?: boolean }, saw?: Saw): { id: string };
+  communityEdit(changes: { name?: string; about?: string }, saw?: Saw): Record<string, never>;
+  channelNew(id: string, name: string, category: string | null, forum?: boolean, settings?: ChannelSettings, saw?: Saw): { id: string };
+  channelEdit(id: string, changes: ChannelSettings & { name?: string }, saw?: Saw): { id: string };
+  /** `after`, here and in categoryMove: the one it was put after, null for none; where that is still there, it says the place, not `index`. */
+  channelMove(id: string, category: string | null, index: number, saw?: Saw & { after?: string | null }): { id: string };
+  channelDelete(id: string, saw?: Saw): { deleted: string };
+  categoryNew(id: string, name: string, saw?: Saw): { id: string };
+  categoryRename(id: string, name: string, saw?: Saw): { id: string };
+  categoryMove(id: string, index: number, saw?: Saw & { after?: string | null }): { id: string };
+  categoryDelete(id: string, saw?: Saw): { deleted: string };
   importPart(copy: string, at: number, part: CopyPart): Record<string, never>;
   importDone(copy: string, parts: number): Record<string, never>;
   agentAdd(id: string, session: string, agent: { name: string; provider: string; channels: string[]; mode: Agent["mode"] }): { id: string };
-  agentEdit(id: string, changes: { channels?: string[]; mode?: Agent["mode"] }): { id: string };
+  agentEdit(id: string, changes: { channels?: string[]; mode?: Agent["mode"] }, saw?: Saw): { id: string };
   agentRemove(id: string): { id: string };
   agentsGone(sessions: string[]): Record<string, never>;
-  setAdmin(user: string, on: boolean): { user: string };
-  kick(user: string): { user: string };
-  unkick(user: string): { user: string };
+  setAdmin(user: string, on: boolean, saw?: Saw): { user: string };
+  kick(user: string, saw?: Saw): { user: string };
+  unkick(user: string, saw?: Saw): { user: string };
 };
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
@@ -173,8 +174,42 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS agent_list (id TEXT PRIMARY KEY, session TEXT, name TEXT NOT NULL, provider TEXT NOT NULL, by_ TEXT NOT NULL, channels TEXT NOT NULL, mode TEXT NOT NULL, at INTEGER NOT NULL, ended_at INTEGER)`);
     sql(`CREATE TABLE IF NOT EXISTS agent_mentions (agent TEXT NOT NULL, message TEXT NOT NULL, PRIMARY KEY (agent, message))`);
     sql(`CREATE INDEX IF NOT EXISTS agent_mentions_message ON agent_mentions (message)`);
+    // The changes a late command could undo (community.ts Saw): each thing's last one, its number and the page that made it
+    // ('' for one that didn't say). The thing '' has the count, which never goes back.
+    sql(`CREATE TABLE IF NOT EXISTS changed (what TEXT PRIMARY KEY, v INTEGER NOT NULL, page TEXT NOT NULL)`);
+    this.#add("messages", "changed_v", "INTEGER NOT NULL DEFAULT 0");
+    this.#add("messages", "changed_page", "TEXT NOT NULL DEFAULT ''");
     // Threads from before their title was known to be the suggested one: those whose title it is now.
     if (titled) for (const t of this.threads()) if (t.root !== t.id && suggestedTitle(this.message(t.root) ?? { text: "" }).startsWith(t.title)) this.setThread({ ...t, suggested: true });
+  }
+
+  /** How many changes there were. */
+  get v(): number {
+    return Number(this.#sql(`SELECT v FROM changed WHERE what = ''`)[0]?.v ?? 0);
+  }
+  #count(): number {
+    return Number(this.#sql(`INSERT INTO changed (what, v, page) VALUES ('', 1, '') ON CONFLICT (what) DO UPDATE SET v = v + 1 RETURNING v`)[0]!.v);
+  }
+  /** `what` ("channel:<id>:name") changed, by the page `page`. */
+  note(what: string, page: string): void {
+    this.#sql(`INSERT OR REPLACE INTO changed (what, v, page) VALUES (?, ?, ?)`, what, this.#count(), page);
+  }
+  /** Whether another page changed `what`, or a part of it ("channel:<id>"), after `saw`. */
+  changedSince(what: string, { v, page }: Saw): boolean {
+    return typeof v === "number" && this.#sql(`SELECT 1 FROM changed WHERE (what = ?1 OR substr(what, 1, length(?1) + 1) = ?1 || ':') AND v > ?2 AND page != ?3 LIMIT 1`, what, v, String(page)).length > 0;
+  }
+  /** `what` is gone, and what was noted of it. */
+  forget(what: string): void {
+    this.#sql(`DELETE FROM changed WHERE what = ?1 OR substr(what, 1, length(?1) + 1) = ?1 || ':'`, what);
+  }
+  /** Whether message `id` was given other words after `saw`, by another page. */
+  editedSince(id: string, { v, page }: Saw): boolean {
+    return typeof v === "number" && this.#sql(`SELECT 1 FROM messages WHERE id = ? AND changed_v > ? AND changed_page != ?`, id, v, String(page)).length > 0;
+  }
+  /** Whether a channel (with its threads) or a thread has words nobody at that page had seen: a message after its newest, or one changed since. */
+  wroteSince(where: "channel" | "thread_id", id: string, { v, page, n, own }: Saw): boolean {
+    const none = Number.MAX_SAFE_INTEGER;
+    return this.#sql(`SELECT 1 FROM messages WHERE ${where} = ? AND deleted = 0 AND author_kind != 'system' AND ((n > ? AND id NOT IN (SELECT value FROM json_each(?))) OR (changed_v > ? AND changed_page != ?)) LIMIT 1`, id, n ?? none, JSON.stringify(Array.isArray(own) ? own : []), v ?? none, String(page)).length > 0;
   }
 
   #has(table: string, column: string): boolean {
@@ -297,7 +332,7 @@ export class Store {
     const pins = this.#sql(`SELECT channel, message, by_, at FROM pins ORDER BY at`).map((r) => ({ channel: String(r.channel), message: String(r.message), by: String(r.by_), at: Number(r.at) }));
     const reads: State["reads"] = {};
     for (const r of this.#sql(`SELECT user, stream, last_n FROM reads`)) (reads[String(r.user)] ??= {})[String(r.stream)] = Number(r.last_n);
-    return { community: this.community(), categories, channels, threads: this.threads(), members: this.members(people), agents: this.agents(), sessions: this.sessions(), pins, reads, mentions: this.unread(), here: [], removed: this.removed(people), touched: [], isNew: this.isNew() };
+    return { community: this.community(), categories, channels, threads: this.threads(), members: this.members(people), agents: this.agents(), sessions: this.sessions(), pins, reads, mentions: this.unread(), here: [], removed: this.removed(people), touched: [], isNew: this.isNew(), v: this.v };
   }
 
   agents(): Agent[] {
@@ -417,6 +452,7 @@ export class Store {
     this.#sql(`DELETE FROM messages WHERE thread_id = ?`, id);
     this.#sql(`DELETE FROM reads WHERE stream = ?`, id);
     this.#sql(`DELETE FROM thread_list WHERE id = ?`, id);
+    this.forget(`thread:${id}`);
   }
 
   /** The channel with its newest message (a forum's newest post's first), if it has one. */
@@ -500,6 +536,7 @@ export class Store {
   }
   removeCategory(id: string): void {
     this.#sql(`DELETE FROM categories WHERE id = ?`, id);
+    this.forget(`category:${id}`);
   }
 
   addChannel(c: Omit<Channel, "last">): void {
@@ -511,6 +548,9 @@ export class Store {
   /** A channel and everything in it: its threads, its messages with their reactions and files, pins and read markers. */
   removeChannel(id: string): void {
     this.#sql(`DELETE FROM reads WHERE stream IN (SELECT id FROM thread_list WHERE channel = ?)`, id);
+    for (const r of this.#sql(`SELECT id FROM thread_list WHERE channel = ?`, id)) this.forget(`thread:${String(r.id)}`);
+    for (const r of this.#sql(`SELECT message FROM pins WHERE channel = ?`, id)) this.forget(`pin:${String(r.message)}`);
+    this.forget(`channel:${id}`);
     this.#sql(`DELETE FROM thread_list WHERE channel = ?`, id);
     this.#sql(`DELETE FROM reacted WHERE message IN (SELECT id FROM messages WHERE channel = ?)`, id);
     for (const table of ["unread_mentions", "agent_mentions"]) this.#sql(`DELETE FROM ${table} WHERE message IN (SELECT id FROM messages WHERE channel = ?)`, id);
@@ -557,8 +597,8 @@ export class Store {
     return Number(this.#sql(`SELECT sum(length(text) + length(mentioned) + 120) + (SELECT count(*) * 12 FROM reacted) AS size FROM messages`)[0]!.size ?? 0);
   }
 
-  edit(id: string, text: string, mentions: Mention[], at: number): void {
-    this.#sql(`UPDATE messages SET text = ?, mentioned = ?, edited_at = ? WHERE id = ?`, text, JSON.stringify(mentions), at, id);
+  edit(id: string, text: string, mentions: Mention[], at: number, page: string): void {
+    this.#sql(`UPDATE messages SET text = ?, mentioned = ?, edited_at = ?, changed_v = ?, changed_page = ? WHERE id = ?`, text, JSON.stringify(mentions), at, this.#count(), page, id);
   }
 
   /** Someone's emoji on a message, or off it. */
@@ -584,6 +624,7 @@ export class Store {
    */
   delete(id: string): void {
     this.unpin(id);
+    this.forget(`pin:${id}`);
     this.#sql(`DELETE FROM reacted WHERE message = ?`, id);
     for (const table of ["unread_mentions", "agent_mentions"]) this.#sql(`DELETE FROM ${table} WHERE message = ?`, id);
     this.#sql(`UPDATE files SET message = NULL, dropped = 1 WHERE message = ?`, id);
@@ -804,6 +845,32 @@ const CommunityHost = resource((file: CommunityFile) => {
     const a = agentOf(ctx.caller);
     return a ? { id: a.id, kind: "agent" } : { id: String(ctx.caller.auth), kind: "person" };
   };
+  /** `what` changed (Store.note), by the page that sent this. */
+  const note = (saw: Saw | undefined, ...what: string[]) => {
+    for (const w of what) file.store.note(w, typeof saw?.page === "string" ? saw.page : "");
+    state.v = file.store.v;
+  };
+  /** Refuses a command that comes after somebody else changed `what`. A page from before Saw, and an agent, name nothing, and theirs goes. */
+  const unchanged = (saw: Saw | undefined, what: string, why: string) => {
+    if (saw && file.store.changedSince(what, saw)) reject(why, "changed");
+  };
+  /** As `unchanged`, for a change to several parts of `what`: it names every one somebody else changed, as the next try goes over all of them. `one`: the sentence for one alone. */
+  const unchangedParts = <P extends string>(saw: Saw | undefined, what: string, parts: P[], names: Record<P, string>, one: (part: P) => string) => {
+    const held = saw ? parts.filter((part) => file.store.changedSince(`${what}:${part}`, saw)) : [];
+    if (held.length) reject(held.length === 1 ? one(held[0]!) : `Someone changed its ${new Intl.ListFormat("en").format(held.map((part) => names[part]))} since, so they stay.`, "changed");
+    note(saw, ...parts.map((part) => `${what}:${part}`));
+  };
+  /** When each open page connected. */
+  const [since] = useState(() => new Map<string, number>());
+  /** How old a press may be before what others wrote meanwhile counts. */
+  const LATE_MS = 10_000;
+  /**
+   * Whether a delete comes long after it was pressed: kept while the connection was gone, or slower than any line is. Only
+   * then newer words hold it back; otherwise nobody could delete a channel that someone keeps writing in.
+   */
+  const isLate = (ctx: StatewireHost.Ctx, saw: Saw | undefined): saw is Saw =>
+    typeof saw?.at === "number" && (Date.now() - saw.at > LATE_MS || saw.at < (since.get(ctx.caller.connection?.id ?? "") ?? 0));
+
   /** Refuses someone who may not write in `c`, whoever's turn it is. */
   const mayPost = (ctx: StatewireHost.Ctx, c: Channel) => {
     if (c.adminsOnly && !isAdmin(ctx)) reject(`Only the owner and admins post in #${c.name}.`, "admins-only");
@@ -998,17 +1065,13 @@ const CommunityHost = resource((file: CommunityFile) => {
     if (next.last) c.last = next.last;
     else delete c.last;
   };
-  /** A channel's or category's place among its siblings, `list` in order, with the moved one at `index`: positions 0, 1, 2… */
-  const place = <T extends { id: string; pos: number }>(list: T[], moved: T, index: number, save: (t: T) => void) => {
-    const rest = list.filter((t) => t.id !== moved.id);
-    rest.splice(Math.max(0, Math.min(rest.length, Math.trunc(index))), 0, moved);
-    rest.forEach((t, i) => {
-      if (t.pos === i && t !== moved) return;
-      t.pos = i;
-      save(t);
-    });
+  const siblings = (category: string | null) => inOrder(state.channels, category);
+  /** Where `moved` goes in `list`: after the one it was put after, while that is there. */
+  const indexIn = (list: { id: string }[], moved: { id: string }, index: number, after: unknown): number => {
+    if (after === null) return 0;
+    const at = list.filter((t) => t.id !== moved.id).findIndex((t) => t.id === after);
+    return at < 0 ? index : at + 1;
   };
-  const siblings = (category: string | null) => state.channels.filter((c) => c.category === category).sort((a, b) => a.pos - b.pos);
   /** Who is or was on the file, as Alto has them now, with the file's word on each. */
   const refresh = () =>
     file.people().then(
@@ -1049,22 +1112,24 @@ const CommunityHost = resource((file: CommunityFile) => {
     };
   };
   /** Gives a message other words, for its author. */
-  const reword = (ctx: StatewireHost.Ctx, m: Message, raw: string) => {
+  const reword = (ctx: StatewireHost.Ctx, m: Message, raw: string, saw?: Saw) => {
     const kept = words(raw, !!m.files);
     if (kept === m.text) return;
     const mentions = mentioned(ctx, kept, m.mentions);
-    file.store.edit(m.id, kept, mentions, Date.now());
+    if (saw && file.store.editedSince(m.id, saw)) reject("This message was changed somewhere else since, so it stays.", "changed");
+    file.store.edit(m.id, kept, mentions, Date.now(), typeof saw?.page === "string" ? saw.page : "");
+    state.v = file.store.v;
     tell(mentions, m.id, m.author, m.thread ?? m.channel, m.n);
     if (m.authorKind === "person") hear(mentions, m.id, m.channel, m.thread);
     changed(m);
   };
 
   const commands = useStatewireCommands({
-    /** The caller's own id, which the page reads its markers and name by. One the member list doesn't have yet is looked up. */
+    /** The caller's own id, which the page reads its markers and name by, and the file's clock (Saw's `at`). One the member list doesn't have yet is looked up. */
     me() {
       const id = String(this.caller.auth);
       if (!state.members.some((m) => m.id === id && m.role)) void refresh();
-      return { id };
+      return { id, now: Date.now() };
     },
     /** The caller's attach follows stream `stream`, and the thread beside it, from now on, and the ones before no longer. */
     view(stream: string, thread?: string) {
@@ -1137,15 +1202,15 @@ const CommunityHost = resource((file: CommunityFile) => {
       }
       return {};
     },
-    edit(id: string, raw: string) {
+    edit(id: string, raw: string, saw?: Saw) {
       const me = writer(this, "edit");
       const m = messageOfId(id);
       within(this.caller, m.channel, m.thread);
       if (m.authorKind !== me.kind || m.author !== me.id) reject("Only its author edits a message.", "forbidden");
-      reword(this, m, raw);
+      reword(this, m, raw, saw);
       return { id };
     },
-    delete(id: string) {
+    delete(id: string, saw?: Saw) {
       const me = writer(this, "delete messages");
       const m = typeof id === "string" ? file.store.message(id) : undefined;
       // One already gone answers as deleted: a retry after a lost answer isn't an error.
@@ -1158,6 +1223,11 @@ const CommunityHost = resource((file: CommunityFile) => {
       // nobody wrote in goes with the message it started from.
       const whole = from && (from.count === 0 || (c.forum && isAdmin(this)));
       if (m.deleted && !whole) return { deleted: id };
+      if (isLate(this, saw)) {
+        if (whole && !from.count && !c.forum) unchanged(saw, `thread:${from.id}`, "Someone started a thread there since, so it stays.");
+        if (whole && file.store.wroteSince("thread_id", from.id, saw)) reject("Someone wrote there since, so it stays.", "changed");
+        if (file.store.editedSince(id, saw)) reject("That message was changed since, so it stays.", "changed");
+      }
       if (whole) {
         file.store.removeThread(from.id);
         const gone = from.id;
@@ -1183,7 +1253,7 @@ const CommunityHost = resource((file: CommunityFile) => {
       return { deleted: id };
     },
     /** `title`: null for the suggested one, the message's first words. */
-    threadNew(id: string, message: string, title: string | null) {
+    threadNew(id: string, message: string, title: string | null, saw?: Saw) {
       const me = writer(this, "start threads");
       const m = messageOfId(message);
       const c = channelOf(m.channel);
@@ -1203,18 +1273,20 @@ const CommunityHost = resource((file: CommunityFile) => {
       const t: Thread = { id, channel: c.id, root: m.id, title: named, ...(suggested.startsWith(named) ? { suggested: true as const } : {}), by: user, at: Date.now(), count: 0, locked: false, solved: false, tags: [] };
       file.store.addThread(t);
       state.threads.push(t);
+      note(saw, `thread:${id}:title`);
       if (me.kind === "person") mark(user, id, m.id, m.n);
       return { id };
     },
-    postNew(id: string, channel: string, title: string, tags: string[], raw: string) {
+    postNew(id: string, channel: string, title: string, tags: string[], raw: string, saw?: Saw) {
       const user = writer(this, "post").id;
       const c = channelOf(channel);
       checkId(id, "post");
       const had = state.threads.find((t) => t.id === id);
       if (had && had.channel === c.id && had.root === id && had.by === user) {
-        // Sent again after its answer was lost, it is as it was sent last.
+        // Sent again after its answer was lost, it is as it was sent last, unless somebody else changed it meanwhile.
+        if (saw && (file.store.changedSince(`thread:${id}`, { v: 0, page: saw.page }) || file.store.editedSince(id, { v: 0, page: saw.page }))) return { id };
         const next = { title: text(title, LIMITS.title, "A post's title", true), tags: tagsOf(tags, c.tags) };
-        reword(this, messageOfId(id), raw);
+        reword(this, messageOfId(id), raw, saw);
         Object.assign(had, next);
         file.store.setThread(had);
         return { id };
@@ -1231,6 +1303,7 @@ const CommunityHost = resource((file: CommunityFile) => {
       file.store.addThread(t);
       posted(this, c, user);
       state.threads.push({ ...t, last: { id, n, at: t.at, author: user } });
+      note(saw, `thread:${id}:title`);
       c.last = { id, n, author: user };
       mark(user, c.id, id, n);
       mark(user, id, id, n);
@@ -1238,7 +1311,7 @@ const CommunityHost = resource((file: CommunityFile) => {
       hear(mentions, id, c.id, id, "post");
       return { id };
     },
-    threadEdit(id: string, changes: { title?: string; tags?: string[]; locked?: boolean; solved?: boolean }) {
+    threadEdit(id: string, changes: { title?: string; tags?: string[]; locked?: boolean; solved?: boolean }, saw?: Saw) {
       const me = writer(this, "change threads");
       const t = threadOf(id);
       const c = channelOf(t.channel);
@@ -1253,6 +1326,8 @@ const CommunityHost = resource((file: CommunityFile) => {
       if (changes?.tags !== undefined) next.tags = tagsOf(changes.tags, c.tags);
       if (changes?.locked !== undefined) next.locked = changes.locked === true;
       if (changes?.solved !== undefined) next.solved = changes.solved === true;
+      const parts = (["title", "tags", "locked", "solved"] as const).filter((part) => JSON.stringify(next[part]) !== JSON.stringify(t[part]));
+      unchangedParts(saw, `thread:${t.id}`, parts, { title: "title", tags: "tags", locked: "lock", solved: "solved mark" }, (part) => (part === "title" ? `Someone renamed it since, so it stays “${t.title}”.` : "Someone changed that since, so it stays."));
       // Cut shorter, they are the message's first words still; any other title is the person's own.
       if (!t.title.startsWith(next.title)) delete t.suggested;
       Object.assign(t, next);
@@ -1272,43 +1347,49 @@ const CommunityHost = resource((file: CommunityFile) => {
       changed(m);
       return { id: m.id };
     },
-    pin(id: string, on: boolean) {
+    pin(id: string, on: boolean, saw?: Saw) {
       admin(this, "pin messages");
       const m = messageOfId(id);
       if (m.authorKind === "system") reject("Lines about who came and went can't be pinned.", "system");
       if (m.thread) reject("A channel pins its own messages, not a thread's.", "in-thread");
+      if (state.pins.some((p) => p.message === m.id) === (on !== false)) return { id: m.id };
+      unchanged(saw, `pin:${m.id}`, on === false ? "Someone pinned it again since, so it stays pinned." : "Someone unpinned it since, so it stays unpinned.");
       if (on === false) {
+        note(saw, `pin:${m.id}`);
         file.store.unpin(m.id);
         state.pins = state.pins.filter((p) => p.message !== m.id);
         return { id: m.id };
       }
-      if (state.pins.some((p) => p.message === m.id)) return { id: m.id };
       if (state.pins.filter((p) => p.channel === m.channel).length >= LIMITS.pins) reject(`A channel has at most ${LIMITS.pins} pinned messages. Unpin one first.`, "full");
       const p: Pin = { channel: m.channel, message: m.id, by: String(this.caller.auth), at: Date.now() };
       file.store.pin(p);
       state.pins.push(p);
+      note(saw, `pin:${m.id}`);
       return { id: m.id };
     },
     /** A channel's pinned messages, the newest pin first, for the bar's list. */
     pinned(channel: string) {
       return file.store.pinned(channelOf(channel).id);
     },
-    communityEdit(changes: { name?: string; about?: string }) {
+    communityEdit(changes: { name?: string; about?: string }, saw?: Saw) {
       admin(this, "change the community");
       const next = { ...state.community };
       if (changes?.name !== undefined) next.name = text(changes.name, LIMITS.communityName, "A community's name", true);
       if (changes?.about !== undefined) next.about = text(changes.about, LIMITS.about, "What it is about");
+      const parts = (["name", "about"] as const).filter((part) => next[part] !== state.community[part]);
+      unchangedParts(saw, "community", parts, { name: "name", about: "description" }, (part) => (part === "name" ? `Someone renamed it since, so it stays “${state.community.name}”.` : "Someone changed what it is about since, so that stays."));
       file.store.setCommunity(next);
       Object.assign(state.community, next);
       return {};
     },
-    channelNew(id: string, name: string, category: string | null, forum = false, settings?: ChannelSettings) {
+    channelNew(id: string, name: string, category: string | null, forum = false, settings?: ChannelSettings, saw?: Saw) {
       admin(this, "make channels");
       checkId(id, "channel");
       forum = forum === true;
       const had = state.channels.find((c) => c.id === id);
       if (had) {
-        // Sent again after its answer was lost, it is as it was sent last.
+        // Sent again after its answer was lost, it is as it was sent last, unless somebody else changed it meanwhile.
+        if (saw && file.store.changedSince(`channel:${id}`, { v: 0, page: saw.page })) return { id };
         if (category !== null) categoryOf(category);
         if (had.forum !== forum && had.last) reject(`#${had.name} was made, and someone wrote in it: what kind it is stays.`, "not-empty");
         const next = settingsOf({ ...had, forum, ...(!forum && { tags: [] }) }, { name, ...settings });
@@ -1323,33 +1404,41 @@ const CommunityHost = resource((file: CommunityFile) => {
       Object.assign(c, settingsOf(c, { name, ...settings }));
       file.store.addChannel(c);
       state.channels.push(c);
+      note(saw, `channel:${id}:name`);
       return { id };
     },
-    channelEdit(id: string, changes: ChannelSettings & { name?: string }) {
+    channelEdit(id: string, changes: ChannelSettings & { name?: string }, saw?: Saw) {
       admin(this, "change channels");
       const c = channelOf(id);
-      Object.assign(c, settingsOf(c, changes));
+      const next = settingsOf(c, changes);
+      const parts = (Object.keys(next) as (keyof typeof next)[]).filter((part) => JSON.stringify(next[part]) !== JSON.stringify(c[part]));
+      const names = { name: "name", topic: "topic", adminsOnly: "“Only admins post”", slow: "slow mode", tags: "tags" };
+      unchangedParts(saw, `channel:${c.id}`, parts, names, (part) => (part === "name" ? `Someone renamed it since, so it stays #${c.name}.` : `Someone changed #${c.name}'s settings since, so they stay.`));
+      Object.assign(c, next);
       file.store.setChannel(c);
       return { id: c.id };
     },
-    channelMove(id: string, category: string | null, index: number) {
+    channelMove(id: string, category: string | null, index: number, saw?: Saw & { after?: string | null }) {
       admin(this, "move channels");
       const c = channelOf(id);
       if (category !== null) categoryOf(category);
       if (!Number.isFinite(index)) reject("index is a number.", "bad-index");
-      const from = c.category;
-      c.category = category;
-      place(siblings(category), c, index, (t) => file.store.setChannel(t));
-      // The ones it left close the gap.
-      if (from !== category) siblings(from).forEach((t, i) => t.pos !== i && ((t.pos = i), file.store.setChannel(t)));
+      unchanged(saw, `channel:${c.id}:place`, `Someone moved #${c.name} since, so it stays where it is.`);
+      note(saw, `channel:${c.id}:place`);
+      moveChannel(state.channels, c, category, indexIn(siblings(category), c, index, saw?.after), (t) => file.store.setChannel(t));
       file.store.setChannel(c);
       return { id: c.id };
     },
-    channelDelete(id: string) {
+    channelDelete(id: string, saw?: Saw) {
       admin(this, "delete channels");
       const c = state.channels.find((ch) => ch.id === id);
       if (!c) return { deleted: String(id) };
       if (c.id === state.community.welcome) reject(`#${c.name} is where new members land, so it stays.`, "welcome");
+      unchanged(saw, `channel:${id}:name`, `Someone renamed it #${c.name} since, so it stays.`);
+      if (isLate(this, saw)) {
+        unchanged(saw, `channel:${id}`, `Someone changed #${c.name} since, so it stays.`);
+        if (file.store.wroteSince("channel", id, saw)) reject(`Someone wrote in #${c.name} since, so it stays.`, "changed");
+      }
       const { category } = c;
       const streams = [id, ...state.threads.filter((t) => t.channel === id).map((t) => t.id)];
       file.store.removeChannel(id);
@@ -1367,12 +1456,13 @@ const CommunityHost = resource((file: CommunityFile) => {
       for (const s of streams) unmount(s);
       return { deleted: id };
     },
-    categoryNew(id: string, name: string) {
+    categoryNew(id: string, name: string, saw?: Saw) {
       admin(this, "make categories");
       checkId(id, "category");
       const had = state.categories.find((c) => c.id === id);
       if (had) {
-        // Sent again, it may be named otherwise by now.
+        // Sent again, it may be named otherwise by now; not where somebody else changed it meanwhile.
+        if (saw && file.store.changedSince(`category:${id}`, { v: 0, page: saw.page })) return { id };
         had.name = text(name, LIMITS.categoryName, "A category's name", true);
         file.store.setCategory(had);
         return { id };
@@ -1381,31 +1471,43 @@ const CommunityHost = resource((file: CommunityFile) => {
       const c: Category = { id, name: text(name, LIMITS.categoryName, "A category's name", true), pos: state.categories.length };
       file.store.addCategory(c);
       state.categories.push(c);
+      note(saw, `category:${id}:name`);
       return { id };
     },
-    categoryRename(id: string, name: string) {
+    categoryRename(id: string, name: string, saw?: Saw) {
       admin(this, "rename categories");
       const c = categoryOf(id);
-      c.name = text(name, LIMITS.categoryName, "A category's name", true);
+      const next = text(name, LIMITS.categoryName, "A category's name", true);
+      if (next === c.name) return { id };
+      unchanged(saw, `category:${id}:name`, `Someone renamed it since, so it stays “${c.name}”.`);
+      note(saw, `category:${id}:name`);
+      c.name = next;
       file.store.setCategory(c);
       return { id };
     },
-    categoryMove(id: string, index: number) {
+    categoryMove(id: string, index: number, saw?: Saw & { after?: string | null }) {
       admin(this, "move categories");
       const c = categoryOf(id);
       if (!Number.isFinite(index)) reject("index is a number.", "bad-index");
-      place([...state.categories].sort((a, b) => a.pos - b.pos), c, index, (t) => file.store.setCategory(t));
+      unchanged(saw, `category:${id}:place`, `Someone moved ${c.name} since, so it stays where it is.`);
+      note(saw, `category:${id}:place`);
+      const all = [...state.categories].sort((a, b) => a.pos - b.pos);
+      place(all, c, indexIn(all, c, index, saw?.after), (t) => file.store.setCategory(t));
       return { id };
     },
     /** A category goes; its channels stay, above every category. */
-    categoryDelete(id: string) {
+    categoryDelete(id: string, saw?: Saw) {
       admin(this, "delete categories");
       const c = state.categories.find((x) => x.id === id);
       if (!c) return { deleted: String(id) };
+      unchanged(saw, `category:${id}:name`, `Someone renamed it “${c.name}” since, so it stays.`);
+      // Its channels stay, but whoever just put one there wanted it in there.
+      for (const ch of siblings(id)) unchanged(saw, `channel:${ch.id}:place`, `Someone put #${ch.name} in ${c.name} since, so it stays.`);
       const top = siblings(null).length;
       siblings(id).forEach((ch, i) => {
         ch.category = null;
         ch.pos = top + i;
+        note(saw, `channel:${ch.id}:place`);
         file.store.setChannel(ch);
       });
       file.store.removeCategory(id);
@@ -1476,11 +1578,14 @@ const CommunityHost = resource((file: CommunityFile) => {
       return { id };
     },
     /** Its channels and what it hears: whoever added it, as it is their computer that more would reach. */
-    agentEdit(id: string, changes: { channels?: string[]; mode?: Agent["mode"] }) {
+    agentEdit(id: string, changes: { channels?: string[]; mode?: Agent["mode"] }, saw?: Saw) {
       admin(this, "change agents");
       const a = live().find((x) => x.id === id) ?? reject("That agent isn't here any more.", "not-found");
       if (a.by !== this.caller.auth) reject("Only who added an agent changes it.", "forbidden");
       const next = { channels: changes?.channels === undefined ? [...a.channels] : channelsFor(changes.channels), mode: changes?.mode === undefined ? a.mode : modeFor(changes.mode) };
+      const parts = (["channels", "mode"] as const).filter((part) => JSON.stringify([next[part]].flat().sort()) !== JSON.stringify([a[part]].flat().sort()));
+      for (const part of parts) unchanged(saw, `agent:${id}:${part}`, `You changed ${a.name} somewhere else since, so that stays.`);
+      note(saw, ...parts.map((part) => `agent:${id}:${part}`));
       Object.assign(a, next);
       file.store.setAgent(a);
       sayBound(a);
@@ -1507,22 +1612,27 @@ const CommunityHost = resource((file: CommunityFile) => {
       for (const a of state.agents.filter((x) => state.sessions[x.by]?.[x.id] === session)) endAgent(a, true);
       return {};
     },
-    setAdmin(user: string, on: boolean) {
+    setAdmin(user: string, on: boolean, saw?: Saw) {
       if (rankOf(this) !== "owner") reject("Only the owner makes and unmakes admins.", "forbidden");
       const m = state.members.find((x) => x.id === user && x.role);
       if (!m) reject("They aren't in this community.", "not-found");
       if (m!.role !== "editor") reject(m!.role === "owner" ? "The owner is more than an admin already." : "Guests can't be admins. Make them an editor in Share first.", "not-editor");
+      if (m!.admin === (on === true)) return { user: m!.id };
+      unchanged(saw, `person:${m!.id}`, `${m!.name ?? "Their"}${m!.name ? "'s" : ""} role was changed since, so it stays.`);
+      note(saw, `person:${m!.id}`);
       file.store.setAdmin(m!.id, on === true, Date.now());
       m!.admin = on === true;
       return { user: m!.id };
     },
     /** Someone goes: refused from now on, their pages ended. The owner's page takes them off the file (`removed`). */
-    kick(user: string) {
+    kick(user: string, saw?: Saw) {
       admin(this, "remove people");
       const m = state.members.find((x) => x.id === user && x.role);
       if (!m) return state.members.some((x) => x.id === user) ? { user } : reject("They aren't in this community.", "not-found");
       if (m.role === "owner") reject("The owner can't be removed.", "forbidden");
       if (m.admin && rankOf(this) !== "owner") reject("Only the owner removes an admin.", "forbidden");
+      unchanged(saw, `person:${m.id}`, `${m.name ?? "They"} ${m.name ? "was" : "were"} let back in or given another role since, so they stay.`);
+      note(saw, `person:${m.id}`);
       const at = Date.now();
       file.store.setRemoved(m.id, at);
       state.removed![m.id] = { ...(m.name ? { name: m.name } : {}), at, onFile: true };
@@ -1537,9 +1647,11 @@ const CommunityHost = resource((file: CommunityFile) => {
       for (const attach of open.get(m.id)?.values() ?? []) attach?.revoke();
       return { user };
     },
-    unkick(user: string) {
+    unkick(user: string, saw?: Saw) {
       if (rankOf(this) !== "owner") reject("Only the owner lets someone back in.", "forbidden");
       if (!file.store.isRemoved(user)) return { user: String(user) };
+      unchanged(saw, `person:${user}`, "They were removed again since, so they stay out.");
+      note(saw, `person:${user}`);
       file.store.setRemoved(user, null);
       delete state.removed![user];
       void refresh();
@@ -1570,6 +1682,7 @@ const CommunityHost = resource((file: CommunityFile) => {
       const at = Date.now();
       // Nobody comes as an admin (a copy of the file keeps the old one's list), stays one once gone, or stays one as a
       // guest or the owner, so being made an editor again doesn't make them one.
+      note(undefined, `person:${event.user}`);
       if (event.type !== "role" || event.role !== "editor") file.store.setAdmin(event.user, false, at);
       // Someone removed: that was said as it happened, and being on the file again doesn't let them in.
       if (file.store.isRemoved(event.user)) return {};
@@ -1608,8 +1721,10 @@ const CommunityHost = resource((file: CommunityFile) => {
     const user = String(caller.auth);
     const pages = open.get(user) ?? new Map<string, StatewireHost.Attach | undefined>();
     open.set(user, pages.has(id) ? pages : pages.set(id, undefined));
+    since.set(id, Date.now());
     void commands.as(commands.self).presence(user, true);
     return () => {
+      since.delete(id);
       pages.delete(id);
       if (pages.size) return;
       open.delete(user);
