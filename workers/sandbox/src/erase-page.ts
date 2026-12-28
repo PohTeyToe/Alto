@@ -12,7 +12,7 @@
 //   page   -> parent  alto:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
-import { BEGUN_CHANNEL, KEPT, NOBODY, OWN, unsentKey } from "../../../packages/ui/src/kept-names";
+import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, unsentKey } from "../../../packages/ui/src/kept-names";
 import { SALT_RE } from "../../dashboard/src/lib/swbn/identity";
 import { originLabel } from "./config";
 import { copyOf, eraseCopy } from "./erase-copy";
@@ -60,7 +60,7 @@ function eraseUnsent(file: unknown) {
 }
 
 /** Each person's goes, and nobody's stays. */
-function eraseOwn(before: unknown) {
+async function eraseOwn(before: unknown) {
   if (typeof before !== "number") throw new Error("Until when?");
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(KEPT + OWN) || key.startsWith(KEPT + NOBODY)) continue;
@@ -71,6 +71,39 @@ function eraseOwn(before: unknown) {
       // Not written whole: nobody can read it either.
     }
     if (!(typeof at === "number" && at > before)) localStorage.removeItem(key);
+  }
+  // Emptied, not deleted: that would wait for a page that has it open, and keep the next one from opening it.
+  for (const { name } of (await indexedDB.databases?.()) ?? []) if (name?.startsWith(COPIES)) await empty(name, before);
+}
+const ended = <T>(r: IDBRequest<T>) =>
+  new Promise<T>((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+async function empty(name: string, before: number) {
+  const opening = indexedDB.open(name);
+  // Gone meanwhile: it isn't made again here, without its app's stores.
+  opening.onupgradeneeded = () => opening.transaction!.abort();
+  const db = await ended(opening);
+  try {
+    const stores = [...db.objectStoreNames];
+    if (!stores.length) return;
+    const all = db.transaction(stores, "readwrite");
+    const done = new Promise<void>((resolve, reject) => {
+      all.oncomplete = () => resolve();
+      all.onabort = () => reject(all.error);
+    });
+    for (const store of stores)
+      all.objectStore(store).openCursor().onsuccess = (e) => {
+        const at = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
+        if (!at) return;
+        const kept = (at.value as { at?: unknown } | null)?.at;
+        if (!(typeof kept === "number" && kept > before)) at.delete();
+        at.continue();
+      };
+    await done;
+  } finally {
+    db.close();
   }
 }
 

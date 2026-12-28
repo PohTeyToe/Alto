@@ -8,6 +8,8 @@ export const KEPT = "appos-kept:";
 export const OWN = "own ";
 /** Whose it is while nobody is signed in: somebody of their own. */
 export const NOBODY = `${OWN}nobody `;
+/** Before the name of a database (IndexedDB) with nothing but copies of what a file has, each `{ at, … }`: gone as somebody signs out, and read again from the file. */
+export const COPIES = "copies:";
 /** Before what a page keeps until its file has it (begun.ts). */
 export const UNSENT = "unsent:";
 /** The same, of `file` alone. */
