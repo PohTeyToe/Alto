@@ -5,6 +5,7 @@
 import type { Action, TrajectoryDocument, Step } from "@assistant-ui/trajectory";
 import { converters, traceFiles } from "@assistant-ui/trajectory/convert";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
+import { Boundary } from "alto-ui/boundary";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AGENTS, TRACE_CONVERTER, type Entry, type Run, type TraceChunk } from "../backend/src/store";
 
@@ -122,7 +123,7 @@ export function Output({ run, log, trace }: { run: Run; log: Entry[]; trace: Tra
   return (
     <article aria-label="Output" className="flex min-w-0 flex-col pb-5">
       {parsed?.problem && <p className="pt-5 text-center text-meta text-destructive">{`The trace couldn't be read: ${parsed.problem}`}</p>}
-      {document ? <TrajectoryTranscript document={document} /> : <p className="py-10 text-center text-muted-foreground">{live ? "The agent is starting." : run.status === "queued" ? "The run waits for a runner." : "No output."}</p>}
+      {document ? <Boundary of={document}><TrajectoryTranscript document={document} /></Boundary> : <p className="py-10 text-center text-muted-foreground">{live ? "The agent is starting." : run.status === "queued" ? "The run waits for a runner." : "No output."}</p>}
       <div ref={end} />
     </article>
   );
