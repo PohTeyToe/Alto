@@ -116,6 +116,7 @@
     "./once-host": "./src/once-host.ts",
     "./rebase": "./src/rebase.ts",
     "./within": "./src/within.ts",
+    "./plain-ruby": "./src/plain-ruby.ts",
     "./retry": "./src/retry.ts",
     "./radix.css": "./src/radix.css",
     "./styles.css": "./src/styles.css",

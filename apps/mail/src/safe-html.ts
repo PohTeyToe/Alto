@@ -6,11 +6,12 @@
 // - No scripts, frames, objects, forms or inputs, meta, link or base, SVG or MathML, media.
 // - Remote images never load: an <img> keeps only a data: source (inline images); every other one goes, counted.
 // - CSS stays (newsletters need it) but can't import or fetch: @import and url(…) that isn't data: are taken out.
-// - No <ruby>, whose words stay: Safari can't lay out many.
+// - No <ruby>: its words stay, a reading in parentheses.
 // - Links (and image map areas) open outside the app (http, https, mailto only), without the app as referrer.
+import { plainRuby } from "alto-ui/plain-ruby";
 import DOMPurify from "dompurify";
 
-const FORBID_TAGS = ["form", "input", "button", "textarea", "select", "option", "iframe", "frame", "frameset", "object", "embed", "script", "noscript", "meta", "link", "base", "svg", "math", "video", "audio", "source", "track", "template", "portal", "dialog", "picture", "ruby", "rb", "rt", "rp", "rtc"];
+const FORBID_TAGS = ["form", "input", "button", "textarea", "select", "option", "iframe", "frame", "frameset", "object", "embed", "script", "noscript", "meta", "link", "base", "svg", "math", "video", "audio", "source", "track", "template", "portal", "dialog", "picture"];
 const FORBID_ATTR = ["srcset", "formaction", "action", "background", "ping", "poster", "xlink:href", "lowsrc", "dynsrc"];
 const DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp|bmp|avif);base64,/i;
 const SAFE_LINK = /^(https?:|mailto:)/i;
@@ -43,6 +44,7 @@ export function safeMailHtml(raw: string): SafeMail | undefined {
     ADD_TAGS: ["style"],
   }) as DocumentFragment | null;
   if (!frag) return undefined;
+  plainRuby(frag);
   let blocked = 0;
   for (const img of [...frag.querySelectorAll("img")]) {
     const src = img.getAttribute("src") ?? "";

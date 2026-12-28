@@ -7,6 +7,7 @@
 // fenced code is highlighted.
 import { highlightFence } from "alto-ui/highlight";
 import { hasMarks, showMarks } from "alto-ui/hidden-marks";
+import { plainRuby } from "alto-ui/plain-ruby";
 
 interface MarkdownHooks {
   /** The folder the document is in: relative links and images resolve against it. */
@@ -17,7 +18,7 @@ interface MarkdownHooks {
   image(path: string): Promise<string | undefined>;
 }
 
-/** Tags kept as they are. Anything else unknown keeps its text and loses the tag.. */
+/** Tags kept as they are. Anything else unknown keeps its text and loses the tag. <ruby> goes first (plainRuby). */
 const KEEP = new Set(
   "a abbr b bdi bdo blockquote br caption cite code dd del details dfn div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp small span strike strong sub summary sup table tbody td tfoot th thead tr tt u ul var wbr".split(
     " ",
@@ -182,6 +183,7 @@ export function pageOf(html: string, hooks: MarkdownHooks): DocumentFragment {
   // First, and by the prototype's own function: a form's fields stand in for its properties (<input name="remove">), so
   // nothing below can ask a form anything.
   for (const form of template.content.querySelectorAll("form")) Element.prototype.remove.call(form);
+  plainRuby(template.content);
   sanitize(template.content, hooks);
   // Tables scroll sideways on narrow screens.
   for (const t of template.content.querySelectorAll("table")) {

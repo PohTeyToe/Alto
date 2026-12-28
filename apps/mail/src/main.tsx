@@ -89,7 +89,13 @@ function MessageBody({ message }: { message: MailMessage }) {
           </Button>
         </div>
       )}
-      {asText || !message.html ? <Words text={message.text} /> : <MailHtml html={message.html} text={message.text} />}
+      {asText || !message.html ? (
+        <Words text={message.text} />
+      ) : (
+        <Boundary of={message.html} instead={<Words text={message.text} />}>
+          <MailHtml html={message.html} text={message.text} />
+        </Boundary>
+      )}
       {message.attachments.length > 0 && (
         <ul className="pt-3 text-meta text-muted-foreground">
           {message.attachments.map((a, i) => (
@@ -160,9 +166,7 @@ function Reader({ worker, id, onOpen, onBack }: { worker: LiveWorker; id: string
             </p>
             {shown.stale && <p className="text-destructive">Last updated {ago(shown.at)}. {shown.stale}</p>}
           </div>
-          <Boundary key={m.id} of={m} instead={<Words text={m.text} />}>
-            <MessageBody message={m} />
-          </Boundary>
+          <MessageBody key={m.id} message={m} />
           {m.thread.length > 1 && (
             <section className="pt-6">
               <h3 className="pb-1 text-meta font-medium text-muted-foreground">This thread ({m.thread.length})</h3>
