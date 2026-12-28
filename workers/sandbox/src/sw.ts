@@ -23,7 +23,7 @@ import {
   type RemoteMeta,
   type StoredResponse,
 } from "./store";
-import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { verifyStoredHead } from "../../../packages/app-bundle/src/swbn/verify";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
 import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, outage, parseHead, RangeBundle, rangeHash, rangeManifest, type FileEntry, type RangeSource, type WaitUntil } from "../../../packages/app-bundle/src/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";

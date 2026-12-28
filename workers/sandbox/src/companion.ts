@@ -7,7 +7,7 @@
 // app (boot.ts), it answers with alto:companion-erase instead, and this origin's storage goes too.
 import { rangeHash } from "../../../packages/app-bundle/src/swbn/range";
 import { sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";
-import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { verifyStoredHead } from "../../../packages/app-bundle/src/swbn/verify";
 import { COMPANION_PARAM, SW_PATH, companionOrigin } from "./config";
 import { eraseOrigin } from "./erase";
 import { type CompanionBundle, companionPin, openStore, parseBundle, readRange, readUrlBundle, writeRange, writeUrlBundle } from "./store";

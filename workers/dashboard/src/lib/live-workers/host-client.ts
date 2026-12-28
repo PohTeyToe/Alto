@@ -115,7 +115,7 @@
 // Pure: no DOM, no IndexedDB. The shell's wiring is saved-hosts.ts.
 import { CLOUD, HOST_RE, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "./model";
 import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
-import { bundleHash } from "../swbn/verify";
+import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import type { ErrorReport } from "../error-reports";
 import { ROLE_CAP_HEADER, isPlatformHeader } from "../cloud-headers";
 import { withKeepalive } from "../keepalive";

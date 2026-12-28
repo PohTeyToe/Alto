@@ -76,7 +76,7 @@ import { ConnectionError, connectionCall, connectionList, loadCloudProvider, rem
 import { askInstead } from "./ai-instead";
 import { serveAi } from "./capabilities/ai";
 import { outage } from "../../../../packages/app-bundle/src/swbn/range";
-import { identitySummary } from "./swbn/verify";
+import { identitySummary } from "../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "./theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import { takeStoreBoot, type StoreBoot } from "./store-boot";

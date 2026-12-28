@@ -18,7 +18,7 @@ import { isGuestApp } from "./guest";
 import { CloudError, dropCloudTreeCache, guestOf, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { noAnswer, readRefusal } from "./cloud-refusal";
 import { unpressed } from "./first-open";
-import { bundleHash } from "./swbn/verify";
+import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { cloudWord, createLiveWorker, listOnHosts, liveWorkerHost, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";

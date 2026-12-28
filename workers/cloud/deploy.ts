@@ -1,5 +1,5 @@
 // Deploying an app's backend: the cloud runs the same checks the sandbox
-// runs before it stores a bundle (workers/dashboard/src/lib/swbn/verify.ts), then reads the
+// runs before it stores a bundle (packages/app-bundle/src/swbn/verify.ts), then reads the
 // backend out of the verified bytes. Nothing reaches the Worker Loader that
 // did not pass here.
 import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
@@ -11,7 +11,7 @@ import type { RoleName } from "../../packages/app-bundle/src/app-roles";
 import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../../packages/app-bundle/src/swbn/range";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../../packages/app-bundle/src/swbn/release";
-import { verifyBundle, verifyRangeHead, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
+import { verifyBundle, verifyRangeHead, type VerifiedBundle } from "../../packages/app-bundle/src/swbn/verify";
 import { pathOfUrl, readWbn } from "../../packages/app-bundle/src/swbn/wbn";
 import { BUNDLE_MAX_BYTES } from "../../packages/app-bundle/src/swbn/updates";
 

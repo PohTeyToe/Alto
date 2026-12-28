@@ -26,7 +26,7 @@ import { join, resolve } from "node:path";
 import { FROM_MINT, keyedDid, movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, MOVED_FIRST, oldApp, oldDid, oldDocument, OLD_HOST, servedOnNew } from "../workers/dashboard/app-moves.ts";
 import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../packages/app-bundle/src/swbn/identity.ts";
 import { fetchDidDocument } from "../packages/app-bundle/src/swbn/did-fetch.ts";
-import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
+import { verifyBundle } from "../packages/app-bundle/src/swbn/verify.ts";
 import { MOVE_HOLD_HOURS, MOVE_HOLD_MS, SET_TIMES } from "../workers/cloud/move-times.ts";
 import { committedApps, logEntries } from "./committed-apps.mjs";
 import { newestBuild } from "./app-store.mjs";

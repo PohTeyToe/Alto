@@ -21,7 +21,7 @@ export { DeployError, releaseLess, releaseOf, type Deployed } from "../../worker
 /** The cap on a signed bundle sent whole, in one request (packages/app-bundle/src/swbn/updates.ts BUNDLE_MAX_BYTES). */
 export { BUNDLE_MAX_BYTES as MAX_BUNDLE_BYTES } from "../app-bundle/src/swbn/updates";
 export { rangeAnswer } from "../app-bundle/src/swbn/range";
-export { verifyStoredBundle } from "../../workers/dashboard/src/lib/swbn/verify";
+export { verifyStoredBundle } from "../app-bundle/src/swbn/verify";
 import { findManifestAt, type ManifestJson } from "../app-bundle/src/swbn/boot-manifest";
 import { pathOfUrl, readWbn } from "../app-bundle/src/swbn/wbn";
 

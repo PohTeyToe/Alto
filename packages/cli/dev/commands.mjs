@@ -1,7 +1,7 @@
 // The Alto CLI's developer commands (`alto push`, `alto dev`, `alto publish` and the rest: usage() below,
 // `alto push --help`, the one list of them and their flags): sign apps, push them to a running Alto or serve them to
 // one in dev mode. The CLI runs them through src/dev-tool.ts, which says whose copy runs: in an Alto checkout this
-// file from source, with the app's own signing code (workers/dashboard/src/lib/swbn). Machines without this repo get the whole CLI as one file with that
+// file from source, with the app's own signing code (packages/app-bundle/src/swbn). Machines without this repo get the whole CLI as one file with that
 // code built in and no dependencies (scripts/cli-bundle.ts):
 //   curl -fsSL "$ALTO_URL/__alto/cli.mjs" -o alto.mjs && node alto.mjs push .
 //

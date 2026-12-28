@@ -58,7 +58,7 @@ import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "./deploy";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { didFetcher, type R2BucketLike } from "./worker";
-import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
+import { verifyBundle } from "../../packages/app-bundle/src/swbn/verify";
 import { readManifest } from "../../packages/app-bundle/src/swbn/manifest";
 import { findWbnManifest } from "../../packages/app-bundle/src/swbn/boot-manifest";
 import { platformFields } from "../../packages/app-bundle/src/swbn/platform-key";

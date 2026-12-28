@@ -8,7 +8,7 @@
 // server passes both to that worker and a local cloud (scripts/dev-backend.ts).
 import type { EndedWhy } from "../../../cloud/agent-sessions";
 import { limited, takenBack } from "./answer-limit";
-import { bundleHash } from "./swbn/verify";
+import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
 import { uploadParts } from "../../../../packages/app-bundle/src/swbn/parts";
 import { startWork } from "./work";
 import { HttpRangeSource } from "../../../../packages/app-bundle/src/swbn/range";

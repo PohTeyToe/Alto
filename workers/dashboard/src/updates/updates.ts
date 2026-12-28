@@ -51,7 +51,7 @@ import { addedHosts, hostsText } from "../../../../packages/app-bundle/src/swbn/
 import { askNetworkUpdate } from "../lib/network-question";
 import { shownName } from "../lib/shown-name";
 import { asTrust, followedFeed, PublisherUnavailableError } from "../../../../packages/app-bundle/src/swbn/identity";
-import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "../lib/swbn/verify";
+import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "../../../../packages/app-bundle/src/swbn/verify";
 import { sha256Hex, sha512Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "../lib/sandbox-frame";
 import { bootTarget } from "../lib/origins";

@@ -13,13 +13,13 @@
 // Shared by the sandbox (boot page, service worker) and the cloud worker
 // (cloud/), which runs these same checks before it stores or runs an app's
 // backend. WebCrypto only, no IndexedDB.
-import { checkIdentity, type VerifiedIdentity } from "../../../../../packages/app-bundle/src/swbn/identity.ts";
-import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity.ts";
-import { type BootManifestInfo } from "../../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
-import { readManifest, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest.ts";
-import { parseHead, verifyHead, type RangeHead } from "../../../../../packages/app-bundle/src/swbn/range.ts";
-import { equal, hex, sha256 } from "../../../../../packages/app-bundle/src/swbn/digest.ts";
-import { VerifyError } from "../../../../../packages/app-bundle/src/swbn/verify-error.ts";
+import { checkIdentity, type VerifiedIdentity } from "./identity.ts";
+import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
+import { type BootManifestInfo } from "./boot-manifest.ts";
+import { readManifest, type ManifestInfo } from "./manifest.ts";
+import { parseHead, verifyHead, type RangeHead } from "./range.ts";
+import { equal, hex, sha256 } from "./digest.ts";
+import { VerifyError } from "./verify-error.ts";
 import {
   asRelease,
   compareReleases,
@@ -28,7 +28,7 @@ import {
   releaseLabel,
   releaseLess,
   type Release,
-} from "../../../../../packages/app-bundle/src/swbn/release.ts";
+} from "./release.ts";
 
 const hashes = new WeakMap<ArrayBuffer, Promise<string>>();
 /** A bundle's hash (integrity.ts bytesHash), kept per buffer. */

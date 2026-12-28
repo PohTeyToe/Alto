@@ -8,7 +8,7 @@ import { labelForId, parseDid, type MoveOp, type Trust } from "../../../../packa
 import { isSigned, isWebBundle, namedBundle, parseSignedBundle, toAppBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { manifestDid, readManifest, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
-import { bundleHash, verifyBundle, type VerifiedBundle } from "./swbn/verify";
+import { bundleHash, verifyBundle, type VerifiedBundle } from "../../../../packages/app-bundle/src/swbn/verify";
 import type { UpdateEntry, UpdateMode } from "../../../../packages/app-bundle/src/swbn/updates";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { tabMemo } from "../tabs/tab-memo";

@@ -26,7 +26,7 @@ import {
 } from "./store";
 import { asRelease, ranAfter, ranRefuses, withFloor, type RanBuilds, type Release } from "../../../packages/app-bundle/src/swbn/release";
 import { keepFloor } from "./floor";
-import { identitySummary, verifyRangeHead, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { identitySummary, verifyRangeHead, verifyStoredHead } from "../../../packages/app-bundle/src/swbn/verify";
 import { VerifyError } from "../../../packages/app-bundle/src/swbn/verify-error";
 import { HEAD_READ, HttpRangeSource, keptParts, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, outage, type KeptPart, type RangeHead } from "../../../packages/app-bundle/src/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";
