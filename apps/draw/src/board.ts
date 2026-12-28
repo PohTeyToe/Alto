@@ -1,4 +1,5 @@
 // What the board's backend and its UI share.
+import { thoseSeen } from "alto-ui/as-seen";
 
 /** One stroke. Points are flat [x0, y0, x1, y1, …], scaled by the board's width (0..1). */
 export interface Stroke {
@@ -75,4 +76,32 @@ export function validStroke(s: unknown): s is Stroke {
     v.points.length % 2 === 0 &&
     v.points.every((n) => typeof n === "number" && Number.isFinite(n) && n >= EDGE.min && n <= EDGE.max)
   );
+}
+
+// What the commands do to a board. The page does the same before the board answers (App.tsx optimistic), so what it shows
+// and what the board does with the next press can't differ.
+
+/** A finished stroke goes on the board, and is no longer in progress. "full": there is no room for it; "had": it is there. */
+export function commit(board: BoardState, stroke: Stroke): "done" | "had" | "full" {
+  // Only the one it finishes: an agent's stroke, drawn as the person, leaves the one they're drawing.
+  for (const [who, live] of Object.entries(board.live)) if (live.id === stroke.id) delete board.live[who];
+  if (board.strokes.some((s) => s.id === stroke.id)) return "had";
+  if (board.strokes.length >= MAX_STROKES || board.strokes.reduce((n, s) => n + s.points.length, stroke.points.length) > MAX_BOARD_POINTS) return "full";
+  board.strokes.push(stroke);
+  return "done";
+}
+
+/** Takes the newest stroke of somebody's (`mine`) off the board, of those they saw. Answers its id. */
+export function undo(board: BoardState, seen: unknown, mine: (stroke: Stroke) => boolean): string | undefined {
+  const id = thoseSeen(board.strokes, seen).filter(mine).at(-1)?.id;
+  if (id) board.strokes = board.strokes.filter((s) => s.id !== id);
+  return id;
+}
+
+/** Takes the strokes somebody saw off the board, or, not told which, all of them with those in progress. Answers their ids. */
+export function clear(board: BoardState, seen: unknown): string[] {
+  const gone = new Set(thoseSeen(board.strokes, seen).map((s) => s.id));
+  board.strokes = board.strokes.filter((s) => !gone.has(s.id));
+  if (!Array.isArray(seen)) board.live = {};
+  return [...gone];
 }

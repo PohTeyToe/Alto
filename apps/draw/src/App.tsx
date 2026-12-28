@@ -6,14 +6,14 @@ import { useStatewire, type Statewire } from "statewire";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
-import { sawOf, thoseSeen } from "alto-ui/as-seen";
+import { sawOf } from "alto-ui/as-seen";
 import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
 import { useCanWrite } from "alto-ui/live";
 import { useMoveIn, useMoveSend } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
-import { COLOR_NAMES, COLORS, EDGE, MAX_POINTS, SIZE_NAMES, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
+import { clear, commit, undo, COLOR_NAMES, COLORS, EDGE, MAX_POINTS, SIZE_NAMES, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 import { MOVE_WORDS, moveOf, type OldBoard } from "./move";
 
 const BOARD_KEY = "draw:board";
@@ -164,16 +164,9 @@ let me: string | undefined;
  */
 function optimistic(draft: BoardState, command: Statewire.Command<BoardCommands>) {
   me ??= [...draft.strokes, ...Object.values(draft.live)].find((s) => s.by && drawn.has(s.id))?.by;
-  if (command.method === "commit") {
-    const [stroke] = command.params;
-    if (!draft.strokes.some((s) => s.id === stroke.id)) draft.strokes.push({ ...stroke, ...(me && { by: me }) });
-  } else if (command.method === "undo") {
-    const last = thoseSeen(draft.strokes, command.params[0]).filter((s) => drawn.has(s.id) || (me && s.by === me)).at(-1);
-    if (last) draft.strokes = draft.strokes.filter((s) => s.id !== last.id);
-  } else if (command.method === "clear") {
-    const gone = new Set(thoseSeen(draft.strokes, command.params[0]).map((s) => s.id));
-    draft.strokes = draft.strokes.filter((s) => !gone.has(s.id));
-  }
+  if (command.method === "commit") commit(draft, { ...command.params[0], ...(me && { by: me }) });
+  else if (command.method === "undo") undo(draft, command.params[0], (s) => drawn.has(s.id) || (!!me && s.by === me));
+  else if (command.method === "clear") clear(draft, command.params[0]);
 }
 
 function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {

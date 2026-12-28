@@ -8,23 +8,21 @@ import { ArrowReloadHorizontalIcon, TicTacToeIcon } from "@hugeicons/core-free-i
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
-import { asSeen, markOf, sawOf } from "alto-ui/as-seen";
+import { sawOf } from "alto-ui/as-seen";
 import { errorText } from "alto-ui/error-text";
 import { Icon, IconButton, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { fresh, play, type State } from "../backend/src/game";
+import { again, play, type State } from "../backend/src/game";
 import type { Commands } from "../backend/src/host";
 
 
 /** The person's X shows as it is played, and a new game at once; the file answers with the agent's O. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
-  if (command.method === "reset" && asSeen(markOf(draft.cells), markOf(command.params[0] ?? draft.cells))) return void Object.assign(draft, fresh(draft.score));
-  if (command.method !== "play") return;
-  const next = play(draft, "X", command.params[0]);
-  if (!("refused" in next)) Object.assign(draft, next);
+  const next = command.method === "play" ? play(draft, "X", command.params[0]) : command.method === "reset" ? again(draft, command.params[0]) : undefined;
+  if (next && !("refused" in next)) Object.assign(draft, next);
 }
 
 /** What the game says now, in the bar. */

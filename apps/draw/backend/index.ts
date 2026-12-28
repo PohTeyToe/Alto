@@ -23,8 +23,7 @@ import { useEffect, useRef } from "react";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { canWrite, statewireFile } from "@alto-os/sdk/statewire";
 import { tool, useMcpServer } from "statewire/mcp";
-import { thoseSeen } from "alto-ui/as-seen";
-import { COLORS, EDGE, MAX_BOARD_POINTS, MAX_POINTS, MAX_STROKES, SIZES, strokeOf, type BoardState, type Stroke } from "../src/board";
+import { clear, COLORS, commit, EDGE, MAX_POINTS, SIZES, strokeOf, undo, type BoardState, type Stroke } from "../src/board";
 
 /** Where @statewire/cloudflare kept a board's state before. */
 const OLD_SNAPSHOT = "statewire:snapshot";
@@ -124,13 +123,6 @@ const BoardHost = resource((store: Strokes) => {
     expire.current = () => void (timer ??= setTimeout(sweep, LIVE_MS));
     return () => clearTimeout(timer);
   }, [state]);
-  /** Whether `stroke` still fits on the board: MAX_STROKES strokes, and MAX_BOARD_POINTS points in all. */
-  const fits = (stroke: Stroke) => state.strokes.length < MAX_STROKES && state.strokes.reduce((n, s) => n + s.points.length, stroke.points.length) <= MAX_BOARD_POINTS;
-  const take = (ids: string[]) => {
-    store.remove(ids);
-    const gone = new Set(ids);
-    state.strokes = state.strokes.filter((s) => !gone.has(s.id));
-  };
   const commands = useStatewireCommands({
     draw(sent: Stroke) {
       const me = writer(this);
@@ -146,13 +138,10 @@ const BoardHost = resource((store: Strokes) => {
       const me = writer(this);
       const stroke = strokeOf(sent);
       if (!stroke) throw notAStroke();
-      // Only the live stroke this one finishes: an agent's stroke, drawn as the person, leaves the one they're drawing.
-      if (state.live[me]?.id === stroke.id) delete state.live[me];
-      if (state.strokes.some((s) => s.id === stroke.id)) return;
-      if (!fits(stroke)) throw new StatewireReject("This board is full. Clear it to keep drawing.");
       const done = { ...stroke, by: me };
-      store.add(done);
-      state.strokes.push(done);
+      const did = commit(state, done);
+      if (did === "full") throw new StatewireReject("This board is full. Clear it to keep drawing.");
+      if (did === "done") store.add(done);
     },
     /**
      * The owner's only: strokes of the board Draw kept for this file before Alto moved the file to a host
@@ -164,23 +153,22 @@ const BoardHost = resource((store: Strokes) => {
       if (!Array.isArray(sent)) throw new StatewireReject("Not strokes.");
       for (const s of sent) {
         const stroke = strokeOf(s);
-        if (!stroke || state.strokes.some((had) => had.id === stroke.id)) continue;
-        if (!fits(stroke)) throw new StatewireReject("This board is full.");
+        if (!stroke) continue;
         const done = { ...stroke, by: me };
-        store.add(done);
-        state.strokes.push(done);
+        const did = commit(state, done);
+        if (did === "full") throw new StatewireReject("This board is full.");
+        if (did === "done") store.add(done);
       }
     },
     undo(seen?: string[]) {
       const me = writer(this);
-      const id = thoseSeen(state.strokes, seen).filter((s) => s.by === me).at(-1)?.id;
-      if (id) take([id]);
+      const id = undo(state, seen, (s) => s.by === me);
+      if (id) store.remove([id]);
       return { removed: id ?? null };
     },
     clear(seen?: string[]) {
       writer(this);
-      take(thoseSeen(state.strokes, seen).map((s) => s.id));
-      if (!seen) state.live = {};
+      store.remove(clear(state, seen));
     },
   });
 

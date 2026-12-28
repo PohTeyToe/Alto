@@ -1,6 +1,7 @@
 // What a game of tic-tac-toe is, for its host (host.ts) and its page (../../src/main.tsx) alike. Plain, so the page
 // takes it without the host's code. The person plays X, from the page; their agent plays O, through the file's tools.
 // X starts each game.
+import { asSeen, markOf } from "alto-ui/as-seen";
 
 export type Mark = "X" | "O";
 /** The nine cells, row by row from the top left: 0 1 2 / 3 4 5 / 6 7 8. */
@@ -29,6 +30,9 @@ const LINES = [
 ];
 
 export const fresh = (score: State["score"] = { X: 0, O: 0, draw: 0 }): State => ({ cells: Array(9).fill(null), turn: "X", winner: null, line: null, score });
+
+/** A new game after this one; undefined where the cells aren't the ones somebody `saw` any more, so it goes on. */
+export const again = (state: State, saw?: unknown): State | undefined => (Array.isArray(saw) && !asSeen(markOf(state.cells), markOf(saw)) ? undefined : fresh(state.score));
 
 /** The game after `mark` takes `cell`, or why it can't. */
 export function play(state: State, mark: Mark, cell: unknown): State | { refused: string; code: string } {
