@@ -14,7 +14,7 @@ import { WELCOME_FILE, fromOtherDevice, invalidateApps, pinKey, listApps, movedF
 import { accountNow, loadAccount, onAccountChanged } from "./cloud";
 import { APPS, LIVE_FILES, META, done, req, transaction } from "./db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
-import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type LocalHome, type Records, type Shown } from "./home-records";
+import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type HomeApp, type LocalHome, type Records, type Shown } from "./home-records";
 import { unpressed } from "./first-open";
 import { STARTER } from "./public-apps";
 import { say } from "./say";
@@ -203,6 +203,14 @@ export async function shownPins(pins: HomePin[]): Promise<HomePin[]> {
   const user = personHere();
   if (!active || user === undefined || (!active.left && active.user === user)) return pins;
   return pins.filter((p) => !ofCloud(p, here));
+}
+
+/** The apps on the Home of the account whose Home is here, as it has them: each with the feed and the address it was added by. */
+export async function accountApps(): Promise<HomeApp[]> {
+  const tx = await transaction(META, "readonly");
+  const active = await get<Active>(tx, ACTIVE);
+  const kept = active && !active.left ? await get<Kept>(tx, keptKey(active.user)) : undefined;
+  return Object.entries(kept?.records ?? {}).flatMap(([k, v]) => (k.startsWith("a|app:") ? [v as HomeApp] : []));
 }
 
 /** Signed out: what came from the account and isn't on this device leaves Home, and every file and folder of the cloud, and what the person changed is kept for when they are back. */
