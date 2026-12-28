@@ -44,6 +44,11 @@ right panel holds the actions and result.
 | Extract | **Get unchecked tasks**, **Clean links**, **Extract details** (email addresses, `#tags`, `@mentions`, or numbers and prices) |
 | AI | **Ask AI** (an instruction such as “Group by supermarket aisle”) |
 
+**Remove duplicates** and **Count repeats** treat `é` and `e` followed by a combining acute accent
+as the same letter, even after **Replace text** or **Format each item**. Both keep the first spelling
+they receive. **Count repeats** ignores case. In **Remove duplicates**, choose **Match case** to keep
+`É` and `é` separate.
+
 In **Extract details**, **Numbers & prices** keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
 or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.

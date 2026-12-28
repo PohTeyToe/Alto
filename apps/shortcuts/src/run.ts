@@ -110,6 +110,11 @@ function today(now = new Date()) {
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Steps can introduce new spellings after the note was normalized. Keep the first item's text for the result.
+function itemKey(item: string, matchCase = false) {
+  return (matchCase ? item : item.toLowerCase()).normalize("NFC");
+}
+
 // A list's markers at the start of an item. In doubt a marker stays: a number left in is a nuisance, a day taken out is wrong.
 const month =
   "(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|Mar(?:ch)?|May|June|July|Oct(?:ober)?|Dec(?:ember)?)";
@@ -266,7 +271,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       case "unique": {
         const seen = new Set<string>();
         items = items.filter((item) => {
-          const key = step.matchCase ? item : item.toLowerCase();
+          const key = itemKey(item, step.matchCase);
           if (seen.has(key)) {
             duplicates++;
             return false;
@@ -326,7 +331,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       case "count": {
         const counted = new Map<string, { item: string; n: number }>();
         for (const item of items) {
-          const key = item.toLowerCase();
+          const key = itemKey(item);
           const seen = counted.get(key);
           if (seen) seen.n++;
           else counted.set(key, { item, n: 1 });
