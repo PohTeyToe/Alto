@@ -27,11 +27,19 @@ const CLOSE = /^( *)(`{3,}|~{3,})\s*$/;
 const BREAK = /^---[ \t]*$/;
 const EOL = /\r\n?|\n/;
 
+/** `line` with its tabs as spaces: Markdown counts indentation in columns, including the space after a list marker. */
+const columns = (line: string) => (line.includes("\t") ? line.split("\t").reduce((left, right) => left + " ".repeat(4 - (left.length % 4)) + right) : line);
+
+/** The open code fence that `line` is still under: one in a list item ends with the item, at a line indented less than the item's text. */
+function fenceAt(fence: Fence | undefined, line: string): Fence | undefined {
+  if (!fence?.indent || !line.trim()) return fence;
+  return columns(line).search(/[^ ]/) < fence.indent ? undefined : fence;
+}
+
 /** The code fence open after `line`, given the one open before it (undefined: none): split and titleOf both read code this way. */
 function fenceAfter(fence: Fence | undefined, line: string): Fence | undefined {
   if (!line.includes("```") && !line.includes("~~~")) return fence;
-  // Markdown counts indentation in columns, including the space after a list marker.
-  if (line.includes("\t")) line = line.split("\t").reduce((left, right) => left + " ".repeat(4 - (left.length % 4)) + right);
+  line = columns(line);
   if (fence) {
     const close = CLOSE.exec(line);
     if (!close || !close[2].startsWith(fence.mark)) return fence;
@@ -62,9 +70,8 @@ export function split(deck: string): Slide[] {
     // The tools splice the original deck, where a CRLF takes two characters.
     const end = at + line.length;
     const next = Math.min(end + (deck.startsWith("\r\n", end) ? 2 : 1), deck.length);
-    const inCode = fence;
-    fence = fenceAfter(fence, line);
-    if (!inCode && !fence && blank && BREAK.test(line)) {
+    fence = fenceAfter(fenceAt(fence, line), line);
+    if (!fence && blank && BREAK.test(line)) {
       slides.push({ text: tidy(deck.slice(from, at)), from, to: at });
       from = next;
     }
@@ -113,8 +120,8 @@ export function titleOf(slide: string): string | undefined {
   let fence: Fence | undefined;
   let paragraph: string[] = [];
   for (const raw of slide.split(EOL)) {
-    const inCode = fence;
-    fence = fenceAfter(fence, raw);
+    const inCode = fenceAt(fence, raw);
+    fence = fenceAfter(inCode, raw);
     if (inCode || fence) {
       paragraph = [];
       continue;
