@@ -19,6 +19,8 @@
     "packages/*/src",
     "packages/*/viewer",
     "apps/*/src",
+    "apps/*/shared",
+    "apps/shared",
     "apps/*/extensions",
     "apps/*/backend",
     "apps/*/vite.config.ts",
