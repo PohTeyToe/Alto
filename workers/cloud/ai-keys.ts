@@ -72,18 +72,26 @@ async function sealingKey(name: string, secret: string): Promise<SealingKey> {
 }
 
 /**
- * Every key this cloud has, the one that seals first; throws if that one's secret is missing or malformed. Another
- * malformed one is reported and left out, so setting it wrong stops nothing that worked. Two different ones without
- * ALTO_AI_KEYS_SECRET_OTHER are no replacement but a mistake, and throw: sealing with it, the cloud would make values
- * that no longer open once it is taken out again.
+ * The secrets as they are set: the one that seals (`current`) and the first. Two different ones without
+ * ALTO_AI_KEYS_SECRET_OTHER are no replacement but a mistake, and throw: what is sealed, or made from the first, with a
+ * wrong one no longer opens once it is put right.
  */
-async function sealingKeys(env: SealingEnv): Promise<[SealingKey, ...SealingKey[]]> {
-  if (!aiKeysSecret(env)) throw new Error("ALTO_AI_KEYS_SECRET is not set");
+function secretsOf(env: SealingEnv): { current?: string; first?: string; other?: string } {
   const { ALTO_AI_KEYS_SECRET: now, APPOS_AI_KEYS_SECRET: first, ALTO_AI_KEYS_SECRET_OTHER: other } = env;
   if (now && first && now !== first && !other) {
     note("secret-error", { code: "ai-keys-mismatch" });
     throw new Error("ALTO_AI_KEYS_SECRET and APPOS_AI_KEYS_SECRET differ, and ALTO_AI_KEYS_SECRET_OTHER is not set: SECRETS.md says how to replace a secret");
   }
+  return { current: aiKeysSecret(env), first, other };
+}
+
+/**
+ * Every key this cloud has, the one that seals first; throws if that one's secret is missing or malformed. Another
+ * malformed one is reported and left out, so setting it wrong stops nothing that worked.
+ */
+async function sealingKeys(env: SealingEnv): Promise<[SealingKey, ...SealingKey[]]> {
+  const { current } = secretsOf(env);
+  if (!current) throw new Error("ALTO_AI_KEYS_SECRET is not set");
   const keys: SealingKey[] = [];
   for (const name of ["ALTO_AI_KEYS_SECRET", "APPOS_AI_KEYS_SECRET", "ALTO_AI_KEYS_SECRET_OTHER"] as const) {
     const secret = env[name];
@@ -92,7 +100,7 @@ async function sealingKeys(env: SealingEnv): Promise<[SealingKey, ...SealingKey[
       const key = await sealingKey(name, secret);
       if (!keys.includes(key)) keys.push(key);
     } catch (e) {
-      if (secret === aiKeysSecret(env)) throw e;
+      if (secret === current) throw e;
       note("secret-error", { code: "ai-keys-malformed", name });
     }
   }
@@ -196,11 +204,12 @@ export const currentKeyId = async (env: SealingEnv): Promise<string> => (await s
  * not the first one, it throws: which one was first can't be told.
  */
 export function firstSecret(env: SealingEnv): string | undefined {
-  if (!env.APPOS_AI_KEYS_SECRET && env.ALTO_AI_KEYS_SECRET_OTHER) {
+  const { current, first, other } = secretsOf(env);
+  if (!first && other) {
     note("secret-error", { code: "first-secret-unset" });
     throw new Error("ALTO_AI_KEYS_SECRET is being replaced, and APPOS_AI_KEYS_SECRET, which holds the first one, is not set");
   }
-  return env.APPOS_AI_KEYS_SECRET || env.ALTO_AI_KEYS_SECRET;
+  return first || current;
 }
 
 /** "…a1b2": enough to recognize a key in Settings, never enough to use it. */
