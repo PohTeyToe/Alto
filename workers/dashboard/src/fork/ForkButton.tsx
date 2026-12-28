@@ -1,13 +1,13 @@
 import { useState } from "react";
 import type { InstalledApp } from "../lib/apps";
-import { forkRefusal } from "../lib/fork";
-import { useAddMenu } from "./NewApp";
-import { ghostButton } from "./Button";
+import { forkRefusal } from "./fork";
+import { useAddMenu } from "../components/NewApp";
+import { ghostButton } from "../components/Button";
 
 /**
  * Fork, on a screen for an app that won't open (it can no longer open, it is too old, its publisher can't be reached):
  * the shell's one fork flow (ForkFlow.tsx), which makes the build this device has the person's own app
- * (src/lib/fork.ts) and opens it. The app that won't open stays as it is, with its data.
+ * (src/fork/fork.ts) and opens it. The app that won't open stays as it is, with its data.
  */
 export function ForkButton({ app }: { app: InstalledApp }) {
   const { fork } = useAddMenu();

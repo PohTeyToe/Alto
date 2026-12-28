@@ -158,7 +158,7 @@ export function buildRewriter(wbn: Uint8Array): ((build: number) => Uint8Array) 
 
 /**
  * A function that packs `wbn` again with its manifest as `edit` makes it (withBuild's build, a fork's identity:
- * src/lib/fork.ts), every other file and response order preserved. Checked by repacking to the same bytes; undefined
+ * src/fork/fork.ts), every other file and response order preserved. Checked by repacking to the same bytes; undefined
  * for any other bundle or one without a manifest.
  */
 export function manifestRewriter(wbn: Uint8Array): ((edit: (manifest: Record<string, unknown>) => Record<string, unknown>) => Uint8Array) | undefined {

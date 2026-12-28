@@ -5,15 +5,15 @@
 //
 // A file is forked on its host (POST /actor/<id>/_fork, workers/cloud/fork.ts): a copy of its data, into the fork just
 // made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork, files-app.ts). The vault is never copied, nor who the file is shared with.
-import { appWithBundleId, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
-import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "./backend";
-import { CloudError, driveChange, filesUnread } from "./cloud";
-import { appBytes } from "./hosted";
-import { fileApp } from "./files";
-import { notifyLiveFilesChanged } from "./live-files";
-import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
-import { shownName } from "./shown-name";
-import { innerBundle } from "./swbn/integrity";
+import { appWithBundleId, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "../lib/apps";
+import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "../lib/backend";
+import { CloudError, driveChange, filesUnread } from "../lib/cloud";
+import { appBytes } from "../lib/hosted";
+import { fileApp } from "../lib/files";
+import { notifyLiveFilesChanged } from "../lib/live-files";
+import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
+import { shownName } from "../lib/shown-name";
+import { innerBundle } from "../lib/swbn/integrity";
 
 /** The one confirm before a fork, on every screen that offers it. */
 export function forkConfirm(app: Pick<InstalledApp, "name" | "bundleId">): { title: string; text: string; action: string } {
@@ -32,7 +32,7 @@ export function forkRefusal(app: Pick<InstalledApp, "remote" | "name">): string 
 /**
  * Forks the installed app `id`: installs the build it runs as a new app of the person's own, beside it. Needs the whole
  * build (kept here, or still at its host), packed by Alto's packer. Only the one fork flow calls it
- * (components/ForkFlow.tsx), which asks first.
+ * (fork/ForkFlow.tsx), which asks first.
  */
 export async function forkApp(id: string): Promise<AppSummary> {
   const app = await getApp(id);

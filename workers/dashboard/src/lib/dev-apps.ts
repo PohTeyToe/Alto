@@ -1,5 +1,5 @@
 import { committed, done, req } from "./db";
-import { forkedManifest, forkWbn, type ForkedFrom } from "./fork-bundle";
+import { forkedManifest, forkWbn, type ForkedFrom } from "../fork/fork-bundle";
 import { normalizePath, packedFiles, packFiles } from "./pack";
 import { reactSource } from "./react-runtime";
 import { createSigningKey, deleteKey, signBuild } from "./signing";

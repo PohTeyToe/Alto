@@ -11,7 +11,7 @@ import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, hideFr
 import { copyOf } from "../../app-moves";
 import { accountsOf } from "../lib/accounts";
 import { forkPlan } from "./file-fork";
-import { forkFile, forkRefusal } from "../lib/fork";
+import { forkFile, forkRefusal } from "../fork/fork";
 import { worksOutside } from "../lib/works-outside";
 import { appFileText, builtListing, servesMcp, builtFiles, type BuiltFile } from "../lib/hosted";
 import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../lib/dependency-list";

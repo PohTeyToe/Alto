@@ -3,7 +3,7 @@
 import { lazy, useState, type ReactNode } from "react";
 import { downloadApp, getApp, type AppSummary } from "../lib/apps";
 import { newOf, openHomeFile } from "../lib/files";
-import { forkRefusal } from "../lib/fork";
+import { forkRefusal } from "../fork/fork";
 import type { OpenAt } from "../lib/opening";
 import { appPin, setPinned, usePinned } from "../lib/pinned";
 import { useFiles } from "../lib/use-files";

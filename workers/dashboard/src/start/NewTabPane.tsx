@@ -25,7 +25,7 @@ import type { AppSummary } from "../lib/apps";
 import { mine } from "../lib/brought";
 import { openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { isAppItself } from "../lib/live-files";
-import { forkRefusal } from "../lib/fork";
+import { forkRefusal } from "../fork/fork";
 import { useOpenedApps } from "../lib/opened-apps";
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { appPin, folderPin, pinnedThings, usePinned } from "../lib/pinned";

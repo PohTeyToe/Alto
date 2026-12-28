@@ -1,10 +1,10 @@
 // New app (the header's plus): the dialog a new app starts from, after aiellie.apps' Apps (apps/apps/src/start.tsx).
 // From scratch (Create app's name and icon), with the assistant (Chat), or as a copy of an app this device
-// has (a fork, lib/fork.ts). The other ways in, a URL, an app file and agents, are a row under them.
+// has (a fork, fork/fork.ts). The other ways in, a URL, an app file and agents, are a row under them.
 import { useEffect, useState } from "react";
 import { listApps, type AppSummary } from "../lib/apps";
 import { mine } from "../lib/brought";
-import { forkRefusal } from "../lib/fork";
+import { forkRefusal } from "../fork/fork";
 import { AppIcon } from "./AppIcon";
 import { IconButton } from "./Button";
 import { Dialog } from "./Dialog";

@@ -80,7 +80,7 @@ import { StartPane } from "../start/StartPane";
 import { NewTabPane } from "../start/NewTabPane";
 import { stepTo } from "../start/become";
 import { ConfirmDialog } from "../components/HomeSheets";
-import { ForkButton } from "../components/ForkButton";
+import { ForkButton } from "../fork/ForkButton";
 import { Button, ghostButton } from "../components/Button";
 import { accountNeeded } from "../lib/picker";
 import { Icon } from "../components/Icon";

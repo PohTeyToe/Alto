@@ -1,4 +1,4 @@
-// The one way an app is forked (lib/fork.ts), on every screen that offers it: its confirm (forkConfirm) first, then the
+// The one way an app is forked (fork/fork.ts), on every screen that offers it: its confirm (forkConfirm) first, then the
 // fork, which opens as Home opens an app, and, when the person owns files of the original, the offer to fork those too
 // (filesForkConfirm). The only caller of forkApp, so no screen forks without asking (Alto's pre-push check holds that).
 // The shell alone calls it (NewApp.tsx useNewApp), so a fork that opens takes no screen's dialog away with it.
@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { getApp, type AppSummary, type InstalledApp } from "../lib/apps";
 import { openApp, openMakesFile } from "../lib/files";
 import { failed } from "../lib/say";
-import { ConfirmDialog } from "./HomeSheets";
+import { ConfirmDialog } from "../components/HomeSheets";
 
 type Ask = { title: string; text: string; action: string; decline?: string; run: () => Promise<void>; n: number; cancel?: () => void };
 
@@ -22,7 +22,7 @@ export function useForkFlow({ onError }: { onError: (e: unknown) => void }) {
   const asks = useRef(0);
   const start = async (app: Pick<InstalledApp, "id" | "name" | "bundleId">, open: (tab: string) => void) => {
     // Loaded on first use: the header's New app has it too, and has no other use for it.
-    const { filesForkConfirm, forkApp, forkConfirm, forkFiles, ownedFiles } = await import("../lib/fork");
+    const { filesForkConfirm, forkApp, forkConfirm, forkFiles, ownedFiles } = await import("./fork");
     return new Promise<boolean>((resolve, reject) => {
       setAsk({
         ...forkConfirm(app),

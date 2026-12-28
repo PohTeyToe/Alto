@@ -1,11 +1,11 @@
 // Forking an app: the bundle part. A fork is the same build under a new identity: its manifest loses what tied it to
 // its publisher (alto.did, alto.update, alto.channels) and gains one alto.heritage entry naming the app it was
-// forked from; every other file stays as it was. Signed with a new key made on this device (src/lib/fork.ts), it is a
+// forked from; every other file stays as it was. Signed with a new key made on this device (src/fork/fork.ts), it is a
 // new did:key app on a new origin, so nothing kept under the original's DID (its origin's storage, its tokens on
 // hosts, its sign-ins, what it sealed) is the fork's.
-import { manifestRewriter } from "./pack.ts";
-import { MAX_HERITAGE, parseHeritage, type Heritage } from "./swbn/manifest.ts";
-import { platformFields, withPlatformFields } from "./swbn/platform-key.ts";
+import { manifestRewriter } from "../lib/pack.ts";
+import { MAX_HERITAGE, parseHeritage, type Heritage } from "../lib/swbn/manifest.ts";
+import { platformFields, withPlatformFields } from "../lib/swbn/platform-key.ts";
 
 /** The app a fork is made from, as its heritage entry says it. */
 export interface ForkedFrom {
