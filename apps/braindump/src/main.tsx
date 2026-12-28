@@ -15,7 +15,7 @@ import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
 import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
 import { Copy, Mic, Square, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type StatewireClient } from "statewire";
 import type { Commands, Kind, Output, State, Wrote } from "../backend/src/host";
@@ -412,8 +412,6 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   newest.current = state;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const box = useRef<HTMLTextAreaElement>(null);
-  /** The box's selection, to put back once it has the new text. */
-  const caret = useRef<[number, number]>(undefined);
   /** Whether words are being composed in the box (Japanese, Chinese, an accent), and the file's text that came meanwhile: the box isn't touched until they are. */
   const composing = useRef(false);
   const held = useRef<{ text: string; rev?: number }>(undefined);
@@ -443,11 +441,14 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     base.current = { text: theirs, rev };
     if (both.text !== latest.current) {
       const el = box.current;
-      if (el && document.activeElement === el) {
+      if (el) {
         const { selectionStart: start, selectionEnd: end } = el;
         const [from, to] = [both.move(start), both.move(end)];
         // Words picked that somebody changed are picked no more: typing would take out what isn't seen yet.
-        caret.current = both.text.slice(from, to) === latest.current.slice(start, end) ? [from, to] : [to, to];
+        const picked = both.text.slice(from, to) === latest.current.slice(start, end);
+        // At once, not when React draws: a key pressed before that would send the box without their words, as if they were taken out here.
+        el.value = both.text;
+        if (document.activeElement === el) el.setSelectionRange(picked ? from : to, to);
       }
       latest.current = both.text;
       setText(both.text);
@@ -459,10 +460,6 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     if (now && !saving.current) hear(now.text, now.rev);
   }, [hear]);
   useEffect(hearNewest, [state, hearNewest]);
-  useLayoutEffect(() => {
-    if (caret.current) box.current?.setSelectionRange(...caret.current);
-    caret.current = undefined;
-  }, [text]);
 
   /** Saves a moment from now; one that waits already isn't put off by what others write, only by more typing (change). */
   const soon = useRef(() => {});
