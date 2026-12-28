@@ -15,9 +15,14 @@ const FACES: CritterName[] = ["duo", "dash", "orb", "arch", "pip"];
 
 /** `onReply`: the thread, and what was written to it. */
 export default function InboxWidget({ waiting = SAMPLE, onReply }: { waiting?: Waiting[]; onReply?: (thread: string, text: string) => void }) {
-  const [answered, setAnswered] = useState(0);
-  const one = waiting[answered];
-  const face = FACES[answered % FACES.length]!;
+  const [answered, setAnswered] = useState<string[]>([]);
+  const asks = ({ thread, text }: Waiting) => `${thread} ${text}`;
+  const open = waiting.filter((one) => !answered.includes(asks(one)));
+  // The one being answered stays, whoever else comes or goes meanwhile.
+  const [on, setOn] = useState<string>();
+  const one = open.find((one) => one.thread === on) ?? open[0];
+  if (one && one.thread !== on) setOn(one.thread);
+  const face = FACES[answered.length % FACES.length]!;
   return (
     <div className="widget is-card inbox-widget">
       {one ? (
@@ -33,7 +38,7 @@ export default function InboxWidget({ waiting = SAMPLE, onReply }: { waiting?: W
             label="Reply"
             onSend={(text) => {
               onReply?.(one.thread, text);
-              setAnswered(answered + 1);
+              setAnswered([...answered, asks(one)]);
             }}
           />
         </div>

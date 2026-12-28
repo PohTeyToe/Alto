@@ -36,9 +36,13 @@ export default function CanvasWidget({ notes: given, onMove }: { notes?: Note[];
   const notes = given ?? NOTES;
   const board = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
-  /** Notes you moved: nobody else moves them after that. */
+  /** Notes you moved: the made-up two leave them there, and on a board of your own they are there until the app moves one. */
   const [mine, setMine] = useState<Record<string, [number, number]>>({});
   const held = useRef<{ id: string; x: number; y: number }>(null);
+  const theirs = given && JSON.stringify(given.map(({ id, x, y }) => [id, x, y]));
+  useEffect(() => {
+    if (theirs) setMine((was) => Object.fromEntries(Object.entries(was).filter(([id]) => id === held.current?.id)));
+  }, [theirs]);
   // A narrower board is the same one, smaller.
   const [scale, setScale] = useState(1);
   useEffect(() => {

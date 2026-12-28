@@ -4,6 +4,7 @@ import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Caret, type Who } from "./flags";
+import { useGiven } from "./given";
 import "./widget.css";
 import "./pages-widget.css";
 
@@ -25,9 +26,9 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((go, no) => 
   signal.addEventListener("abort", () => (clearTimeout(timer), no(new Error("Gone"))));
 });
 
-/** `onChange`: every to-do, each time you tick one. */
-export default function PagesWidget({ title = "Weekend away", todos: given, writers = given ? undefined : WRITERS, onChange }: { title?: string; todos?: Todo[]; writers?: Writers; onChange?: (todos: Todo[]) => void }) {
-  const [all, setAll] = useState(given ?? TODOS);
+/** `onChange`: every to-do, each time you tick one, and that one. `todos` are always drawn as the app gives them. */
+export default function PagesWidget({ title = "Weekend away", todos: given, onChange, writers = given || onChange ? undefined : WRITERS }: { title?: string; todos?: Todo[]; writers?: Writers; onChange?: (todos: Todo[], changed: Todo) => void }) {
+  const [all, setAll] = useGiven(given, onChange, onChange ? [] : TODOS);
   const [line, setLine] = useState(writers?.lines[0] ?? "");
   const [marked, setMarked] = useState(false);
   const [there, setThere] = useState(0);
@@ -91,8 +92,9 @@ export default function PagesWidget({ title = "Weekend away", todos: given, writ
               role="checkbox"
               aria-checked={!!one.checked}
               onClick={() => {
+                const changed = { ...one, checked: !one.checked };
                 tick(one.id);
-                onChange?.(all.map((was) => (was === one ? { ...one, checked: !one.checked } : was)));
+                onChange?.(all.map((was) => (was === one ? changed : was)), changed);
               }}
             >
               <i>

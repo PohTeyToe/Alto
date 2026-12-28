@@ -10,7 +10,9 @@ export function Eyes({ size = 44, blinks = 0, mood }: { size?: number; blinks?: 
     at.style.translate = mood === "down" ? `0 ${size * 0.14}px` : "";
     if (mood) return;
     const look = (e: PointerEvent) => {
-      const box = at.parentElement!.getBoundingClientRect();
+      // They can be gone a moment before this stops.
+      const box = at.parentElement?.getBoundingClientRect();
+      if (!box) return;
       const [x, y] = [e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2];
       const far = Math.hypot(x, y) || 1;
       const reach = (Math.min(1, far / 120) * size) / 8 / far;

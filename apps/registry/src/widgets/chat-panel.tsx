@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useRef, useState } from "react";
 import { Bubbles, Critter, type CritterName } from "alto-ui/kit";
 import { Field } from "./field";
+import { useGiven } from "./given";
 import "./widget.css";
 import "./chat-panel.css";
 
@@ -21,14 +22,15 @@ export type ChatPanelProps = {
   critter?: CritterName;
   /** The critter's color, its own without one. */
   color?: string;
+  /** What was said so far. When the app gives another talk, that one is shown. */
   start?: Said[];
   /** Takes what was asked and all that was said before, and gives back the answer. */
   onSend?: (text: string, before: Said[]) => Promise<string>;
   onCall?: (calling: boolean) => void;
 };
 
-export default function ChatPanel({ name = "Iggy", critter = "orb", color, start = START, onSend, onCall }: ChatPanelProps) {
-  const [said, setSaid] = useState(start);
+export default function ChatPanel({ name = "Iggy", critter = "orb", color, start, onSend, onCall }: ChatPanelProps) {
+  const [said, setSaid] = useGiven(start, undefined, START);
   const [writing, setWriting] = useState(false);
   const [seconds, setSeconds] = useState<number>();
   const calling = seconds !== undefined;
@@ -47,7 +49,7 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, start
   const send = async (text: string) => {
     const mine = talk.current;
     const count = said.filter((one) => one.mine).length;
-    setSaid([...said, { id: `you ${said.length}`, mine: true, text }]);
+    setSaid(() => [...said, { id: `you ${said.length}`, mine: true, text }]);
     setWriting(true);
     let answer: string;
     try {
@@ -63,7 +65,7 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, start
   return (
     <div className="widget is-card chat-panel">
       <header>
-        <button type="button" aria-label="New chat" title="New chat" onClick={() => (talk.current++, setSaid([]), setWriting(false))}>
+        <button type="button" aria-label="New chat" title="New chat" onClick={() => (talk.current++, setSaid(() => []), setWriting(false))}>
           <HugeiconsIcon icon={PencilEdit02Icon} size={18} />
         </button>
         <span data-busy={writing || calling || undefined}>

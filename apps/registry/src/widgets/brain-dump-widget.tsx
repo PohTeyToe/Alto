@@ -2,6 +2,7 @@
 import { ArrowTurnBackwardIcon, LeftToRightListBulletIcon, StickyNote01Icon, TextAlignLeftIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { useEffect, useState, type CSSProperties } from "react";
+import { useGiven, Words } from "./given";
 import "./widget.css";
 import "./brain-dump-widget.css";
 
@@ -48,17 +49,19 @@ function Comes({ onPick }: { onPick: (thought: string) => void }) {
   );
 }
 
-/** It keeps nothing. `onChange` gets the words each time they change, and `start` brings them back. `onFormat`: takes the words and the kind, and gives back its items. Without it they are the words' own lines and sentences. */
-export default function BrainDumpWidget({ start = "", onChange, onFormat }: { start?: string; onChange?: (text: string) => void; onFormat?: (text: string, kind: Kind) => Promise<string[]> }) {
-  const [text, setText] = useState(start);
-  const write = (to: string) => (setText(to), onChange?.(to));
-  const [made, setMade] = useState<{ kind: Kind; items: string[] }>();
+/** It keeps nothing. `onChange` gets the words each time they change, and `text` is always drawn as the app gives it. `onFormat`: takes the words and the kind, and gives back its items. Without it they are the words' own lines and sentences. */
+export default function BrainDumpWidget({ text: given, onChange, onFormat }: { text?: string; onChange?: (text: string) => void; onFormat?: (text: string, kind: Kind) => Promise<string[]> }) {
+  const [text, setText] = useGiven(given, onChange, "");
+  const write = (to: string) => (setText(() => to), onChange?.(to));
+  const [last, setMade] = useState<{ of: string; kind: Kind; items: string[] }>();
+  // Of these words, not of others that were here.
+  const made = last?.of === text ? last : undefined;
   const [busy, setBusy] = useState(false);
   const make = async (kind: Kind) => {
     setBusy(true);
     try {
       const items = onFormat ? await onFormat(text, kind) : thoughts(text);
-      setMade({ kind, items: kind === "writeup" ? items.map((one) => (/[.!?]$/.test(one) ? one : `${one}.`)) : items });
+      setMade({ of: text, kind, items: kind === "writeup" ? items.map((one) => (/[.!?]$/.test(one) ? one : `${one}.`)) : items });
     } catch {
       setMade(undefined);
     } finally {
@@ -83,7 +86,7 @@ export default function BrainDumpWidget({ start = "", onChange, onFormat }: { st
         </div>
       ) : (
         <>
-          <textarea aria-label="Everything on your mind" placeholder="What's on your mind?" value={text} onChange={(e) => write(e.target.value)} />
+          <Words aria-label="Everything on your mind" placeholder="What's on your mind?" value={text} onWrite={write} />
           {!text && <Comes onPick={(one) => write(`${one}. `)} />}
         </>
       )}

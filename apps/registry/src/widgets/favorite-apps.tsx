@@ -16,6 +16,7 @@ import community from "../../../community/public/icon.svg";
 import artifacts from "../../../artifacts/public/icon.svg";
 import braindump from "../../../braindump/public/icon.svg";
 import explore from "../../../explore/public/icon.svg";
+import { useGiven } from "./given";
 import "./widget.css";
 import "./favorite-apps.css";
 
@@ -40,9 +41,9 @@ const MOST = 8;
 /** How far from an icon the pointer still makes it grow, in pixels. */
 const REACH = 84;
 
-/** It keeps nothing. `onChange` gets the chosen ids each time they change, and `start` brings them back. */
-export default function FavoriteApps({ apps = APPS, start = apps.slice(0, MOST - 1).map((app) => app.id), onOpen, onChange }: { apps?: App[]; start?: string[]; onOpen?: (id: string) => void; onChange?: (ids: string[]) => void }) {
-  const [ids, setIds] = useState(start);
+/** It keeps nothing. `onChange` gets the chosen ids each time they change, and `ids` are always drawn as the app gives them. */
+export default function FavoriteApps({ apps = APPS, ids: given, onOpen, onChange }: { apps?: App[]; ids?: string[]; onOpen?: (id: string) => void; onChange?: (ids: string[]) => void }) {
+  const [ids, setIds] = useGiven(given, onChange, apps.slice(0, MOST - 1).map((app) => app.id));
   const [choosing, setChoosing] = useState(false);
   const [opened, setOpened] = useState<string>();
   const near = (e: PointerEvent<HTMLElement>, gone?: boolean) => {
@@ -55,7 +56,7 @@ export default function FavoriteApps({ apps = APPS, start = apps.slice(0, MOST -
   };
   const turn = (id: string) => {
     const next = ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id].slice(0, MOST);
-    setIds(next);
+    setIds(() => next);
     onChange?.(next);
   };
   if (choosing)

@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, type CSSProperties } from "react";
 import { Cover, type By } from "./cover";
 import { Field } from "./field";
+import { useGiven } from "./given";
 import { numberOf, usePlayer } from "./tune";
 import { Wave } from "./wave";
 import "./widget.css";
@@ -27,12 +28,12 @@ const LOOKS = ["dawn", "sky", "meadow", "dusk", "lagoon", "ember"];
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const made = (words: string): Song => ({ title: words[0]!.toUpperCase() + words.slice(1), by: BAND[numberOf(words) % BAND.length]!, look: LOOKS[numberOf(words) % LOOKS.length] });
 
-export default function Music({ songs = SONGS, onAsk }: { songs?: Song[]; onAsk?: (words: string) => Promise<Song> }) {
-  const [all, setAll] = useState(songs);
+export default function Music({ songs, onAsk }: { songs?: Song[]; onAsk?: (words: string) => Promise<Song> }) {
+  const [all, setAll] = useGiven(songs, undefined, SONGS);
   const [at, setAt] = useState(0);
   const [singing, setSinging] = useState(false);
   const [asking, setAsking] = useState(false);
-  const song = all[at]!;
+  const song = all[at] ?? all[0]!;
   const go = (by: number) => setAt((was) => (was + by + all.length) % all.length);
   const player = usePlayer({ word: song.title, src: song.src }, () => go(1));
   const look = song.look ?? song.title;
@@ -44,7 +45,7 @@ export default function Music({ songs = SONGS, onAsk }: { songs?: Song[]; onAsk?
     setAsking(true);
     try {
       const next = onAsk ? await onAsk(words) : made(words);
-      setAll([...all, next]);
+      setAll(() => [...all, next]);
       setAt(all.length);
       if (!player.playing) player.toggle();
     } catch {

@@ -4,8 +4,10 @@ import "./widget.css";
 import "./approval.css";
 
 export default function Approval({ question = "Send the invoice to Ana?", onAnswer }: { question?: string; onAnswer?: (allowed: boolean) => void }) {
-  const [answer, setAnswer] = useState<boolean>();
-  const say = (allowed: boolean) => (setAnswer(allowed), onAnswer?.(allowed));
+  const [said, setSaid] = useState<{ to: string; allowed: boolean }>();
+  // Another question is asked anew.
+  const answer = said?.to === question ? said.allowed : undefined;
+  const say = (allowed: boolean) => (setSaid({ to: question, allowed }), onAnswer?.(allowed));
   return (
     <div className="widget is-card approval">
       <Eyes size={44} mood={answer === undefined ? undefined : answer ? "happy" : "down"} />

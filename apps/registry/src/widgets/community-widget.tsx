@@ -27,6 +27,9 @@ export default function CommunityWidget({ name = "Boat builders", here = HERE, c
   /** How many of each channel's new ones they have seen here. */
   const [seen, setSeen] = useState<Record<string, number>>({});
   const channels = given ?? made;
+  // Read elsewhere: what comes after that is new again.
+  const read = channels.find((one) => (seen[one.id] ?? 0) > one.fresh);
+  if (read) setSeen({ ...seen, [read.id]: read.fresh });
   useEffect(() => {
     if (given || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let turn = 0;
