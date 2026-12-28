@@ -40,7 +40,7 @@ A session ID tells the file **who can answer**. The agent’s `report` tool call
 2. If the page still says **No review yet**, choose **Use this session** for the one you recognize. That saves its ID.
 3. If the file refused an early report, ask the same agent to send it again. Try *Send your verdict and note with this file’s report tool now.*
 
-[`alto.agents.list()`](#/sdk-integrations/agent-sessions) only covers **your live sessions with this file open**. The example filters those to sessions this app started here. If the check fails, the page can’t tell whether a review is running. If the session already ended, check the transcript in **Agents** and make a new review if needed.
+[`alto.agents.list()`](#/sdk-integrations/agent-sessions) only covers **your live sessions with this file open**. The example filters those to sessions this app started here. If the check fails, the page can’t tell whether a review is running. If the session already ended, open **Settings → Agents → Open Agents**, check the transcript there and make a new review if needed.
 
 ### If the agent only replied in chat
 
@@ -182,7 +182,7 @@ function ReviewPage({ worker }) {
         <p>The agent can use your computer. Anyone reading this file can see the note.</p>
         <button disabled={disabled} onClick={() => run(check)}>Check sessions</button>
         {sessions?.length === 0 && (state.started
-          ? <p>No live session of yours started here. Check Agents.</p>
+          ? <p>No live session of yours started here. Check Agents, in Settings.</p>
           : <button disabled={disabled} onClick={() => run(start)}>Start review</button>)}
         {sessions?.map(s => (
           <section key={s.id}>

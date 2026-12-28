@@ -244,7 +244,7 @@ export async function closeFile(where: string | undefined, id: string, file: Pic
 }
 const fileId = (f: Pick<SessionFile, "lw" | "connection">) => f.connection ?? f.lw;
 /** Tells the person what closeFile left, away from the page that lists it. */
-export const tellLeft = (left: string[]) => void (left.length && window.alert(`${left.join(" ")} Once it can be reached, close them on the session's page in Agents.`));
+export const tellLeft = (left: string[]) => void (left.length && window.alert(`${left.join(" ")} Once it can be reached, close them on the session's page, in Settings under Agents.`));
 
 /**
  * Ends one session; ended already is ended, as after a press whose answer was lost. Only a session that says so is: one
@@ -274,7 +274,7 @@ export async function endBoth(of: Placed): Promise<void> {
         if (there instanceof Error) throw there;
         return there && endOne(there);
       })
-      .catch((e: Error & { code?: string }) => window.alert(`The part of “${of.session.name}” ${place} may still be running, with what is open there: ${noAnswer(e)} Once it can be reached, end it on its own page in Agents.`));
+      .catch((e: Error & { code?: string }) => window.alert(`The part of “${of.session.name}” ${place} may still be running, with what is open there: ${noAnswer(e)} Once it can be reached, end it on its own page, in Settings under Agents.`));
   }
   await endOne(of).catch((e: Error & { code?: string }) => {
     throw new Error(`This session may still be running: ${noAnswer(e)}${e instanceof PairError ? "" : " End it again."}`);
