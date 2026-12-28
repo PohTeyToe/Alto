@@ -173,7 +173,32 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   const resting = !!apart && rests !== undefined;
   useEffect(() => void (apart || setRests(undefined)), [!apart]);
 
-  // Older messages as the top of the run comes into view. What the person is at stays where it was.
+  /** What the person is at: the row they are writing in, or the one in the middle, or right under it where that is between two, or has a menu over it. */
+  const placeAt = () => {
+    const box = scroller.current!;
+    const { left, top, width, height } = box.getBoundingClientRect();
+    const middle = top + height / 2;
+    const row = "[data-id]:not([data-apart])";
+    return writingAt() ?? document.elementFromPoint(left + width / 2, middle)?.closest<HTMLElement>(row) ?? [...box.querySelectorAll<HTMLElement>(row)].find((el) => el.getBoundingClientRect().bottom > middle);
+  };
+  /** Whether they are at the foot, where new messages come. */
+  const footIn = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+  /** How far the list was scrolled by the page itself last, while it looks for the person's place. */
+  const put = useRef(0);
+  /** Reads older messages into the run. What the person is at as they are drawn stays where it is; they may have scrolled since it was asked. */
+  async function readMore(): Promise<boolean> {
+    let at: HTMLElement | undefined;
+    let was = 0;
+    const came = await readOlder(() => {
+      at = scroller.current ? placeAt() : undefined;
+      was = at?.getBoundingClientRect().top ?? 0;
+    });
+    if (at?.isConnected) scroller.current!.scrollTop += at.getBoundingClientRect().top - was;
+    put.current = scroller.current?.scrollTop ?? 0;
+    return came;
+  }
+
+  // Older messages as the top of the run comes into view.
   const top = useRef<HTMLLIElement>(null);
   const loading = useRef(false);
   useEffect(() => {
@@ -181,33 +206,31 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     if (!el || !more || resting) return;
     const seen = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting || loading.current || !messages[0]) return;
-      const box = scroller.current!;
-      const at = (writingAt() ?? rowOf(messages[0].id))!;
-      const was = at.getBoundingClientRect().top;
       loading.current = true;
-      void readOlder().finally(() => {
+      void readMore().finally(() => {
         loading.current = false;
-        // It may have been deleted meanwhile.
-        requestAnimationFrame(() => at.isConnected && (box.scrollTop += at.getBoundingClientRect().top - was));
+        note();
       });
     }, { root: scroller.current });
     seen.observe(el);
     return () => seen.disconnect();
   }, [more, messages[0]?.id, resting]);
 
-  /** The message `find` picks from the run's rows, reading older ones until it is here; nothing if there is none, or they can't be read. */
-  async function reach(find: (rows: HTMLElement[]) => HTMLElement | undefined): Promise<HTMLElement | undefined> {
+  /** The message `find` picks from the run's rows, reading older ones until it is here; nothing if there is none, or they can't be read. `stop`: it isn't wanted any more. */
+  async function reach(find: (rows: HTMLElement[]) => HTMLElement | undefined, stop?: () => boolean): Promise<HTMLElement | undefined> {
     for (;;) {
       // Looked at again after each read: the person may have gone to another channel, or closed the thread.
-      if (!scroller.current) return undefined;
+      if (!scroller.current || stop?.()) return undefined;
       const rows = [...scroller.current.querySelectorAll<HTMLElement>("[data-id]:not([data-apart])")];
       const row = find(rows);
-      if (row || !(await readOlder())) return row;
+      if (row || !(await readMore())) return row;
     }
   }
   // After a break (a reconnect), what came meanwhile is under the "New" line, and someone who had scrolled up is taken
   // back to the message they were at, or to the newest if it can't be read. To one they were changing without reading
   // anything: it is here, in the run or over it.
+  /** They scrolled on, by more than a trackpad's last bit, while their place was looked for: they are where they want to be. */
+  const went = useRef(false);
   const spot = useRef<{ id: string; n: number; top: number; writing: boolean }>(undefined);
   // Before the list, shorter now, scrolls by itself.
   useLayoutEffect(() => {
@@ -219,15 +242,18 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     const back = writing && id === editing?.id ? rowOf(id) : undefined;
     if (back) {
       box.scrollTop += back.getBoundingClientRect().top - top;
-      atBottom.current = false;
+      atBottom.current = footIn(box);
       setRests(box.scrollTop);
       return;
     }
     if (atBottom.current) return;
     loading.current = true;
+    went.current = false;
+    put.current = box.scrollTop;
     // The last one at or before it: that one, or the one before it if it was deleted.
-    void reach((rows) => rows.filter((row) => Number(row.dataset.n) <= n).at(-1)).then((el) => {
+    void reach((rows) => rows.filter((row) => Number(row.dataset.n) <= n).at(-1), () => went.current).then((el) => {
       loading.current = false;
+      if (went.current) return note();
       if (el) box.scrollTop += el.getBoundingClientRect().top - top;
       else box.scrollTop = box.scrollHeight;
     });
@@ -235,10 +261,8 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   /** Notes where the person is. */
   const note = () => {
     if (loading.current) return;
-    const { left, top, width, height } = scroller.current!.getBoundingClientRect();
-    const writing = writingAt();
-    const at = writing ?? document.elementFromPoint(left + width / 2, top + height / 2)?.closest<HTMLElement>("[data-id]:not([data-apart])");
-    if (at) spot.current = { id: at.dataset.id!, n: Number(at.dataset.n), top: at.getBoundingClientRect().top, writing: !!writing };
+    const at = placeAt();
+    if (at) spot.current = { id: at.dataset.id!, n: Number(at.dataset.n), top: at.getBoundingClientRect().top, writing: at === writingAt() };
   };
   // Also where nothing scrolled: they began to change one. Not as messages come: after a break the list is drawn once
   // with the new ones beside the old, before it is known for one.
@@ -275,7 +299,8 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
         className="stream-scroll"
         onScroll={(e) => {
           const box = e.currentTarget;
-          atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+          atBottom.current = footIn(box);
+          if (loading.current && Math.abs(box.scrollTop - put.current) > 50) went.current = true;
           if (rests !== undefined && Math.abs(box.scrollTop - rests) > 2) setRests(undefined);
           note();
         }}

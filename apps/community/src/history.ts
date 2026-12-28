@@ -160,10 +160,10 @@ export function useStream(id: string, documents: Documents | undefined, send: Se
     seen.current = latest;
   }, [latest]);
 
-  /** Answers once what came is in the list. */
-  const readOlder = () =>
+  /** Answers once what came is in the list. `before`: right before it is drawn there, which is long after it was asked for. */
+  const readOlder = (before?: () => void) =>
     kept.readOlder().then(
-      (came) => (flushSync(draw), came),
+      (came) => (before?.(), flushSync(draw), came),
       (e: unknown) => (problem(e), false),
     );
   return { stream: doc ?? kept.doc, older: kept.older, readOlder, broke: kept.broke, held: kept.held?.message, gone: !!kept.held?.gone };
