@@ -303,7 +303,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
   );
 }
 
-/** Signed out, that this browser still has conversations of Alto's earlier chat: Chat, which lists them, opens only signed in. */
+/** Signed out, that this browser still has conversations of Alto's earlier chat, while it isn't known whose: Chat, which asks, opens only signed in. */
 function EarlierChats() {
   const { signInLabel } = useCloudSignIn();
   const [any, setAny] = useState(false);
@@ -312,5 +312,5 @@ function EarlierChats() {
     import("../lib/old-chats").then(({ hasOldChats }) => hasOldChats()).then((has) => current && setAny(has), () => {});
     return () => void (current = false);
   }, []);
-  return any && <p>Your earlier conversations are still in this browser. {signInLabel} to move them to your account.</p>;
+  return any && <p>This browser still has conversations from Alto's earlier chat. If they are yours, {signInLabel.toLowerCase()} to move them to your account.</p>;
 }

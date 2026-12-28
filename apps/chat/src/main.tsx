@@ -33,7 +33,7 @@ import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
 import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "./linking";
 import { MODES, modeOf, type Mode } from "./modes";
-import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, type Compared, type Here, type OldChat } from "./old";
+import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
 
 const newId = () => crypto.randomUUID();
@@ -407,6 +407,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // Conversations of Alto's own chat in this browser. Asked about once; after that they are in the list, to read, move or
   // delete, as long as there are any: nothing else shows them. What the account has of each is in the list's own heads.
   const [old, setOld] = useState<{ here: Here[]; asked: boolean; chats?: OldChat[]; moving?: { done: number; all: number } }>();
+  /** This browser has some that nobody's account is known for (old.ts HereNow): whether they are this person's is asked. */
+  const [unsure, setUnsure] = useState(false);
   const [reading, setReading] = useState<{ chat: OldChat; messages?: Message[]; failed?: string }>();
   /** Which messages the open one's original has, once it is known. */
   const [covers, setCovers] = useState<{ of: string; messages: ReadonlySet<string> }>();
@@ -461,7 +463,10 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, []);
   const toDrop = whole.length ? whole : (old?.here ?? []);
   useEffect(() => {
-    if (canEdit && !loading) void hereOld().then((here) => here.length && setOld({ here, asked: !!kept("old-chats") }), () => {});
+    if (canEdit && !loading) void hereOld().then(({ here, unsure }) => {
+      setUnsure(unsure);
+      if (here.length) setOld({ here, asked: !!kept("old-chats") });
+    }, () => {});
   }, [canEdit, loading]);
   const dropping = useRef(false);
   // An old tab of Alto may have gone on with one: read again when the person comes back here.
@@ -473,7 +478,9 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     const turn = reads.current;
     void (async () => {
       const chats = old?.chats && (await listOld(false));
-      const here = chats?.map(({ id, at }) => ({ id, at })) ?? (await hereOld());
+      const now = await hereOld();
+      setUnsure(now.unsure);
+      const here = chats?.map(({ id, at }) => ({ id, at })) ?? now.here;
       setOld((o) => (o?.moving || dropping.current || turn !== reads.current ? o : here.length ? { here, asked: o?.asked ?? !!kept("old-chats"), ...(chats && { chats }) } : undefined));
     })().catch(() => {});
   };
@@ -527,7 +534,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, [state.chats, fresh, reading, boxes, known, worker, go]);
   const oldAgain = async (listed: boolean) => {
     const chats = listed ? await listOld() : undefined;
-    const here = chats?.map(({ id, at }) => ({ id, at })) ?? (await hereOld());
+    const here = chats?.map(({ id, at }) => ({ id, at })) ?? (await hereOld()).here;
     reads.current++;
     setOld(here.length ? { here, asked: true, ...(chats && { chats }) } : undefined);
     return chats;
@@ -542,6 +549,15 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     if (chat) readOne(chat);
     setLink(undefined);
   };
+  /** The person said whether those nobody's account is known for are theirs. */
+  async function whose(yes: boolean) {
+    const { here, unsure } = await sayWhose(yes);
+    reads.current++;
+    setUnsure(unsure);
+    // Theirs after all: moving them is offered next.
+    setOld((o) => (here.length ? { ...o, here, asked: !yes && !!o?.asked } : undefined));
+    if (!yes) setToasts([{ id: Date.now(), text: "They won't show in your account. Nothing was deleted." }]);
+  }
   async function move(chats: Here[]) {
     keep("old-chats", "asked");
     const tell = (done: number) => setOld((o) => o && { ...o, asked: true, moving: { done, all: chats.length } });
@@ -637,7 +653,15 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
             </>
           ) : fresh ? (
             <Hello canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={go} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
-              {linked && !old?.moving ? (
+              {unsure && canEdit ? (
+                <Notice icon={Clock01Icon} title="This browser has earlier chats from before Alto kept accounts apart. Are they yours?">
+                  <p>If they are, only your account sees them from now on.</p>
+                  <p className="chat-ways">
+                    <button type="button" className="outline-btn" onClick={() => void whose(true).catch(problem)}>They're mine</button>
+                    <button type="button" className="muted-btn" onClick={() => void whose(false).catch(problem)}>Not mine</button>
+                  </p>
+                </Notice>
+              ) : linked && !old?.moving ? (
                 <Notice icon={Clock01Icon} title="This link is for a conversation from Alto's earlier chat">
                   <p>It is only in this browser. You can read it here, and move it to your account.</p>
                   <p className="chat-ways">

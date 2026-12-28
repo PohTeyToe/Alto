@@ -47,8 +47,12 @@ function ask<T>(what: OldChatsAsk, wait = 30_000): Promise<T> {
 
 /** One in this browser, and when it was last added to here: an Alto from before Chat still open in a tab may go on with it. */
 export type Here = OldChatHere;
-/** Those in this browser. */
-export const hereOld = async (): Promise<Here[]> => (window.parent === window ? [] : ((await ask<Partial<OldChatsHere>>({}, 10_000)).here ?? []));
+/** The person's in this browser. `unsure`: it has some from before Alto kept accounts apart, so they are asked whether those are theirs. */
+export type HereNow = { here: Here[]; unsure: boolean };
+const told = ({ here, unsure }: Partial<OldChatsHere>): HereNow => ({ here: here ?? [], unsure: unsure === true });
+export const hereOld = async (): Promise<HereNow> => (window.parent === window ? told({}) : told(await ask<Partial<OldChatsHere>>({}, 10_000)));
+/** Their answer: from now on those are theirs alone, or never shown to this account. */
+export const sayWhose = async (mine: boolean): Promise<HereNow> => told(await ask<Partial<OldChatsHere>>({ mine }));
 
 /** An id as Chat's file takes one. */
 export const idOf = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64) || crypto.randomUUID();

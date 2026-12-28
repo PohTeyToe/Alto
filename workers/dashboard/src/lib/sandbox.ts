@@ -1840,9 +1840,13 @@ export function launch(
         // Whatever goes wrong is told: Chat waits for the answer, as a question to the person may stand long.
         try {
           const { mayTakeChats, oldChats } = await import("./old-chats");
-          if (embed || !mayTakeChats(app.bundleId) || !liveFile || !(await getLiveFile(liveFile.id))?.home) return reply({ error: "forbidden", message: "Only Chat takes Alto's conversations along." });
+          const home = mayTakeChats(app.bundleId) && liveFile ? await getLiveFile(liveFile.id) : undefined;
+          if (embed || !home?.home) return reply({ error: "forbidden", message: "Only Chat takes Alto's conversations along." });
           const asked = (question: () => Promise<boolean>) => showing(question).catch(() => false);
-          chatsCall ??= oldChats(app.bundleId, presses, { read: () => asked(() => askReadChats(app)), drop: (titles) => asked(() => askDropChats(app, titles)) });
+          const who = await loadAccount();
+          // Its file says whose Chat it is: a page of the person before gets nothing of the one who is signed in now.
+          if (who.status !== "signed-in" || (home.of && home.of !== who.user.id)) return reply({ here: [], count: 0 });
+          chatsCall ??= oldChats(app.bundleId, who.user.id, presses, { read: () => asked(() => askReadChats(app)), drop: (titles) => asked(() => askDropChats(app, titles)) });
           return reply(await chatsCall(msg));
         } catch (e) {
           return reply(told(e));
