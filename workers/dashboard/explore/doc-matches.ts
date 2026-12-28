@@ -239,8 +239,9 @@ function namesIn(query: string) {
     at = endOfCall(query, index + call.length);
   }
   const words = (others + query.slice(at)).split(/\s+/).filter((word) => {
-    const name = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-    if (!memberLike.test(name) || fileOrSite.test(name)) return true;
+    const name = word.replace(/^[^@\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    const scopedPackage = /^@[\w-]+(?:\/[\w-]+)+$/.test(name);
+    if (!scopedPackage && (!memberLike.test(name) || fileOrSite.test(name))) return true;
     names.push({ name, call: false });
   });
   return { names, others: normalize(words.join(" ")) };
