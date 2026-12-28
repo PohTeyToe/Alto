@@ -39,6 +39,11 @@ export const SIGNED_IN_COOKIE = "alto.signed-in";
  * On each change the shell's page makes to the account (src/lib/next-person.ts): the user id it is made for. The cloud
  * refuses it, "other-user", when someone else is signed in by then. Absent: a page from before this, or a CLI.
  */
+/**
+ * Ends the sign-in as /api/auth/logout does, for a page that asks by fetch (POST): it answers `{ to }`, where the page goes to end
+ * accounts' sign-in too. An address of its own, so that a server from before it answers 404 and has ended nothing.
+ */
+export const END_SIGN_IN = "/api/auth/end-sign-in";
 export const PERSON_HEADER = "x-alto-person";
 /** On every call the shell makes to a LiveWorker in the cloud: which browser it is (src/lib/account-resource.ts deviceId). */
 export const DEVICE_HEADER = "x-alto-device";

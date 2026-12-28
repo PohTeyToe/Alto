@@ -33,7 +33,7 @@ import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
-import { DESKTOP_APP, PERSON_HEADER, SIGNED_IN_COOKIE, CLIENT_IP_HEADER, GUEST_HEADER, isPlatformHeader, isProxyHeader } from "./src/lib/cloud-headers";
+import { DESKTOP_APP, END_SIGN_IN, PERSON_HEADER, SIGNED_IN_COOKIE, CLIENT_IP_HEADER, GUEST_HEADER, isPlatformHeader, isProxyHeader } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving, readRequestCapped } from "../cloud/bodies";
@@ -305,7 +305,10 @@ async function withConfirmed(request: Request, env: Env, res: Response, setCooki
 }
 
 /** aui-auth's own routes (/api/auth/*), with renewals handled as for every other request. */
-async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response | null> {
+async function authRoute(asked: Request, env: Env, ctx: Ctx): Promise<Response | null> {
+  // The page's own sign-out (src/lib/cloud-headers.ts): a logout in all, but for its answer.
+  const ends = new URL(asked.url).pathname === END_SIGN_IN;
+  const request = ends ? new Request(new URL("/api/auth/logout", asked.url), asked) : asked;
   const handling = renewOnce(request, renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).handle(r), (res) => res?.headers.getSetCookie() ?? []);
   ctx.waitUntil(handling.catch(() => {}));
   const { result, setCookies, stale } = await handling;
@@ -332,6 +335,11 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
   const token = `${names(request, env).accessToken}=`;
   if (new URL(request.url).pathname === "/api/auth/callback" && setCookies.some((c) => c.startsWith(token) && !c.startsWith(`${token};`))) {
     setCookies.push(`${SIGNED_IN_COOKIE}=1; Path=/; SameSite=Lax; Max-Age=${30 * 24 * 3600}`);
+  }
+  if (ends && res.status === 303) {
+    const headers = new Headers({ "cache-control": "no-store" });
+    for (const c of setCookies) headers.append("set-cookie", c);
+    return Response.json({ to: res.headers.get("location") }, { headers });
   }
   const set = res.headers.getSetCookie();
   if (setCookies.length === set.length && setCookies.every((c, i) => c === set[i])) return res;
