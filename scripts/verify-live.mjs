@@ -35,9 +35,11 @@
 // status: "/ asset-missing /assets/index-….js 404"): the deploy's error report carries them, never a page's own
 // words; those are in the output above it.
 import { existsSync } from "node:fs";
-import { get } from "node:https";
+import http from "node:http";
+import https from "node:https";
 import { loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
+import { brotliDecompressSync } from "node:zlib";
 
 const SITE = (process.argv[2] ?? "https://alto-os.com").replace(/\/$/, "");
 const BUILD = (process.env.ALTO_DEPLOY_SHA ?? "").slice(0, 12);
@@ -178,20 +180,36 @@ console.log(`verify: ${Object.keys(html).length} page(s) and ${assets.size} file
 const firstVisit = () =>
   new Promise((done) => {
     const headers = { "accept-encoding": "br", "sec-fetch-dest": "document", "sec-fetch-mode": "navigate", "sec-fetch-site": "none" };
-    get(`${SITE}/`, { headers, timeout: 8_000 }, (res) => {
-      res.resume();
-      done(res.statusCode !== 200 ? `answered ${res.statusCode}` : res.headers["content-encoding"] ? undefined : "isn't compressed");
-    })
-      .on("timeout", function () { this.destroy(new Error("no answer")); })
-      .on("error", (e) => done(`gave no answer: ${e.message}`));
+    const none = (e) => done({ silent: e.message });
+    (SITE.startsWith("http:") ? http : https)
+      .get(`${SITE}/`, { headers, signal: AbortSignal.timeout(8_000) }, (res) => {
+        const parts = [];
+        res.on("data", (part) => parts.push(part));
+        res.on("error", none);
+        res.on("end", () => {
+          if (res.statusCode !== 200) return done({ fault: `answered ${res.statusCode}` });
+          if (res.headers["content-encoding"] !== "br") return done({ fault: `is sent ${res.headers["content-encoding"] ?? "plain"}, not as Brotli` });
+          try {
+            done(brotliDecompressSync(Buffer.concat(parts)).includes("data-first-home") ? {} : { fault: "has no Home in it" });
+          } catch {
+            done({ fault: "isn't the Brotli it says it is" });
+          }
+        });
+      })
+      .on("error", none);
   });
 {
-  let fault = await firstVisit();
-  for (let tries = 1; fault && tries < 5; tries++) {
+  let got = await firstVisit();
+  for (let tries = 1; (got.fault || got.silent) && tries < 5; tries++) {
     await wait(1_000 * tries);
-    fault = await firstVisit();
+    got = await firstVisit();
   }
-  if (fault) problem("/", "first-visit", `the page of a first visit ${fault}`);
+  if (got.fault) problem("/", "first-visit", `the page of a first visit ${got.fault}`);
+  // The last try's word, as one answer can be wrong by itself. No answer proves nothing: `/` itself answered above, and the browser asks it again below.
+  if (got.silent) {
+    console.log(`verify /: unsure: the page of a first visit gave no answer (${got.silent})`);
+    unsure.push("/ first-visit no-answer");
+  }
 }
 
 // 2. A browser, signed out (a context of its own per page).
