@@ -4,6 +4,7 @@ If the latest version of your work is still on screen, **copy it somewhere else 
 
 | What happened? | Start here |
 | --- | --- |
+| An app crashed or opened to a blank screen | [Check the app](#one-app-won-t-start) |
 | A file or app vanished | [Find a file](#my-file-is-missing) or [bring back an app](#an-app-disappeared-from-home) |
 | I erased part of a file | [Undo an edit](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit) before closing it |
 | Edits aren’t showing up | [Check the save](#i-can-t-save) or [compare files](#someone-can-t-see-my-edits) |
@@ -55,6 +56,8 @@ If you see [two versions of a line in Pages](../02-projects/02-pages-comments.md
 **Switch account** means you’re signed in as someone else. If joining Discord or returning from another app got in the way, [check the sign-in steps](../01-start-here/02-sign-in.md#when-sign-in-stops).
 
 ## One app won’t start
+
+**“This app ran into an error and didn't show anything.”** Choose **Reload** in the app. If the message returns, note the app name and what you opened. [Made the app yourself?](../06-developer-tools/05-debug-an-app.md#the-screen-is-blank) You may see the line that failed.
 
 Check whether Home and other apps open. If they do, look at **App info** on Home for the app’s publisher and updates. Follow an update prompt or choose **Open again** if offered. If the problem is specific to one file, keep it and try another file in that app to narrow it down.
 

@@ -114,7 +114,11 @@ These are diagnostic details for shell authors. The identifiers below can change
 
 For a streamed open, the boot page can send `alto:stream-range` to its service worker. `alto:stream-ended` and `alto:stream-report` let the app page collect the result. `alto:gone` can trigger an update check if the server no longer has the requested build.
 
-After an app throws and stays empty, its page sends `alto:loading` to its service worker over a `MessageChannel` port. This is an internal check with no SDK method. The request has no other fields. The answer is a boolean: whether the worker is still reading a file for that page. It covers files on the app’s own origin that pass through the worker. The page checks its other requests itself before it sends [`alto:blank`](#/frame-protocol/session-and-lifecycle).
+### An error before the first paint
+
+A blank frame can still be loading. After a startup error, the page sends `alto:loading` to its service worker with a `MessageChannel` port. The message has no other fields. The worker replies on the port with a boolean indicating whether it’s still reading a file for this page. This internal check covers requests to the app’s own origin that pass through the worker.
+
+The page checks its other requests itself before it sends [`alto:blank`](#/frame-protocol/session-and-lifecycle) to the shell. There’s no SDK method for either message. [Debug a blank screen](#/debug-an-app/the-screen-is-blank).
 
 ### Download a file from an app
 

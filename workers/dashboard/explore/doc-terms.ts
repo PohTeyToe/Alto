@@ -89,7 +89,7 @@ export const docTerms: Record<string, string[]> = {
   "troubleshooting#someone-can-t-see-my-edits": ["missing changes", "not syncing", "friend cant see edits", "changes not showing", "cant see changes", "not updating"],
   "troubleshooting#i-can-t-save": ["cant save", "wont save", "not saving", "save failed"],
   "troubleshooting#a-link-won-t-open": ["broken link", "expired link", "invitation not working", "cant open link", "cant access file"],
-  "troubleshooting#one-app-won-t-start": ["app not loading", "app won’t open", "cannot connect"],
+  "troubleshooting#one-app-won-t-start": ["app not loading", "app won’t open", "cannot connect", "app crashed", "app didn’t show anything", "this app ran into an error"],
   "troubleshooting#report-a-problem": ["support", "contact", "bug report", "feedback"],
   "alpha#costs-and-limits": ["free", "pricing", "cost", "price", "billing"],
   "alpha#before-you-bring-a-team": ["team account", "suitable for teams", "client work", "adopt Alto"],
