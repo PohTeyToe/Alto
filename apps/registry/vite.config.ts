@@ -2,7 +2,7 @@
 // with one LiveWorker (backend/, a package), which keeps a team's own. The dashboard serves the kit's (serve.ts).
 import { resolve } from "node:path";
 import { mergeConfig } from "vite";
-import { sandboxPackages } from "../pages/sandbox-packages.ts";
+import { sandboxPackages } from "../shared/sandbox/packages.ts";
 import { staticApp } from "../static-app.vite.ts";
 import { kitCode } from "./kit-code.ts";
 

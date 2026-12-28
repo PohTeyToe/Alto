@@ -26,7 +26,7 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
   doesn't trust, so it is drawn in a sandboxed frame inside `frame.html`
   (which says why there are two), with no script until the person presses Run.
   With an `App.tsx` it is a React app: `src/react.ts` compiles its files in the
-  page, and `sandbox-packages.ts` serves the frame and the packages they may import.
+  page, and `apps/shared/sandbox/packages.ts` serves the frame and the packages they may import.
 - **Sandbox pages.** A page with files of its own (`Page.files`) is a sandbox
   page: its Code tab shows them, and each example block (`src/example.tsx`) is
   one of their components, live. A design system written as a document.

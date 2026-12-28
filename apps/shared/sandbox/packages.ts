@@ -2,7 +2,7 @@
 // it is written, and what its React files run on (src/react.ts), which loads when one first runs:
 //
 //   /frame.html           frame.html, which says why it isn't built by Vite.
-//   /sandbox-packages.js  src/react-frame.ts with React, UI SDK and @hugeicons/react inside, one classic script: the
+//   /sandbox-packages.js  react-frame.ts with React, UI SDK and @hugeicons/react inside, one classic script: the
 //                         frame it is written into has an origin of its own, and can load nothing from this one.
 //   /sandbox-icons.json   every icon of @hugeicons/core-free-icons, { icons, names }: `names` says which of `icons`
 //                         a name is, as many are two names of one. The page picks out the ones the files name.
@@ -26,8 +26,8 @@ export type More = { packages?: string[]; with?: string };
 
 async function packages(more: More): Promise<string> {
   const ids = ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "@hugeicons/react", ...uiSdk(), ...(more.packages ?? [])];
-  const contents = `import { start } from "./src/react-frame";\n${more.with ? `import ${JSON.stringify(more.with)};\n` : ""}${ids.map((id, i) => `import * as m${i} from "${id}";`).join("\n")}\nstart({ ${ids.map((id, i) => `"${id}": m${i}`).join(", ")} });`;
-  const made = await build({ stdin: { contents, resolveDir: import.meta.dirname, loader: "ts" }, jsx: "automatic", nodePaths: [resolve(import.meta.dirname, "../../packages/ui/node_modules")], bundle: true, write: false, format: "iife", target: "es2022", minify: true, legalComments: "none", define: { "process.env.NODE_ENV": '"production"' } });
+  const contents = `import { start } from "./react-frame";\n${more.with ? `import ${JSON.stringify(more.with)};\n` : ""}${ids.map((id, i) => `import * as m${i} from "${id}";`).join("\n")}\nstart({ ${ids.map((id, i) => `"${id}": m${i}`).join(", ")} });`;
+  const made = await build({ stdin: { contents, resolveDir: import.meta.dirname, loader: "ts" }, jsx: "automatic", nodePaths: [resolve(import.meta.dirname, "../../../packages/ui/node_modules")], bundle: true, write: false, format: "iife", target: "es2022", minify: true, legalComments: "none", define: { "process.env.NODE_ENV": '"production"' } });
   return made.outputFiles[0]!.text;
 }
 
@@ -43,11 +43,11 @@ const frame = () => readFile(resolve(import.meta.dirname, "frame.html"), "utf8")
 export function sandboxPackages(more: More = {}): Plugin {
   const FILES = { "frame.html": { type: "text/html", make: frame }, "sandbox-packages.js": { type: "text/javascript", make: () => packages(more) }, "sandbox-icons.json": { type: "application/json", make: icons } };
   return {
-    name: "pages-sandbox-packages",
+    name: "alto-sandbox-packages",
     configureServer(server) {
       for (const [name, { type, make }] of Object.entries(FILES)) {
         let made: Promise<string> | undefined;
-        if (name.endsWith(".js")) server.watcher.on("change", (path) => [resolve(import.meta.dirname, "src/react-frame.ts"), more.with].includes(path) && (made = undefined));
+        if (name.endsWith(".js")) server.watcher.on("change", (path) => [resolve(import.meta.dirname, "react-frame.ts"), more.with].includes(path) && (made = undefined));
         server.middlewares.use(`/${name}`, (_req, res, next) => {
           (made ??= make()).then((text) => (res.setHeader("content-type", type), res.end(text)), next);
         });
