@@ -74,7 +74,7 @@ import { serveAi } from "./capabilities/ai";
 import { outage } from "./swbn/range";
 import { identitySummary } from "./swbn/verify";
 import { onThemeChanged, theme } from "./theme";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, NOT_KEPT, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import { takeStoreBoot, type StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "./origins";
@@ -1672,6 +1672,7 @@ export function launch(
       moved = await moveOn();
     }
     if (disposed) return;
+    if (code === NOT_KEPT.code) fileShellError("not-kept", "An app's files were gone again each time it was booted");
     // Moved: no error, the frame stays on its loading state and boots the new build (a shell that relaunches on the
     // change, like AppView, may get there first and dispose this).
     const next = moved ? await getApp(app.id) : undefined;

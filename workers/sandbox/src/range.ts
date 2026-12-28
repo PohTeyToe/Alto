@@ -12,6 +12,8 @@ import { bundleFilesUrl } from "../../dashboard/src/lib/bundle-url";
 const FILES_CACHE = "appos-files"; // stored under its name from before the Alto rename, so it stays
 /** Where keepOnly last left the cache: the build it kept. */
 const KEPT_KEY = "kept";
+/** Put in first, to see whether the cache keeps what it is given (cacheStorageBytes keeping). */
+const PROBE_KEY = "probe";
 
 const cacheUrl = (key: string) => `${location.origin}/__alto/range-cache/${key}`;
 
@@ -21,6 +23,7 @@ export function cacheStorageBytes(): ByteCache {
   let opened: Promise<Cache> | undefined;
   // Only "it exists" is kept: the boot page or a reinstall can create the cache after a miss (AUI-900).
   let present: Promise<boolean> | true | undefined;
+  let keeps: Promise<void> | undefined;
   const open = () =>
     (opened ??= caches.open(name).then(
       (c) => {
@@ -32,6 +35,26 @@ export function cacheStorageBytes(): ByteCache {
         throw error;
       },
     ));
+  /**
+   * WebKit, where a window keeps its data in memory (a private one): once no page of this origin has been open for some
+   * seconds and its service worker has ended, a cache made before still opens, but is empty and drops what is put in it,
+   * with no error. One that doesn't give a first file back, and holds none, is made anew: that one keeps them.
+   */
+  const keeping = async () => {
+    const url = cacheUrl(PROBE_KEY);
+    const drops = async () => {
+      const cache = await open();
+      await cache.put(url, new Response(""));
+      return !(await cache.match(url));
+    };
+    if (!(await drops())) return;
+    // By its name again: the boot page and the service worker, or two frames, may do this at once, and one that was made
+    // anew meanwhile holds files.
+    opened = undefined;
+    if ((await (await open()).keys()).length) return;
+    await caches.delete(name);
+    opened = undefined;
+  };
   return {
     async get(key) {
       if (!opened && present !== true) {
@@ -52,6 +75,7 @@ export function cacheStorageBytes(): ByteCache {
       return hit ? new Uint8Array(await hit.arrayBuffer()) : undefined;
     },
     async put(key, bytes) {
+      await (keeps ??= keeping().catch(() => {}));
       await (await open()).put(cacheUrl(key), new Response(bytes as BodyInit));
     },
   };
@@ -141,7 +165,7 @@ export async function keepOnly(head: RangeHead): Promise<void> {
   const root = cacheUrl("");
   for (const request of await cache.keys()) {
     const key = request.url.startsWith(root) ? request.url.slice(root.length) : "";
-    if (key === KEPT_KEY || exact.has(key)) continue;
+    if (key === KEPT_KEY || key === PROBE_KEY || exact.has(key)) continue;
     await cache.delete(request);
   }
   if (await caches.has(SCRIPTS_CACHE)) {

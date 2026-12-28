@@ -78,6 +78,14 @@ export function warmSandboxOrigin(keepOrigin: string): void {
   root.append(iframe);
 }
 
+/** How often in a row a frame may answer that its origin holds no app, before it is an error (createSandboxFrame). */
+const MAX_EMPTY = 4;
+/** The error then: it was booted each time, and its files were gone again when it opened. */
+export const NOT_KEPT: BootErrorData = {
+  code: "not-kept",
+  message: "This browser window isn't keeping the app's files, so the app can't open here. Private windows can do that. Open Alto in a normal window, or reload this page to try again.",
+};
+
 export interface BootErrorData {
   message?: string;
   code?: string;
@@ -105,7 +113,10 @@ export interface SandboxFrameOptions {
   onBootLoaded: (data: BootLoadedData, post: FramePost) => void;
   /** Boot page reported an error (alto:error). */
   onBootError: (data: BootErrorData, post: FramePost) => void;
-  /** Direct open found nothing stored (or Firefox without ancestorOrigins); fall back to booting. */
+  /**
+   * Direct open found nothing stored (or Firefox without ancestorOrigins); fall back to booting. The MAX_EMPTY-th time in
+   * a row, with no word from the app between, it is onBootError with NOT_KEPT instead: booting again would go on for ever.
+   */
   onEmpty?: () => void;
   /** Fired on every iframe load event (before onAppLoad). */
   onDocumentLoad?: () => void;
@@ -160,6 +171,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
   let readyBoot = 0;
   let expectAppLoad = false;
   let disposed = false;
+  let empties = 0;
   /** The boot URL the caller opened last, whether its stale refusal reopened it already, and each open's turn. */
   let bootUrl: string | undefined;
   let staleRetried = false;
@@ -281,7 +293,11 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     if (type === "alto:empty") {
       if (doc !== "app") return;
       expectAppLoad = false;
-      options.onEmpty?.();
+      if (++empties < MAX_EMPTY) options.onEmpty?.();
+      else {
+        empties = 0;
+        options.onBootError(NOT_KEPT, post);
+      }
       return;
     }
 
@@ -295,6 +311,8 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       return;
     }
 
+    // The app runs.
+    empties = 0;
     options.onMessage?.(type, data, event, post);
   };
 

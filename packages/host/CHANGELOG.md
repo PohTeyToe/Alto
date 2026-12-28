@@ -5,6 +5,11 @@ time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths
 for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
 `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.10
+
+- An app whose files the browser doesn't keep (some private windows) no longer starts over and over: after four tries
+  `onError` gets `"not-kept"`.
+
 ## 0.0.9
 
 - An embed in a page Alto's sandbox can't run in says so at once: `onError` gets `"no-sandbox"`, naming the page's address

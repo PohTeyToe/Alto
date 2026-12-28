@@ -321,10 +321,12 @@ function tellingGone(source: RangeSource): RangeSource {
 
 /**
  * RangeSource for signed bundles installed whole (url === ""): every file is in ByteCache. A miss
- * (the app cleared its caches) makes the next open ask the parent for the bundle again (forgetRangeHash).
+ * (the app cleared its caches, or the browser stopped keeping them: range.ts keeping) makes the next open ask the parent
+ * for the bundle again (forgetRangeHash), and read it from the cache as it is then.
  */
 const localOnlySource = (hash: string): RangeSource => ({
   read: async () => {
+    if (ranged?.hash === hash) ranged = undefined;
     await forgetRangeHash(await getDb(), hash).catch(() => {});
     throw new BundleRangeError("This app's cached files are missing. Open it again to reinstall.", "missing");
   },
