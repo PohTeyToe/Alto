@@ -168,15 +168,9 @@ function scoreWords(p: Passage, words: ReturnType<typeof wordsIn>["words"], seen
   return { score, hits };
 }
 
-type Query = { phrase: string; typed: string; punctuated: boolean; signature: RegExp | undefined; requireAll: boolean } & ReturnType<typeof wordsIn>;
+type Query = { phrase: string; typed: string; punctuated: boolean; requireAll: boolean } & ReturnType<typeof wordsIn>;
 /** What puts a page first, from the top. `asTyped`: it has the query, or each flag and path in it, as typed. */
-function rank(p: Passage, { phrase, typed, punctuated, signature, words, keywords, requireAll, asking }: Query, asTyped: boolean, seen?: Set<string>) {
-  // A bare call like share() should lead to the API row, then to examples that call it.
-  if (signature && asTyped) {
-    if (p.doc.category !== "api") return 140;
-    if (signature.test(p.text)) return 180;
-    return p.heading ? 170 : 160;
-  }
+function rank(p: Passage, { phrase, typed, punctuated, words, keywords, requireAll, asking }: Query, asTyped: boolean, seen?: Set<string>) {
   const title = p.heading ? "" : p.title;
   let base = 0;
   // 1. A word with punctuation inside ("sign-in"): the page named so. "--host", "/api" and "_app" are no words.
@@ -253,20 +247,23 @@ function namesIn(query: string) {
 }
 
 /**
- * A question about SDK names: the passages that have one, the reference first, and the other words choose among them.
- * None for a method the docs don't have, rather than pages that share its words. Undefined when this isn't such a question.
+ * A call, or a question about SDK names: the passages that have one, the reference first, and the other words choose
+ * among them. None for a method the docs don't have, rather than pages that share its words.
+ * Undefined when this is neither.
  */
 function resultsByName(query: string, index: Index): Match[] | undefined {
   const { names, others } = namesIn(query);
-  if (!names.length || !others) return;
+  if (!names.length || (!others && !names[0].call)) return;
   const patterns = names.map(({ name, call }) => {
     const own = name.replace(/\./g, "\\.");
     // "share()" is any object's share(…), "alto.ready()" also a mention without brackets. A name still being typed may go on.
     const end = !call ? (query.endsWith(name) ? "" : "(?!\\w)") : name.includes(".") ? "(?!\\w|\\.\\w)" : "(?=\\()";
-    const bare = call && !name.includes(".");
-    return { has: new RegExp(`(?<!${bare ? "\\w" : "[\\w.]"})${own}${end}`), row: new RegExp(`^(?:await )?${bare ? "(?:\\w+\\.)*" : ""}${own}${end}`, "m"), term: normalize(name) };
+    // A call may leave out the start of its path: "env.alto.schedule()" is this.env.alto.schedule(…). One on alto has it whole.
+    const partial = call && !name.startsWith("alto.");
+    return { has: new RegExp(`(?<!${partial ? "\\w" : "[\\w.]"})${own}${end}`), row: new RegExp(`^(?:await )?${partial ? "(?:\\w+\\.)*" : ""}${own}${end}`, "m"), term: normalize(name) };
   });
-  const telling = others.split(" ").filter((word) => !filler.has(word) && !questionWords.has(word)).join(" ");
+  // A call alone has only the words of its name to choose by.
+  const telling = (others || names.map(({ name }) => normalize(name)).join(" ")).split(" ").filter((word) => !filler.has(word) && !questionWords.has(word)).join(" ");
   const words = telling ? wordsIn(telling, index, false, true).words : [];
   const best = new Map<string, { p: Passage; score: number }>();
   for (const p of index.passages) {
@@ -276,11 +273,12 @@ function resultsByName(query: string, index: Index): Match[] | undefined {
     // for the other words to pick a section of the reference, too far for them to bring a guide before it.
     for (const { has, row, term } of patterns) if (has.test(text)) score += p.doc.category !== "api" ? 10 : p.terms.includes(term) ? 64 : row.test(text) ? 60 : 52;
     if (!score) continue;
-    score += Math.min(30, scoreWords(p, words).score);
+    // Of two alike, a section before the top of the page.
+    score += Math.min(30, scoreWords(p, words).score) + (p.heading ? 1 : 0);
     if (score > (best.get(p.doc.slug)?.score ?? 0)) best.set(p.doc.slug, { p, score });
   }
   if (!best.size) return names.some(({ name, call }) => call || name.startsWith("alto.")) ? [] : undefined;
-  const mark = new RegExp([...patterns.map(({ has }) => has.source), ...words.map(({ root }) => `\\b${root}\\p{L}*`)].join("|"), "giu");
+  const mark = new RegExp([...patterns.map(({ has }) => has.source), ...(others ? words : []).map(({ root }) => `\\b${root}\\p{L}*`)].join("|"), "giu");
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 12).map(({ p }) => ({
     doc: p.doc, heading: p.heading, mark,
     excerpt: excerpt(p.text.split("\n").filter((line) => patterns.some(({ has }) => has.test(line.toLowerCase()))).join("\n"), mark),
@@ -301,12 +299,9 @@ export function results(query: string, index?: Index): Match[] {
   const { words, asking, keywords } = wordsIn(phrase, available, requireAll);
   // As typed, but for what ends it: "alto.ready()" is in the text as alto.ready(options?) too.
   const typed = raw.replace(/[^\p{L}\p{N}]+$/u, "");
-  // Match share() and share(file), without treating the word “share” as a call.
-  const method = /^[a-z]\w*\(\)?$/.test(raw) ? new RegExp(`\\b${typed}(?=\\()`) : undefined;
-  const signature = method && new RegExp(`\\n(?:await )?(?:\\w+\\.)*${typed}\\(`, "i");
-  const asked = { phrase, typed, signature, punctuated: typed !== normalize(typed), words, keywords, requireAll, asking };
+  const asked = { phrase, typed, punctuated: typed !== normalize(typed), words, keywords, requireAll, asking };
   const names = typed.split(/\s+/).filter((word) => /^(?:--|_|\/)\w/.test(word));
-  const typedMark = method ? new RegExp(method, "giu") : typed.length > 1 ? new RegExp(typed.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu") : undefined;
+  const typedMark = typed.length > 1 ? new RegExp(typed.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu") : undefined;
   // Not a word of one letter, which is everywhere. normalize() drops apostrophes: "cant" is can’t in the text.
   // "copies" and "series" don't start with their root, so the word is looked for as well.
   const long = words.flatMap(({ word, root }) => (word.startsWith(root) ? [{ text: root, more: root !== word }] : [{ text: word, more: false }, { text: root, more: true }]))
@@ -320,7 +315,7 @@ export function results(query: string, index?: Index): Match[] {
   for (const p of available.passages) {
     if (asking && !p.heading) coverage.set(p.doc.slug, new Set());
     const text = ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
-    const exact = method ? method.test(text) : text.includes(typed);
+    const exact = text.includes(typed);
     const asTyped = exact || (names.length > 0 && names.every((name) => text.includes(name)));
     const score = rank(p, asked, asTyped, coverage.get(p.doc.slug));
     if (score > (best.get(p.doc.slug)?.score ?? 0)) {
