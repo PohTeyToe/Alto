@@ -125,6 +125,9 @@ with several panels keeps its height so switching tabs leaves the controls under
 The sidebar fill follows a click in 220ms. The account menu's theme picker moves its fill in 240ms, separate
 from the page fade. Keyboard selection and reduced motion skip the slides.
 
+In the docs, a click or tap folds the chapter list or the phone's Browse menu in 220ms. The arrow turns with
+the list. Keyboard actions, reduced motion and navigation between guides skip the fold.
+
 Home, Apps and New Tab lift the icon 2px in 160ms on hover without resizing it. The label and click target stay
 put. Dragging and reduced motion suppress the lift.
 

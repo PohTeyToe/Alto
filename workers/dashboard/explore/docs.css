@@ -247,6 +247,9 @@
 .ex-browse {
   display: none;
 }
+.ex-chapter-bar {
+  display: contents;
+}
 .ex-skip-article {
   position: absolute;
   z-index: 3;
@@ -297,7 +300,7 @@
 .ex-library-head .ex-source {
   margin-left: auto;
 }
-.ex-chapters > .ex-source {
+.ex-chapter-bar > .ex-source {
   position: absolute;
   top: 0;
   right: 0;
@@ -308,6 +311,45 @@
 }
 .ex-chapters details + details {
   border-top: 1px solid var(--line);
+}
+/* Keep the arrows in step with the kit's Fold. */
+@media (prefers-reduced-motion: no-preference) {
+  .ex-chapters[data-motion] {
+    --chapter-motion: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .ex-chapters[data-motion],
+  .ex-chapters[data-motion] details {
+    transition: grid-template-rows var(--chapter-motion);
+  }
+  .ex-chapters[data-motion] :is(summary, .ex-browse) .hs-icon:last-child {
+    transition: transform var(--chapter-motion);
+  }
+  @container docs (max-width: 830px) {
+    .ex-chapters[data-motion] nav {
+      transition:
+        visibility var(--chapter-motion),
+        opacity var(--duration-quick) ease-out;
+    }
+  }
+  @supports selector(details::details-content) {
+    .ex-chapters details {
+      display: grid;
+      grid-template-rows: max-content minmax(0, 0fr);
+      overflow-y: clip;
+      overflow-clip-margin: 4px;
+    }
+    .ex-chapters details[open] {
+      grid-template-rows: max-content minmax(0, 1fr);
+    }
+    .ex-chapters[data-motion] details::details-content {
+      transition:
+        content-visibility var(--chapter-motion) allow-discrete,
+        opacity var(--duration-quick) ease-out;
+    }
+    .ex-chapters details:not([open])::details-content {
+      opacity: 0;
+    }
+  }
 }
 .ex-chapters .ex-guide-group {
   margin: 14px 0 22px;
@@ -331,7 +373,7 @@
   font-weight: 500;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ex-chapters .ex-guide-group a {
+  .ex-chapters :where(details[open]) .ex-guide-group a {
     transition: background-color var(--duration-quick) var(--ease-smooth-out);
   }
   .ex-guide-side {
@@ -741,26 +783,41 @@
   }
   .ex-chapters {
     position: static;
-    flex-direction: row;
+    display: grid;
+    grid-template-rows: max-content minmax(0, 1fr);
+    overflow-y: clip;
+    overflow-clip-margin: 4px;
+    gap: 0;
+    max-height: none;
+  }
+  .ex-chapter-bar {
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px 14px;
-    max-height: none;
   }
   .ex-chapters .ex-docs-back {
     align-self: center;
   }
   /* The mark alone, after the search. */
-  .ex-chapters > .ex-source {
+  .ex-chapter-bar > .ex-source {
     position: relative;
     order: 1;
   }
-  .ex-chapters > .ex-source span {
+  .ex-chapter-bar > .ex-source span {
     display: none;
   }
-  .ex-chapters nav {
-    order: 2;
+  .ex-chapters[data-open="false"] {
+    grid-template-rows: max-content minmax(0, 0fr);
+  }
+  .ex-chapters[data-open="false"] nav {
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .ex-chapters[data-open="false"] .ex-guide-group a {
+    transition: none;
   }
   /* No room of its own, so the page is as high with it as without. */
   .ex-reading {
@@ -862,14 +919,11 @@
     transform: rotate(180deg);
   }
   .ex-chapters nav {
-    width: 100%;
+    align-self: start;
     max-height: min(60dvh, 480px);
-    margin: 0;
+    margin: 8px 0 0;
     padding: 4px;
     border-block: 1px solid var(--line-strong);
-  }
-  .ex-chapters nav[data-open="false"] {
-    display: none;
   }
   .ex-chapters .ex-guide-group a {
     padding-block: 9px;
@@ -962,7 +1016,7 @@
   }
 }
 @container docs (max-width: 350px) {
-  .ex-chapters {
+  .ex-chapter-bar {
     column-gap: 8px;
   }
   .ex-chapters .ex-find-docs {
@@ -975,7 +1029,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ex-reading > div {
+  .ex-reading > div,
+  .ex-chapters .ex-guide-group a,
+  .ex-chapters .hs-icon,
+  .ex-chapters .hs-icon * {
     transition: none;
   }
   html {

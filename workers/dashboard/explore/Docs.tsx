@@ -109,28 +109,55 @@ function Sidebar({ doc, go, search }: { doc: Doc; go: Go; search: Ref<() => void
   const toggle = useRef<HTMLButtonElement>(null);
   const chapters = useId();
   const [expanded, setExpanded] = useState(false);
-  useLayoutEffect(() => setExpanded(false), [doc]);
+  // Only pointer presses fold the list. On navigation the current link needs its final position right away.
+  const [motionFor, setMotionFor] = useState<Doc>();
+  const press = (e: MouseEvent) => setMotionFor(e.detail ? doc : undefined);
+  useLayoutEffect(() => {
+    setExpanded(false);
+    setMotionFor(undefined);
+  }, [doc]);
   return (
-    <div className="ex-chapters" onKeyDown={(e) => {
-      if (expanded && escapes(e)) {
-        setExpanded(false);
-        toggle.current?.focus();
-      }
-    }}>
-      <a className="ex-skip-article" href="#article-start">Skip to article</a>
-      <a className="ex-docs-back" href="/docs" data-doc><Icon name="arrow-left-02" size={16} /> All docs</a>
-      <Source />
-      <button type="button" className="ex-browse" ref={toggle} aria-expanded={expanded} aria-controls={chapters} onClick={(e) => {
-        e.currentTarget.focus({ preventScroll: true });
-        setExpanded(!expanded);
-      }}>
-        Browse <Icon name="arrow-down-01" size={14} />
-      </button>
-      <DocSearch go={go} open={search} />
-      <nav id={chapters} ref={nav} aria-label="Alto guides" data-open={expanded}>
+    <div
+      className="ex-chapters"
+      data-open={expanded}
+      data-motion={motionFor === doc || undefined}
+      onKeyDown={(e) => {
+        if (expanded && escapes(e)) {
+          setMotionFor(undefined);
+          setExpanded(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
+      <div className="ex-chapter-bar">
+        <a className="ex-skip-article" href="#article-start">
+          Skip to article
+        </a>
+        <a className="ex-docs-back" href="/docs" data-doc>
+          <Icon name="arrow-left-02" size={16} /> All docs
+        </a>
+        <Source />
+        <button
+          type="button"
+          className="ex-browse"
+          ref={toggle}
+          aria-expanded={expanded}
+          aria-controls={chapters}
+          onClick={(e) => {
+            press(e);
+            e.currentTarget.focus({ preventScroll: true });
+            if (!expanded) revealCurrent(nav.current);
+            setExpanded(!expanded);
+          }}
+        >
+          Browse <Icon name="arrow-down-01" size={14} />
+        </button>
+        <DocSearch go={go} open={search} />
+      </div>
+      <nav id={chapters} ref={nav} aria-label="Alto guides">
         {sections.map(({ key, title, groups, icon }) => (
           <details key={key} open={doc.category === key}>
-            <summary><Icon name={icon} size={17} />{title}<Icon name="arrow-down-01" size={14} /></summary>
+            <summary onClick={press}><Icon name={icon} size={17} />{title}<Icon name="arrow-down-01" size={14} /></summary>
             {groups.map(([name, items]) => <Group key={name} name={name} items={items} current={doc} />)}
           </details>
         ))}
