@@ -11,7 +11,7 @@ is code. A slide whose only lines are an h1 and up to two short lines is a title
   sized to the slide's width (`cqw`), so a thumbnail and the full frame show the same slide.
 - **The file** (`backend/`): the deck is one Markdown text in the LiveWorker's SQLite, with a revision that goes up on
   every change. `backend/src/deck.ts` splits it into slides for both sides. Agents use its MCP tools: `read`, `write`
-  (the whole deck; with `rev`, only over the revision they read), `add_slide` (by number, 1 first), `set_slide` and `remove_slide` (by
+  (the whole deck, only over the revision they read), `add_slide` (by number, 1 first), `set_slide` and `remove_slide` (by
   number and the slide's own `rev` from `read`, so never another slide than the one they read), and `wait_for_events` for `changed`.
 
 Limits: the page merges each change it hears into what the person is typing, and saves the whole deck over the

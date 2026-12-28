@@ -163,9 +163,9 @@ const RegistryHost = resource((store: Store) => {
         },
       }),
       add: tool({
-        description: "Adds a component. Answers the name it installs as, made from its title.",
+        description: "Adds a component. Answers the name it installs as, made from its title, and its version.",
         parameters: { type: "object", properties: FIELDS, required: ["title", "files"] },
-        execute: async ({ title, about, files }, { caller }) => ({ name: (await commands.as(caller).add(crypto.randomUUID(), { title, about: about ?? "", files: files as Draft["files"] })).name }),
+        execute: ({ title, about, files }, { caller }) => commands.as(caller).add(crypto.randomUUID(), { title, about: about ?? "", files: files as Draft["files"] }),
       }),
       save: tool({
         description: "Replaces a component's title, note and all its files. Send the version read gave you: it is refused where somebody saved it since. Answers the new version. Its name stays.",

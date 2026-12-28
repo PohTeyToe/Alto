@@ -8,7 +8,7 @@
 //                                              before agents' latest run of changes (below)
 //   Tools   read {}                            anyone on the file: the deck, its revision, its slides' titles, and
 //                                              those two versions, whole
-//           write { text, rev? }               owner, editor: the whole deck; with rev, only if it is still that one
+//           write { text, rev }                owner, editor: the whole deck, only if it is still that revision
 //                                              (destructiveHint)
 //           set_slide { slide, rev, markdown } owner, editor: one slide, by its number (1 is the first) and the rev read
 //                                              answered for it: refused where another stands there by now
@@ -37,7 +37,6 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { unsaid } from "alto-ui/as-seen";
 import { SEPARATOR, slideRevs, split, titleOf } from "./deck";
 
 /**
@@ -344,10 +343,11 @@ const SlidesHost = resource((file: SlidesFile) => {
    * or another agent, may have put one before it, or written in it. With what stands there now, in the words, as not every
    * agent sees more of an error.
    */
-  const asRead = (slide: number, rev: string) => {
+  const asRead = (slide: number, rev: string, to?: string) => {
     const slides = split(state.text);
     const revs = slideRevs(slides, state.rev);
-    if (rev === revs[slide - 1]) return;
+    // What it writes is there already: its own call, sent again.
+    if (rev === revs[slide - 1] || (to !== undefined && slides[slide - 1]?.text === split(to)[0]?.text)) return;
     const at = revs.indexOf(rev) + 1;
     const mine = at ? ` The one you read is slide ${at} now.` : "";
     if (!Number.isSafeInteger(slide) || slide < 1 || slide > slides.length) reject(`There is no slide ${slide}: the deck has ${slides.length}, numbered from 1.${mine}`, at ? "stale" : "not-found");
@@ -360,7 +360,7 @@ const SlidesHost = resource((file: SlidesFile) => {
   const mcp = useMcpServer({
     name: "slides",
     instructions:
-      "A slide deck, written in Markdown: a line of --- with a blank line before it starts the next slide. A slide whose only lines are an h1 and up to two short lines is a title slide, centered. read gives the deck and its revision; set_slide, add_slide and remove_slide change one slide, numbered from 1; set_slide and remove_slide also take that slide's own rev from read, and are refused where another slide stands there by now. write replaces the whole deck: pass the deck's rev, so nothing somebody wrote since you read it is lost. Prefer the one-slide tools: they leave the rest of the deck as it is. The page lays a person's typing over your changes, but where you both change the same part of the deck while they type, their typing wins: changed tells you the deck moved (with replaced, the revision it replaced), and read shows what stayed and, as replaced, the last version replaced that way, whole. Agents' changes keep the deck from before them (read's before_agents), which the page offers to restore. wait_for_events waits for changed.",
+      "A slide deck, written in Markdown: a line of --- with a blank line before it starts the next slide. A slide whose only lines are an h1 and up to two short lines is a title slide, centered. read gives the deck and its revision; set_slide, add_slide and remove_slide change one slide, numbered from 1; set_slide and remove_slide also take that slide's own rev from read, and are refused where another slide stands there by now. write replaces the whole deck, over the deck's rev from read, so nothing somebody wrote since you read it is lost. Prefer the one-slide tools: they leave the rest of the deck as it is. The page lays a person's typing over your changes, but where you both change the same part of the deck while they type, their typing wins: changed tells you the deck moved (with replaced, the revision it replaced), and read shows what stayed and, as replaced, the last version replaced that way, whole. Agents' changes keep the deck from before them (read's before_agents), which the page offers to restore. wait_for_events waits for changed.",
     tools: {
       read: tool({
         description: "The deck's Markdown, its revision, each slide's number (1 is the first), its own rev (for set_slide and remove_slide) and first heading, the last version a person's typing replaced (replaced: its revision, the one over it, and its text), and the deck from before agents' latest run of changes (before_agents: the same).",
@@ -382,20 +382,16 @@ const SlidesHost = resource((file: SlidesFile) => {
         },
       }),
       write: tool({
-        description: `Replaces the whole deck, up to ${MAX_CHARS} characters. rev is the deck's revision, as read answers it: where it has changed since, the write is refused (conflict), so read again. Answers the new revision.`,
-        parameters: { type: "object", properties: { text: { type: "string" }, rev: { type: "integer" } }, required: ["text"] },
+        description: `Replaces the whole deck, up to ${MAX_CHARS} characters. rev is the deck's revision, as read answers it (0 for a new one): where it has changed since, the write is refused (conflict), so read again. Answers the new revision.`,
+        parameters: { type: "object", properties: { text: { type: "string" }, rev: { type: "integer" } }, required: ["text", "rev"] },
         annotations: { destructiveHint: true },
-        execute: async ({ text, rev }, { caller }) => {
-          const over = rev === undefined && state.rev > 0;
-          const wrote = await commands.as(asAgent(caller)).write(text, rev);
-          return over ? { ...wrote, note: unsaid("rev") } : wrote;
-        },
+        execute: ({ text, rev }, { caller }) => commands.as(asAgent(caller)).write(text, rev),
       }),
       set_slide: tool({
         description: "Replaces one slide's Markdown, by its number (1 is the first) and the rev read answered for that slide. Refused where another slide stands there by now, or this one has changed: the refusal has what is there, with its rev. Answers the deck's revision, and as slide_rev the slide's new rev.",
         parameters: { type: "object", properties: { slide: { type: "integer" }, rev: { type: "string" }, markdown: { type: "string" } }, required: ["slide", "rev", "markdown"] },
         execute: async ({ slide, rev, markdown }, { caller }) => {
-          asRead(slide, rev);
+          asRead(slide, rev, markdown);
           const done = commands.as(asAgent(caller)).setSlide(slide, markdown);
           const slide_rev = revAt(slide);
           return { ...(await done), slide_rev };

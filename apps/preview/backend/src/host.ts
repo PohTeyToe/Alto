@@ -18,7 +18,7 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { asSeen, beginning, unsaid } from "alto-ui/as-seen";
+import { asSeen, unsaid } from "alto-ui/as-seen";
 import { kindOf } from "alto-ui/file-kinds";
 import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw, type Store } from "./store";
 
@@ -129,7 +129,9 @@ const PreviewHost = resource((file: PreviewFile) => {
     if (rev === undefined || rev === (o?.id ?? "")) return;
     if (!o) return reject("The file you read isn't here any more. Nothing was written. To put yours here, write without a rev.", "stale");
     const kind = kindOf(o.name, o.type);
-    const words = kind === "text" || kind === "table" ? `\n\n${beginning(new TextDecoder().decode(await file.store.bytes(0, Math.min(o.size, 20_000))))}` : "";
+    // Gone meanwhile, too: then without its words.
+    const start = kind === "text" || kind === "table" ? await file.store.bytes(0, 4000).catch(() => undefined) : undefined;
+    const words = start?.length ? `\n\n${new TextDecoder().decode(start.subarray(0, start.length < o.size ? wholeCharacters(start) : start.length))}${start.length < o.size ? "\n… (read has the rest)" : ""}` : "";
     reject(`Somebody has put another file here since you read it. Nothing was written. ${o.name} is here now (${kind}, ${o.size} bytes), with rev ${o.id}.${words}`, "stale");
   };
   const mcp = useMcpServer({

@@ -338,12 +338,13 @@ const CanvasHost = resource((file: CanvasFile) => {
 
   /**
    * An agent's change of items' words, or their removal: only over the words it read, each by its rev; one that isn't as it
-   * read it stops the whole call. What it says to one that names none.
+   * read it stops the whole call. What it says to one that names none. `text`: what it writes; words that are there already are its own
+   * call, sent again.
    */
-  const asRead = (named: { id: string; rev?: unknown }[]): { note?: string } => {
-    const worded = named.flatMap(({ id, rev }) => {
+  const asRead = (named: { id: string; rev?: unknown; text?: unknown }[]): { note?: string } => {
+    const worded = named.flatMap(({ id, rev, text: to }) => {
       const item = state.items.find((i) => i.id === id);
-      return item && "text" in item && item.text ? [{ id, rev, text: item.text }] : [];
+      return item && "text" in item && item.text && item.text !== to ? [{ id, rev, text: item.text }] : [];
     });
     const stale = worded.filter(({ rev, text }) => rev !== undefined && rev !== markOf(text));
     if (stale.length) throw new StatewireReject(`Nothing was done. ${stale.map(({ id, text }) => notAsRead(`Item ${id}`, markOf(text), text)).join("\n\n")}`, { code: "stale" });

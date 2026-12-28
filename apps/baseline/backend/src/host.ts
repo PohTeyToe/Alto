@@ -228,10 +228,10 @@ const BaselineHost = resource((file: BaselineFile) => {
     },
   });
 
-  /** An agent's change of a note's words, or its removal: only over the note it read (`rev`). What it says to one that names none. */
-  const asRead = (id: number, rev: string | undefined): { note?: string } => {
+  /** An agent's change of a note's words, or its removal: only over the note it read (`rev`). What it says to one that names none. `to`: what it writes; words that are there already are its own call, sent again. */
+  const asRead = (id: number, rev: string | undefined, to?: string): { note?: string } => {
     const there = state.notes.find((n) => n.id === id);
-    if (!there) return {};
+    if (!there || there.text === to) return {};
     if (rev === undefined) return { note: unsaid("rev") };
     if (rev !== revOf(there)) throw new StatewireReject(`Nothing was done. ${notAsRead("That note", revOf(there), there.text)}`, { code: "stale" });
     return {};
@@ -256,7 +256,7 @@ const BaselineHost = resource((file: BaselineFile) => {
         parameters: { type: "object", properties: { id: { type: "integer" }, text: { type: "string" }, rev: { type: "string" } }, required: ["id", "text"] },
         annotations: { idempotentHint: true },
         execute: async ({ id, text, rev }, { caller }) => {
-          const said = asRead(id, rev);
+          const said = asRead(id, rev, text);
           const done = commands.as(caller).change(id, text);
           // Before anything is waited for: another call may change it.
           const now = state.notes.find((n) => n.id === id);

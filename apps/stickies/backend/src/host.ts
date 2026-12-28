@@ -177,10 +177,10 @@ const StickiesHost = resource((file: StickiesFile) => {
     },
   });
 
-  /** An agent's change of a sticky's words, or its removal: only over the words it read (`rev`). What it says to one that names none. */
-  const asRead = (id: string, rev: string | undefined): { note?: string } => {
+  /** An agent's change of a sticky's words, or its removal: only over the words it read (`rev`). What it says to one that names none. `to`: what it writes; words that are there already are its own call, sent again. */
+  const asRead = (id: string, rev: string | undefined, to?: string): { note?: string } => {
     const text = state.notes.find((n) => n.id === id)?.text;
-    if (!text) return {};
+    if (!text || text === to) return {};
     if (rev === undefined) return { note: unsaid("rev") };
     if (rev !== markOf(text)) throw new StatewireReject(`Nothing was done. ${notAsRead("That sticky", markOf(text), text)}`, { code: "stale" });
     return {};
@@ -209,7 +209,7 @@ const StickiesHost = resource((file: StickiesFile) => {
         parameters: { type: "object", properties: { id: { type: "string" }, text: { type: "string" }, rev: { type: "string" } }, required: ["id", "text"] },
         annotations: { idempotentHint: true },
         execute: async ({ id, text, rev }, { caller }) => {
-          const said = asRead(id, rev);
+          const said = asRead(id, rev, text);
           const done = commands.as(caller).write(id, text);
           // Before anything is waited for: another call may write on it.
           const now = state.notes.find((n) => n.id === id);
