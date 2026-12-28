@@ -8,7 +8,8 @@ is code. A slide whose only lines are an h1 and up to two short lines is a title
 - **The page** (`src/main.tsx`) marks a thumbnail "Too long" if its content is too wide or too tall. Edit shows the Markdown
   beside the slide the caret is in; Present, one slide filling the frame (arrows, Space, Page Up and Down, Home, End,
   Escape; a tap on the left third goes back), asking the browser to keep the screen on. Slides are alto-ui's Markdown,
-  sized to the slide's width (`cqw`), so a thumbnail and the full frame show the same slide.
+  sized to the slide's width (`cqw`), so a thumbnail and the full frame show the same slide. Thumbnail labels and
+  the titles agents get from `read` use the first heading's text, keeping link labels and literal punctuation in code.
 - **The file** (`backend/`): the deck is one Markdown text in the LiveWorker's SQLite, with a revision that goes up on
   every change. `backend/src/deck.ts` splits it into slides for both sides. The page and tools count CR, CRLF and LF
   as one line break each, even in the same deck. Agents use its MCP tools: `read`, `write`

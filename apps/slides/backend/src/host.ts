@@ -373,7 +373,7 @@ const SlidesHost = resource((file: SlidesFile) => {
           return {
             text: state.text,
             rev: state.rev,
-            slides: slides.map((s, i) => ({ slide: i + 1, rev: revs[i]!, ...(titleOf(s.text) && { title: titleOf(s.text) }) })),
+            slides: slides.map((s, i) => ({ slide: i + 1, rev: revs[i]!, title: titleOf(s.text) })),
             ...(replaced && { replaced }),
             ...(g && { before_agents: { rev: g.rev, over: g.over, text: g.text } }),
           };

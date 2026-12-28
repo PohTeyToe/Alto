@@ -3,6 +3,8 @@
 // `---` inside a fenced code block is code. The LiveWorker (host.ts) and the page both read decks with these.
 
 import { markOf } from "alto-ui/as-seen";
+import { tooMuch } from "alto-ui/markdown-limits";
+import { Lexer, Parser } from "marked";
 
 interface Slide {
   /** The slide's Markdown, without the blank lines around it. */
@@ -98,13 +100,13 @@ const UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;
 /** A line that starts a block other than a paragraph, so an underline under it isn't a heading's. */
 const NOT_PARAGRAPH = /^ {0,3}(?:[-*+][ \t]|\d+[.)][ \t]|[>|#])/;
 
-/** A heading's Markdown as plain text: links to their text, and emphasis and code marks gone (`_` only at a word's edge, so snake_case stays). */
-const plain = (heading: string) =>
-  heading
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*`]|~~/g, "")
-    .replace(/(^|[^\p{L}\p{N}_])_+|_+(?![\p{L}\p{N}_])/gu, "$1")
-    .trim();
+const parser = new Parser();
+
+/** Read the link's words and keep punctuation inside code, even where it would otherwise be Markdown. */
+function plain(heading: string): string | undefined {
+  if (tooMuch(heading)) return undefined;
+  return parser.parseInline(Lexer.lexInline(heading), parser.textRenderer).trim() || undefined;
+}
 
 /** The slide's first heading (`# Title`, or `Title` over `===` or `---`), as plain text, or undefined. */
 export function titleOf(slide: string): string | undefined {
@@ -117,10 +119,10 @@ export function titleOf(slide: string): string | undefined {
       paragraph = [];
       continue;
     }
-    // A line's first 500 characters only: ATX and plain() backtrack quadratically on a long run of spaces or underscores.
+    // ATX backtracks quadratically on a long run of spaces.
     const line = raw.slice(0, 500);
     const heading = ATX.exec(line)?.[1] ?? (paragraph.length && UNDERLINE.test(line) ? paragraph.join(" ") : undefined);
-    if (heading) return plain(heading) || undefined;
+    if (heading) return plain(heading);
     paragraph = line.trim() && !NOT_PARAGRAPH.test(line) ? [...paragraph, line.trim()] : [];
   }
   return undefined;
