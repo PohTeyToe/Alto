@@ -15,6 +15,7 @@ import { Code } from "alto-ui/kit/code";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
 import { mergeLines } from "alto-ui/merge-lines";
+import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire, type Statewire } from "statewire";
@@ -58,11 +59,10 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 /** A command's refusal: its code, and what came with it. */
 const refusal = (e: unknown) => (e instanceof StatewireSendError ? (e.failure as { code?: string; payload?: unknown }) : {});
 
-/** What is typed in a file: over `base`, its text at `version`. `clash`: someone else changed the same lines since. */
-type Edit = { text: string; base: string; version: string; clash?: boolean };
+/** What is typed in a file: over `base`, its text at `version`. `clash`: someone else changed the same lines since. `refused`: why the project didn't take it, in its words, until it does. */
+type Edit = { text: string; base: string; version: string; clash?: boolean; refused?: string };
 interface Writes {
   write: (id: string, text: string, version: string) => Promise<{ version: string }>;
-  refused: (e: unknown) => void;
   /** Someone else removed a file with text typed in it that the project never had. */
   removed: (path: string, text: string) => void;
 }
@@ -73,7 +73,8 @@ interface Writes {
  * began, the two changes are merged and written; where they clash, it waits for the person (keepMine, takeTheirs).
  */
 function useEdits(project: Writes) {
-  const [, redraw] = useState(0);
+  // What the page draws from. `edits` stays the same object, so what it answers isn't asked for again by itself.
+  const [shown, show] = useState<Record<string, Edit>>({});
   const latest = useRef(project);
   latest.current = project;
   const [edits] = useState(() => {
@@ -86,7 +87,7 @@ function useEdits(project: Writes) {
     const removing = new Set<string>();
     const set = (next: Record<string, Edit>) => {
       typed = next;
-      redraw((n) => n + 1);
+      show(next);
     };
     const put = (id: string, edit: Edit) => set({ ...typed, [id]: edit });
     const drop = (id: string) => {
@@ -105,7 +106,7 @@ function useEdits(project: Writes) {
           const { code, payload } = refusal(e);
           // A file that is gone is keep's to tell.
           if (code !== "stale") {
-            if (code !== "not-found") latest.current.refused(e);
+            if (code !== "not-found" && typed[id]) put(id, { ...typed[id], refused: errorText(e) });
             return false;
           }
           const theirs = payload as Stale;
@@ -134,7 +135,6 @@ function useEdits(project: Writes) {
       return sent;
     }
     return {
-      text: (file: File) => typed[file.id]?.text ?? file.text,
       type(file: File, text: string) {
         const { id } = file;
         put(id, { ...(typed[id] ?? { base: file.text, version: file.version }), text });
@@ -144,7 +144,6 @@ function useEdits(project: Writes) {
       /** Writes everything typed now. Whether the project took it all. */
       flush: async () => (await Promise.all(Object.keys(typed).map(send))).every(Boolean),
       waiting: () => Object.keys(typed).length > 0,
-      clashes: (file: File) => !!typed[file.id]?.clash,
       /** Ends a clash with what is typed here on the lines both changed. The rest of their change is kept. */
       keepMine(file: File) {
         const edit = typed[file.id];
@@ -174,7 +173,7 @@ function useEdits(project: Writes) {
       },
     };
   });
-  return edits;
+  return { edits, typed: shown };
 }
 
 function Project({ worker }: { worker: LiveWorker }) {
@@ -184,9 +183,8 @@ function Project({ worker }: { worker: LiveWorker }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const say = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
   const files = state?.files;
-  const edits = useEdits({
+  const { edits, typed } = useEdits({
     write: (id, text, version) => commands.write(id, text, version),
-    refused: say,
     removed: (path, text) => setToasts([{ id: Date.now(), text: `${nameOf(path)} was removed while you typed in it.`, problem: true, action: { label: "Bring back", run: () => void bringBack(path, text) } }]),
   });
   useEffect(() => {
@@ -240,7 +238,9 @@ function Project({ worker }: { worker: LiveWorker }) {
     if (current?.id === id) setFront((open[at + 1] ?? open[at - 1])?.id);
   }
   // The one in front first; one whose tab was closed is told of too, as its text isn't in the project.
-  const clash = [current, ...files].find((f) => f && edits.clashes(f));
+  const textOf = (file: File) => typed[file.id]?.text ?? file.text;
+  const clash = [current, ...files].find((f) => f && typed[f.id]?.clash);
+  const refused = [current, ...files].find((f) => f && typed[f.id]?.refused);
   const compared = files.find((f) => f.id === comparing.id);
   const newFile = () => setNaming({ open: true, path: "" });
 
@@ -302,6 +302,7 @@ function Project({ worker }: { worker: LiveWorker }) {
           </Sidebar>
         }
       >
+        {refused && <Unsaved key={`unsaved ${refused.id}`} why={`${refused === current ? "" : `${nameOf(refused.path)}: `}${typed[refused.id]!.refused}`} text={() => textOf(refused)} name={nameOf(refused.path)} next={canEdit} />}
         {clash && (
           <div className="clash">
             <Notice tone="warning" title={`Someone else, or an agent, changed the same lines of ${nameOf(clash.path)}`} action={{ label: "See their version", run: () => setComparing({ open: true, id: clash.id }) }}>
@@ -310,7 +311,7 @@ function Project({ worker }: { worker: LiveWorker }) {
           </div>
         )}
         {current ? (
-          <Editor key={current.id} path={current.path} text={edits.text(current)} readOnly={!canEdit} onType={(text) => edits.type(current, text)} />
+          <Editor key={current.id} path={current.path} text={textOf(current)} readOnly={!canEdit} onType={(text) => edits.type(current, text)} />
         ) : (
           <div className="alone">
             <p>{files.length ? "No file open." : "No files yet."}</p>

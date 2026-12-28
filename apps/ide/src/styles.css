@@ -1,5 +1,6 @@
 /* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only IDE's own. */
 @import "alto-ui/kit.css";
+@import "alto-ui/unsaved.css";
 
 /* The main header: the open files' tabs, then "View only" (the kit's .view-only). With no file open, the words keep to the end. */
 .grow {

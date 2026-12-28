@@ -2,6 +2,7 @@
 @import "alto-ui/styles.css";
 @import "alto-ui/kit/shared.css";
 @import "alto-ui/kit/toasts.css";
+@import "alto-ui/unsaved.css";
 
 /* The text box: the document's Markdown, in the mono face, where the document's text stands. */
 .editor {

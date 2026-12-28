@@ -10,6 +10,7 @@ import { Button, cn } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Markdown } from "alto-ui/markdown";
+import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
@@ -157,6 +158,8 @@ function Deck({ worker }: { worker: LiveWorker }) {
   const [editing, setEditing] = useState(false);
   const [presenting, setPresenting] = useState<number>();
   const [problem, setProblem] = useState<string>();
+  /** Why the file refused the draft, in its words, until a save goes through: only this page has it. */
+  const [refusal, setRefusal] = useState<string>();
   /** What the person typed and hasn't seen saved yet; undefined shows the file's text. */
   const [draft, setDraft] = useState<string>();
   const [caret, setCaret] = useState(0);
@@ -289,12 +292,14 @@ function Deck({ worker }: { worker: LiveWorker }) {
             base.current = { text: value, rev: saved.rev };
           }
           setProblem(undefined);
+          setRefusal(undefined);
           if (mine.current === value && !timer.current) edit(undefined);
         },
         (e: unknown) => {
           if (isConflict(e)) again.current = true;
-          else setProblem(errorText(e));
           // Refused, it never landed; any other end (its answer lost, or expired after a restart) may have.
+          else if (e instanceof StatewireSendError && e.failure.fate === "rejected") setRefusal(errorText(e));
+          else setProblem(errorText(e));
           if (!(e instanceof StatewireSendError && e.failure.fate === "rejected")) unsure.current = value;
         },
       )
@@ -527,10 +532,13 @@ function Deck({ worker }: { worker: LiveWorker }) {
     </header>
   );
 
+  const unsaved = refusal && draft !== undefined && <Unsaved why={refusal} text={() => mine.current ?? text} name={`${titleOf(text) || "Deck"}.md`} next={canEdit} />;
+
   if (editing) {
     return (
       <div className="flex h-dvh flex-col text-body">
         {header}
+        {unsaved}
         <Offline connection={connection} unsaved={canEdit} className="px-gutter pt-2" />
         {problem && <p className="px-gutter pt-2 text-meta text-destructive">{problem}</p>}
         {notice}
@@ -565,6 +573,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
   return (
     <div className="text-body">
       {header}
+      {unsaved}
       <div className="mx-auto max-w-6xl">
         {notice}
         {agentNotice}

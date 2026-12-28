@@ -14,6 +14,7 @@ import { useCanWrite } from "alto-ui/live";
 import { useMoveIn, type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
 import { rebase } from "alto-ui/rebase";
+import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { render, titleOf } from "./render";
@@ -298,16 +299,6 @@ async function importFile(file: File) {
   await place(await file.text());
 }
 
-/** Puts the text as it is here on the person's computer, for one that can't be saved. */
-function download() {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${(titleOf(text) ?? "Document").replace(/[\\/:*?"<>|\s\p{Cc}]+/gu, " ").trim().slice(0, 100) || "Document"}.md`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 async function newDocument() {
   try {
     await alto.newLiveFile();
@@ -550,22 +541,7 @@ function Markdown() {
           }}
         />
       </header>
-      {v.refusal && (
-        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b bg-destructive/10 px-4 py-3">
-          <div className="min-w-0 flex-1 basis-64">
-            <p className="font-medium">Your last changes aren't saved</p>
-            <p className="text-meta text-muted-foreground">{v.refusal} Keep a copy before you close this: they are only on this page.{canEdit && !v.retrying && " Alto tries again after your next change."}</p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => void copyText(text).then(() => say("Text copied. Not saved here yet", 0), () => say("The browser blocked copying the text.", 0))}>
-              Copy text
-            </Button>
-            <Button variant="outline" size="sm" onClick={download}>
-              Download
-            </Button>
-          </div>
-        </div>
-      )}
+      {v.refusal && <Unsaved why={v.refusal} text={() => text} name={`${titleOf(text) ?? "Document"}.md`} next={canEdit && !v.retrying} />}
       <main className="flex min-h-0 flex-1 flex-col overflow-auto">
         {v.failed && (
           <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-10 text-center">

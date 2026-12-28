@@ -3,8 +3,9 @@
 //
 //   The page (main.tsx): read() through liveWorker.call, and PUT /text?rev=<revision> with the text as the body; it
 //     reads the text whole and writes it whole, over the revision it read: a write over an older one isn't kept, and
-//     gets the text there is now, for the page to lay its typing over. A page from before that, and Library's upload,
-//     write through liveWorker.call's write(text, rev), where the text's JSON has to fit the request too.
+//     gets the text there is now, for the page to lay its typing over. A page from before that
+//     writes through liveWorker.call's write(text, rev), where the text's JSON has to fit the request too. So does Library's
+//     upload while it fits, which a Markdown from before that takes; a longer one it sends as the page does.
 //   Agents: the file's address + /mcp, which the manifest declares (alto.mcp) and the platform hands to onMcp()
 //     (apps/shared/mcp.ts). `alto attach <link>`, then `alto markdown <tool>`.
 //

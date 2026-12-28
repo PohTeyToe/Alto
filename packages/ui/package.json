@@ -31,6 +31,8 @@
     "./dropdown-menu": "./src/dropdown-menu.tsx",
     "./error-text": "./src/error-text.ts",
     "./files": "./src/files.ts",
+    "./unsaved": "./src/unsaved.tsx",
+    "./unsaved.css": "./src/unsaved.css",
     "./folder": "./src/folder.ts",
     "./file-icon": "./src/file-icon.ts",
     "./file-kinds": "./src/file-kinds.ts",
