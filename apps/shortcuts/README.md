@@ -18,8 +18,9 @@ second “bread” leaves four.
    browser blocks copying, select the text in the preview and copy it manually.
 
 Import takes a snapshot. Paste or import again when the source changes. Switching between **Actions**
-and **Result** preserves the review. Running again resets the checkboxes. Switching shortcuts or
-reloading clears the review.
+and **Result** preserves the review. If a run fails, **Previous run** keeps the last successful list
+and its checkmarks. The next successful run resets the checkboxes. Switching shortcuts or reloading
+clears the review.
 
 **Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes`, skipping checked tasks
 and fenced code. **Save links** finds HTTP(S) links, removes known tracking keys such as `utm_source`

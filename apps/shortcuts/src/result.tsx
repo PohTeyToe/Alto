@@ -7,14 +7,15 @@ import { download } from "./library";
 import type { Shortcut } from "./model";
 import { render, type Output } from "./run";
 
-export type Snapshot = { shortcut: Shortcut; output: Output; id: number; checked: number[] };
+export type Snapshot = { shortcut: Shortcut; output: Output; id: number; checked: number[]; rerunFailed?: boolean };
 
 function count(n: number) {
   return n + (n === 1 ? " item" : " items");
 }
 
-export function Result({ snapshot, stale, check }: { snapshot: Snapshot; stale: boolean; check: (checked: number[]) => void }) {
+export function Result({ snapshot, changed, check }: { snapshot: Snapshot; changed: boolean; check: (checked: number[]) => void }) {
   const { shortcut, output, checked } = snapshot;
+  const staleReason = snapshot.rerunFailed ? "The last run failed." : changed ? "This shortcut changed." : undefined;
   const [raw, setRaw] = useState(false);
   const [details, setDetails] = useState(output.counts.length <= 3);
   const [copy, setCopy] = useState<"ready" | "copied" | "blocked">("ready");
@@ -66,7 +67,7 @@ export function Result({ snapshot, stale, check }: { snapshot: Snapshot; stale: 
     <section className="result" aria-label={"Run result, " + title + ", " + detail} ref={review} tabIndex={-1}>
       <div className="row">
         <p role="status" className="hint">
-          {stale ? "Previous run" : "Run complete"}
+          {staleReason ? "Previous run" : "Run complete"}
         </p>
         <Segments
           label="Result view"
@@ -78,7 +79,7 @@ export function Result({ snapshot, stale, check }: { snapshot: Snapshot; stale: 
           onChange={(v) => setRaw(v === "text")}
         />
       </div>
-      {stale && <p className="hint">This shortcut changed. Run it again to update the list.</p>}
+      {staleReason && <p className="hint">{staleReason} Run it again to update the list.</p>}
       <div>
         <h2>{title}</h2>
         <p className="hint">{detail}</p>

@@ -24,7 +24,7 @@ function Runner({
   report: Report;
   running?: AbortController;
   start: (controller: AbortController) => void;
-  finish: (snapshot?: Snapshot) => void;
+  finish: (result: Snapshot | "failed" | "stopped") => void;
 }) {
   const panels = usePanels();
   const [pending, setPending] = useState<Shortcut>();
@@ -65,7 +65,7 @@ function Runner({
       if (!panels.isOpen("right")) panels.toggle("right");
     } catch (e) {
       if (controller.signal.aborted) return;
-      finish();
+      finish("failed");
       report({
         id: Date.now(),
         text: message(e),
@@ -90,7 +90,7 @@ function Runner({
           icon={StopIcon}
           onClick={() => {
             running.abort();
-            finish();
+            finish("stopped");
           }}
         />
       ) : (
@@ -246,7 +246,7 @@ export function Studio({ shortcut, typing, editable, change, report, sidebar, ad
       />
     </div>
   ) : snapshot ? (
-    <Result key={snapshot.id} snapshot={snapshot} stale={!same(snapshot.shortcut, shortcut)} check={(checked) => setSnapshot({ ...snapshot, checked })} />
+    <Result key={snapshot.id} snapshot={snapshot} changed={!same(snapshot.shortcut, shortcut)} check={(checked) => setSnapshot({ ...snapshot, checked })} />
   ) : (
     <p className="hint empty">Run the shortcut to see its list here.</p>
   );
@@ -289,7 +289,9 @@ export function Studio({ shortcut, typing, editable, change, report, sidebar, ad
                 }}
                 finish={(next) => {
                   setRunning(undefined);
-                  if (next) {
+                  if (next === "failed") {
+                    setSnapshot((last) => last && { ...last, rerunFailed: true });
+                  } else if (next !== "stopped") {
                     setSnapshot(next);
                     setTab("result");
                   }
