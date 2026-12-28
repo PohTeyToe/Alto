@@ -549,12 +549,16 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
   return manifestInfo(findWbnManifest(wbn));
 }
 
-/** Why the .wbn's LiveWorkers can't run: alto.actors names a module the bundle doesn't have, which no host deploys. */
-export function bundleActorsError(wbn: Uint8Array): string | undefined {
+/** The modules of the app's code that run in the cloud, as its manifest names them: the field, and the path in the bundle. */
+export function manifestModules({ backend, server }: Pick<ManifestInfo, "backend" | "server">): { field: string; main: string }[] {
+  return [...(backend ? [{ field: "alto.actors", main: backend.main }] : []), ...(server ? [{ field: "alto.server", main: server.main }] : [])];
+}
+
+/** The first module the .wbn's manifest names and the bundle doesn't have, in words: no host deploys such an app. */
+export function bundleModulesError(wbn: Uint8Array): string | undefined {
   const read = readWbn(wbn);
-  const main = manifestInfo(findWbnManifest(wbn, read)).backend?.main;
-  if (main === undefined || read.byPath.has(`/${main}`)) return undefined;
-  return `alto.actors names ${main}, and the bundle has no ${main}. Build the app's LiveWorkers into the folder first, or correct "main" in the manifest.`;
+  const missing = manifestModules(manifestInfo(findWbnManifest(wbn, read))).find(({ main }) => !read.byPath.has(`/${main}`));
+  return missing && `${missing.field} names ${missing.main}, and the bundle has no ${missing.main}. Build it into the folder first, or correct "main" in the manifest.`;
 }
 
 /** The manifest's alto.did, read from a .wbn. */

@@ -16,5 +16,6 @@ The Alto site serves the newest build, and an installed CLI updates itself to it
 - `alto sign` and `alto publish` say what is wrong with an app's web app manifest: no link to it in `index.html`, no such
   file, or not JSON. They asked for `--build` or a `version` instead.
 - `alto sign`, `pack`, `push` and `publish` take an `index.html` saved as UTF-16.
-- Packing a folder stops when the manifest's `alto.actors` names a `main` that isn't in it. The deploy refused it before.
+- Packing a folder stops when the manifest's `alto.actors` or `alto.server` names a `main` that isn't in it. The
+  deploy refused it before.
 - `alto publish` says where to add a missing `version`, also when Vite or Next.js wrote the manifest.
