@@ -26,7 +26,7 @@ Choose the **face at the bottom right** of Pages. If you own the page or can edi
 
 **Before you send**, check the comments too. Even if you select just one line, your [AI provider](../03-ai-and-agents/03-ai-and-voice.md) can receive the whole page, including code files and other people’s comments and replies. Resolving a thread leaves it available to the assistant.
 
-Your provider bills you. Pages keeps the conversation [in this browser profile](../04-help/02-your-data.md#leave-a-shared-computer). To stop future requests from Pages, go to [Settings → App permissions](../03-ai-and-agents/02-app-permissions.md#change-your-answer), find **Pages → AI** and choose **Turn off**.
+Your provider bills you. Your chat stays [in this browser for your account](../04-help/02-your-data.md#leave-a-shared-computer). Sharing a page doesn’t include the chat. To stop future requests from Pages, go to [Settings → App permissions](../03-ai-and-agents/02-app-permissions.md#change-your-answer), find **Pages → AI** and choose **Turn off**.
 
 **Want advice without edits?** On a phone, the face beside **+** in Alto’s top bar opens [Chat](../03-ai-and-agents/01-ask-alto.md#give-it-the-right-context) by default. On a computer, press **⌘.** or **Ctrl+.** Open the mode menu beside **+** (initially **Build**) and choose **Ask**. Chat can see the app and file names and any selection the app sends. Paste the lines you want it to review.
 

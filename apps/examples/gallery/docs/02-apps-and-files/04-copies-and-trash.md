@@ -27,14 +27,12 @@ When the owner’s [account is deleted](../04-help/02-your-data.md#close-your-ac
 | File | What you can take with you |
 | --- | --- |
 | Canvas board | The owner can choose [Export data (.zip)](#export-data-zip) in Library. The archive’s `database.sql` includes the notes, their positions and pictures. You can’t reopen it as an editable board. **Duplicate** stays in the owner’s account. |
-| Pages document | Even a viewer can open the page title at the top left and choose **Download → Markdown**. On a blank page in Pages, choose **Import** and pick the `.md` file to edit the writing again. Comments and replies stay on the original. **Web page** and **Plain text** also leave them out. |
-| Frame design | In **Layers**, select the whole frame. Under **Export**, choose **PNG** or **SVG** and press **Export**. You get a [picture of the design](../02-projects/03-frame-export.md#save-a-picture). It won’t reopen as a layered Frame file. |
+| Pages document | Even a viewer can open the page title at the top left and choose **Download → Markdown**. On a blank page in Pages, choose **Import** and pick the `.md` file to edit the writing again. **Markdown**, **Web page** and **Plain text** all leave out comments. **Need the discussion?** Ask the owner for [Export data (.zip)](#export-data-zip). Search `database.sql` for comments and replies, even on resolved threads. Importing Markdown won’t put them back beside the writing. |
+| Frame design | Viewers can export too. In **Layers**, select the whole frame. Under **Export**, choose [PNG or SVG](../02-projects/03-frame-export.md#save-a-picture) and press **Export**. Neither reopens as a layered Frame file. |
 | Community conversation | Open the community name and choose **Download a copy**. Even guests can do this. [Bring the JSON into a new community](../02-projects/05-community.md#hand-the-conversation-to-a-new-owner) to keep the messages. Save attachments separately. |
 | Uploaded file in Preview | Choose **Download** for the [original file](05-upload.md). Viewers can do this too. |
 | Markdown document or Slides deck | If you can edit, choose **Edit** and copy all the text into a `.md` file. Paste it into a new document or [deck](../02-projects/04-slides-deck.md) to keep editing. Include the `---` lines between slides. |
 | Stickies | Select and copy the text in each note. This saves the words without their colors or positions. |
-
-**Need the Pages comments too?** Have the owner export the ZIP below as well. Its `database.sql` file includes the comments and replies, even on resolved threads. You can search the text, but importing Markdown won’t put them back beside the writing.
 
 ## Export data (.zip)
 

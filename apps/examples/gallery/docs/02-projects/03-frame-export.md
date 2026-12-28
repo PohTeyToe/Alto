@@ -13,13 +13,13 @@ Check **Layers** on the left. The text and ellipse should be nested under your f
 
 ## Save a picture
 
-Select **Frame 1** in Layers so the export includes the whole invitation. Under **Export** on the right, choose a format and press **Export**.
+Select **Frame 1** in Layers so the export includes the whole invitation. Under **Export** on the right, choose a format and press **Export**. Viewers can do this too.
 
 | Format | Use it for |
 | --- | --- |
 | **PNG 1x** | A picture the same pixel size as your frame |
 | **PNG 2x** | Twice the width and height, handy for high-resolution screens |
-| **SVG** | A scalable graphic for the web or another design tool |
+| **SVG** | A scalable graphic. Open it in a vector editor to work with individual shapes and text. |
 
 Open the download before sending it. If you got just the words or a single shape, select the containing frame and try again.
 
