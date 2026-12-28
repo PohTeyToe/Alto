@@ -10,7 +10,7 @@ import { escapes, radioKeys } from "alto-ui/keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { MAX, pathProblem, SANDBOX, sandboxText, type SandboxFile } from "../backend/src/doc";
 import { filesOf } from "./clip";
-import { CodeField } from "./code-field";
+import { CodeField, SharedCode, unsaved } from "./code-field";
 import { appOf, reactPage, waiting } from "./react";
 import "./sandbox.css";
 
@@ -228,9 +228,10 @@ export function Frame({ html, running, runs, dark, title, className, onHeight }:
 /**
  * Code as files: their tree beside the text of the one that is open, to change, add, rename and delete. `name`: what
  * this person's divider is kept under. `most`: how many files there is room for. `onChange`: the files as they were
- * just made; false where they can't be kept, once the person was told why.
+ * just made; false where they can't be kept, once the person was told why. `onText`: what is typed in one goes there
+ * instead, for files that others may type in at the same time, with the text it was changed from.
  */
-export function Files({ name, files, most, canEdit, dark, onChange, onProblem }: { name: string; files: SandboxFile[]; most: number; canEdit: boolean; dark: boolean; onChange: (files: SandboxFile[]) => boolean; onProblem: (text: string) => void }) {
+export function Files({ name, files, most, canEdit, dark, onChange, onText, onProblem }: { onText?: (path: string, text: string, from: string) => Promise<boolean>; name: string; files: SandboxFile[]; most: number; canEdit: boolean; dark: boolean; onChange: (files: SandboxFile[]) => boolean; onProblem: (text: string) => void }) {
   /** The file whose text shows: the one picked, or the page itself until one is, and again once that one is gone. */
   const [picked, setPicked] = useState<string>();
   const open = files.find((f) => f.path === picked) ?? files.find((f) => f.path === "index.html") ?? files[0]!;
@@ -245,7 +246,7 @@ export function Files({ name, files, most, canEdit, dark, onChange, onProblem }:
     if (!path || path === was) return setNaming(undefined);
     const problem = pathProblem(path) ?? (files.some((f) => f.path === path) ? `There is a file at ${path} already.` : !was && files.length >= most ? `There is room for ${most} files at most.` : undefined);
     if (problem) return onProblem(problem);
-    if (!onChange(was ? files.map((f) => (f.path === was ? { ...f, path } : f)) : [...files, { path, text: "" }])) return;
+    if (!onChange(was ? files.map((f) => (f.path === was ? { path, text: (onText && unsaved.get(was)) ?? f.text } : f)) : [...files, { path, text: "" }])) return;
     setNaming(undefined);
     setPicked(path);
   };
@@ -327,7 +328,11 @@ export function Files({ name, files, most, canEdit, dark, onChange, onProblem }:
           </button>
         )}
       </div>
-      <CodeField key={open.path} path={open.path} text={open.text} dark={dark} canEdit={canEdit} onType={type} />
+      {onText ? (
+        <SharedCode key={open.path} path={open.path} text={open.text} dark={dark} canEdit={canEdit} onSave={(text, from) => onText(open.path, text, from)} />
+      ) : (
+        <CodeField key={open.path} path={open.path} text={open.text} dark={dark} canEdit={canEdit} onType={type} />
+      )}
     </FilesSplit>
   );
 }

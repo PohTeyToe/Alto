@@ -28,9 +28,7 @@ export function lay(base: string, mine: string, theirs: string, line = false, la
   // In what is being typed the caret stays there; anywhere else it stays with the words around it.
   if (!both.lost) return { text: both.text, move: (i) => ((to > from || toB > from) && i >= from && i <= toB ? both.move(i) : carried(mine, both.text, i)) };
   if (!mine.slice(from, toB).trim()) return { text: theirs, move: (i) => Math.min(i, theirs.length) };
-  // The whole lines, so they can be read.
-  const start = mine.lastIndexOf("\n", from - 1) + 1;
-  const end = mine.indexOf("\n", toB) < 0 ? mine.length : mine.indexOf("\n", toB);
+  const [start, end] = lines(mine, from, toB);
   const text = below(theirs, mine.slice(start, end));
   return { text, move: (i) => (text === theirs ? Math.min(i, text.length) : text.length - Math.min(end - start, Math.max(0, end - i))) };
 }
@@ -52,6 +50,26 @@ export function standsAt(was: string, now: string, line = false, first = false):
   const next = (i: number) => (first ? now.indexOf(was, i + 1) : i ? now.lastIndexOf(was, i - 1) : -1);
   for (let i = first ? now.indexOf(was) : now.lastIndexOf(was); i >= 0; i = next(i)) if (ends(now[i - 1]) && ends(now[i + was.length])) return i;
   return -1;
+}
+
+/** From where to where the whole lines go that hold a stretch of `text`, so they can be read. */
+const lines = (text: string, from: number, to: number): [number, number] => {
+  const end = text.indexOf("\n", to);
+  return [text.lastIndexOf("\n", from - 1) + 1, end < 0 ? text.length : end];
+};
+
+/**
+ * What a field shows once the file answered: `sent`, changed from `base`, is in `theirs`, and `mine` is what was typed on
+ * from it since. Where the file put the lines sent below somebody else's, the typing goes on in them there: laid like any
+ * change, it would go where they stood before, into the other's words.
+ */
+export function layOn(base: string, sent: string, mine: string, theirs: string): ReturnType<typeof lay> {
+  const was = stretch(base, sent);
+  const [start, end] = lines(sent, was.from, was.toB);
+  const [typed, put] = [stretch(sent, mine), sent.slice(start, end)];
+  if (theirs === sent || !put.trim() || !theirs.endsWith(`\n\n${put}`) || (mine !== sent && (typed.from < start || typed.to > end))) return lay(sent, mine, theirs);
+  const at = theirs.length - put.length;
+  return { text: theirs.slice(0, at) + mine.slice(start, end + mine.length - sent.length), move: (i) => (i < start ? carried(sent, theirs, i) : at + Math.min(i, end + mine.length - sent.length) - start) };
 }
 
 /** Its lines, without the spaces that end them and the blank ones around it. */
@@ -144,9 +162,10 @@ export function carried(was: string, now: string, at: number): number {
  * result and the selection into the element itself. Answers what the field shows then. Whoever calls it sets what they
  * compare the next key with in the same step: a text the field gets only when React draws lets a key in between be
  * read as if its writer had taken out what they never saw. React's own next draw finds the text there already.
+ * `base`: what `from` was changed from, where it is what this page sent last (layOn).
  */
-export function layInto(field: HTMLInputElement | HTMLTextAreaElement, from: string, mine: string, theirs: string, later = false): string {
-  const both = lay(from, mine, theirs, false, later);
+export function layInto(field: HTMLInputElement | HTMLTextAreaElement, from: string, mine: string, theirs: string, later = false, base?: string): string {
+  const both = base === undefined ? lay(from, mine, theirs, false, later) : layOn(base, from, mine, theirs);
   if (both.text === mine) return mine;
   const { selectionStart, selectionEnd } = field;
   const [start, end] = [both.move(selectionStart ?? 0), both.move(selectionEnd ?? 0)];

@@ -389,19 +389,20 @@ const had = (shown: Shown, edit: Edit): Shown => {
   const blocks = edited(shown.blocks, edit);
   return { blocks, sel: carrySel(shown, blocks) };
 };
-type Step = { before: Shown; after: Shown; group?: string; at: number; /** What it changed beside the blocks: the page's title, icon, tags and so on, as they were and as they became. */ page?: { before: Edit; after: Edit } };
+type Step = { before: Shown; after: Shown; group?: string; at: number; /** What it changed beside the blocks: the page's title, icon, tags and so on, as they were and as they became. */ page?: { before: Edit; after: Edit; /** Its files as the page's file had them, where `before` has what was typed in them last too. */ over?: Edit["filesFrom"] } };
 
 /**
  * What turns a step's page fields from what it left (`from`) to `to`, on the page as it is now: a field someone changed
  * since stays as they left it, and of the tags only the ones the step added or removed change.
  */
-function turned({ tags: left, files: held, ...from }: Edit, { tags: aim, files: put, ...to }: Edit, now: Page): Edit {
+function turned({ tags: left, files: held, ...from }: Edit, { tags: aim, files: put, ...to }: Edit, now: Page, over?: Edit["filesFrom"]): Edit {
   const back: Edit = Object.fromEntries(Object.entries(to).filter(([f]) => now[f as keyof typeof to & keyof Page] === from[f as keyof typeof from]));
   // Its files one at a time: one that was changed again since stays as it is.
   const files = Object.entries(put ?? {}).filter(([path]) => (now.files[path] ?? null) === (held?.[path] ?? null));
   if (files.length) {
     back.files = Object.fromEntries(files);
-    back.filesFrom = filesFrom(back.files, now.files);
+    // One it brings back may be there after all, with somebody else's words: it changes nothing in it but what was typed last (over).
+    back.filesFrom = { ...Object.fromEntries(files.flatMap(([path, text]) => (text === null ? [] : [[path, over?.[path] ?? text]]))), ...filesFrom(back.files, now.files) };
   }
   if (!left || !aim) return back;
   if (now.tags.join("\n") === left.join("\n")) return { ...back, tags: aim };
@@ -872,7 +873,7 @@ export class Editor {
       this.#rebuild(next, carrySel(to, next), UNDOING);
     }
     if (step.page) {
-      const back = again ? turned(step.page.before, step.page.after, this.#opts.page()) : turned(step.page.after, step.page.before, this.#opts.page());
+      const back = again ? turned(step.page.before, step.page.after, this.#opts.page()) : turned(step.page.after, step.page.before, this.#opts.page(), step.page.over);
       if (Object.keys(back).length) this.#opts.onChange(back);
     }
     this.#opts.onSelect();
@@ -1038,15 +1039,15 @@ export class Editor {
    * undo in one step, with what it changes beside the blocks (`was`: the page before). What is selected is let go:
    * the keyboard may be somewhere else.
    */
-  edit({ put, place, remove, from, filesFrom: _, ...page }: Edit, was: Page) {
+  edit({ put, place, remove, from, filesFrom: over, ...page }: Edit, was: Page) {
     if (!this.#editable) return;
     const next = edited(this.held, { ...(put && { put }), ...(place && { place }), ...(remove && { remove }), ...(from && { from }) });
     const drawn = next.length !== this.held.length || next.some((b, i) => !same(b, this.held[i]));
-    this.#both(page, was, drawn ? () => this.#rebuild(next) : undefined);
+    this.#both(page, was, drawn ? () => this.#rebuild(next) : undefined, over);
   }
 
-  /** A change to the blocks (`draw`) and to what is beside them (`page`; `was`: the page before), as one step to undo. */
-  #both(page: Edit, was: Page, draw?: () => void) {
+  /** A change to the blocks (`draw`) and to what is beside them (`page`; `was`: the page before), as one step to undo. `over`: its files as the page's file has them, where `was` has what was typed in them last too. */
+  #both(page: Edit, was: Page, draw?: () => void, over?: Edit["filesFrom"]) {
     const fields = Object.keys(page) as (keyof Edit & keyof Page)[];
     if (!draw && !fields.length) return;
     // A step of its own, whatever was typed in the second before it.
@@ -1057,14 +1058,14 @@ export class Editor {
       draw();
     }
     if (!fields.length) return;
-    const step = { before: { ...Object.fromEntries(fields.map((f) => [f, was[f]])), ...(page.files && { files: Object.fromEntries(Object.keys(page.files).map((path) => [path, was.files[path] ?? null])) }) }, after: page };
+    const step = { before: { ...Object.fromEntries(fields.map((f) => [f, was[f]])), ...(page.files && { files: Object.fromEntries(Object.keys(page.files).map((path) => [path, was.files[path] ?? null])) }) }, after: page, over };
     const drew = this.#undo.at(-1);
     if (drew && drew !== last) drew.page = step;
     else {
       this.#undo.push({ before: { blocks: this.blocks }, after: { blocks: this.blocks }, at: Date.now(), page: step });
       this.#redo = [];
     }
-    this.#opts.onChange(page.files ? { ...page, filesFrom: filesFrom(page.files, was.files) } : page);
+    this.#opts.onChange(page.files ? { ...page, filesFrom: over ?? filesFrom(page.files, was.files) } : page);
     this.#opts.onSelect();
   }
 

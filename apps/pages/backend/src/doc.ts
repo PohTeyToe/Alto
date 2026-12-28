@@ -346,6 +346,16 @@ export function sandboxFiles(text: string): SandboxFile[] {
 /** What the files of a sandbox page hold at most: how many, and all their text together. Each is as long as a block at most. */
 export const PROJECT = { files: 100, chars: 500_000 };
 
+/**
+ * What the file at `path` holds after the edit, with what somebody else changed in it since (filesFrom); undefined when it
+ * goes. One that was changed since isn't taken away.
+ */
+function fileAfter(page: Pick<Page, "files">, edit: Edit, path: string): string | undefined {
+  const [mine, from, now] = [edit.files![path]!, edit.filesFrom?.[path], page.files[path]];
+  if (from === undefined || now === undefined || now === from) return mine ?? undefined;
+  return mine === null ? now : lay(from, mine, now).text;
+}
+
 /** What an edit of `files` was made over (Edit.filesFrom), of the page's files as they were. */
 export const filesFrom = (files: Record<string, unknown>, was: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.keys(files).flatMap((path) => (was[path] === undefined ? [] : [[path, was[path]]])));
@@ -446,15 +456,22 @@ export function readEdit(input: unknown, page: Page): Edit {
       if (text !== null && (typeof text !== "string" || text.length > MAX.text)) throw new Error(`A file holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
       files[path] = text;
     }
-    const size = (of: Record<string, string | null>) => Object.values(of).reduce((sum, text) => sum + (text?.length ?? 0), 0);
-    const after = { ...page.files, ...files };
-    if (Object.values(after).filter((text) => text !== null).length > PROJECT.files) throw new Error(`A page holds at most ${PROJECT.files} files.`);
-    if (size(after) > Math.max(PROJECT.chars, size(page.files))) throw new Error(`A page's files hold at most ${PROJECT.chars.toLocaleString("en-US")} characters.`);
     edit.files = files;
     // Only compared with, never kept.
     const was = (typeof e.filesFrom === "object" && e.filesFrom ? e.filesFrom : {}) as Record<string, unknown>;
     const from = Object.fromEntries(Object.keys(files).flatMap((path) => (Object.hasOwn(was, path) && typeof was[path] === "string" ? [[path, was[path] as string]] : [])));
     if (Object.keys(from).length) edit.filesFrom = from;
+    // What they hold after it, both versions where two changed the same lines. An edit that makes them no longer goes through.
+    const after = { ...page.files };
+    for (const path of Object.keys(files)) {
+      const text = fileAfter(page, edit, path);
+      if (text === undefined) delete after[path];
+      else after[path] = text;
+      if ((text?.length ?? 0) > Math.max(MAX.text, page.files[path]?.length ?? 0)) throw new Error(`A file holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
+    }
+    const size = (of: Record<string, string>) => Object.values(of).reduce((sum, text) => sum + text.length, 0);
+    if (Object.keys(after).length > Math.max(PROJECT.files, Object.keys(page.files).length)) throw new Error(`A page holds at most ${PROJECT.files} files.`);
+    if (size(after) > Math.max(PROJECT.chars, size(page.files))) throw new Error(`A page's files hold at most ${PROJECT.chars.toLocaleString("en-US")} characters.`);
   }
   for (const flag of ["coverMotion", "pinned", "details"] as const) {
     if (e[flag] === undefined) continue;
@@ -597,14 +614,10 @@ export function apply(page: Page, edit: Edit): Set<string> {
   if (edit.details !== undefined && edit.details !== page.details) page.details = edit.details;
   if (edit.tags !== undefined && edit.tags.join("\n") !== page.tags.join("\n")) page.tags = edit.tags;
   if (edit.skill !== undefined && edit.skill !== page.skill) page.skill = edit.skill;
-  for (const [path, mine] of Object.entries(edit.files ?? {})) {
-    const [from, now] = [edit.filesFrom?.[path], page.files[path]];
-    const since = from !== undefined && now !== undefined && now !== from;
-    // One somebody else changed since isn't taken away, nor made longer than a file may be.
-    if (since && mine === null) continue;
-    const text = since && mine !== null ? lay(from, mine, now).text : mine;
-    if (text === null) delete page.files[path];
-    else if (now !== text && !(since && text.length > MAX.text)) page.files[path] = text;
+  for (const path of Object.keys(edit.files ?? {})) {
+    const text = fileAfter(page, edit, path);
+    if (text === undefined) delete page.files[path];
+    else if (page.files[path] !== text) page.files[path] = text;
   }
   return layBlocks(page, edit, BLOCKS);
 }

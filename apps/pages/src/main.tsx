@@ -100,6 +100,7 @@ import { IconPicker } from "./icon-picker";
 import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type Writer } from "./comments";
 import { Peers, whereNow, type Cursor } from "./peers";
 import { reach } from "./reach";
+import { unsaved } from "./code-field";
 import { Example, type Ran } from "./example";
 import { componentsOf } from "./react";
 import { Files, Sandbox, SandboxHead } from "./sandbox";
@@ -1320,7 +1321,7 @@ function Outline({ heads, reading, onGo }: { heads: Head[]; reading?: string; on
  * pages, this one or another (its pin, the page it is under). `people`: who has the page open now, this
  * person first.
  */
-function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWhere, author, who, self, send, onComment, onResolve, onUncomment, onRecomment, onReact, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; members?: LiveWorkerProfile[]; onMembers: () => void; cursors: Cursor[]; onWhere: (where: Where | undefined) => void; author?: { name?: string; image?: string; me: boolean }; who: (author: string) => Writer; self: Writer; send: (edit: Edit) => void; onComment: (comment: CommentInput) => void; onResolve: (id: string, resolved: boolean) => void; onUncomment: (id: string) => void; onRecomment: (id: string, text: string) => void; onReact: (id: string, reaction: string) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
+function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWhere, author, who, self, send, onComment, onResolve, onUncomment, onRecomment, onReact, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; members?: LiveWorkerProfile[]; onMembers: () => void; cursors: Cursor[]; onWhere: (where: Where | undefined) => void; author?: { name?: string; image?: string; me: boolean }; who: (author: string) => Writer; self: Writer; send: (edit: Edit) => Promise<boolean>; onComment: (comment: CommentInput) => void; onResolve: (id: string, resolved: boolean) => void; onUncomment: (id: string) => void; onRecomment: (id: string, text: string) => void; onReact: (id: string, reaction: string) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -1502,8 +1503,21 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   const annotate = (block: string) => (setAnnotating(false), setThread(undefined), setAbout({ block }));
   /** Its files as they run since Run was pressed: no example runs before. */
   const [ran, setRan] = useState<Ran>();
-  const run = () => (turn(false), setRan({ files }));
-  /** Takes its files as they were just made. What was typed in one is its field's to undo; a file added, renamed or deleted is the page's. */
+  const edited = useMemo(() => !!ran && ran.files !== files && JSON.stringify(ran.files) !== JSON.stringify(files), [ran, files]);
+  const run = () => {
+    // With what was typed last, which may still be on its way.
+    const now = unsaved.size ? files.map((f) => ({ ...f, text: unsaved.get(f.path) ?? f.text })) : files;
+    turn(false);
+    setRan({ files: now });
+  };
+  /** The files this person took away here, or renamed: what was last typed in one doesn't bring it back. */
+  const [taken] = useState(() => new Set<string>());
+  /** The files as last drawn: a field that goes saves from the draw before, which still has the file that was taken away. */
+  const there = useRef(state.files);
+  there.current = state.files;
+  /** Saves what was typed in one of its files, over `from`. */
+  const retype = async (path: string, text: string, from: string) => (taken.has(path) && !(path in there.current)) || send({ files: { [path]: text }, filesFrom: { [path]: from } });
+  /** Takes its files as they were just made, one added, renamed or deleted: a step the page's Undo knows. */
   const rewrite = (made: SandboxFile[]) => {
     const changed = { ...Object.fromEntries(files.filter((f) => !made.some((m) => m.path === f.path)).map((f) => [f.path, null])), ...Object.fromEntries(made.filter((m) => state.files[m.path] !== m.text).map((m) => [m.path, m.text])) };
     const edit: Edit = { files: changed, filesFrom: filesFrom(changed, state.files) };
@@ -1513,8 +1527,10 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
       say(errorText(e), true);
       return false;
     }
-    if (made.length === files.length && made.every((m) => m.path in state.files)) send(edit);
-    else editor?.edit(edit, state);
+    for (const [path, text] of Object.entries(changed)) text === null ? taken.add(path) : taken.delete(path);
+    // Undo brings one back with what was typed in it last, which may not have been sent yet.
+    const typed = Object.fromEntries([...unsaved].filter(([path]) => changed[path] === null));
+    editor?.edit(edit, { ...state, files: { ...state.files, ...typed } });
     return true;
   };
   const slash = canEdit ? editor?.slash : undefined;
@@ -1856,10 +1872,10 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
               name={state.title || "Untitled"}
               places={coding ? undefined : { all: heads, at: reading, onGo: goTo }}
               code={coding}
-              edited={!!ran && ran.files !== files}
+              edited={edited}
               running={!!ran}
               scripted
-              onCode={(code) => (turn(code), !code && ran && ran.files !== files && setRan({ files }))}
+              onCode={(code) => (turn(code), !code && edited && setRan({ files }))}
               onRun={run}
               onStop={() => setRan(undefined)}
             />
@@ -1867,7 +1883,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
           {project && annotating && <Annotate onPick={annotate} onClose={() => setAnnotating(false)} />}
           {coding && (
             <div className="project-code">
-              <Files name={file} files={files} most={PROJECT.files} canEdit={canEdit} dark={dark} onChange={rewrite} onProblem={(text) => say(text, true)} />
+              <Files name={file} files={files} most={PROJECT.files} canEdit={canEdit} dark={dark} onChange={rewrite} onText={retype} onProblem={(text) => say(text, true)} />
             </div>
           )}
           {/* Each folds open as it comes and shut as it goes (the kit's Fold), so the title under them never jumps. */}
@@ -2549,7 +2565,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
 /** `onSettled`: the page has the file's state, or its word on why it can't come. */
 function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state: served, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state: served, getState, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   // A file still served by a build from before pages had files, or could be skills, says none.
   const state = useMemo(() => served && { ...served, files: served.files ?? {}, skill: served.skill ?? null }, [served]);
   /** Where this page's person is in it, as last said to the file: said again only when it moves, a moment after it does. */
@@ -2603,7 +2619,9 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   page.current = state;
   // Every edit goes to the file as it is made: the page restarts once none is on its way.
   const unsent = useRef(0);
-  useEffect(() => alto.onRestart(() => !unsent.current), []);
+  /** Its files that this person took away last, not brought back since. */
+  const leaving = useRef(new Set<string>());
+  useEffect(() => alto.onRestart(() => !unsent.current && !unsaved.size), []);
 
   const settled = !!state || connection.degraded;
   useEffect(() => void (settled && onSettled()), [settled, onSettled]);
@@ -2613,22 +2631,32 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   /**
    * Sends the file an edit. One it would refuse (a block too long) is never sent: it says why, and the editor shows the
    * file's blocks again. Undo doesn't know of it: what takes away something written goes through the editor's edit.
+   * Answers whether the file has it.
    */
-  function send(raw: Edit) {
+  async function send(raw: Edit): Promise<boolean> {
     const now = page.current;
-    if (!now) return;
+    if (!now) return false;
     let edit: Edit;
     try {
       edit = readEdit(raw, now);
     } catch (e) {
       editor.current?.set(now.order.flatMap((id) => now.blocks[id] ?? []), true);
-      return said(errorText(e));
+      said(errorText(e));
+      return false;
     }
-    if (!Object.keys(edit).length) return;
+    if (!Object.keys(edit).length) return true;
+    for (const [path, text] of Object.entries(edit.files ?? {})) text === null ? leaving.current.add(path) : leaving.current.delete(path);
     unsent.current++;
-    commands
+    return commands
       .edit(edit)
-      .catch((e: unknown) => said(errorText(e)))
+      .then(
+        () => {
+          const stays = Object.keys(edit.files ?? {}).filter((path) => edit.files![path] === null && leaving.current.has(path) && getState()?.files?.[path] !== undefined);
+          if (stays.length) said(`Someone has changed ${stays.join(", ")} since, so ${stays.length > 1 ? "they stay" : "it stays"}.`, false);
+          return true;
+        },
+        (e: unknown) => (said(errorText(e)), false),
+      )
       .finally(() => unsent.current--);
   }
 

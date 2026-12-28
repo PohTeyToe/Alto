@@ -1,7 +1,8 @@
 // A file's code to type in, in Library's colors (alto-ui/code-colors). A text field has one color, so its own letters are
 // clear and the colored ones are drawn under it, in the same places.
 import { languageOf, readerOf, readTo, runsOf, type Colors } from "alto-ui/code-colors";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useSharedDraft } from "alto-ui/shared-draft";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 
 /** A text with its colors, as far as they are known. */
 type Colored = Colors & { text: string };
@@ -26,9 +27,33 @@ function moved(was: Colored, text: string): Colored {
   return now;
 }
 
-/** `hint`: what an empty one shows. `focus`: it opens with the keyboard in it, after what is there. */
-export function CodeField({ path, text, dark, canEdit, hint, focus, onType }: { path: string; text: string; dark: boolean; canEdit: boolean; hint?: string; focus?: boolean; onType: (text: string) => void }) {
+/** What stands in a code field and hasn't been sent to the page's file yet, by the path of its file. */
+export const unsaved = new Map<string, string>();
+
+/**
+ * One that others may type in too: what they write shows in it, and what is typed is saved in a pause, over what it was
+ * changed from (alto-ui/shared-draft).
+ */
+export function SharedCode({ text, onSave, ...props }: { path: string; text: string; dark: boolean; canEdit: boolean; onSave: (text: string, from: string) => Promise<boolean> }) {
+  const draft = useSharedDraft(text, onSave, { code: true });
+  useLayoutEffect(() => {
+    if (draft.value !== text) unsaved.set(props.path, draft.value);
+    return () => void unsaved.delete(props.path);
+  });
+  return <CodeField {...props} text={draft.value} draft={draft} />;
+}
+
+/** `hint`: what an empty one shows. `focus`: it opens with the keyboard in it, after what is there. `draft`: the field's own words (SharedCode). */
+export function CodeField({ path, text, dark, canEdit, hint, focus, draft, onType }: { path: string; text: string; dark: boolean; canEdit: boolean; hint?: string; focus?: boolean; draft?: ReturnType<typeof useSharedDraft>; onType?: (text: string) => void }) {
   const field = useRef<HTMLTextAreaElement>(null);
+  // With a draft the field has its own text, which React doesn't set: a key that comes before React has drawn the last one
+  // would have it put the text before back, and the caret at the end. What others write the draft puts in itself (layInto),
+  // and here while nobody is in it.
+  const [first] = useState(text);
+  useLayoutEffect(() => {
+    const el = field.current!;
+    if (draft && el.value !== text && document.activeElement !== el) el.value = text;
+  }, [text]);
   useEffect(() => {
     if (!focus) return;
     field.current!.focus({ preventScroll: true });
@@ -79,20 +104,20 @@ export function CodeField({ path, text, dark, canEdit, hint, focus, onType }: { 
           className="sandbox-text"
           placeholder={hint}
           aria-label={path}
-          value={text}
+          {...(draft ? { ...draft, value: undefined, defaultValue: first } : { value: text, onChange: (e: ChangeEvent<HTMLTextAreaElement>) => onType?.(e.target.value) })}
           readOnly={!canEdit}
           wrap="off"
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          onChange={(e) => onType(e.target.value)}
           onKeyDown={(e) => {
             // Tab is two spaces in code, not the way out of it.
             if (e.key !== "Tab" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !canEdit) return;
             e.preventDefault();
             const field = e.currentTarget;
             field.setRangeText("  ", field.selectionStart, field.selectionEnd, "end");
-            onType(field.value);
+            // As if it was typed: the field hears no event of its own for it.
+            field.dispatchEvent(new Event("input", { bubbles: true }));
           }}
         />
       </div>
