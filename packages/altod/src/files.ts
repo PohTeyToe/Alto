@@ -213,13 +213,17 @@ function makeSealKey(dataDir: string, id: string) {
 const schedulesIn = (
   db: DatabaseSync,
   id: string,
-  o: Pick<FilesOptions, "now" | "setWake">,
+  o: Pick<FilesOptions, "now" | "setWake" | "unarmed">,
   log?: ScheduleRuntime["log"],
 ) =>
   new Schedules({
     exec: (q, ...a) => db.prepare(q).all(...a),
     atomic: (fn) => transaction(db, fn),
-    setAlarm: (at) => o.setWake(id, at),
+    setAlarm: (at) => {
+      o.setWake(id, at);
+      // An overdue wake can check this file again before arm() resolves.
+      o.unarmed.delete(id);
+    },
     now: o.now,
     ...(log ? { log } : {}),
   });
@@ -350,10 +354,7 @@ export async function armSchedules(
       o.onLog?.(id, `Could not note which build its data is from; its next call tries again: ${messageOf(e)}`);
     }
     // A note can fail while its alarm is readable. Retrying just the note mustn't repeat a wake in progress.
-    if (o.unarmed.has(id)) {
-      await schedulesIn(db, id, o).arm();
-      o.unarmed.delete(id);
-    }
+    if (o.unarmed.has(id)) await schedulesIn(db, id, o).arm();
   } finally {
     db.close();
   }
@@ -564,6 +565,7 @@ function openFile(o: FilesOptions) {
     let retryWithoutAlarm = false;
     const clock = {
       now: o.now,
+      unarmed: o.unarmed,
       setWake(file: string, at: number | null) {
         o.setWake(file, at);
         retryWithoutAlarm = false;
@@ -579,7 +581,6 @@ function openFile(o: FilesOptions) {
         ctx.abort();
         throw openError(o, id, e);
       }
-      o.unarmed.delete(id);
     };
     const offered = {
       profiles: () => people,
