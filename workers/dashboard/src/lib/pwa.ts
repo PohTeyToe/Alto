@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { serviceWorkers } from "../../../sandbox/src/service-worker";
 import { fileShellError } from "./error-filing";
-import { errorMessage } from "./error-reports";
+import { reportMessage } from "./error-reports";
 import { appsInUse } from "../tabs/tabs";
 import { onActivity, workInFlight } from "./work";
 
@@ -91,7 +91,7 @@ async function register() {
   // Refused where the browser blocks workers, and failed when sw.js didn't load: Alto runs without it, and the next
   // load tries again.
   const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((e: unknown) => {
-    if (navigator.onLine) fileShellError("service-worker", errorMessage(e));
+    if (navigator.onLine) fileShellError("service-worker", reportMessage(e));
   });
   if (!reg) return;
   registration = reg;

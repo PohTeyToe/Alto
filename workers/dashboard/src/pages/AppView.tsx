@@ -2,7 +2,7 @@ import { shownExtension } from "alto-ui/file-kinds";
 import { activeAppId, fileAddress, setFileAddress } from "../tabs/navigation/addresses";
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
-import { errorMessage } from "../lib/error-reports";
+import { reportMessage } from "../lib/error-reports";
 import { publisherLabel } from "../lib/publisher";
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -610,7 +610,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         setError(e.message);
         // Read or update failed before the frame launched: a refusal too (launch files its own). Before the file named
         // its app, or with the app unreadable, it is the shell's own.
-        const shell = () => fileShellError("open-failed", errorMessage(e));
+        const shell = () => fileShellError("open-failed", reportMessage(e));
         if (!appId) return shell();
         getApp(appId).then((a) => (a ? reportOpenRefusal(a, (e as { code?: unknown }).code, e.message, id) : shell()), shell);
       });
@@ -1159,7 +1159,7 @@ function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) 
   const update = async () => {
     setUpdating(true);
     setFailed(undefined);
-    const r = await updateGone(app.id).catch((e: unknown) => ({ status: "failed" as const, error: errorMessage(e) }));
+    const r = await updateGone(app.id).catch((e: unknown) => ({ status: "failed" as const, error: errorText(e) }));
     if (r.status === "updated") return onUpdated();
     setUpdating(false);
     setFailed(
@@ -1257,7 +1257,7 @@ function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; a
     const source = found.current?.status === "found" ? found.current : await look().catch((): FloorUpdate => ({ status: "unknown" }));
     if (source.status === "updated") return onUpdated();
     if (source.status === "none") return none();
-    const r = source.status === "found" ? await source.install().catch((e: unknown): { status: "failed"; error: string } => ({ status: "failed", error: errorMessage(e) })) : undefined;
+    const r = source.status === "found" ? await source.install().catch((e: unknown): { status: "failed"; error: string } => ({ status: "failed", error: errorText(e) })) : undefined;
     if (r?.status === "updated") return onUpdated();
     found.current = undefined;
     // That source had nothing newer after all (a host's build is named by URL only): ask the rest again.

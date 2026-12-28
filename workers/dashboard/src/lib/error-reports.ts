@@ -130,8 +130,8 @@ function cleanReport(raw: unknown): Omit<ErrorReport, "count"> | undefined {
   return { code, message, ...(route && { route }) };
 }
 
-/** An error's message as a report carries it: "Name: message", its first line, clipped. */
-export function errorMessage(e: unknown): string {
+/** An error's message as a report carries it: "Name: message", its first line, clipped. A page shows errorText (components/ErrorBoundary.tsx). */
+export function reportMessage(e: unknown): string {
   let text: string;
   try {
     text = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
