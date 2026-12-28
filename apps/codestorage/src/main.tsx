@@ -99,7 +99,9 @@ import { htmlOf, TooMuch } from "./markdown-html";
 import { bringIn, MoveFailed } from "./move";
 import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, hasRepo, loadFiles, openFs, putMeta, type RepoMeta } from "./store";
-import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, same, since, unclaimed, write, type Kept, type Staged } from "./staged";
+import { together } from "./there";
+import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, since, unclaimed, write, type Kept, type Staged } from "./staged";
+import { same } from "./versions";
 import { ago } from "alto-ui/ago";
 import { Boundary } from "alto-ui/boundary";
 import { hasMarks, MARKS_NOTE, showMarks } from "alto-ui/hidden-marks";
@@ -345,6 +347,8 @@ function draftSoon(ms = 0) {
   clearTimeout(draftTimer);
   draftTimer = setTimeout(() => void saveStaged().catch(fail), ms);
 }
+// Back from the browser's back/forward cache: what was put down as it went is taken in before it is changed again.
+addEventListener("pageshow", (e: PageTransitionEvent) => e.persisted && started && void saveStaged().catch(fail));
 // Nothing staged waits for a page that goes.
 const saveNow = () => void (started && !isNothing(since(kept, { changes, bases, message })) && saveStaged().catch(() => {}));
 onPageAway(saveNow, () => started && part(slot(), THIS_PAGE, since(kept, { changes, bases, message })));
@@ -361,7 +365,11 @@ function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boo
     // Against what the save before this one left: what was taken back while that was on its way goes, too.
     if (of === era) change = { ...since(kept, (was = now())), committed };
     const there = await write(id, at, change);
-    if (!isNothing(change)) channel.postMessage({ type: "draft", id, at });
+    if (!isNothing(change)) {
+      channel.postMessage({ type: "draft", id, at });
+      // A message a moment after its last word, a file at once.
+      if (of === era) togetherSoon(change.put.length || change.drop.length || committed ? 0 : 1000);
+    }
     if (of !== era) return false;
     kept = there;
     const next = new Map(changes);
@@ -395,6 +403,52 @@ function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boo
   return run;
 }
 
+/** Where the person's changes are besides this browser: on the server too, or why not. */
+let there: "saved" | "saving" | "slow" | "offline" | "full" = "saved";
+let thereTimer: ReturnType<typeof setTimeout> | undefined;
+let thereRun: Promise<void> | undefined;
+const sayThere = (next: typeof there) => {
+  if (there !== next) ((there = next), redraw());
+};
+/** Brings this device's and the server's together (there.ts), `ms` from now. A repository of this device has no other place. */
+function togetherSoon(ms = 0) {
+  if (!server || !whose || whose === "nobody") return;
+  clearTimeout(thereTimer);
+  thereTimer = setTimeout(() => void bringTogether(), ms);
+}
+async function bringTogether() {
+  // One at a time: what changed meanwhile goes with the next.
+  if (thereRun) return void thereRun.finally(() => togetherSoon());
+  const of = era;
+  const at = slot();
+  if (!server || !whose) return;
+  if (there === "saved") there = "saving";
+  const slow = setTimeout(() => of === era && there === "saving" && sayThere("slow"), 2000);
+  const run = () => together(server!, id, at, whose!.slice(whose!.indexOf(" ") + 1), canWrite);
+  thereRun = (async () => {
+    try {
+      // Two windows of theirs would each send the same.
+      await (navigator.locks ? navigator.locks.request(`codestorage:there:${at}`, run) : run());
+      channel.postMessage({ type: "draft", id, at });
+      if (of !== era) return;
+      sayThere("saved");
+      if (await saveStaged()) await render();
+    } catch (e) {
+      if (of !== era) return;
+      const code = e instanceof CloudError ? e.code : "";
+      if (code === "draft-full" || code === "draft-file") return sayThere("full");
+      // Somebody else is signed in: Alto starts the page again.
+      if (code === "another-person") return;
+      sayThere("offline");
+      togetherSoon(code === "access-changed" ? 1000 : 30_000);
+    } finally {
+      clearTimeout(slow);
+    }
+  })();
+  await thereRun.finally(() => (thereRun = undefined));
+}
+addEventListener("online", () => started && togetherSoon());
+
 /** It moved here from this device as they opened it, so its changes are theirs. */
 let adopted = false;
 /** The page has the changes of who it is now: what it has from before that was known goes along, never to somebody else. */
@@ -417,6 +471,7 @@ async function followStaged() {
   // Kept under their name by now. What else is there stays, and is asked about.
   if (theirs) await movedOut(id, before, along);
   if (of !== era) return;
+  togetherSoon();
   await askWhose(now);
 }
 async function askWhose(who: string) {
@@ -1655,6 +1710,8 @@ const own: Own = ownKept({
       // Kept for them, and gone from the page.
       void saveStaged().catch(() => {});
       era++;
+      clearTimeout(thereTimer);
+      there = "saved";
       whose = undefined;
       kept = nothing();
       // Nor a page that says what they staged.
@@ -2556,6 +2613,13 @@ async function readBar() {
   bar = { n: (bar?.n ?? 0) + 1, items };
 }
 
+/** What the bar says of where they are. Nothing while they are on the server too. */
+const WHERE = {
+  slow: "Saving…",
+  offline: "Saved only in this browser. It goes to the server once you're online.",
+  full: "Saved only in this browser: commit or discard something.",
+};
+
 function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
   const name = useRef<HTMLInputElement>(null);
   const email = useRef<HTMLInputElement>(null);
@@ -2577,6 +2641,7 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
           <summary className="flex cursor-pointer list-none items-center gap-1.5 text-meta font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
             <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
             {`${changes.size} ${changes.size === 1 ? "change" : "changes"} not committed`}
+            {there in WHERE && <span role="status" className="font-normal">{`· ${WHERE[there as keyof typeof WHERE]}`}</span>}
           </summary>
           <Boundary>
             <ul className="mt-1.5 max-h-48 overflow-y-auto">
@@ -3167,6 +3232,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && view === "repos") return void render();
   if (document.visibilityState !== "visible" || !server) return;
   server.reset();
+  togetherSoon();
   void (async () => {
     moveTo(await server!.head(branch));
     const moved = await movedUnder(head);

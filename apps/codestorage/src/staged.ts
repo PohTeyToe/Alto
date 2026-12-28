@@ -11,7 +11,7 @@
 //
 // Those that no person's name is on are never shown: the person is asked whether they are theirs, once, and hears nothing of
 // what is in them. One they said isn't theirs stays as it is, whatever else they claim.
-import { inDrafts, PARTING, putParting, type Draft } from "./store";
+import { inDrafts, PARTING, putParting, type Draft, type Sent } from "./store";
 import { beside, same } from "../shared/versions";
 export { same };
 
@@ -26,7 +26,8 @@ export const nothing = (): Kept => ({ changes: new Map(), bases: new Map(), mess
 const keptOf = (d: Draft | undefined): Kept => ({ changes: new Map(d?.changes), bases: new Map(d?.bases), message: d?.message ?? "" });
 const holds = (d: Kept) => d.changes.size > 0 || !!d.message;
 const put = (all: Map<string, Draft>, id: string, { changes, bases, message }: Kept) =>
-  holds({ changes, bases, message }) ? all.set(id, { ...all.get(id), id, changes: [...changes], bases: [...bases].filter(([p]) => changes.has(p)), message }) : all.delete(id);
+  // One that the server has more of stays, to say there what is gone.
+  holds({ changes, bases, message }) || all.get(id)?.sent?.files.length || all.get(id)?.sent?.message.text ? all.set(id, { ...all.get(id), id, changes: [...changes], bases: [...bases].filter(([p]) => changes.has(p)), message }) : all.delete(id);
 
 /** What a page changed since it last read `was`: only that is written, so two windows' changes come together. */
 export function since(was: Kept, now: Kept) {
@@ -70,6 +71,22 @@ export const write = (repo: string, at: string, change: Since): Promise<Kept> =>
     if (change.message !== undefined) now.message = change.message;
     put(all, at, now);
     return now;
+  });
+
+/** What is at `at` now, and what of it the server had. */
+export const read = (repo: string, at: string): Promise<Kept & { sent?: Sent }> =>
+  inDrafts(repo, (all) => {
+    const had = all.size;
+    const now = whole(all, at);
+    if (all.size !== had) put(all, at, now);
+    return { ...now, sent: all.get(at)?.sent };
+  });
+/** Puts what `change` makes of what is at `at`, with what the server has of it. */
+export const settle = (repo: string, at: string, change: (now: Kept) => { now: Kept; sent: Sent }): Promise<void> =>
+  inDrafts(repo, (all) => {
+    const { now, sent } = change(whole(all, at));
+    all.set(at, { ...(all.get(at) ?? { id: at, changes: [], message: "" }), sent });
+    put(all, at, now);
   });
 
 /** Keeps what of `change` adds something, as page `page` goes. */

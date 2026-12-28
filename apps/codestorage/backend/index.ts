@@ -44,7 +44,7 @@ import { FILES_MAX, SqlFs } from "./sqlfs";
 const PACK_AT = 10_000;
 const PACK_BATCH = 2_000;
 const PACK_BATCH_BYTES = 16 * 1024 * 1024;
-import { DraftRefused, Drafts, readChange, readPart, readPath } from "./drafts";
+import { DraftRefused, Drafts, readChange, readFrame, readPart, readPath } from "./drafts";
 import { PackIntake, UNFINISHED_MS } from "./intake";
 import { bundleHead, parseBundleHead } from "../shared/bundle";
 
@@ -451,7 +451,10 @@ export class Repo extends DurableObject<Env> {
     try {
       const body = await readBody(request, CALL_MAX);
       // At a read too: a restore can bring back some that nobody saves again.
-      this.#sweepLater();
+      await this.#sweepLater();
+      // Each call says whose the page takes them for: another account may have signed in in the browser while it was on its
+      // way. It is only compared: whose they are is the caller.
+      if (readFrame(body).head.as !== user) return error(409, "another-person", "Somebody else is signed in now.");
       if (call === "read") return json(this.#drafts.read(user));
       if (call === "file") {
         const there = this.#drafts.file(user, readPath(body));
@@ -473,7 +476,7 @@ export class Repo extends DurableObject<Env> {
       }
       if (call === "save") {
         const now = this.#drafts.save(user, readChange(body));
-        this.#sweepLater();
+        await this.#sweepLater();
         return json(now);
       }
       return error(404, "not-found", "Not found.");
@@ -487,17 +490,22 @@ export class Repo extends DurableObject<Env> {
   }
 
   /** Looks once a day who of those with uncommitted changes is still on the file, for as long as there are any (drafts.ts sweep). */
-  #sweepLater() {
+  async #sweepLater() {
     const at = this.#drafts.sweepDue();
     if (at === undefined) return;
-    this.ctx.waitUntil(this.env.alto.schedule(new Date(at), null, { key: "drafts" }).catch(() => this.#drafts.sweepOff()));
+    try {
+      // Once a day, so a call can wait for it. (Not every host has ctx.waitUntil.)
+      await this.env.alto.schedule(new Date(at), null, { key: "drafts" });
+    } catch {
+      this.#drafts.sweepOff();
+    }
   }
 
   async onSchedule(): Promise<void> {
     const { owner, roles } = await this.env.alto.members();
     this.#drafts.sweepOff();
     this.#drafts.sweep(new Set([owner, ...Object.keys(roles)]));
-    this.#sweepLater();
+    await this.#sweepLater();
   }
 
   // --- The app's calls

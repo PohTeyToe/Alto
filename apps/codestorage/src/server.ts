@@ -37,6 +37,14 @@ export interface PersonsTokens {
 
 const uploadId = () => `u${crypto.randomUUID().replace(/-/g, "")}`;
 
+/** What the server has of a person's uncommitted changes (backend/drafts.ts DraftState). */
+export interface DraftThere {
+  message: { text: string; v: number };
+  files: { path: string; v: number; base?: string | null; size: number | null }[];
+}
+/** The most bytes of files in one call: Alto carries 1 MB in all. */
+const DRAFT_CALL = 800 * 1024;
+
 export class ServerRepo {
   private refsNow?: Promise<Refs>;
   /** Answers about one commit, which never change. */
@@ -59,6 +67,54 @@ export class ServerRepo {
 
   private post<T>(path: string, body: unknown): Promise<T> {
     return this.json<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  }
+
+  // --- What the person hasn't committed (backend/drafts.ts). `as`: whose they are, by the app's token: the server refuses when somebody else is signed in by now.
+
+  private async draft(call: string, head: Record<string, unknown>, parts: Uint8Array[] = [], missing = false): Promise<Response> {
+    const said = new TextEncoder().encode(JSON.stringify(head));
+    const body = new Uint8Array(4 + said.length + parts.reduce((n, p) => n + p.byteLength, 0));
+    new DataView(body.buffer).setUint32(0, said.length);
+    body.set(said, 4);
+    let at = 4 + said.length;
+    for (const p of parts) (body.set(p, at), (at += p.byteLength));
+    return this.res(`/draft/${call}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body }, missing);
+  }
+  async draftRead(as: string): Promise<DraftThere> {
+    return (await this.draft("read", { as })).json() as Promise<DraftThere>;
+  }
+  async draftDiscard(as: string): Promise<DraftThere> {
+    return (await this.draft("discard", { as })).json() as Promise<DraftThere>;
+  }
+  /** One changed file's bytes and version; undefined where it is gone. */
+  async draftFile(as: string, path: string): Promise<{ data: Uint8Array; v: number } | undefined> {
+    const res = await this.draft("file", { as, path }, [], true);
+    if (res.status === 404) return undefined;
+    return { data: new Uint8Array(await res.arrayBuffer()), v: Number(res.headers.get("x-draft-v")) };
+  }
+  /** Saves a change, in as many calls as it takes, and answers what is there after the last. */
+  async draftSave(as: string, { put, drop, message }: { put: { path: string; was?: number; base?: string | null; data: Uint8Array | null }[]; drop: { path: string; was: number }[]; message?: { text: string; was?: number } }): Promise<DraftThere> {
+    let answer: DraftThere | undefined;
+    let head: Record<string, unknown>[] = [];
+    let parts: Uint8Array[] = [];
+    let size = 0;
+    const send = async (last = false) => {
+      answer = (await (await this.draft("save", { as, put: head, ...(last ? { drop, message } : {}) }, parts)).json()) as DraftThere;
+      [head, parts, size] = [[], [], 0];
+    };
+    for (const { data, ...p } of put) {
+      if (data && data.byteLength > DRAFT_CALL) {
+        const id = crypto.randomUUID();
+        for (let n = 0; n * DRAFT_CALL < data.byteLength; n++) await this.draft("part", { as, id, n }, [data.subarray(n * DRAFT_CALL, (n + 1) * DRAFT_CALL)]);
+        head.push({ ...p, upload: id });
+        continue;
+      }
+      if (head.length && (size + (data?.byteLength ?? 0) > DRAFT_CALL || head.length >= 500)) await send();
+      head.push({ ...p, size: data && data.byteLength });
+      if (data) (parts.push(data), (size += data.byteLength));
+    }
+    await send(true);
+    return answer!;
   }
 
   /** Branches, the default one, the name and the caller's role, read once until something changes. */

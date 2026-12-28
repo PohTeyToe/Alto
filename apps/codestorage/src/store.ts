@@ -28,6 +28,13 @@ export interface Draft {
   /** Each changed path's blob id when it was first changed (null: none there). A draft from before them has none. */
   bases?: [string, string | null][];
   message: string;
+  /** What the server had of these when this device last heard (there.ts). None: it never did, or they are of a repository on this device. */
+  sent?: Sent;
+}
+export interface Sent {
+  /** Each path's version there, with the blob id it had (null: deleted) and its base's (undefined: not known). */
+  files: [string, { v: number; oid: string | null; base?: string | null }][];
+  message: { text: string; v: number };
 }
 
 let dbPromise: Promise<IDBDatabase> | undefined;
