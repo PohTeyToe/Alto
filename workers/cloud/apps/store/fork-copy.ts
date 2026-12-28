@@ -77,8 +77,8 @@ export const COPIER_CLASS = "Copier";
  * - Private tables: those named _private_…, in any case. Such a table holds what each person on the file has for themselves
  *   alone, and its app gives it to nobody else. The file's owner gets these copies, so it isn't in them.
  *   Which apps have some, as of Dec 28, 2026 (the runbooks point here): Forge alone, for changes that aren't committed yet
- *   (apps/codestorage/backend/drafts.ts). Its page doesn't fill them yet: till then those are only in the person's own browser,
- *   where we can't delete them.
+ *   (apps/codestorage/backend/drafts.ts). Each device of the person's has a copy in its browser, which we can't delete: it is
+ *   shown to nobody else, and goes once that browser opens the repository after they committed or discarded it.
  *
  * What a private table keeps to: its name is written out in the app's code (namesPrivate), it has a column named "user", the
  * person's id as the app knows them, and no trigger is on it or names it. A row under a person is work of theirs: none is left

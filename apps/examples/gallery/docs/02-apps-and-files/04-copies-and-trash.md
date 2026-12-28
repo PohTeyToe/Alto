@@ -71,4 +71,6 @@ Alto cloud keeps deleted files for **30 days**. You can put a file back even whe
 
 **Delete forever** in a file’s **…** menu and **Empty Trash** are permanent. They delete files for everyone. Check the list carefully. It can also include ended agent sessions.
 
+Other people may have work in a file that only they can see, such as changes they haven’t committed in Forge. The owner and editors can’t see it. Alto says so before you delete such a file for good. After the 30 days it’s deleted without that question.
+
 Only Alto cloud has this Trash, and only with an account. Signed out, what you delete is gone for good.

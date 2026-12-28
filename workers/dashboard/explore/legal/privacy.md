@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated December 27, 2026
+Last updated December 28, 2026
 
 Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page says what Alto keeps about you, who else gets it, and what you can do about it. It covers alto-os.com, Alto for Mac, the Alto cloud and Alto's command line tools. Questions: [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com).
 
@@ -38,7 +38,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 ## What stays with you
 
-- Drafts of apps you build, some settings, and an ElevenLabs key are stored in your browser. So is an Anthropic key you save while signed out. So are your conversations in Alto's earlier chat: they go to your account only if you say yes to moving them.
+- Drafts of apps you build, some settings, and an ElevenLabs key are stored in your browser. A copy of changes you haven't committed in Forge is, too. So is an Anthropic key you save while signed out. So are your conversations in Alto's earlier chat: they go to your account only if you say yes to moving them.
 - Files on a host you run yourself are stored there, not with us. Only webhooks sent through our relay wait on our servers, for up to three days.
 
 ## Why we use it
@@ -108,6 +108,7 @@ We are in the United States, and so is our sign-in database. Files in Alto's clo
 
 - **Files, connections and settings:** until you delete them or your account.
 - **Files in Trash:** 30 days, then they are deleted. You can also delete them at once.
+- **What only you can see in a file,** such as changes you haven't committed in Forge: until you commit or discard it, the file is deleted for good, or you delete your account. If you are taken off the file, for 30 more days. The file's owner and editors can't see it.
 - **Files without an owner:** deleted after 90 days without anyone opening them.
 - **The code for something you removed from Home:** as long as your account, with the time you removed it.
 - **Apps you publish:** for good, also after you delete your account, since other people's files run on them. You can take them out of the store.
