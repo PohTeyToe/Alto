@@ -25,6 +25,7 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
+import { markOf, notAsRead, unsaid } from "alto-ui/as-seen";
 
 import { endsOf, middle, turn, type Pt } from "../../src/geometry";
 import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type AgentNames, type Patch, type Peer, type Presence, type Settings, type State } from "./board";
@@ -161,6 +162,8 @@ interface CanvasFile {
 
 /** An item as an agent is told of it: a stroke with the count of its points, which `get` gives. */
 const brief = (item: Item) => (item.kind === "pen" ? { ...item, points: item.points.length / 2 } : item);
+/** An item as an agent reads it: one with words has a rev, which it names to write over them or to take it off. */
+const withRev = <T extends object>(item: T): T => ("text" in item && typeof item.text === "string" ? { ...item, rev: markOf(item.text) } : item);
 
 const ITEM = {
   type: "object",
@@ -333,21 +336,34 @@ const CanvasHost = resource((file: CanvasFile) => {
     },
   });
 
+  /**
+   * An agent's change of items' words, or their removal: only over the words it read, each by its rev; one that isn't as it
+   * read it stops the whole call. What it says to one that names none.
+   */
+  const asRead = (named: { id: string; rev?: unknown }[]): { note?: string } => {
+    const worded = named.flatMap(({ id, rev }) => {
+      const item = state.items.find((i) => i.id === id);
+      return item && "text" in item && item.text ? [{ id, rev, text: item.text }] : [];
+    });
+    const stale = worded.filter(({ rev, text }) => rev !== undefined && rev !== markOf(text));
+    if (stale.length) throw new StatewireReject(`Nothing was done. ${stale.map(({ id, text }) => notAsRead(`Item ${id}`, markOf(text), text)).join("\n\n")}`, { code: "stale" });
+    return worded.some(({ rev }) => rev === undefined) ? { note: unsaid("rev") } : {};
+  };
   const mcp = useMcpServer({
     name: "canvas",
     instructions: `A board without edges, holding shapes, sticky notes, text, lines and arrows between things, pen strokes and pictures. list reads it, get reads items in full, add puts items on it, change changes fields of items by id, remove takes items off, settings reads or changes the board's settings. wait_for_events waits for added, a new item from the page or another agent.\n\n${HELP}`,
     tools: {
       list: tool({
-        description: "The board: its items, lowest in the pile first, and its settings. A pen stroke comes with the count of its points instead of the points; get answers them.",
+        description: "The board: its items, lowest in the pile first, and its settings. An item with words has a rev, which change and remove ask for. A pen stroke comes with the count of its points instead of the points; get answers them.",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ items: state.items.map(brief), settings: state.settings }),
+        execute: () => ({ items: state.items.map((i) => withRev(brief(i))), settings: state.settings }),
       }),
       get: tool({
         description: "Items in full, by their ids, pen strokes with their points.",
         parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
         annotations: { readOnlyHint: true },
-        execute: ({ ids }) => ({ items: state.items.filter((i) => (ids as string[]).includes(i.id)) }),
+        execute: ({ ids }) => ({ items: state.items.filter((i) => (ids as string[]).includes(i.id)).map(withRev) }),
       }),
       add: tool({
         description: "Puts items on the board. Each needs its kind; the rest is filled in when left out: an id, a place at the board's middle, a usual size and look, and the top of the pile. To join two items, add a line with from and to as their ids. Answers the ids, in order.",
@@ -361,24 +377,31 @@ const CanvasHost = resource((file: CanvasFile) => {
         },
       }),
       change: tool({
-        description: "Changes items: each change is an item's id and the fields to change, such as { id, x, y } to move it or { id, text } to rewrite it. null takes group, lock, from or to away. A change for an item that is gone does nothing. Answers the ids changed.",
+        description: "Changes items: each change is an item's id and the fields to change, such as { id, x, y } to move it or { id, rev, text } to rewrite it: rev is the one list, get or change answered for its words, and where somebody has changed those since, the whole call is refused, with what they say now. null takes group, lock, from or to away. A change for an item that is gone does nothing. Answers the ids changed, and the new revs of those rewritten, by id.",
         parameters: { type: "object", properties: { changes: { type: "array", items: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } }, required: ["changes"] },
         annotations: { idempotentHint: true },
         execute: async ({ changes }, { caller }) => {
-          const made = await commands.as(caller).change(changes as Patch[]);
+          const all = (Array.isArray(changes) ? changes : []) as (Patch & { rev?: unknown })[];
+          const rewritten = all.filter((c) => c && "text" in c);
+          const said = asRead(rewritten);
+          const done = commands.as(caller).change(Array.isArray(changes) ? all.map((c) => (c && typeof c === "object" ? (({ rev: _, ...patch }) => patch as Patch)(c) : c)) : (changes as Patch[]));
+          // Before anything is waited for: another call may change them.
+          const revs = Object.fromEntries(rewritten.flatMap(({ id }) => state.items.flatMap((i) => (i.id === id && "text" in i && typeof i.text === "string" ? [[id, markOf(i.text)]] : []))));
+          const made = await done;
           worked(caller, made.ids);
-          return made;
+          return { ...made, ...(rewritten.length && { revs }), ...said };
         },
       }),
       remove: tool({
-        description: "Takes items off the board, by their ids. They are gone for everyone on it.",
-        parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+        description: "Takes items off the board, by their ids. They are gone for everyone on it. revs: for each item with words, by its id, the rev list, get or change answered for it. Where somebody has changed the words of one since, the whole call is refused, with what it says now.",
+        parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" } }, revs: { type: "object" } }, required: ["ids"] },
         annotations: { destructiveHint: true, idempotentHint: true },
-        execute: async ({ ids }, { caller }) => {
+        execute: async ({ ids, revs }, { caller }) => {
+          const said = asRead((Array.isArray(ids) ? ids : []).map((id) => ({ id: id as string, rev: (revs as Record<string, unknown> | undefined)?.[id as string] })));
           const at = Array.isArray(ids) ? tipOf(ids, state.items) : undefined;
           const removed = await commands.as(caller).remove(ids as string[]);
           worked(caller, [], at);
-          return removed;
+          return { ...removed, ...said };
         },
       }),
       settings: tool({

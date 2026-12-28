@@ -23,7 +23,7 @@ import { StatewireReject, useStatewireCommands, useStatewireState } from "statew
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { asSeen } from "alto-ui/as-seen";
+import { asSeen, markOf, notAsRead, unsaid } from "alto-ui/as-seen";
 import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, written, type Color, type Note, type State } from "./board";
 
 export type { State };
@@ -177,16 +177,24 @@ const StickiesHost = resource((file: StickiesFile) => {
     },
   });
 
+  /** An agent's change of a sticky's words, or its removal: only over the words it read (`rev`). What it says to one that names none. */
+  const asRead = (id: string, rev: string | undefined): { note?: string } => {
+    const text = state.notes.find((n) => n.id === id)?.text;
+    if (!text) return {};
+    if (rev === undefined) return { note: unsaid("rev") };
+    if (rev !== markOf(text)) throw new StatewireReject(`Nothing was done. ${notAsRead("That sticky", markOf(text), text)}`, { code: "stale" });
+    return {};
+  };
   const mcp = useMcpServer({
     name: "stickies",
     instructions:
       "A board of sticky notes, each at a place of its own. list reads them, add puts one up, write changes one's words, paint its color, move its place, remove takes one down, each by its id. wait_for_events waits for added, a new sticky from the page or another agent.",
     tools: {
       list: tool({
-        description: "The board's stickies, oldest first: each with its id, text, color, where it is (x, y: its top left corner, in pixels from the board's) and when it was added.",
+        description: "The board's stickies, oldest first: each with its id, text, its rev (which write and remove ask for), color, where it is (x, y: its top left corner, in pixels from the board's) and when it was added.",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ notes: state.notes }),
+        execute: () => ({ notes: state.notes.map((n) => ({ ...n, rev: markOf(n.text) })) }),
       }),
       add: tool({
         description: `Puts up a sticky, with up to ${MAX_CHARS} characters of text (none for a blank one), a color (yellow unless given) and a place (x and y together; the first free one unless given). Answers its id.`,
@@ -197,10 +205,16 @@ const StickiesHost = resource((file: StickiesFile) => {
         },
       }),
       write: tool({
-        description: `Replaces a sticky's text, by its id, with up to ${MAX_CHARS} characters. Answers its id.`,
-        parameters: { type: "object", properties: { id: { type: "string" }, text: { type: "string" } }, required: ["id", "text"] },
+        description: `Replaces a sticky's text, by its id, with up to ${MAX_CHARS} characters. rev: the one list or write answered for the text you change. Refused where somebody has written on it since, with what it says now. Answers its id and new rev.`,
+        parameters: { type: "object", properties: { id: { type: "string" }, text: { type: "string" }, rev: { type: "string" } }, required: ["id", "text"] },
         annotations: { idempotentHint: true },
-        execute: ({ id, text }, { caller }) => commands.as(caller).write(id, text),
+        execute: async ({ id, text, rev }, { caller }) => {
+          const said = asRead(id, rev);
+          const done = commands.as(caller).write(id, text);
+          // Before anything is waited for: another call may write on it.
+          const now = state.notes.find((n) => n.id === id);
+          return { ...(await done), ...(now && { rev: markOf(now.text) }), ...said };
+        },
       }),
       paint: tool({
         description: "Changes a sticky's color, by its id. Answers its id.",
@@ -215,10 +229,13 @@ const StickiesHost = resource((file: StickiesFile) => {
         execute: ({ id, x, y }, { caller }) => commands.as(caller).move(id, x, y),
       }),
       remove: tool({
-        description: "Takes a sticky down, by its id. It is gone for everyone on the board.",
-        parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+        description: "Takes a sticky down, by its id. It is gone for everyone on the board. rev: the one list or write answered for it. Refused where somebody has written on it since, with what it says now.",
+        parameters: { type: "object", properties: { id: { type: "string" }, rev: { type: "string" } }, required: ["id"] },
         annotations: { destructiveHint: true, idempotentHint: true },
-        execute: ({ id }, { caller }) => commands.as(caller).remove(id),
+        execute: async ({ id, rev }, { caller }) => {
+          const said = asRead(id, rev);
+          return { ...(await commands.as(caller).remove(id)), ...said };
+        },
       }),
     },
     events: { added },

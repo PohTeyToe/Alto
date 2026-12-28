@@ -25,7 +25,8 @@ import { lay } from "alto-ui/lay";
 import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { sameNote, samePicture, type Saw } from "./saw";
+import { notAsRead, unsaid } from "alto-ui/as-seen";
+import { revOf, sameNote, samePicture, type Saw } from "./saw";
 import { place } from "./order";
 
 /**
@@ -227,15 +228,23 @@ const BaselineHost = resource((file: BaselineFile) => {
     },
   });
 
+  /** An agent's change of a note's words, or its removal: only over the note it read (`rev`). What it says to one that names none. */
+  const asRead = (id: number, rev: string | undefined): { note?: string } => {
+    const there = state.notes.find((n) => n.id === id);
+    if (!there) return {};
+    if (rev === undefined) return { note: unsaid("rev") };
+    if (rev !== revOf(there)) throw new StatewireReject(`Nothing was done. ${notAsRead("That note", revOf(there), there.text)}`, { code: "stale" });
+    return {};
+  };
   const mcp = useMcpServer({
     name: "baseline",
     instructions: "A file of notes. list reads them, add adds one, change changes what one says, move moves one on the wall and remove removes one, each by its id. wait_for_events waits for added, a new note from the page or another agent.",
     tools: {
       list: tool({
-        description: "The file's notes, from the foot of the wall up: the last is at its top, where a new one goes.",
+        description: "The file's notes, from the foot of the wall up: the last is at its top, where a new one goes. Each with its rev, which change and remove ask for.",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ notes: state.notes }),
+        execute: () => ({ notes: state.notes.map((n) => ({ ...n, rev: revOf(n) })) }),
       }),
       add: tool({
         description: `Adds a note, up to ${MAX_CHARS} characters. Answers its id.`,
@@ -243,10 +252,16 @@ const BaselineHost = resource((file: BaselineFile) => {
         execute: ({ text }, { caller }) => commands.as(caller).add(text, null, null, true),
       }),
       change: tool({
-        description: `Changes what a note says, by its id. Send all of its new text, up to ${MAX_CHARS} characters.`,
-        parameters: { type: "object", properties: { id: { type: "integer" }, text: { type: "string" } }, required: ["id", "text"] },
+        description: `Changes what a note says, by its id. Send all of its new text, up to ${MAX_CHARS} characters, and the rev list or change answered for it. Refused where somebody has changed it since, with what it says now. Answers its id and new rev.`,
+        parameters: { type: "object", properties: { id: { type: "integer" }, text: { type: "string" }, rev: { type: "string" } }, required: ["id", "text"] },
         annotations: { idempotentHint: true },
-        execute: ({ id, text }, { caller }) => commands.as(caller).change(id, text),
+        execute: async ({ id, text, rev }, { caller }) => {
+          const said = asRead(id, rev);
+          const done = commands.as(caller).change(id, text);
+          // Before anything is waited for: another call may change it.
+          const now = state.notes.find((n) => n.id === id);
+          return { ...(await done), ...(now && { rev: revOf(now) }), ...said };
+        },
       }),
       move: tool({
         description: "Moves a note on the wall by its id: right after the note `under`, or to the top without it.",
@@ -255,10 +270,13 @@ const BaselineHost = resource((file: BaselineFile) => {
         execute: ({ id, under }, { caller }) => commands.as(caller).move(id, under ?? null),
       }),
       remove: tool({
-        description: "Removes a note by its id.",
-        parameters: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
+        description: "Removes a note by its id. rev: the one list or change answered for it. Refused where somebody has changed it since, with what it says now.",
+        parameters: { type: "object", properties: { id: { type: "integer" }, rev: { type: "string" } }, required: ["id"] },
         annotations: { destructiveHint: true, idempotentHint: true },
-        execute: ({ id }, { caller }) => commands.as(caller).remove(id),
+        execute: async ({ id, rev }, { caller }) => {
+          const said = asRead(id, rev);
+          return { ...(await commands.as(caller).remove(id)), ...said };
+        },
       }),
     },
     events: { added },

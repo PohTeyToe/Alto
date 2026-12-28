@@ -55,3 +55,6 @@ export function markOf(what: unknown): string {
 export const unsaid = (what: string): string => `Done without ${what}, so over whatever somebody changed since you read it. Send the ${what} that read answers: soon a call without it is refused.`;
 /** The words of a thing that stays, for the refusal an agent gets: enough to know them by. */
 export const beginning = (text: string, most = 4000): string => (text.length > most ? `${text.slice(0, most)}\n… (${text.length - most} more characters: read has them)` : text);
+
+/** Why an agent's change of `what` was refused: it named `rev`, and the thing is at `now` by then, with these words. */
+export const notAsRead = (what: string, now: string, text: string): string => `${what} isn't as you read it: somebody has changed it since. It has rev ${now} now, and says:\n\n${beginning(text)}`;
