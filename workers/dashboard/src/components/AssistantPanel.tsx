@@ -312,5 +312,5 @@ function EarlierChats() {
     import("../lib/old-chats").then(({ hasOldChats }) => hasOldChats()).then((has) => current && setAny(has), () => {});
     return () => void (current = false);
   }, []);
-  return any && <p>This browser still has conversations from Alto's earlier chat. If they are yours, {signInLabel.toLowerCase()} to move them to your account.</p>;
+  return any && <p>This browser still has conversations from Alto's earlier chat. {signInLabel} to move them to your account, if they are yours.</p>;
 }

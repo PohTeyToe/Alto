@@ -1,7 +1,7 @@
 // Whose this device's memory of the Alto cloud is to show: the files a person had here (live-files.ts), their tabs and what
 // they put on Home. Who is signed in says so; before that is read, or offline, whoever it was last (kept here).
 import { onAccountChanged, personNow } from "./cloud";
-import { META, req, store } from "./db";
+import { committed, META, req, store } from "./db";
 import { deviceStore } from "./device-store";
 import { PERSON_KEY, signInEnded } from "./sign-in";
 
@@ -34,8 +34,23 @@ onAccountChanged(() => {
 
 /** What begins the key of each account that had its Home here (home-sync.ts). */
 export const HOME_OF = "home-sync:";
-/** Whether no other account than `user` (null: none at all) was ever on this device: what it kept before it wrote down whose, is theirs. `noted`: and `user` surely was. */
-export async function onlyPersonHere(user: string | null, noted = false): Promise<boolean> {
+/** Whether no other account than `user` (null: none at all) was ever on this device: what it kept before it wrote down whose, is theirs. */
+export async function onlyPersonHere(user: string | null): Promise<boolean> {
   const keys = (await req((await store("readonly", META)).getAllKeys(IDBKeyRange.bound(HOME_OF, `${HOME_OF}\uffff`)))) as string[];
-  return (!noted || keys.length > 0) && keys.every((key) => user !== null && key === HOME_OF + user);
+  return keys.every((key) => user !== null && key === HOME_OF + user);
+}
+
+/** The accounts that were here as this browser first ran the build of Dec 28, 2026. */
+const EARLY = "people-early";
+/** Notes them, once: before Home notes who is here now (home-sync.ts). */
+export async function noteEarly(): Promise<void> {
+  const meta = await store("readwrite", META);
+  if ((await req(meta.get(EARLY))) !== undefined) return;
+  const keys = (await req(meta.getAllKeys(IDBKeyRange.bound(HOME_OF, `${HOME_OF}\uffff`)))) as string[];
+  await committed(meta.put(keys.map((key) => key.slice(HOME_OF.length)), EARLY));
+}
+/** Whether `user` was among them, or nobody was: else they came here only after somebody else. */
+export async function earlyHere(user: string): Promise<boolean> {
+  const early = (await req((await store("readonly", META)).get(EARLY))) as string[] | undefined;
+  return !early?.length || early.includes(user);
 }

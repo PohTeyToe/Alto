@@ -2,9 +2,10 @@
 // each under its first question, with what was said. Nothing adds to them any more: the Chat app shows, moves and deletes
 // them (old-chats.ts).
 //
-// They were kept before Alto wrote down whose they are, so each is somebody's (`of`) only once that is known (bindChats),
-// and is read, counted and deleted for that account alone. Nothing here deletes one but its person: this may be the only copy.
-import { committed, connection, done, req } from "./db.ts";
+// They were kept before Alto wrote down whose they are, so each is somebody's only once they said so (sayWhose), and is read,
+// counted and deleted for that account alone. That is kept beside them, in the shell's own database: an Alto tab from before
+// may write one again, without it. Nothing here deletes one but its person: this may be the only copy.
+import { committed, connection, done, META, req, store as shellStore } from "./db.ts";
 import { nameFor } from "./storage-move";
 
 /**
@@ -31,11 +32,21 @@ export interface Chat {
   /** When it was last added to. */
   at: number;
   messages: ChatMessage[];
-  /** The account it belongs to. None: not known yet. */
+  /** The build of Dec 28, 2026 alone kept here whose it is. */
   of?: string;
-  /** While that isn't known, the accounts that said it isn't theirs. */
+}
+
+/** Whose one is, and, while that isn't known, the accounts that said it isn't theirs. */
+interface Whose {
+  of?: string;
   not?: string[];
 }
+const WHOSE = "old-chats-whose";
+type All = Record<string, Whose>;
+const whoseAll = async (mode: IDBTransactionMode) => {
+  const meta = await shellStore(mode, META);
+  return { meta, all: ((await req(meta.get(WHOSE))) as All | undefined) ?? {} };
+};
 
 const STORE = "chats";
 const db = connection(() => {
@@ -45,26 +56,41 @@ const db = connection(() => {
 });
 const store = async (mode: IDBTransactionMode) => (await db.transaction(STORE, mode)).objectStore(STORE);
 
-/** Every conversation here, whoever's: only to find out whose they are. Nothing of one is shown or told by it. */
-export const allChats = async (): Promise<Chat[]> => (await req((await store("readonly")).getAll())) as Chat[];
+const every = async (): Promise<Chat[]> => (await req((await store("readonly")).getAll())) as Chat[];
+const isOf = (c: Chat, all: All) => all[c.id]?.of ?? c.of;
 /** The conversations of `user`, the one added to last first. */
-export const listChats = async (user: string): Promise<Chat[]> => (await allChats()).filter((c) => c.of === user).sort((a, b) => b.at - a.at);
+export async function listChats(user: string): Promise<Chat[]> {
+  const [chats, { all }] = await Promise.all([every(), whoseAll("readonly")]);
+  return chats.filter((c) => isOf(c, all) === user).sort((a, b) => b.at - a.at);
+}
 export async function getChat(id: string, user: string): Promise<Chat | undefined> {
-  const chat = (await req((await store("readonly")).get(id))) as Chat | undefined;
-  return chat?.of === user ? chat : undefined;
+  return (await listChats(user)).find((c) => c.id === id);
+}
+/** Those that are nobody's yet, and that `user` didn't say aren't theirs: only to ask whose they are. */
+export async function freeChats(user?: string): Promise<Chat[]> {
+  const [chats, { all }] = await Promise.all([every(), whoseAll("readonly")]);
+  return chats.filter((c) => c.messages.length > 0 && !isOf(c, all) && !(user && all[c.id]?.not?.includes(user)));
 }
 
-/** Those that are nobody's yet are `user`'s from now, or (`not`) aren't. One that got its account meanwhile, in another tab, keeps it. */
-export async function bindChats(user: string, not = false): Promise<void> {
-  const chats = await store("readwrite");
-  for (const c of (await req(chats.getAll())) as Chat[]) if (!c.of && !c.not?.includes(user)) chats.put(not ? { ...c, not: [...(c.not ?? []), user] } : { ...c, of: user, not: undefined });
-  await done(chats.transaction);
+/** What the person says of those that are nobody's yet: theirs from now, or not, or that they take the no back. One that got its account meanwhile, in another tab, keeps it. */
+export async function sayWhose(user: string, mine: boolean | "undo"): Promise<void> {
+  const chats = await every();
+  const { meta, all } = await whoseAll("readwrite");
+  for (const c of chats) {
+    if (isOf(c, all)) continue;
+    const not = (all[c.id]?.not ?? []).filter((u) => u !== user);
+    if (mine === true && not.length === (all[c.id]?.not?.length ?? 0)) all[c.id] = { of: user };
+    else if (mine !== true) all[c.id] = { not: mine === false ? [...not, user] : not };
+  }
+  meta.put(all, WHOSE);
+  await done(meta.transaction);
 }
 
 /** Deletes `user`'s conversation `id`, only if nothing was added to it since `at`. */
 export async function deleteChat(id: string, at: number, user: string): Promise<void> {
+  if (!(await getChat(id, user))) return;
   const chats = await store("readwrite");
   const kept = (await req(chats.get(id))) as Chat | undefined;
-  if (kept?.at !== at || kept.of !== user) return;
+  if (kept?.at !== at) return;
   await committed(chats.delete(id));
 }

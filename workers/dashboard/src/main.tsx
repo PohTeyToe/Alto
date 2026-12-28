@@ -21,6 +21,7 @@ import { keepDecisions } from "./lib/decisions";
 import { tellUnsaved } from "./lib/unsaved";
 import { listLiveFiles } from "./lib/live-files";
 import { startHomeSync } from "./lib/home-sync";
+import { noteEarly } from "./lib/person-here";
 import { accountNow, finishSignOut, loadAccount, onPerson, watchSignOut } from "./lib/cloud";
 import { readGuestDrafts } from "./lib/files";
 import { resumeHandoff } from "./lib/sign-in";
@@ -199,7 +200,7 @@ function start() {
     startUpdateChecks();
     startOverForNextPerson();
     void startHosts();
-    startHomeSync();
+    void noteEarly().catch(() => {}).then(startHomeSync);
     watchSignOut();
     finishSignOut();
     // What somebody before them wrote to agents here goes, however their sign-in ended.

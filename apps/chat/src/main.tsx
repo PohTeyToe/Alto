@@ -149,7 +149,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // Good news goes by itself; a problem stays until it is closed, and what is under way until it is done.
   useEffect(() => {
     if (!toasts.length || toasts.some((t) => t.problem || t.busy)) return;
-    const gone = setTimeout(() => setToasts([]), 6000);
+    const gone = setTimeout(() => setToasts([]), toasts.some((t) => t.action) ? 20_000 : 6000);
     return () => clearTimeout(gone);
   }, [toasts]);
   const [mode, setMode] = useState<Mode>(() => modeOf(kept<string>("mode")).id);
@@ -550,13 +550,14 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     setLink(undefined);
   };
   /** The person said whether those nobody's account is known for are theirs. */
-  async function whose(yes: boolean) {
+  async function whose(yes: boolean | "undo") {
     const { here, unsure } = await sayWhose(yes);
     reads.current++;
     setUnsure(unsure);
     // Theirs after all: moving them is offered next.
-    setOld((o) => (here.length ? { ...o, here, asked: !yes && !!o?.asked } : undefined));
-    if (!yes) setToasts([{ id: Date.now(), text: "They won't show in your account. Nothing was deleted." }]);
+    setOld((o) => (here.length ? { ...o, here, asked: yes !== true && !!o?.asked } : undefined));
+    if (yes === "undo") setToasts([]);
+    if (yes === false) setToasts([{ id: Date.now(), text: "They won't show in your account. Nothing was deleted.", action: { label: "Undo", run: () => void whose("undo").catch(problem) } }]);
   }
   async function move(chats: Here[]) {
     keep("old-chats", "asked");
@@ -655,7 +656,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
             <Hello canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={go} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (
                 <Notice icon={Clock01Icon} title="This browser has earlier chats from before Alto kept accounts apart. Are they yours?">
-                  <p>If they are, only your account sees them from now on.</p>
+                  <p>If they are, you can read them here and move them to your account. Nobody else can see them here afterwards.</p>
                   <p className="chat-ways">
                     <button type="button" className="outline-btn" onClick={() => void whose(true).catch(problem)}>They're mine</button>
                     <button type="button" className="muted-btn" onClick={() => void whose(false).catch(problem)}>Not mine</button>

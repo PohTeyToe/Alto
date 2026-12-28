@@ -6,13 +6,13 @@
 // What Chat asks and hears is OldChatsAsk and the answers below, which it imports, so neither side changes alone.
 //
 // They are told to the account they belong to, and to no other: not even that there are any. Those kept before Alto wrote
-// down whose they are go to the account that is here, where the device shows that no other was (settled). Where it can't
-// show that, Chat asks the person, and until they say so, hears only that there are some.
+// down whose they are are nobody's until the person says that they are theirs: Chat asks, and till then hears only that
+// there are some.
 //
 //   {}                        what is here of theirs: each one's id and when it was last added to; `unsure`: there are others,
 //                             nobody's yet, that may be theirs
-//   { mine: true | false }    the person's answer to that: from now on those are this account's alone, or never told to it.
-//                             Answers as {} does
+//   { mine: true | false }    the person's answer to that: from now on those are this account's alone, or not told to it.
+//                             "undo" takes the no back. Answers as {} does
 //   { take: true }            what they are, the newest first
 //   { take: id }              one of them, whole; with `move`, Chat may change the draft it is about from then on
 //   { drop: [{ id, at }] }    asks the person whether these may go, in Alto's own dialog, by Alto's own list of them: `may`
@@ -23,11 +23,11 @@
 // Taking needs a sure press in Chat (first-open.ts framePresses), or, where the browser doesn't say where a press was, a
 // yes to Alto. Either holds as long as Chat stays open; a no, until the next sure press. Deleting needs their yes in every
 // browser: a press alone doesn't say which.
-import { allChats, bindChats, deleteChat, getChat, listChats, type Chat } from "./chats";
+import { deleteChat, freeChats, getChat, listChats, sayWhose, type Chat } from "./chats";
 import { CloudError, loadAccount } from "./cloud";
 import { getDevApp, letIntoDraft } from "./dev-apps";
 import { TELLS_PRESS, type FramePresses } from "./first-open";
-import { onlyPersonHere } from "./person-here";
+import { earlyHere } from "./person-here";
 import { fileName } from "./shown-name";
 
 /** The Chat app, by its DID. */
@@ -36,33 +36,19 @@ export const mayTakeChats = (did: string) => did === CHAT;
 
 /** One that is here, and when it was last added to. */
 export type OldChatHere = { id: string; at: number };
-export type OldChatsAsk = { take?: undefined; drop?: undefined; mine?: boolean } | { take: true } | { take: string; move?: true } | { drop: OldChatHere[] } | { drop: OldChatHere };
+export type OldChatsAsk = { take?: undefined; drop?: undefined; mine?: boolean | "undo" } | { take: true } | { take: string; move?: true } | { drop: OldChatHere[] } | { drop: OldChatHere };
 /** What {} and a drop answer. */
 export type OldChatsHere = { here: OldChatHere[]; unsure?: true; refused?: true; may?: boolean };
 
 const isHere = (v: unknown): v is OldChatHere => !!v && typeof v === "object" && typeof (v as OldChatHere).id === "string" && typeof (v as OldChatHere).at === "number";
 const real = (c: Chat) => c.messages.length > 0;
-/** Those that are nobody's yet, and that `user` didn't say aren't theirs. */
-const free = async (user?: string) => (await allChats()).filter((c) => real(c) && !c.of && !(user && c.not?.includes(user)));
 /** Whether this browser has any that aren't known to be somebody's: said while nobody is signed in. */
-export const hasOldChats = async (): Promise<boolean> => (await free()).length > 0;
-
-/**
- * Since when this device surely notes each account that signs in (person-here.ts): the build of Dec 22, 2026 does, and tabs
- * from before it had a day to go. Who used the earlier chat before that, and left, may have left no sign.
- */
-const NOTED_SINCE = Date.UTC(2026, 11, 23, 16);
-/** Gives those that are nobody's yet to `user` where the device shows that no other account was here. Whether it can't tell. */
-async function settled(user: string): Promise<{ unsure: boolean }> {
-  const those = await free(user);
-  if (!those.length) return { unsure: false };
-  if (!those.every((c) => c.at >= NOTED_SINCE && !c.not?.length) || !(await onlyPersonHere(user, true))) return { unsure: true };
-  await bindChats(user);
-  return { unsure: false };
-}
+export const hasOldChats = async (): Promise<boolean> => (await freeChats()).length > 0;
+/** Whether there are some that `user` is to be asked about. Nobody could add one since Dec 25, 2026: an account new here since (person-here.ts earlyHere) isn't whose they are, where another was here before. */
+const unsureOf = async (user: string): Promise<boolean> => (await freeChats(user)).length > 0 && (await earlyHere(user));
 /** `count`: what Chat's builds to 0.0.9 read. */
 const count = async (user: string): Promise<OldChatsHere & { count: number }> => {
-  const { unsure } = await settled(user);
+  const unsure = await unsureOf(user);
   const here = (await listChats(user)).filter(real).map(({ id, at }) => ({ id, at }));
   return { count: here.length, here, ...(unsure && { unsure }) };
 };
@@ -70,6 +56,8 @@ const count = async (user: string): Promise<OldChatsHere & { count: number }> =>
 /** Alto's questions to the person (press-question.ts), each put once they see Chat; false for a no. */
 export interface ChatsAsk {
   read(): Promise<boolean>;
+  /** Whether those from before are theirs, where the browser doesn't say that they pressed it. */
+  mine(): Promise<boolean>;
   drop(titles: readonly string[]): Promise<boolean>;
 }
 
@@ -117,12 +105,15 @@ export function oldChats(did: string, user: string, presses: FramePresses, ask: 
   };
   return async ({ take, drop, move, mine }) => {
     await still();
-    if (typeof mine === "boolean") {
+    if (typeof mine === "boolean" || mine === "undo") {
       await presses.settled();
       if (TELLS_PRESS && !presses.latest()) throw new CloudError("needs-user-gesture", "Whose conversations they are is only the person's to say.");
+      if (mine === true && !(await unsureOf(user))) return count(user);
+      // Its yes is one to reading them too.
+      if (mine === true && !TELLS_PRESS && !(read = await ask.mine())) return count(user);
       // Asked anew: this tab may not have heard yet that somebody else signed in, in another.
       await still(true);
-      await bindChats(user, !mine);
+      await sayWhose(user, mine);
       return count(user);
     }
     if (Array.isArray(drop)) return choose(drop);

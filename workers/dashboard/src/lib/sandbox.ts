@@ -56,7 +56,7 @@ import { externalUrl, openPage } from "./external-link";
 import { linkedPage } from "./shell-paths";
 import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "./first-open";
 import { holds } from "./let-go";
-import { askDropChats, askLink, askReadChats, askStart } from "./press-question";
+import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "./press-question";
 import { say } from "./say";
 import { newTryFile, triedInCloud } from "./try-files";
 import { isTryFile } from "./try-list";
@@ -1852,7 +1852,7 @@ export function launch(
           const who = await loadAccount();
           // Its file says whose Chat it is: a page of the person before gets nothing of the one who is signed in now.
           if (who.status !== "signed-in" || (home.of && home.of !== who.user.id)) return reply({ here: [], count: 0 });
-          chatsCall ??= oldChats(app.bundleId, who.user.id, presses, { read: () => asked(() => askReadChats(app)), drop: (titles) => asked(() => askDropChats(app, titles)) });
+          chatsCall ??= oldChats(app.bundleId, who.user.id, presses, { read: () => asked(() => askReadChats(app)), mine: () => asked(() => askMineChats(app)), drop: (titles) => asked(() => askDropChats(app, titles)) });
           return reply(await chatsCall(msg));
         } catch (e) {
           return reply(told(e));

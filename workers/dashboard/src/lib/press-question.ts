@@ -53,6 +53,10 @@ export const askLink = (app: InstalledApp, url: string, open: () => void): Promi
 export const askReadChats = (chat: InstalledApp): Promise<boolean> =>
   askAbout(chat, (name) => ({ heading: `Let ${name} read your earlier conversations?`, text: `They are in this browser. ${name} shows them to you and can move them to your account.`, yes: "Let it read them" }));
 
+/** Whether those from before Alto kept accounts apart are theirs, for Chat to have them. */
+export const askMineChats = (chat: InstalledApp): Promise<boolean> =>
+  askAbout(chat, (name) => ({ heading: "Are the earlier chats in this browser yours?", text: `If they are, ${name} shows them to you and can move them to your account. Nobody else can see them here afterwards.`, yes: "They're mine" }));
+
 const TITLES = 3;
 /** Whether these may be deleted, by the titles of all of them. */
 export const askDropChats = (chat: InstalledApp, titles: readonly string[]): Promise<boolean> =>

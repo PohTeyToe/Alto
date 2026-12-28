@@ -51,8 +51,8 @@ export type Here = OldChatHere;
 export type HereNow = { here: Here[]; unsure: boolean };
 const told = ({ here, unsure }: Partial<OldChatsHere>): HereNow => ({ here: here ?? [], unsure: unsure === true });
 export const hereOld = async (): Promise<HereNow> => (window.parent === window ? told({}) : told(await ask<Partial<OldChatsHere>>({}, 10_000)));
-/** Their answer: from now on those are theirs alone, or never shown to this account. */
-export const sayWhose = async (mine: boolean): Promise<HereNow> => told(await ask<Partial<OldChatsHere>>({ mine }));
+/** Their answer: from now on those are theirs alone, or not shown to this account, until they take that back. */
+export const sayWhose = async (mine: boolean | "undo"): Promise<HereNow> => told(await ask<Partial<OldChatsHere>>({ mine }, PERSON_MS));
 
 /** An id as Chat's file takes one. */
 export const idOf = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64) || crypto.randomUUID();
