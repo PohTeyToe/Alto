@@ -2,7 +2,7 @@
 //
 // One implementation, used by the cloud's supervisor (worker.ts, AppRunner) and, through the host kit
 // (packages/host-kit/kit.ts), by any other Alto host. It needs two things from the runtime it runs on:
-//   - a SQLite to keep its table in (`exec`: the supervisor's own, never the app's);
+//   - a SQLite to keep its table in (`exec`: the supervisor's own, never the app's), with transactions (`atomic`);
 //   - one primitive, "wake me at T, at least once" (`setAlarm`): a Durable Object alarm in the cloud,
 //     altod's one timer for all its files (packages/altod/src/wakes.ts). The runtime calls `run()` when it fires.
 //
@@ -13,13 +13,15 @@
 //
 // The schedule being delivered isn't pending: it doesn't count toward the cap, so a handler that re-arms itself
 // can always do so, and a key doesn't replace it. `schedule(when, data, { key })` replaces every pending
-// schedule of this LiveWorker with that key, in the same write; without a key nothing is replaced.
+// schedule of this LiveWorker with that key, in one transaction; without a key nothing is replaced.
 
 /** Runs one statement and returns its rows (empty for a write). */
 export type ScheduleExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 
 export interface ScheduleRuntime {
   exec: ScheduleExec;
+  /** Runs `fn`'s statements as one transaction: all of what it writes, or nothing when it throws (Durable Objects: transactionSync). */
+  atomic(fn: () => void): void;
   /** Wake `run()` at `at` (ms since the epoch), replacing any earlier wake; null: no wake is needed. */
   setAlarm(at: number | null): Promise<void> | void;
   now?(): number;
@@ -112,14 +114,16 @@ export class Schedules {
     const key = scheduleKey(options);
     const exec = this.#rt.exec;
     const [pending, params] = this.#pending();
-    // One synchronous turn: the replaced rows go and the new one comes in the same write. Counted first, without the
-    // rows it replaces, so a schedule refused at the cap leaves the one it would have replaced.
+    // Counted without the rows it replaces.
     const others = key === null ? "" : " AND (key IS NULL OR key != ?)";
     const n = exec(`SELECT count(*) AS n FROM schedules WHERE ${pending}${others}`, ...params, ...(key === null ? [] : [key]))[0]!.n as number;
     if (n >= SCHEDULE_LIMITS.pending) throw new Error(`schedule(): at most ${SCHEDULE_LIMITS.pending} pending.`);
-    if (key !== null) exec(`DELETE FROM schedules WHERE key = ? AND ${pending}`, key, ...params);
     const id = crypto.randomUUID();
-    exec(`INSERT INTO schedules (id, at, data, key) VALUES (?, ?, ?, ?)`, id, when, text, key);
+    // One transaction: were the insert to fail alone (a full disk, say), the schedule it replaces would be gone too.
+    this.#rt.atomic(() => {
+      if (key !== null) exec(`DELETE FROM schedules WHERE key = ? AND ${pending}`, key, ...params);
+      exec(`INSERT INTO schedules (id, at, data, key) VALUES (?, ?, ?, ?)`, id, when, text, key);
+    });
     await this.arm();
     return id;
   }

@@ -374,9 +374,10 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     const worker = new LiveWorker(durableCtx(storage), { ...env });
     // What the cloud's runner keeps of a file in its own database, apart from the app's.
     const db = new DatabaseSync(":memory:");
+    const hostStorage = durableStorage(db);
     const exec = (sql, ...params) => db.prepare(sql).all(...params);
     const blobs = new Blobs({ exec, objects: memoryBlobObjects() });
-    const schedules = new Schedules({ exec, setAlarm: () => {} });
+    const schedules = new Schedules({ exec, atomic: hostStorage.transactionSync, setAlarm: () => {} });
     // What startStub was given (`more`) goes over the stub's own.
     const its = { ...hostOf(blobs, schedules), ...platform };
     worker.__altoAttach(its, { app: manifest.alto.did, owner: OWNER, version: "0", instance: { className, name: id, owner: OWNER }, origins: [url] });

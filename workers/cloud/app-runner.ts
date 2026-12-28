@@ -557,6 +557,7 @@ export class AppRunner extends DurableObject<Env> {
     const storage = this.ctx.storage;
     return (this.#schedulesOnce ??= new Schedules({
       exec: (query, ...params) => storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
+      atomic: (fn) => storage.transactionSync(fn),
       setAlarm: (at) => {
         const maker = this.#kv.get<Maker>("maker");
         const next = Math.min(at ?? Infinity, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#kv.get<Unindexed>("unindexed")?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity);

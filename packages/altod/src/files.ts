@@ -204,48 +204,19 @@ function makeSealKey(dataDir: string, id: string) {
 }
 
 /** A file's schedules, by the shared rules, in its host SQLite. */
-function schedulesIn(
+const schedulesIn = (
   db: DatabaseSync,
   id: string,
   o: Pick<FilesOptions, "now" | "setWake">,
   log?: ScheduleRuntime["log"],
-) {
-  // The kit writes the schedule and reads the next wake in arm() before its first await. Commit
-  // after that read, before the wake changes. Return without awaiting the promise so a failed
-  // write rolls back before another call can use this connection.
-  let scheduling: "write" | "arm" | undefined;
-  class FileSchedules extends Schedules {
-    override async schedule(...args: Parameters<Schedules["schedule"]>) {
-      db.exec("BEGIN");
-      scheduling = "write";
-      try {
-        return super.schedule(...args);
-      } finally {
-        scheduling = undefined;
-        if (db.isTransaction) db.exec("ROLLBACK");
-      }
-    }
-
-    override arm() {
-      if (scheduling) scheduling = "arm";
-      return super.arm();
-    }
-  }
-
-  return new FileSchedules({
-    exec(q, ...a) {
-      const rows = db.prepare(q).all(...a);
-      if (scheduling === "arm") {
-        db.exec("COMMIT");
-        scheduling = undefined;
-      }
-      return rows;
-    },
+) =>
+  new Schedules({
+    exec: (q, ...a) => db.prepare(q).all(...a),
+    atomic: (fn) => transaction(db, fn),
     setAlarm: (at) => o.setWake(id, at),
     now: o.now,
     ...(log ? { log } : {}),
   });
-}
 
 /** A file's host SQLite. In its journal mode a commit can be undone by a power cut unless the folder is synced too (EXTRA). */
 function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {

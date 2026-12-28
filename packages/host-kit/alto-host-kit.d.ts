@@ -486,6 +486,8 @@ export type ScheduleExec = (sql: string, ...params: (string | number | null)[]) 
 export interface ScheduleRuntime {
   /** The supervisor's own SQLite, never the app's. */
   exec: ScheduleExec;
+  /** Kit 63: the host passes it. Runs `fn`'s statements as one transaction, all or nothing (a SQLite BEGIN/COMMIT, a Durable Object's transactionSync). */
+  atomic(fn: () => void): void;
   /** Wake `run()` at `at` (ms), at least once, replacing any earlier wake; null: none needed. */
   setAlarm(at: number | null): Promise<void> | void;
   now?(): number;
