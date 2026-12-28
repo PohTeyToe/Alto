@@ -88,7 +88,7 @@ import { background } from "../lib/stale-chunks";
 import { OpenedBar } from "../components/OpenedBar";
 import { useBrought } from "../lib/brought";
 import { appLoading, appMessage, activeLook, appFrame, appPane, frameNotice } from "../components/looks";
-import { GuestDraft } from "../components/GuestDraft";
+import { GuestDraft } from "../drafts/GuestDraft";
 import { DRAFT_GONE } from "../lib/guest";
 import { newFile } from "../lib/files";
 import { failed } from "../lib/say";

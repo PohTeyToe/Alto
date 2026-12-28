@@ -32,7 +32,7 @@ import { say } from "./say";
 import { SO_FAR_MS } from "./so-far";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace } from "./picker";
-import { noteDraft, startsAsDraft, takeBlank } from "./drafts";
+import { noteDraft, startsAsDraft, takeBlank } from "../drafts/drafts";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
 import { looksUp } from "./timing-watch";

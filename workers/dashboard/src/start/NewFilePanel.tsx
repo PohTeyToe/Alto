@@ -7,7 +7,7 @@ import { HostIcon } from "../components/Glyph";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
 import type { InstalledApp } from "../lib/apps";
-import { startsAsDraft } from "../lib/drafts";
+import { startsAsDraft } from "../drafts/drafts";
 import { DEVICE, hostInSentence, hostLabel, type NewFileAt } from "../lib/files";
 import { isServerHost } from "../lib/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";

@@ -5,7 +5,7 @@
 //   __Host-alto_guest   the cloud's signed value; renewed as it is used, ended once an account has the drafts
 //
 // Somebody signed in may hold it too: drafts made in this browser that they haven't said a word about yet (the shell asks,
-// components/GuestDraft.tsx). It gives them nothing then but the list of those, to add to their account or delete.
+// drafts/GuestDraft.tsx). It gives them nothing then but the list of those, to add to their account or delete.
 import { cookieOf } from "../cloud/cookies";
 import { fromBase64 } from "./src/lib/swbn/keys";
 import { GUEST_ID_HEADER, GUEST_SET_HEADER } from "./src/lib/cloud-headers";

@@ -1,9 +1,9 @@
 import type { TabFile } from "../lib/file-agents";
 import { guestOf, useAccount } from "../lib/cloud";
-import { saveTab, useIsDraft } from "../lib/drafts";
+import { saveTab, useIsDraft } from "./drafts";
 
 /**
- * Save on the tab of a draft (lib/drafts.ts), and on a phone beside the open app's name: it asks where the draft goes and
+ * Save on the tab of a draft (drafts/drafts.ts), and on a phone beside the open app's name: it asks where the draft goes and
  * what it is called. Nothing for any other file. In the bar's own greys, quieter than the name: a pill on the tab shown,
  * plain words on the others.
  */

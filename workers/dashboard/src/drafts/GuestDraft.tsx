@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { guestOf, useAccount } from "../lib/cloud";
-import { KEEP } from "../lib/drafts";
+import { KEEP } from "./drafts";
 import { DRAFT_GONE, DRAFT_LASTS, GUEST_REFUSED, type Refused } from "../lib/guest";
 import { liveFileTitle, type LiveFile } from "../lib/live-files";
 import type { InstalledApp } from "../lib/apps";
 import { draftGone, signInFrom } from "../lib/files";
-import { ConfirmDialog } from "./HomeSheets";
-import { Icon } from "./Icon";
-import { ghostButton } from "./Button";
-import { frameNotice } from "./looks";
+import { ConfirmDialog } from "../components/HomeSheets";
+import { Icon } from "../components/Icon";
+import { ghostButton } from "../components/Button";
+import { frameNotice } from "../components/looks";
 
 /** The drafts whose words were closed, on this device: they aren't said again of the same one. */
 const CLOSED = "alto:draft-words-closed";
@@ -26,7 +26,7 @@ const LOOK_MS = 10 * 60_000;
 
 /**
  * Over the page of a draft made without an account (lib/guest.ts): how long it lasts, or why it couldn't be made, each with
- * Sign in, which comes back to it; and the question Save asks of it (lib/drafts.ts saveTab). `shown`: its pane is in front.
+ * Sign in, which comes back to it; and the question Save asks of it (drafts/drafts.ts saveTab). `shown`: its pane is in front.
  */
 export function GuestDraft({ id, app, liveFile, shown }: { id: string; app: InstalledApp; liveFile: LiveFile; shown: boolean }) {
   const guest = guestOf(useAccount());

@@ -42,8 +42,8 @@ import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { glassParts, onThemeChanged, sidebarFloats, toggleTheme } from "./lib/theme";
 import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./lib/picker";
-import { saveTab } from "./lib/drafts";
-import { SaveDraft } from "./components/SaveDraft";
+import { saveTab } from "./drafts/drafts";
+import { SaveDraft } from "./drafts/SaveDraft";
 import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageTabAt } from "./lib/tab-ids";
@@ -62,7 +62,7 @@ import { floatBar, glass, appMessage, pageWait } from "./components/looks";
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
 /** Only where somebody signed in with drafts here that they haven't said a word about: its code comes then. */
-const GuestDrafts = lazy(() => import("./components/GuestDrafts").then((m) => ({ default: m.GuestDrafts })));
+const GuestDrafts = lazy(() => import("./drafts/GuestDrafts").then((m) => ({ default: m.GuestDrafts })));
 function DraftsLeft() {
   const account = useAccount();
   return account.status === "signed-in" && account.guest ? <GuestDrafts /> : null;
@@ -298,7 +298,7 @@ export function Layout() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  // ⌘S or Ctrl+S while focus is in the shell over an open app tab: Save for its file (lib/drafts.ts). One pressed in the
+  // ⌘S or Ctrl+S while focus is in the shell over an open app tab: Save for its file (drafts/drafts.ts). One pressed in the
   // app comes from its frame (sandbox.ts alto:save-key).
   useEffect(() => {
     const onSaveKey = (e: KeyboardEvent) => {
