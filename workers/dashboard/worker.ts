@@ -53,7 +53,7 @@ import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
-import { claimFirst, guestAnswer, guestIn, namingGuest, takesGuest, type GuestCloud } from "./guest";
+import { guestAnswer, guestIn, namingGuest, takesGuest, type GuestCloud } from "./guest";
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
 import { FORM_TO, APP_SITE_ASSOCIATION, handoffRoute } from "./handoff";
 import { beforeSignIn, discordAuthRoute, discordGateOn, discordRefusal, sharedFilePage, SIGN_IN_TAKES, type DiscordCloud } from "./discord-gate";
@@ -993,11 +993,10 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   const headers = pickHeaders(request, ["content-type", "content-length", DESKTOP_APP, PERSON_HEADER, ...(upgrade ? SOCKET_HEADERS : [])]);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
-  // Someone without an account, by their cookie (guest.ts). Signed in, their drafts are the account's before it gets a token.
+  // Someone without an account, by their cookie (guest.ts), never by what the page sent. A token is the account's once there is one.
   if (takesGuest(url.pathname)) {
     const guest = guestIn(request);
-    if (guest && session && url.pathname === "/api/cloud/token") setCookies.push(...(await claimFirst(request, session.accessToken, env.CLOUD)));
-    else if (guest) headers.set(GUEST_HEADER, guest);
+    if (guest && !(session && url.pathname === "/api/cloud/token")) headers.set(GUEST_HEADER, guest);
     setClientIp(headers, request);
   }
   // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer.
@@ -1014,7 +1013,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
     const { version, build, did } = (await res.json()) as { version: string; build?: number; did: string };
     res = Response.json({ version, build, did }, { headers: { "Cache-Control": "no-store" } });
   }
-  return withCookies(guestAnswer(res), setCookies);
+  return withCookies(guestAnswer(res, url.pathname === "/api/cloud/guest/claim" && res.status === 409), setCookies);
 }
 
 /**
@@ -1309,7 +1308,6 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
     guest: {
       value: guestIn(request),
       mint: async (guest, requester, issuer) => (await env.CLOUD?.guestMint?.({ guest, requester, issuer })) ?? { ok: false, error: "login_required" },
-      claim: (accessToken) => claimFirst(request, accessToken, env.CLOUD!),
     },
     sandboxes: sandboxesOf(env),
     members: extraMembers(env),

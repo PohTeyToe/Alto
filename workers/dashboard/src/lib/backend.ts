@@ -870,7 +870,7 @@ async function aiRefusedSince(did: string, since: string): Promise<string | null
  * `server`: the call was to the app's server (a route handler), which needs the person signed in. `making`: it was to make
  * a file (liveWorkers.create).
  */
-type Access = { state: "ok" | "signed-out" | "unreachable" | "no-answer" | "not-member" | "missing"; liveWorker?: string; role?: Role; server?: true; making?: true };
+type Access = { /** A draft made without an account is shut for today (guest.ts DAY_OVER). */ day?: true; state: "ok" | "signed-out" | "unreachable" | "no-answer" | "not-member" | "missing"; liveWorker?: string; role?: Role; server?: true; making?: true };
 
 const liveWorkerOf = (path: string) => {
   const m = /^\/actor\/([^/?]+)/.exec(path);
@@ -887,6 +887,7 @@ async function accessOf(res: Response, path: string): Promise<Access | undefined
     const role = res.headers.get(ROLE_HEADER);
     return isRole(role) && liveWorker ? { ...at("ok"), role } : at("ok");
   }
+  if (res.status === 429 && liveWorker && ((await res.clone().json().catch(() => null)) as { error?: string } | null)?.error === "guest-day") return { ...at("ok"), day: true };
   if (res.status !== 401 && res.status !== 403 && res.status !== 404 && res.status < 500) return undefined;
   const err = (await res.clone().json().catch(() => null)) as { error?: string } | null;
   if (res.status === 401 && err?.error === "signed-out") return at("signed-out");

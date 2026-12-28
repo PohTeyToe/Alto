@@ -4,6 +4,9 @@
 // origin, and only a page of this origin can erase it.
 //   page   -> parent  alto:ready, to any page around it
 //   parent -> page    alto:erase { id, key? } its own copy of `id` (the label says whose: erase-copy.ts copyOf)
+//   parent -> page    alto:erase-unsent { id, key?, file } only what pages of live file `file` keep that its file doesn't have
+//                      (packages/ui/src/begun.ts), here and in the pages open on it. A type of its own: a page from before
+//                      it leaves it unanswered, where it would take a narrower alto:erase for a whole one
 //   page   -> parent  alto:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
@@ -16,7 +19,8 @@ const label = originLabel(location.hostname);
 let busy = false;
 
 addEventListener("message", (event) => {
-  if (event.source !== window.parent || busy || (event.data as { type?: unknown } | null)?.type !== "alto:erase") return;
+  const type = (event.data as { type?: unknown } | null)?.type;
+  if (event.source !== window.parent || busy || (type !== "alto:erase" && type !== "alto:erase-unsent")) return;
   const origin = event.origin;
   const reply = (data: unknown) => window.parent.postMessage(data, origin);
   const parent = frameParent(origin, window.parent === window.top);
@@ -29,6 +33,7 @@ addEventListener("message", (event) => {
     if (typeof id !== "string" || !(await copyOf(label, id, origin, key).catch(() => undefined))) {
       throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
     }
+    if (type === "alto:erase-unsent") return eraseUnsent((event.data as { file?: unknown }).file);
     await eraseCopy((step) => reply({ type: "alto:erase-step", step }));
   })().then(
     () => reply({ type: "alto:erased" }),
@@ -38,5 +43,14 @@ addEventListener("message", (event) => {
     },
   ).finally(() => (busy = false));
 });
+
+function eraseUnsent(file: unknown) {
+  if (typeof file !== "string" || !file) throw new Error("Which file?");
+  // The pages first: one that goes now would keep it again.
+  const pages = new BroadcastChannel("alto-begun");
+  pages.postMessage({ file, over: true });
+  pages.close();
+  for (const key of Object.keys(localStorage)) if (key.startsWith(`unsent:${file}:`)) localStorage.removeItem(key);
+}
 
 if (window.parent !== window && label) window.parent.postMessage({ type: "alto:ready" }, "*");

@@ -46,7 +46,7 @@ import { SaveDraft } from "./components/SaveDraft";
 import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageTabAt } from "./lib/tab-ids";
-import { accountNow, guestOf } from "./lib/cloud";
+import { accountNow, guestOf, useAccount } from "./lib/cloud";
 import { useBrought } from "./lib/brought";
 import { EXPLORE_ENTRY, isExploreApp } from "./lib/public-apps";
 import { storeRole } from "./lib/store-role";
@@ -60,6 +60,12 @@ import { floatBar, glass, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
+/** Only where somebody signed in with drafts here that they haven't said a word about: its code comes then. */
+const GuestDrafts = lazy(() => import("./components/GuestDrafts").then((m) => ({ default: m.GuestDrafts })));
+function DraftsLeft() {
+  const account = useAccount();
+  return account.status === "signed-in" && account.guest ? <GuestDrafts /> : null;
+}
 const TabTools = lazy(() => import("./components/TabTools").then((m) => ({ default: m.TabTools })));
 const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
 const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ default: m.StoreInfo })));
@@ -537,6 +543,9 @@ export function Layout() {
       {add.dialogs}
       <DropToInstall />
       <Said />
+      <LazyPart background>
+        <DraftsLeft />
+      </LazyPart>
       <InstallLink />
       <DbatBroker />
       <AllowSheet />

@@ -38,6 +38,7 @@ import { askGone } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
 import { addByDid, takeBundle, watchInstalled } from "./app-install";
 import { openApp } from "./files";
+import { DAY_OVER, tellRefused } from "./guest";
 import { startWork } from "./work";
 import { assistantNow, toggleChat, type Front } from "./assistant";
 import { requestStorage } from "./storage";
@@ -769,6 +770,15 @@ async function eraseAt(url: string, id: string, key: string | undefined, mark?: 
     },
   );
 }
+
+/** Has the erase page of `app` remove some of what its origin keeps, as `what` says, and nothing else (workers/sandbox/src/erase-page.ts). */
+async function eraseSome(app: Parameters<typeof eraseTarget>[0], what: { type: `alto:erase-${string}`; [key: string]: string }): Promise<void> {
+  const { url, key } = await eraseTarget(app, ERASE_PATH);
+  await hiddenBootFrame(url, (post) => post({ ...what, id: app.bundleId, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 5_000 }).done;
+}
+
+/** Erases what pages of the live file `file` of `app` keep on this device that its file doesn't have (alto-ui's begun.ts). */
+export const eraseUnsent = (app: Parameters<typeof eraseTarget>[0], file: string): Promise<void> => eraseSome(app, { type: "alto:erase-unsent", file });
 
 /**
  * Where an erase is, for its timing (remove-app.ts): stopping the app's frames and finding its origin, the erase page
@@ -2059,6 +2069,9 @@ export function launch(
                 else if (access.state === "ok" && problem === "sign-in-required") found(null);
                 return;
               }
+              // The day's end for a draft made without an account: read-only first, then shut. Its page keeps what it has.
+              if (liveFile?.guest && access.liveWorker === liveFile.actor && (access.day || access.role)) tellRefused(liveFile.id, access.day || access.role === "viewer" ? { code: "guest-day", message: DAY_OVER } : undefined);
+              if (access.day) return;
               const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
               if (own && access.state === "ok") read = true;
               if (access.state !== "ok") {
@@ -2092,7 +2105,7 @@ export function launch(
                   if (!beginsInPage(a)) return undefined;
                   await started();
                   const actor = await makeBegun(a, liveFile.id);
-                  Object.assign(liveFile, { kind: "cloud", actor });
+                  Object.assign(liveFile, { kind: "cloud", actor, guest: (await getLiveFile(liveFile.id))?.guest });
                   return actor;
                 },
           ),

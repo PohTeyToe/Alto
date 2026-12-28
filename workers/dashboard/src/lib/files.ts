@@ -22,7 +22,7 @@ import { buildOf, liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWo
 import type { EndedWhy } from "../../../cloud/agent-sessions";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "./agent-sessions";
 import { accountNow, appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, guestOf, guestDrafts, loadAccount, makeGuestDraft, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
-import { beginAgain, claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, keepGuestDrafts, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
+import { allLiveFiles, beginAgain, claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, keepGuestDrafts, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installBuild, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
 import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
@@ -1009,6 +1009,29 @@ export async function newFile(app: InstalledApp, host?: string): Promise<string>
 export const beginsInPage = (app: InstalledApp): boolean => guestDraftsOn() && !app.remote && isGuestApp(app.bundleId) && !!firstClass(app);
 
 /**
+ * Why the cloud made no draft the last time (guest-drafts, guest-limit, guest-off, guest-day), which stands for a while: a page
+ * that couldn't save asks again every few seconds, and none of these changes so soon. Three drafts is over once there are
+ * others here than then (`had`); a day that is given, when it is over (`until`).
+ */
+let noDrafts: { why: CloudError; until: number; had: string } | undefined;
+const NO_DRAFTS_MS = 10 * 60_000;
+/** However near the time is that the cloud names, or this clock ahead of its. */
+const NO_DRAFTS_LEAST_MS = 5_000;
+const draftsHere = async () => (await allLiveFiles()).flatMap((g) => (g.guest ? [g.id] : [])).sort().join();
+async function guestDraftOf(...ask: Parameters<typeof makeGuestDraft>): Promise<string> {
+  const had = await draftsHere();
+  if (noDrafts && Date.now() < noDrafts.until && !(noDrafts.why.code === "guest-drafts" && noDrafts.had !== had)) throw noDrafts.why;
+  try {
+    const id = await makeGuestDraft(...ask);
+    noDrafts = undefined;
+    return id;
+  } catch (e) {
+    if (e instanceof CloudError && e.code.startsWith("guest-")) noDrafts = { why: e, had, until: typeof e.details.until === "number" ? Math.max(e.details.until, Date.now() + NO_DRAFTS_LEAST_MS) : Date.now() + NO_DRAFTS_MS };
+    throw e;
+  }
+}
+
+/**
  * The first change to a file that began in its page: it is made now, under the same id here, and its page goes on with it.
  * Signed in, it is a file of the person's as New makes one; without an account, a draft of the guest's. Answers its
  * LiveWorker: every window that asks for this file gets the same one. Throws why not; its page asks again by itself.
@@ -1026,7 +1049,7 @@ export async function makeBegun(app: InstalledApp, id: string): Promise<string> 
     if (guest && !navigator.cookieEnabled) throw new CloudError("guest-cookies", "This browser blocks cookies, so Alto can't keep it. Allow them for this site, then reload.");
     const once = await onceFor(g);
     const actor = guest
-      ? await makeGuestDraft(app.bundleId, cls, await buildOf(backendApp(app)), once)
+      ? await guestDraftOf(app.bundleId, cls, await buildOf(backendApp(app)), once)
       : (await newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), ...(app.home ? { home: "if-free" as const } : { draft: startsAsDraft(app) }), once })).id;
     noteDraft(id, guest || startsAsDraft(app));
     await moveLiveFileTo(id, actor, guest);

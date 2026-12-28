@@ -68,8 +68,6 @@ export interface DbatDeps {
   guest?: {
     value: string | undefined;
     mint(guest: string, requester: Requester, issuer: string): ReturnType<NonNullable<GuestCloud["guestMint"]>>;
-    /** Their drafts go to the account that signed in: the cookies to set. */
-    claim(accessToken: string): Promise<string[]>;
   };
   /** The web shims apps run on, `{key}` for the label. */
   sandboxes: string[];
@@ -207,10 +205,9 @@ async function mint(request: Request, deps: DbatDeps, via: "refresh" | "broker")
   const signedIn = who.ownShell ? await deps.session().catch(() => undefined) : undefined;
   if (who.ownShell && (!signedIn || signedIn.unsure)) return json({ error: "temporarily_unavailable" }, 503, signedIn?.setCookies ?? []);
   if (signedIn) set.push(...signedIn.setCookies);
-  // A guest's drafts: by their own cookie, with no broker or refresh cookie. Once signed in, the drafts are the account's first.
-  const guest = who.ownShell ? deps.guest?.value : undefined;
-  if (guest && signedIn?.session) set.push(...(await deps.guest!.claim(signedIn.session.accessToken)));
-  else if (guest) {
+  // A guest's drafts: by their own cookie, with no broker or refresh cookie, while nobody is signed in.
+  const guest = who.ownShell && !signedIn?.session ? deps.guest?.value : undefined;
+  if (guest) {
     const g = await deps.guest!.mint(guest, who.requester, host.origin).catch(() => undefined);
     if (!g) return json({ error: "temporarily_unavailable" }, 503, set);
     // One whose drafts are gone, in a page that was on one: that page isn't asked to sign in for it, as the shell says what happened.

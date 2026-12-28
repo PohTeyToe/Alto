@@ -11,7 +11,8 @@ import { CanvasIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveFile, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
-import { beginning, draftOf, keptBegun, madeForKept, startsHere, useBegun, type Begun } from "alto-ui/begun";
+import { beginning, draftOf, draftOptions, leftOf, madeForKept, PARTS, startsHere, useBegun, useQueue, type Begun, type Sent } from "alto-ui/begun";
+import type { Thing } from "alto-ui/since";
 import { errorText } from "alto-ui/error-text";
 import { useProfiles } from "alto-ui/here";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
@@ -23,7 +24,7 @@ import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type AgentNames, type Item, type LineItem, type Presence, type Settings, type State } from "../backend/src/board";
+import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type AgentNames, type Item, type LineItem, type Patch, type Presence, type Settings, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
 import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
@@ -128,21 +129,70 @@ function useHere(): boolean {
   return here && !shownInside;
 }
 
-/** What a board that begins in its page starts with (alto-ui/begun). `changed`: a page before this one in the tab changed it, and couldn't save that. */
-interface First {
-  state: State;
-  /** Its pictures' data, by name. */
-  images: Record<string, string>;
-  changed: boolean;
-}
+/** How a draft's page sends (alto-ui/begun useQueue): a command's change in a board, a command in parts, and changes done over by later ones left out. */
+const inChunks = <T,>(all: readonly T[]) => Array.from({ length: Math.ceil(all.length / PARTS) }, (_, i) => all.slice(i * PARTS, (i + 1) * PARTS));
+const SETTINGS = "settings";
+const QUEUE = {
+  apply: (draft: State, sent: Sent) => fold(draft, sent as unknown as Statewire.Command<Commands>),
+  parts: ({ method, params: [first, ...rest] }: Sent): Sent[] => (Array.isArray(first) && first.length > PARTS ? inChunks(first).map((some) => ({ method, params: [some, ...rest] })) : [{ method, params: [first, ...rest] }]),
+  fewer: (sent: Sent[]): Sent[] => {
+    // Not words: what they were changed from goes with each.
+    const plain = ({ method, params }: Sent) => method === "change" && params[1] === undefined && (params[0] as Patch[]).every((patch) => patch.text === undefined);
+    const end = sent.findIndex((one) => !plain(one));
+    const run = end < 0 ? sent : sent.slice(0, end);
+    const by = new Map<string, Patch>();
+    for (const { params } of run) for (const patch of params[0] as Patch[]) by.set(patch.id, { ...by.get(patch.id), ...patch });
+    const made = inChunks([...by.values()]).map((some) => ({ method: "change", params: [some] }));
+    return made.length < run.length ? [...made, ...sent.slice(run.length)] : sent;
+  },
+  // The board's settings are one thing more. A thing's place in the pile is the file's to say.
+  things: ({ items, settings }: State): Thing[] => [...(items as unknown as Thing[]), { id: SETTINGS, ...settings }],
+  state: (things: Thing[]): State => ({ items: things.filter(({ id }) => id !== SETTINGS) as unknown as Item[], settings: { ...DEFAULTS, ...things.find(({ id }) => id === SETTINGS), id: undefined } as unknown as State["settings"] }),
+  touches: ({ method, params: [first] }: Sent): string[] => (method === "settings" ? [SETTINGS] : method === "image" ? [] : (first as (string | { id: string })[]).map((one) => (typeof one === "string" ? one : one.id))),
+  words: "text",
+  beside: (thing: Thing): Thing => ({ ...thing, id: newId(), x: (thing.x as number) + 24, y: (thing.y as number) + 24 }),
+  undone: ({ method, params: [first, words] }: Sent, answer: unknown) => {
+    const { ids = [], kept = [] } = (answer ?? {}) as { ids?: string[]; kept?: string[] };
+    return method === "remove" ? kept.length > 0 : method === "change" && !!words && (first as Patch[]).some(({ id, text }) => text !== undefined && !ids.includes(id));
+  },
+  make: (add: Thing[], change: Thing[], remove: string[], now: ReadonlyMap<string, Thing>): Sent[] => {
+    const words = (ids: string[]) => Object.fromEntries(ids.flatMap((id) => (typeof now.get(id)?.text === "string" ? [[id, now.get(id)!.text]] : [])));
+    const patches = change.map((thing) => Object.fromEntries(Object.entries(thing).map(([key, value]) => [key, value ?? null])) as Patch);
+    const settings = patches.find(({ id }) => id === SETTINGS);
+    const rest = patches.filter(({ id }) => id !== SETTINGS);
+    return [
+      ...(add.length ? [{ method: "add", params: [add] }] : []),
+      ...(rest.length ? [{ method: "change", params: [rest, words(rest.flatMap(({ id, text }) => (text === undefined ? [] : [id])))] }] : []),
+      ...(settings ? [{ method: "settings", params: [Object.fromEntries(Object.entries(settings).filter(([key]) => key !== "id"))] }] : []),
+      ...(remove.length ? [{ method: "remove", params: [remove, words(remove)] }] : []),
+    ];
+  },
+  past: ({ method, params }: Sent, before: Sent[]) => {
+    if (method !== "remove") return undefined;
+    const gone = new Set(params[0] as string[]);
+    // What waited to be put up or changed and is gone now isn't, or it would be back.
+    return before.flatMap((sent) => {
+      if (sent.method !== "add" && sent.method !== "change") return [sent];
+      const left = (sent.params[0] as { id: string }[]).filter(({ id }) => !gone.has(id));
+      return left.length ? [{ ...sent, params: [left, ...sent.params.slice(1)] }] : [];
+    });
+  },
+};
 
 /**
  * The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it (moveOf).
- * `file`: its id here, for a draft made without an account. `begun`: the file isn't made before the first change to it, and starts as `first`, which goes into it before that change.
+ * `file`: its id here, for a draft made without an account, or one that was and has changes left (leftOf). `begun`: the file isn't made before the first change to it, and starts as `first`, which goes into it before that change. `left`: what a page before this one did that
+ * the file doesn't have.
  */
-function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: First }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options));
-  const { state, getState, commands, invoke, outbox, connection: line, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold, ...(first && { initialState: first.state }) });
+function LiveBoard({ worker, file, moveIn, begun, first, left = [] }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: State; left?: Sent[] }) {
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file)));
+  const queue = useQueue<State>(file, QUEUE);
+  const { state, getState, commands, invoke, outbox, connection: line, setContext } = useStatewire<State | undefined, Commands>({
+    transport,
+    optimistic: fold,
+    ...(first && { initialState: first }),
+    ...(queue.queue && { materialize: queue.queue.materialize, materializeKey: queue.queue.turn }),
+  });
   const sendMove = useMoveSend({ invoke, outbox, connection: line });
   const canEdit = useCanWrite(worker);
   const [tab] = useState(() => newId());
@@ -156,8 +206,10 @@ function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker;
     for (const id of agents.split(" ")) asked.current.add(id);
     void worker.call<AgentNames>("agentNames").then(setAgentNames, () => {});
   }, [worker, agents]);
+  /** The data of the pictures this page has: for the page after it too, where the file is lost (whole). */
+  const images = useRef<Record<string, string>>(Object.fromEntries(left.flatMap(({ method, params }) => (method === "image" ? [params as [string, string]] : []))));
   // A picture's data comes from the file once; one put up here is known already.
-  const known = useRef(new Map<string, Promise<string | null>>(Object.entries(first?.images ?? {}).map(([id, data]) => [id, Promise.resolve(data)])));
+  const known = useRef(new Map<string, Promise<string | null>>(Object.entries(images.current).map(([id, data]) => [id, Promise.resolve(data)])));
   const pictures = useCallback(
     (id: string) => {
       if (!known.current.has(id)) {
@@ -169,24 +221,28 @@ function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker;
     },
     [worker],
   );
-  /** The data of the pictures this page has, for the page after it (alto-ui/begun). */
-  const images = useRef(first?.images ?? {});
+  const { send: sent, connection, note, onCloseNote } = useBegun<State, Send>({
+    begun,
+    queue,
+    connection: line,
+    commands,
+    invoke,
+    canEdit,
+    restore: left,
+    worker,
+    getState,
+    whole: () => (getState() ? wholeOf(getState()!, images.current) : []),
+  });
   /** What the board started with is on its way into the file. */
   const sown = useRef(!first);
-  const send = useRef<Send>(commands);
-  send.current = first ? sowing(commands, first, sown) : commands;
+  const send = useRef<Send>(sent);
+  send.current = first ? sowing(sent, first, sown) : sent;
   const keepPicture = useCallback((id: string, data: string) => {
     known.current.set(id, Promise.resolve(data));
     images.current = { ...images.current, [id]: data };
     return send.current.image(id, data);
   }, []);
-  const changed = useCallback(() => sown.current, []);
-  const { connection, note, onCloseNote } = useBegun(begun, file, line, changed, useCallback(() => JSON.stringify({ ...getState()!, images: images.current }), [getState]));
-  useEffect(() => {
-    if (first?.changed) sow(commands, first, sown);
-    // Once, for what the page before this one couldn't save.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const changed = useCallback(() => sown.current || left.length > 0, []);
   const onPresence = useCallback((now: Omit<Presence, "tab">) => {
     try {
       setContext("default", { tab, ...now });
@@ -233,20 +289,25 @@ function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker;
   );
 }
 
-/** Puts what the board started with into its file, once: its pictures, its items and its settings. One there already is left as it is. */
-function sow(commands: Send, { state, images }: First, sown: { current: boolean }) {
-  if (sown.current) return;
-  sown.current = true;
-  // One the file refuses is said by the change that comes after it.
-  const quiet = (sent: Promise<unknown>) => void sent.catch(() => {});
-  for (const [id, data] of Object.entries(images)) quiet(commands.image(id, data));
-  for (const batch of state.items.length ? batches(state.items) : []) quiet(commands.add(batch));
-  const own = unset(state.settings, DEFAULTS);
-  if (Object.keys(own).length) quiet(commands.settings(own));
+/** The commands that make a board: its pictures, its items and its settings. An item that is there already is left as it is. */
+function wholeOf({ items, settings }: State, images: Record<string, string>): Sent[] {
+  const own = unset(settings, DEFAULTS);
+  return [
+    ...items.flatMap((item) => (item.kind === "image" && images[item.image] ? [{ method: "image", params: [item.image, images[item.image]] }] : [])),
+    ...(items.length ? batches(items).map((batch) => ({ method: "add", params: [batch] })) : []),
+    ...(Object.keys(own).length ? [{ method: "settings", params: [own] }] : []),
+  ];
 }
 /** `commands`, the first of which puts what the board started with into its file before it. */
-const sowing = (commands: Send, first: First, sown: { current: boolean }): Send => {
-  const after = <A extends unknown[]>(send: (...args: A) => Promise<unknown>) => (...args: A) => (sow(commands, first, sown), send(...args));
+const sowing = (commands: Send, first: State, sown: { current: boolean }): Send => {
+  const after = <A extends unknown[]>(send: (...args: A) => Promise<unknown>) => (...args: A) => {
+    if (!sown.current) {
+      sown.current = true;
+      // One the file refuses is said by the change that comes after it.
+      for (const { method, params } of wholeOf(first, {})) void (commands as unknown as Record<string, (...params: unknown[]) => Promise<unknown>>)[method]!(...params).catch(() => {});
+    }
+    return send(...args);
+  };
   return { add: after(commands.add), change: after(commands.change), remove: after(commands.remove), settings: after(commands.settings), image: after(commands.image) };
 };
 
@@ -546,13 +607,13 @@ function LinkBoard({ live }: { live: LiveText }) {
 }
 
 /** `link`: the board is shared by a link. `welcome`: the board in this browser is Home's Welcome file, which starts as the Welcome board (welcome.ts). */
-type Shown = { worker?: LiveWorker; local?: string; welcome?: boolean; link?: LiveText; problem?: string; file?: string; moveIn?: string[]; begun?: Begun; first?: First };
+type Shown = { worker?: LiveWorker; local?: string; welcome?: boolean; link?: LiveText; problem?: string; file?: string; moveIn?: string[]; begun?: Begun; first?: State; left?: Sent[] };
 
 function Page() {
   const [shown, setShown] = useState<Shown>();
   useEffect(() => void start().then(setShown), []);
   if (!shown) return <Opening />;
-  if (shown.worker) return <LiveBoard worker={shown.worker} file={shown.file} moveIn={shown.moveIn ?? []} begun={shown.begun} first={shown.first} />;
+  if (shown.worker) return <LiveBoard worker={shown.worker} file={shown.file} moveIn={shown.moveIn ?? []} begun={shown.begun} first={shown.first} left={shown.left} />;
   if (shown.link) return <LinkBoard live={shown.link} />;
   if (shown.local) return <LocalBoard key={shown.local} storage={shown.local} first={shown.welcome ? welcome : undefined} />;
   return (
@@ -565,18 +626,6 @@ function Page() {
   );
 }
 
-/** What the board of `file` starts with, when it isn't made before the first change to it. */
-function firstOf(file: string, all = false): First {
-  try {
-    const { images, ...left } = JSON.parse(keptBegun(file, all) ?? "") as State & { images: Record<string, string> };
-    const state = boardIn(JSON.stringify(left));
-    if (state) return { state, images, changed: true };
-  } catch {
-    // Nothing was left.
-  }
-  return { state: file === WELCOME_FILE ? welcome(true) : { items: [], settings: DEFAULTS }, images: {}, changed: false };
-}
-
 /**
  * The board of a file that Alto makes at the first change to it (alto-ui/begun). Undefined where this browser keeps the
  * board of that file, from before: it goes on there. A Welcome nobody touched is no board of anyone's, and goes.
@@ -587,7 +636,9 @@ function beginsHere(file: LiveFile): Shown | undefined {
   if (had && (file.id !== WELCOME_FILE || !isWelcome(had))) return undefined;
   if (had) dropKept(key);
   const begun = beginning(file, "Canvas");
-  return { worker: begun.worker, file: file.id, begun, first: firstOf(file.id, true) };
+  // What a page before this one had of it goes first, on an empty board: all that was on it is there.
+  const left = leftOf(file.id, true);
+  return { worker: begun.worker, file: file.id, begun, left, first: file.id === WELCOME_FILE && !left.length ? welcome(true) : { items: [], settings: DEFAULTS } };
 }
 
 /**
@@ -623,9 +674,9 @@ async function start(): Promise<Shown> {
     // Only into a file of the person's own, never one shared with them: what the file kept here while it was on this
     // device, then the board made signed out, with no file. Not into a draft made without an account, which is deleted soon.
     const keys = worker.roles.includes("owner") && !draftOf(file) ? [...(file ? [localKey(file.id)] : []), LOCAL_KEY] : [];
-    // What a page before this one in the tab had, and couldn't save before it went.
-    const left = file && firstOf(file.id);
-    return { worker, file: draftOf(file), moveIn: keys.filter((key) => localStorage.getItem(key)), ...(file && left?.changed ? { begun: beginning(file, "Canvas", worker), first: left } : {}) };
+    // What a page before this one had, and couldn't save before it went.
+    const left = file && leftOf(file.id);
+    return { worker, file: draftOf(file) ?? (left?.length ? file!.id : undefined), left, moveIn: keys.filter((key) => localStorage.getItem(key)) };
   } catch (e) {
     // Signed out too: a board kept here in its place would pass for the file, empty. In a tab Alto says so over the page,
     // with Sign in.

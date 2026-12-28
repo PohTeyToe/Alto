@@ -7,7 +7,7 @@
 // Every live file of an app runs on the app's one origin (label(DID)), so local
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
-import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
+import { WELCOME_FILE, keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { ROLE_WORD, assistantNow } from "./assistant";
 import { WHOLE, accountNow, cloudTree, driveChange, loadAccount, publishing } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
@@ -47,6 +47,8 @@ export interface LiveFile {
   unread?: true;
   /** A draft made without an account (guest.ts): this browser's alone, until somebody signs in here or it is deleted. */
   guest?: true;
+  /** It was one, and is `of`'s now: what its pages kept here of it goes once somebody else signs in. */
+  drafted?: true;
   /** Of a file on this device: it began in its page, and is made at the first change to it (files.ts makeBegun). */
   unmade?: true;
   /** Shown in Files and in the tab; the app's name when missing. */
@@ -107,6 +109,8 @@ const listed = new Set<string>();
  *   (from before) or   unsure until the cloud has listed all of theirs, then ours or others
  *   `unread`                                           others              ours or unsure
  *
+ * A draft made without an account (`guest`) is everybody's while nobody is signed in, and nobody's who is: theirs once they took it.
+ *
  * As it is known now: read the files after it, never before, or one the list has just given its owner is taken for another's.
  * Only "ours" is listed. Only "others", once it is known who is signed in, is put away or refused (shownHere, AppHost).
  */
@@ -118,6 +122,8 @@ async function whose(): Promise<(g: LiveFile) => "ours" | "others" | "unsure"> {
   return (g) => {
     if (g.guest && user === null) drafts.add(g.id);
     if (user === null && drafts.has(g.id)) return "ours";
+    // Somebody is signed in, and hasn't taken it.
+    if (g.guest && user) return "others";
     if (user === undefined || !inCloud(g) || early.has(g.id)) return "ours";
     if (!unowned(g)) return g.of === "" || g.of === user ? "ours" : "others";
     if (only) return "ours";
@@ -184,19 +190,72 @@ export async function claimFiles(user: string, listed: ReadonlySet<string>): Pro
   notifyLiveFilesChanged();
 }
 
-/** `user` signed in where these drafts were made without an account (`moved`: their LiveWorkers), and has them now. Undefined: they are somebody else's by now, and leave this device. */
-export async function draftsClaimed(user: string, moved: readonly string[] | undefined): Promise<void> {
+/** The LiveWorkers of the drafts made without an account that are open in this page: at its address, beside that, or in a frame that runs. */
+export async function openDrafts(): Promise<string[]> {
+  const at = [/^\/apps\/([^/]+)/.exec(location.pathname)?.[1], new URLSearchParams(location.search).get("side")];
+  const open = (id: string) => at.includes(id) || !!document.querySelector(`.app-pane[data-app-id="${CSS.escape(id)}"] iframe`);
+  return (await allLiveFiles()).flatMap((g) => (g.guest && g.actor && open(g.id) ? [g.actor] : []));
+}
+
+/** These drafts, made here without an account (`moved`: their LiveWorkers), are `user`'s now. */
+export async function draftsClaimed(user: string, moved: readonly string[]): Promise<void> {
   const files = await store("readwrite", LIVE_FILES);
-  const theirs = ((await req(files.getAll())) as LiveFile[]).filter((g) => g.guest);
-  for (const g of theirs) {
-    if (!moved) files.delete(g.id);
-    else if (g.actor && moved.includes(g.actor)) files.put({ ...g, of: user, guest: undefined });
-  }
+  const theirs = ((await req(files.getAll())) as LiveFile[]).filter((g) => g.guest && g.actor && moved.includes(g.actor));
+  for (const g of theirs) files.put({ ...g, of: user, guest: undefined, drafted: true });
   await done(files.transaction);
   if (theirs.length) notifyLiveFilesChanged();
   // The name it had here: the cloud knew it only as a draft.
-  await Promise.all(theirs.map((g) => g.title && g.actor && moved?.includes(g.actor) && driveChange({ op: "rename", auto: true, app: g.did, id: g.actor, name: g.title.replace(/[/\\]/g, "-") }).catch(() => {})));
-  if (moved?.length) say(moved.length === 1 ? "Your draft is in your account now." : `Your ${moved.length} drafts are in your account now.`);
+  await Promise.all(theirs.map((g) => g.title && driveChange({ op: "rename", auto: true, app: g.did, id: g.actor, name: g.title.replace(/[/\\]/g, "-") }).catch(() => {})));
+  if (moved.length) say(moved.length === 1 ? "Your draft is in your account now." : `Your ${moved.length} drafts are in your account now.`);
+}
+
+/** The person says nothing about these drafts for now: they keep. One that is Home's Welcome gets an id of its own, so that Home has a new one. */
+export async function draftsAside(ids: readonly string[]): Promise<void> {
+  const files = await store("readwrite", LIVE_FILES);
+  const moved: LiveFile[] = [];
+  for (const g of (await req(files.getAll())) as LiveFile[]) {
+    if (!g.guest || !g.actor || g.id !== WELCOME_FILE || !ids.includes(g.actor)) continue;
+    moved.push(g);
+    files.delete(g.id);
+    files.put({ ...g, id: crypto.randomUUID(), primary: undefined });
+  }
+  await done(files.transaction);
+  notifyLiveFilesChanged();
+  // It is kept by the file's id, which is the new Welcome's now: it would go into that.
+  await unsentGone(moved);
+}
+
+/** What pages of these files kept here of a person's that the files don't have goes: words that never got further. Where it can't be reached now, the app's next page clears it once it is a day old. */
+async function unsentGone(gone: readonly LiveFile[]): Promise<void> {
+  if (!gone.length) return;
+  const [{ eraseUnsent }, apps] = await Promise.all([import("./sandbox"), listApps()]);
+  await Promise.all(
+    gone.map(async (g) => {
+      const app = apps.find((a) => a.id === g.app);
+      if (app) await eraseUnsent(app, g.id).catch(() => {});
+    }),
+  );
+}
+
+/** `user` signed in: what was kept here of drafts that somebody before them took to their own account goes. */
+export async function draftsOfOthersGone(user: string): Promise<void> {
+  const files = await store("readonly", LIVE_FILES);
+  const theirs = ((await req(files.getAll())) as LiveFile[]).filter((g) => g.drafted && g.of !== user);
+  if (!theirs.length) return;
+  await unsentGone(theirs);
+  const now = await store("readwrite", LIVE_FILES);
+  for (const g of (await req(now.getAll())) as LiveFile[]) if (g.drafted && g.of !== user) now.put({ ...g, drafted: undefined });
+  await done(now.transaction);
+}
+
+/** These drafts leave this device: they were deleted, or another account has them. */
+export async function draftsLeft(ids: readonly string[]): Promise<void> {
+  const files = await store("readwrite", LIVE_FILES);
+  const gone = ((await req(files.getAll())) as LiveFile[]).filter((g) => g.guest && g.actor && ids.includes(g.actor));
+  for (const g of gone) files.delete(g.id);
+  await done(files.transaction);
+  notifyLiveFilesChanged();
+  await unsentGone(gone);
 }
 
 /**
@@ -207,9 +266,11 @@ export async function keepGuestDrafts(there: ReadonlySet<string>, open: readonly
   const gone = (g: LiveFile) => !!g.guest && !!g.actor && !there.has(g.actor) && !open.includes(g.id);
   if (!(await allLiveFiles()).some(gone)) return;
   const files = await store("readwrite", LIVE_FILES);
-  for (const g of ((await req(files.getAll())) as LiveFile[]).filter(gone)) files.delete(g.id);
+  const ended = ((await req(files.getAll())) as LiveFile[]).filter(gone);
+  for (const g of ended) files.delete(g.id);
   await done(files.transaction);
   notifyLiveFilesChanged();
+  await unsentGone(ended);
 }
 
 async function putLiveFile(g: LiveFile) {
@@ -311,6 +372,9 @@ export async function findOrCreateLiveFile(
     notifyLiveFilesChanged();
     return own;
   }
+  // Under the id it is to have there is a draft from before the person signed in, which they haven't said a word about: it isn't written over.
+  const waiting = opts.id === undefined ? undefined : all.find((g) => g.id === opts.id && g.guest);
+  if (waiting) return waiting;
   const first = !opts.id && !all.some((g) => g.app === app.id || g.id === app.id);
   const kind = opts.kind ?? "local";
   const liveFile = owned({

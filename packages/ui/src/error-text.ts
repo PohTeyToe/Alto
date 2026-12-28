@@ -10,6 +10,9 @@ export const refusedAs = (e: unknown): string | undefined => {
   return failure?.fate === "rejected" ? failure.code : undefined;
 };
 
+/** Whether the backend broke down over a command: it refused nothing, and has no words for it. */
+export const brokeOver = (e: unknown): boolean => failureOf(e)?.fate === "failed";
+
 /**
  * Whether a command that failed was carried out: "no", as it hasn't left the page, or "maybe", as nobody said, or it
  * broke off on the way. A "no" isn't final: Statewire (0.38.3) keeps such a command, and sends it once it is connected

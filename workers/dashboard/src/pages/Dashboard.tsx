@@ -589,7 +589,9 @@ export function Dashboard() {
     if (pin.id !== WELCOME_FILE) throw new Error(`${pinName(pin)} is gone. Its menu takes it off Home.`);
     // What a visitor waits for: Alto's own offline downloads begin once it shows (sandbox.ts reveal).
     prioritizeApp(CANVAS_ENTRY.id);
-    return findOrCreateLiveFile(await appFor(CANVAS_ENTRY), (all) => all.find((g) => g.id === WELCOME_FILE), { id: WELCOME_FILE, from: "new", title: pin.name, ...(guestDraftsOn() && { unmade: true as const }) });
+    const file = await findOrCreateLiveFile(await appFor(CANVAS_ENTRY), (all) => all.find((g) => g.id === WELCOME_FILE), { id: WELCOME_FILE, from: "new", title: pin.name, ...(guestDraftsOn() && { unmade: true as const }) });
+    if (file.guest && accountNow().status === "signed-in") throw new Error(`${pinName(pin)} is a draft made here before you signed in. Alto asks whether it's yours.`);
+    return file;
   }
   /**
    * What a file runs as when Home shows it itself, as a widget (components/FileWidgets.tsx; lib/files.ts fileShown).

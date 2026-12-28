@@ -75,7 +75,7 @@ export function GuestDraft({ id, app, liveFile, shown }: { id: string; app: Inst
       // For this visit only.
     }
   };
-  const words = refused ? `Not saved yet. ${refused.message}` : gone ? "This draft was deleted. What you see is only in this page." : (liveFile.guest && guest && !closed) ? `Draft. ${DRAFT_LASTS}` : undefined;
+  const words = refused ? (draft ? refused.message : `Not saved yet. ${refused.message}`) : gone ? "This draft was deleted. What you see is only in this page." : (liveFile.guest && guest && !closed) ? `Draft. ${DRAFT_LASTS}` : undefined;
   return (
     <>
       {words && shown && (

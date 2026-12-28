@@ -24,6 +24,7 @@
     "./assistant": "./src/assistant.ts",
     "./attach": "./src/attach.ts",
     "./begun": "./src/begun.ts",
+    "./since": "./src/since.ts",
     "./clipboard": "./src/clipboard.ts",
     "./diff": "./src/diff.tsx",
     "./diff-counts": "./src/diff-counts.ts",

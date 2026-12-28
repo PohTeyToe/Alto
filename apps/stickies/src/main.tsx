@@ -11,7 +11,8 @@ import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { asSeen } from "alto-ui/as-seen";
 import { AppName } from "alto-ui/app-name";
-import { beginning, draftOf, keptBegun, madeForKept, startsHere, useBegun, type Begun } from "alto-ui/begun";
+import { beginning, draftOf, draftOptions, leftOf, madeForKept, startsHere, useBegun, useQueue, type Begun, type Sent } from "alto-ui/begun";
+import type { Thing } from "alto-ui/since";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { useSharedDraft, type Kept } from "alto-ui/shared-draft";
@@ -19,7 +20,7 @@ import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, written, type Color, type Note, type State } from "../backend/src/board";
@@ -51,26 +52,47 @@ function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { 
   if (command.method === "move") Object.assign(note, place(command.params[1], command.params[2]));
 }
 
+/** How a draft's page sends (alto-ui/begun useQueue): each command is of one sticky, and one moved on needn't have been where it was before. */
+const QUEUE = {
+  apply: (draft: State, sent: Sent) => optimistic(draft, sent as unknown as Statewire.Command<Commands>, { localMeta: undefined }),
+  parts: (sent: Sent): Sent[] => [sent],
+  fewer: (sent: Sent[]): Sent[] => sent.filter(({ method, params: [id] }, i) => !(method === "move" && sent[i + 1]?.method === "move" && sent[i + 1]!.params[0] === id)),
+  things: ({ notes }: State): Thing[] => notes.map(({ id, color, text, x, y }) => ({ id, color, text, x, y })),
+  state: (things: Thing[]): State => ({ notes: things.map((thing) => ({ at: 0, ...thing }) as unknown as Note) }),
+  touches: ({ params: [id] }: Sent): string[] => [id as string],
+  words: "text",
+  beside: (thing: Thing): Thing => ({ ...thing, id: crypto.randomUUID(), ...place((thing.x as number) + 24, (thing.y as number) + 24) }),
+  make: (add: Thing[], change: Thing[], remove: string[], now: ReadonlyMap<string, Thing>): Sent[] => [
+    ...add.map(({ id, color, x, y, text }) => ({ method: "add", params: [id, color, x, y, text] })),
+    ...change.flatMap(({ id, text, color, x, y }) => [
+      ...(text === undefined ? [] : [{ method: "write", params: [id, text, now.get(id)?.text] }]),
+      ...(color === undefined ? [] : [{ method: "paint", params: [id, color] }]),
+      ...(x === undefined && y === undefined ? [] : [{ method: "move", params: [id, x ?? now.get(id)?.x, y ?? now.get(id)?.y] }]),
+    ]),
+    ...remove.map((id) => ({ method: "remove", params: [id, now.get(id)?.text] })),
+  ],
+  past: ({ method, params: [id] }: Sent, before: Sent[]) => (method === "remove" ? before.filter((sent) => sent.params[0] !== id) : undefined),
+};
+/** The commands that make a board. */
+const wholeOf = ({ notes }: State): Sent[] => notes.map(({ id, color, x, y, text }) => ({ method: "add", params: [id, color, x, y, text] }));
+
 /**
  * The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it
- * (movesOf). `begun`: the file isn't made before the first change to it (alto-ui/begun); `first`: the stickies a page before
- * this one in the tab put up and couldn't save.
+ * (movesOf). `file`: its id here, for a draft made without an account. `begun`: the file isn't made before the first change
+ * to it (alto-ui/begun). `left`: what a page before this one did that the file doesn't have.
  */
-function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: State }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options));
-  const { state, getState, commands, invoke, outbox, connection: line } = useStatewire<State | undefined, Commands>({ transport, optimistic, ...(first && { initialState: first }) });
+function LiveBoard({ worker, file, moveIn, begun, left = [] }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; left?: Sent[] }) {
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file)));
+  const queue = useQueue<State>(file, QUEUE);
+  const { state, getState, commands, invoke, outbox, connection: line } = useStatewire<State | undefined, Commands>({
+    transport,
+    optimistic,
+    ...(begun && { initialState: BLANK }),
+    ...(queue.queue && { materialize: queue.queue.materialize, materializeKey: queue.queue.turn }),
+  });
   const sendMove = useMoveSend({ invoke, outbox, connection: line });
-  const sent = useRef(false);
-  const send = useRef<Send>(commands);
-  send.current = begun ? noting(commands, sent) : commands;
-  const changed = useCallback(() => sent.current, []);
-  const { connection, note, onCloseNote } = useBegun(begun, file, line, changed, useCallback(() => JSON.stringify(getState()), [getState]));
-  useEffect(() => {
-    for (const { id, color, x, y, text } of first?.notes ?? []) void send.current.add(id, color, x, y, text).catch(() => {});
-    // Once, for what the page before this one couldn't save.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const canEdit = useCanWrite(worker);
+  const { send, connection, note, onCloseNote } = useBegun<State, Send>({ begun, queue, connection: line, commands, invoke, canEdit, restore: left, worker, getState, whole: () => (getState() ? wholeOf(getState()!) : []) });
   const moved = useMoveIn(!!state, () => movesOf(moveIn, worker.id, getState as () => State, (...note) => sendMove("add", ...note)), MOVE_WORDS);
   if (!state)
     return (
@@ -81,17 +103,14 @@ function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker;
     );
   return (
     <>
-      <Board state={state} send={send.current} canEdit={canEdit} connection={connection} note={moved.toast ?? note} onCloseNote={(id) => (onCloseNote(id), moved.close(id))} />
+      <Board state={state} send={send} canEdit={canEdit} connection={connection} note={moved.toast ?? note} onCloseNote={(id) => (onCloseNote(id), moved.close(id))} />
       <MoveQuestion question={moved.question} />
     </>
   );
 }
 
-/** `commands`, noting in `sent` that one was sent. */
-const noting = (commands: Send, sent: { current: boolean }): Send => {
-  const noted = <A extends unknown[]>(send: (...args: A) => Promise<unknown>) => (...args: A) => ((sent.current = true), send(...args));
-  return { add: noted(commands.add), write: noted(commands.write), paint: noted(commands.paint), move: noted(commands.move), remove: noted(commands.remove) };
-};
+/** What a new board has on it. */
+const BLANK: State = { notes: [] };
 
 /** Where this browser keeps a board: the one made signed out, or a file's while it is on this device. */
 const LOCAL_KEY = "stickies";
@@ -409,10 +428,10 @@ function Bar({ viewOnly, onAdd }: { viewOnly?: boolean; onAdd?: () => void }) {
   );
 }
 
-type Shown = { worker?: LiveWorker; file?: string; local?: string; problem?: string; moveIn?: string[]; begun?: Begun; first?: State };
+type Shown = { worker?: LiveWorker; file?: string; local?: string; problem?: string; moveIn?: string[]; begun?: Begun; left?: Sent[] };
 
-function Page({ worker, file, local, problem, moveIn = [], begun, first }: Shown) {
-  if (worker) return <LiveBoard worker={worker} file={file} moveIn={moveIn} begun={begun} first={first} />;
+function Page({ worker, file, local, problem, moveIn = [], begun, left }: Shown) {
+  if (worker) return <LiveBoard worker={worker} file={file} moveIn={moveIn} begun={begun} left={left} />;
   if (local) return <LocalBoard key={local} storage={local} />;
   return (
     <>
@@ -422,12 +441,6 @@ function Page({ worker, file, local, problem, moveIn = [], begun, first }: Shown
       <Bar />
     </>
   );
-}
-
-/** What a page before this one in the tab had for `file`, and couldn't save before it went. */
-function leftOf(file: LiveFile | undefined, worker: LiveWorker): Pick<Shown, "begun" | "first"> {
-  const first = file && boardIn(keptBegun(file.id) ?? "");
-  return first ? { begun: beginning(file, "Stickies", worker), first } : {};
 }
 
 /**
@@ -444,7 +457,7 @@ async function start(): Promise<Shown> {
     // Alto makes the file at the first change to it (alto-ui/begun), but for a board this browser keeps from before.
     if (startsHere(file) && !kept(localKey(file.id))) {
       const begun = beginning(file, "Stickies");
-      return { worker: begun.worker, file: file.id, begun, first: boardIn(keptBegun(file.id, true) ?? "") ?? { notes: [] } };
+      return { worker: begun.worker, file: file.id, begun, left: leftOf(file.id, true) };
     }
     // A file on this device has no LiveWorker behind it yet: its board stays in this browser until it does.
     const made = startsHere(file) ? await madeForKept(file, "Stickies") : undefined;
@@ -460,7 +473,9 @@ async function start(): Promise<Shown> {
     const worker = await alto.liveWorkers.open(id);
     // Every board this browser kept (made signed out, with no file or on a file on this device) goes into the
     // person's own board, never one shared with them: a person has one board. Nor a draft made without an account, which is deleted soon.
-    return { worker, file: draftOf(file), moveIn: worker.roles.includes("owner") && !draftOf(file) ? Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)) : [], ...leftOf(file, worker) };
+    // What a page before this one did, and couldn't save before it went.
+    const left = file && leftOf(file.id);
+    return { worker, file: draftOf(file) ?? (left?.length ? file!.id : undefined), left, moveIn: worker.roles.includes("owner") && !draftOf(file) ? Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)) : [] };
   } catch (e) {
     // Signed out too: a board kept here in its place would pass for the file. In a tab Alto says so over the page, with
     // Sign in.

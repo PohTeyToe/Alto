@@ -26,8 +26,9 @@ import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
 import { GUEST_ID_HEADER } from "./cloud-headers";
+import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, GuestMake } from "./guest-calls";
 import { fileName } from "./shown-name";
-import { RETURN_ELSEWHERE, RETURN_HASH, forgetPerson } from "./sign-in";
+import { RETURN_ELSEWHERE, RETURN_HASH, forgetPerson, signingIn } from "./sign-in";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
 const SIGNED_IN_ANSWER_MS = 10_000;
@@ -71,7 +72,8 @@ export type Account =
   | { status: "unavailable"; unreachable?: true }
   /** `guest`: their browser has drafts made without an account, under this id (guest.ts). */
   | { status: "signed-out"; guest?: string }
-  | { status: "signed-in"; user: AccountUser };
+  /** `guest`: this browser has such drafts still, which the person hasn't said a word about (components/GuestDraft.tsx asks). */
+  | { status: "signed-in"; user: AccountUser; guest?: string };
 
 /** Whether who is signed in couldn't be read: nobody is said to be signed out then. It is read again by itself. */
 export const isUnread = (a: Account): boolean => a.status === "unavailable" && !!a.unreachable;
@@ -195,37 +197,49 @@ async function readAccount(): Promise<Account> {
     const body = (await res.json()) as { user: AccountUser | null };
     const guest = res.headers.get(GUEST_ID_HEADER) ?? undefined;
     if (!body.user) return { status: "signed-out", ...(guest && { guest }) };
-    // Before anything is asked for the person: what they made here without an account is theirs now.
-    if (guest) await claimDrafts(body.user.id);
-    return { status: "signed-in", user: body.user };
+    // Before anything is asked for the person: a draft open in this page as they signed in, just now, is theirs. The others are asked about.
+    if (guest && (signingIn() || account.status === "signed-out")) await claimOpen(body.user.id);
+    return { status: "signed-in", user: body.user, ...(guest && { guest }) };
   } catch {
     return { status: "unavailable", unreachable: true };
   }
 }
 
-/** How long a sign-in waits for the drafts made before it. */
+/** How long a sign-in waits for the drafts open as it was made. */
 const CLAIM_MS = 6_000;
 /**
- * Gives the person who just signed in the drafts this browser made without an account. Safe to ask again: one that got no
- * answer, or that the Discord gate refused, is asked for at the next page, as the cookie is still there; and the dashboard
- * Worker asks it itself before it gives out the person's first token.
+ * Gives the signed-in person these drafts, made in this browser without an account (LiveWorker ids): the ones that are theirs
+ * now. Safe to ask again. Throws the cloud's refusal: guest-claimed, another account has them.
  */
-async function claimDrafts(user: string): Promise<void> {
+export async function claimDrafts(user: string, ids: readonly string[]): Promise<number> {
+  const post = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [...ids], tz: Intl.DateTimeFormat().resolvedOptions().timeZone } satisfies GuestClaim), signal: AbortSignal.timeout(CLAIM_MS) };
+  const lists = await import("./live-files");
   try {
-    const res = await fetch("/api/cloud/guest/claim", {
-      method: "POST",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
-      signal: AbortSignal.timeout(CLAIM_MS),
-    });
-    if (!res.ok && res.status !== 409) return;
-    const { moved = [] } = (await res.json()) as { moved?: string[] };
-    // Another account's (409): nothing of them is here any more.
-    await (await import("./live-files")).draftsClaimed(user, res.ok ? moved : undefined);
-  } catch {
-    // Asked again at the next page.
+    let { moved, left } = await cloudJson<GuestClaimed>("/guest/claim", post);
+    // Cut off midway: asked again, it goes on. What is left then is asked about, or done by the cloud itself.
+    if (left) ({ moved, left } = await cloudJson<GuestClaimed>("/guest/claim", post).catch(() => ({ moved, left })));
+    await lists.draftsClaimed(user, moved);
+    return moved.length;
+  } catch (e) {
+    if (e instanceof CloudError && e.code === "guest-claimed") await lists.draftsLeft(ids);
+    throw e;
+  }
+}
+
+/** Deletes these drafts for good, signed in or not. */
+export async function deleteDrafts(ids: readonly string[]): Promise<void> {
+  await cloudJson("/guest/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [...ids] } satisfies GuestDelete) });
+  await (await import("./live-files")).draftsLeft(ids);
+}
+
+/** The drafts open in this page go to the person who just signed in. One that gets no answer, or that the Discord gate refused, is asked about later with the others. */
+async function claimOpen(user: string): Promise<void> {
+  try {
+    const { openDrafts } = await import("./live-files");
+    const ids = await openDrafts();
+    if (ids.length) await claimDrafts(user, ids);
+  } catch (e) {
+    if (e instanceof CloudError && e.code === "guest-claimed") (await import("./say")).say("Another account already has the drafts made in this browser.", true);
   }
 }
 
@@ -583,15 +597,15 @@ export async function makeGuestDraft(did: string, name: string, hash: string, on
   const epoch = tokenEpoch;
   const res = await signedInFetch(
     "/api/cloud/guest/drafts",
-    { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: did, class: name, hash, jkt, once }) },
+    { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: did, class: name, hash, jkt, once } satisfies GuestMake) },
     DRAFT_MS,
   ).catch(() => {
     throw new CloudError("unreachable", noAnswer());
   });
   // A limit, or drafts being off, in the cloud's own words whatever its status (readRefusal takes a 503 for one that is down).
-  const no = res.ok ? undefined : ((await res.clone().json().catch(() => null)) as { error?: unknown; message?: unknown } | null);
-  if (typeof no?.error === "string" && no.error.startsWith("guest-")) throw new CloudError(no.error, String(no.message));
-  const { id, guest, token, exp, lifetime } = await cloudAnswer<{ id: string; guest: string; token: string; exp: number; lifetime?: number }>(res).catch((e: unknown) => {
+  const no = res.ok ? undefined : ((await res.clone().json().catch(() => null)) as { error?: unknown; message?: unknown; until?: unknown } | null);
+  if (typeof no?.error === "string" && no.error.startsWith("guest-")) throw new CloudError(no.error, String(no.message), { ...(typeof no.until === "number" && { until: no.until }) });
+  const { id, guest, token, exp, lifetime } = await cloudAnswer<GuestMade>(res).catch((e: unknown) => {
     // Signed in meanwhile, in another tab.
     if (e instanceof CloudError && e.code === "signed-in") void loadAccount(true);
     throw e;
@@ -603,7 +617,7 @@ export async function makeGuestDraft(did: string, name: string, hash: string, on
 const DRAFT_MS = 15_000;
 
 /** The guest's drafts, as the cloud has them. */
-export const guestDrafts = async (): Promise<{ app: string; id: string; opened: number }[]> => (await readSoon<{ drafts: { app: string; id: string; opened: number }[] } | null>("/guest"))?.drafts ?? [];
+export const guestDrafts = async (): Promise<NonNullable<GuestDrafts>["drafts"]> => (await readSoon<GuestDrafts>("/guest"))?.drafts ?? [];
 
 /** An app token for `did`, minted by the cloud for the signed-in person, or for a guest with a draft of it. */
 export async function appToken(did: string, fresh = false): Promise<AppToken> {
