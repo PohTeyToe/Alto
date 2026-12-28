@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { packFiles } from "../../app-bundle/src/pack.ts";
 import { findManifestAt, linkManifest, manifestPath, manifestPaths } from "../../app-bundle/src/swbn/boot-manifest.ts";
+import { bundleActorsError } from "../../app-bundle/src/swbn/manifest.ts";
 import { bundleMcpListingError } from "../../app-bundle/src/swbn/mcp-listing.ts";
 import { defaultManifest } from "./default-manifest.ts";
 import { isBuildOutput, packedFolder } from "./pack-walk.ts";
@@ -78,8 +79,8 @@ export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
     page.body = new Uint8Array(Buffer.from((bom ?? "") + linkManifest(rest!, found), "latin1"));
   }
   const wbn = packFiles(files);
-  const listing = bundleMcpListingError(wbn);
-  if (listing) throw new Error(listing);
+  const wrong = bundleActorsError(wbn) ?? bundleMcpListingError(wbn);
+  if (wrong) throw new Error(wrong);
   const hash = createHash("sha256").update(wbn).digest("hex");
   const written = resolve(out.replaceAll("[hash]", hash.slice(0, 12)));
   mkdirSync(dirname(written), { recursive: true });

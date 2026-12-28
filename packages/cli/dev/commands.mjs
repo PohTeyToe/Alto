@@ -34,7 +34,7 @@ import { readWbn, wbnText } from "../../app-bundle/src/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../app-bundle/src/swbn/identity.ts";
 import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../app-bundle/src/swbn/integrity.ts";
 import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
-import { CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
+import { bundleActorsError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../app-bundle/src/swbn/platform-key.ts";
 import { MINT_HOST, MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
 import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";
@@ -528,10 +528,7 @@ function counterBuild(did, own) {
 function pack(root, built) {
   const files = packedFolder(root, built);
   console.error(`Packing ${files.length} files from ${relative(typedIn, root) || "."}`);
-  const wbn = packFiles(files);
-  const listing = bundleMcpListingError(wbn);
-  if (listing) die(listing);
-  return Buffer.from(wbn);
+  return Buffer.from(packFiles(files));
 }
 
 function appUrl(opts) {
@@ -551,6 +548,9 @@ async function load(target, opts) {
   }
   const root = (opts.build && build(path)) || appRoot(path);
   const bytes = pack(root, isBuildOutput(root, path));
+  // Here and not in pack: `alto secrets` packs a build only to read its DID.
+  const wrong = bundleActorsError(bytes) ?? bundleMcpListingError(bytes);
+  if (wrong) die(wrong);
   const manifest = wbnManifest(bytes);
   return { path, bytes, slot: slotFor(path, manifest), declared: declaredDid(manifest), manifest };
 }

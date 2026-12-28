@@ -37,6 +37,7 @@ import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type Manifest
 import { parseRoles, type RoleName } from "../app-roles.ts";
 import { platformFields } from "./platform-key.ts";
 import { mcpListingPath } from "./mcp-listing.ts";
+import { readWbn } from "./wbn.ts";
 
 export { manifestPath, manifestPaths } from "./boot-manifest.ts";
 
@@ -546,6 +547,14 @@ export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
 /** Reads the app's manifest from a .wbn (findManifest). */
 export function readManifest(wbn: Uint8Array): ManifestInfo {
   return manifestInfo(findWbnManifest(wbn));
+}
+
+/** Why the .wbn's LiveWorkers can't run: alto.actors names a module the bundle doesn't have, which no host deploys. */
+export function bundleActorsError(wbn: Uint8Array): string | undefined {
+  const read = readWbn(wbn);
+  const main = manifestInfo(findWbnManifest(wbn, read)).backend?.main;
+  if (main === undefined || read.byPath.has(`/${main}`)) return undefined;
+  return `alto.actors names ${main}, and the bundle has no ${main}. Build the app's LiveWorkers into the folder first, or correct "main" in the manifest.`;
 }
 
 /** The manifest's alto.did, read from a .wbn. */
