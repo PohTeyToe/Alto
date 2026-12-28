@@ -24,6 +24,8 @@
 export function watchUse(painted: () => boolean): () => { idle: number; waiting?: string; owes: boolean; dropped?: true; text?: true; loading: boolean } {
   /** A call not seen to end counts as running this long at most. */
   const CALL_MAX_MS = 10 * 60_000;
+  /** An answer that started and has no record of its end after this long counts as over: not every load gets one. */
+  const RECORD_MAX_MS = 30_000;
   /** What the person did this soon before the host went out of reach may not have got there either. */
   const BEFORE_LOST_MS = 10_000;
   /** Shorter text than this counts as saved only as a whole JSON value: a body may be the same few letters by chance. */
@@ -357,7 +359,8 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
   const calls = new Set<{ url: string; at: number }>();
   /**
    * What the page waits for, of every kind that can bring it something (`loading`):
-   *   fetch           until its answer is read to its end; a streamed one, and without load records any, until it starts
+   *   fetch           until the browser's record of the load says that its answer ended, it is aborted, or RECORD_MAX_MS
+   *                   after the answer started; until it starts where no record comes: a streamed one, data: and blob:
    *   XMLHttpRequest  from send to its end
    *   WebSocket, EventSource  until the first message, or closed
    * Only until the page has painted: nobody asks after that, and a page that runs for hours keeps nothing here.
@@ -392,14 +395,21 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
   window.fetch = new Proxy(window.fetch, {
     apply(target, self, args: Parameters<typeof fetch>) {
       const answer = Reflect.apply(target, self, args) as Promise<Response>;
-      const load = { url: "", at: performance.now() };
+      const load: { url: string; at: number; signal?: AbortSignal | null } = { url: "", at: performance.now() };
+      const over = () => {
+        awaited.delete(load);
+        bodies.delete(load);
+      };
       waitFor(load);
       answer.then(
         (res) => {
-          if (awaited.has(load) && recorded && load.url && res.body && !/event-stream|ndjson/i.test(res.headers.get("content-type") ?? "")) bodies.add(load);
-          else awaited.delete(load);
+          const { url, signal } = load;
+          if (!awaited.has(load) || !recorded || !/^https?:/.test(url) || !res.body || signal?.aborted || /event-stream|ndjson/i.test(res.headers.get("content-type") ?? "")) return over();
+          bodies.add(load);
+          signal?.addEventListener("abort", over, { once: true });
+          setTimeout(over, RECORD_MAX_MS);
         },
-        () => awaited.delete(load),
+        over,
       );
       try {
         const [input, init] = args;
@@ -408,6 +418,7 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
         const url = new URL(req ? req.url : String(input), document.baseURI);
         url.hash = "";
         load.url = url.href;
+        load.signal = init?.signal ?? req?.signal;
         // A call to a file's host has the app's token (@alto-os/sdk's directFetch).
         const headers = new Headers(init?.headers ?? req?.headers);
         const toHost = headers.has("authorization");
