@@ -1,7 +1,8 @@
 // Blocks in and out as text: lines of Markdown pasted alone read as blocks, and blocks written as Markdown and as HTML,
 // for a copy of whole blocks and for Copy as Markdown. What is pasted with its HTML is Lexical's to read (editor.ts).
 import { TABLE } from "alto-ui/file-rules";
-import { appPage, CODES, GRID, gridRows, gridText, LISTS, MAX, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind, type SandboxFile } from "../backend/src/doc";
+import type { SandboxFile } from "../../shared/sandbox/files";
+import { appPage, CODES, GRID, gridRows, gridText, LISTS, MAX, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind } from "../backend/src/doc";
 import { BIT, fromMarkdown, isTag, plain, toMarkdown, type Color, type Run } from "./inline";
 
 /** A block with no id yet. */

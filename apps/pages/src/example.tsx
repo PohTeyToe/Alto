@@ -5,9 +5,10 @@ import { PlayIcon } from "@hugeicons/core-free-icons";
 import { Icon } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MAX, type SandboxFile } from "../backend/src/doc";
+import type { SandboxFile } from "../../shared/sandbox/files";
+import { MAX } from "../backend/src/doc";
 import { CodeField } from "./code-field";
-import { examplePage } from "./react";
+import { examplePage } from "../../shared/sandbox/react";
 import { Frame, Tabs } from "./sandbox";
 import "./example.css";
 

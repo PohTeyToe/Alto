@@ -19,6 +19,7 @@
 // [["index.html","<h1>Hi</h1>"],["src/main.js","…"]]. Its index.html is a page the app shows, with the files it
 // names beside it, and its scripts run once a person presses Run; HTML alone is that one page (sandboxFiles). A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
 // words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
+import { pathProblem, SANDBOX, type SandboxFile } from "../../../shared/sandbox/files";
 import { revsAfter, unreadBlocks } from "alto-ui/agent-blocks";
 import { markOf, mayGo, type Unread } from "alto-ui/as-seen";
 import { REACTIONS, TABLE } from "alto-ui/file-rules";
@@ -310,16 +311,6 @@ export function appPage(text: string): { app: string; path: string } | undefined
   const [, app, path] = /^(did:[a-z0-9]+:[\w.:%-]+)(\/(?![/\\])\S*)$/.exec(text.trim()) ?? [];
   return app && path ? { app, path } : undefined;
 }
-
-/** What a sandbox holds at most: its files, and the letters of one's path. */
-export const SANDBOX = { files: 24, path: 80 };
-/** One of a sandbox's files: where it is, folders and name with a stroke between them, and what it holds. */
-export type SandboxFile = { path: string; text: string };
-/** A file's path: names of letters, digits, . - and _ with a stroke between them, none of them only dots. */
-const PATH = /^(?!\.+(\/|$))(?!.*\/\.+(\/|$))[\w.-]+(\/[\w.-]+)*$/;
-/** Why a path can't be a sandbox file's, in words for whoever wrote it; undefined when it can. */
-export const pathProblem = (path: string): string | undefined =>
-  path.length > SANDBOX.path || !PATH.test(path) ? `A file's path is at most ${SANDBOX.path} letters, digits, . - or _, with / between its folders: src/main.js.` : undefined;
 
 /**
  * A sandbox's files from its text, in the order of their paths. The text is the files as JSON, a list of [path, text]

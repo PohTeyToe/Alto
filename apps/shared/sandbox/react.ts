@@ -4,7 +4,7 @@
 //
 // TypeScript and JSX are taken out by Sucrase, a file at a time, in this page: that only rewrites text, so nothing of
 // theirs runs outside the frame. What they run on (react-frame.ts) is loaded when one is first made.
-import type { SandboxFile } from "../backend/src/doc";
+import type { SandboxFile } from "./files";
 
 /** The file whose component is shown; undefined where the files are no React app. */
 export const appOf = (files: SandboxFile[]): SandboxFile | undefined => ["App.tsx", "App.jsx", "src/App.tsx", "src/App.jsx"].map((path) => files.find((f) => f.path === path)).find(Boolean);

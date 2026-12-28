@@ -9,7 +9,7 @@ import { mergeLines } from "alto-ui/merge-lines";
 import type { useOnce } from "alto-ui/once";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { useStatewire } from "statewire";
-import { SANDBOX } from "../../pages/backend/src/doc";
+import { SANDBOX } from "../../shared/sandbox/files";
 import { Files } from "../../pages/src/sandbox";
 import type { Commands, State } from "../backend/src/host";
 import { draftOf, EXAMPLE, MAX, type Component, type Draft, type SandboxFile } from "../backend/src/item";

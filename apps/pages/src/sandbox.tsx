@@ -8,10 +8,11 @@ import { FilesSplit, KindIcon, type FilesAt } from "alto-ui/kit/code-files";
 import { keep, kept } from "alto-ui/kept";
 import { escapes, radioKeys } from "alto-ui/keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { MAX, pathProblem, SANDBOX, sandboxText, type SandboxFile } from "../backend/src/doc";
+import { pathProblem, SANDBOX, type SandboxFile } from "../../shared/sandbox/files";
+import { MAX, sandboxText } from "../backend/src/doc";
 import { filesOf } from "./clip";
 import { CodeField, SharedCode, unsaved } from "./code-field";
-import { appOf, reactPage, waiting } from "./react";
+import { appOf, reactPage, waiting } from "../../shared/sandbox/react";
 import "./sandbox.css";
 
 /** What a file is served as, by how its path ends: for the ones a page names as a picture or an icon. */

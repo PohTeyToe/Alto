@@ -3,7 +3,7 @@
 import { BENDS } from "alto-ui/kit";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import geistUrl from "../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";
-import { componentsOf, examplePage } from "../../pages/src/react";
+import { componentsOf, examplePage } from "../../shared/sandbox/react";
 import { Frame } from "../../pages/src/sandbox";
 import { EXAMPLE, type SandboxFile } from "../backend/src/item";
 import type { GlassNote } from "./frame-glass";
