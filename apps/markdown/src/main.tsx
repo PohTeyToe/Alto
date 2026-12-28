@@ -193,6 +193,7 @@ async function put(to: LiveWorker, sent: string, over: number): Promise<{ rev: n
 
 /** One save of the text as it is now (flush). */
 async function write(): Promise<boolean> {
+  if (live) return sendLinked(live);
   let stored = true;
   /** Why the file refused the text (a viewer's write, too long): trying again won't help. */
   let refused: string | undefined;
@@ -210,12 +211,7 @@ async function write(): Promise<boolean> {
       saved = sent;
       channel.postMessage({ type: "saved", id });
     }
-  } else {
-    // First: when the page goes, nothing after a wait is carried out any more.
-    // Not again with each try for this device's copy.
-    if (live && live.data !== text) live.save(text);
-    await saveDoc(id, text).catch(() => (stored = false));
-  }
+  } else await saveDoc(id, text).catch(() => (stored = false));
   nameFile();
   unstored = !stored;
   // A try that fails for a while (offline, say) stores nothing either: what the file refused still stands.
@@ -254,24 +250,56 @@ async function hear(doc: { text: string; rev: number }): Promise<boolean> {
   return true;
 }
 
-/** Someone else changed the live file: show their text, unless we're mid-edit (ours wins then). */
+// ---- A document on a link of its own
+//
+// Its text is the cloud's. LiveText sends what is saved, sends it again after the line was down, and says when it is, so a
+// save never fails here, waits for nothing and is never tried again. What this device keeps is a copy to open with until
+// the cloud's text comes: whether it could be kept changes nothing.
+
+const copyHere = () => void saveDoc(id, text).catch(() => {});
+
+/** A save of it: the cloud first, as nothing after a wait is carried out once the page goes. */
+function sendLinked(file: LiveText): true {
+  if (file.data !== text) file.save(text);
+  copyHere();
+  nameFile();
+  say("Saved");
+  return true;
+}
+
+/** Someone else changed it: show their text, unless we're mid-edit (ours wins then). */
 function applyRemote(incoming: string) {
   if (waits() || incoming === text) return;
   text = incoming;
-  if (!worker) void saveDoc(id, text);
+  copyHere();
   nameFile();
   if (editing && editor) showInEditor(editor, true);
   redraw();
 }
 
-function attach(file: LiveText) {
+/** Opens it: the cloud's text, or while that is slow or out of reach this device's copy, until it comes. */
+async function startLinked(file: LiveText) {
   live = file;
   file.onChange(applyRemote);
   file.onStatus((s) => {
     if (s.state === "offline" || s.state === "error") say(s.message, 0);
     else if (s.state === "live" && message.startsWith("Can't reach")) say("Back online");
   });
+  const copy = await loadDoc(id).catch(() => undefined);
+  if (copy) text = copy.text;
+  const first = await Promise.race([file.loaded(), new Promise<undefined>((r) => setTimeout(r, copy ? 1500 : 10_000))]);
+  if (first !== undefined) {
+    text = first;
+    return copyHere();
+  }
+  known = false;
+  void file.loaded().then((t) => {
+    known = true;
+    applyRemote(t);
+  });
 }
+
+// ----
 
 function typed(value: string) {
   text = value;
@@ -456,36 +484,12 @@ async function startOnHost(actor: string) {
 async function start() {
   const here = await currentFile();
   id = here.id;
-  // A live file: the cloud's copy wins; this device's copy shows meanwhile.
   const file = await alto.liveText().catch(() => undefined);
+  if (file) await startLinked(file);
   // Any other file is on a host: Alto moves one on this device to the person's host as soon as one takes it (signed
   // in), since this origin's storage is only a cache. Signed out, it stays here.
-  const actor = file ? undefined : here.actor;
-  if (actor) {
-    await startOnHost(actor);
-    nameFile();
-    started = true;
-    setEditing(!text.trim());
-    return;
-  }
-  const rec = await loadDoc(id);
-  if (file) {
-    attach(file);
-    if (rec) text = rec.text;
-    const first = await Promise.race([file.loaded(), new Promise<undefined>((r) => setTimeout(r, rec ? 1500 : 10_000))]);
-    if (first !== undefined) {
-      text = first;
-      // The cloud has it: without room for a copy here it opens all the same.
-      await saveDoc(id, text).catch(() => {});
-    } else {
-      // Slow or offline: show what this device has, and take the cloud's text when it comes.
-      known = false;
-      void file.loaded().then((t) => {
-        known = true;
-        applyRemote(t);
-      });
-    }
-  } else if (rec) text = rec.text;
+  else if (here.actor) await startOnHost(here.actor);
+  else text = (await loadDoc(id))?.text ?? text;
   nameFile();
   started = true;
   setEditing(!text.trim());
