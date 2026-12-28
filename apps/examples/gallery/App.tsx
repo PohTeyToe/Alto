@@ -2,7 +2,7 @@ import { AltoApp } from "@alto-os/host/react";
 import { Component, Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorBoundary } from "../../../workers/dashboard/src/components/ErrorBoundary.tsx";
 import type { Base } from "../scripts/base.ts";
-import { examples, linkHref, type Example, type HostModule, type SourceFile } from "./examples.ts";
+import { examples, linkHref, type Codebase, type Example, type HostModule, type SourceFile } from "./examples.ts";
 import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocSection } from "./Docs.tsx";
 import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAgenda } from "./Reference.tsx";
 import { PageOptions, Sidebar } from "./Sidebar.tsx";
@@ -65,6 +65,8 @@ export function App() {
   const opened = useMounted(`${example.slug}:${tab === "code" ? `code:${open.dir}` : tab}`, example);
   const lastFile = useRef(new Map<string, SourceFile>());
   if (tab === "code") lastFile.current.set(`${example.slug}:${open.dir}`, current);
+  // Resetting a hidden tree to the first file would navigate straight back to Code.
+  const fileFor = (c: Codebase) => lastFile.current.get(`${example.slug}:${c.dir}`) ?? c.main;
   useLayoutEffect(() => {
     // A new article starts at the top. An explicit heading scrolls into view once the article is drawn.
     window.scrollTo(0, 0);
@@ -178,7 +180,7 @@ export function App() {
                   id={`tab-source-${c.dir}`}
                   aria-selected={tab === "code" && c === open}
                   aria-controls={`panel-source-${c.dir}`}
-                  href={`#/${example.slug}/${(c === open && route.file ? current : c.main).path}`}
+                  href={`#/${example.slug}/${fileFor(c).path}`}
                 >
                   {example.codebases.length > 1 ? `${c.label} Code` : "Code"}
                 </a>
@@ -206,7 +208,7 @@ export function App() {
               >
                 {opened.has(`${example.slug}:code:${c.dir}`) && (
                   <Suspense fallback={<section className="pane source-pane" />}>
-                    <Source slug={example.slug} codebase={c} file={c === open ? current : (lastFile.current.get(`${example.slug}:${c.dir}`) ?? c.main)} />
+                    <Source slug={example.slug} codebase={c} file={fileFor(c)} />
                   </Suspense>
                 )}
               </div>
