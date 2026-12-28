@@ -50,6 +50,16 @@ If the menu says **Not for this app yet**, check the app’s own export options.
 
 If you took a shortcut off Home, the file can still be in **Library**. [Check the original account, browser and shared files](../04-help/03-troubleshooting.md#my-file-is-missing) before making a new copy.
 
+## Delete a file
+
+In **Library**, open the menu for a file you own and choose **Delete…**. Check the name and [where the file lives](02-files-and-drafts.md#check-the-location) before you confirm.
+
+- **Move to Trash** gives you 30 days to put the file back. Nobody can open it while it’s in Trash.
+- **Delete** can be permanent on this device or another host. If others use the file, they lose it too. [Keep a copy first](#keep-a-copy-outside-alto).
+- **Leave** or **Remove** on someone else’s file leaves the original with its owner. [Check what access you’ll keep](03-sharing.md#leave-a-shared-file).
+
+To take an app off Home, [hide or remove the app](01-apps.md#hide-or-remove-an-app).
+
 ## Restore from Trash
 
 Alto cloud keeps deleted files for **30 days**. You can put a file back even when [file storage is full](../01-start-here/05-accounts.md#free-up-file-storage). It already counts toward your limit.
@@ -61,4 +71,4 @@ Alto cloud keeps deleted files for **30 days**. You can put a file back even whe
 
 **Delete now** in a file’s **…** menu and **Empty Trash** are permanent. They delete files for everyone. Check the list carefully. It can also include ended agent sessions.
 
-Files kept only on a device or another host don’t have Alto cloud’s Trash. If a confirmation says the data will be deleted for good, make a copy first.
+Only Alto cloud has this Trash.

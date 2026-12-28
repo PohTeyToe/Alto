@@ -112,8 +112,13 @@ function excerpt(text: string, mark: RegExp) {
 
 function phraseFor(raw: string) {
   return normalize(raw)
+    .replace(/^help me /, "")
     .replace(/^(?:how (?:do i|can i|to|much does alto)|where (?:is|are|can i find|to)|what (?:is|happens if i)|can i) /, "")
     .replace(/^where did (?:my )?(.+) go$/, "$1")
+    .replace(/^get rid of /, "remove ")
+    .replace(/^(delete|remove) (?:an?|the|this|my) /, "$1 ")
+    // "Delete the app but keep my account" should find the app, even if "account" occurs more often.
+    .replace(/^((?:delete|remove) .+?) (?:but keep|but not|without (?:deleting|losing|removing)) .+$/, "$1")
     .replace(/\bmy /g, "")
     .replace(/\bon (android|iphone|ipad|mac)$/, "$1")
     .trim();
