@@ -464,7 +464,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
   const current = present("altod.sqlite");
   if (old && current) {
     throw new Error(
-      `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files. For a new host, pass --data with an empty folder. To check the copy: ${altodCommand("devices", "<copy>")}`,
+      `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files. For a new host, pass --data with an empty folder. To check the copy: ${altodCommand("devices")} --data '<copy>'`,
     );
   }
   // Two init commands can both start with no database. One can see the other's file before its first write.
