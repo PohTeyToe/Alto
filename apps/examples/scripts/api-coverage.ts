@@ -32,6 +32,8 @@ const PROTOCOL_FILES = [
   "packages/sdk/src/language-model.ts",
   "packages/sdk/src/parent-origin.ts",
   "packages/sdk/src/next/page.ts",
+  // What an app's page hears through the kit: the shell names the account's changes from a variable (cloud.ts onSignIn).
+  "packages/ui/src",
   "workers/dashboard/src/lib/sandbox-frame.ts",
   "workers/dashboard/src/lib/sandbox.ts",
   "workers/dashboard/src/lib/sdk-requests.ts",
@@ -249,8 +251,8 @@ function noteProtocol(from: string, to: string): void {
     const page = (file: string) => relative(REPO_ROOT, file);
     for (const m of messages.undocumented) note(`the reference lacks ${m} (${codeMessages.get(m)!.join(", ")}). It belongs in ${page(pageFor(codeMessages.get(m)!))}.`);
     for (const e of endpoints.undocumented) note(`the reference lacks ${e} (workers/sandbox/src/config.ts). It belongs in ${page(SANDBOX_PAGE)}.`);
-    for (const m of messages.stale) note(`${page(frameMessages.has(m) ? FRAME_PAGE : SANDBOX_PAGE)} still names ${m}, which the code no longer has.`);
-    for (const e of endpoints.stale) note(`${page(SANDBOX_PAGE)} still names ${e}, which the code no longer has.`);
+    for (const m of messages.stale) note(`${page(frameMessages.has(m) ? FRAME_PAGE : SANDBOX_PAGE)} still names ${m}, which this check no longer finds in the code. Look before taking it out.`);
+    for (const e of endpoints.stale) note(`${page(SANDBOX_PAGE)} still names ${e}, which this check no longer finds in the code. Look before taking it out.`);
   } catch (e) {
     note(`the protocol's reference couldn't be checked: ${String(e).split("\n", 1)[0]}`);
   }
