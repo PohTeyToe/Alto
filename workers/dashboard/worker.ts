@@ -505,14 +505,24 @@ let firstPage: (CachedAsset & { script: string }) | undefined;
 async function loadFirstPage(env: Env, url: string) {
   if (firstPage) return firstPage;
   // Without its ".html", which Workers static assets redirect.
-  const r = await env.ASSETS.fetch(new Request(new URL("/first-home", url))).catch(() => undefined);
-  const body = await r?.arrayBuffer();
-  const html = new TextDecoder().decode(body);
+  const [r, small] = await Promise.all(["/first-home", "/first-home.html.br"].map((path) => env.ASSETS.fetch(new Request(new URL(path, url))).catch(() => undefined)));
+  const html = (await r?.text()) ?? "";
+  const body = small?.ok && !(small.headers.get("Content-Type") ?? "").startsWith("text/html") ? await small.arrayBuffer() : undefined;
   const script = /<script data-first-home>([\s\S]*?)<\/script>/.exec(html)?.[1];
   // A build without it answers with the shell's page.
   if (!r?.ok || !body || !script) return undefined;
   const link = extractShellLinks(html);
   return (firstPage = { body, contentType: "text/html; charset=utf-8", etag: r.headers.get("ETag") ?? undefined, headers: link ? { Link: link } : undefined, script: await scriptHash(script) });
+}
+
+/** That page, compressed as the build has it: it is ten times as large without, and Cloudflare compresses none of our pages (no-transform). */
+function firstHome(page: CachedAsset, request: Request): Response {
+  const res = cachedResponse(page, request);
+  if (res.status !== 200) return res;
+  const headers = new Headers(res.headers);
+  headers.set("Content-Encoding", "br");
+  headers.append("Vary", "Accept-Encoding");
+  return new Response(res.body, { headers, encodeBody: "manual" } as ResponseInit);
 }
 
 /**
@@ -521,7 +531,7 @@ async function loadFirstPage(env: Env, url: string) {
  * at what this browser has and shows it to nobody it isn't for (src/first-home-page.ts).
  */
 const mayBeFirst = (request: Request, env: Env): boolean =>
-  new URL(request.url).search === "" && !hasTokenCookie(request, names(request, env)) && !guestIn(request) && !passed(request) && cookieOf(request.headers.get("cookie"), SIGNED_IN_COOKIE) === undefined;
+  new URL(request.url).search === "" && takesBrotli(request) && !hasTokenCookie(request, names(request, env)) && !guestIn(request) && !passed(request) && cookieOf(request.headers.get("cookie"), SIGNED_IN_COOKIE) === undefined;
 
 /** The shell's pages. Not apps nor explore, which files are under too: those have their own checks (appFile). */
 const KNOWN_SPA_ROUTE = new RegExp(`^/(?:${SHELL_PAGES.filter((p) => p !== "apps" && p !== "explore").join("|")})(?:/|$)`, "i");
@@ -742,7 +752,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // A page that is refused is the refusal's own plain page (members-only.ts page), as a file's is the refusal itself: not the landing page, which nobody signed out is shown in the shell's place.
   const answer = guest ? null : no;
   const first = atHome && !answer && !session && signInReady(env) && mayBeFirst(request, env) ? await loadFirstPage(env, request.url) : undefined;
-  const shell = answer ?? (first ? cachedResponse(first, request) : notFound(await appFile(request, env), nowhere));
+  const shell = answer ?? (first ? firstHome(first, request) : notFound(await appFile(request, env), nowhere));
   const mark = session && isPageLoad(request) ? [passedCookie(!no)] : [];
   return withCookies(atLanding && words && !answer ? await withWords(shell, request, env, words) : shell, [...setCookies, ...broker, ...mark]);
 }
@@ -1413,9 +1423,7 @@ async function keptFile(request: Request, env: Env, pathname: string): Promise<R
  */
 async function squeezedFile(request: Request, env: Env, pathname: string): Promise<Response | undefined> {
   const type = /^\/assets\/[^/]+\.(js|css)$/.exec(pathname)?.[1];
-  // Cloudflare writes the header anew for a Worker: what the browser takes is in `cf`.
-  const takes = (request as { cf?: { clientAcceptEncoding?: string } }).cf?.clientAcceptEncoding ?? request.headers.get("Accept-Encoding");
-  if (!type || request.method !== "GET" || request.headers.has("Range") || !/\bbr\b(?!\s*;\s*q=0(?:\.0*)?(?:,|$))/.test(takes ?? "")) return undefined;
+  if (!type || request.method !== "GET" || request.headers.has("Range") || !takesBrotli(request)) return undefined;
   const res = await env.ASSETS.fetch(new Request(new URL(`${pathname}.br`, request.url)));
   if (!res.ok || (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
     void res.body?.cancel();
@@ -1423,6 +1431,10 @@ async function squeezedFile(request: Request, env: Env, pathname: string): Promi
   }
   return new Response(res.body, { headers: { "Content-Type": type === "js" ? "text/javascript" : "text/css", "Content-Encoding": "br", Vary: "Accept-Encoding" }, encodeBody: "manual" } as ResponseInit);
 }
+
+/** Whether the browser takes Brotli. Cloudflare writes the header anew for a Worker: what the browser takes is in `cf`. */
+const takesBrotli = (request: Request): boolean =>
+  /\bbr\b(?!\s*;\s*q=0(?:\.0*)?(?:,|$))/.test((request as { cf?: { clientAcceptEncoding?: string } }).cf?.clientAcceptEncoding ?? request.headers.get("Accept-Encoding") ?? "");
 
 /** A built file named by its contents' hash: the shell's, or the landing page's. */
 const isHashed = (pathname: string) => pathname.startsWith("/assets/") || pathname.startsWith("/explore/assets/");

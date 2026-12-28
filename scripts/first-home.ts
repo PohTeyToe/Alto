@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { brotliCompressSync } from "node:zlib";
 import postcss, { type AtRule } from "postcss";
 import { appIcons } from "./app-icons.ts";
 import { build, type Plugin, type Rolldown } from "vite";
@@ -152,6 +153,8 @@ export function firstHome(): Plugin {
             .replace('<div id="root"></div>', () => `${pages.map((html, i) => `<template data-first="${LOOKS[i]!.name}">${html}</template>`).join("")}<div id="root"></div><script data-first-home>${script}</script><style data-first-font>${face}</style>${link[0]}`);
           if (!page.includes("data-first-home")) throw new Error("first-home: index.html has no root");
           this.emitFile({ type: "asset", fileName: "first-home.html", source: page });
+          // The Worker answers with it compressed: our pages say no-transform, so Cloudflare compresses none of them.
+          this.emitFile({ type: "asset", fileName: "first-home.html.br", source: brotliCompressSync(page) });
         } finally {
           rmSync(dir, { recursive: true });
         }
