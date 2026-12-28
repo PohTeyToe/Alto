@@ -119,15 +119,14 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   const byId = new Map(members.map((m) => [m.id, m]));
   const nameOf = (id: string) => byId.get(id)?.name ?? agents.find((a) => a.id === id)?.name ?? (id === me ? "You" : "Someone");
 
-  // The document's messages, after the older ones history brought that it no longer holds.
+  // The document's messages, after the older ones history brought that it no longer holds: a run with none missing.
   const doc = stream?.messages ?? [];
   const from = doc[0]?.n ?? Number.MAX_SAFE_INTEGER;
   const more = older ? older.more : (stream?.more ?? false);
   // A thread's first is the message it started from.
   const messages = [...(!more && stream?.root ? [stream.root] : []), ...(older?.messages ?? []).filter((m) => m.n < from), ...doc];
-  // The one being changed stays, over the others, when those around it have gone from the list.
+  // The one being changed, when those around it have gone from the run: it is no part of it, only drawn over it.
   const apart = editing && held?.id === editing.id && !messages.some((m) => m.id === held.id) ? held : undefined;
-  if (apart) messages.unshift(apart);
   const shown = new Set(messages.map((m) => m.id));
   const waiting = pending.filter((p) => !shown.has(p.id));
   const newest = messages.at(-1);
@@ -161,47 +160,70 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     return () => document.removeEventListener("visibilitychange", look);
   }, [newest?.id]);
 
-  // Older messages as the top comes into view, the scroll kept where it was.
-  const top = useRef<HTMLDivElement>(null);
+  const rowOf = (id: string) => scroller.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+  /** The row whose words the person is changing, while it is in view: that is where they are then. */
+  const writingAt = () => {
+    const row = editing && rowOf(editing.id);
+    if (!row) return undefined;
+    const [box, at] = [scroller.current!.getBoundingClientRect(), row.getBoundingClientRect()];
+    return at.bottom > box.top && at.top < box.bottom ? row : undefined;
+  };
+  /** Set as they were taken back to that row (below), over messages that aren't its neighbours: nothing is read for that. How far the list was scrolled for it, till they scroll. */
+  const [rests, setRests] = useState<number>();
+  const resting = !!apart && rests !== undefined;
+  useEffect(() => void (apart || setRests(undefined)), [!apart]);
+
+  // Older messages as the top of the run comes into view. What the person is at stays where it was.
+  const top = useRef<HTMLLIElement>(null);
   const loading = useRef(false);
   useEffect(() => {
     const el = top.current;
-    if (!el || !more) return;
+    if (!el || !more || resting) return;
     const seen = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting || loading.current || !messages[0]) return;
       const box = scroller.current!;
-      const fromBottom = box.scrollHeight - box.scrollTop;
+      const at = (writingAt() ?? rowOf(messages[0].id))!;
+      const was = at.getBoundingClientRect().top;
       loading.current = true;
       void readOlder().finally(() => {
         loading.current = false;
-        requestAnimationFrame(() => (box.scrollTop = box.scrollHeight - fromBottom));
+        // It may have been deleted meanwhile.
+        requestAnimationFrame(() => at.isConnected && (box.scrollTop += at.getBoundingClientRect().top - was));
       });
     }, { root: scroller.current });
     seen.observe(el);
     return () => seen.disconnect();
-  }, [more, messages[apart ? 1 : 0]?.id]);
+  }, [more, messages[0]?.id, resting]);
 
-  /** The message `find` picks from the list's rows, reading older ones until it is here; nothing if there is none, or they can't be read. */
+  /** The message `find` picks from the run's rows, reading older ones until it is here; nothing if there is none, or they can't be read. */
   async function reach(find: (rows: HTMLElement[]) => HTMLElement | undefined): Promise<HTMLElement | undefined> {
     for (;;) {
       // Looked at again after each read: the person may have gone to another channel, or closed the thread.
       if (!scroller.current) return undefined;
-      // Not the message being changed while it is kept apart: what came between it and the next isn't here.
       const rows = [...scroller.current.querySelectorAll<HTMLElement>("[data-id]:not([data-apart])")];
       const row = find(rows);
       if (row || !(await readOlder())) return row;
     }
   }
   // After a break (a reconnect), what came meanwhile is under the "New" line, and someone who had scrolled up is taken
-  // back to the message they were at, or to the newest if it can't be read.
-  const spot = useRef<{ n: number; top: number }>(undefined);
+  // back to the message they were at, or to the newest if it can't be read. To one they were changing without reading
+  // anything: it is here, in the run or over it.
+  const spot = useRef<{ id: string; n: number; top: number; writing: boolean }>(undefined);
   // Before the list, shorter now, scrolls by itself.
   useLayoutEffect(() => {
     if (!broke) return;
     setReadFrom(broke.after);
-    if (atBottom.current || !spot.current) return;
-    const { n, top } = spot.current;
+    if (!spot.current) return;
+    const { id, n, top, writing } = spot.current;
     const box = scroller.current!;
+    const back = writing && id === editing?.id ? rowOf(id) : undefined;
+    if (back) {
+      box.scrollTop += back.getBoundingClientRect().top - top;
+      atBottom.current = false;
+      setRests(box.scrollTop);
+      return;
+    }
+    if (atBottom.current) return;
     loading.current = true;
     // The last one at or before it: that one, or the one before it if it was deleted.
     void reach((rows) => rows.filter((row) => Number(row.dataset.n) <= n).at(-1)).then((el) => {
@@ -210,6 +232,17 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
       else box.scrollTop = box.scrollHeight;
     });
   }, [broke]);
+  /** Notes where the person is. */
+  const note = () => {
+    if (loading.current) return;
+    const { left, top, width, height } = scroller.current!.getBoundingClientRect();
+    const writing = writingAt();
+    const at = writing ?? document.elementFromPoint(left + width / 2, top + height / 2)?.closest<HTMLElement>("[data-id]:not([data-apart])");
+    if (at) spot.current = { id: at.dataset.id!, n: Number(at.dataset.n), top: at.getBoundingClientRect().top, writing: !!writing };
+  };
+  // Also where nothing scrolled: they began to change one. Not as messages come: after a break the list is drawn once
+  // with the new ones beside the old, before it is known for one.
+  useLayoutEffect(note, [editing?.id]);
 
   /** Shows a message (one a reply answers, or a pinned one), reading older history until it is here. */
   async function jump(id: string) {
@@ -243,24 +276,25 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
         onScroll={(e) => {
           const box = e.currentTarget;
           atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
-          if (loading.current) return;
-          const { left, top, width, height } = box.getBoundingClientRect();
-          const at = document.elementFromPoint(left + width / 2, top + height / 2)?.closest<HTMLElement>("[data-id]");
-          if (at) spot.current = { n: Number(at.dataset.n), top: at.getBoundingClientRect().top };
+          if (rests !== undefined && Math.abs(box.scrollTop - rests) > 2) setRests(undefined);
+          note();
         }}
+        // At the very top nothing scrolls, and they want what is over it all the same.
+        onWheel={() => setRests(undefined)}
+        onTouchMove={() => setRests(undefined)}
       >
         <div className="stream-column">
-          {more && <div ref={top} className="stream-more" aria-hidden />}
           {!more && stream && start}
-          {stream && !messages.length && !waiting.length && <p className="quiet stream-empty">No messages yet. Say hello.</p>}
+          {stream && !messages.length && !waiting.length && !apart && <p className="quiet stream-empty">No messages yet. Say hello.</p>}
           <ol className="messages" aria-label={`Messages in ${place.label}`}>
-            {messages.map((m) => {
+            {(apart ? [apart, ...messages] : messages).map((m) => {
               const run = previous && previous !== apart && !m.replyTo && m.authorKind !== "system" && previous.authorKind === m.authorKind && previous.author === m.author && m.at - previous.at < RUN_MS && newAt !== m.id;
               previous = m;
               const author = byId.get(m.author);
               const thread = threads?.get(m.id);
               return (
                 <Fragment key={m.id}>
+                  {more && m === messages[0] && <li ref={top} className="stream-more" aria-hidden />}
                   {newAt === m.id && (
                     <li className="new-line" aria-label="New messages">
                       <span>New</span>
