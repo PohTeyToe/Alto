@@ -121,6 +121,23 @@ const hash = (text: string) => [...text].reduce((h, c) => (Math.imul(h, 31) + c.
 /** Where one block ends and the next begins, in the words of several looked at as one text: as they are, and where an edit cuts one. */
 const END = "\0";
 const CUT = "\x01";
+/** A text's words, and each thing between them. In scripts that put no spaces between words, every letter by itself. */
+const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]|[\p{L}\p{M}\p{N}]+|./gsu;
+const wordsOf = (text: string): string[] => text.match(WORD) ?? [];
+/**
+ * Whether `text` is `words` with more put in, nothing of them gone: between them, or in one place inside one ("ca-r-t").
+ * Letters that only happen to come in the same order ("cat" in "The chart is late") are other words.
+ */
+function putInto(words: string, text: string): boolean {
+  const [a, b] = [wordsOf(words), wordsOf(text)];
+  const hunks = hunksOf(a, b);
+  // Where every letter is a word, a few of them are found in many a text: apart in more places than anybody writes in.
+  if (hunks.filter((h) => h.from > 0 && h.from < a.length).length > 1 + words.length / 4) return false;
+  return hunks.every((h) => {
+    const d = stretch(a.slice(h.from, h.to).join(""), b.slice(h.fromB, h.toB).join(""));
+    return d.from === d.to;
+  });
+}
 /**
  * Whether a block's `words` were cut into the first of `pieces` and the last, with others between them or not (Enter, a
  * paste): together they are what it said, or the last one ends with all that the first gave up. A letter or two at the end,
@@ -152,7 +169,7 @@ function went<B extends { id: string }>(was: B, order: readonly string[], blocks
   // Whether a block has all of its words still, whatever somebody wrote in between.
   const has = (b: B) => {
     const theirs = of.words(b);
-    return !!words && words.length > 2 && theirs !== undefined && theirs.length < 2 * words.length + 40 && hunksOf(words.split(""), theirs.split("")).every((h) => h.from === h.to);
+    return !!words && words.length > 2 && theirs !== undefined && theirs.length < 2 * words.length + 40 && putInto(words, theirs);
   };
   const beside = versions.find((b) => of.says(b) === says) ?? (versions.length && !has(now) ? versions.find(has) : undefined);
   if (beside) return [beside];
