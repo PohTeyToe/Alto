@@ -6,8 +6,8 @@
 // its own alone. So a computer takes words only for the files its person listed there, and this signs only for a while
 // after they pressed something in the app, and only so often (Signs).
 import { isSignature, sign, type StatewireSignature } from "@statewire/signature";
-import { deviceKey } from "./device-key";
-import type { Press } from "./first-open";
+import { deviceKey } from "../lib/device-key";
+import type { Press } from "../lib/first-open";
 
 /** How long after the person's last press in the app its words are still signed: a send may wait for the network. */
 const PRESS_MS = 2 * 60_000;

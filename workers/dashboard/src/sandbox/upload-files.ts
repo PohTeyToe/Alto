@@ -3,13 +3,13 @@
 // is added when it isn't here yet: always one of those two, so Library names no app. The file is made as a draft and saved
 // under its name once all of it is there, so one that stops halfway never shows up in the person's files.
 import { copyOf } from "../../app-moves";
-import { getApp, listApps, type InstalledApp } from "./apps";
-import { backendApp, discardByDid, liveWorkerCall, liveWorkerRequest, newLiveWorker } from "./backend";
-import { loadCatalog, loadUnpublished, storeApp } from "./catalog";
-import { CloudError, driveChange, dropCloudTreeCache } from "./cloud";
-import { addedByPerson } from "./first-open";
-import { classesOf } from "./picker";
-import { CLOUD } from "./live-workers/model";
+import { getApp, listApps, type InstalledApp } from "../lib/apps";
+import { backendApp, discardByDid, liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../lib/backend";
+import { loadCatalog, loadUnpublished, storeApp } from "../lib/catalog";
+import { CloudError, driveChange, dropCloudTreeCache } from "../lib/cloud";
+import { addedByPerson } from "../lib/first-open";
+import { classesOf } from "../lib/picker";
+import { CLOUD } from "../lib/live-workers/model";
 
 /** What Library asks about one on its way by the id it gave it, before that. `uploads` in alto.files.all() says this shell has it. */
 export const UPLOADING = "uploading:";

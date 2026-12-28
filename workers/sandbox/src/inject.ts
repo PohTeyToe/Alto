@@ -619,7 +619,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     }
   });
 
-  // A pinch over this frame that the browser gave the shell instead (workers/dashboard/src/lib/frame-pinch.ts):
+  // A pinch over this frame that the browser gave the shell instead (workers/dashboard/src/sandbox/frame-pinch.ts):
   // the app gets it as the ctrl+wheel it would have had, at the same point.
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;

@@ -29,7 +29,7 @@
 //   app  -> host  alto:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/lib/error-reports.ts)
 //   app  -> host  alto:open-settings, alto:voice
 //   host -> frame alto:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
-//                 Chrome gave this page instead of the app (workers/dashboard/src/lib/frame-pinch.ts)
+//                 Chrome gave this page instead of the app (workers/dashboard/src/sandbox/frame-pinch.ts)
 import { ownSandbox, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { loadApp, loadBundle, type EmbeddedApp, type RemoteSrc, type AppSource } from "./loader.ts";
 import { BASE_FRAME_ALLOW, frameAllow, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";

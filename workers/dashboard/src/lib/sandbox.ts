@@ -4,7 +4,7 @@ import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "./backend";
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "./hosted";
-import { checkLoadedBuild } from "./loaded-build";
+import { checkLoadedBuild } from "../sandbox/loaded-build";
 import { hex, sha256, sha256Hex } from "./swbn/digest";
 import {
   accountNow,
@@ -52,7 +52,7 @@ import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, noteOpen, updateNow } from "./updates";
-import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "./upload-files";
+import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../sandbox/upload-files";
 import { whenQuiet } from "./build-moves";
 import { externalUrl, openPage } from "./external-link";
 import { linkedPage } from "./shell-paths";
@@ -84,15 +84,15 @@ import type { BlankError } from "../../../sandbox/src/blank";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
-import { SDK_REQUESTS } from "./sdk-requests";
-import { Signs, signWords } from "./sign-words";
+import { SDK_REQUESTS } from "../sandbox/sdk-requests";
+import { Signs, signWords } from "../sandbox/sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "./embeds";
 import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "./dbcr";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "./dbat";
 import { loadHosts } from "./live-workers/saved-hosts";
 import { onShellHost } from "../../../../packages/sdk/src/dbat";
-import { hostSignIn } from "./sign-in-start";
+import { hostSignIn } from "../sandbox/sign-in-start";
 import { CHUNK_FAILED, waited } from "./stale-chunks";
 
 /**

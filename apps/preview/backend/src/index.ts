@@ -2,7 +2,7 @@
 //
 //   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //     (host.ts); GET and PUT /parts/<id>/<n>, the original's bytes, a part of at most 1 MB at a time (store.ts)
-//   Through Alto, signed in (Library's Upload, workers/dashboard/src/lib/upload-files.ts): liveWorker.call's begin and
+//   Through Alto, signed in (Library's Upload, workers/dashboard/src/sandbox/upload-files.ts): liveWorker.call's begin and
 //     finish, with the parts between them, for a file no page of its own is open on
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp().
