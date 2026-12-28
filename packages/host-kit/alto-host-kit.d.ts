@@ -490,6 +490,14 @@ export interface ScheduleRuntime {
   atomic(fn: () => void): void;
   /** Wake `run()` at `at` (ms), at least once, replacing any earlier wake; null: none needed. */
   setAlarm(at: number | null): Promise<void> | void;
+  /**
+   * Kit 66: true on a host that stores its wakes somewhere else than `exec` writes, so that a failure or a crash can keep one
+   * and lose the other. The kit then has a wake stored before the row that needs it, and an early wake finds nothing due and
+   * sets the next one. Such a host's setAlarm resolves only once the wake is stored, stores them in the order asked, and keeps
+   * the wake that called run() until run() has ended. Leave it out where the alarm and the rows are written together (a Durable
+   * Object), and on a host that stores no wake and calls arm() at its start.
+   */
+  alarmApart?: boolean;
   now?(): number;
   log?(event: string, fields: Record<string, unknown>): void;
 }

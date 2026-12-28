@@ -25,6 +25,13 @@ export interface ScheduleRuntime {
   atomic(fn: () => void): void;
   /** Wake `run()` at `at` (ms since the epoch), replacing any earlier wake; null: no wake is needed. */
   setAlarm(at: number | null): Promise<void> | void;
+  /**
+   * True on a host that stores the wake somewhere else than `exec` writes, so that one can be kept and the other lost:
+   * a wake is then stored before the row that needs it (#changeAfterWake). Its setAlarm resolves once the wake is
+   * stored, stores them in the order asked, and keeps the one that called run() until run() has ended. Not for a Durable
+   * Object, which writes both or neither, nor for a host that stores no wake and calls arm() at its start (altod).
+   */
+  alarmApart?: boolean;
   now?(): number;
   log?(event: string, fields: Record<string, unknown>): void;
 }
@@ -82,6 +89,10 @@ export class Schedules {
    * on the five a wake used to set (AUI-1091).
    */
   #armed: number | null | undefined;
+  /** The wake being set now, until the host has it. */
+  #setting: Promise<void> | undefined;
+  /** When the schedules whose wake is set before their row (alarmApart) come due, until they are written. */
+  readonly #coming = new Set<{ at: number }>();
   /** When the last wake came. */
   #wokeAt = 0;
   /** When the schedule being delivered would be tried again were the process to die under its handler. */
@@ -123,16 +134,16 @@ export class Schedules {
     }
     const key = scheduleKey(options);
     const exec = this.#rt.exec;
-    const [pending, params] = this.#pending();
-    // Counted without the rows it replaces.
-    const others = key === null ? "" : " AND (key IS NULL OR key != ?)";
-    const n = exec(`SELECT count(*) AS n FROM schedules WHERE ${pending}${others}`, ...params, ...(key === null ? [] : [key]))[0]!.n as number;
-    if (n >= SCHEDULE_LIMITS.pending) throw new Error(`schedule(): at most ${SCHEDULE_LIMITS.pending} pending.`);
     const id = crypto.randomUUID();
     await this.#change(() => {
+      const [pending, params] = this.#pending();
+      // Counted without the rows it replaces.
+      const others = key === null ? "" : " AND (key IS NULL OR key != ?)";
+      const n = exec(`SELECT count(*) AS n FROM schedules WHERE ${pending}${others}`, ...params, ...(key === null ? [] : [key]))[0]!.n as number;
+      if (n >= SCHEDULE_LIMITS.pending) throw new Error(`schedule(): at most ${SCHEDULE_LIMITS.pending} pending.`);
       if (key !== null) exec(`DELETE FROM schedules WHERE key = ? AND ${pending}`, key, ...params);
       exec(`INSERT INTO schedules (id, at, data, key) VALUES (?, ?, ?, ?)`, id, when, text, key);
-    });
+    }, when);
     return id;
   }
 
@@ -147,9 +158,12 @@ export class Schedules {
    * Writes, and sets the wake that takes. One transaction, with the read of that wake: whatever fails in it (a full
    * disk, a lock), nothing was changed, so an app that hears of it can try again without having a schedule twice. A
    * Durable Object keeps that promise for the alarm too: it is set in the same turn as the transaction, with no await
-   * between them, and the runtime writes both or neither.
+   * between them, and the runtime writes both or neither. A host that can't: #changeAfterWake.
+   *
+   * `due`: when the schedule it writes comes due; none for a cancel.
    */
-  async #change(write: () => void): Promise<void> {
+  async #change(write: () => void, due?: number): Promise<void> {
+    if (this.#rt.alarmApart) return this.#changeAfterWake(write, due);
     let next: number | null = null;
     this.#rt.atomic(() => {
       write();
@@ -159,12 +173,37 @@ export class Schedules {
   }
 
   /**
+   * #change where the wake is stored apart (alarmApart): the wake first, when it has to come earlier than the one set,
+   * then the rows. If the wake can't be stored, nothing was changed. If the write fails, or the process dies before it,
+   * the wake comes too early, finds nothing due and sets the next one. Nothing is left to fail after the write: a wake
+   * that could come later now, or not at all (a cancel), stays as it is and does the same.
+   */
+  async #changeAfterWake(write: () => void, due?: number): Promise<void> {
+    const coming = due === undefined ? undefined : { at: due };
+    if (coming) this.#coming.add(coming);
+    try {
+      // Looked at again after each wait: a wake may have come meanwhile, or another call's not have been stored.
+      while (coming) {
+        const next = this.#next()!;
+        if (this.#setting) await this.#setting.catch(() => {});
+        else if (typeof this.#armed === "number" && this.#armed <= next) break;
+        else await this.#wake(next);
+      }
+      this.#rt.atomic(write);
+    } finally {
+      if (coming) this.#coming.delete(coming);
+    }
+  }
+
+  /**
    * Sets the runtime's wake to the earliest schedule (or none), unless it is set to that already. A schedule being
    * delivered counts as due when its retry would be (SCHEDULE_LIMITS.retryMs from now), not at its own time, which has
    * come: armed at that, a handler's own schedule or cancel set the wake to "now" and run() then set it again (each a
    * hold on a Durable Object, AUI-1091). The process dying under a handler still has it tried again that soon.
    */
   async arm(): Promise<void> {
+    // Stored apart, a wake another call is still setting may not get there, and that call then says so, not this one.
+    while (this.#rt.alarmApart && this.#setting) await this.#setting.catch(() => {});
     await this.#wake(this.#next());
   }
 
@@ -172,21 +211,25 @@ export class Schedules {
   #next(): number | null {
     const [pending, params] = this.#pending();
     const rows = this.#rt.exec(`SELECT min(at) AS at FROM schedules WHERE ${pending}`, ...params);
-    const own = (rows[0]?.at as number | null | undefined) ?? null;
-    const retry = this.#delivering.size ? this.#retryAt : null;
-    const due = own === null ? retry : retry === null ? own : Math.min(own, retry);
+    const own = (rows[0]?.at as number | null | undefined) ?? Infinity;
+    const retry = this.#delivering.size ? this.#retryAt : Infinity;
+    const due = Math.min(own, retry, ...Array.from(this.#coming, (c) => c.at));
     // The last wake is never later than now: on a machine whose clock was set back it would hold every schedule until then.
-    return due === null ? null : Math.max(due, Math.min(this.#wokeAt, this.#now()) + SCHEDULE_LIMITS.wakeGapMs);
+    return due === Infinity ? null : Math.max(due, Math.min(this.#wokeAt, this.#now()) + SCHEDULE_LIMITS.wakeGapMs);
   }
 
   async #wake(next: number | null): Promise<void> {
     if (next === this.#armed) return;
     this.#armed = next;
+    let setting: Promise<void> | undefined;
     try {
-      await this.#rt.setAlarm(next);
+      this.#setting = setting = Promise.resolve(this.#rt.setAlarm(next));
+      await setting;
     } catch (e) {
       if (this.#armed === next) this.#armed = undefined;
       throw e;
+    } finally {
+      if (this.#setting === setting) this.#setting = undefined;
     }
   }
 
