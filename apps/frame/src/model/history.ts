@@ -1,4 +1,5 @@
-import { apply } from "./apply";
+import { lay } from "alto-ui/lay";
+import { apply, sawIn } from "./apply";
 import { placementIn } from "./commands";
 import { worldMatrix } from "./geometry";
 import type { Doc, Op } from "./types";
@@ -24,6 +25,32 @@ export const emptyHistory: History = { undo: [], redo: [] };
 export function record(history: History, inverse: Op[]): History {
   if (inverse.length === 0) return history;
   return { undo: [...history.undo, inverse].slice(-HISTORY_LIMIT), redo: [] };
+}
+
+/**
+ * As record, for a text layer `id` written on in one go (a save took `before` to `after`): all of it is the one step its
+ * first words made. What somebody else did to it since the last save stays when that step is undone.
+ */
+export function recordText(history: History, inverse: Op[], id: string, before: Doc, after: Doc): History {
+  const last = history.undo.at(-1);
+  const [was, now] = [before.nodes[id], after.nodes[id]];
+  if (!was || !now || !("content" in was) || !("content" in now) || !last?.some((op) => "id" in op && op.id === id && (op.type === "delete" || (op.type === "set" && op.was !== undefined)))) return record(history, inverse);
+  /** What this save changed besides the words, as it was: the step's own is older, and stays. */
+  const older = new Map(inverse.flatMap((op) => (op.type === "set" ? [[op.id, op.props] as const] : [])));
+  const step = last.map((op): UndoOp => {
+    if (!("id" in op) || op.id !== id) {
+      if (op.type !== "set" || !older.has(op.id)) return op;
+      const props = older.get(op.id);
+      older.delete(op.id);
+      return { ...op, props: { ...props, ...op.props } };
+    }
+    if (op.type === "delete") return op.saw === sawIn(was) ? { ...op, saw: sawIn(now) } : op;
+    if (op.type !== "set" || op.was === undefined || typeof op.props.content !== "string") return op;
+    return { ...op, props: { ...older.get(id), ...op.props, content: lay(op.was, was.content, op.props.content).text }, was: now.content };
+  });
+  older.delete(id);
+  const more = inverse.filter((op) => op.type === "set" && older.has(op.id));
+  return { undo: [...history.undo.slice(0, -1), [...step, ...more]], redo: [] };
 }
 
 /** `inverse` (of a batch that took `before` to `after`) with each move to another parent that kept its layer in place marked so. */

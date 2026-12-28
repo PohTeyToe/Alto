@@ -4,6 +4,7 @@ import {
   emptyHistory,
   keepingPlace,
   record,
+  recordText,
   redo,
   transact,
   treeError,
@@ -29,6 +30,14 @@ interface TextEdit {
   node: TextNode;
   /** Not in the document yet: committing creates it, an empty commit drops it. */
   isNew: boolean;
+  /** Its words as the edit began. `node` has the ones last saved, while it is written (saveTextEdit). */
+  from: string;
+  /** Begun as a new layer, saved meanwhile or not. */
+  made: boolean;
+  /** All that was written in this edit, for a layer somebody else deletes as it goes to the file: kept once, whichever save hears of it. */
+  goes: { text: string; kept?: true };
+  /** Saved once in this edit: the next save is the same step for Undo. */
+  saved?: true;
   /**
    * Where the layer was on screen when the edit began, and its frames from the nearest out: a layer someone deletes
    * meanwhile comes back there, in the nearest of them still there (commitTextEdit).
@@ -118,13 +127,18 @@ export class Editor {
     return this.state.preview ?? this.state.doc;
   }
 
+  /** Whether its changes go to a file others may have open. */
+  get shared() {
+    return !!this.send;
+  }
+
   set(patch: Partial<EditorState>) {
     this.state = { ...this.state, ...patch };
     for (const listener of this.listeners) listener();
   }
 
-  /** Applies ops as one undoable step, then selects `selection` (kept to nodes that still exist). In a shared file, answers which nodes weren't there any more. */
-  commit(ops: readonly Op[], selection: readonly string[] = this.state.selection): ReturnType<Send> {
+  /** Applies ops as one undoable step (`text`: in the last step, for more words in that text layer), then selects `selection` (kept to nodes that still exist). In a shared file, answers which nodes weren't there any more. */
+  commit(ops: readonly Op[], selection: readonly string[] = this.state.selection, text?: string): ReturnType<Send> {
     const cleared = { preview: null, guides: [], dropTargetId: null };
     if (this.state.readOnly) {
       this.set({ ...cleared, notice: VIEW_ONLY });
@@ -143,7 +157,8 @@ export class Editor {
       return;
     }
     const before = this.state.doc;
-    this.set({ ...cleared, doc: result.doc, history: record(this.state.history, keepingPlace(before, result.doc, result.inverse)), selection: existing(result.doc, selection) });
+    const inverse = keepingPlace(before, result.doc, result.inverse);
+    this.set({ ...cleared, doc: result.doc, history: text ? recordText(this.state.history, inverse, text, before, result.doc) : record(this.state.history, inverse), selection: existing(result.doc, selection) });
     return this.send?.(changesOnly(before, ops));
   }
 

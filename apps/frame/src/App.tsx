@@ -84,6 +84,8 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept, onGone: () =>
     /** What a write confirmed: the storage holds this, from this tab. */
     let confirmed = saved;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    /** Whether that save is for a change to the design, not only to where it is looked at. */
+    let drawn = false;
     /** How long writing it out took last: a large design waits longer, so that drawing in it isn't slowed. */
     let cost = 0;
     const flush = async (leaving = false) => {
@@ -123,8 +125,11 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept, onGone: () =>
     const unsubscribe = editor.subscribe(() => {
       const now = kept(editor.getState());
       if (sameKept(now, saved)) return;
+      // A change to the design isn't put off by the next one: somebody who writes on without a pause is saved too.
+      if (timer !== undefined && drawn) return;
       clearTimeout(timer);
-      timer = setTimeout(() => void flush(), now.nodes === saved.nodes ? SAVE_DEBOUNCE_MS : Math.min(SAVE_DEBOUNCE_MS, Math.max(EDIT_SAVE_MS, cost * 20)));
+      drawn = now.nodes !== saved.nodes;
+      timer = setTimeout(() => void flush(), !drawn ? SAVE_DEBOUNCE_MS : Math.min(SAVE_DEBOUNCE_MS, Math.max(EDIT_SAVE_MS, cost * 20)));
     });
     const onHide = () => document.visibilityState === "hidden" && void flush();
     const onLeave = () => void flush(true);

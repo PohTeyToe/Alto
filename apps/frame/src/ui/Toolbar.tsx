@@ -1,6 +1,6 @@
 import { AppName } from "alto-ui/app-name";
 import { useEffect, useRef, useState } from "react";
-import { selectTool } from "../canvas/tools";
+import { selectTool, step } from "../canvas/tools";
 import { ZOOM_STEP } from "../model";
 import { zoomBy, zoomTo, zoomToFit } from "../state/actions";
 import { useEditor, useEditorState, type Tool } from "../state/editor";
@@ -99,8 +99,8 @@ export function HistoryButtons() {
   const canRedo = useEditorState((s) => s.history.redo.length > 0);
   return (
     <>
-      <IconButton icon="undo" label={`Undo (${MOD}Z)`} disabled={!canUndo} onClick={() => editor.undo()} />
-      <IconButton icon="redo" label={`Redo (${IS_MAC ? "⇧⌘Z" : "Ctrl+Shift+Z"})`} disabled={!canRedo} onClick={() => editor.redo()} />
+      <IconButton icon="undo" label={`Undo (${MOD}Z)`} disabled={!canUndo} onClick={() => step(editor, "undo")} />
+      <IconButton icon="redo" label={`Redo (${IS_MAC ? "⇧⌘Z" : "Ctrl+Shift+Z"})`} disabled={!canRedo} onClick={() => step(editor, "redo")} />
     </>
   );
 }

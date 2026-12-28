@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { commitFirst, escapes } from "alto-ui/keys";
 import { FONT_STACKS, LINE_HEIGHT, multiply, worldMatrix } from "../model";
 import { useEditor, useEditorState } from "../state/editor";
 import { measureText } from "./measure";
-import { commitTextEdit } from "./tools";
+import { commitTextEdit, saveTextEdit } from "./tools";
+
+/** In a shared file, how long after the last key what is written is saved, with the text still open. In one on this device at once: as the page goes there is no time for it. */
+const PAUSE_MS = 600;
 
 /** A textarea laid exactly over the text node being edited. */
 export function TextEditor() {
@@ -18,6 +21,25 @@ function TextArea() {
   const doc = useEditorState((s) => s.doc);
   const viewport = useEditorState((s) => s.viewport);
   const [value, setValue] = useState(textEdit?.node.content ?? "");
+  const written = useRef(value);
+  useEffect(() => {
+    if (written.current === value) return;
+    written.current = value;
+    if (!editor.shared) return saveTextEdit(editor, value);
+    const timer = setTimeout(() => saveTextEdit(editor, value), PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [editor, value]);
+  useEffect(() => {
+    // Before the page's own last save (App.tsx useAutosave), and what a shared file still sends.
+    const away = () => saveTextEdit(editor, written.current);
+    const hidden = () => document.visibilityState === "hidden" && away();
+    addEventListener("pagehide", away, true);
+    document.addEventListener("visibilitychange", hidden, true);
+    return () => {
+      removeEventListener("pagehide", away, true);
+      document.removeEventListener("visibilitychange", hidden, true);
+    };
+  }, [editor]);
   if (!textEdit) return null;
   const { node } = textEdit;
   // A new node isn't in the document yet; add it so its parents' transforms apply.
