@@ -252,13 +252,13 @@ function namesIn(query: string) {
  * among them. None for a method the docs don't have, rather than pages that share its words.
  * Undefined when this is neither.
  */
-function resultsByName(query: string, index: Index): Match[] | undefined {
+function resultsByName(query: string, index: Index, unbracketed = false): Match[] | undefined {
   const { names, others } = namesIn(query);
   if (!names.length || (!others && !names[0].call)) return;
   const patterns = names.map(({ name, call }) => {
     const own = name.replace(/\./g, "\\.");
     // "share()" is any object's share(…), "alto.ready()" also a mention without brackets. A name still being typed may go on.
-    const end = !call ? (query.endsWith(name) ? "" : "(?!\\w)") : name.includes(".") ? "(?!\\w|\\.\\w)" : "(?=\\()";
+    const end = !call ? (query.endsWith(name) ? "" : "(?!\\w)") : name.includes(".") ? "(?!\\w|\\.\\w)" : unbracketed ? "(?!\\w)" : "(?=\\()";
     // A call may leave out the start of its path: "env.alto.schedule()" is this.env.alto.schedule(…). One on alto has it whole.
     const partial = call && !name.startsWith("alto.");
     return { has: new RegExp(`(?<!${partial ? "\\w" : "[\\w.]"})${own}${end}`), row: new RegExp(`^(?:await )?${partial ? "(?:\\w+\\.)*" : ""}${own}${end}`, "m"), term: normalize(name) };
@@ -278,6 +278,8 @@ function resultsByName(query: string, index: Index): Match[] | undefined {
     score += Math.min(30, scoreWords(p, words).score) + (p.heading ? 1 : 0);
     if (score > (best.get(p.doc.slug)?.score ?? 0)) best.set(p.doc.slug, { p, score });
   }
+  // The docs may name it without its brackets, as in "handle emptyTrash".
+  if (!best.size && !unbracketed && names.some(({ name, call }) => call && !name.includes("."))) return resultsByName(query, index, true);
   if (!best.size) return names.some(({ name, call }) => call || name.startsWith("alto.")) ? [] : undefined;
   const mark = new RegExp([...patterns.map(({ has }) => has.source), ...(others ? words : []).map(({ root }) => `\\b${root}\\p{L}*`)].join("|"), "giu");
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 12).map(({ p }) => ({
