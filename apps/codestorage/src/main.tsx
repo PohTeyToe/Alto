@@ -378,8 +378,13 @@ function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boo
       message = there.message;
       others = true;
     }
-    // One kept before bases were: its changes count as made on the head shown now.
-    for (const p of changes.keys()) if (!bases.has(p)) bases.set(p, await oidAt(p));
+    // One kept before bases were: its changes count as made on the head shown now. Where that can't be read it stays without
+    // one, which a commit asks about (movedUnder): thrown here, the repository wouldn't open.
+    for (const p of [...changes.keys()]) {
+      if (bases.has(p)) continue;
+      const was = await oidAt(p).catch(() => undefined);
+      if (was !== undefined && !bases.has(p)) bases.set(p, was);
+    }
     return others;
   });
   saves = run.catch(() => {});
