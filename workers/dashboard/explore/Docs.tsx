@@ -85,7 +85,7 @@ function revealCurrent(box: Element | null | undefined) {
   const offset = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
   const room = box.clientHeight - item.offsetHeight;
   if (offset < 0 || offset > room) {
-    // Never above the top: a list that is only starting to open is lower than the link.
+    // Never above the top: in a very low window the list can be lower than the link.
     box.scrollTop += offset - Math.max(0, Math.min(box.clientHeight / 3, room / 2));
   }
 }
@@ -98,7 +98,7 @@ function useGuideNav(current: string) {
   useLayoutEffect(() => {
     const box = list();
     if (!box) return;
-    // Only as the list appears (Browse, a wider page). A section opened in it or a resized window leaves it where the reader put it.
+    // Only as the list appears (a wider page; Browse does it itself). A section opened in it or a resized window leaves it where the reader put it.
     let height = 0;
     const resize = new ResizeObserver(() => {
       if (!height) revealCurrent(box);
