@@ -37,6 +37,7 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
+import { unsaid } from "alto-ui/as-seen";
 import { SEPARATOR, slideRevs, split, titleOf } from "./deck";
 
 /**
@@ -387,8 +388,7 @@ const SlidesHost = resource((file: SlidesFile) => {
         execute: async ({ text, rev }, { caller }) => {
           const over = rev === undefined && state.rev > 0;
           const wrote = await commands.as(asAgent(caller)).write(text, rev);
-          // For agents that learned write before it asked for rev; from January 11, 2027 it is refused.
-          return over ? { ...wrote, note: "Written without rev, so over whatever somebody changed since you read the deck. Send the rev read answers: soon a write without it is refused." } : wrote;
+          return over ? { ...wrote, note: unsaid("rev") } : wrote;
         },
       }),
       set_slide: tool({

@@ -8,7 +8,7 @@
 //           remove { name }                 owner, editor; one already gone answers as removed
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { asSeen } from "alto-ui/as-seen";
+import { asSeen, beginning, unsaid } from "alto-ui/as-seen";
 import { Once } from "alto-ui/once-host";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
@@ -91,14 +91,14 @@ const RegistryHost = resource((store: Store) => {
       if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) throw refuse("A component's id is 1 to 64 letters, digits, - or _.", "bad-component");
       const made = checked(draft);
       if (!store.once.newest(id, n)) throw refuse("What was sent later came first.", "overtaken");
-      const component = { ...made, id, name: nameFor(made.title, state.components.filter((c) => c.id !== id).map((c) => c.name)), version: 1 };
+      const component = { ...made, id, name: nameFor(made.title, state.components.filter((c) => c.id !== id).map((c) => c.name)), version: Math.floor(Date.now() / 1000) };
       const first = () => {
         if (state.components.some((c) => c.id === id)) throw refuse("That id is taken. Send a new one.", "already");
         if (state.components.length >= MAX.components) throw refuse(`A registry holds at most ${MAX.components} components.`, "full");
         room(made.files);
         store.add(component);
         state.components.push(component);
-        return { name: component.name, version: 1 };
+        return { name: component.name, version: component.version };
       };
       return store.once.do(id, made, first, (added) => {
         const i = state.components.findIndex((c) => c.id === id);
@@ -177,12 +177,17 @@ const RegistryHost = resource((store: Store) => {
         },
       }),
       remove: tool({
-        description: "Removes a component by its name, for everyone on the file. One already gone answers as removed.",
-        parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+        description: "Removes a component by its name, for everyone on the file. Send the version read or list gave you: it is refused where somebody saved it since, with what it is now. One already gone answers as removed.",
+        parameters: { type: "object", properties: { name: { type: "string" }, version: { type: "integer" } }, required: ["name"] },
         annotations: { destructiveHint: true, idempotentHint: true },
-        execute: ({ name }, { caller }) => {
-          commands.as(caller).remove(state.components.find((c) => c.name === name)?.id ?? "");
-          return { removed: name };
+        execute: async ({ name, version }, { caller }) => {
+          const there = state.components.find((c) => c.name === name);
+          if (there && version !== undefined && version !== there.version) {
+            const { title, about, files } = there;
+            throw refuse(`${there.name} isn't as you read it: somebody has saved it since. Nothing was removed. It is at version ${there.version} now:\n\n${beginning(JSON.stringify({ title, about, files }, null, 1))}`, "stale");
+          }
+          await commands.as(caller).remove(there?.id ?? "");
+          return { removed: name, ...(there && version === undefined && { note: unsaid("version") }) };
         },
       }),
     },

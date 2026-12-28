@@ -4,7 +4,7 @@ import { pathProblem, SANDBOX, type SandboxFile } from "../../../pages/backend/s
 export type { SandboxFile };
 /** A component as people write it. Its files are the code; one named example.tsx is what shows it, and isn't installed. */
 export type Draft = { title: string; about: string; files: SandboxFile[] };
-/** A component of the file. `name` is what it installs as, and stays when its title changes. `version` goes up by one with each save. */
+/** A component of the file. `name` is what it installs as, and stays when its title changes. `version` goes up by one with each save, and starts above any that an earlier one of its name had. */
 export type Component = Draft & { id: string; name: string; version: number };
 
 /** The most components a file holds, the most characters of code in one and in all, and how long its words are. */
