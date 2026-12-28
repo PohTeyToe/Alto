@@ -72,7 +72,7 @@ import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../lib
 import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
-import { appUrl, cleanAppPath, moveFor, otherLoad, pageAt, pageStep, type PageStep } from "../lib/app-url";
+import { appUrl, cleanAppPath, moveFor, otherLoad, pageAt, pageStep, withParam, type PageStep } from "../lib/app-url";
 import { canPush, countWrite, waiting, writeNow, writeSoon, type PageWrite } from "../lib/page-writes";
 import { ErrorBoundary, GONE, IfGone, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
@@ -896,7 +896,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
             leaving = tellsOwner && !load;
             if (load) coming.current = { path: asked.path, load, tries: 0 };
             iframe.contentWindow?.postMessage({ type: "alto:navigate", path: asked.path, state: asked.state, load, own: true }, origin);
-          } else showInUrl(id, at.current, navigateNow.current, { push, state: step.state, doc: atDoc.current }, side);
+          } else return showInUrl(id, at.current, navigateNow.current, { push, state: step.state, doc: atDoc.current }, side);
         },
         onBadge: (count) => setTabBadge(id, count),
         onDrawn: setDrawn,
@@ -1390,10 +1390,10 @@ const shownError = (e: unknown) => (e instanceof Error && e.message ? e.message 
  * its history state (app-url.ts pageStep), so Back and Forward take the app there, or open it there once its frame is
  * gone. Read from the address bar itself, not a render: a page that reports as the person leaves (its first load, as
  * they go Home) must not take the URL back. The app in the side window (`side`) has its steps there too, under the
- * same URL.
+ * same URL. True when a step was added.
  */
-function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>, step: { push: boolean; state: unknown; doc?: string }, side = false) {
-  if (!shows(id, side)) return;
+function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>, step: { push: boolean; state: unknown; doc?: string }, side = false): boolean {
+  if (!shows(id, side)) return false;
   const { pathname, search, hash, state: kept } = stepNow();
   const here = pathname + search + hash;
   const url = side ? here : appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
@@ -1405,14 +1405,17 @@ function showInUrl(id: string, path: string | undefined, navigate: ReturnType<ty
   if (step.push && page && canPush()) {
     writeNow();
     countWrite();
-    return void navigate(url, { state: pages });
+    void navigate(url, { state: pages });
+    return true;
   }
-  if (url === here && (!page || JSON.stringify(recorded) === JSON.stringify(page))) return;
-  writeSoon({ url, usr: { ...kept, ...pages } }, ({ usr }) => {
-    if (!shows(id, side)) return;
+  if (url === here && (!page || JSON.stringify(recorded) === JSON.stringify(page))) return false;
+  writeSoon({ url, usr: { ...kept, ...pages } }, (write) => {
     const { pathname, search, hash } = window.location;
+    const to = new URL(write.url, window.location.origin);
+    if (activeAppId(pathname) !== activeAppId(to.pathname)) return;
     // The side window may have changed meanwhile.
-    const url = side ? pathname + search + hash : appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
+    const url = to.pathname + withParam(to.search, "side", new URLSearchParams(search).get("side") ?? undefined) + to.hash;
+    const { usr } = write;
     // Only the page is new (the app's root, or its own state): no render, React Router reads it on Back and Forward.
     if (url === pathname + search + hash) window.history.replaceState({ ...(window.history.state as object | null), usr }, "");
     else void navigate(url, { replace: true, state: usr });

@@ -834,8 +834,9 @@ interface LaunchHandlers {
    * page's history state, once the shell owns the page's history (alto:own-history). `owned`: whether the page says
    * the shell owns it now (undefined from an older sandbox). `leaving`: it goes to `path`, another page of the app's,
    * which reports next. `from`: how far the page it left was scrolled. `by`: the app's own history.go(by).
+   * True when a step was added for it.
    */
-  onLocation?: (path: string, step: { push: boolean; state: unknown; owned?: boolean; leaving: boolean; from?: [number, number]; by?: number }) => void;
+  onLocation?: (path: string, step: { push: boolean; state: unknown; owned?: boolean; leaving: boolean; from?: [number, number]; by?: number }) => boolean | void;
   /** The count the app wants on its tab (alto.setBadge), a whole number, 0 or more; 0 as each launch or reboot starts. */
   onBadge?: (count: number) => void;
   /** The app asked for a fresh launch (alto.restart()): a new frame, with the grants as they are now. */
@@ -1981,13 +1982,15 @@ export function launch(
       }
       case "alto:location":
         // The app's own Back or Forward follows a press in it. Without one it gets a single one till its next step (a
-        // save that took long), or an app could pull back whoever goes Back out of it.
-        if (data.push === true || data.leaving === true || clickedIn(iframe)) wentAlone = false;
+        // save that took long), or an app could pull back whoever goes Back out of it. What it says of itself counts for
+        // nothing here: only a press, or a step that was added.
+        if (clickedIn(iframe)) wentAlone = false;
         else if (data.by !== undefined) {
           if (wentAlone) break;
           wentAlone = true;
         }
-        if (typeof data.path === "string")
+        if (
+          typeof data.path === "string" &&
           onLocation?.(data.path, {
             push: data.push === true,
             state: data.state ?? null,
@@ -1995,7 +1998,9 @@ export function launch(
             leaving: data.leaving === true,
             by: Number.isSafeInteger(data.by) ? (data.by as number) : undefined,
             from: Array.isArray(data.from) && data.from.length === 2 && data.from.every(Number.isFinite) ? (data.from as [number, number]) : undefined,
-          });
+          })
+        )
+          wentAlone = false;
         break;
       case "alto:badge":
         // Only a whole number, 0 or more, and only for this frame's own tab: whatever else it sends is dropped.
