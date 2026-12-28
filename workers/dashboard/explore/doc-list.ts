@@ -28,6 +28,13 @@ export const docName = (doc: Doc) => `${doc.group} · ${doc.title}`;
 export const docPath = (doc: Doc) => `/docs/${doc.slug}`;
 export const markdownPath = (doc: Pick<Doc, "slug">) => `/explore/docs/${doc.slug}.md`;
 
+/** Open the latest reader separately, keeping a known section but no other state from the shell. */
+export function freshDocPath(doc?: Doc) {
+  if (!doc) return "/docs";
+  const hash = location.hash;
+  return docPath(doc) + (doc.headings.some((heading) => "#" + heading.id === hash) ? hash : "");
+}
+
 /** A modified click belongs to the browser. */
 export const plainPress = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 

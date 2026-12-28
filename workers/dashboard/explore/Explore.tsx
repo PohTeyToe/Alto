@@ -7,7 +7,7 @@ import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
 import { download, readChapter, useDownload } from "./doc-content";
-import { chapterOf, docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
+import { chapterOf, docIcon, docName, docPath, freshDocPath, plainPress, toHeading, type Doc } from "./doc-list";
 import { AltoForMac } from "./AltoForMac";
 import { MAC_TITLE } from "./mac-words";
 import { keywordsFor } from "./doc-terms";
@@ -239,9 +239,13 @@ export function Explore({ shell }: { shell?: InShell }) {
             fallback={() => (
               <div className="ex-explore ex-failed" role="alert">
                 <p>{t.docsFailed}</p>
-                <Button variant="outline" size="lg" onClick={() => location.reload()}>
-                  {t.reload}
-                </Button>
+                {shell ? (
+                  <a href={freshDocPath(doc)} target="_blank" rel="noopener">{t.openDocsTab}</a>
+                ) : (
+                  <Button variant="outline" size="lg" onClick={() => location.reload()}>
+                    {t.reload}
+                  </Button>
+                )}
               </div>
             )}
           >

@@ -297,6 +297,18 @@
   padding-top: 16px;
   color: var(--ink-muted);
 }
+.ex-doc-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+  color: var(--ink);
+}
+.ex-doc-retry a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .ex-doc-meta, .ex-outline > span {
   font: var(--text-ui-strong);
   color: var(--ink-muted);
@@ -546,6 +558,11 @@
   max-height: 76dvh;
   overflow: hidden;
 }
+.ex-doc-search > div {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
 .ex-doc-search::backdrop {
   background: var(--scrim);
 }
@@ -576,7 +593,7 @@
   font: var(--text-ui);
 }
 .ex-doc-search [role=listbox] {
-  max-height: calc(76dvh - 120px);
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0 8px 8px;

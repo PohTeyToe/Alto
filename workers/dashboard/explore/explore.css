@@ -167,6 +167,11 @@ main {
 .ex-failed p {
   margin: 0;
 }
+.ex-failed a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 /* The title and what it is, and at the row's end the shell's search. */
 .ex-explore-head {
   display: flex;

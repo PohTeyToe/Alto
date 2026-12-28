@@ -6,7 +6,7 @@ import docs from "virtual:docs";
 import { type readChapter, useDownload } from "./doc-content";
 import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";
-import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
+import { docPath, freshDocPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon, IconButton } from "./ds";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 
@@ -368,7 +368,10 @@ function Article({ doc, chapter, retry, go }: Reading & { go: Go }) {
           fallback={(_, reset) => (
             <div className="ex-doc-wait" role="alert">
               <p>This article didn’t load.</p>
-              <Button variant="outline" onClick={() => { retry(); reset(); }}>Try again</Button>
+              <div className="ex-doc-retry">
+                <Button variant="outline" onClick={() => { retry(); reset(); }}>Try again</Button>
+                <a href={freshDocPath(doc)} target="_blank" rel="noopener">Open article in a new tab</a>
+              </div>
             </div>
           )}
         >

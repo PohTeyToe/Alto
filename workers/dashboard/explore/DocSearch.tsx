@@ -25,9 +25,12 @@ export function DocSearch({ go, open }: { go: (path: string) => void; open?: Ref
     setSelected(undefined);
     dialog.current?.querySelector("input")?.focus();
   }
-  function show() {
+  function search() {
     setIndex((current) => current?.partial ? undefined : current);
     void openSearch().then(setIndex);
+  }
+  function show() {
+    search();
     dialog.current?.showModal();
     clearQuery();
   }
@@ -91,8 +94,15 @@ export function DocSearch({ go, open }: { go: (path: string) => void; open?: Ref
             <Button variant="ghost" aria-label="Close search" onClick={() => dialog.current?.close()}>Close</Button>
           </div>
           <div className="ex-search-hint" role="status">
-            {!query.trim() ? "Quick links" : !index ? "Searching article text…" : index.partial ? "Some articles didn’t load. Open search again to retry." :
-              items.length ? "Search results" : "No results. Try a shorter search or a different word."}
+            {!query.trim() ? "Quick links" : !index ? "Searching article text…" : index.partial ? (
+              <>
+                Some articles didn’t load.
+                <div className="ex-doc-retry">
+                  <Button size="sm" variant="outline" onClick={() => { search(); dialog.current?.querySelector("input")?.focus(); }}>Retry</Button>
+                  <a href="/docs" target="_blank" rel="noopener">Open docs in a new tab</a>
+                </div>
+              </>
+            ) : items.length ? "Search results" : "No results. Try a shorter search or a different word."}
           </div>
           <div role="listbox" aria-label="Search results" id={list} key={query}>
             {items.map((item, i) => (
