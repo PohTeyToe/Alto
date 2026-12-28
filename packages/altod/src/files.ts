@@ -23,6 +23,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { finished } from "node:stream";
+import { ReadableStream } from "node:stream/web";
 import { pathToFileURL } from "node:url";
 import { pinned, type Pinboard } from "@assistant-ui/pinboard";
 import { SandboxError, createSandbox, type Sandbox } from "@assistant-ui/pinboard/sandbox";
@@ -1001,11 +1003,23 @@ function openFile(o: FilesOptions) {
       const request = new Request(`${o.origin}${path}${url.search}`, { method, headers, body, redirect: "manual" });
       try {
         const res = await withWorker((worker) => worker.fetch(request));
-        return appAnswer(res, method);
+        const response = appAnswer(res, method);
+        if (response.body instanceof ReadableStream) {
+          const live = current;
+          finished(response.body, () => {
+            if (stopped || current !== live) return;
+            try {
+              sawCommits();
+            } catch (error) {
+              o.onLog?.(id, `Could not check for edits when the stream ended: ${messageOf(error)}`);
+            }
+          });
+        }
+        return response;
       } catch (e) {
         return answer(e, "fetch-error", 500);
       } finally {
-        // Writes after the response starts streaming are seen when the next call ends, or at stop.
+        // Check at the headers too. Writes after a stream ends, fails or is cancelled may wait for the next call or stop.
         sawCommits();
       }
     });

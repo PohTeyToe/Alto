@@ -592,8 +592,8 @@ It checks the main file's change counter and modification time, plus the size an
 
 altod also records blob-index changes on puts and deletes. A read-only call leaves the time alone, and so does moving
 to a newer build whose `onUpgrade` writes nothing. A commit counts even when the final contents are unchanged,
-for example a raw SQL savepoint rolled back and then released. Writes made after a response has started streaming
-are seen when another box call ends, or when the box stops.
+for example a raw SQL savepoint rolled back and then released. altod checks at the response headers and again when
+the body ends, fails or is cancelled. Later writes may wait until another call ends or the box stops.
 
 Deleting a file takes it out of the file list immediately. altod reports success once it has removed the file's
 box and host directories. If disk cleanup fails, correct the filesystem error and retry the delete or restart
