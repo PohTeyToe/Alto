@@ -6,13 +6,24 @@ import { holds, rebase, stretch } from "./rebase";
  * `mine`, changed from `base`, over the file as it is now (`theirs`): both changes (alto-ui/rebase). Where both changed
  * the same words theirs stay, and the lines written in `mine` go below, so nobody's words go. `move` takes an offset
  * in `mine` to the new text, for the caret. `line`: a text of one line (a table's cell): what two wrote in an empty one
- * stands side by side, `mine` first, as the file has it (lay-blocks' bothCells).
+ * stands side by side, `mine` first, as the file has it (lay-blocks' bothCells). `later`: of two alike, `mine` is the one
+ * that came to the file later, and stands below (above, in one line): its page knows, while the file hasn't answered the first words from there.
  */
-export function lay(base: string, mine: string, theirs: string, line = false): { text: string; move: (offset: number) => number } {
-  // Two who began in one empty text wrote two, not one.
-  const begun = !base.trim() && !!mine.trim() && !!theirs.trim() && mine !== theirs;
-  if (begun && line) return { text: `${mine} ${theirs}`, move: (i) => i };
-  const both = begun ? { lost: true as const } : rebase(base, mine, theirs);
+export function lay(base: string, mine: string, theirs: string, line = false, later = line): { text: string; move: (offset: number) => number } {
+  if (beganTwice(base, mine, theirs, line)) return line ? { text: `${mine} ${theirs}`, move: (i) => i } : { text: `${theirs.trimEnd()}\n\n${mine}`, move: (i) => theirs.trimEnd().length + 2 + i };
+  const [there, here] = mine === theirs ? [-1, -1] : [standsAt(base, theirs, line, !later), standsAt(base, mine, line, !line)];
+  if (there >= 0) {
+    const [above, after] = [theirs.slice(0, there), theirs.slice(there + base.length)];
+    // All of it taken out: the blank lines around it go too.
+    if (!mine.trim() && !line && above.trim() && after.trim()) return { text: `${above.trimEnd()}\n\n${after.trimStart()}`, move: () => above.trimEnd().length };
+    return { text: above + mine + after, move: (i) => there + i };
+  }
+  // The other way round: what `mine` was put beside is what they changed.
+  if (here >= 0) {
+    const end = here + base.length;
+    return { text: mine.slice(0, here) + theirs + mine.slice(end), move: (i) => (i <= here ? i : i >= end ? i + theirs.length - base.length : here + carried(base, theirs, i - here)) };
+  }
+  const both = rebase(base, mine, theirs);
   const { from, to, toB } = stretch(base, mine);
   // In what is being typed the caret stays there; anywhere else it stays with the words around it.
   if (!both.lost) return { text: both.text, move: (i) => ((to > from || toB > from) && i >= from && i <= toB ? both.move(i) : carried(mine, both.text, i)) };
@@ -22,6 +33,25 @@ export function lay(base: string, mine: string, theirs: string, line = false): {
   const end = mine.indexOf("\n", toB) < 0 ? mine.length : mine.indexOf("\n", toB);
   const text = below(theirs, mine.slice(start, end));
   return { text, move: (i) => (text === theirs ? Math.min(i, text.length) : text.length - Math.min(end - start, Math.max(0, end - i))) };
+}
+
+/**
+ * Whether two who had nothing there both wrote something: two texts, not one, also where they are alike so far ("no" and
+ * "not now"). In one line (`line`), where every key is sent, more than a letter alike is one text: it was put in whole.
+ */
+export const beganTwice = (was: string, mine: string, there: string, line = false): boolean => !was.trim() && !!mine.trim() && !!there.trim() && (!line || mine !== there || mine.trim().length === 1);
+
+/**
+ * Where all of `was` stands in `now` still, as lines of its own ("A" in "Alice\n\nA", not in "Alice"), or in one line
+ * (`line`) as words of its own; -1 where it doesn't. What is changed from it changes there, not where its letters happen
+ * to come in somebody else's. The last such place, or the `first`.
+ */
+export function standsAt(was: string, now: string, line = false, first = false): number {
+  if (!was.trim()) return -1;
+  const ends = (c: string | undefined) => c === undefined || (line ? !c.trim() : c === "\n");
+  const next = (i: number) => (first ? now.indexOf(was, i + 1) : i ? now.lastIndexOf(was, i - 1) : -1);
+  for (let i = first ? now.indexOf(was) : now.lastIndexOf(was); i >= 0; i = next(i)) if (ends(now[i - 1]) && ends(now[i + was.length])) return i;
+  return -1;
 }
 
 /** Its lines, without the spaces that end them and the blank ones around it. */
@@ -115,8 +145,8 @@ export function carried(was: string, now: string, at: number): number {
  * compare the next key with in the same step: a text the field gets only when React draws lets a key in between be
  * read as if its writer had taken out what they never saw. React's own next draw finds the text there already.
  */
-export function layInto(field: HTMLInputElement | HTMLTextAreaElement, from: string, mine: string, theirs: string): string {
-  const both = lay(from, mine, theirs);
+export function layInto(field: HTMLInputElement | HTMLTextAreaElement, from: string, mine: string, theirs: string, later = false): string {
+  const both = lay(from, mine, theirs, false, later);
   if (both.text === mine) return mine;
   const { selectionStart, selectionEnd } = field;
   const [start, end] = [both.move(selectionStart ?? 0), both.move(selectionEnd ?? 0)];

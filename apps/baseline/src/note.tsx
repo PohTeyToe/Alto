@@ -7,7 +7,7 @@ import { BgChoice } from "alto-ui/kit/bg-choice";
 import { BACKGROUNDS, bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { AltoLogo } from "alto-ui/kit/logos";
 import { useDark } from "alto-ui/kit/theme";
-import { useSharedDraft } from "alto-ui/shared-draft";
+import { useSharedDraft, type Kept } from "alto-ui/shared-draft";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import type { State } from "../backend/src/host";
 import type { useMoves } from "./moves";
@@ -76,7 +76,7 @@ function Face({ by: { name, image, agent, me } }: { by: Writer }) {
 type Does = {
   by?: Writer;
   canEdit: boolean;
-  onChange: (text: string, from: string) => Promise<boolean>;
+  onChange: (text: string, from: string) => Promise<Kept>;
   /** Puts a picture on it, or takes it off. */
   onPicture: (pick: Pick | null) => void;
   onLook: () => Promise<string>;

@@ -4,6 +4,7 @@
 import { Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { escapes } from "alto-ui/keys";
 import { Base, lay, type Save } from "alto-ui/lay";
+import type { Kept } from "alto-ui/shared-draft";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Color, Dash, Fill, Font, Item, LineItem, NoteItem, PenItem, ShapeItem, TextItem } from "../backend/src/board";
 import { arrowPath, linePath, shapePath, strokePath, type Pt } from "./geometry";
@@ -27,7 +28,7 @@ export type Wordy = ShapeItem | NoteItem | TextItem;
  */
 export type Given = "pause" | "hidden" | "left";
 /** `from`: the board's words these were changed from; `caret`: where the caret is in them. */
-export type OnText = (id: string, text: string | undefined, need: number, how: Given, from: string, caret: number) => Promise<boolean>;
+export type OnText = (id: string, text: string | undefined, need: number, how: Given, from: string, caret: number) => Promise<Kept>;
 /** Where the caret goes in an item's words as they are next written in, by its id: all of them are picked else. */
 export const resumeAt = new Map<string, number>();
 /** How long a pause in typing is, before what was typed is given to the board. */
@@ -77,12 +78,12 @@ function setWords(el: HTMLElement, text: string, [start, end]: [number, number])
  * composed. `at` has the words and the board's they were changed from, always both in one step with the element: a key
  * may come before the next draw.
  */
-function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: boolean; ready: boolean; onText: (text: string | undefined, need: number, how: Given, from: string, caret: number) => Promise<boolean>; onFit: (item: Item, need: number) => void }) {
+function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: boolean; ready: boolean; onText: (text: string | undefined, need: number, how: Given, from: string, caret: number) => Promise<Kept>; onFit: (item: Item, need: number) => void }) {
   const node = useRef<HTMLDivElement>(null);
   /** The height the item needs to hold its words: a text is as tall as they are, a note has its margins around them. */
   const need = () => (item.kind === "text" ? node.current!.parentElement!.offsetHeight : node.current!.offsetHeight + 32);
   /** `given`: the words as the board last got them from here, or had them; undefined when it didn't take them. `typed`: something was, since the caret came. */
-  const [at] = useState(() => ({ board: item.text, text: item.text, base: new Base(item.text), failed: [] as Save[], waits: undefined as Given | undefined, given: undefined as string | undefined, caret: 0, typed: false, composing: false, open: false }));
+  const [at] = useState(() => ({ board: item.text, text: item.text, base: new Base(item.text), failed: [] as Save[], waits: undefined as Given | undefined, begins: false, below: false, given: undefined as string | undefined, caret: 0, typed: false, composing: false, open: false }));
   at.board = item.text;
   const [, drawAgain] = useState(0);
   useLayoutEffect(() => {
@@ -96,9 +97,10 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
   /** Lays what somebody else wrote since together with what is here. */
   const hear = () => {
     const el = node.current;
-    if (!el || !at.open || at.composing || at.board === at.base.from) return;
+    if (!el || !at.open || at.composing || at.begins || at.board === at.base.from) return;
     const mine = written();
-    const both = lay(at.base.heard(at.board), mine, at.board);
+    const both = lay(at.base.heard(at.board), mine, at.board, false, at.below);
+    at.below = false;
     at.given = at.board;
     at.text = both.text;
     if (both.text === mine) return;
@@ -116,6 +118,9 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
       const again = lay(sent.from, sent.text, written());
       if (again.text !== at.text) setWords(node.current, (at.text = again.text), [again.text.length, again.text.length]);
     }
+    if (at.begins) return;
+    // What came while the first words were on their way.
+    hear();
     const how = at.waits;
     at.waits = undefined;
     if (how) give(how);
@@ -126,8 +131,9 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     clearTimeout(pause.current);
     const el = node.current;
     if (!at.open) return;
-    if (at.failed.length) {
-      // Until the next draw nobody knows what these words are changed from. As they go from the page there is none.
+    if (at.failed.length || at.begins) {
+      // Until the next draw nobody knows what these words are changed from, nor, until the first words in an empty text
+      // are answered, whether somebody else's stand above them. As they go from the page nothing waits.
       if (how !== "left" && how !== "hidden") return void (at.waits = how);
       settle();
     }
@@ -139,13 +145,18 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     if (how !== "left" && (!typed || (item.kind === "text" && !text.trim()))) return;
     at.given = text;
     const sent = base.sent(text);
+    const begins = !sent.from.trim() && !!text.trim();
+    if (begins) at.begins = true;
     // Without the least height the item keeps meanwhile: the words' own, and the margins around them (styles.css).
     void onText(typed ? text : undefined, el ? el.offsetHeight + (item.kind === "text" ? 8 : 32) : 0, how, sent.from, at.caret).then((took) => {
-      if (took) return base.kept(sent);
-      if (!at.open) return;
-      at.failed.push(sent);
-      at.given = undefined;
-      drawAgain((n) => n + 1);
+      if (begins) at.begins = false;
+      if (took === "below") at.below = true;
+      if (took) base.kept(sent);
+      else if (at.open) {
+        at.failed.push(sent);
+        at.given = undefined;
+      }
+      if (at.open && (!took || begins)) drawAgain((n) => n + 1);
     });
   };
   const latest = useRef(give);

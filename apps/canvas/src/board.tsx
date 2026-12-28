@@ -7,7 +7,7 @@ import { useAppName } from "alto-ui/app-name";
 import { carriedOut, errorText } from "alto-ui/error-text";
 import { commitFirst, composing } from "alto-ui/keys";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
-import { lay } from "alto-ui/lay";
+import { beganTwice, lay } from "alto-ui/lay";
 import { rebase } from "alto-ui/rebase";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
@@ -89,6 +89,8 @@ const DEMO_PROMPTS = [
 ] as const;
 
 const NOBODY: readonly Other[] = [];
+/** What the file says of a change: the items it changed, and those where somebody else's words stand above the first ones from here. */
+type Changed = (ids: string[] | undefined, below: string[] | undefined) => void;
 
 export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, begun, movingOut, here, peers = NOBODY, onPresence, onShare, note, onCloseNote }: {
   state: State;
@@ -253,11 +255,11 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     if (drawing.parts.has(id)) moved.current.set(id, performance.now());
     return !!preview?.has(id) || draft?.id === id || performance.now() - (moved.current.get(id) ?? -Infinity) < 1000;
   });
-  const sendOp = async (op: Op, onChanged?: (ids: string[] | undefined) => void) => {
+  const sendOp = async (op: Op, onChanged?: Changed) => {
     for (const batch of batches(op.add ?? [])) await send.add(batch);
     if (op.change?.length) {
-      const made = (await send.change(op.change, op.was)) as { ids?: string[] } | undefined;
-      onChanged?.(made?.ids);
+      const made = (await send.change(op.change, op.was)) as { ids?: string[]; below?: string[] } | undefined;
+      onChanged?.(made?.ids, made?.below);
     }
     if (op.remove?.length) {
       const kept: string[] = [];
@@ -269,7 +271,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     }
   };
   /** Does `op`, as one step of undo unless `record` is off, back to the items as they are in `before`. `onChanged`: the items the file says it changed. Answers whether the board took it. */
-  async function run(op: Op, record = true, before: ById = real, onChanged?: (ids: string[] | undefined) => void): Promise<boolean> {
+  async function run(op: Op, record = true, before: ById = real, onChanged?: Changed): Promise<boolean> {
     if (!op.add?.length && !op.change?.length && !op.remove?.length) return true;
     // What a remove takes away is what its person sees now.
     if (op.remove?.length && !op.saw) op = { ...op, saw: sawIn(op.remove.flatMap((id) => real.get(id) ?? [])) };
@@ -825,11 +827,15 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     if (text === item.text && h === item.h) return true;
     const op = { change: [{ id, ...(text !== item.text ? { text } : {}), ...(h !== item.h ? { h } : {}) }], was: { [id]: item.text } };
     now.set = { text, h };
-    const changed = (ids: string[] | undefined) => typed !== undefined && text !== item.text && ids && !ids.includes(id) && void keepWords(id, typed, from);
-    if (recorded) return run(op, false, real, changed);
-    const took = run(op, true, real, changed);
-    now.step = steps.current.at(-1);
-    return took;
+    // The first words here, and somebody else's stand above them already: on this page, or as the file says.
+    let below = typed !== undefined && beganTwice(from, typed, item.text);
+    const changed: Changed = (ids, under) => {
+      if (under?.includes(id)) below = true;
+      if (typed !== undefined && text !== item.text && ids && !ids.includes(id)) void keepWords(id, typed, from);
+    };
+    const took = run(op, !recorded, real, changed);
+    if (!recorded) now.step = steps.current.at(-1);
+    return (await took) && (below ? "below" : true);
   });
   /**
    * An item's words came to another height than it has: a text is as tall as its words, a note at least. It grows on

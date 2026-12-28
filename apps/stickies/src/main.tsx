@@ -14,7 +14,7 @@ import { AppName } from "alto-ui/app-name";
 import { beginning, draftOf, keptBegun, madeForKept, startsHere, useBegun, type Begun } from "alto-ui/begun";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
-import { useSharedDraft } from "alto-ui/shared-draft";
+import { useSharedDraft, type Kept } from "alto-ui/shared-draft";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
@@ -212,13 +212,13 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
   const now = useRef(state);
   now.current = state;
   /** Writes on a sticky. Where it is gone, or has no room for what each of two wrote, the words written here go on a new one. */
-  async function write(note: Note, text: string, from: string): Promise<boolean> {
+  async function write(note: Note, text: string, from: string): Promise<Kept> {
     const other = instead.get(note.id);
     if (other) return run(send.write(other, text, from));
     if (now.current.notes.some((n) => n.id === note.id)) {
       try {
-        await send.write(note.id, text, from);
-        return true;
+        const answer = (await send.write(note.id, text, from)) as { below?: true } | undefined;
+        return answer?.below ? "below" : true;
       } catch (e) {
         // One still on its way as the connection ended is sent once it is back.
         if (carriedOut(e) === "no") return run(Promise.reject(e)).then(() => true);
@@ -305,7 +305,7 @@ function Sticky({ note, canEdit, placed, focus, onWrite, onPaint, onMove, onRemo
   canEdit: boolean;
   placed: boolean;
   focus: boolean;
-  onWrite: (text: string, from: string) => Promise<boolean>;
+  onWrite: (text: string, from: string) => Promise<Kept>;
   onPaint: (color: Color) => void;
   onMove: (x: number, y: number) => Promise<boolean>;
   onRemove: () => void;

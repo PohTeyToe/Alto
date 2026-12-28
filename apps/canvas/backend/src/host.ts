@@ -20,6 +20,7 @@
 // names its caller (`by`), so the MCP session that made an item doesn't hear it back. Hooks come from "react", which
 // this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside
 // the resource below runs as tap's.
+import { beganTwice } from "alto-ui/lay";
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
@@ -32,7 +33,8 @@ import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX
 export type { State };
 export type Commands = {
   add(items: Item[]): { ids: string[] };
-  change(changes: Patch[], was?: Record<string, string>): { ids: string[] };
+  /** `below`: the items with the first words of whoever wrote them, and somebody else's above them by now (alto-ui/shared-draft). */
+  change(changes: Patch[], was?: Record<string, string>): { ids: string[]; below?: string[] };
   remove(ids: string[], saw?: Record<string, string>): { ids: string[]; kept?: string[] };
   settings(patch: Partial<Settings>): Settings;
   /** Keeps a picture's data, a data: URL, under the name the page gave it. */
@@ -282,10 +284,14 @@ const CanvasHost = resource((file: CanvasFile) => {
     },
     change(changes: Patch[], was?: Record<string, string>) {
       writing(this, "change it");
-      const made = changeItems(state, listOf<Patch>(changes, "the changes"), was);
+      const below = listOf<Patch>(changes, "the changes").flatMap((p) => {
+        const item = typeof p?.text === "string" && typeof was?.[p.id] === "string" ? state.items.find((i) => i.id === p.id) : undefined;
+        return item && "text" in item && beganTwice(was![p.id]!, p.text as string, item.text) ? [p.id] : [];
+      });
+      const made = changeItems(state, changes, was);
       if (typeof made === "string") throw new StatewireReject(made, { code: "bad-item" });
       for (const item of made) file.board.put(item);
-      return { ids: made.map((i) => i.id) };
+      return { ids: made.map((i) => i.id), ...(below.length && { below }) };
     },
     remove(ids: string[], saw?: Record<string, string>) {
       writing(this, "remove from it");

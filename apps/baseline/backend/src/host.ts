@@ -21,7 +21,7 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { Here, type OpenIn } from "alto-ui/here-host";
 import { BACKGROUNDS } from "alto-ui/kit/bg-colors";
-import { lay } from "alto-ui/lay";
+import { beganTwice, lay } from "alto-ui/lay";
 import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -37,7 +37,8 @@ export type Commands = {
   /** `once`: the page's id for this note, the same when it is sent again (alto-ui/once). `agent`: an agent adds it for the person: the page's own assistant, or one with the tools below. */
   add(text: string, once?: string | null, picture?: string | null, agent?: boolean): { id: number };
   /** `from`: the words this change began with. What somebody else changed in the note since then stays. */
-  change(id: number, text: string, from?: string): { id: number };
+  /** `below`: the first words of whoever wrote them, with somebody else's above them by now (alto-ui/shared-draft). */
+  change(id: number, text: string, from?: string): { id: number; below?: true };
   /** Puts a picture on a note, a data: address or a wallpaper's name (alto-ui/kit/bg-colors), or with null takes it off. */
   picture(id: number, data: string | null): { id: number };
   /** The picture on a note. */
@@ -179,9 +180,10 @@ const BaselineHost = resource((file: BaselineFile) => {
       const note = state.notes.find((n) => n.id === id);
       if (!note) throw new StatewireReject("This note was removed.", { code: "not-found" });
       const text = words(typeof from === "string" ? lay(from, words(sent, !!note.picture), note.text).text : sent, !!note.picture);
+      const below = typeof from === "string" && beganTwice(from, sent, note.text);
       file.notes.change(id, text);
       note.text = text;
-      return { id };
+      return { id, ...(below && { below }) };
     },
     picture(id: number, data: string | null) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change notes.", { code: "forbidden" });

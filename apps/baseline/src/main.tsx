@@ -110,7 +110,11 @@ function Notes({ worker }: { worker: LiveWorker }) {
                     note={note}
                     by={note.by && { ...names[note.by.user], agent: note.by.agent, me: note.by.user === me }}
                     canEdit={canEdit}
-                    onChange={(text, from) => run(() => commands.change(note.id, text, from))}
+                    onChange={async (text, from) => {
+                      let below: true | undefined;
+                      const kept = await run(async () => void (below = (await commands.change(note.id, text, from)).below));
+                      return kept && below ? "below" : kept;
+                    }}
                     onPicture={(pick) => void run(async () => commands.picture(note.id, pick && (await small(pick))))}
                     onLook={async () => (await commands.look(note.id)).data}
                     onRemove={() => setRemoving(note)}
