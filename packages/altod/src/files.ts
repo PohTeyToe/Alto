@@ -78,7 +78,7 @@ export interface FilesOptions {
   retryRead: (file: string, why: string) => void;
   /** Files whose schedules still need to be read on a retry or when the file opens. */
   unarmed: Set<string>;
-  /** A note we couldn't settle, or the error if the selected build is older than a missing one. */
+  /** A note we couldn't settle, or a check that the selected build can run on the restored data. */
   restores: Map<string, "unread" | ((record: Deployed) => FileError | undefined)>;
   /** The file's box started and is up to date. */
   onStarted?: (file: string) => void;
@@ -279,8 +279,15 @@ function settleBuild(
   // An altod from before the note left this when it was cut off after an update: it is as sure as one.
   const left = db.prepare("SELECT build FROM pending_upgrade").get() as { build: string } | undefined;
   // The folders are from before the note, and the row is about the data they replaced. A file that never had one takes the row's word.
-  if (!note && !left && row.ranMark)
-    throw new FileError("data-unknown", 'This file\'s data was put back from a copy that doesn\'t say which build of the app it is from, so it can\'t open. altod\'s README says how to restore such a copy ("Attachment storage and backups").', 409);
+  if (!note && !left && row.ranMark) {
+    const error = new FileError(
+      "data-unknown",
+      "This file's data was put back from a copy that doesn't say which build of the app it is from, so it can't open. altod's README says how to restore such a copy (\"Attachment storage and backups\").",
+      409,
+    );
+    restores.set(row.id, () => error);
+    throw error;
+  }
   const ran = left?.build ?? (note && note.mark !== row.ranMark ? note.build : row.ran);
   if (!ran) {
     restores.delete(row.id);
