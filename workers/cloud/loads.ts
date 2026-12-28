@@ -47,6 +47,12 @@ export function loadFailed(name: string, id: string): void {
   if (load.id === id && load.failedAt === undefined) keep(name, { id, failedAt: Date.now(), wait: load.wait });
 }
 
+/** Whether the last load of `name`, under `id`, failed. */
+export function loadIsFailed(name: string, id: string): boolean {
+  const load = loads.get(name);
+  return load?.id === id && load.failedAt !== undefined;
+}
+
 /** The code came: `id` stays, and should it ever fail, the first wait is short again. */
 export function loadWorked(name: string, id: string): void {
   if ((loads.get(name)?.id ?? name) === id) keep(name, { id, worked: true, wait: AGAIN_MS });

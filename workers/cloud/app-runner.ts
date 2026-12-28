@@ -31,7 +31,7 @@ import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, dec
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
-import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadWorked, startFailed, unread } from "./loads";
+import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadIsFailed, loadWorked, startFailed, unread } from "./loads";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
@@ -409,6 +409,8 @@ const isolate = () => (isolateName ??= randomId(6));
 const GUEST_FAST = "This draft changes too fast. Try again in a moment.";
 /** The rows pages write as they come to read a draft (one each, once a day), and a viewer's refused commands. */
 const GUEST_READING_ROWS = 500;
+/** The loads whose code our store was asked for and hasn't answered yet, by id: they outlive a file's object, as loads.ts's do. */
+const loading = new Set<string>();
 /** The time a call pays for that leaves nothing open. */
 const GUEST_CALL_MS = 30_000;
 /** The rows that keep it: the account, "sockets-until" and the alarm. */
@@ -1400,7 +1402,8 @@ export class AppRunner extends DurableObject<Env> {
       const cost = (Math.max(0, Date.now() - (last.paid ?? Date.now())) / 1000) * GUEST_COST.second;
       last.spent += cost;
       last.left -= cost;
-      if (deaf || this.#attaching) {
+      // With no code yet, only one before it can have used any: cut off, or with a page connected.
+      if ((deaf || this.#attaching) && (!this.#codeMissing() || this.#guestUnheard())) {
         const held = Math.max(0, last.left);
         // `asked`, too: it isn't what the draft uses, so it asks for no more because of it.
         Object.assign(last, { spent: last.spent + held, left: last.left - held, asked: last.spent + held });
@@ -1463,6 +1466,11 @@ export class AppRunner extends DurableObject<Env> {
     a.facet.gone = gone;
     this.#kv.put("guest-account", a);
     if (gone === "failed") void this.#guestCounted().catch(() => {});
+  }
+  /** Whether the facet before the one that starts went without a word, and not with its runner's isolate, as at a deploy. */
+  #guestUnheard(): boolean {
+    const was = this.#guestAccount()?.facet;
+    return !!was && (!!was.gone || was.sockets > 0) && was.isolate === isolate();
   }
   /**
    * What the draft held may all have been used, so none of it is given back: the day has it counted. The first
@@ -2921,6 +2929,7 @@ export class AppRunner extends DurableObject<Env> {
       // nothing attached yet. (It can also start again without asking here: runtime.ts FACET_UNATTACHED.)
       this.#attached = false;
       const ended = this.#ended;
+      this.#loadOpen = true;
       // One isolate per file: two files of one build never share one, so nothing one keeps in memory reaches another
       // (another owner's, too).
       // The app's server secrets (`alto secrets`, workers/cloud/secrets.ts), as its server gets them: what a service
@@ -2945,9 +2954,13 @@ export class AppRunner extends DurableObject<Env> {
       const name = `alto:${build}:${secrets.rev}:${this.ctx.id.toString()}`;
       const load = loadId(name);
       // One that was ended meanwhile, whose secrets came late, says nothing of the one that starts now.
-      if (this.#ended === ended) this.#load = { name, id: load };
+      if (this.#ended === ended) {
+        this.#load = { name, id: load };
+        this.#loadOpen = false;
+      }
       const worker = this.env.LOADER.get(load, async () => {
         loadAsked(name);
+        loading.add(load);
         try {
           const code = await within(LOAD_MS, this.#code(running));
           // Before any of it runs, and for good: tables stay when a later build has none (#forgetPrivate).
@@ -2964,6 +2977,8 @@ export class AppRunner extends DurableObject<Env> {
           loadFailed(name, load);
           log("load-failed", { app: running.did, message: e instanceof Error ? e.message : String(e) });
           throw unread(e);
+        } finally {
+          loading.delete(load);
         }
       });
       // With an update due, the constructor has its room too, for this start alone (runtime.ts ROOM_MS).
@@ -2985,6 +3000,10 @@ export class AppRunner extends DurableObject<Env> {
 
   /** What the facet's code was last loaded under (loads.ts). */
   #load?: { name: string; id: string };
+  /** A facet starts, and what its code is loaded under isn't known yet. */
+  #loadOpen = false;
+  /** No line of the app has run in the facet that starts, or was to: nothing it may have done is counted (#guestDue). */
+  #codeMissing = () => this.#loadOpen || (!!this.#load && (loading.has(this.#load.id) || loadIsFailed(this.#load.name, this.#load.id)));
 
   /** The secrets' revision the facet started with (-1: they didn't open), and when it was last compared with the store's. */
   #secretsRev?: number;
@@ -3026,7 +3045,11 @@ export class AppRunner extends DurableObject<Env> {
           answer = await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), info);
         } catch (e) {
           // The loader may have kept a failure from before this isolate, which knows nothing of it.
-          if (this.#load && this.#ended === ended && startFailed(this.#load.name, this.#load.id, e)) this.#endFacet(FACET_RESTARTED);
+          if (this.#load && this.#ended === ended && startFailed(this.#load.name, this.#load.id, e)) {
+            const unheard = this.#guestUnheard();
+            this.#endFacet(FACET_RESTARTED);
+            if (unheard) await this.#guestUnsaid();
+          }
           // An update's constructor threw, and may have filled the file first.
           if (this.#updateDue(running) && !isRestart(e) && !isUnread(e)) await this.#measureUpdate(undefined, true);
           // A guest's may have written all the draft held, and nothing of it can say so any more. Not where its code didn't come: that start is ended above.
