@@ -35,6 +35,7 @@
 // status: "/ asset-missing /assets/index-….js 404"): the deploy's error report carries them, never a page's own
 // words; those are in the output above it.
 import { existsSync } from "node:fs";
+import { get } from "node:https";
 import { loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -171,6 +172,27 @@ await Promise.all(
   ),
 );
 console.log(`verify: ${Object.keys(html).length} page(s) and ${assets.size} file(s) fetched in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+
+// A first visit's page has Home in it (scripts/first-home.ts), ten times as large as it is compressed: sent plain, a visitor
+// on a slow line sees nothing for seconds longer (AUI-1305). Asked as a browser without a sign-in does; fetch() can't.
+const firstVisit = () =>
+  new Promise((done) => {
+    const headers = { "accept-encoding": "br", "sec-fetch-dest": "document", "sec-fetch-mode": "navigate", "sec-fetch-site": "none" };
+    get(`${SITE}/`, { headers, timeout: 8_000 }, (res) => {
+      res.resume();
+      done(res.statusCode !== 200 ? `answered ${res.statusCode}` : res.headers["content-encoding"] ? undefined : "isn't compressed");
+    })
+      .on("timeout", function () { this.destroy(new Error("no answer")); })
+      .on("error", (e) => done(`gave no answer: ${e.message}`));
+  });
+{
+  let fault = await firstVisit();
+  for (let tries = 1; fault && tries < 5; tries++) {
+    await wait(1_000 * tries);
+    fault = await firstVisit();
+  }
+  if (fault) problem("/", "first-visit", `the page of a first visit ${fault}`);
+}
 
 // 2. A browser, signed out (a context of its own per page).
 let chromium;

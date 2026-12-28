@@ -7,6 +7,8 @@ import { ABOUT, NOTES, notes, ROW, SIDE, STEP, TITLE, WIDE } from "../../../../a
 import { guestDraftsOn } from "../lib/guest";
 
 export const FONT = "Alto Welcome";
+/** Where the font doesn't come: the kit's own next ones, as Canvas has them (alto-ui kit.css --font). */
+const FALLBACK = `-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
 let font: Promise<unknown> | undefined;
 /** Canvas's font, fetched once this shows. The words wait for it: in another they would stand elsewhere. The page of a first visit has it already (scripts/first-home.ts). */
 export const loadFont = () =>
@@ -59,7 +61,7 @@ export function WelcomeCard({ scale }: { scale: number }) {
       {view && (
         <span
           className="absolute top-0 left-0 origin-top-left bg-[radial-gradient(circle_at_1px_1px,light-dark(#00000024,#ffffff2e)_1px,transparent_1.5px)] [-webkit-font-smoothing:antialiased]"
-          style={{ ...view.paper, fontFamily: `"${FONT}"` }}
+          style={{ ...view.paper, fontFamily: `"${FONT}", ${FALLBACK}` }}
         >
           <span className="absolute top-0 left-0 origin-top-left" style={view.board}>
             {notes(guestDraftsOn()).map((note, i) => (

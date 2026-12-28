@@ -95,8 +95,8 @@ export function rulesFor(css: string, html: string): string {
 
 /** A press shows on what was pressed until the shell opens it; the shell itself stays out of the way until it takes over. */
 const OWN_CSS = `#first{position:fixed;inset:0;z-index:1}#first [aria-busy]{opacity:.5}#first~#root{visibility:hidden}`;
-/** Welcome's font comes after the picture, in the page too, and its words wait for it: in another they would stand elsewhere. */
-const FONT_CSS = `#first:not(:has(~[data-first-font])) [data-welcome] *{color:transparent!important}`;
+/** Welcome's font comes after the picture, in the page too, and its words wait for it: in another they would stand elsewhere. The link to the stylesheet comes last, so it says that the whole font is there. */
+const FONT_CSS = `#first:not(:has(~link)) [data-welcome] *{color:transparent!important}`;
 
 export function firstHome(): Plugin {
   let root = "";

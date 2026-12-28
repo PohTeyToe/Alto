@@ -1610,9 +1610,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     }
     if (pathname.startsWith("/static/")) res = await ranged(request, res);
   }
-  // squeezedFile's is compressed already. A new Response doesn't take that from the one it is made of.
-  const squeezed = isHashed(pathname) && res.headers.has("Content-Encoding");
-  const out = new Response(res.body, squeezed ? ({ status: res.status, headers: res.headers, encodeBody: "manual" } as ResponseInit) : res);
+  const out = new Response(res.body, res);
   const h = out.headers;
   h.set("X-Content-Type-Options", "nosniff");
   h.set("X-Frame-Options", "DENY");
