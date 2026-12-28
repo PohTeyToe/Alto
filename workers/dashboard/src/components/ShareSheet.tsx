@@ -536,7 +536,14 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
       )}
       {state?.isOwner && (
         <section className={sharingSection} aria-labelledby="sharing-link-title">
-          <h3 id="sharing-link-title">Link access</h3>
+          <div className="flex items-center justify-between gap-x-3 flex-wrap">
+            <h3 id="sharing-link-title">Link access</h3>
+            {!here && (
+              <a className="inline-flex min-h-6 items-center text-ui text-muted-foreground underline-offset-2 hover:text-foreground" href="/docs/sharing#stop-sharing" target="_blank" rel="noopener">
+                Who keeps access?
+              </a>
+            )}
+          </div>
           <div className="sharing-link min-h-11 flex items-center gap-3 min-w-0 max-xs:flex-wrap max-xs:gap-y-2">
             <span className="sharing-link-icon w-8 h-8 flex-none grid place-items-center border border-border rounded-[50%] bg-subtle text-muted-foreground" aria-hidden>
               <Icon name={access === "none" ? "square-lock-02" : "globe-02"} />
