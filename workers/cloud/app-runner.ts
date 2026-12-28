@@ -212,12 +212,17 @@ class FileRestoring extends Error {
   }
 }
 
-/** What was to be asked never reached the app (AppRunner #asked): why. */
+/**
+ * What was to be asked never got to the app (AppRunner #asked): why. `app`: its own code before that was the reason, the
+ * constructor or onUpgrade, which failed, or still "runs". Without it, it is something of ours, and no app code ran.
+ */
 class Unreached extends Error {
   readonly why: unknown;
-  constructor(why: unknown) {
+  readonly app?: "failed" | "runs";
+  constructor(why: unknown, app?: "failed" | "runs") {
     super(why instanceof Error ? why.message : String(why));
     this.why = why;
+    this.app = app;
   }
 }
 
@@ -1424,9 +1429,9 @@ export class AppRunner extends DurableObject<Env> {
         await this.#guestCounted(GUEST_ANSWER_MS);
         open = this.#busy > 0 || this.#open.size > 0 || (await this.#asked((facet) => facet.__altoOpen(), GUEST_ANSWER_MS)) === true;
       } catch (e) {
-        // Never asked, it isn't deaf: a page may be connected, so it is paid for, and asked at the next alarm. One that starts is
-        // looked at below; a build that is refused was ended with what it hadn't told.
-        if (!(e instanceof Unreached) || e.why instanceof BuildRefused) deaf = true;
+        // Never asked, for a reason of ours, it isn't deaf: a page may be connected, so it is paid for, and asked at the next
+        // alarm. One that starts is looked at below; a build that is refused was ended with what it hadn't told.
+        if (!(e instanceof Unreached) || e.app || e.why instanceof BuildRefused) deaf = true;
         else open = !this.#attaching && !!this.#guestAccount()?.facet;
       }
     }
@@ -3088,19 +3093,25 @@ export class AppRunner extends DurableObject<Env> {
         };
         let answer: true | { counts: [number, number, number, number]; overran?: number };
         try {
+          this.#appStarts = ended;
           answer = await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), info);
-        } catch (e) {
+        } catch (thrown) {
+          // Whatever a constructor throws, a string too, is known again as the app's (#appThrew).
+          const e: object = typeof thrown === "object" && thrown ? thrown : new Error(String(thrown));
           // The loader may have kept a failure from before this isolate, which knows nothing of it.
           if (this.#load && this.#ended === ended && startFailed(this.#load.name, this.#load.id, e)) {
             const unheard = this.#guestUnheard();
             this.#endFacet(FACET_RESTARTED);
             if (unheard) await this.#guestUnsaid();
           }
+          if (this.#ended === ended) this.#appThrew.add(e);
           // An update's constructor threw, and may have filled the file first.
           if (this.#updateDue(running) && !isRestart(e) && !isUnread(e)) await this.#measureUpdate(undefined, true);
           // A guest's may have written all the draft held, and nothing of it can say so any more. Not where its code didn't come: that start is ended above.
           if (this.#ended === ended && this.#guestAccount()?.day) await this.#guestUnsaid();
           throw e;
+        } finally {
+          if (this.#appStarts === ended) this.#appStarts = undefined;
         }
         if (this.#ended !== ended) return;
         // Before the page sends a command again that was too large, and with what it may write from now on.
@@ -3172,13 +3183,17 @@ export class AppRunner extends DurableObject<Env> {
     if (ran && releaseLess(releaseOf(running), releaseOf(ran))) return;
     if (ran && this.#updateDue(running)) {
       let answer: unknown;
+      const ended = this.#ended;
       try {
         answer = await facet.__altoUpgrade(ran.version, running.version, this.#updateRoom(running));
       } catch (e) {
         if (!isRestart(e)) await this.#measureUpdate(facet, true);
         const message = e instanceof Error ? e.message : String(e);
         log("upgrade-hook-failed", { app: running.did, from: ran.version, to: running.version, message });
-        throw new UpgradeFailed(`The app's onUpgrade(${ran.version}, ${running.version}) failed: ${message}`);
+        const failed = new UpgradeFailed(`The app's onUpgrade(${ran.version}, ${running.version}) failed: ${message}`);
+        // Not where this runner ended it.
+        if (this.#ended === ended) this.#appThrew.add(failed);
+        throw failed;
       }
       // A facet the runtime started again answered before any app code ran: #withFacet attaches it and calls again.
       if (isUnattached(answer)) throw new FacetUnattached();
@@ -3308,9 +3323,14 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
+  /** What a start failed with once the app's code was there (#attach), and an onUpgrade (#upgrade): the app's, whatever the words. */
+  readonly #appThrew = new WeakSet<object>();
+  /** While a facet is asked to attach, which runs the app's constructor: #ended then. What #attach asks of ours before and after isn't the app's. */
+  #appStarts?: number;
+
   /**
    * As #withFacet, for who has to know whether the app was asked at all, and done within `ms`, if given: Unreached for all
-   * that fails or takes too long before that, our store not answering for one. Given up on, it isn't asked any more.
+   * that fails or takes too long before that, and whether the app's own code did. Given up on, it isn't asked any more.
    */
   async #asked<T>(fn: (facet: FacetStub) => Promise<T>, ms?: number): Promise<T> {
     let reached = false;
@@ -3326,7 +3346,9 @@ export class AppRunner extends DurableObject<Env> {
       return await (ms === undefined ? run : within(ms, run));
     } catch (e) {
       over = true;
-      throw reached ? e : new Unreached(e);
+      if (reached) throw e;
+      const runs = !!this.#upgrading || (this.#appStarts === this.#ended && !this.#codeMissing());
+      throw new Unreached(e, this.#appThrew.has(e as object) ? "failed" : runs ? "runs" : undefined);
     }
   }
 
@@ -6061,8 +6083,14 @@ export class AppRunner extends DurableObject<Env> {
               try {
                 await this.#orEnd(this.#asked(run, guest ? GUEST_CALL_MS : undefined));
               } catch (e) {
-                if (e instanceof Unreached) return new NotReached(e.why);
-                // It would run on, and keep the draft awake.
+                // It would run on, and keep the draft awake: so would a start or an onUpgrade, which may have written, too.
+                if (e instanceof Unreached) {
+                  if (guest && e.app === "runs") {
+                    this.#endFacet(FACET_RESTARTED);
+                    await this.#guestUnsaid();
+                  }
+                  return new NotReached(e.why);
+                }
                 if (guest && !done && this.#ended === ended) this.#endFacet(FACET_RESTARTED);
                 throw e;
               }
