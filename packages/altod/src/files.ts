@@ -280,6 +280,22 @@ function settleBuild(db: DatabaseSync, store: Store, row: FileRow): DataNote | u
     row.ran = ran;
     row.ranMark = note.mark;
   }
+  // A restore can leave the selected build behind the data. Reconcile it here because the
+  // host checks the build's classes before starting a box.
+  const selected = row.build !== ran ? store.build(row.build) : undefined;
+  if (
+    selected &&
+    releaseLess(releaseOf(selected.record), { version: note.version, build: note.number })
+  ) {
+    if (!store.build(ran))
+      throw new FileError(
+        "build-gone",
+        "This file's data is from a newer build of the app than this host has. Open it from an Alto that runs that build; it sends the build.",
+        409,
+      );
+    store.setBuild(row.id, ran);
+    row.build = ran;
+  }
   return note;
 }
 
@@ -613,14 +629,6 @@ function openFile(o: FilesOptions) {
       const build = await runnableBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
       const { record } = build;
-      const previous = row.ran && row.ran !== row.build ? o.store.build(row.ran) : undefined;
-      // An older build never runs on a newer one's data: gate chose it while that one's bundle was missing, or the data
-      // was put back from a later copy.
-      if (from && from.build !== row.build && releaseLess(releaseOf(record), { version: from.version, build: from.number })) {
-        if (previous) o.store.setBuild(id, previous.hash);
-        if (await runnableBuild(o, from.build)) return start(file());
-        throw new FileError("build-gone", "This file's data is from a newer build of the app than this host has. Open it from an Alto that runs that build; it sends the build.", 409);
-      }
       // Another call can switch builds while server.ts reads the body after checking the class.
       if (!record.backend?.classes.includes(row.className))
         throw new FileError("no-class", `This app's backend has no class ${row.className}.`, 404);
