@@ -22,8 +22,10 @@ and **Result** preserves the review. If a run fails, **Previous run** keeps the 
 and its checkmarks. The next successful run resets the checkboxes. Switching shortcuts or reloading
 clears the review.
 
-**Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes`, skipping checked tasks
-and fenced code. **Save links** finds HTTP(S) links, removes known tracking keys such as `utm_source`
+**Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes`. It skips checked tasks
+and fenced code, including examples inside list items.
+
+**Save links** finds HTTP(S) links, removes known tracking keys such as `utm_source`
 and `fbclid`, and keeps other query parameters and fragments. Review links before sharing. They can
 still contain private information.
 

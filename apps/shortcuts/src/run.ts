@@ -59,14 +59,32 @@ function links(text: string): string[] {
   return found;
 }
 
+function columns(prefix: string) {
+  let width = 0;
+  for (const char of prefix) width += char === "\t" ? 4 - (width % 4) : 1;
+  return width;
+}
+
 function unchecked(text: string): string[] {
-  let fence = "";
+  let fence: { marker: string; indent: number } | undefined;
   const tasks: string[] = [];
   for (const line of text.split(/\r\n?|\n/)) {
+    if (fence?.indent) {
+      const start = line.search(/\S/);
+      if (start < 0) continue;
+      // Outdenting ends the list item. Four extra spaces make even a closing fence literal.
+      const indent = columns(line.slice(0, start)) - fence.indent;
+      if (indent >= 4) continue;
+      if (indent < 0) fence = undefined;
+    }
     const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
     if (fence) {
-      if (marker?.startsWith(fence) && line.trim() === marker) fence = "";
-    } else if (marker) fence = marker;
+      if (marker?.startsWith(fence.marker) && line.trim() === marker) fence = undefined;
+      continue;
+    }
+    const list = /^(\s*(?:(?:[-*+]|\d{1,9}[.)])[ \t]{1,4})+)(`{3,}(?=[^`]*$)|~{3,})/.exec(line);
+    if (list) fence = { marker: list[2], indent: columns(list[1]) };
+    else if (marker) fence = { marker, indent: 0 };
     else {
       const item = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[\s\]\s+(.+)$/.exec(line)?.[1].trim();
       if (item) tasks.push(item);
