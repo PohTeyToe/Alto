@@ -77,12 +77,15 @@ These calls run in your page. For the class on the file’s host, see the [LiveW
 - `await worker.fetch(path, init?)` returns a `Response`. Check `ok` and handle an error body. A failed network request may have reached the server.
 - `await worker.call(method, ...args)` invokes a [public method](07-liveworker-runtime.md#who-can-call-a-method). Check the caller inside the worker even if the page hides controls for viewers.
 - `await worker.info()` refreshes `roles` and returns `LiveWorkerInfo` with the class, owner, access and optional running build, pending update, storage, address and host features.
+  The owner sees members’ roles in `grants`. **An empty `grants` object doesn’t mean the file is private.** A link may let more people join. Check **Link access** in [Share](#sharing-and-access) and check `openWeb` separately.
 - `await worker.profiles()` lists members. Each `LiveWorkerProfile` has a user ID, role and optional name and image.
 - `await worker.oauth(client)` reads the file’s own sign-in state with a service. See [OAuth for one file](04-sdk-integrations.md#oauth-for-one-file).
 
 ### Sharing and access
 
-`alto.onAccess(fn)` reports a change in access to a hosted file. If two files are open, match `actor` to `worker.id` so losing access to one leaves the other alone.
+`alto.onAccess(fn)` reports a role change when Alto sees it in a response. **A WebSocket alone won’t report the new role.** After a disconnect, make a fetch or RPC call to check access. An event stream can report a change when it reconnects. Check permissions in the worker on every write.
+
+If two files are open, match `actor` to `worker.id` so losing access to one leaves the other alone.
 
 ```js
 function watchAccess(worker, forget) {
@@ -98,9 +101,7 @@ Run `const stop = watchAccess(worker, forget)` for each open worker. Your `forge
 
 Each `AccessChange` carries a `LiveWorkerRole` (`"owner"`, `"editor"` or `"viewer"`) or `null` if you lost access. If an editor becomes a viewer, keep the file visible and disable editing. Treat `worker.roles` as a snapshot. Call `await worker.info()` to refresh it.
 
-Alto learns about role changes from responses to the page’s requests. A stream can reveal a change when it reconnects. With only a WebSocket, the page may have to make another fetch or RPC call first. Check permissions in the worker on every write.
-
-Use `await alto.share()` for the open worker, or `await alto.share(worker.id)` for a specific one. Call from a user action. The promise means the sheet opened. It doesn’t tell you who was invited.
+Use `await alto.share()` for the open worker, or `await alto.share(worker.id)` for a specific one. Call directly from a click or key press. Waiting for a network lookup first can cause `needs-user-gesture`. The promise means the sheet opened. It doesn’t tell you who was invited.
 
 The owner can duplicate a file in Library. [See which data and settings carry over](07-liveworker-runtime.md#copies-and-exports).
 
@@ -112,7 +113,9 @@ The owner can duplicate a file in Library. [See which data and settings carry ov
 
 ## Live text links
 
-`await alto.shareFile(text)` shares the current file as a single text value of up to 512 KiB. The result has `url` and `created`. An already shared file returns its existing link. Making a new one takes a signed-in person, else it rejects with code `signed-out`. **Anyone with that link can edit without signing in.**
+**For older apps.** Anyone with a live text link can edit without signing in. No one can turn off the link. Use [`alto.share()` with a hosted file](#sharing-and-access) for new invitations.
+
+`await alto.shareFile(text)` shares the current file as a single text value of up to 512 KiB. The result has `url` and `created`. An already shared file returns its existing link. Making a new one takes a signed-in person, else it rejects with code `signed-out`.
 
 `await alto.liveText()` returns a `LiveText` connection or `undefined`. Call `await loaded()` for the initial string. `data` holds the last value and `at` the last known host timestamp in milliseconds. `save(text)` replaces the whole value. `saving` stays true during an unconfirmed write. The latest write wins.
 

@@ -99,11 +99,9 @@ An app can ask the person for permission to list [links to other apps, files and
 
 ## Guest links
 
-[Canvas and Markdown](../02-apps-and-files/03-sharing.md#older-links-made-without-an-account) still open older guest links. For new invitations they use the account’s Share sheet.
+For new invitations, use a hosted file and `alto.share()` to [choose who can edit](../02-apps-and-files/03-sharing.md#invite-someone).
 
-The SDK also supports links to text files without an owner. On a device-only file, `alto.shareFile(text)` creates one and returns its link. It takes a signed-in person. Signed out, it rejects with code `signed-out`. `await alto.liveText()` connects a page opened on one. Use `loaded()` for the first value, `onChange()` for incoming edits and `save(text)` to replace the value.
-
-**Anyone with the link can edit.** The last replacement wins. It’s unsuitable for private work, simultaneous changes that must merge or a document that needs named members. For those, use a hosted file and `alto.share()` to [invite people by name](../02-apps-and-files/03-sharing.md#invite-someone).
+[Older links from Canvas and Markdown](../02-apps-and-files/03-sharing.md#older-links-made-without-an-account) still work. These text files have no owner. **Anyone with the link can edit, and nobody can turn the link off.** If you maintain an app that used `alto.shareFile(text)`, [read existing links with `alto.liveText()`](#/sdk-files/live-text-links). The last replacement wins.
 
 ## Keep edits safe
 

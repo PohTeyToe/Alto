@@ -16,7 +16,9 @@ Read `await alto.liveFile()` on every launch. In the original browser profile, *
 
 Alto creates a worker of the **first class** in `alto.actors` on the person’s [default host](../01-start-here/05-accounts.md#add-a-different-host). That can happen when they reopen the file, when the app restarts in the background or when they share it. Without a reachable host, the file may still be local. Don’t create a second worker.
 
-**A file can be shared before your data arrives.** Show the destination and ask before sending anything. Save edits as people work. [`alto.onRestart`](02-sdk.md#keep-edits-safe) can ask Alto to wait for unsaved changes during an automatic restart.
+**A file can be shared before your data arrives.** Show the destination and ask before sending anything. A teammate could open the empty worker now. They’ll see the note once it’s saved and they reopen the file. Even when `worker.info()` lists no other members, [a link may let someone join](#/sdk-files/worker-methods).
+
+Save edits as people work. [`alto.onRestart`](02-sdk.md#keep-edits-safe) can ask Alto to wait for unsaved changes during an automatic restart.
 
 This applies to an ordinary device file in Alto. A [guest text link](02-sdk.md#guest-links), a workspace with `actors` or a file that already has a worker follows its own path. A [website embed](../03-embed-an-app.md#what-happened) doesn’t get this move. Another browser profile can’t read this one’s storage.
 
@@ -183,10 +185,17 @@ function offer(label, action) {
 }
 
 async function start() {
+  if (await alto.onSite()) {
+    say("Open Meeting Place in Alto to use a device file.");
+    return;
+  }
   const file = await alto.liveFile();
   if (!file) {
     say("Start a fresh meeting.");
-    offer("New meeting", () => alto.newLiveFile());
+    offer("New meeting", async () => {
+      const created = await alto.newLiveFile();
+      say(created ? "Meeting opened in a new tab." : "No meeting created.");
+    });
     return;
   }
 
