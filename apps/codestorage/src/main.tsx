@@ -1843,7 +1843,9 @@ function NewFile({ dir }: { dir: string }) {
   const name = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const create = async (text: string) => {
-    const p = cleanPath(dir ? `${dir}/${name.current!.value}` : name.current!.value);
+    // The folder keeps its name, which may be one cleanPath would change (`a\b`).
+    const typed = cleanPath(name.current!.value);
+    const p = typed && dir ? `${dir}/${typed}` : typed;
     if (!p) {
       name.current!.focus();
       return say("Name the file (no .. or .git in the path).");

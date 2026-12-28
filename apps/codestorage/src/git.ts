@@ -642,6 +642,26 @@ export class Repo<F extends GitFs = GitFs> {
     return at;
   }
 
+  /**
+   * `path` as a change to the tree `base` means it. A page cleans what is typed or uploaded, so one with a backslash is of a
+   * file or folder that was there under that name (`a\b`): the part of it that is there keeps its name. Where that is gone
+   * it throws: cleaned, it would be another file's (a/b), written over or deleted unasked.
+   */
+  private async pathIn(base: string | undefined, path: string): Promise<string | undefined> {
+    if (!path.includes("\\")) return cleanPath(path);
+    const names = path.split("/");
+    for (let n = names.length; base && n > 0; n--) {
+      const rest = names.slice(n).join("/");
+      if (rest.includes("\\")) break;
+      const there = names.slice(0, n).join("/");
+      if (!(await this.entryAt(base, there))) continue;
+      if (!rest) return path;
+      const clean = cleanPath(rest);
+      return clean && `${there}/${clean}`;
+    }
+    throw new Error(`"${path}" can't be committed: what it was in isn't on this branch any more, and Forge makes no name with a backslash.`);
+  }
+
   /** The folder `dir` ("" is the root) of a tree or commit; undefined when it has none there. */
   private async folder(from: string, dir: string): Promise<{ oid: string; tree: TreeEntry[] } | undefined> {
     if (!dir) return this.tree(from);
@@ -678,8 +698,7 @@ export class Repo<F extends GitFs = GitFs> {
     const base = parent ? (await this.readCommit(parent)).commit.tree : undefined;
     const split: [string[], Uint8Array | BlobRef | null][] = [];
     for (const [path, data] of changes) {
-      // One that is there with a name cleanPath would change (`a\b.txt`) is meant itself, not a/b.txt.
-      const clean = path.includes("\\") && base && (await this.entryAt(base, path)) ? path : cleanPath(path);
+      const clean = await this.pathIn(base, path);
       if (!clean) throw new Error(`"${path}" can't be a file name in git.`);
       split.push([clean.split("/"), data]);
     }
