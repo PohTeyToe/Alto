@@ -27,7 +27,8 @@ export async function pageOf(files: SandboxFile[]): Promise<string> {
   return examplePage(own, example || `<${first} />`, LOOK);
 }
 
-export function View({ files, dark, title, runs }: { files: SandboxFile[]; dark: boolean; title: string; runs?: number }) {
+/** `fill`: as high as where it is, not as what it draws. */
+export function View({ files, dark, title, runs, fill }: { files: SandboxFile[]; dark: boolean; title: string; runs?: number; fill?: boolean }) {
   const [html, setHtml] = useState<string>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
@@ -52,5 +53,5 @@ export function View({ files, dark, title, runs }: { files: SandboxFile[]; dark:
   // It says how high it is as it starts, so then it is there to be told. Told the same again, it does nothing.
   const tall = useCallback((said: number) => (setHeight(Math.min(480, Math.max(88, Math.ceil(said)))), tell()), []);
   if (problem) return <p className="view-problem" role="alert">{problem}</p>;
-  return html ? <div ref={box} className="view" style={{ height }}><Frame className="view-frame" title={title} html={html} running runs={runs} dark={dark} onHeight={tall} /></div> : null;
+  return html ? <div ref={box} className="view" style={{ height: fill ? "100%" : height }}><Frame className="view-frame" title={title} html={html} running runs={runs} dark={dark} onHeight={tall} /></div> : null;
 }

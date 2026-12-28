@@ -140,7 +140,7 @@ written under it.
 | show what an agent did on the way to its answer | `Trace` with a `TraceStep` for each thing: thinking, a tool, its sources. The title is a sentence that says how it went |
 | show what a conversation made, read and used | `ThreadSummary`, in a `.card` or a `Pop` |
 | show where the others in a file are | `PersonCaret` in the text, with `PersonSelection` before it; `PersonBox` around a block they picked; `PersonPointer` over a board. A color each from `PEOPLE_COLORS` |
-| show a site, with its tabs and address | `WebPreview`; a tab beside it for an app's code, `CodeOf` from `alto-ui/kit/sandbox` |
+| show a site, with its tabs and address | `WebPreview`, with `picture` for All tabs; a tab beside it for an app's code, `CodeOf` from `alto-ui/kit/sandbox` |
 | let people try an app, and read its code | `Sandbox` from `alto-ui/kit/sandbox`, with the app's `icon` and its `files`. Code that isn't trusted runs in an iframe with a `sandbox` of its own |
 | show how long each step of a run took | `TraceWaterfall` with a span for each step |
 | say something that stays true, in the page | `Notice`, its `tone` `info`, `good`, `warning` or `problem`, with one action, or two where each is a way on. One at a time where you can. For text a file refused, `Unsaved` (`alto-ui/unsaved`) |

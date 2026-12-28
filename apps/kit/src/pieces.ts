@@ -94,7 +94,7 @@ export const COMPONENTS: Pieces = [
   ["outline", "Outline", "A long page's headings, a dash each at its edge. Point at them for their names.", "layout"],
   ["thread-summary", "Thread summary", "What a conversation came to: what it made, what it read, what it used. On the page, or from a button."],
   ["trace-waterfall", "Trace waterfall", "How long each step of a run took, on one line of time. Press a step for its details."],
-  ["web-preview", "Web preview", "A small browser for a site an app is making or looking at. The app has the pages, and this has the tabs, the bar and Annotate, to point at a part of the page.", "layout"],
+  ["web-preview", "Web preview", "A small browser for a site an app is making or looking at. The app has the pages, and this has the tabs, the bar, all tabs side by side, and Annotate, to point at a part of the page.", "layout"],
   ["sandbox", "Sandbox", "An app to try, on the colors of its icon, with its code a press away. It runs on while you read. Reload starts it again.", "page"],
   ["scroll-fade", "Scroll fade", "What scrolls fades at an edge while there's more past it."],
   ["notice", "Notice", "Something to know, in the page beside what it's about, for as long as it's true. What soon goes is a message."],

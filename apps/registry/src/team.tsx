@@ -19,16 +19,56 @@ import { assistantOf } from "./assistant";
 import { Bar } from "./bar";
 import { ADD, Command } from "./command";
 import { Editor } from "./editor";
-import { Kit } from "./kit";
+import { Full, openFull, useFull } from "./full";
+import { Kit, KitFull } from "./kit";
 import { View } from "./view";
 
+/** What its open tab shows: the component, once somebody ran it, or its code. */
+function Body({ component: { title, files }, code, running, dark, onRun, fill }: { component: Component; code: boolean; running: boolean; dark: boolean; onRun: () => void; fill?: boolean }) {
+  return (
+    <div className="views">
+      <div className="stage" inert={code}>
+        {running ? (
+          <View files={files} dark={dark} title={title} fill={fill} />
+        ) : (
+          <button type="button" className="outline-btn" onClick={onRun}>
+            <Icon name={PlayIcon} />
+            Run
+          </button>
+        )}
+      </div>
+      {code && (
+        <div className="source">
+          {files.filter((f) => f.path !== EXAMPLE).map((f) => (
+            <Code key={f.path} code={f.text.trimEnd()} language={f.path.split(".").pop()} title={files.length > 1 ? f.path : undefined} bare />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The one of them that is open over the whole page (full.tsx). */
+function TeamFull({ components, running, dark, onRun, onCopy }: { components: Component[]; running: boolean; dark: boolean; onRun: () => void; onCopy: (name: string) => Promise<boolean> }) {
+  const { id, ...full } = useFull();
+  const component = components.find((c) => c.id === id);
+  if (!component) return null;
+  return (
+    <Full key={component.id} id={component.id} name={component.title} about={component.about} {...full} foot={<Command start={`${ADD}…`} end={`/${component.name}.json`} onCopy={() => onCopy(component.name)} />}>
+      {(view) => <Body component={component} code={view === "code"} running={running} dark={dark} onRun={onRun} fill />}
+    </Full>
+  );
+}
+
 function Cell({ component, running, dark, onRun, onEdit, onCopy }: { component: Component; running: boolean; dark: boolean; onRun: () => void; onEdit?: () => void; onCopy: () => Promise<boolean> }) {
-  const { title, name, about, files } = component;
+  const { title, name, about } = component;
   const [code, setCode] = useState(false);
   return (
     <section id={component.id} className={cx("cell", code && "is-code")} aria-label={title}>
       <div className="cell-head">
-        <h2>{title}</h2>
+        <h2>
+          <button type="button" className="cell-name" onClick={() => openFull(component.id)}>{title}</button>
+        </h2>
         <div className="cell-end">
           {about && (
             <Pop label={`Notes on ${title}`} align="end" trigger={<IconButton icon={Note01Icon} label="Notes" />}>
@@ -39,25 +79,7 @@ function Cell({ component, running, dark, onRun, onEdit, onCopy }: { component: 
           <Segments label={title} value={code ? "code" : "preview"} options={[{ value: "preview", label: "Preview" }, { value: "code", label: "Code" }]} onChange={(to) => setCode(to === "code")} />
         </div>
       </div>
-      <div className="views">
-        <div className="stage" inert={code}>
-          {running ? (
-            <View files={files} dark={dark} title={title} />
-          ) : (
-            <button type="button" className="outline-btn" onClick={onRun}>
-              <Icon name={PlayIcon} />
-              Run
-            </button>
-          )}
-        </div>
-        {code && (
-          <div className="source">
-            {files.filter((f) => f.path !== EXAMPLE).map((f) => (
-              <Code key={f.path} code={f.text.trimEnd()} language={f.path.split(".").pop()} title={files.length > 1 ? f.path : undefined} bare />
-            ))}
-          </div>
-        )}
-      </div>
+      <Body component={component} code={code} running={running} dark={dark} onRun={onRun} />
       <Command start={`${ADD}…`} end={`/${name}.json`} onCopy={onCopy} />
     </section>
   );
@@ -177,6 +199,8 @@ export function Team({ worker }: { worker: LiveWorker }) {
           </button>
         )}
       </Bar>
+      <TeamFull components={all} running={running} dark={dark} onRun={() => setRunning(true)} onCopy={copy} />
+      <KitFull />
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((now) => now.filter((t) => t.id !== id))} />
     </>
   );

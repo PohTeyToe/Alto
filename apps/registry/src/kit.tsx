@@ -3,15 +3,31 @@
 import { copyText } from "alto-ui/clipboard";
 import { findByName } from "alto-ui/find";
 import { useLayoutEffect } from "react";
-import { Grid } from "../../kit/src/components";
+import { Body, Grid } from "../../kit/src/components";
 import { COMPONENTS, DATA, MOTION } from "../../kit/src/pieces";
 import { Behind, OrbCopy } from "./behind";
 import { ADD, Command } from "./command";
+import { Full, openFull, useFull } from "./full";
 import { useGlass } from "./glass";
 import { HOME } from "./home";
 import { DRAWN, WIDGETS } from "./widgets";
 
 export const ALL = [...COMPONENTS, ...MOTION, ...DATA, ...WIDGETS];
+
+const install = (piece: string) => <Command start={ADD + HOME} end={`/${piece}.json`} onCopy={() => copyText(`${ADD}${HOME}/${piece}.json`).then(() => true, () => false)} />;
+
+/** The one of them that is open over the whole page (full.tsx). */
+export function KitFull() {
+  const { id, ...full } = useFull();
+  const glass = useGlass();
+  const [file, name, about, stage] = ALL.find(([file]) => file === id) ?? [];
+  if (!file) return null;
+  return (
+    <Full key={file} id={file} name={name!} about={about!} {...full} foot={install(file)}>
+      {(view) => <Body file={file} stage={stage} view={view} behind={glass && <OrbCopy />} own={DRAWN} />}
+    </Full>
+  );
+}
 
 /** Those the words typed find, or all. `quiet`: says nothing where it finds none, as something else was found. */
 export function Kit({ query, title, quiet }: { query: string; title?: string; quiet?: boolean }) {
@@ -24,7 +40,7 @@ export function Kit({ query, title, quiet }: { query: string; title?: string; qu
     <>
       {title && <h2 className="about lead">{title}</h2>}
       {glass && <Behind />}
-      <Grid pieces={found} own={DRAWN} behind={glass && <OrbCopy />} foot={(piece) => <Command start={ADD + HOME} end={`/${piece}.json`} onCopy={() => copyText(`${ADD}${HOME}/${piece}.json`).then(() => true, () => false)} />} />
+      <Grid pieces={found} own={DRAWN} onName={openFull} behind={glass && <OrbCopy />} foot={install} />
     </>
   );
 }

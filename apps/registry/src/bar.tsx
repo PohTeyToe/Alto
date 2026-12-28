@@ -12,6 +12,14 @@ function GlassToggle() {
   return <IconButton icon={DropletIcon} label="Liquid glass" on={on} onClick={() => setGlass(!on)} />;
 }
 
+/** How everything is drawn: on glass, and light or dark. */
+export const Looks = () => (
+  <div className="pill looks">
+    <GlassToggle />
+    <ThemeToggle />
+  </div>
+);
+
 export const Bar = ({ query, onQuery, viewOnly, onShare, children }: { query?: string; onQuery?: (query: string) => void; viewOnly?: boolean; onShare?: () => void; children?: ReactNode }) => (
   <header className="bar">
     <div className="bar-side">
@@ -32,10 +40,7 @@ export const Bar = ({ query, onQuery, viewOnly, onShare, children }: { query?: s
         </p>
       )}
       {children}
-      <div className="pill">
-        <GlassToggle />
-        <ThemeToggle />
-      </div>
+      <Looks />
       {onShare && <SharePill people={[]} onPeople={() => {}} onShare={onShare} />}
     </div>
   </header>

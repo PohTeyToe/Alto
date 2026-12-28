@@ -138,6 +138,95 @@
   background: color-mix(in srgb, var(--kit-blue) 10%, transparent);
   pointer-events: none;
 }
+/* All tabs: a card for each, in the page's own shape, with its name and Close under it. */
+.web-all {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden auto;
+  outline: none;
+  background: light-dark(#ebebeb, #171717);
+  scrollbar-width: none;
+}
+.web-all > ul {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 16px 20px;
+  box-sizing: border-box;
+  min-height: 100%;
+  margin: 0;
+  padding: 20px;
+  list-style: none;
+  transform-origin: 0 0;
+}
+.web-all li {
+  position: relative;
+  color: var(--kit-ink-2);
+}
+.web-all li:is([data-front], :has(> .web-open:is(:hover, :focus-visible))) {
+  color: var(--kit-ink);
+}
+.web-card {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+  color: var(--kit-ink);
+  transition: box-shadow 150ms var(--kit-ease);
+}
+.web-all li:has(> .web-open:is(:hover, :focus-visible)) > .web-card {
+  box-shadow: var(--kit-shadow-float);
+}
+.web-shot {
+  position: relative;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+.web-shot > iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.web-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 28px 0 4px;
+}
+.web-name > :is(svg, img) {
+  flex: none;
+}
+.web-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Over the card, not around it: the page in it has buttons of its own. */
+.web-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+}
+.web-all li > .ib {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  width: 24px;
+  height: 24px;
+  color: var(--kit-ink-2);
+}
+.web-all li > .ib:is(:hover, :focus-visible) {
+  background: var(--kit-press);
+  color: var(--kit-ink);
+}
 /* Beside something else, or on a phone, its icon says it. */
 @container web (max-width: 520px) {
   .web-bar > .web-pick {

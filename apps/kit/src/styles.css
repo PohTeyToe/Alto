@@ -134,6 +134,18 @@ code {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A name that opens its piece. */
+.cell-name {
+  max-width: 100%;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 80ms ease-out;
+}
+.cell-name:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
 /* A piece's tabs are always there. Its other buttons show while the pointer is on its cell or its
    code is open, and always on a touch screen. */
 .cell-end {
@@ -151,13 +163,13 @@ code {
   }
 }
 /* Each tab has a width of its own, so the one in bold moves nothing. */
-:is(.cell-end, .shown-head) > .seg {
+:is(.cell-end, .shown-head, .bar-side) > .seg {
   flex: none;
   grid-auto-columns: 68px;
   width: auto;
   margin-left: 4px;
 }
-:is(.cell-end, .shown-head) > .seg > button {
+:is(.cell-end, .shown-head, .bar-side) > .seg > button {
   padding: 0;
 }
 /* It floats over the code, at its corner. */

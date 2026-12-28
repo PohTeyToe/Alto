@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client";
 import { Ask } from "./ask";
 import { assistantOf } from "./assistant";
 import { Bar } from "./bar";
-import { ALL, Kit } from "./kit";
+import { ALL, Kit, KitFull } from "./kit";
 import { Team } from "./team";
 
 const refused = (e: unknown) => (e instanceof CloudError && e.code === "no-shell" ? "Open Registry in Alto to make one." : errorText(e));
@@ -78,6 +78,7 @@ function Start() {
           </button>
         )}
       </Bar>
+      <KitFull />
       <Toasts connection={{ degraded: false, reconnect() {} }} toasts={toasts} onClose={() => setToasts([])} />
     </>
   );
