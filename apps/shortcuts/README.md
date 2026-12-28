@@ -78,8 +78,8 @@ discard them and see the other edit. For conflicts in other fields, **Export my 
 
 Agents can call the file's MCP tools. `list` returns saved shortcuts and the current `rev`. Send
 that revision with a complete shortcut to `save` or with an ID to `remove`. A stale revision requires
-another `list`. With `ask: true`, send an empty `input`. The `changed` event carries the new revision
-for `wait_for_events`. Agents cannot run a shortcut or see a run's results.
+another `list`. With `ask: true`, send an empty `input`. The `changed` event
+(`wait_for_events`) says only that it changed: `list` has the new revision. Agents cannot run a shortcut or see a run's results.
 
 Signed-out files use temporary device storage shared by tabs. Export a copy to keep it. When a file
 moves to a host, the owner's device copy goes in by itself only while the file is untouched and nobody

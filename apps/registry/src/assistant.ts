@@ -100,15 +100,17 @@ function namedIn(words: string, components: readonly Component[]) {
 async function inputOf({ components, open }: Desk, { words, files }: Turn, seen: Map<string, number>): Promise<string> {
   const { team, alto } = namedIn(words, components ?? []);
   const named = [
-    ...team.map((c) => (seen.set(c.id, c.version), tagged("component", JSON.stringify({ from: "team", name: c.name, title: c.title, about: c.about, files: byPath(c.files) })))),
-    ...(await Promise.all(alto.map(async ([name, title]) => tagged("component", JSON.stringify({ from: "alto", title, ...(await readKit(name)) }))))),
+    ...team.map((c) => ({ of: c, text: tagged("component", JSON.stringify({ from: "team", name: c.name, title: c.title, about: c.about, files: byPath(c.files) })) })),
+    ...(await Promise.all(alto.map(async ([name, title]) => ({ of: undefined, text: tagged("component", JSON.stringify({ from: "alto", title, ...(await readKit(name)) })) })))),
   ];
   let room = WHOLE;
-  const whole = named.filter((text) => (room -= text.length) >= 0);
+  const whole = named.filter(({ text }) => (room -= text.length) >= 0);
+  // One that doesn't fit here it hasn't seen.
+  for (const { of } of whole) if (of) seen.set(of.id, of.version);
   return [
     components && (components.length ? tagged("registry", components.map(listed).join("\n")) : "The team has added no components yet."),
     open && tagged("editor", JSON.stringify({ ...(open.name ? { name: open.name } : { new: true }), title: open.draft.title, about: open.draft.about, files: byPath(open.draft.files) })),
-    ...whole,
+    ...whole.map(({ text }) => text),
     whole.length < named.length && "They named more components than fit here. read gives the others.",
     words ? `What the person says:\n${words}` : `They wrote nothing with what they attached (${files?.length ?? 0}): ask what to do with it, unless it is plain.`,
   ]
@@ -182,8 +184,8 @@ function toolsOf(desk: () => Desk, seen: Map<string, number>, did: (part: Part) 
         if (!commands) throw new Error("Only the registry's owner and editors add components.");
         const draft = await changed({ title: "", about: "", files: [] }, change);
         const id = crypto.randomUUID();
-        const { name } = await commands.add(id, draft);
-        seen.set(id, 1);
+        const { name, version } = await commands.add(id, draft);
+        seen.set(id, version);
         onAdded?.(id);
         return { said: `Added ${draft.title}`, answer: { name, ...missing(draft) } };
       }),

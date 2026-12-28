@@ -169,6 +169,8 @@ const RegistryHost = resource((store: Store) => {
         annotations: { idempotentHint: true },
         execute: ({ name, version, title, about, files }, { caller }) => {
           const was = named(name);
+          // Without its note a save is of the note there is, so only over the version that was read: not even one sent again.
+          if (about === undefined && version !== was.version) throw refuse("Somebody else saved this component. Read it again, then save.", "stale");
           return commands.as(caller).save(was.id, version, { title, about: about ?? was.about, files: files as Draft["files"] });
         },
       }),

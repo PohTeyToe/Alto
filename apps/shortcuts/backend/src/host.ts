@@ -19,7 +19,8 @@ export const ShortcutsHost = resource((file: ShortcutFile) => {
   const [state] = useStatewireState<Library>(() => file.read());
   const changed = useMcpEvent({
     description: "The library changed. Use list to read the new definitions.",
-    payload: { type: "object", properties: { rev: { type: "integer" } }, required: ["rev"] },
+    // Not the new revision: save and remove would take it for having read the library (alto-ui/as-seen).
+    payload: { type: "object", properties: {} },
   });
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
@@ -39,7 +40,7 @@ export const ShortcutsHost = resource((file: ShortcutFile) => {
         file.write(next);
         applyEdit(state, input);
         state.rev = next.rev;
-        file.events.emit("changed", { rev: next.rev }, this.caller);
+        file.events.emit("changed", {}, this.caller);
       }
       return { rev: next.rev };
     },

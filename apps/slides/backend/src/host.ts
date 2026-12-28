@@ -235,7 +235,8 @@ const SlidesHost = resource((file: SlidesFile) => {
   const [state] = useStatewireState<State>(() => file.deck.get());
   const changed = useMcpEvent({
     description: "The deck changed, on the page or by an agent.",
-    payload: { type: "object", properties: { rev: { type: "integer" }, slides: { type: "integer" }, replaced: { type: "integer" } }, required: ["rev", "slides"] },
+    // Not the new revision: write would take it for having read the deck (alto-ui/as-seen).
+    payload: { type: "object", properties: { slides: { type: "integer" }, replaced: { type: "integer" } }, required: ["slides"] },
   });
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
@@ -270,7 +271,7 @@ const SlidesHost = resource((file: SlidesFile) => {
       const run = state.beforeAgents?.over === was.rev ? file.deck.beforeAgents()! : was;
       state.beforeAgents = file.deck.keepBeforeAgents(run.text, run.rev, saved.rev, saved.at);
     }
-    file.events.emit("changed", { rev: saved.rev, slides: split(text).length, ...(replaced ? { replaced: was.rev } : {}) }, ctx.caller);
+    file.events.emit("changed", { slides: split(text).length, ...(replaced ? { replaced: was.rev } : {}) }, ctx.caller);
     return { rev: saved.rev };
   }
 
