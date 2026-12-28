@@ -8,12 +8,12 @@
 // ground, and the bar, the tools and the settings float over it.
 import "./styles.css";
 import { CanvasIcon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveFile, type LiveText, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveText } from "@alto-os/sdk";
+import { openBoard, type BoardFile, type LiveBoardFile } from "../../shared/board-file";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
-import { beginning, draftOf, draftOptions, leftOf, madeForKept, openFile, PARTS, startsHere, useBegun, useQueue, type Begun, type Sent } from "alto-ui/begun";
+import { draftOptions, PARTS, useBegun, useQueue, type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
-import { errorText } from "alto-ui/error-text";
 import { useProfiles } from "alto-ui/here";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
@@ -185,7 +185,11 @@ const QUEUE = {
  * `file`: its id here, for a draft made without an account, or one that was and has changes left (leftOf). `begun`: the file isn't made before the first change to it, and starts as `first`, which goes into it before that change. `left`: what a page before this one did that
  * the file doesn't have.
  */
-function LiveBoard({ worker, file, moveIn, begun, first, left = [] }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: State; left?: Sent[] }) {
+function LiveBoard({ worker, file, moveIn, begun, left = [] }: LiveBoardFile) {
+  const [first] = useState<State | undefined>(() => {
+    if (!begun) return;
+    return file === WELCOME_FILE && !left.length ? welcome(true) : { items: [], settings: DEFAULTS };
+  });
   const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file, worker)));
   const queue = useQueue<State>(file, QUEUE);
   const { state, getState, commands, invoke, outbox, connection: line, setContext } = useStatewire<State | undefined, Commands>({
@@ -607,16 +611,15 @@ function LinkBoard({ live }: { live: LiveText }) {
   );
 }
 
-/** `link`: the board is shared by a link. `welcome`: the board in this browser is Home's Welcome file, which starts as the Welcome board (welcome.ts). */
-type Shown = { worker?: LiveWorker; local?: string; welcome?: boolean; link?: LiveText; problem?: string; file?: string; moveIn?: string[]; begun?: Begun; first?: State; left?: Sent[] };
+type Shown = BoardFile | { link: LiveText };
 
 function Page() {
   const [shown, setShown] = useState<Shown>();
   useEffect(() => void start().then(setShown), []);
   if (!shown) return <Opening />;
-  if (shown.worker) return <LiveBoard worker={shown.worker} file={shown.file} moveIn={shown.moveIn ?? []} begun={shown.begun} first={shown.first} left={shown.left} />;
-  if (shown.link) return <LinkBoard live={shown.link} />;
-  if (shown.local) return <LocalBoard key={shown.local} storage={shown.local} first={shown.welcome ? welcome : undefined} />;
+  if ("worker" in shown) return <LiveBoard {...shown} />;
+  if ("link" in shown) return <LinkBoard live={shown.link} />;
+  if ("local" in shown) return <LocalBoard key={shown.local} storage={shown.local} first={shown.id === WELCOME_FILE ? welcome : undefined} />;
   return (
     <>
       <div className="alone" role="alert">
@@ -627,62 +630,24 @@ function Page() {
   );
 }
 
-/**
- * The board of a file that Alto makes at the first change to it (alto-ui/begun). Undefined where this browser keeps the
- * board of that file, from before: it goes on there. A Welcome nobody touched is no board of anyone's, and goes.
- */
-function beginsHere(file: LiveFile): Shown | undefined {
-  const key = localKey(file.id);
-  const had = kept(key);
-  if (had && (file.id !== WELCOME_FILE || !isWelcome(had))) return undefined;
-  if (had) dropKept(key);
-  const begun = beginning(file, "Canvas");
-  // What a page before this one had of it goes first, on an empty board: all that was on it is there.
-  const left = leftOf(file.id, true);
-  return { worker: begun.worker, file: file.id, begun, left, first: file.id === WELCOME_FILE && !left.length ? welcome(true) : { items: [], settings: DEFAULTS } };
-}
-
-/**
- * The file Alto opened the app on, or the person's home file; signed out with no file, or a file no host has taken yet,
- * a board kept in this browser, or the board of the link it is shared by. Alto moves a file on this device to the person's host as soon as one takes it (the manifest's
- * alto.movesIn), and what this browser kept for it moves into the file then.
- */
 async function start(): Promise<Shown> {
-  const signedOut = (e: unknown) => e instanceof CloudError && e.code === "signed-out";
-  // A file shared by a link is that link's board, for whoever opens it, signed in or not: asked first, since such a
-  // file has no host behind it and would else pass for one still on this device.
+  // A shared link has no host and would otherwise look like a device file.
   const link = await alto.liveText().catch(() => undefined);
   if (link) return { link };
-  let id: string | undefined;
-  let file: LiveFile | undefined;
-  try {
-    file = await alto.liveFile();
-    // A file on this device has no LiveWorker behind it yet: its board stays in this browser until it does. Signed in
-    // too, while no host can take it.
-    const fresh = file && startsHere(file) && beginsHere(file);
-    if (fresh) return fresh;
-    const made = startsHere(file) ? await madeForKept(file, "Canvas") : undefined;
-    if (made) id = made;
-    else if (file && !file.actor) return { local: localKey(file.id), welcome: file.id === WELCOME_FILE };
-    id ??= file?.actor ?? (await alto.files.open({ kind: "Canvas" }))?.ids[0];
-  } catch (e) {
-    if (signedOut(e)) return { local: localKey() };
-    return { problem: `Open Canvas from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open a board from Alto's Home." };
-  try {
-    const worker = await openFile(id, draftOf(file));
-    // Only into a file of the person's own, never one shared with them: what the file kept here while it was on this
-    // device, then the board made signed out, with no file. Not into a draft made without an account, which is deleted soon.
-    const keys = worker.roles.includes("owner") && !draftOf(file) ? [...(file ? [localKey(file.id)] : []), LOCAL_KEY] : [];
-    // What a page before this one had, and couldn't save before it went.
-    const left = file && leftOf(file.id);
-    return { worker, file: draftOf(file) ?? (left?.length ? file!.id : undefined), left, moveIn: keys.filter((key) => localStorage.getItem(key)) };
-  } catch (e) {
-    // Signed out too: a board kept here in its place would pass for the file, empty. In a tab Alto says so over the page,
-    // with Sign in.
-    return { problem: errorText(e) };
-  }
+  return (await openBoard("Canvas", {
+    localKey,
+    hasKept(id) {
+      const key = localKey(id);
+      const had = kept(key);
+      if (!had) return false;
+      if (id !== WELCOME_FILE || !isWelcome(had)) return true;
+      dropKept(key);
+      return false;
+    },
+    moveIn(id) {
+      return [...(id ? [localKey(id)] : []), LOCAL_KEY].filter((key) => localStorage.getItem(key));
+    },
+  })) ?? { problem: "Open a board from Alto's Home." };
 }
 
 createRoot(document.getElementById("root")!).render(<Page />);

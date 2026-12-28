@@ -7,11 +7,11 @@
 // on the ground, the controls floating over them.
 import "./styles.css";
 import { Add01Icon, ColorsIcon, Delete02Icon, DragDropHorizontalIcon, StickyNote02Icon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
+import { openBoard, type BoardFile, type LiveBoardFile } from "../../shared/board-file";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { asSeen } from "alto-ui/as-seen";
 import { AppName } from "alto-ui/app-name";
-import { beginning, draftOf, draftOptions, leftOf, madeForKept, openFile, startsHere, useBegun, useQueue, type Begun, type Sent } from "alto-ui/begun";
+import { draftOptions, useBegun, useQueue, type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
@@ -81,7 +81,7 @@ const wholeOf = ({ notes }: State): Sent[] => notes.map(({ id, color, x, y, text
  * (movesOf). `file`: its id here, for a draft made without an account. `begun`: the file isn't made before the first change
  * to it (alto-ui/begun). `left`: what a page before this one did that the file doesn't have.
  */
-function LiveBoard({ worker, file, moveIn, begun, left = [] }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; left?: Sent[] }) {
+function LiveBoard({ worker, file, moveIn, begun, left = [] }: LiveBoardFile) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options ?? draftOptions(file, worker)));
   const queue = useQueue<State>(file, QUEUE);
   const { state, getState, commands, invoke, outbox, connection: line } = useStatewire<State | undefined, Commands>({
@@ -428,59 +428,25 @@ function Bar({ viewOnly, onAdd }: { viewOnly?: boolean; onAdd?: () => void }) {
   );
 }
 
-type Shown = { worker?: LiveWorker; file?: string; local?: string; problem?: string; moveIn?: string[]; begun?: Begun; left?: Sent[] };
-
-function Page({ worker, file, local, problem, moveIn = [], begun, left }: Shown) {
-  if (worker) return <LiveBoard worker={worker} file={file} moveIn={moveIn} begun={begun} left={left} />;
-  if (local) return <LocalBoard key={local} storage={local} />;
+function Page(shown: BoardFile) {
+  if ("worker" in shown) return <LiveBoard {...shown} />;
+  if ("local" in shown) return <LocalBoard key={shown.local} storage={shown.local} />;
   return (
     <>
       <div className="alone" role="alert">
-        <p>{problem}</p>
+        <p>{shown.problem}</p>
       </div>
       <Bar />
     </>
   );
 }
 
-/**
- * The file Alto opened the app on, or the person's home file; signed out with no file, a board kept in this browser. Alto moves a
- * file on this device to the person's host as soon as one takes it (the manifest's alto.movesIn), and what this
- * browser kept for it moves into the file then.
- */
-async function start(): Promise<Shown> {
-  const signedOut = (e: unknown) => e instanceof CloudError && e.code === "signed-out";
-  let id: string | undefined;
-  let file: LiveFile | undefined;
-  try {
-    file = await alto.liveFile();
-    // Alto makes the file at the first change to it (alto-ui/begun), but for a board this browser keeps from before.
-    if (startsHere(file) && !kept(localKey(file.id))) {
-      const begun = beginning(file, "Stickies");
-      return { worker: begun.worker, file: file.id, begun, left: leftOf(file.id, true) };
-    }
-    // A file on this device has no LiveWorker behind it yet: its board stays in this browser until it does.
-    const made = startsHere(file) ? await madeForKept(file, "Stickies") : undefined;
-    if (made) id = made;
-    else if (file && !file.actor) return { local: localKey(file.id) };
-    id ??= file?.actor ?? (await alto.files.open({ kind: "Stickies" }))?.ids[0];
-  } catch (e) {
-    if (signedOut(e)) return { local: localKey() };
-    return { problem: `Open Stickies from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open Stickies from Alto's Home." };
-  try {
-    const worker = await openFile(id, draftOf(file));
-    // Every board this browser kept (made signed out, with no file or on a file on this device) goes into the
-    // person's own board, never one shared with them: a person has one board. Nor a draft made without an account, which is deleted soon.
-    // What a page before this one did, and couldn't save before it went.
-    const left = file && leftOf(file.id);
-    return { worker, file: draftOf(file) ?? (left?.length ? file!.id : undefined), left, moveIn: worker.roles.includes("owner") && !draftOf(file) ? Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)) : [] };
-  } catch (e) {
-    // Signed out too: a board kept here in its place would pass for the file. In a tab Alto says so over the page, with
-    // Sign in.
-    return { problem: errorText(e) };
-  }
+async function start(): Promise<BoardFile> {
+  return (await openBoard("Stickies", {
+    localKey,
+    hasKept: (id) => !!kept(localKey(id)),
+    moveIn: () => Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)),
+  })) ?? { problem: "Open Stickies from Alto's Home." };
 }
 
 void start().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));
