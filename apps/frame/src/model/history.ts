@@ -2,7 +2,7 @@ import { lay } from "alto-ui/lay";
 import { apply, sawIn } from "./apply";
 import { placementIn } from "./commands";
 import { worldMatrix } from "./geometry";
-import type { Doc, Op } from "./types";
+import type { Doc, Op, SceneNode } from "./types";
 
 /** Most undo steps kept. */
 const HISTORY_LIMIT = 200;
@@ -34,23 +34,43 @@ export function record(history: History, inverse: Op[]): History {
 export function recordText(history: History, inverse: Op[], id: string, before: Doc, after: Doc): History {
   const last = history.undo.at(-1);
   const [was, now] = [before.nodes[id], after.nodes[id]];
-  if (!was || !now || !("content" in was) || !("content" in now) || !last?.some((op) => "id" in op && op.id === id && (op.type === "delete" || (op.type === "set" && op.was !== undefined)))) return record(history, inverse);
+  if (!was || !("content" in was) || (now && !("content" in now)) || !last?.some((op) => "id" in op && op.id === id && (op.type === "delete" || (op.type === "set" && op.was !== undefined)))) return record(history, inverse);
   /** What this save changed besides the words, as it was: the step's own is older, and stays. */
   const older = new Map(inverse.flatMap((op) => (op.type === "set" ? [[op.id, op.props] as const] : [])));
-  const step = last.map((op): UndoOp => {
+  /** Emptied, the layer is gone: undone, it comes back with its first words. */
+  const back = now ? undefined : inverse.find((op) => op.type === "create" && op.node.id === id);
+  const step = last.flatMap((op): UndoOp[] => {
     if (!("id" in op) || op.id !== id) {
-      if (op.type !== "set" || !older.has(op.id)) return op;
+      if (op.type !== "set" || !older.has(op.id)) return [op];
       const props = older.get(op.id);
       older.delete(op.id);
-      return { ...op, props: { ...props, ...op.props } };
+      return [{ ...op, props: { ...props, ...op.props } }];
     }
-    if (op.type === "delete") return op.saw === sawIn(was) ? { ...op, saw: sawIn(now) } : op;
-    if (op.type !== "set" || op.was === undefined || typeof op.props.content !== "string") return op;
-    return { ...op, props: { ...older.get(id), ...op.props, content: lay(op.was, was.content, op.props.content).text }, was: now.content };
+    // Made in this edit, and gone with it: nothing to bring back.
+    if (op.type === "delete") return !now ? [] : [op.saw === sawIn(was) ? { ...op, saw: sawIn(now) } : op];
+    if (op.type !== "set" || op.was === undefined || typeof op.props.content !== "string") return [op];
+    const props = { ...older.get(id), ...op.props, content: lay(op.was, was.content, op.props.content).text };
+    if (!now) return back?.type === "create" ? [{ ...back, node: { ...back.node, ...props } as SceneNode }] : [op];
+    return [{ ...op, props, was: now.content }];
   });
   older.delete(id);
   const more = inverse.filter((op) => op.type === "set" && older.has(op.id));
   return { undo: [...history.undo.slice(0, -1), [...step, ...more]], redo: [] };
+}
+
+/** `history` as an edit written in several saves ends: without what its last step no longer changes on `doc`. One that ended as it began leaves none. */
+export function settled(history: History, doc: Doc): History {
+  const last = history.undo.at(-1);
+  if (!last) return history;
+  const step = last.filter((op) => {
+    const node = op.type === "set" ? (doc.nodes[op.id] as unknown as Record<string, unknown> | undefined) : undefined;
+    if (op.type !== "set") return true;
+    // On a layer that is gone it only says where that stood, for a step that brings it back.
+    if (!node) return last.some((other) => other.type === "create" && other.node.id === op.id);
+    return Object.entries(op.props).some(([key, value]) => !Object.is(node[key], value));
+  });
+  if (step.length && step.length === last.length) return history;
+  return { ...history, undo: [...history.undo.slice(0, -1), ...(step.length ? [step] : [])] };
 }
 
 /** `inverse` (of a batch that took `before` to `after`) with each move to another parent that kept its layer in place marked so. */

@@ -6,6 +6,7 @@ import {
   record,
   recordText,
   redo,
+  settled,
   transact,
   treeError,
   undo,
@@ -160,6 +161,11 @@ export class Editor {
     const inverse = keepingPlace(before, result.doc, result.inverse);
     this.set({ ...cleared, doc: result.doc, history: text ? recordText(this.state.history, inverse, text, before, result.doc) : record(this.state.history, inverse), selection: existing(result.doc, selection) });
     return this.send?.(changesOnly(before, ops));
+  }
+
+  /** A text written in several saves is left: its one step for Undo as it ended. */
+  settle() {
+    this.set({ history: settled(this.state.history, this.state.doc) });
   }
 
   /**
