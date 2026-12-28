@@ -444,6 +444,9 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   /** What the frame waits for before it moves; "closed" once the person closed the notice (at `closedAt`). */
   const [waits, setWaits] = useState<Waits | "closed">();
   const closedAt = useRef(0);
+  /** The frame moved while the person had the caret or an open menu in it: said until they press in it, and the new page isn't given the keyboard, where it would take the rest of their words for its shortcuts. */
+  const [placeGone, setPlaceGone] = useState(false);
+  const noFocus = useRef(false);
   /** Tells the reads of the app's record which build the frame runs now. */
   const moved = useRef<(a: InstalledApp) => void>(undefined);
   /** When the open file's backend was last asked which build it runs. */
@@ -687,7 +690,11 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       working: () => isHeld(id),
       looked: () => isShowing.current && document.visibilityState === "visible",
       reopened: () => reopenedAt.current,
-      move: () => moveTo(next),
+      move: (placed) => {
+        noFocus.current = placed;
+        setPlaceGone(placed);
+        moveTo(next);
+      },
       // Closed, the notice is back a day later: an app may say "not now" for as long as it likes.
       waits: (why) => setWaits((was) => (was === "closed" && Date.now() - closedAt.current < NOTICE_AGAIN_MS ? was : why)),
       // Which app's text the page's agent can't tell is saved, or which app says "not now" (alto.onRestart): the app and
@@ -1003,8 +1010,31 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     if (routed) opening();
   }, [routed]);
   useEffect(() => {
-    if (routed && loaded && !error && !covered && frame.current) focusFrame(frame.current);
+    // One they come back to, or open from the side, gets it as ever.
+    if (!routed) {
+      noFocus.current = false;
+      return;
+    }
+    if (!loaded || error || covered || !frame.current) return;
+    if (!noFocus.current) return focusFrame(frame.current);
+    noFocus.current = false;
   }, [routed, loaded, error, covered]);
+  useEffect(() => {
+    if (!placeGone) return;
+    const pressed = (e: MessageEvent) => e.source === frame.current?.contentWindow && (e.data as { type?: unknown } | null)?.type === "alto:pressed" && setPlaceGone(false);
+    // The rest of their words come to the shell's page, whose own keys aren't meant either (D: the other theme).
+    const typed = (e: KeyboardEvent) => {
+      if (!active || e.target !== document.body || e.key?.length !== 1 || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("message", pressed);
+    window.addEventListener("keydown", typed, true);
+    return () => {
+      window.removeEventListener("message", pressed);
+      window.removeEventListener("keydown", typed, true);
+    };
+  }, [placeGone, active]);
 
   // A grant change applies on the next navigation without restarting a running app.
   useEffect(() => {
@@ -1176,6 +1206,12 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       )}
       {app && liveFile && (liveFile.guest || liveFile.unmade) && !unread && <GuestDraft id={id} app={app} liveFile={liveFile} shown={active && loaded && !error} />}
       {app && !next && sayUnsaved && sayUnsaved !== "closed" && <UnsavedNotice name={app.name} why={sayUnsaved} onClose={() => setSayUnsaved("closed")} />}
+      {app && placeGone && loaded && !error && (
+        <div className={frameNotice} role="status" data-place-gone>
+          <span>{app.name} was updated. Click where you want to go on.</span>
+          <CloseNotice onClose={() => setPlaceGone(false)} />
+        </div>
+      )}
       {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => update(next)} onClose={close} />}
     </div>
   );

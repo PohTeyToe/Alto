@@ -4,10 +4,12 @@
 // (workers/sandbox/src/in-use.ts), asked again every ASK_MS; offline, the new build may not load, so nothing moves.
 
 /** What holds a frame on the build it runs: the agent's words ("dropped": text whose field went, never seen sent), work the shell does for it ("call"), no network ("offline"), the app's own "not now" ("app", alto.onRestart), or a page that doesn't say ("unknown"). */
-export type Waits = "typing" | "drag" | "text" | "call" | "unsent" | "dropped" | "recording" | "playing" | "touched" | "offline" | "app" | "unknown";
+export type Waits = "typing" | "drag" | "text" | "call" | "unsent" | "dropped" | "recording" | "playing" | "picking" | "touched" | "offline" | "app" | "unknown";
 
 /** A page someone looks at is quiet once it wasn't touched for this long. */
 const QUIET_MS = 5000;
+/** One where the person has the caret or an open menu, once it wasn't touched for this long: what they type next would go nowhere. */
+const PLACED_MS = 10 * 60_000;
 /** One nobody looks at, once what was typed last had this long to be saved. */
 const AWAY_MS = 2000;
 const ASK_MS = 1000;
@@ -47,15 +49,15 @@ function askPage(frame: HTMLIFrameElement, type: string, ms: number): Promise<Re
   });
 }
 
-/** What a page holds: `waiting`, `owes` and `text` as in-use.ts says ("dropped": all it owes is text whose field went); `asks`: its app has a say (alto.onRestart). */
-type Use = { idle: number; waiting?: Waits; owes?: "unsent" | "dropped"; text: boolean; asks: boolean };
+/** What a page holds: `waiting`, `owes` and `text` as in-use.ts says ("dropped": all it owes is text whose field went); `placed`: the person has the caret or an open menu there; `asks`: its app has a say (alto.onRestart). */
+type Use = { idle: number; waiting?: Waits; owes?: "unsent" | "dropped"; text: boolean; placed: boolean; asks: boolean };
 
 /** What the page in `frame` holds; undefined when it doesn't say. */
 async function askUse(frame: HTMLIFrameElement): Promise<Use | undefined> {
   const d = await askPage(frame, "alto:use", ANSWER_MS);
   // One from before it could say what it owes its host doesn't know: it stays.
   if (typeof d?.owes !== "boolean") return undefined;
-  return { idle: Number(d.idle), asks: d.asks === true, text: d.text === true, ...(d.owes && { owes: d.dropped === true ? "dropped" : "unsent" }), ...(typeof d.waiting === "string" && { waiting: d.waiting as Waits }) };
+  return { idle: Number(d.idle), asks: d.asks === true, text: d.text === true, placed: d.placed === true, ...(d.owes && { owes: d.dropped === true ? "dropped" : "unsent" }), ...(typeof d.waiting === "string" && { waiting: d.waiting as Waits }) };
 }
 
 /** The app's own word (alto.onRestart), after it had a moment to save: true, all is saved; false, not now; undefined, it leaves it to Alto. */
@@ -85,7 +87,7 @@ const STEADY: ReadonlySet<Waits | undefined> = new Set<Waits | undefined>([undef
 /** One frame: what holds it, whether nothing it holds is unsaved, for sure, and its answer. */
 type Frame = { use?: Use; why?: Waits; saved: boolean };
 
-/** What holds the frames, each and together, and how long ago the person last touched one. `each`: a frame that goes on however long keeps no other's app from being asked. */
+/** What holds the frames, each and together, and how long ago the person last touched one. `each`: only what is saved is asked, so a frame that goes on however long keeps no other's app from being asked, and a caret holds nothing. */
 async function heldBy(o: Held, quiet: number, each = false): Promise<{ why?: Waits; idle: number; all: Frame[]; saved: boolean }> {
   if (!navigator.onLine) return { why: "offline", idle: 0, all: [], saved: false };
   if (o.working()) return { why: "call", idle: 0, all: [], saved: false };
@@ -94,7 +96,7 @@ async function heldBy(o: Held, quiet: number, each = false): Promise<{ why?: Wai
     const all = (await Promise.all(frames.map(askUse))).map((use, i): Frame => {
       if (!use) return { why: "unknown", saved: false };
       const word = said?.[i];
-      const why = busy(use) ?? (word === false ? "app" : word || (use.asks && !said) ? undefined : guess(use)) ?? (use.idle >= quiet ? undefined : "touched");
+      const why = busy(use) ?? (word === false ? "app" : word || (use.asks && !said) ? undefined : guess(use)) ?? (use.idle >= (use.placed && !each ? Math.max(quiet, PLACED_MS) : quiet) ? undefined : "touched");
       return { use, why, saved: STEADY.has(why) && (word === true || !(use.text || use.owes === "unsent" || isUnsaved(use.waiting))) };
     });
     return { all, why: all.find((f) => f.why)?.why, idle: Math.min(...all.map((f) => f.use?.idle ?? 0)) };
@@ -116,9 +118,10 @@ export const blockedBy = async (o: Held, quiet: number): Promise<Waits | undefin
  * Calls `move`, once, at the first moment none of `frames` holds something a new page wouldn't have. `working`: the
  * shell has work of theirs in flight. `looked`: the person sees them. `reopened`: when they opened the app again on
  * the frame it had: untouched since, it is quiet as one nobody looks at (AWAY_MS). `waits` hears what holds them, till
- * then, and `held`, once, that text or the app's word has held them for HELD_MS without a touch. Answers how to stop.
+ * then, and `held`, once, that text or the app's word has held them for HELD_MS without a touch. `move` hears whether the
+ * person had a place in one (`placed`), which is gone now. Answers how to stop.
  */
-export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean; reopened?: () => number | undefined; move: () => void; waits?: (why: Waits) => void; held?: (why: Waits) => void }): () => void {
+export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean; reopened?: () => number | undefined; move: (placed: boolean) => void; waits?: (why: Waits) => void; held?: (why: Waits) => void }): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let told = false;
@@ -126,7 +129,7 @@ export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () =>
   let since: number | undefined;
   const look = async () => {
     const quiet = Math.min(QUIET_MS, Math.max(AWAY_MS, Date.now() - (o.reopened?.() ?? 0)));
-    const { why, idle } = await heldBy(o, o.looked() ? quiet : AWAY_MS);
+    const { why, idle, all } = await heldBy(o, o.looked() ? quiet : AWAY_MS);
     if (stopped) return;
     const now = Date.now();
     since = why === "text" || why === "app" ? Math.max(since ?? now, now - idle) : undefined;
@@ -136,7 +139,7 @@ export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () =>
     }
     if (!why) {
       stopped = true;
-      return o.move();
+      return o.move(all.some((f) => f.use?.placed));
     }
     o.waits?.(why);
     timer = setTimeout(() => void look(), why === "app" ? APP_ASK_MS : ASK_MS);

@@ -9,6 +9,7 @@
  *   call       a request that changes something, or a streamed answer, still running
  *   unsent     the person did something while the file's host was out of reach, or a socket hasn't sent all it has
  *   recording  a microphone, camera or screen track is live
+ *   picking    the browser's file picker is open
  *   playing    sound or video with sound is playing
  *
  * `owes`: the page keeps text of theirs that no host took yet, though no field may show it any more: the page alone has
@@ -16,12 +17,15 @@
  * all of it is text whose field went and that was never seen sent: the person may have thrown it away. `text`: a field
  * shows text not known to be saved, which `waiting` leaves out while something else holds the page (sound, a recording).
  *
+ * `placed`: the person has a place in the page that a new page loses: the caret in a field, or an open menu or dialog with
+ * the keyboard. What they type next goes there, however long they think first.
+ *
  * `loading` (blank.ts, not the shell): the page waits for something from the network (`awaited`).
  *
  * Where it can't tell, it says something waits: the person has the notice's Update. Kept free of imports and of
  * anything outside it: it is stringified into the page (inject.ts), before the app's own scripts.
  */
-export function watchUse(painted: () => boolean): () => { idle: number; waiting?: string; owes: boolean; dropped?: true; text?: true; loading: boolean } {
+export function watchUse(painted: () => boolean): () => { idle: number; waiting?: string; owes: boolean; dropped?: true; text?: true; placed?: true; loading: boolean } {
   /** A call not seen to end counts as running this long at most. */
   const CALL_MAX_MS = 10 * 60_000;
   /** An answer that started and has no record of its end after this long counts as over: not every load gets one. */
@@ -582,8 +586,32 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
     };
   }
 
+  // The browser's file picker, which takes the keyboard from the page: from the press that opens it to its answer.
+  let picking = -Infinity;
+  const picks = (input: HTMLInputElement) => {
+    if (input.type !== "file" || input.disabled) return;
+    picking = performance.now();
+    for (const type of ["change", "cancel"]) input.addEventListener(type, () => (touch(), (picking = -Infinity)), { once: true });
+  };
+  for (const name of ["click", "showPicker"] as const) {
+    const open = HTMLInputElement.prototype[name];
+    if (!open) continue;
+    HTMLInputElement.prototype[name] = function () {
+      open.call(this);
+      picks(this);
+    };
+  }
+  // None opened, as the app said no to the press: the next key or press in the page says so.
+  on(["pointerdown", "keydown"], () => (picking = -Infinity));
+  on(["click"], (e) => {
+    const at = e.composedPath()[0];
+    const input = at instanceof HTMLInputElement ? at : at instanceof Element ? at.closest("label")?.control : undefined;
+    if (input instanceof HTMLInputElement) picks(input);
+  });
+
   const waiting = (now: number): string | undefined => {
     if (composing) return "typing";
+    if (now - picking < CALL_MAX_MS) return "picking";
     if (down || dragging) return "drag";
     if (document.hasFocus() && document.activeElement instanceof HTMLIFrameElement) return "typing";
     for (const track of tracks) {
@@ -601,11 +629,19 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
     for (const ws of sockets) if (ws.readyState === 1 && ws.bufferedAmount > 0) return "unsent";
     return undefined;
   };
+  const placed = () => {
+    if (!document.hasFocus()) return false;
+    let at = document.activeElement;
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+    if (at instanceof HTMLInputElement) return !/^(button|checkbox|color|file|image|radio|range|reset|submit)$/.test(at.type);
+    if (at instanceof HTMLTextAreaElement || (at instanceof HTMLElement && at.isContentEditable)) return true;
+    return !!at?.closest("[role=menu], [role=listbox], [role=dialog], [role=alertdialog], dialog, [aria-haspopup][aria-expanded=true]");
+  };
   return () => {
     const now = performance.now();
     // First: it finds the fields that went, whose text owes() counts.
     const why = waiting(now);
     const held = owes(now);
-    return { idle: now - touched, waiting: why, owes: held, ...(held && !owed.size && { dropped: true as const }), ...(drafts().length > 0 && { text: true as const }), loading: loading() };
+    return { idle: now - touched, waiting: why, owes: held, ...(held && !owed.size && { dropped: true as const }), ...(drafts().length > 0 && { text: true as const }), ...(placed() && { placed: true as const }), loading: loading() };
   };
 }
