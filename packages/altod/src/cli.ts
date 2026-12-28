@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { lstatSync, mkdirSync } from "node:fs";
+import { lstatSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -76,7 +76,7 @@ const defaultData = () => {
   const dir = join(base, "altod");
   const old = join(base, OLD_DATA_NAME);
   const hasDatabase = (folder: string) => ["apposd.sqlite", "altod.sqlite"].some((name) => databaseExists(join(folder, name)));
-  if (hasDatabase(dir) || !lstatSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
+  if (hasDatabase(dir) || !statSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
   return hasDatabase(old) ? old : dir;
 };
 /** The data folder's name before the rename to altod (Dec 2026). */

@@ -530,7 +530,8 @@ Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the comman
 - `--data` is where altod keeps everything. The default is `~/Library/Application Support/altod` on macOS, and
   `$XDG_DATA_HOME/altod` (`~/.local/share/altod`) on Linux. One data folder per host, used in place and never
   renamed: a host made before the rename keeps its `apposd` folder. A database in `altod` takes precedence; if only
-  `apposd` has one, altod uses that folder.
+  `apposd` has one, altod uses that folder. Both default paths and the path you pass to `--data` can be symbolic
+  links. altod checks the target folder's owner and permissions.
   Only one altod runs on a folder: a second `start` on it, on any port, exits with code `1` before it touches a file
   or a box. The other commands work beside a running host. The running host holds `lock.sqlite` in the folder, and the
   system lets go of it when the host ends, even in a crash. Leave that file there: left over, it never stops a start.
