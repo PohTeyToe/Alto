@@ -30,7 +30,7 @@ import { StatewireReject, useStatewireCommands, useStatewireState, type Statewir
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { mayGo, notDone } from "alto-ui/as-seen";
-import { SEPARATOR, slideRevs, split, titleOf } from "./deck";
+import { SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "./deck";
 
 /**
  * The last version a save replaced (a page's typing won over a change made meanwhile): its revision, the one over it,
@@ -184,7 +184,11 @@ function oneSlide(markdown: unknown): string {
 }
 
 /** `deck` with its characters from `from` to `to` replaced by `text`. */
-const splice = (deck: string, from: number, to: number, text: string) => deck.slice(0, from) + text + deck.slice(to);
+function splice(deck: string, from: number, to: number, text: string) {
+  // An inserted LF would join the separator's lone CR and lose the blank line before the slide.
+  if (deck[from - 1] === "\r" && text.startsWith("\n")) text = "\r" + text;
+  return deck.slice(0, from) + text + deck.slice(to);
+}
 
 /**
  * A replacing save's word on what it replaced (Replacing), checked against `was`, the deck it was saved over: the
@@ -325,7 +329,7 @@ const SlidesHost = resource((file: SlidesFile) => {
         parts.length === 1
           ? ""
           : i === 0
-            ? deck.slice(parts[1]!.from).replace(/^(?:[ \t]*\r?\n)+/, "")
+            ? trimLeadingBlankLines(deck.slice(parts[1]!.from))
             : i === parts.length - 1
               ? `${deck.slice(0, parts[i - 1]!.to).trimEnd()}\n`
               : splice(deck, parts[i - 1]!.to, parts[i]!.to, "");

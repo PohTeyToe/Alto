@@ -23,6 +23,7 @@ interface Fence {
 const OPEN = /^( {0,3}(?:(?:[-*+]|\d{1,9}[.)]) {1,4})*)(`{3,}|~{3,})/;
 const CLOSE = /^( *)(`{3,}|~{3,})\s*$/;
 const BREAK = /^---[ \t]*$/;
+const EOL = /\r\n?|\n/;
 
 /** The code fence open after `line`, given the one open before it (undefined: none): split and titleOf both read code this way. */
 function fenceAfter(fence: Fence | undefined, line: string): Fence | undefined {
@@ -44,7 +45,8 @@ function fenceAfter(fence: Fence | undefined, line: string): Fence | undefined {
   return { mark, indent: prefix.trim() ? prefix.length : 0 };
 }
 
-const tidy = (text: string) => text.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
+export const trimLeadingBlankLines = (text: string) => text.replace(/^(?:[ \t]*[\r\n])+/, "");
+const tidy = (text: string) => trimLeadingBlankLines(text).trimEnd();
 
 /** The deck's slides, in order. A deck with no text has none; a separator with nothing after it makes an empty slide. */
 export function split(deck: string): Slide[] {
@@ -54,17 +56,18 @@ export function split(deck: string): Slide[] {
   let fence: Fence | undefined;
   let blank = true;
   let at = 0;
-  for (const line of deck.split("\n")) {
+  for (const line of deck.split(EOL)) {
+    // The tools splice the original deck, where a CRLF takes two characters.
     const end = at + line.length;
-    const bare = line.replace(/\r$/, "");
+    const next = Math.min(end + (deck.startsWith("\r\n", end) ? 2 : 1), deck.length);
     const inCode = fence;
-    fence = fenceAfter(fence, bare);
-    if (!inCode && !fence && blank && BREAK.test(bare)) {
+    fence = fenceAfter(fence, line);
+    if (!inCode && !fence && blank && BREAK.test(line)) {
       slides.push({ text: tidy(deck.slice(from, at)), from, to: at });
-      from = Math.min(end + 1, deck.length);
+      from = next;
     }
-    blank = !bare.trim();
-    at = end + 1;
+    blank = !line.trim();
+    at = next;
   }
   slides.push({ text: tidy(deck.slice(from)), from, to: deck.length });
   return slides;
@@ -107,7 +110,7 @@ const plain = (heading: string) =>
 export function titleOf(slide: string): string | undefined {
   let fence: Fence | undefined;
   let paragraph: string[] = [];
-  for (const raw of slide.split("\n")) {
+  for (const raw of slide.split(EOL)) {
     const inCode = fence;
     fence = fenceAfter(fence, raw);
     if (inCode || fence) {
@@ -115,7 +118,7 @@ export function titleOf(slide: string): string | undefined {
       continue;
     }
     // A line's first 500 characters only: ATX and plain() backtrack quadratically on a long run of spaces or underscores.
-    const line = raw.slice(0, 500).replace(/\r$/, "");
+    const line = raw.slice(0, 500);
     const heading = ATX.exec(line)?.[1] ?? (paragraph.length && UNDERLINE.test(line) ? paragraph.join(" ") : undefined);
     if (heading) return plain(heading) || undefined;
     paragraph = line.trim() && !NOT_PARAGRAPH.test(line) ? [...paragraph, line.trim()] : [];
@@ -128,7 +131,7 @@ export function titleOf(slide: string): string | undefined {
  * page centers it; every other slide reads from the top left.
  */
 export function isTitle(slide: string): boolean {
-  const lines = slide.split("\n").filter((l) => l.trim());
+  const lines = slide.split(EOL).filter((l) => l.trim());
   if (!lines.length || !/^ {0,3}#[ \t]/.test(lines[0]!)) return false;
   return lines.length <= 3 && lines.slice(1).every((l) => !/^ {0,3}([-*+>|]|\d+[.)]|```|~~~|!\[)/.test(l));
 }
