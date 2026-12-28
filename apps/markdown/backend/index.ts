@@ -101,7 +101,7 @@ export class Doc extends DurableObject<Env> {
             execute: ({ text, rev }, { caller }) => {
               if (!canWrite(rolesOf(caller))) throw new StatewireReject("Only the document's owner and editors change it.", { code: "forbidden" });
               const now = this.read().rev;
-              if (rev !== now) throw new StatewireReject(`The document is at revision ${now} now, not ${rev}: read it again, then write.`, { code: "conflict" });
+              if (rev !== now) throw new StatewireReject(`The document isn't at revision ${rev} any more: somebody has changed it since. Read it again, then write.`, { code: "conflict" });
               return this.write(text, rev);
             },
           }),

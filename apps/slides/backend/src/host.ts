@@ -29,7 +29,7 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { mayGo } from "alto-ui/as-seen";
+import { mayGo, notDone } from "alto-ui/as-seen";
 import { SEPARATOR, slideRevs, split, titleOf } from "./deck";
 
 /**
@@ -247,7 +247,7 @@ const SlidesHost = resource((file: SlidesFile) => {
     if (text.length > MAX_CHARS) reject(`A deck is at most ${MAX_CHARS} characters. Split it into two files.`, "too-long");
     // First: an agent's write sent again after its answer was lost is done, whatever revision it names.
     if (text === state.text) return { rev: state.rev };
-    if (rev !== undefined && rev !== state.rev) reject(`The deck is at revision ${state.rev} now, not ${rev}: read it again, then write.`, "conflict");
+    if (rev !== undefined && rev !== state.rev) reject(`The deck isn't at revision ${rev} any more: somebody has changed it since. Read it again, then write.`, "conflict");
     const was = { text: state.text, rev: state.rev };
     const saved = file.deck.put(text);
     state.text = saved.text;
@@ -345,8 +345,7 @@ const SlidesHost = resource((file: SlidesFile) => {
     const at = revs.indexOf(rev) + 1;
     const mine = at ? ` The one you read is slide ${at} now.` : "";
     if (!Number.isSafeInteger(slide) || slide < 1 || slide > slides.length) reject(`There is no slide ${slide}: the deck has ${slides.length}, numbered from 1.${mine}`, at ? "stale" : "not-found");
-    const why = at ? `Slide ${slide} is another one now.${mine}` : `Slide ${slide} isn't as you read it: the deck has changed since.`;
-    reject(`${why} Nothing was changed. Slide ${slide} now, with rev ${revs[slide - 1]}:\n\n${slides[slide - 1]!.text}`, "stale");
+    reject(notDone({ what: `Slide ${slide}`, named: rev, now: revs[slide - 1]!, text: there!.text || "(an empty slide)", ...(at && { why: `Slide ${slide} is another one now.${mine}` }) }), "stale");
   };
   /** A slide's rev as it is now, for the answer to a change of it: taken before anything is waited for, as another call may move it. */
   const revAt = (slide: number) => slideRevs(split(state.text), state.rev)[slide - 1]!;
@@ -382,13 +381,15 @@ const SlidesHost = resource((file: SlidesFile) => {
         execute: ({ text, rev }, { caller }) => commands.as(asAgent(caller)).write(text, rev),
       }),
       set_slide: tool({
-        description: "Replaces one slide's Markdown, by its number (1 is the first) and the rev read answered for that slide. Refused where another slide stands there by now, or this one has changed: the refusal has what is there, with its rev. Answers the deck's revision, and as slide_rev the slide's new rev.",
+        description: "Replaces one slide's Markdown, by its number (1 is the first) and the rev read answered for that slide. Refused where another slide stands there by now, or this one has changed: the refusal has what is there, with its rev. Answers the slide's new rev, as slide_rev.",
         parameters: { type: "object", properties: { slide: { type: "integer" }, rev: { type: "string" }, markdown: { type: "string" } }, required: ["slide", "rev", "markdown"] },
         execute: async ({ slide, rev, markdown }, { caller }) => {
           asRead(slide, rev, markdown);
           const done = commands.as(asAgent(caller)).setSlide(slide, markdown);
           const slide_rev = revAt(slide);
-          return { ...(await done), slide_rev };
+          await done;
+          // Not the deck's revision: it would do for write, over slides that others have changed unread.
+          return { slide, slide_rev };
         },
       }),
       add_slide: tool({
@@ -398,16 +399,17 @@ const SlidesHost = resource((file: SlidesFile) => {
           const done = commands.as(asAgent(caller)).addSlide(markdown, after);
           const revs = slideRevs(split(state.text), state.rev);
           const made = await done;
-          return { ...made, slide_rev: revs[made.slide - 1]! };
+          return { slide: made.slide, slide_rev: revs[made.slide - 1]! };
         },
       }),
       remove_slide: tool({
         description: "Removes a slide, by its number (1 is the first) and the rev read answered for that slide. Refused where another slide stands there by now, or this one has changed: the refusal has what is there, with its rev. The slides after it move up by one; their revs stay, but for slides with the same text.",
         parameters: { type: "object", properties: { slide: { type: "integer" }, rev: { type: "string" } }, required: ["slide", "rev"] },
         annotations: { destructiveHint: true },
-        execute: ({ slide, rev }, { caller }) => {
+        execute: async ({ slide, rev }, { caller }) => {
           asRead(slide, rev);
-          return commands.as(asAgent(caller)).removeSlide(slide);
+          await commands.as(asAgent(caller)).removeSlide(slide);
+          return { removed: slide };
         },
       }),
     },

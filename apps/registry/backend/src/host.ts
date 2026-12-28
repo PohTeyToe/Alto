@@ -4,7 +4,7 @@
 //   Tools   below: each says itself what it does and takes
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { asSeen, beginning, whyNot } from "alto-ui/as-seen";
+import { asSeen, notDone } from "alto-ui/as-seen";
 import { Once } from "alto-ui/once-host";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
@@ -144,10 +144,10 @@ const RegistryHost = resource((store: Store) => {
     instructions: "A team's React components, which people install with shadcn's command. list names them, read gives one's code, add adds one, save changes one, remove removes one for everyone.",
     tools: {
       list: tool({
-        description: "The registry's components, without their code: read has it.",
+        description: "The registry's components, without their code: read has it, and the version that save and remove ask for.",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ components: state.components.map(({ name, title, about, version }) => ({ name, title, about, version })) }),
+        execute: () => ({ components: state.components.map(({ name, title, about }) => ({ name, title, about })) }),
       }),
       read: tool({
         description: "One component by its name: its title, note, files and version.",
@@ -173,14 +173,14 @@ const RegistryHost = resource((store: Store) => {
         },
       }),
       remove: tool({
-        description: "Removes a component by its name, for everyone on the file. Send the version read, list, add or save gave you: it is refused where somebody saved it since, with what it is now. One already gone answers as removed.",
+        description: "Removes a component by its name, for everyone on the file. Send the version read, add or save gave you: it is refused where somebody saved it since, with what it is now. One already gone answers as removed.",
         parameters: { type: "object", properties: { name: { type: "string" }, version: { type: "integer" } }, required: ["name", "version"] },
         annotations: { destructiveHint: true, idempotentHint: true },
         execute: async ({ name, version }, { caller }) => {
           const there = state.components.find((c) => c.name === name);
           if (there && version !== there.version) {
             const { title, about, files } = there;
-            throw refuse(`${whyNot(there.name, version, "version")} Nothing was removed. It is at version ${there.version} now:\n\n${beginning(JSON.stringify({ title, about, files }, null, 1))}`, "stale");
+            throw refuse(notDone({ what: there.name, named: version, now: there.version, by: "version", text: JSON.stringify({ title, about, files }, null, 1) }), "stale");
           }
           await commands.as(caller).remove(there?.id ?? "");
           return { removed: name };

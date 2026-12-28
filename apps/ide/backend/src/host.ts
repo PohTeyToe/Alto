@@ -20,7 +20,7 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
-import { asSeen, beginning, markOf, whyNot } from "alto-ui/as-seen";
+import { asSeen, markOf, notDone } from "alto-ui/as-seen";
 import { GivenTexts } from "alto-ui/given-texts";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -196,10 +196,10 @@ const IdeHost = resource((project: Project) => {
       "A project of text files, each at a path such as src/main.ts. list answers the paths, read one file's text and its version, write makes a file or replaces its whole text, rename moves one and remove removes one, at the version you know. A folder is only the part of a path before a slash: writing src/main.ts makes src. People and other agents write here too, so a write to a file that is there names the version its text was changed from: changes to other lines are merged in, and one to the same lines is refused with the text there is now. wait_for_events waits for changed, a file written, renamed or removed on the page or by another agent.",
     tools: {
       list: tool({
-        description: "The project's files by path, A to Z, each with its length in characters and its version.",
+        description: "The project's files by path, A to Z, each with its length in characters. read answers the version that write and remove ask for.",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ files: state.files.map((f) => ({ path: f.path, chars: f.text.length, version: f.version })).sort((a, b) => (a.path < b.path ? -1 : 1)) }),
+        execute: () => ({ files: state.files.map((f) => ({ path: f.path, chars: f.text.length })).sort((a, b) => (a.path < b.path ? -1 : 1)) }),
       }),
       read: tool({
         description: "One file's text, by its path, and its version, which write and remove ask for.",
@@ -255,12 +255,12 @@ const IdeHost = resource((project: Project) => {
         },
       }),
       remove: tool({
-        description: "Removes the file at a path, for everyone on the project. `version`: the one read, list or write answered for it; only an empty file goes without. Refused where somebody has changed the file since, with the text and version it has now.",
+        description: "Removes the file at a path, for everyone on the project. `version`: the one read or write answered for it; only an empty file goes without. Refused where somebody has changed the file since, with the text and version it has now.",
         parameters: { type: "object", properties: { path: { type: "string" }, version: { type: "string" } }, required: ["path"] },
         annotations: { destructiveHint: true, idempotentHint: true },
         execute: async ({ path, version }, { caller }) => {
           const file = at(path);
-          if (file && version !== file.version && (version !== undefined || file.text)) throw new StatewireReject(`${whyNot(file.path, version, "version")} Nothing was removed. It is at version ${file.version} now:\n\n${beginning(file.text)}`, { code: "stale" });
+          if (file && version !== file.version && (version !== undefined || file.text)) throw new StatewireReject(notDone({ what: file.path, named: version, now: file.version, by: "version", text: file.text || "(nothing: it is empty)" }), { code: "stale" });
           if (file) await commands.as(caller).remove(file.id);
           return { removed: pathOf(path) };
         },

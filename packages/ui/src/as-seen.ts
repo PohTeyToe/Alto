@@ -49,14 +49,6 @@ export function markOf(what: unknown): string {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
-/** The words of a thing that stays, for the refusal an agent gets: enough to know them by. */
-export const beginning = (text: string, most = 4000): string => (text.length > most ? `${text.slice(0, most)}\n… (${text.length - most} more characters: read has them)` : text);
-
-/** Why an agent's change of a thing with something to lose was refused: its `rev` (or `version`: `by`) is another by then, or the call named none (`named`). */
-export const whyNot = (what: string, named: unknown, by: "rev" | "version" = "rev"): string => (named === undefined ? `${what} may have changed since you read it, and this call has no ${by}.` : `${what} isn't as you read it: somebody has changed it since.`);
-/** The same, with what there is now and its rev, so the agent can go on without another read. */
-export const notAsRead = (what: string, named: unknown, now: string, text: string): string => `${whyNot(what, named)} It has rev ${now} now, and says:\n\n${beginning(text)}`;
-
 /**
  * Whether an agent's change of a thing may go: nothing can be lost there (no `text`, nor `more` than that), or `rev` is the
  * one it has, so it was read as it is. Or its words are there already: its own call, sent again after its answer was lost.
@@ -64,13 +56,46 @@ export const notAsRead = (what: string, named: unknown, now: string, text: strin
  */
 export const mayGo = (there: { text: string; rev: string; more?: boolean }, rev: unknown, kept?: string): boolean => (!there.text && !there.more) || there.text === kept || there.rev === rev;
 
-/** One thing an agent's call would have changed unread: `what` it is, the rev the call `named` for it, the one it has `now`, and its words. */
-export type Unread = { what: string; named: unknown; now: string; text: string };
-/** Why a call was refused that changes several: none of it is done. The first ones with their words, the rest by their revs alone. */
-export function notDone(all: readonly Unread[]): string {
-  const shown = all.slice(0, 5);
-  const said = shown.map(({ what, named, now, text }) => `${whyNot(what, named)} It has rev ${now} now${text ? `, and says:\n\n${beginning(text, Math.floor(4000 / shown.length))}` : "."}`);
-  const rest = all.slice(5, 55).map(({ what, now }) => `${what} (rev ${now})`);
-  const more = all.length - shown.length - rest.length;
-  return `Nothing was done. ${[...said, ...(rest.length ? [`The same goes for ${rest.join(", ")}${more ? ` and ${more} more` : ""}: read them first.`] : [])].join("\n\n")}`;
+// A rev is a receipt for having read: it goes out only with all that it covers, in what a tool reads, in the answer to a
+// change and in a refusal. An agent that has it may replace or delete the thing, whatever it was shown.
+
+/** One thing an agent's call would have changed unread. */
+export type Unread = {
+  what: string;
+  /** The rev the call named for it. */
+  named: unknown;
+  /** The one it has now: only where `text` is all that this covers. Left out, the agent is told to read. */
+  now?: string | number;
+  /** What the app calls it. */
+  by?: "rev" | "version";
+  /** What there is now, whole: here it is shown, or left out, but never cut. */
+  text: string;
+  /** Somebody has deleted it since: the call would bring it back. */
+  gone?: boolean;
+  /** Why, where the app knows more of it. */
+  why?: string;
+};
+/** The most characters of words one refusal shows, and the most things it shows with theirs. */
+export const SHOWN = 8000;
+const FEW = 5;
+/**
+ * Why an agent's call was refused: none of it is done. With what is there now, so it can go on without another read. Its
+ * new rev goes only with all of its words: with that alone, or with half of them, the same call sent again would write over
+ * what the agent never saw. The rest it is told to read.
+ */
+export function notDone(...all: readonly Unread[]): string {
+  let room = SHOWN;
+  const said = all.slice(0, FEW).map((one) => {
+    const { what, named, now, by = "rev", text, gone } = one;
+    if (gone) return `${what} isn't there any more: somebody has deleted it since you read it. If it is still wanted, put it there as a new one, without a ${by}.`;
+    const why = one.why ?? (named === undefined ? `${what} may have changed since you read it, and this call has no ${by}.` : `${what} isn't as you read it: somebody has changed it since.`);
+    if (!text) return `${why} Read it again first.`;
+    if (text.length > room) return `${why} Read it again first: it is too long to show here.`;
+    room -= text.length;
+    return now === undefined ? `${why} Read it again first. It says now:\n\n${text}` : `${why} It has ${by} ${now} now, and says:\n\n${text}`;
+  });
+  const rest = all.slice(FEW, FEW + 50).map((one) => one.what);
+  const uncounted = all.length - said.length - rest.length;
+  if (rest.length) said.push(`The same goes for ${rest.join(", ")}${uncounted ? ` and ${uncounted} more` : ""}: read them again first.`);
+  return `Nothing was done. ${said.join("\n\n")}`;
 }

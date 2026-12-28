@@ -152,7 +152,7 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
         const edit = readEdit(input, before);
         // The person may have written there since it read.
         const unread = unreadIn(before, edit, input);
-        if (unread.length) throw new Error(notDone(unread));
+        if (unread.length) throw new Error(notDone(...unread));
         editor.edit(edit, before);
         const after = Object.fromEntries(editor.held.map((b) => [b.id, b]));
         return { said: didOf(edit, before), answer: { blocks: editor.held.length, ...revsOf({ blocks: after, files: { ...before.files, ...edit.files } as Record<string, string> }, { put: edit.put, files: Object.fromEntries(Object.entries(edit.files ?? {}).filter(([, text]) => text !== null)) }) } };

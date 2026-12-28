@@ -14,7 +14,7 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { asSeen, whyNot } from "alto-ui/as-seen";
+import { asSeen, markOf, notDone, SHOWN } from "alto-ui/as-seen";
 import { kindOf } from "alto-ui/file-kinds";
 import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw, type Store } from "./store";
 
@@ -125,39 +125,51 @@ const PreviewHost = resource((file: PreviewFile) => {
     if ((rev ?? "") === (o?.id ?? "")) return;
     if (!o) return reject("The file you read isn't here any more. Nothing was written. To put yours here, write without a rev.", "stale");
     const kind = kindOf(o.name, o.type);
-    // Gone meanwhile, too: then without its words.
-    const start = kind === "text" || kind === "table" ? await file.store.bytes(0, 4000).catch(() => undefined) : undefined;
-    const words = start?.length ? `\n\n${new TextDecoder().decode(start.subarray(0, start.length < o.size ? wholeCharacters(start) : start.length))}${start.length < o.size ? "\n… (read has the rest)" : ""}` : "";
-    reject(`${whyNot("The file here", rev)} Nothing was written. ${o.name} is here now (${kind}, ${o.size} bytes), with rev ${o.id}.${words}`, "stale");
+    const is = `${o.name} (${kind}, ${o.size} bytes)`;
+    // Of another kind that is all read could say. Words that can't be had, as another file comes just then, are as good as too long.
+    const words = kind !== "text" && kind !== "table" ? is : o.size > SHOWN ? "" : await file.store.bytes(0, o.size).then((all) => `${is}\n\n${new TextDecoder().decode(all)}`, () => "");
+    reject(notDone({ what: "The file here", named: rev, now: o.id, text: words, ...(!words && { why: `The file here is ${is} now, not the one you read.` }) }), "stale");
   };
   const mcp = useMcpServer({
     name: "preview",
-    instructions: "One original file (a PDF, a video, audio, a picture, a table or text) that people see in a viewer made for its kind. info says what it is, read reads the words of a text or a table, write puts a text or a table in its place (over the rev info or read answered), rename renames it. Other kinds are put here by a person, on the page. wait_for_events waits for replaced: another original is shown.",
+    instructions: "One original file (a PDF, a video, audio, a picture, a table or text) that people see in a viewer made for its kind. info says what it is, read reads the words of a text or a table, write puts a text or a table in its place (over the rev read answered, or info for another kind), rename renames it. Other kinds are put here by a person, on the page. wait_for_events waits for replaced: another original is shown.",
     tools: {
       info: tool({
-        description: "What the original is: its name, kind, media type, size and when it was put here, and its rev, which write asks for. original is null when there is none yet.",
+        description: "What the original is: its name, kind, media type, size and when it was put here, and its rev, which write asks for; a text's or a table's comes with its words, from read. original is null when there is none yet.",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ original: state.original ? { ...infoOf(state.original), rev: state.original.id } : null }),
+        execute: () => {
+          const o = state.original;
+          if (!o) return { original: null };
+          const kind = kindOf(o.name, o.type);
+          // Of another kind this is all there is to read of it.
+          return { original: { ...infoOf(o), ...(kind !== "text" && kind !== "table" && { rev: o.id }) } };
+        },
       }),
       read: tool({
-        description: `The words of a text or a table (kind text or table), from byte \`from\` (0 unless given), up to ${MAX_READ} bytes at a time. Answers its rev, which write asks for, and next, the byte to read on from, while there is more. Other kinds have no words to read here.`,
-        parameters: { type: "object", properties: { from: { type: "integer", minimum: 0 }, bytes: { type: "integer", minimum: 4, maximum: MAX_READ } } },
+        description: `The words of a text or a table (kind text or table), from byte \`from\` (0 unless given), up to ${MAX_READ} bytes at a time. Answers next, the byte to read on from, while there is more, and part_of, to send along with it. The last part has its rev, which write asks for. Other kinds have no words to read here.`,
+        parameters: { type: "object", properties: { from: { type: "integer", minimum: 0 }, bytes: { type: "integer", minimum: 4, maximum: MAX_READ }, part_of: { type: "string", description: "With from: what the part before answered." } } },
         annotations: { readOnlyHint: true },
-        execute: async ({ from = 0, bytes = MAX_READ }: { from?: number; bytes?: number }) => {
+        execute: async ({ from = 0, bytes = MAX_READ, part_of }: { from?: number; bytes?: number; part_of?: string }) => {
           const o = state.original ?? reject("There is no file here yet.", "nothing-here");
           const kind = kindOf(o.name, o.type);
           if (kind !== "text" && kind !== "table") reject(`${o.name} is ${kind === "other" ? "not text" : `a file of kind ${kind}`}: only a text or a table can be read here.`, "not-text");
           if (!Number.isSafeInteger(from) || from < 0 || !Number.isSafeInteger(bytes) || bytes < 4 || bytes > MAX_READ) reject(`from counts from 0, and bytes is 4 to ${MAX_READ}.`, "bad-range");
+          // Says that all before `at` was read, of this very file.
+          const upTo = (at: number) => markOf([o.id, at]);
+          if (part_of !== undefined && part_of !== upTo(from)) reject("This isn't where the part before ended, or somebody has put another file here since. Read it from the beginning.", "stale");
           const all = await file.store.bytes(from, from + bytes);
           const more = from + all.length < o.size;
           // A character cut in two at the end is the next read's.
           const whole = more ? wholeCharacters(all) : all.length;
-          return { text: new TextDecoder().decode(all.subarray(0, whole)), rev: o.id, ...(more && { next: from + whole }) };
+          const text = new TextDecoder().decode(all.subarray(0, whole));
+          // The rev goes only to whoever has had all of it.
+          const had = from === 0 || part_of !== undefined;
+          return more ? { text, next: from + whole, ...(had && { part_of: upTo(from + whole) }) } : { text, ...(had && { rev: o.id }) };
         },
       }),
       write: tool({
-        description: `Puts a text or a table here, in place of what is there, which is gone for everyone on the file. name's extension picks the viewer: notes.md, data.csv, main.py. Up to 1 MB. \`rev\`: the one info, read or write answered for what is there; none where nothing is. Refused where somebody has put another there since, with what that is. Answers what is there now, with its rev.`,
+        description: `Puts a text or a table here, in place of what is there, which is gone for everyone on the file. name's extension picks the viewer: notes.md, data.csv, main.py. Up to 1 MB. \`rev\`: the one read or write answered for what is there, or info where it is no text; none where nothing is. Refused where somebody has put another there since, with what that is. Answers what is there now, with its rev.`,
         parameters: { type: "object", properties: { name: { type: "string" }, text: { type: "string" }, rev: { type: "string" } }, required: ["name", "text"] },
         annotations: { destructiveHint: true },
         execute: async ({ name, text, rev }: { name: string; text: string; rev?: string }, { caller }) => {

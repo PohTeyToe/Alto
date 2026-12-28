@@ -251,7 +251,7 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
         execute: async ({ text, rev }, { caller }) => {
           if (typeof rev !== "number") throw new StatewireReject("Read the dump first, then write with the rev it answers: somebody may have changed it.", { code: "conflict" });
           const wrote = await commands.as(caller).write(text, rev);
-          if (wrote.text !== undefined) throw new StatewireReject(`The dump is at revision ${wrote.rev} now, not ${rev}: read it again, then write with the rev it answers.`, { code: "conflict" });
+          if (wrote.text !== undefined) throw new StatewireReject(`The dump isn't at revision ${rev} any more: somebody has changed it since. Read it again, then write with the rev it answers.`, { code: "conflict" });
           return wrote;
         },
       }),

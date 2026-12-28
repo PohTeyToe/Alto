@@ -19,7 +19,7 @@ import { apply, emptyDoc, parseNode, parseOps, transact, treeError, type Op, typ
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
 import { notDone } from "alto-ui/as-seen";
-import { revsAfter, revsOf, unreadLayers } from "./revs";
+import { revOf, revsAfter, unreadLayers } from "./revs";
 
 export type Presence = { cursor: Vec | null; selection: string[]; at: number };
 export type State = { nodes: Record<string, SceneNode>; presence: Record<string, Presence> };
@@ -184,39 +184,40 @@ const FrameHost = resource((nodes: Store) => {
     instructions: `A design on an infinite canvas: nodes (frame, rect, ellipse, line, path, text, group) in a tree by parentId, siblings ordered by index, a fractional-indexing key (a0, a1, ...; later draws on top). read gives the nodes by id, a page at a time; apply runs one batch of ops (create a whole node, set some props of one, delete one; delete a node's children in the same batch), checked whole. People draw here too: a delete, and new words for a text, take the node's rev, as read gave it. A batch that fails any check changes nothing. A new node's id is 16 characters of 0-9 and a-z. At most ${MAX_OPS} ops a batch and ${MAX_NODES} nodes a design.`,
     tools: {
       read: tool({
-        description: "The design's nodes by id, in id order: each one's type, parentId, index, name, x, y, width, height, rotation, opacity, visible, locked, and its type's own props (fills, strokes, cornerRadius, layout, points, content), and its rev, which apply asks for: all it is but its place, and for a frame or group all that is in it too. A page holds about 256 KB; pass next as from for the rest.",
+        description: "The design's nodes by id, in id order: each one's type, parentId, index, name, x, y, width, height, rotation, opacity, visible, locked, and its type's own props (fills, strokes, cornerRadius, layout, points, content), and its rev, which apply asks for: it is of all the node is but its place. A page holds about 256 KB; pass next as from for the rest.",
         parameters: { type: "object", properties: { from: { type: "string" } } },
         annotations: { readOnlyHint: true },
         execute: ({ from }) => {
           // By id, so a page's cursor still holds when nodes come and go between pages.
           const all = nodes.all();
-          const revOf = revsOf(all);
           const page: Record<string, SceneNode & { rev: string }> = {};
           let bytes = 0;
           for (const id of Object.keys(all).sort()) {
             if (from !== undefined && id < from) continue;
             bytes += JSON.stringify(all[id]).length;
             if (Object.keys(page).length && bytes > PAGE_BYTES) return { nodes: page, next: id };
-            page[id] = { ...all[id]!, rev: revOf(id) };
+            page[id] = { ...all[id]!, rev: revOf(all[id]!) };
           }
           return { nodes: page };
         },
       }),
       apply: tool({
-        description: `Runs one batch of ops on the design: { type: "create", node }, { type: "set", id, props }, { type: "delete", id, rev }. rev is the one read or apply answered for the node. A delete needs it (a frame's or group's answers for everything in it, so what is deleted with it needs none: read all pages before you delete one), and so do a set that gives a text other content or a path other points and a create under an id that is there. Where somebody has changed one since, nothing of the batch is done, and the refusal names it, with its words and the rev it has now. Answers how many nodes changed, and by id the revs of those it names, up to 200.`,
+        description: `Runs one batch of ops on the design: { type: "create", node }, { type: "set", id, props }, { type: "delete", id, rev }. rev is the one read or apply answered for the node. Every delete needs it, and a frame or group goes only with all that is in it, each by its own; so do a set that gives a text other content or a path other points, and a create under an id that is there. Where somebody has changed one since, or put something in a frame that goes, nothing of the batch is done, and the refusal names it, as it is now. A create with a rev is refused where somebody has deleted that node since. Answers how many nodes changed, and by id the new revs of those it made or named with their rev, up to 200.`,
         parameters: { type: "object", properties: { ops: { type: "array", items: { type: "object" } } }, required: ["ops"] },
         annotations: { destructiveHint: true },
         execute: async ({ ops }, { caller }) => {
           // What is no batch is the command's to say.
           const parsed = parseOps(ops);
           const sent = ops as (Op & { rev?: unknown })[];
+          const named = parsed.ok ? parsed.value.map((op, i) => ({ ...op, rev: sent[i]!.rev })) : [];
+          const before = { ...nodes.all() };
           if (parsed.ok) {
-            const unread = unreadLayers(nodes.all(), parsed.value.map((op, i) => ({ ...op, rev: sent[i]!.rev })));
-            if (unread.length) throw new StatewireReject(notDone(unread), { code: "stale" });
+            const unread = unreadLayers(nodes.all(), named);
+            if (unread.length) throw new StatewireReject(notDone(...unread), { code: "stale" });
           }
           const done = commands.as(caller).apply(sent);
           // Before anything is waited for: another call may change them.
-          const revs = parsed.ok ? revsAfter(nodes.all(), parsed.value) : {};
+          const revs = revsAfter(before, nodes.all(), named);
           return { ...(await done), ...(Object.keys(revs).length && { revs }) };
         },
       }),

@@ -117,7 +117,7 @@ const DocsHost = resource((file: DocsFile) => {
       return undefined;
     }
     const unread = unreadBlocks(state.blocks, edit, sent as Edit, { revOf, says: BLOCKS.says });
-    if (unread.length) throw new StatewireReject(notDone(unread), { code: "stale" });
+    if (unread.length) throw new StatewireReject(notDone(...unread), { code: "stale" });
     return edit;
   };
   const mcp = useMcpServer({
@@ -132,7 +132,7 @@ const DocsHost = resource((file: DocsFile) => {
         execute: () => ({ title: state.title, blocks: state.order.map((id) => ({ ...state.blocks[id]!, rev: revOf(state.blocks[id]!) })) }),
       }),
       edit: tool({
-        description: `Changes the document. put: blocks that are new or changed, whole (a new one goes last unless place names it). place: where blocks go, one after another, each after another block's id or first (null). remove: ids. A block that has words is replaced or removed only as you read it: with its rev in put, and in revs, by id, for those of remove. Where somebody has changed one since, nothing of the edit is done, and the refusal has what it says now, with its rev. A document holds at most ${MAX.blocks} blocks of ${MAX.text} characters, ${MAX.chars} in all. Answers how many blocks it has, and by id the new revs of those it put.`,
+        description: `Changes the document. put: blocks that are new or changed, whole (a new one goes last unless place names it). place: where blocks go, one after another, each after another block's id or first (null). remove: ids. A block that has words is replaced or removed only as you read it: with its rev in put, and in revs, by id, for those of remove. Where somebody has changed one since, nothing of the edit is done, and the refusal has what it says now, with its rev. A rev with a block that somebody has deleted since is refused too. A document holds at most ${MAX.blocks} blocks of ${MAX.text} characters, ${MAX.chars} in all. Answers how many blocks it has, and by id the new revs of those it put.`,
         parameters: {
           type: "object",
           properties: {

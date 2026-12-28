@@ -429,8 +429,9 @@ export const fileRevs = (files: Readonly<Record<string, string>>): Record<string
  */
 export function unreadIn(page: Pick<Page, "blocks" | "files">, edit: Edit, sent: unknown): Unread[] {
   const named = ((sent as { fileRevs?: unknown } | null)?.fileRevs ?? {}) as Record<string, unknown>;
-  const files = Object.entries(edit.files ?? {}).flatMap(([path, to]) => {
-    const text = Object.hasOwn(page.files, path) ? page.files[path]! : "";
+  const files = Object.entries(edit.files ?? {}).flatMap(([path, to]): Unread[] => {
+    if (!Object.hasOwn(page.files, path)) return to !== null && named[path] !== undefined ? [{ what: `File ${path}`, named: named[path], text: "", gone: true }] : [];
+    const text = page.files[path]!;
     const now = markOf(text);
     return mayGo({ text, rev: now }, named[path], to ?? undefined) ? [] : [{ what: `File ${path}`, named: named[path], now, text }];
   });
@@ -439,7 +440,7 @@ export function unreadIn(page: Pick<Page, "blocks" | "files">, edit: Edit, sent:
 /** The revs of what an edit put there, for its answer. */
 export function revsOf(page: Pick<Page, "blocks" | "files">, edit: Edit): { revs?: Record<string, string>; fileRevs?: Record<string, string> } {
   const revs = revsAfter(page.blocks, edit, revOf);
-  const files = fileRevs(Object.fromEntries(Object.keys(edit.files ?? {}).flatMap((path) => (Object.hasOwn(page.files, path) ? [[path, page.files[path]!]] : []))));
+  const files = fileRevs(Object.fromEntries(Object.entries(edit.files ?? {}).flatMap(([path, sent]) => (sent !== null && page.files[path] === sent ? [[path, sent]] : []))));
   return { ...(Object.keys(revs).length && { revs }), ...(Object.keys(files).length && { fileRevs: files }) };
 }
 

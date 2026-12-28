@@ -249,7 +249,7 @@ const PagesHost = resource((file: PagesFile) => {
       return undefined;
     }
     const unread = unreadIn(state, edit, sent);
-    if (unread.length) throw new StatewireReject(notDone(unread), { code: "stale" });
+    if (unread.length) throw new StatewireReject(notDone(...unread), { code: "stale" });
     return edit;
   };
   const mcp = useMcpServer({

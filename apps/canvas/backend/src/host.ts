@@ -22,7 +22,7 @@ import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { markOf, mayGo, notDone } from "alto-ui/as-seen";
 
 import { endsOf, middle, turn, type Pt } from "../../src/geometry";
-import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type AgentNames, type Patch, type Peer, type Presence, type Settings, type State } from "./board";
+import { addItems, changeItems, COLORS, DEFAULTS, FAR, fieldsOf, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type AgentNames, type Patch, type Peer, type Presence, type Settings, type State } from "./board";
 
 export type { State };
 export type Commands = {
@@ -339,7 +339,7 @@ const CanvasHost = resource((file: CanvasFile) => {
       const item = state.items.find((i) => i.id === id);
       return item && "text" in item && item.text && !mayGo({ text: item.text, rev: markOf(item.text) }, rev, typeof to === "string" ? to : undefined) ? [{ id, rev, text: item.text }] : [];
     });
-    if (stale.length) throw new StatewireReject(notDone(stale.map(({ id, rev, text }) => ({ what: `Item ${id}`, named: rev, now: markOf(text), text }))), { code: "stale" });
+    if (stale.length) throw new StatewireReject(notDone(...stale.map(({ id, rev, text }) => ({ what: `Item ${id}`, named: rev, now: markOf(text), text }))), { code: "stale" });
   };
   const mcp = useMcpServer({
     name: "canvas",
@@ -372,16 +372,22 @@ const CanvasHost = resource((file: CanvasFile) => {
         },
       }),
       change: tool({
-        description: "Changes items: each change is an item's id and the fields to change, such as { id, x, y } to move it or { id, rev, text } to rewrite it: rev is the one list, get, add or change answered for its words, and where somebody has changed those since, the whole call is refused, with what they say now. null takes group, lock, from or to away. A change for an item that is gone does nothing. Answers the ids changed, and the new revs of those rewritten, by id.",
-        parameters: { type: "object", properties: { changes: { type: "array", items: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } }, required: ["changes"] },
+        description: "Changes items: { changes: [{ id, x, y }, { id, rev, text }] }, each change an item's id and the fields to change, as list shows them. One with text needs rev, the one list, get, add or change answered for the item: where somebody has changed its words since, the whole call is refused, with what they say now. null takes group, lock, from or to away. A change for an item that is gone does nothing. Answers the ids changed, and the new revs of those rewritten, by id.",
+        parameters: { type: "object", properties: { changes: { type: "array", items: { type: "object", description: "The item's id, and the fields to change: any that list shows of it.", properties: { id: { type: "string" }, x: { type: "number" }, y: { type: "number" }, text: { type: "string", description: "Its new words. Send rev with them." }, rev: { type: "string", description: "The item's, as you read it." } }, required: ["id"] } } }, required: ["changes"] },
         annotations: { idempotentHint: true },
         execute: async ({ changes }, { caller }) => {
           const all = (Array.isArray(changes) ? changes : []) as (Patch & { rev?: unknown })[];
+          // Unknown ones would be left out without a word, and the agent believe them done.
+          for (const c of all) {
+            const kind = c && state.items.find((i) => i.id === c.id)?.kind;
+            const strange = kind && Object.keys(c).find((key) => key !== "rev" && key !== "kind" && !fieldsOf(kind).includes(key));
+            if (strange) throw new StatewireReject(`A ${kind} has no ${strange}. Nothing was changed. Its fields are ${fieldsOf(kind).join(", ")}.`, { code: "invalid" });
+          }
           const rewritten = all.filter((c) => c && "text" in c);
           asRead(rewritten);
           const done = commands.as(caller).change(Array.isArray(changes) ? all.map((c) => (c && typeof c === "object" ? (({ rev: _, ...patch }) => patch as Patch)(c) : c)) : (changes as Patch[]));
           // Before anything is waited for: another call may change them.
-          const revs = Object.fromEntries(rewritten.flatMap(({ id }) => state.items.flatMap((i) => (i.id === id && "text" in i && typeof i.text === "string" ? [[id, markOf(i.text)]] : []))));
+          const revs = Object.fromEntries(rewritten.flatMap(({ id, text }) => state.items.flatMap((i) => (i.id === id && "text" in i && typeof i.text === "string" && i.text === text ? [[id, markOf(i.text)]] : []))));
           const made = await done;
           worked(caller, made.ids);
           return { ...made, ...(rewritten.length && { revs }) };

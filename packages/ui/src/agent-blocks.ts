@@ -23,14 +23,15 @@ export function unreadBlocks<B extends { id: string }>(
   }
   const to = new Map((edit.put ?? []).map((b) => [b.id, of.revOf(b)]));
   const gone = new Set(edit.remove);
-  return [...new Set([...to.keys(), ...gone])].flatMap((id) => {
+  return [...new Set([...to.keys(), ...gone])].flatMap((id): Unread[] => {
     const there = Object.hasOwn(blocks, id) ? blocks[id] : undefined;
-    if (!there) return [];
+    // It was there as the agent read it: put there now, what somebody has deleted would be back.
+    if (!there) return to.has(id) && !gone.has(id) && named[id] !== undefined ? [{ what: `Block ${id}`, named: named[id], text: "", gone: true }] : [];
     const now = of.revOf(there);
     return !of.says(there) || now === named[id] || (!gone.has(id) && now === to.get(id)) ? [] : [{ what: `Block ${id}`, named: named[id], now, text: JSON.stringify(there) }];
   });
 }
 
-/** The revs of the blocks an edit put there, by id, for its answer: with them an agent can change its own again. */
+/** The revs of the blocks an edit put there, by id, for its answer: with them an agent can change its own again. None for one that isn't as it was sent. */
 export const revsAfter = <B extends { id: string }>(blocks: Readonly<Record<string, B>>, edit: { put?: readonly B[] }, revOf: (block: B) => string): Record<string, string> =>
-  Object.fromEntries((edit.put ?? []).flatMap(({ id }) => (Object.hasOwn(blocks, id) ? [[id, revOf(blocks[id]!)]] : [])));
+  Object.fromEntries((edit.put ?? []).flatMap((sent) => (Object.hasOwn(blocks, sent.id) && revOf(blocks[sent.id]!) === revOf(sent) ? [[sent.id, revOf(sent)]] : [])));

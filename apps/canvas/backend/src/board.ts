@@ -206,6 +206,9 @@ export function itemOf(raw: unknown): Item | string {
   return checked(`A ${kind}`, FIELDS[kind], from, { kind }) as Item | string;
 }
 
+/** The fields an item of a kind has. */
+export const fieldsOf = (kind: Kind): string[] => Object.keys(FIELDS[kind]);
+
 /** `item` with `patch` made in it: its kind and id stay, and a null takes an optional field away. A string is what is wrong. */
 export function patched(item: Item, patch: Patch): Item | string {
   const next: Record<string, unknown> = { ...item };

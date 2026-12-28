@@ -20,7 +20,7 @@ import { lay } from "alto-ui/lay";
 import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { mayGo, notAsRead } from "alto-ui/as-seen";
+import { mayGo, notDone } from "alto-ui/as-seen";
 import { revOf, sameNote, samePicture, type Saw } from "./saw";
 import { place } from "./order";
 
@@ -228,7 +228,7 @@ const BaselineHost = resource((file: BaselineFile) => {
     const there = state.notes.find((n) => n.id === id);
     if (!there) return;
     const more = there.picture !== undefined;
-    if (!mayGo({ text: there.text, rev: revOf(there), more }, rev, to === undefined ? undefined : words(to, more))) throw new StatewireReject(`Nothing was done. ${notAsRead("That note", rev, revOf(there), there.text)}`, { code: "stale" });
+    if (!mayGo({ text: there.text, rev: revOf(there), more }, rev, to === undefined ? undefined : words(to, more))) throw new StatewireReject(notDone({ what: "That note", named: rev, now: revOf(there), text: more ? JSON.stringify({ text: there.text, picture: there.picture }) : there.text }), { code: "stale" });
   };
   const mcp = useMcpServer({
     name: "baseline",
@@ -251,10 +251,13 @@ const BaselineHost = resource((file: BaselineFile) => {
         annotations: { idempotentHint: true },
         execute: async ({ id, text, rev }, { caller }) => {
           asRead(id, rev, text);
+          const was = state.notes.find((n) => n.id === id);
+          // The rev is of its picture too. With an old one, words that were there already say nothing of that.
+          const read = !!was && (rev === revOf(was) || was.picture === undefined);
           const done = commands.as(caller).change(id, text);
           // Before anything is waited for: another call may change it.
           const now = state.notes.find((n) => n.id === id);
-          return { ...(await done), ...(now && { rev: revOf(now) }) };
+          return { ...(await done), ...(read && now && { rev: revOf(now) }) };
         },
       }),
       move: tool({
