@@ -613,16 +613,17 @@ export const useNarrow = () =>
 /**
  * A field whose words are the file's: spread what it answers on an input or a textarea. They are saved as they are typed, or
  * with `typing: false` once it is left. Somebody else's change shows in it unless this person is in the middle of one, and
- * words that couldn't be saved stay. `save` answers whether it worked.
+ * words that couldn't be saved stay. `save` answers whether it worked. `leaving`: the page is going, so it has to be sent or
+ * kept before anything is waited for.
  */
-export function useDraft(value: string, save: (text: string) => Promise<boolean>, { typing = true, required = false } = {}) {
+export function useDraft(value: string, save: (text: string, leaving?: boolean) => Promise<boolean>, { typing = true, required = false } = {}) {
   const [draft, setDraft] = useState<{ text: string; dirty: boolean }>();
   const sent = useRef<string>(undefined);
-  const commit = () => {
+  const commit = (leaving = false) => {
     const text = draft?.dirty ? draft.text.trim() : undefined;
     if (text === undefined || text === sent.current || (required && !text)) return;
     sent.current = text;
-    void save(text).then((kept) => {
+    void save(text, leaving).then((kept) => {
       if (sent.current === text) sent.current = undefined;
       if (kept) setDraft((now) => (now?.text.trim() === text ? { ...now, dirty: false } : now));
     });
@@ -636,6 +637,12 @@ export function useDraft(value: string, save: (text: string) => Promise<boolean>
   }, [typing, draft]);
   // Gone with its panel: what is in it is saved first.
   useEffect(() => () => latest.current(), []);
+  // So too as the page goes, when no pause and no blur comes any more; before what sends or keeps the page's changes hears it (capture).
+  useEffect(() => {
+    const leave = () => latest.current(true);
+    addEventListener("pagehide", leave, true);
+    return () => removeEventListener("pagehide", leave, true);
+  }, []);
   return {
     value: draft && (draft.dirty || draft.text.trim() === value) ? draft.text : value,
     onChange: (e: { target: { value: string } }) => setDraft({ text: e.target.value, dirty: true }),
