@@ -305,8 +305,13 @@
   top: 0;
   right: 0;
 }
+/* The list, its sections and the phone's row cut off what is above and below them, so the ring goes inside, clear of the icon. */
+.ex-chapters :is(a, summary, button):focus-visible {
+  outline-offset: -2px;
+}
 .ex-chapters summary {
-  padding-block: 10px;
+  margin-inline: -4px;
+  padding: 10px 4px;
   font: var(--text-body-strong);
 }
 .ex-chapters details + details {
@@ -336,7 +341,6 @@
       display: grid;
       grid-template-rows: max-content minmax(0, 0fr);
       overflow-y: clip;
-      overflow-clip-margin: 4px;
     }
     .ex-chapters details[open] {
       grid-template-rows: max-content minmax(0, 1fr);
@@ -786,7 +790,6 @@
     display: grid;
     grid-template-rows: max-content minmax(0, 1fr);
     overflow-y: clip;
-    overflow-clip-margin: 4px;
     gap: 0;
     max-height: none;
   }
@@ -907,8 +910,8 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    margin-right: auto;
-    padding: 10px 2px;
+    margin: 0 auto 0 -4px;
+    padding: 10px 6px;
     background: transparent;
     color: var(--ink-secondary);
     border: 0;
