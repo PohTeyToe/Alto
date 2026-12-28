@@ -18,8 +18,12 @@ const SPAN_MS = 10_000;
 const MANY = 70;
 
 const recent: number[] = [];
-/** Router indices can be reused after Back and a new push. Only the original key can take the write. */
-type Waiting = { key: string | undefined; write: PageWrite; put: (write: PageWrite) => void };
+/**
+ * What waits for a step, by its index. A replace gives the same step a new key (Layout's, as the side window opens or
+ * closes), so while the step shows its index is enough. Once Back or Forward has `left` it, a new push may take that
+ * index: from then on only the step with this key is still the same one.
+ */
+type Waiting = { key: string | undefined; write: PageWrite; put: (write: PageWrite) => void; left?: boolean };
 const pending = new Map<number | undefined, Waiting>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let last = -Infinity;
@@ -37,11 +41,22 @@ function canPush(): boolean {
 
 const stepShown = () => window.history.state as { idx?: number; key?: string } | null;
 
-/** What the step that shows will say once a gathered write is in; undefined with none waiting for it. */
-export function waiting(): PageWrite | undefined {
+/** What waits for the step that shows. One replaced by another file's, or by another page of Alto's own, has none. */
+function waitingHere(): Waiting | undefined {
   const step = stepShown();
   const item = pending.get(step?.idx);
-  return item && item.key === step?.key ? item.write : undefined;
+  if (!item || item.key === step?.key) return item;
+  const here = window.location.pathname;
+  const to = new URL(item.write.url, window.location.origin).pathname;
+  const id = activeAppId(here);
+  if (item.left || id !== activeAppId(to) || (id === undefined && to !== here)) return undefined;
+  item.key = step?.key;
+  return item;
+}
+
+/** What the step that shows will say once a gathered write is in; undefined with none waiting for it. */
+export function waiting(): PageWrite | undefined {
+  return waitingHere()?.write;
 }
 
 /** The step that shows takes `write`, by `put`, which throws when the browser refuses it: at once, or with what else comes soon. */
@@ -63,10 +78,9 @@ function writeNow(): void {
   clearTimeout(timer);
   timer = undefined;
   const step = stepShown();
-  const now = pending.get(step?.idx);
-  if (!now) return;
+  const now = waitingHere();
   pending.delete(step?.idx);
-  if (now.key !== step?.key) return;
+  if (!now) return;
   last = performance.now();
   try {
     now.put(now.write);
@@ -78,7 +92,15 @@ function writeNow(): void {
 }
 
 // Restore the destination before React Router reads its state.
-window.addEventListener("popstate", writeNow, { capture: true });
+window.addEventListener(
+  "popstate",
+  () => {
+    writeNow();
+    const shown = stepShown()?.idx;
+    for (const [idx, item] of pending) if (idx !== shown) item.left = true;
+  },
+  { capture: true },
+);
 window.addEventListener("pagehide", writeNow);
 
 /**
