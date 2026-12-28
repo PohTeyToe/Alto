@@ -1547,7 +1547,7 @@ export class AppRunner extends DurableObject<Env> {
       knew = true;
     }
     if (this.#grants().grants[user]) {
-      await this.#setRole(meta, user, null, { type: "left" });
+      await this.#setMember(meta, user, null, { left: true });
       knew = true;
     }
     // Sent later, it would have the index know them again.
@@ -3601,7 +3601,7 @@ export class AppRunner extends DurableObject<Env> {
     // DELETE { user: <self> }: anyone but the owner leaves (the file's owner, not isOwner: a cap makes that false for them
     // too), and never from a file another app shows (alto.embedFile), where nothing changes the file.
     if (request.method === "DELETE" && meta.owner !== user && !call.cap && body?.user === user) {
-      await this.#setRole(meta, user, null, { type: "left" });
+      await this.#setMember(meta, user, null, { left: true });
       return json({ left: true });
     }
     if (!isOwner) return fail("forbidden", "Only the live file's owner can change members.", 403);
@@ -3651,31 +3651,32 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The share links that go with what `who` loses as they become `role`: the one they came by, and those there were as they
    * handed the file over (hand-over.ts), whose keys they saw, unless they keep what it gives. A link raises whoever opens it (#join), so an editor's
-   * can't stay with someone lowered.
+   * can't stay with someone lowered. Who `left` by themselves keeps the one they came by, and may come back by it.
    */
-  #linksLost(who: string, role: GrantRole | null): Link[] {
+  #linksLost(who: string, role: GrantRole | null, left = false): Link[] {
     const was = this.#grants().grants[who];
     if (role !== null && !(role === "viewer" && was === "editor")) return [];
     const via = this.#vias()[who]?.via;
     const seen = this.#kv.get<Record<string, string[]>>("hand-links")?.[who];
-    return Object.values(this.#kv.get<Record<string, Link>>("links") ?? {}).filter((l) => (l.id === via || seen?.includes(l.id)) && l.revokedAt === undefined && (role === null || l.role === "editor"));
+    return Object.values(this.#kv.get<Record<string, Link>>("links") ?? {}).filter((l) => ((l.id === via && !left) || seen?.includes(l.id)) && l.revokedAt === undefined && (role === null || l.role === "editor"));
   }
 
   /**
-   * Makes `who` a `role` of the file (null: off it), as its owner says or an admin of Alto (platformAdminSet), and ends
+   * Makes `who` a `role` of the file (null: off it), as its owner says or an admin of Alto (platformAdminSet), or as they
+   * leave it themselves (`left`), and ends
    * the share links that go with what they lose (#linksLost): a live one is replaced, so there is still one of that role to
    * hand out. Only the new links' keys are waited for. Then everything is one write, with nothing awaited from `before` on,
    * which sees the file as it is written to: it may refuse, or write along. Answers a link that took an old one's place.
    */
-  async #setMember(meta: Meta, who: string, role: GrantRole | null, before?: () => AdminRefusal | undefined): Promise<{ refused: AdminRefusal } | { rotated?: { id: string; key: string; role: GrantRole } }> {
+  async #setMember(meta: Meta, who: string, role: GrantRole | null, { before, left = false }: { before?: () => AdminRefusal | undefined; left?: boolean } = {}): Promise<{ refused: AdminRefusal } | { rotated?: { id: string; key: string; role: GrantRole } }> {
     let lost: Link[];
     let made: { link: Link; key: string }[];
     const ids = (links: Link[]) => links.map((l) => l.id).join();
     do {
-      lost = this.#linksLost(who, role);
+      lost = this.#linksLost(who, role, left);
       made = await Promise.all(lost.filter((l) => linkState(l, Date.now()) === "live").map((l) => makeLink(this.#linkSecret(), l.role, meta.owner, Date.now(), l)));
       // Another change came in while the keys were made: from the start.
-    } while (ids(this.#linksLost(who, role)) !== ids(lost));
+    } while (ids(this.#linksLost(who, role, left)) !== ids(lost));
     const refused = before?.();
     if (refused) return { refused };
     const was = this.#grants().grants[who];
@@ -3684,12 +3685,14 @@ export class AppRunner extends DurableObject<Env> {
       this.#unindexed("links");
     }
     // What the owner takes away stays away (#joinCaps). Leaving on one's own changes nothing here.
-    const caps = this.#joinCaps();
-    if (role === "editor") delete caps[who];
-    else if (role === null || was === "editor" || who in caps) caps[who] = role;
-    this.#kv.put("join-cap", caps);
+    if (!left) {
+      const caps = this.#joinCaps();
+      if (role === "editor") delete caps[who];
+      else if (role === null || was === "editor" || who in caps) caps[who] = role;
+      this.#kv.put("join-cap", caps);
+    }
     // It writes the role before it waits for anything.
-    await this.#setRole(meta, who, role);
+    await this.#setRole(meta, who, role, left ? { type: "left" } : {});
     if (lost.length) await this.#index(meta, "links");
     const [one] = made;
     return one ? { rotated: { id: one.link.id, key: one.key, role: one.link.role } } : {};
@@ -4077,7 +4080,7 @@ export class AppRunner extends DurableObject<Env> {
     if ("refused" in first) return first;
     const { id, person, role, owner, was, link, until } = input;
     if (role === "signer") return { refused: CHANGED_SINCE };
-    const r = await this.#setMember(this.#meta()!, person, role, () => {
+    const r = await this.#setMember(this.#meta()!, person, role, { before: () => {
       const now = this.#adminLook(input);
       if ("refused" in now) return now.refused;
       if (Date.now() > until || now.ok.owner !== owner || now.ok.role !== was || now.ok.link !== link) return CHANGED_SINCE;
@@ -4089,7 +4092,7 @@ export class AppRunner extends DurableObject<Env> {
       }
       this.#kv.put("admin-made", withMade(this.#kv.get<AdminMade>("admin-made"), id, Date.now()));
       return undefined;
-    });
+    } });
     return "refused" in r ? r : { ok: true };
   }
 
