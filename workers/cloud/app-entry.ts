@@ -32,6 +32,8 @@ import type { AppPerson } from "./people";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
 import { AGENT_REFUSED } from "./names";
+import { DAY_OVER, guestMay, isGuest } from "./guest-id";
+import { guestApp } from "./guest";
 import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
 
 /**
@@ -146,6 +148,9 @@ function forwardedHeaders(request: Request): Headers {
 /** Whose id in an app a token named (people.ts), by app and id: a pair never changes. */
 const ownIds = new Map<string, string>();
 
+/** Guests' drafts their runners closed for the day, until when: by guest and file. */
+const shutUntil = new Map<string, number>();
+
 /** What the shell names its browser (DEVICE_HEADER). */
 const DEVICE = /^[0-9a-f-]{36}$/;
 
@@ -230,6 +235,23 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // What only Alto's shell does (Trash, deleting, sharing, opening to the web, agents, room): never an app's own call.
     if (direct && shellOnlyCall(url.pathname.slice(API_PREFIX.length - 1), request.method)) {
       return fail("shell-only", "Only Alto itself makes this call. An app can't delete, restore, fork, join or share a file, or change its web access, storage, agents or network.", 403);
+    }
+    // Someone without an account (guest.ts): their own drafts of two apps, which their runners check are theirs.
+    const guest = isGuest(claims.sub);
+    if (guest) {
+      const no = () => fail("guest", "Sign in to do that.", 403);
+      if (target.kind !== "actor" || !(await guestApp(this.ctx.exports, claims.aud))) return no();
+      if (this.env.GUEST_LIMIT && !(await this.env.GUEST_LIMIT.limit({ key: claims.sub })).success) return fail("too-many", "Too many at once.", 429);
+      // Deleted for good at once: a guest has no Trash.
+      if (target.call === "_delete" && request.method === "POST" && request.headers.get(SHELL_CALL_HEADER) === "1") {
+        const id = liveWorkerId({ host: "cloud", name: target.className, key: target.name });
+        const gone: boolean = await this.ctx.exports.Guest.getByName(claims.sub).delete(id);
+        return gone ? json({ deleted: Date.now(), purged: true }) : fail("no-actor", "This live file does not exist.", 404);
+      }
+      if (!guestMay(target, request.method)) return no();
+      // Closed for the day: its runner isn't asked again.
+      const until = shutUntil.get(`${claims.sub} ${target.name}`) ?? 0;
+      if (until > Date.now()) return fail("guest-day", DAY_OVER, 429, { until });
     }
     if (target.kind === "whoami") return json({ user: await this.#idIn(app, claims.sub), app: claims.aud });
     if (target.kind === "agree") {
@@ -358,6 +380,11 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     } catch (e) {
       await unmake();
       throw e;
+    }
+    if (guest && res.status === 429 && target.kind === "actor") {
+      const said = (await res.clone().json().catch(() => null)) as { error?: unknown; until?: unknown } | null;
+      if (shutUntil.size >= 10_000) shutUntil.clear();
+      if (said?.error === "guest-day" && typeof said.until === "number") shutUntil.set(`${claims.sub} ${target.name}`, said.until);
     }
     if (res.status !== 201) await unmake();
     if (target.kind === "create" && res.ok) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(app);

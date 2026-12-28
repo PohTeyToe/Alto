@@ -351,7 +351,8 @@ export class AppStore extends DurableObject<Env> {
     const did = kv.get<string>("did");
     const feeds = kv.get<string[]>("feeds") ?? [];
     const live = this.ctx.storage.sql
-      .exec(`SELECT class, name FROM rooms WHERE deleted IS NULL`)
+      // A guest's draft lives a day, and moves to a new build when it is opened.
+      .exec(`SELECT class, name FROM rooms WHERE deleted IS NULL AND owner NOT GLOB 'guest_*'`)
       .toArray()
       .map((r) => ({ className: r.class as string, name: r.name as string }));
     // Nothing to follow: no LiveWorker, or no feed. A LiveWorker's next request starts it again.
@@ -393,6 +394,17 @@ export class AppStore extends DurableObject<Env> {
     kv.put("feeds-seen", seen);
     kv.delete("feed-seen");
     kv.put("feed-retry", again);
+  }
+
+  /**
+   * A guest's file is `person`'s now (guest.ts), who may go over what they may own by it. With `home`, it is their home file
+   * too while they have none. The guest's id here never becomes theirs: a token that names it would open all their files.
+   * Answers whether it is their home file.
+   */
+  claimGuest(className: string, name: string, guest: string, person: string, home: boolean): boolean {
+    this.#people.of(person);
+    this.ctx.storage.sql.exec(`UPDATE rooms SET owner = ? WHERE class = ? AND name = ? AND owner = ?`, person, className, name, guest);
+    return home && this.setHome(person, className, name).name === name;
   }
 
   /** The user's home file of this app, if it has one. */

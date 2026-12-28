@@ -21,8 +21,9 @@ import { AgentGrants, PREFIX as AGENT_PREFIX, isRefusal, type AgentGrant, type A
 import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
-import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
+import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { Schedules } from "./schedules";
+import { DAY_OVER, GUEST, GUEST_COST, isGuest, nextDay } from "./guest-id";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
@@ -362,6 +363,21 @@ const INDEX_WAIT_MAX_MS = 6 * 3600_000;
 /** How long the index is waited for: by whoever made the change, and by a wake that has more to do. An answer that comes later still counts. */
 const INDEX_SEND_MS = 10_000;
 
+/** What a guest's draft cost on a day (UTC), and has left of what it was given (GUEST_COST). "reading": nobody writes to it any more that day; "closed": nor reads it. */
+interface GuestAccount {
+  day: number;
+  state: "open" | "reading" | "closed";
+  spent: number;
+  left: number;
+}
+/** How often an awake draft counts its time. */
+const GUEST_CLOCK_MS = 30_000;
+/** What its guest's other drafts hold is asked again after this, when it didn't grow itself. */
+const GUEST_ROOM_MS = 5_000;
+const today = () => Math.floor(Date.now() / 86_400_000);
+/** A guest's use of their draft is written down this often at most. */
+const GUEST_SEEN_MS = 10 * 60_000;
+
 interface Pending {
   hash: string;
   version: string;
@@ -675,7 +691,8 @@ export class AppRunner extends DurableObject<Env> {
       const store = this.#store(call.app);
       const record: Deployed | null = call.client.hash ? await store.get(call.client.hash) : null;
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: call.client.hash ?? "" });
-      const over = await overFiles(this.ctx.exports, user);
+      // A guest's are counted by their Guest, the only one to make them (guest.ts).
+      const over = isGuest(user) ? undefined : await overFiles(this.ctx.exports, user);
       if (over) return over;
       if (!(await store.claimLiveWorker(target.className, target.name, user, record.bundleHash))) {
         const no = await unclaimed(store, record.bundleHash);
@@ -689,6 +706,10 @@ export class AppRunner extends DurableObject<Env> {
       log("instance-started", { app: call.app, version: record.version });
     }
     if (meta.app !== call.app || meta.className !== target.className) return fail("bad-call", "LiveWorker mismatch.", 400);
+    if (isGuest(user) && target.call !== "_create") {
+      const refused = await this.#guestRefused(call);
+      if (refused) return refused;
+    }
     let isOwner = meta.owner === user;
     let roles = rolesOf(this.#grants(), user);
     const isMember = roles.length > 0;
@@ -960,6 +981,7 @@ export class AppRunner extends DurableObject<Env> {
       holds: () => this.#roleNow(user) === (roleThen ?? null) && (!agent || this.#agents().get(agent.id) !== undefined),
       refused: () => (agent ? agentRefused() : fail("access-changed", "Your access to this file changed while it answered. Try again.", 403)),
     };
+    if (isGuest(user) && isLongLived(res)) this.#guestUsed(meta, false);
     return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, access, agent && call.agent ? call.agent.exp * 1000 : undefined);
   }
 
@@ -1064,6 +1086,173 @@ export class AppRunner extends DurableObject<Env> {
     if (!inTrash()) await this.#store(meta.app).restore(meta.className, meta.name);
   }
 
+  // --- A draft of someone without an account (guest.ts)
+
+  /** Why a guest's call goes no further, or undefined; one that does costs (#guestSpend). Read-only today, it goes on as a viewer's. */
+  async #guestRefused(call: Call): Promise<Response | undefined> {
+    const { user } = call;
+    // It went to an account: the page asks for a new token, and gets that account's (@alto-os/sdk's dbat.ts).
+    const others = () => (this.#meta()?.owner === user ? undefined : fail("bad-token", "This draft isn't this visitor's.", 401));
+    const refused = others();
+    if (refused) return refused;
+    if (this.#guestAccount()?.day !== today()) {
+      await this.#guestAsk(GUEST_COST.start);
+      const now = others();
+      if (now) return now;
+    }
+    const account = this.#guestAccount();
+    if (account?.day !== today()) return fail("try-again", "Alto was interrupted. Try again.", 503);
+    if (account.state !== "open") call.cap = "viewer";
+    if (account.state === "closed") return fail("guest-day", DAY_OVER, 429, { until: nextDay() });
+    this.#guestClock();
+    this.#guestSpend(GUEST_COST.request);
+    return undefined;
+  }
+
+  /** Today's account of the draft, or an earlier day's: kept each time it asks for more, and as the draft goes to rest. */
+  #guestAccountNow?: GuestAccount;
+  #guestAccount(): GuestAccount | undefined {
+    return (this.#guestAccountNow ??= this.#kv.get<GuestAccount>("guest-account"));
+  }
+  #guestKeep(a: GuestAccount) {
+    this.#guestAccountNow = a;
+    this.#kv.put("guest-account", a);
+  }
+
+  /** The draft costs `cost`. Out of what it was given, it asks for more, or stops: first to be written, then to be read. */
+  #guestSpend(cost: number) {
+    const a = this.#guestAccount();
+    if (!a || !isGuest(this.#meta()?.owner ?? "")) return;
+    a.spent += cost;
+    a.left -= cost;
+    if (a.day !== today()) return void this.#guestAsk(GUEST_COST.start);
+    if (a.left > 0 || a.state === "closed") return;
+    if (a.state === "reading") {
+      this.#guestKeep({ ...a, state: "closed" });
+      this.#endFacet(FACET_RESTARTED);
+    } else if (a.spent >= GUEST_COST.draft) {
+      this.#guestRead(a);
+      // Read on its own account from here, it still counts for all.
+      this.ctx.waitUntil(this.ctx.exports.GuestCount.getByName("all").spend(this.#id(this.#meta()!), GUEST_COST.read).catch(() => {}));
+    }
+    else void this.#guestAsk(0);
+  }
+  /** Only read from now on, today. Its connections end, and come back as a viewer's. */
+  #guestRead(a: GuestAccount) {
+    // What it cost past what it was given is of that.
+    this.#guestKeep({ ...a, state: "reading", left: GUEST_COST.read + Math.min(0, a.left) });
+    log("guest-read-only", { app: this.#meta()?.app, dollars: a.spent / 1e6 });
+    this.#endFacet(FACET_RESTARTED);
+  }
+
+  #guestAsking?: Promise<void>;
+  /** Asks for GUEST_COST.batch more, and what it is behind; with `start`, for a new day. Not answered, it goes on for as much again at most. */
+  #guestAsk(start: number): Promise<void> {
+    return (this.#guestAsking ??= (async () => {
+      const meta = this.#meta()!;
+      const behind = start ? 0 : Math.max(0, -(this.#guestAccount()?.left ?? 0));
+      const more: boolean | undefined = await this.ctx.exports.GuestCount.getByName("all").spend(this.#id(meta), start + behind + GUEST_COST.batch).catch(() => undefined);
+      if (this.#meta()?.owner !== meta.owner) return;
+      const a = this.#guestAccount();
+      if (more === undefined) {
+        if (!start && a && a.left < -GUEST_COST.batch) this.#guestRead(a);
+        return;
+      }
+      const now: GuestAccount = start || !a ? { day: today(), state: "open", spent: start, left: 0 } : a;
+      if (more) this.#guestKeep({ ...now, left: now.left + behind + GUEST_COST.batch });
+      else this.#guestRead(now);
+    })().finally(() => (this.#guestAsking = undefined)));
+  }
+
+  /** While the draft is awake its time counts: until nothing is open on it, when it goes to sleep. */
+  #guestTimer?: ReturnType<typeof setTimeout>;
+  #guestClock() {
+    if (this.#guestTimer !== undefined) return;
+    const since = Date.now();
+    this.#guestTimer = setTimeout(() => {
+      void (async () => {
+        const a = this.#guestAccount();
+        if (!a || !isGuest(this.#meta()?.owner ?? "")) return void (this.#guestTimer = undefined);
+        this.#guestSpend(((Date.now() - since) / 1000) * GUEST_COST.second);
+        const open = this.#open.size > 0 || (this.#attached && (await this.#withFacet((facet) => facet.__altoOpen()).catch(() => false)) === true);
+        this.#guestTimer = undefined;
+        if (open) this.#guestClock();
+        else if (this.#guestAccount()) this.#guestKeep(this.#guestAccount()!);
+      })();
+    }, GUEST_CLOCK_MS);
+  }
+
+  /** The draft is in use: changed (`anew`), or a page has it open, which counts for GUEST.tabMs since then. No other call does. */
+  #guestUsed(meta: Meta, anew: boolean) {
+    const now = Date.now();
+    const last = this.#kv.get<number>("guest-anew");
+    if (last === undefined || (anew && now - last > GUEST_SEEN_MS)) this.#kv.put("guest-anew", now);
+    else if (now - last > GUEST.tabMs) return;
+    if (now - (this.#kv.get<number>("guest-opened") ?? 0) <= GUEST_SEEN_MS) return;
+    this.#kv.put("guest-opened", now);
+    this.ctx.waitUntil(this.ctx.exports.Guest.getByName(meta.owner).seen(this.#id(meta), now).catch(() => {}));
+  }
+
+  /** The facet wrote `writes` rows and heard `heard` messages in all since it started. */
+  #guestWrote(writes: number, heard?: number) {
+    const meta = this.#meta();
+    if (!meta || !isGuest(meta.owner)) return;
+    const since = (now: number, was: number) => (now >= was ? now - was : now);
+    const rows = since(writes, this.#guestTold.writes);
+    const messages = heard === undefined ? 0 : since(heard, this.#guestTold.heard);
+    this.#guestTold = { writes, heard: heard ?? this.#guestTold.heard };
+    // One row is no change: a page that comes back says so once a day (@alto-os/sdk's statewire-serve.ts). A command writes two.
+    if (rows > 1) this.#guestUsed(meta, true);
+    this.#guestSpend(rows * GUEST_COST.row + messages * GUEST_COST.message);
+  }
+  #guestTold = { writes: 0, heard: 0 };
+  /** When it last asked what the guest's other drafts leave it. */
+  #guestMeasured = 0;
+
+  /** Asks what the guest's other drafts leave this one: one of them went, or a write here was refused. */
+  async platformGuestRoom(): Promise<void> {
+    if (isGuest(this.#meta()?.owner ?? "")) await this.#tellStored({ again: true });
+  }
+
+  /** When its guest last opened it, and whether a page has it open now, not forgotten; null when it is gone or isn't a guest's. Starts nothing: with no facet running, nothing is open. */
+  async platformGuestUse(): Promise<{ opened: number; open: boolean } | null> {
+    await this.#notRestoring();
+    const meta = this.#meta();
+    if (!meta || meta.purging || !isGuest(meta.owner)) return null;
+    const forgotten = Date.now() - (this.#kv.get<number>("guest-anew") ?? 0) > GUEST.tabMs;
+    const open = !forgotten && (this.#open.size > 0 || (this.#attached && (await this.#withFacet((facet) => facet.__altoOpen())) === true));
+    return { opened: this.#kv.get<number>("guest-opened") ?? 0, open };
+  }
+
+  /**
+   * The draft of guest `from` is `to`'s from now on (Guest.claim), and keeps its id. In it `to` goes by the id the guest
+   * had there: an open page's changes that wait are that id's, and what is in the file names it. Only here: in the app's
+   * store the guest's id is never theirs. What the guest had open ends, and comes back as `to`. False: there is no such file.
+   */
+  async platformClaim(from: string, to: string): Promise<boolean> {
+    await this.#notRestoring();
+    const was = this.#meta();
+    if (!was || was.purging) return false;
+    if (was.owner === from) {
+      const id = await this.#idOf(from);
+      const meta = this.#meta();
+      if (!meta || meta.purging) return false;
+      if (meta.owner === from) {
+        const { [from]: _, ...ids } = this.#kv.get<Record<string, string>>("ids") ?? {};
+        this.#kv.put("ids", { ...ids, [to]: id });
+        this.#kv.put("meta", { ...meta, owner: to });
+        for (const key of ["guest-anew", "guest-opened", "guest-account", "guest-most"]) this.#kv.delete(key);
+        this.#guestAccountNow = undefined;
+        this.#endFacet(FACET_RESTARTED);
+        log("guest-claimed", { app: meta.app });
+      }
+    }
+    if (this.#meta()?.owner !== to) throw new Error("This draft is someone else's.");
+    const size = this.#kv.get<number>("size");
+    await (size === undefined ? this.#tellStored({ again: true }) : this.#sized(size));
+    return true;
+  }
+
   /** Its owner's file tree (drive.ts), which names and places it. */
   #drive(meta: Meta) {
     return this.ctx.exports.Drive.getByName(meta.owner);
@@ -1071,6 +1260,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** Refuses to let anyone else at a draft (people, links, the open web) before its owner saves it; also while the Drive can't say. */
   async #refuseDraft(meta: Meta, before: string): Promise<Response | undefined> {
+    if (isGuest(meta.owner)) return fail("draft", `Sign in and save this file before ${before}.`, 409);
     try {
       const [named]: (DriveFile | null)[] = await this.#drive(meta).names([{ app: meta.app, id: this.#id(meta) }]);
       return named?.draft ? fail("draft", `Save this file to your Drive before ${before}.`, 409) : undefined;
@@ -1102,6 +1292,8 @@ export class AppRunner extends DurableObject<Env> {
 
   /** The file's entry in its owner's Drive (its name and path); null when it has none or the Drive doesn't answer. */
   async #named(meta: Meta): Promise<(DriveFile & { path?: string[] }) | null> {
+    // A guest has no Drive, and asking would make one.
+    if (isGuest(meta.owner)) return null;
     const [named]: ((DriveFile & { path?: string[] }) | null)[] = await this.#drive(meta)
       .names([{ app: meta.app, id: this.#id(meta) }])
       .catch(() => [null]);
@@ -1511,6 +1703,8 @@ export class AppRunner extends DurableObject<Env> {
       ...(address ? { address } : {}),
       // Room for its blobs, and the most this host gives (Alto's prompt asks for more within it).
       storage: (await this.#blobs()).room(),
+      // A guest's draft that is only read today, and until when (guest.ts).
+      ...(isGuest(meta.owner) && this.#guestAccount()?.state === "reading" ? { guestDay: { state: "reading" as const, until: nextDay() } } : {}),
       running: running && { version: running.version, build: running.build, hash: running.bundleHash },
       // What this file's host does that one from before didn't: "file-fetch", it takes and makes calls from other
       // files of its app (env.alto.files.fetch).
@@ -2372,6 +2566,7 @@ export class AppRunner extends DurableObject<Env> {
           ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
           // Its owner's storage is full: the runtime keeps its database from growing.
           full: this.#kv.get<string>("stored-full"),
+          ...(isGuest(meta.owner) ? { most: this.#kv.get<number>("guest-most") ?? GUEST.bytes } : {}),
         };
         try {
           await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), info);
@@ -2583,6 +2778,7 @@ export class AppRunner extends DurableObject<Env> {
     void (async () => {
       const n: unknown = await this.#withFacet((facet) => facet.__altoWrites());
       if (typeof n !== "number" || n === this.#changes) return;
+      this.#guestWrote(n);
       const seen = this.#changes;
       this.#changes = n;
       // Unknown before (#changesFirst couldn't read it), or the facet started again with nothing written since.
@@ -2593,8 +2789,9 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** The facet's own word that its WebSockets' messages wrote rows, `writes` in all since it started (runtime.ts #wrote): no request of theirs passes here. */
-  async platformChanged(writes: unknown): Promise<void> {
+  async platformChanged(writes: unknown, heard?: unknown): Promise<void> {
     if (typeof writes !== "number" || !this.#deliverable()) return;
+    this.#guestWrote(writes, typeof heard === "number" ? heard : undefined);
     this.#changes = writes;
     this.#changedAt = Date.now();
     this.#tellUpdated();
@@ -2650,6 +2847,15 @@ export class AppRunner extends DurableObject<Env> {
    * (assistant-ui/alto#69).
    */
   async #measure() {
+    if (this.#running() && isGuest(this.#meta()?.owner ?? "")) {
+      // At every write: how big it may get depends on what the guest's other drafts hold now.
+      const size = Number(await this.#withFacet((facet) => facet.__altoSize()));
+      const grew = size !== this.#kv.get<number>("size");
+      if (grew) this.#kv.put("size", size);
+      else if (Date.now() - this.#guestMeasured < GUEST_ROOM_MS) return;
+      this.#guestMeasured = Date.now();
+      return void (await this.#tellStored({ again: true }));
+    }
     if (this.#kv.get("stored-full")) await this.#recheckFull();
     if (this.#writes++ % 25 === 0 && this.#running()) {
       await this.#sized(Number(await this.#withFacet((facet) => facet.__altoSize())));
@@ -2694,6 +2900,18 @@ export class AppRunner extends DurableObject<Env> {
       if (!meta || (!gone && (meta.forking || meta.purging))) return void admitted?.();
       const bytes = gone ? 0 : (await this.#stored()) + ask;
       if (!ask && bytes === this.#storedTold && !again && !gone) return undefined;
+      if (isGuest(meta.owner)) {
+        if (gone) return undefined;
+        const { ok, used, limit }: { ok: boolean; used: number; limit: number } = await this.ctx.exports.Guest.getByName(meta.owner).room(this.#id(meta), bytes, ask > 0);
+        if (!ok) return GUEST_FULL;
+        admitted?.();
+        // What is left for its database, by what everything else of the guest's holds.
+        const most = Math.max(limit - used + (this.#kv.get<number>("size") ?? 0), GUEST.floorBytes);
+        if (this.#meta()?.owner !== meta.owner || most === this.#kv.get("guest-most")) return undefined;
+        this.#kv.put("guest-most", most);
+        if (this.#attached) await this.#withFacet((facet) => facet.__altoMost(most)).catch(() => {});
+        return undefined;
+      }
       const use: StorageUse & { ok: boolean } = await this.ctx.exports.Workspace.getByName(meta.owner).storageSet(meta.owner, "files", fileKey(meta), bytes, ask > 0);
       if (use.ok) admitted?.();
       if (gone || this.#meta()?.purging) return undefined;
@@ -2739,6 +2957,12 @@ export class AppRunner extends DurableObject<Env> {
   /** The runtime's word (runtime.ts sayFull) that a write of `caller`'s was refused: Alto says why in their open pages. */
   async platformRefused(what: unknown, caller: unknown, scheduled = false, attachment = false, before?: unknown): Promise<void> {
     const meta = this.#meta();
+    // A guest has no Home that hears it, nor an Inbox: their app says it. Their other drafts may hold less by now.
+    if (meta && isGuest(meta.owner)) {
+      if (Date.now() - this.#guestMeasured < 1000) return;
+      this.#guestMeasured = Date.now();
+      return this.platformGuestRoom();
+    }
     if (!meta || (what !== "owner" && what !== "file")) return;
     const user = await this.#userOf(caller);
     const now = Date.now();
@@ -3757,6 +3981,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!m || typeof m.title !== "string" || !m.title.trim()) throw new Error("notify({ title, body?, user?, key? })");
     const key = appNoticeKey(meta.app, this.#id(meta), m.key, "notify");
     const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, await this.#noticeFor(m.user));
+    if (isGuest(user)) return false;
     if (this.#over("notify-rate", 3600_000, LIMITS.notifyPerHour)) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
     const title = noticeText(m.title).slice(0, 200);
     if (!title) throw new Error("notify({ title, body?, user?, key? })");
@@ -3787,6 +4012,7 @@ export class AppRunner extends DurableObject<Env> {
     const m = message as { key?: unknown; user?: unknown } | null;
     const key = appNoticeKey(meta.app, this.#id(meta), m?.key ?? null, "removeNotification");
     const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, await this.#noticeFor(m?.user), "removeNotification");
+    if (isGuest(user)) return false;
     await this.ctx.exports.Inbox.getByName(user).remove(key!);
     log("notify-remove", { app: meta.app });
     return true;
@@ -4266,6 +4492,7 @@ export class AppRunner extends DurableObject<Env> {
   }
   /** The file's address in the shell, without its origin: /<owner's handle>/<folders>/<name>. */
   async #addressPath(meta: Meta): Promise<string | undefined> {
+    if (isGuest(meta.owner)) return undefined;
     const [handle, named]: [string | null, (DriveFile & { path?: string[] }) | null] = await Promise.all([
       this.ctx.exports.Directory.getByName("all").handleOf(meta.owner),
       this.#named(meta),
@@ -4662,7 +4889,7 @@ export class AppRunner extends DurableObject<Env> {
     let known = this.#kv.get<Record<string, Profile>>("profiles") ?? {};
     const looked = this.#kv.get<Record<string, number>>("profile-lookups") ?? {};
     const now = Date.now();
-    const missing = ids.filter((u) => !known[u] && (looked[u] ?? 0) < now - LIMITS.profileLookupMs).slice(0, 20);
+    const missing = ids.filter((u) => !isGuest(u) && !known[u] && (looked[u] ?? 0) < now - LIMITS.profileLookupMs).slice(0, 20);
     if (missing.length) {
       const found = await Promise.all(
         missing.map((u) => (this.ctx.exports.Inbox.getByName(u).profile() as Promise<Profile | null>).catch(() => null)),
@@ -4694,7 +4921,7 @@ export class AppRunner extends DurableObject<Env> {
     const n = ran?.hour === hour ? ran.n + 1 : 1;
     this.#kv.put("schedules-ran", { hour, n });
     let until = n >= LIMITS.schedulesPerFileHour ? (hour + 1) * 3600_000 : null;
-    if (until === null && n % LIMITS.schedulesTold === 0) {
+    if (until === null && n % LIMITS.schedulesTold === 0 && !isGuest(meta.owner)) {
       until = await this.ctx.exports.Workspace.getByName(meta.owner).schedulesRan(LIMITS.schedulesTold).catch(() => null);
     }
     if (until === null || this.#kv.get<number>("schedules-held") !== undefined) return;

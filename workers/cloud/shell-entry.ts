@@ -43,7 +43,7 @@ import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEven
 import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/lib/timings";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
-import { closeBroker, cloudDbatStore, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./dbat";
+import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./dbat";
 import { DECIDED_AGE_MAX_MS, type By } from "./decided";
 import type { AppPerson } from "./people";
 import { NO_STORE, fail, json } from "./answers";
@@ -56,8 +56,10 @@ import { STORE_CATALOG } from "./names";
 import { NOT_OFFERED, isOffered } from "./offers";
 import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, overBuilds, platformKeys, safeDecode, shellOrigins } from "./worker";
 import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
-import { CLIENT_IP_HEADER, PERSON_HEADER } from "../dashboard/src/lib/cloud-headers";
+import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER, PERSON_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
+import { guestCookie, guestOf, isGuest } from "./guest-id";
+import { guestApp, guestBusy, guestRoute, guestToken } from "./guest";
 
 class BodyTooBig extends Error {}
 
@@ -639,6 +641,32 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return r;
   }
 
+  // --- People without an account (guest.ts). `guest`: the value of their cookie, which the dashboard Worker keeps.
+
+  /**
+   * A token for an app's page in this host's own shell, for a guest with a draft of that app; nobody is signed in there. It
+   * names them by their id in the app, as a person's does (dbatMint). `set`: the cookie's next value, when it is due.
+   */
+  async guestMint({ guest, requester, issuer }: { guest: string; requester: Requester; issuer: string }): Promise<{ ok: true; token: string; expires_in: number; set?: string } | { ok: false; error: "login_required" }> {
+    const no = { ok: false, error: "login_required" } as const;
+    if (!shellOrigins(this.env).includes(issuer) || !("did" in requester) || requester.shell !== issuer) return no;
+    const { signing, verifying } = await platformKeys(this.ctx.exports);
+    const known = await guestOf(guest, verifying);
+    if (!known || (await guestBusy(this.env, known.guest)) || !(await guestApp(this.ctx.exports, requester.did))) return no;
+    const app = await storageDid(this.ctx.exports, requester.did);
+    if (!(await this.ctx.exports.Guest.getByName(known.guest).has(app))) return no;
+    const sub = ((await appStore(this.ctx.exports, app).peopleOf([known.guest])) as Record<string, AppPerson>)[known.guest]!.id;
+    const token = await mintDbatToken((await this.#dbatKey()).signing, { iss: issuer, aud: requester.did, sub, origin: requester.origin, scope: "app", own: true });
+    log("dbat-token", { via: "guest", kind: "app" });
+    return { ok: true, token, expires_in: DBAT_TOKEN_S, ...(known.old ? { set: await guestCookie(signing, known.guest) } : {}) };
+  }
+
+  /** They start to sign in: their drafts wait for it as if just opened. */
+  async guestSeen(guest: string): Promise<void> {
+    const known = await guestOf(guest, (await platformKeys(this.ctx.exports)).verifying);
+    if (known) await this.ctx.exports.Guest.getByName(known.guest).touch();
+  }
+
   // --- The Discord gate (discord.ts): the dashboard asks these for a person whose sign-in it verified.
 
   #discordStore = (): DiscordStore => this.ctx.exports.Directory.getByName("all");
@@ -751,6 +779,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // Shared between requests, safely (workers/cloud/auth.ts, sharedVerify): this request is kept alive until its verify is done.
     verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE.split(/\s+/).filter(Boolean) }), (error) => log("verify-retry", { error }));
     const p = await verifyShared(request, (promise) => this.ctx.waitUntil(promise));
+    if (p && isGuest(p.id)) return undefined;
     // Made by a page of somebody signed in here before: another person's account never takes it.
     const by = request.headers.get(PERSON_HEADER);
     if (p && by !== null && by !== p.id) throw new OtherPerson();
@@ -1292,6 +1321,19 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return json({ user: user ?? null, ...(user ? { handle: await this.ctx.exports.Directory.getByName("all").claim(user, person!.handle) } : {}) });
     }
     if (path === "/files" && request.method === "POST") return user ? createLiveFile(request, this.ctx.exports) : fail("signed-out", SHARE_SIGNED_IN, 401);
+    // People without an account (guest.ts): these, and an app token for their drafts. All else below is for who is signed in.
+    if (path === "/guest" || path.startsWith("/guest/")) return guestRoute(request, path, user, this.env, this.ctx.exports);
+    if (!user && path === "/token" && request.method === "POST" && request.headers.get(GUEST_HEADER)) {
+      const { signing, verifying } = await platformKeys(this.ctx.exports);
+      const known = await guestOf(request.headers.get(GUEST_HEADER), verifying);
+      if (known) {
+        if (await guestBusy(this.env, known.guest)) return fail("too-many", "Too many at once.", 429);
+        const { app, jkt } = ((await jsonBody(request)) as { app?: unknown; jkt?: unknown } | null | undefined) ?? {};
+        // Only while they have a draft of it: with none, and once an account has them, a cookie is good for nothing and runs out.
+        if (typeof app !== "string" || !(await guestApp(this.ctx.exports, app)) || !isJkt(jkt) || !(await this.ctx.exports.Guest.getByName(known.guest).has(await storageDid(this.ctx.exports, app)))) return fail("signed-out", "Sign in with assistant-ui.", 401);
+        return json(await guestToken(signing, known.guest, app, jkt), 200, known.old ? { [GUEST_SET_HEADER]: await guestCookie(signing, known.guest) } : {});
+      }
+    }
     if (!user) return fail("signed-out", "Sign in with assistant-ui.", 401);
     // The host a sign-in an app asks for goes to (?app=<DID>&flow=…, its /dbcr start's): the shell's question names it.
     if (path === "/sign-in-page" && request.method === "GET") {

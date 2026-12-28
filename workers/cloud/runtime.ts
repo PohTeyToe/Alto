@@ -336,6 +336,9 @@ function makeOAuth(state, later) {
 // SELECT), or a whole storage.transaction(), checked as it ends.
 const STORAGE_BYTES = __STORAGE_BYTES__;
 const STORAGE_FULL = "storage-full: This live file is over its " + ((STORAGE_BYTES / 1048576) | 0) + " MB storage quota. Remove something from it first.";
+// What a guest's draft says in place of that: it has a limit of its own (__altoMost).
+const GUEST_FULL = "storage-full: " + __GUEST_FULL__;
+const GUEST_FAST = "storage-full: This draft changes too fast. Wait a moment, or sign in.";
 // How big the file may grow while its owner's storage is full (person-storage.ts): small ones still can.
 const SMALL_BYTES = 1048576;
 
@@ -453,10 +456,11 @@ function sayFull(state, what, attachment = false, store = current(), size) {
 /**
  * The ctx the app's class gets: ctx with storage as a sealed, capped stand-in (seal), so the app never holds the real
  * storage, and so can't write around the quota (quota(): its bytes now; full(): why it may not grow at all past SMALL_BYTES, if so;
+ * most(): a guest's draft's own limit, if it is one; pace() throws when it writes too fast;
  * refused(what) hears which limit a write hit, and answers what to call with the file's size once that is settled). ctx.facets is left out: a facet's own facets
  * would be storage of their own, outside it.
  */
-function sealCtx(ctx, acceptWebSocket, quota, full, refused) {
+function sealCtx(ctx, acceptWebSocket, quota, full, refused, most, pace) {
   const storage = ctx.storage;
   const sql = storage.sql;
   const size = sizeReader(sql);
@@ -472,6 +476,11 @@ function sealCtx(ctx, acceptWebSocket, quota, full, refused) {
   };
   const check = (before) => {
     if (size() <= before) return;
+    if (size() > (most() ?? size())) {
+      // Its supervisor asks again what the guest's other drafts leave it.
+      report = refused("file");
+      throw new ERROR(GUEST_FULL);
+    }
     if (size() > quota()) {
       report = refused("file");
       throw new ERROR(STORAGE_FULL);
@@ -493,6 +502,7 @@ function sealCtx(ctx, acceptWebSocket, quota, full, refused) {
     if (READS[name] === true || (fn === exec && oneSelect(args[0]))) return apply(fn, real, args);
     depth++;
     try {
+      pace();
       return apply(transactionSync, storage, [
         () => {
           const before = size();
@@ -1197,6 +1207,13 @@ onAccepted((ws, inAccept) => {
 const CALLER_TAG = "appos.caller:";
 /** How often the supervisor hears that WebSocket messages keep changing the file (#wrote). */
 const TELL_CHANGED_MS = 30_000;
+/** The same in a guest's draft, whose limit depends on what their others hold. */
+const TELL_GUEST_MS = 5_000;
+const GUEST_BURST_ROWS = 250;
+const GUEST_BURST_MESSAGES = 2_000;
+/** The writes a guest's draft may do at once, and how many more each second. */
+const GUEST_AT_ONCE = 1_000;
+const GUEST_A_SECOND = 50;
 /** How long an attached facet runs its WebSockets' events before it asks its supervisor again whether it may (#whenAttached). */
 const ASK_MS = 60_000;
 /** How long a facet's prop room is good for once its host gave it: less than the 10 s a facet is idle before it hibernates. */
@@ -1276,6 +1293,16 @@ function wrap(Base, name) {
         sealed = sealCtx(ctx, accept, () => state.room || STORAGE_BYTES, () => (state.room ? undefined : state.full), (what) => {
           const store = current();
           return (bytes) => sayFull(state, what, false, store, bytes);
+        }, () => (state.room ? undefined : state.most), () => {
+          // One message can carry any number of a guest's commands, and nobody stops it half way: what it may write at once is
+          // no more than its draft may still cost once it is told to stop (workers/cloud/guest-id.ts GUEST_COST read).
+          if (state.room || state.most === undefined) return;
+          const now = DATE_NOW();
+          const left = (state.pace ?? GUEST_AT_ONCE) + (now - (state.paced ?? now)) * (GUEST_A_SECOND / 1000);
+          state.pace = left > GUEST_AT_ONCE ? GUEST_AT_ONCE : left;
+          state.paced = now;
+          if (state.pace < 1) throw new ERROR(GUEST_FAST);
+          state.pace--;
         });
       } else {
         // A host without a quota (app-stub, a host-kit host that sets none) still seals storage, for its rewind alone.
@@ -1414,17 +1441,23 @@ function wrap(Base, name) {
     #wrote() {
       const state = this.#state;
       const n = this.__altoWrites();
-      if (n === state.writes) return;
+      const guest = state.most !== undefined;
+      // A guest's messages cost their draft too (workers/cloud/guest-id.ts GUEST_COST), and many rows at once are told at once.
+      state.heard = (state.heard ?? 0) + 1;
+      const burst = guest && (n - (state.toldWrites ?? 0) >= GUEST_BURST_ROWS || state.heard - (state.toldHeard ?? 0) >= GUEST_BURST_MESSAGES);
+      if (n === state.writes && !burst) return;
       state.writes = n;
-      if (state.telling) return;
+      if (state.telling && !burst) return;
       const tell = () => {
         state.telling = false;
         state.told = Date.now();
+        state.toldWrites = state.writes;
+        state.toldHeard = state.heard;
         const p = state.platform;
-        if (p && typeof p.changed === "function") p.changed(state.writes).catch(() => {});
+        if (p && typeof p.changed === "function") p.changed(state.writes, state.heard).catch(() => {});
       };
-      const wait = (state.told ?? 0) + TELL_CHANGED_MS - Date.now();
-      if (wait <= 0) return tell();
+      const wait = (state.told ?? 0) + (guest ? TELL_GUEST_MS : TELL_CHANGED_MS) - Date.now();
+      if (wait <= 0 || burst) return tell();
       state.telling = true;
       setTimeout(tell, wait);
     }
@@ -1494,6 +1527,7 @@ function wrap(Base, name) {
       this.#state.platform = platform;
       this.#state.info = info;
       this.#state.full = own(info, "full");
+      this.#state.most = own(info, "most");
       this.#state.asked = DATE_NOW();
       this.#state.attached?.();
       return true;
@@ -1501,6 +1535,18 @@ function wrap(Base, name) {
     // Why the file may not grow past SMALL_BYTES now (its owner's storage is full), or undefined once it may again.
     __altoFull(why) {
       this.#state.full = why;
+    }
+    // How big a guest's draft may be now, with what their others hold.
+    __altoMost(bytes) {
+      this.#state.most = bytes;
+    }
+    // Whether a WebSocket is open here.
+    __altoOpen() {
+      const sockets = call("getWebSockets", this.#ctx, "getWebSockets", []);
+      for (let i = 0; i < sockets.length; i++) if (apply(WS_STATE, sockets[i], []) === 1) return true;
+      const accepted = acceptedSockets();
+      for (let i = 0; i < accepted.length; i++) if (apply(WS_STATE, own(accepted[i], 0), []) === 1) return true;
+      return false;
     }
     async fetch(request) {
       if (this.#unattached()) return new Response(UNATTACHED, { status: 503, headers: { [UNATTACHED_HEADER]: "1" } });
@@ -1626,10 +1672,7 @@ function wrap(Base, name) {
     // an event, or in sqlite_sequence. An app that keeps rows of its own from its start is never blank.
     __altoBlank() {
       if (this.#unattached()) return UNATTACHED_ANSWER;
-      const sockets = call("getWebSockets", this.#ctx, "getWebSockets", []);
-      for (let i = 0; i < sockets.length; i++) if (apply(WS_STATE, sockets[i], []) === 1) return false;
-      const accepted = acceptedSockets();
-      for (let i = 0; i < accepted.length; i++) if (apply(WS_STATE, own(accepted[i], 0), []) === 1) return false;
+      if (this.__altoOpen()) return false;
       const kv = read(REAL.kv, read(REAL.storage, this.#ctx, "storage"), "kv");
       if (!kv) return false;
       for (const _ of kv.list({ limit: 1 })) return false;
@@ -1880,6 +1923,9 @@ export function configVersion(config: Record<string, unknown>): string {
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }
 
+/** What a guest's draft at its limit refuses a write with (guest.ts). */
+export const GUEST_FULL = "This draft is full. Sign in for more room.";
+
 /** How the cloud runs every backend, its storage quota aside (AppRunner; scripts/check-runtime.mjs loads the same modules before a deploy). */
 export const CLOUD_BACKEND = { attachFirst: true, dropsKeys: true } as const;
 
@@ -1907,6 +1953,7 @@ export function backendModules(code: string, classes: string[], options: { attac
         .replace("__ATTACHER__", JSON.stringify(FACET_ATTACHER))
         .replace("__NO_METHOD__", JSON.stringify(FACET_NO_METHOD))
         .replace("__STORAGE_BYTES__", JSON.stringify(options.storageBytes ?? null))
+        .replace("__GUEST_FULL__", JSON.stringify(GUEST_FULL))
         .replace("__CLIENT_ID_NAME__", () => String(CLIENT_ID_NAME))
         .replace("__CLIENT_SECRET_NAME__", () => String(CLIENT_SECRET_NAME))
         // A function, so a `$` in a class name is the name's own, not a replacement pattern.

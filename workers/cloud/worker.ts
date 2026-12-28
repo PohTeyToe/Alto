@@ -24,7 +24,9 @@
 //   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
 //   GithubAccount   one per user: their connections (ConnectionsAccount, connections-account.ts)
 //   LiveFile        one per live file: no owner, the link is the key; text + live sync (livefile.ts)
-//   FileQuota       one per client IP: how many live files it made lately (livefile.ts)
+//   FileQuota       one per client IP and kind: how many live files, or drafts without an account, it made lately (livefile.ts)
+//   Guest           one per browser with drafts and no account: which they are, and their end (guest.ts)
+//   GuestCount      one: how many of those drafts there are (guest.ts)
 //   HookRelay       one per webhook relay: deliveries waiting for a personal host (relay.ts)
 //   SignInRenewals  one: sign-in renewals in flight, and installed apps' sign-in hand-offs (renewals.ts)
 //   OAuthClients    one: registered OAuth clients and their rate limits (oauth-clients.ts)
@@ -138,6 +140,11 @@ export interface Env {
    */
   ALTO_VAPID_KEY?: string;
   APPOS_VAPID_KEY?: string;
+  /** Calls of one guest a minute, before any object: at their drafts, and for their list, tokens and drafts (guest.ts). */
+  GUEST_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  GUEST_SHELL_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** "1": people without an account may make drafts (guest.ts). Anything else: no new ones, and those there are go on. */
+  ALTO_GUEST_DRAFTS?: string;
   /** Alto's admins and their passkeys (admin-changes.ts adminPasskeys). */
   ALTO_ADMINS?: string;
   /** Who may connect a computer (agentbase.ts mayAddHost). */
@@ -1479,8 +1486,8 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   removeNotification(message: unknown) {
     return this.#runner().platformRemoveNotification(message);
   }
-  changed(writes: number) {
-    return this.#runner().platformChanged(writes);
+  changed(writes: number, heard?: number) {
+    return this.#runner().platformChanged(writes, heard);
   }
   refused(what: unknown, caller: unknown, scheduled?: unknown, attachment?: unknown, before?: unknown) {
     return this.#runner().platformRefused(what, caller, scheduled === true, attachment === true, before);
@@ -1662,6 +1669,7 @@ export { ConnectionsAccount as GithubAccount };
 export { AppRunner } from "./app-runner";
 export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 export { DbatStore } from "./dbat";
+export { Guest, GuestCount } from "./guest";
 export { AgentSession } from "./agent-session";
 export { AgentbaseHost, AgentTrace } from "./agentbase";
 export { DidMoves } from "./did-moves";

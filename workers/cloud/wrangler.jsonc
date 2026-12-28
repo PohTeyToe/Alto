@@ -31,7 +31,9 @@
     // Agentbase hosts and their sessions' logs (agentbase.ts, AUI-1156).
     { "tag": "v16", "new_sqlite_classes": ["AgentbaseHost", "AgentTrace"] },
     // The Alto Recovery Log (recovery-log.ts, AUI-1063).
-    { "tag": "v17", "new_sqlite_classes": ["RecoveryLog"] }
+    { "tag": "v17", "new_sqlite_classes": ["RecoveryLog"] },
+    // Drafts of people without an account (guest.ts, AUI-1369).
+    { "tag": "v18", "new_sqlite_classes": ["Guest", "GuestCount"] }
   ],
   "worker_loaders": [{ "binding": "LOADER" }],
   // Blob storage for actors (env.alto.blobs, workers/cloud/blobs.ts): each actor's files under a prefix of its own.
@@ -66,6 +68,8 @@
     // own passkey: accounts' ids with spaces between, each as <id>=<passkey>, once more for each further passkey.
     // alto-os.com/admin/passkey makes it and shows the entry. Empty: nobody is one. @simon.
     "ALTO_ADMINS": "user_31w07xSNqIuxsgMVHRXsWLrb87m=VjbRAFEeT5KbXjqQqM86CA.BP1m-JpzEKZat4l_w_1qfjwn1sPrn7KMYE1i8L09kELa29Lvg3B9AhCxIwSCZssMHEkqRff1EpOuJ7ejyelpSdU",
+    // Drafts for people without an account (guest.ts): "1" for on. Off, no new ones are made, and those there are go on.
+    "ALTO_GUEST_DRAFTS": "0",
     // Who may connect a computer (agentbase.ts mayAddHost): accounts' ids with spaces between, "*" for everyone. Simon alone
     // until messages to running agents are signed (AUI-1156).
     "ALTO_HOST_OWNERS": "user_31w07xSNqIuxsgMVHRXsWLrb87m"
@@ -82,7 +86,10 @@
   // What a share link gives, and joining by one (app-entry.ts), per address: a class behind one address still gets in.
   "ratelimits": [
     { "name": "TIMINGS_LIMIT", "namespace_id": "4170205", "simple": { "limit": 30, "period": 60 } },
-    { "name": "LINKS_LIMIT", "namespace_id": "4170206", "simple": { "limit": 120, "period": 60 } }
+    { "name": "LINKS_LIMIT", "namespace_id": "4170206", "simple": { "limit": 120, "period": 60 } },
+    // One guest's calls (guest.ts): at their drafts (a page without sockets sends its cursor as requests), and to the shell's routes.
+    { "name": "GUEST_LIMIT", "namespace_id": "4170207", "simple": { "limit": 3000, "period": 60 } },
+    { "name": "GUEST_SHELL_LIMIT", "namespace_id": "4170208", "simple": { "limit": 120, "period": 60 } }
   ],
   "observability": { "enabled": true, "head_sampling_rate": 1 }
 }

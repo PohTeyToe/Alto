@@ -91,17 +91,17 @@ export function liveFileUrl(origin: string, id: string, key?: string): string {
 
 /**
  * Whether one more file may be made now, given earlier creation times. Returns
- * the times to keep (the last day's, plus this one when allowed).
+ * the times to keep (the last day's, plus this one when allowed). `most`: a live file's limits by default.
  */
-export function allowCreate(times: number[], now: number): { ok: boolean; times: number[]; retryAfter?: number } {
+export function allowCreate(times: number[], now: number, most = { hour: CREATES_PER_HOUR, day: CREATES_PER_DAY }): { ok: boolean; times: number[]; retryAfter?: number } {
   const day = now - 24 * 60 * 60 * 1000;
   const hour = now - 60 * 60 * 1000;
   const kept = times.filter((t) => t > day).sort((a, b) => a - b);
   const lastHour = kept.filter((t) => t > hour);
-  if (lastHour.length >= CREATES_PER_HOUR) {
+  if (lastHour.length >= most.hour) {
     return { ok: false, times: kept, retryAfter: Math.ceil((lastHour[0] - hour) / 1000) };
   }
-  if (kept.length >= CREATES_PER_DAY) {
+  if (kept.length >= most.day) {
     return { ok: false, times: kept, retryAfter: Math.ceil((kept[0] - day) / 1000) };
   }
   return { ok: true, times: [...kept, now] };

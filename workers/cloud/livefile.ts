@@ -254,13 +254,15 @@ export class LiveFile extends DurableObject {
   }
 }
 
-/** One per client IP bucket: when it made files in the last day, for the creation limits. One more counts its uploads of apps' secrets (shell-entry.ts). */
+/** One per client IP bucket: when it made files in the last day, for the creation limits. Others count its uploads of apps' secrets (shell-entry.ts) and its drafts without an account (guest.ts). */
 export class FileQuota extends DurableObject {
-  async take(): Promise<{ ok: boolean; retryAfter?: number }> {
-    const r = allowCreate(this.ctx.storage.kv.get<number[]>("times") ?? [], Date.now());
+  async take(most?: { hour: number; day: number }): Promise<{ ok: boolean; retryAfter?: number }> {
+    const r = allowCreate(this.ctx.storage.kv.get<number[]>("times") ?? [], Date.now(), most);
+    // One refused changes nothing: a flood of them writes no row.
+    if (!r.ok) return { ok: false, ...(r.retryAfter !== undefined ? { retryAfter: r.retryAfter } : {}) };
     this.ctx.storage.kv.put("times", r.times);
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + QUOTA_MS);
-    return { ok: r.ok, ...(r.retryAfter !== undefined ? { retryAfter: r.retryAfter } : {}) };
+    return { ok: true };
   }
   alarm(): Promise<void> {
     return loggedAlarm("FileQuota", () => this.tidy());
