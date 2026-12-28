@@ -14,11 +14,13 @@ const waiting: (() => void)[] = [];
 
 /**
  * Hands `ask` to the worker `start` makes, and `done` what it answers: undefined when it fails, or isn't done in time (2 s, and
- * 10 for its file to come). Returns what stops it, which an effect can return: `done` isn't called after that.
+ * 10 for its file to come). `started`: whether the worker ever ran. Returns what stops it, which an effect can return:
+ * `done` isn't called after that.
  */
-export function within<Answer>(start: () => Worker, ask: unknown, done: (answer: Answer | undefined) => void): () => void {
+export function within<Answer>(start: () => Worker, ask: unknown, done: (answer: Answer | undefined, started: boolean) => void): () => void {
   let worker: Worker | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let started = false;
   let state: "waiting" | "running" | "over" = "waiting";
   const stop = () => {
     if (state === "waiting") waiting.splice(waiting.indexOf(begin), 1);
@@ -33,7 +35,7 @@ export function within<Answer>(start: () => Worker, ask: unknown, done: (answer:
   const end = (answer?: Answer) => {
     if (state === "over") return;
     stop();
-    done(answer);
+    done(answer, started);
   };
   function begin() {
     state = "running";
@@ -49,7 +51,7 @@ export function within<Answer>(start: () => Worker, ask: unknown, done: (answer:
       end();
     };
     worker.onmessage = () => {
-      // It has started.
+      started = true;
       worker!.onmessage = (e: MessageEvent<{ answer?: Answer }>) => end(e.data.answer);
       worker!.postMessage(ask);
       clearTimeout(timer);

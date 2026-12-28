@@ -41,6 +41,7 @@
     "./places": "./src/places.ts",
     "./unsaved": "./src/unsaved.tsx",
     "./use-within": "./src/use-within.ts",
+    "./use-foot": "./src/use-foot.ts",
     "./use-copy": "./src/use-copy.ts",
     "./folder": "./src/folder.ts",
     "./file-icon": "./src/file-icon.ts",

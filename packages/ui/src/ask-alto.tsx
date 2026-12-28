@@ -13,6 +13,7 @@ import { commitFirst, composing, escapes } from "./keys";
 import { ComposerFiles, Icon, IconButton, keep, Notice, ShimmerText, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
 import { AltoLogo } from "./kit/logos";
 import { Float, linkIcon, menuKey, useAt, type SignRow } from "./kit/sign-menu";
+import { useFoot } from "./use-foot";
 import "./ask-alto.css";
 
 /** The highest the field gets before it scrolls. */
@@ -96,34 +97,12 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
 function Messages({ assistant, about, starts }: { assistant: Assistant } & Omit<Words, "placeholder">) {
   const turns = useAssistant(assistant, (a) => a.turns);
   const box = useRef<HTMLDivElement>(null);
-  const awayRef = useRef(false);
-  const topRef = useRef(0);
-  useEffect(() => void markdown(), []);
-  useLayoutEffect(() => {
-    if (!awayRef.current) box.current!.scrollTop = box.current!.scrollHeight;
-  }, [turns]);
   // A long answer is drawn a moment after its words came (markdown.tsx).
-  const talking = turns.length > 0;
-  useEffect(() => {
-    const node = box.current!;
-    const sizes = new ResizeObserver(() => {
-      if (!awayRef.current) node.scrollTop = node.scrollHeight;
-    });
-    sizes.observe(node.firstElementChild!);
-    return () => sizes.disconnect();
-  }, [talking]);
+  const foot = useFoot(box, 24, { content: turns.length > 0 });
+  useEffect(() => void markdown(), []);
+  useLayoutEffect(foot.keep, [turns]);
   return (
-    <div
-      ref={box}
-      className="chat-scroll"
-      onScroll={(e) => {
-        const node = e.currentTarget;
-        // More words may have come since it was scrolled to the last ones: only going up is leaving them.
-        const foot = node.scrollHeight - node.clientHeight - node.scrollTop <= 24;
-        if (foot || node.scrollTop < topRef.current) awayRef.current = !foot;
-        topRef.current = node.scrollTop;
-      }}
-    >
+    <div ref={box} className="chat-scroll" {...foot.handlers}>
       {turns.length ? (
         <div className="chat-messages" role="log" aria-label="Messages" aria-busy={turns.some(isBusy)}>
           {turns.map((t) => (

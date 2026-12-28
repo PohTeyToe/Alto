@@ -1,3 +1,4 @@
+@import "../reading.css";
 /*
  * The kit's tokens Alto's shell draws with too (its header's bars and menus, Home's picked apps and their toolbar, and
  * the kit's toasts: toasts.css; the tips' light bulb, lit), under --kit-* so they never clash with the shell's own names. kit.css takes its
@@ -82,19 +83,4 @@
   --kit-danger-soft: #ff636912;
   --kit-danger-ink: #ffb4ab;
   --kit-problem-ground: #281d1e;
-}
-
-/* A text that something else soon takes the place of (a long one's source, while it is read): not seen where that is at once. */
-@keyframes shown-late {
-  from {
-    visibility: hidden;
-  }
-}
-.shown-late {
-  /* It moves nothing, so it stays for who asked for less motion (kit.css). */
-  animation: shown-late 0.3s step-end !important;
-}
-/* A text with a word of thousands of letters (markdown-limits.ts). */
-.unkerned {
-  font-kerning: none;
 }

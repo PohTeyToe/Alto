@@ -8,6 +8,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { Avatar, Fold, IconButton, Item, LearnMore, Menu, ShimmerText, TextReveal } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { Markdown } from "alto-ui/markdown";
+import { useFoot } from "alto-ui/use-foot";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { LIMITS, quoted, type Agent, type Member, type Message, type State, type Thread } from "../backend/src/community";
 import { AgentFace, answering } from "./agents";
@@ -113,7 +114,6 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   const { stream, older, readOlder, broke, held, gone } = useStream(place.id, documents, send, touched, problem, editing?.id);
   const [flash, setFlash] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
-  const atBottom = useRef(true);
   /** Where the person had read to as the stream opened, or the newest message shown before the last break: the "New" line stays above the first message after it. */
   const [readFrom, setReadFrom] = useState(read);
   const byId = new Map(members.map((m) => [m.id, m]));
@@ -152,21 +152,13 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   const scrollTo = (box: HTMLElement, to: number) => {
     box.scrollTop = to;
     put.current = box.scrollTop;
+    foot.moved();
   };
+  // Also as a long message is drawn, a moment after it came (alto-ui/markdown).
+  const foot = useFoot(scroller, 48, { onKept: () => (put.current = scroller.current!.scrollTop) });
 
   // The newest message in view as it comes, while the person is at the foot; the channel opens at its foot.
-  useLayoutEffect(() => {
-    const box = scroller.current;
-    if (box && atBottom.current) scrollTo(box, box.scrollHeight);
-  }, [newest?.id, waiting.length, !!stream]);
-  // A long message is drawn a moment after it came (alto-ui/markdown): the foot stays in view then, too.
-  useEffect(() => {
-    const box = scroller.current;
-    if (!box) return;
-    const sizes = new ResizeObserver(() => atBottom.current && scrollTo(box, box.scrollHeight));
-    sizes.observe(box.firstElementChild!);
-    return () => sizes.disconnect();
-  }, []);
+  useLayoutEffect(foot.keep, [newest?.id, waiting.length, !!stream]);
   // Read up to the newest while the page is in view.
   useEffect(() => {
     if (!newest || newest.n <= 0) return;
@@ -267,11 +259,11 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     const back = writing && id === editing?.id ? rowOf(id) : undefined;
     if (back) {
       scrollTo(box, box.scrollTop + back.getBoundingClientRect().top - top);
-      atBottom.current = footIn(box);
+      foot.along = footIn(box);
       setRests(box.scrollTop);
       return;
     }
-    if (atBottom.current && !looking) return;
+    if (foot.along && !looking) return;
     const mine: { over: boolean } = { over: false };
     search.current = mine;
     put.current = box.scrollTop;
@@ -296,7 +288,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   /** Shows a message (one a reply answers, or a pinned one), reading older history until it is here. */
   async function jump(id: string) {
     search.current.over = true;
-    atBottom.current = false;
+    foot.along = false;
     const el = await reach((rows) => rows.find((row) => row.dataset.id === id));
     if (!el) return;
     // The connection may have broken again while it was read.
@@ -327,8 +319,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
         className="stream-scroll"
         onScroll={(e) => {
           const box = e.currentTarget;
-          // One drawn since the page went to the foot itself leaves them there: only going up is leaving it.
-          atBottom.current = footIn(box) || (atBottom.current && box.scrollTop >= put.current);
+          foot.handlers.onScroll();
           if (Math.abs(box.scrollTop - put.current) > 50) search.current.over = true;
           if (rests !== undefined && Math.abs(box.scrollTop - rests) > 2) setRests(undefined);
           note();
@@ -337,9 +328,17 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
         // keyboard it is a click alone.
         onPointerDown={stayHere}
         onClick={stayHere}
+        onTouchStart={foot.handlers.onTouchStart}
+        onKeyDown={foot.handlers.onKeyDown}
         // At the very top nothing scrolls, and they want what is over it all the same.
-        onWheel={() => setRests(undefined)}
-        onTouchMove={() => setRests(undefined)}
+        onWheel={(e) => {
+          foot.handlers.onWheel(e);
+          setRests(undefined);
+        }}
+        onTouchMove={(e) => {
+          foot.handlers.onTouchMove(e);
+          setRests(undefined);
+        }}
       >
         <div className="stream-column">
           {!more && stream && start}
@@ -440,7 +439,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
       </div>
       {canPost ? (
         <Composer key={place.id} place={place} returned={returned} mentionable={mentionable} replying={replying} replyName={replying ? nameOf(replying.author) : ""} replyAgent={replyAgent} onCancelReply={() => setReplying(undefined)} uploads={uploads} dropping={dropping} onAttach={onAttach} onRetryUpload={onRetryUpload} onRemoveUpload={onRemoveUpload} onSend={(text) => {
-          atBottom.current = true;
+          foot.along = true;
           search.current.over = true;
           onSend(text, replying?.id);
           setReplying(undefined);

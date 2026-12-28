@@ -32,7 +32,7 @@ export function useWithin<Made>(start: () => Worker, job: Job<Made> | undefined)
   function begin(job: Job<Made>) {
     if ("now" in job) return;
     const mine: NonNullable<typeof run.current> = {
-      stop: within<never>(start, job.ask, (answer) => {
+      stop: within<never>(start, job.ask, (answer, started) => {
         let made: Made | undefined;
         try {
           made = answer === undefined ? undefined : job.made(answer);
@@ -40,8 +40,9 @@ export function useWithin<Made>(start: () => Worker, job: Job<Made> | undefined)
           // Nothing can be made of it: as if there were no answer.
         }
         const { next } = mine;
-        // Nothing came of this one, but another is there: what was shown stays till that is done.
-        if (made !== undefined || !next) last.current = made;
+        // Nothing came of this one, but another is there: what was shown stays till that is done. Not where no worker
+        // starts: it would stand for long beside words that went on without it.
+        if (made !== undefined || !next || !started) last.current = made;
         run.current = undefined;
         setGot({ job, made });
         if (next) begin(next);
