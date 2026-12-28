@@ -1252,14 +1252,18 @@ export class MintStore extends DurableObject<MintEnv> {
         ({ size } = await bucket.resumeMultipartUpload(u.key, u.upload).complete(step.etags.map((etag, i) => ({ partNumber: i + 1, etag }))));
       } catch (e) {
         await bucket.resumeMultipartUpload(u.key, u.upload).abort().catch(() => {});
-        throw new MintError("bad-parts", `These parts don't make the build: ${e instanceof Error ? e.message : String(e)}`);
+        throw new MintError("bad-parts", `Mint couldn't put the parts together (${e instanceof Error ? e.message : String(e)}). Try again.`, 503);
       }
       if (size !== u.size) throw new MintError("bad-parts", `The parts make ${size} bytes, not the ${u.size} the upload began with.`);
       const staged = async (start: number, end: number) => {
         const stop = Math.min(end, size);
         if (start >= stop) return new Uint8Array(0);
-        const o = await bucket.get(u.key, { range: { offset: start, length: stop - start } });
-        return new Uint8Array(await o!.arrayBuffer());
+        try {
+          const o = await bucket.get(u.key, { range: { offset: start, length: stop - start } });
+          return new Uint8Array(await o!.arrayBuffer());
+        } catch {
+          throw new MintError("unread", "Mint couldn't read the build back to sign it. Try again.", 503);
+        }
       };
       // The unsigned head: the section table, its hashes, the primary page and the manifest that names the app.
       let headBytes = await staged(0, HEAD_READ);
