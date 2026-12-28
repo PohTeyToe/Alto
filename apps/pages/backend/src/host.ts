@@ -111,8 +111,9 @@ export class Store {
       if (page.blocks[id]) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, id, JSON.stringify(page.blocks[id]));
       else this.#sql(`DELETE FROM blocks WHERE id = ?`, id);
     }
-    for (const [path, text] of Object.entries(edit.files ?? {})) {
-      if (text === null) this.#sql(`DELETE FROM files WHERE path = ?`, path);
+    for (const path of Object.keys(edit.files ?? {})) {
+      const text = page.files[path];
+      if (text === undefined) this.#sql(`DELETE FROM files WHERE path = ?`, path);
       else this.#sql(`INSERT OR REPLACE INTO files (path, text) VALUES (?, ?)`, path, text);
     }
     const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), page.parent, Number(page.details), JSON.stringify(page.tags), page.skill, page.created, page.author, JSON.stringify(page.order)];

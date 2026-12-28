@@ -20,6 +20,7 @@
 // names beside it, and its scripts run once a person presses Run; HTML alone is that one page (sandboxFiles). A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
 // words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
 import { REACTIONS, TABLE } from "alto-ui/file-rules";
+import { lay } from "alto-ui/lay";
 import { bothCells, eitherWay, layBlocks, type Blocks } from "alto-ui/lay-blocks";
 import { rebase, stretch } from "alto-ui/rebase";
 
@@ -156,6 +157,11 @@ export type Edit = {
   from?: Block[];
   /** Files of its code that are new or changed, each whole by its path; null takes one away. */
   files?: Record<string, string | null>;
+  /**
+   * The files of `files` as they were where the change was made, by path. What somebody else changed in one since stays
+   * (apply), as with `from`; without it, the change wins whole.
+   */
+  filesFrom?: Record<string, string>;
 };
 
 // `chars` is all the blocks' text together. The file's host loads the whole page (SQLite's rows, then its blocks) and
@@ -340,6 +346,10 @@ export function sandboxFiles(text: string): SandboxFile[] {
 /** What the files of a sandbox page hold at most: how many, and all their text together. Each is as long as a block at most. */
 export const PROJECT = { files: 100, chars: 500_000 };
 
+/** What an edit of `files` was made over (Edit.filesFrom), of the page's files as they were. */
+export const filesFrom = (files: Record<string, unknown>, was: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.keys(files).flatMap((path) => (was[path] === undefined ? [] : [[path, was[path]]])));
+
 /** A sandbox's text from its files: how the page keeps it, so two that hold the same are the same text. */
 export const sandboxText = (files: SandboxFile[]): string => JSON.stringify([...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)).map((f) => [f.path, f.text]));
 
@@ -441,6 +451,10 @@ export function readEdit(input: unknown, page: Page): Edit {
     if (Object.values(after).filter((text) => text !== null).length > PROJECT.files) throw new Error(`A page holds at most ${PROJECT.files} files.`);
     if (size(after) > Math.max(PROJECT.chars, size(page.files))) throw new Error(`A page's files hold at most ${PROJECT.chars.toLocaleString("en-US")} characters.`);
     edit.files = files;
+    // Only compared with, never kept.
+    const was = (typeof e.filesFrom === "object" && e.filesFrom ? e.filesFrom : {}) as Record<string, unknown>;
+    const from = Object.fromEntries(Object.keys(files).flatMap((path) => (Object.hasOwn(was, path) && typeof was[path] === "string" ? [[path, was[path] as string]] : [])));
+    if (Object.keys(from).length) edit.filesFrom = from;
   }
   for (const flag of ["coverMotion", "pinned", "details"] as const) {
     if (e[flag] === undefined) continue;
@@ -588,9 +602,14 @@ export function apply(page: Page, edit: Edit): Set<string> {
   if (edit.details !== undefined && edit.details !== page.details) page.details = edit.details;
   if (edit.tags !== undefined && edit.tags.join("\n") !== page.tags.join("\n")) page.tags = edit.tags;
   if (edit.skill !== undefined && edit.skill !== page.skill) page.skill = edit.skill;
-  for (const [path, text] of Object.entries(edit.files ?? {})) {
+  for (const [path, mine] of Object.entries(edit.files ?? {})) {
+    const [from, now] = [edit.filesFrom?.[path], page.files[path]];
+    const since = from !== undefined && now !== undefined && now !== from;
+    // One somebody else changed since isn't taken away, nor made longer than a file may be.
+    if (since && mine === null) continue;
+    const text = since && mine !== null ? lay(from, mine, now).text : mine;
     if (text === null) delete page.files[path];
-    else if (page.files[path] !== text) page.files[path] = text;
+    else if (now !== text && !(since && text.length > MAX.text)) page.files[path] = text;
   }
   return layBlocks(page, edit, BLOCKS);
 }

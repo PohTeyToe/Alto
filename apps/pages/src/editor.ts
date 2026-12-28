@@ -59,7 +59,7 @@ import {
   type SerializedLexicalNode,
   type TextFormatType,
 } from "lexical";
-import { apply, BLOCKS, CODES, diff, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
+import { apply, BLOCKS, CODES, diff, filesFrom, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
@@ -399,7 +399,10 @@ function turned({ tags: left, files: held, ...from }: Edit, { tags: aim, files: 
   const back: Edit = Object.fromEntries(Object.entries(to).filter(([f]) => now[f as keyof typeof to & keyof Page] === from[f as keyof typeof from]));
   // Its files one at a time: one that was changed again since stays as it is.
   const files = Object.entries(put ?? {}).filter(([path]) => (now.files[path] ?? null) === (held?.[path] ?? null));
-  if (files.length) back.files = Object.fromEntries(files);
+  if (files.length) {
+    back.files = Object.fromEntries(files);
+    back.filesFrom = filesFrom(back.files, now.files);
+  }
   if (!left || !aim) return back;
   if (now.tags.join("\n") === left.join("\n")) return { ...back, tags: aim };
   const tags = now.tags.filter((t) => aim.includes(t) || !left.includes(t));
@@ -1035,7 +1038,7 @@ export class Editor {
    * undo in one step, with what it changes beside the blocks (`was`: the page before). What is selected is let go:
    * the keyboard may be somewhere else.
    */
-  edit({ put, place, remove, from, ...page }: Edit, was: Page) {
+  edit({ put, place, remove, from, filesFrom: _, ...page }: Edit, was: Page) {
     if (!this.#editable) return;
     const next = edited(this.held, { ...(put && { put }), ...(place && { place }), ...(remove && { remove }), ...(from && { from }) });
     const drawn = next.length !== this.held.length || next.some((b, i) => !same(b, this.held[i]));
@@ -1061,7 +1064,7 @@ export class Editor {
       this.#undo.push({ before: { blocks: this.blocks }, after: { blocks: this.blocks }, at: Date.now(), page: step });
       this.#redo = [];
     }
-    this.#opts.onChange(page);
+    this.#opts.onChange(page.files ? { ...page, filesFrom: filesFrom(page.files, was.files) } : page);
     this.#opts.onSelect();
   }
 

@@ -89,7 +89,7 @@ import { useMarquee } from "alto-ui/marquee";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { addComment, apply, CODES, COMMENTS, diff, editComment, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type SandboxFile, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
+import { addComment, apply, CODES, COMMENTS, diff, editComment, filesFrom, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type SandboxFile, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
@@ -1505,7 +1505,8 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   const run = () => (turn(false), setRan({ files }));
   /** Takes its files as they were just made. What was typed in one is its field's to undo; a file added, renamed or deleted is the page's. */
   const rewrite = (made: SandboxFile[]) => {
-    const edit: Edit = { files: { ...Object.fromEntries(files.filter((f) => !made.some((m) => m.path === f.path)).map((f) => [f.path, null])), ...Object.fromEntries(made.filter((m) => state.files[m.path] !== m.text).map((m) => [m.path, m.text])) } };
+    const changed = { ...Object.fromEntries(files.filter((f) => !made.some((m) => m.path === f.path)).map((f) => [f.path, null])), ...Object.fromEntries(made.filter((m) => state.files[m.path] !== m.text).map((m) => [m.path, m.text])) };
+    const edit: Edit = { files: changed, filesFrom: filesFrom(changed, state.files) };
     try {
       readEdit(edit, state);
     } catch (e) {
