@@ -588,12 +588,15 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
   });
 
   // A file can lose its box slot while another writer still holds this database.
-  const pendingEdits = new Map<string, number>();
+  const pendingEdits = new Map<string, { at: number; why: string }>();
   function touch(id: string, at?: number) {
     const pending = pendingEdits.get(id);
     // Keep the first commit in the newest minute, just as the UPDATE does.
-    if (pending !== undefined && (at === undefined || pending >= fileMinute(at))) at = pending;
-    if (at === undefined) return;
+    if (pending && (at === undefined || pending.at >= fileMinute(at))) at = pending.at;
+    if (at !== undefined) recordEdit(id, at, pending?.why);
+  }
+
+  function recordEdit(id: string, at: number, lastReason?: string) {
     try {
       db.prepare("UPDATE files SET updated = ? WHERE id = ? AND updated < ?").run(
         at,
@@ -603,15 +606,15 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
       pendingEdits.delete(id);
     } catch (e) {
       if (!onLog) throw e;
-      pendingEdits.set(id, at);
       const why = e instanceof Error ? e.message : String(e);
-      onLog(id, `Could not record the modification time: ${why}`);
+      pendingEdits.set(id, { at, why });
+      if (why !== lastReason) onLog(id, `Could not record the modification time: ${why}`);
     }
   }
 
   function listedFile(row: Row) {
     const file = fileOf(row);
-    const at = pendingEdits.get(file.id);
+    const at = pendingEdits.get(file.id)?.at;
     if (at !== undefined) {
       touch(file.id);
       // The shell can see the edit even if the database is still locked.
@@ -632,10 +635,11 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
         if (!pendingEdits.size) return;
         // A fresh timeout for each file could outlast the host's shutdown deadline.
         const deadline = performance.now() + STORE_LOCK_MS;
-        for (const id of pendingEdits.keys()) {
+        for (const [id, { at }] of pendingEdits) {
           const remainingMs = Math.max(0, Math.ceil(deadline - performance.now()));
           db.exec(`PRAGMA busy_timeout = ${remainingMs}`);
-          touch(id);
+          // Report each edit we couldn't save, even if the reason hasn't changed.
+          recordEdit(id, at);
         }
       } finally {
         pendingEdits.clear();
