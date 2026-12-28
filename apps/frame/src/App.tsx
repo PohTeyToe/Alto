@@ -17,8 +17,10 @@ import { PropertiesPanel } from "./ui/PropertiesPanel";
 import { HistoryButtons, Toolbar, type Sheet } from "./ui/Toolbar";
 import { useMediaQuery } from "./ui/useMediaQuery";
 
-/** Quiet time after the last change before saving. */
+/** Quiet time after the last change before saving: where only the view moved, or writing it out takes long. */
 const SAVE_DEBOUNCE_MS = 500;
+/** And after an edit: WebKit saves nothing more as a page goes, so it is kept before anyone gets to leave. */
+const EDIT_SAVE_MS = 30;
 
 type Status = { kind: "loading" } | { kind: "ready"; editor: Editor } | { kind: "error"; raw: string };
 
@@ -82,6 +84,8 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept, onGone: () =>
     /** What a write confirmed: the storage holds this, from this tab. */
     let confirmed = saved;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    /** How long writing it out took last: a large design waits longer, so that drawing in it isn't slowed. */
+    let cost = 0;
     const flush = async (leaving = false) => {
       clearTimeout(timer);
       timer = undefined;
@@ -91,7 +95,9 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept, onGone: () =>
       if (sameKept(now, from)) return;
       const changed = Object.keys(now).filter((k) => now[k] !== from[k]);
       saved = now;
+      const began = performance.now();
       const json = JSON.stringify(now);
+      cost = performance.now() - began;
       // Only the viewport moved: the document saved there (maybe another tab's, newer than this one) stays.
       const patch = !!storage.patch && changed.length === 1 && changed[0] === "viewport";
       const write = patch ? storage.patch!({ viewport: now.viewport }) : storage.save(json, leaving);
@@ -115,9 +121,10 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept, onGone: () =>
       );
     };
     const unsubscribe = editor.subscribe(() => {
-      if (sameKept(kept(editor.getState()), saved)) return;
+      const now = kept(editor.getState());
+      if (sameKept(now, saved)) return;
       clearTimeout(timer);
-      timer = setTimeout(() => void flush(), SAVE_DEBOUNCE_MS);
+      timer = setTimeout(() => void flush(), now.nodes === saved.nodes ? SAVE_DEBOUNCE_MS : Math.min(SAVE_DEBOUNCE_MS, Math.max(EDIT_SAVE_MS, cost * 20)));
     });
     const onHide = () => document.visibilityState === "hidden" && void flush();
     const onLeave = () => void flush(true);
