@@ -10,8 +10,8 @@ import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { markOf } from "alto-ui/as-seen";
-import { errorText } from "alto-ui/error-text";
-import { Confirm, Dialog, IconButton, Item, Menu, Notice, Sidebar, SidebarItem, SidebarSection, TabStrip, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { errorText, refusedAs } from "alto-ui/error-text";
+import { Confirm, Dialog, Field, IconButton, Item, Menu, Notice, Sidebar, SidebarItem, SidebarSection, TabStrip, TextField, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
@@ -66,8 +66,8 @@ interface Writes {
   write: (id: string, text: string, version: string) => Promise<{ version: string }>;
   /** Writes go unanswered again, while they keep being tried; or none does any longer. Said once each. */
   late: (yes: boolean) => void;
-  /** Someone else removed a file with text typed in it that the project never had. */
-  removed: (path: string, text: string) => void;
+  /** A file is gone with text typed in it that the project never had: someone else removed it, or, not `made`, the project refused it. */
+  removed: (path: string, text: string, made: boolean) => void;
 }
 
 /** The toast that says saves are still being tried. The others count up from 1. */
@@ -96,6 +96,8 @@ function useEdits(project: Writes) {
     /** The files whose writes went unanswered more than once in a row. */
     const late = new Set<string>();
     const paths = new Map<string, string>();
+    /** The files the project has had. Another is only on the page yet (optimistic), with no version. */
+    const made = new Set<string>();
     /** The files this person removes, whose typing goes with them. */
     const removing = new Set<string>();
     const set = (next: Record<string, Edit>) => {
@@ -204,10 +206,13 @@ function useEdits(project: Writes) {
       /**
        * When the project turns out to have a write whose answer was lost, the typing is over that text now. That a file
        * reads like the typing says nothing else: an undo does too, while the write before it is on its way. What is
-       * typed in a file that is gone goes with it, but is handed over first when someone else removed it.
+       * typed in a file that is gone goes with it, but is handed over first, unless this person removed it.
        */
       keep(files: File[]) {
-        for (const file of files) paths.set(file.id, file.path);
+        for (const file of files) {
+          paths.set(file.id, file.path);
+          if (file.version) made.add(file.id);
+        }
         for (const [id, edit] of Object.entries(typed)) {
           const file = files.find((f) => f.id === id);
           if (file && !writing.has(id) && unsure.get(id)?.has(file.text)) {
@@ -217,7 +222,7 @@ function useEdits(project: Writes) {
           }
           if (file) continue;
           drop(id);
-          if (!removing.has(id)) latest.current.removed(paths.get(id)!, edit.text);
+          if (!removing.has(id)) latest.current.removed(paths.get(id)!, edit.text, made.has(id));
         }
       },
     };
@@ -245,7 +250,7 @@ function Project({ worker }: { worker: LiveWorker }) {
   const { edits, typed } = useEdits({
     write: (id, text, version) => commands.write(id, text, version),
     late: (yes) => (yes ? tell("It isn't clear yet whether your last changes are saved. Still trying.", { id: LATE }) : untell(LATE)),
-    removed: (path, text) => tell(`${nameOf(path)} was removed while you typed in it.`, { action: { label: "Bring back", run: () => void bringBack(path, text) } }),
+    removed: (path, text, made) => tell(made ? `${nameOf(path)} was removed while you typed in it.` : `The new ${nameOf(path)} wasn't made. What you typed in it is still here.`, { action: { label: "Bring back", run: () => void bringBack(path, text) } }),
   });
   useEffect(() => {
     if (files) edits.keep(files);
@@ -274,18 +279,19 @@ function Project({ worker }: { worker: LiveWorker }) {
   const [tabs, setTabs] = useState<string[]>();
   const [front, setFront] = useState<string>();
   const root = useMemo(() => tree(files ?? []), [files]);
-  const [naming, setNaming] = useState<{ open: boolean; file?: File; path: string }>({ open: false, path: "" });
+  /** The dialog that names a file, or a new one. `refused`: why the project didn't take `path`. */
+  const [naming, setNaming] = useState<{ open: boolean; file?: File; path: string; refused?: string }>({ open: false, path: "" });
   const [removing, setRemoving] = useState<{ open: boolean; file?: File }>({ open: false });
   /** The file whose other version is shown, where someone else changed the lines typed here. */
   const [comparing, setComparing] = useState<{ open: boolean; id?: string }>({ open: false });
-  const sending = useRef<string>(undefined);
-  /** The name each file is being given here, by its id: another one given meanwhile is changed from that. */
-  const [given] = useState(() => new Map<string, string>());
-  // A dialog that waits for the project would cover the notice that says it is disconnected, and its Try again.
-  const stopped = connection.status === "stopped";
+  /** Whether the person did anything here since they last named a file: a refusal then doesn't take their place. */
+  const wentOn = useRef(false);
   useEffect(() => {
-    if (stopped) setNaming((now) => ({ ...now, open: false }));
-  }, [stopped]);
+    const on = () => void (wentOn.current = true);
+    const acts = ["keydown", "pointerdown", "input"];
+    for (const act of acts) document.addEventListener(act, on, true);
+    return () => acts.forEach((act) => document.removeEventListener(act, on, true));
+  }, []);
 
   if (!files) return <Waiting connection={connection} worker={worker} what="project" />;
 
@@ -315,34 +321,35 @@ function Project({ worker }: { worker: LiveWorker }) {
   const fileNow = (file: File) => getState()?.files.find((f) => f.id === file.id) ?? file;
   const remove = (file: File) => edits.remove(file.id, fileNow(file).text, (text) => commands.remove(file.id, markOf(text))).catch(say);
 
+  /** The dialog closes as it is pressed: the page shows the name at once (optimistic), and the project's answer may be long in coming. */
   async function name(e: FormEvent) {
     e.preventDefault();
+    const { file } = naming;
     const path = naming.path.trim();
-    // Pressed twice, it goes once; another name, or another file's, goes too while the last is on its way.
-    const asked = `${naming.file?.id ?? ""}:${path}`;
-    if (!path || sending.current === asked) return;
-    sending.current = asked;
+    // Pressed twice, it goes once.
+    if (!path || !naming.open) return;
+    setNaming({ ...naming, open: false });
+    wentOn.current = false;
+    const id = file?.id ?? crypto.randomUUID();
+    if (!file) show(id);
     try {
-      if (naming.file) {
-        const { id } = naming.file;
-        const saw = given.get(id) ?? naming.file.path;
-        given.set(id, path);
-        try {
-          await commands.rename(id, path, saw);
-        } finally {
-          if (given.get(id) === path) given.delete(id);
-        }
-      } else {
-        const id = crypto.randomUUID();
-        await commands.create(id, path);
-        show(id);
-      }
-      // Still open with another name typed: the file has this one by then.
-      setNaming((now) => (now === naming ? { ...now, open: false } : now.file && now.file.id === naming.file?.id ? { ...now, file: { ...now.file, path } } : now));
+      await (file ? commands.rename(id, path, file.path) : commands.create(id, path));
     } catch (e) {
-      say(e);
-    } finally {
-      if (sending.current === asked) sending.current = undefined;
+      const code = refusedAs(e);
+      if (code === undefined) return say(e);
+      if (!file) {
+        setTabs((now) => now?.filter((other) => other !== id));
+        setFront((now) => (now === id ? current?.id : now));
+      }
+      const now = file && getState()?.files.find((f) => f.id === id);
+      // Opened again meanwhile, over the name that was refused.
+      if (now) setNaming((other) => (other.file?.id === id && other.file.path === path ? { ...other, file: now } : other));
+      if (code === "forbidden" || (file && !now)) return say(e);
+      const again = () => setNaming({ open: true, file: now, path, refused: errorText(e) });
+      if (wentOn.current || !document.hasFocus()) return tell(errorText(e), { action: { label: "Change the name", run: again } });
+      // Another refusal doesn't take this one's place either.
+      wentOn.current = true;
+      again();
     }
   }
 
@@ -435,12 +442,9 @@ function Project({ worker }: { worker: LiveWorker }) {
         }
       >
         <form id="name-file" onSubmit={name}>
-          <label className="panel-named">
-            <span>Path</span>
-            <span className="field">
-              <input autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={naming.path} onChange={(e) => setNaming((now) => ({ ...now, path: e.target.value }))} />
-            </span>
-          </label>
+          <Field label="Path" error={naming.refused}>
+            <TextField autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={naming.path} onChange={(e) => setNaming((now) => ({ ...now, path: e.target.value, refused: undefined }))} />
+          </Field>
         </form>
       </Dialog>
       <Confirm
