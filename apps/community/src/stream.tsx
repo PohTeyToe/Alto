@@ -243,6 +243,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
    * break ends it too, and may start the next.
    */
   const search = useRef({ over: true });
+  const stayHere = () => void (search.current.over = true);
   const spot = useRef<{ id: string; n: number; top: number; writing: boolean }>(undefined);
   // Before the list, shorter now, scrolls by itself.
   useLayoutEffect(() => {
@@ -323,9 +324,11 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
           if (rests !== undefined && Math.abs(box.scrollTop - rests) > 2) setRests(undefined);
           note();
         }}
+        // A press on anything here says that they are where they want to be: Reply, a menu, a word to copy. From the
+        // keyboard it is a click alone.
+        onPointerDown={stayHere}
+        onClick={stayHere}
         // At the very top nothing scrolls, and they want what is over it all the same.
-        // A press on anything here says that they are where they want to be: Reply, a menu, a word to copy.
-        onPointerDown={() => void (search.current.over = true)}
         onWheel={() => setRests(undefined)}
         onTouchMove={() => setRests(undefined)}
       >
