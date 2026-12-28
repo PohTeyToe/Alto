@@ -44,6 +44,9 @@ right panel holds the actions and result.
 | Extract | **Get unchecked tasks**, **Clean links**, **Extract details** (email addresses, `#tags`, `@mentions`, or numbers and prices) |
 | AI | **Ask AI** (an instruction such as “Group by supermarket aisle”) |
 
+In **Extract details**, **Numbers & prices** keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
+or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written.
+
 Under **Output**, choose a checklist, bullets, a numbered list or plain text. The result has
 **Copy** and **Download**. Plain text downloads as a `.txt` file. Type `{date}` in the
 list title to include the day of the run.

@@ -145,11 +145,28 @@ const amount =
   String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])${digit}+(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*` +
   String.raw`(?:,[-–]{1,2}(?![\p{L}\p{N}]))?(?:[ \u00a0\u202f]?[%‰\p{Sc}](?!\d))?(?![\ufe0f\u20e3])`;
 
+const phoneOrAmount = new RegExp(`${phone}|${amount}`, "gu");
+// A comma after hh:mm:ss can start a fractional second, unless the next digits start another date.
+const timestamp = /([\p{L}\p{M}\p{N}_])?(\d{4}-\d{2}-\d{2})[Tt]((?:[\p{L}\p{M}\p{N}_+-]|[:.]+(?=\w)|(?<=:\d\d:\d\d),(?=\d)(?!\d{4}-))*)/gu;
+const isoTime = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d+)?)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/;
+
+// Only look for amounts between timestamps. Even a malformed timestamp can otherwise give us its minutes or offset.
+function numbers(text: string) {
+  const found: string[] = [];
+  let start = 0;
+  for (const match of text.matchAll(timestamp)) {
+    const [value, prefix, date, time] = match;
+    found.push(...(text.slice(start, match.index).match(phoneOrAmount) ?? []));
+    if (!prefix && z.regexes.date.test(date) && isoTime.test(time)) found.push(value);
+    start = match.index + value.length;
+  }
+  return found.concat(text.slice(start).match(phoneOrAmount) ?? []);
+}
+
 const patterns = {
   emails: /(?<![\p{L}\p{N}._%+-]|[\p{L}\p{N}]['’])[\p{L}\p{N}._%+-]+(?:['’][\p{L}\p{N}._%+-]+)*@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
   tags: /(?<![\p{L}\p{N}_&/#?=])#[\p{L}_][\p{L}\p{N}_-]*/gu,
   mentions: /(?<![\p{L}\p{N}_.@/])@[\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)?/gu,
-  numbers: new RegExp(`${phone}|${amount}`, "gu"),
 };
 const none = {
   emails: "No email addresses found.",
@@ -279,7 +296,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
         break;
       }
       case "extract":
-        items = items.flatMap((item) => item.match(patterns[step.what]) ?? []);
+        items = items.flatMap((item) => (step.what === "numbers" ? numbers(item) : (item.match(patterns[step.what]) ?? [])));
         if (!items.length) throw new RunError(none[step.what]);
         break;
       case "limit":
