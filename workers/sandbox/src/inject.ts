@@ -4,6 +4,7 @@ import { watchSlowSpots } from "./slow-spots.ts";
 import { watchPageReports } from "./page-reports.ts";
 import { watchUse } from "./in-use.ts";
 import { downloadsScript } from "./downloads.ts";
+import { atLinkClick } from "./link-click.ts";
 
 // A small script the service worker puts at the top of every HTML document
 // it serves. It forwards the app's console output and errors to the Alto
@@ -34,7 +35,7 @@ import { downloadsScript } from "./downloads.ts";
  * as this one. That parent is this app's own running page, never a shell, so the agent does nothing there: no logs,
  * no path, no keys, nothing from above. Only the app's top page talks to Alto.
  */
-function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots, pageReports: typeof watchPageReports, use: typeof watchUse) {
+function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots, pageReports: typeof watchPageReports, use: typeof watchUse, linkClick: typeof atLinkClick) {
   if (window.parent === window) return;
   try {
     // Throws for a parent on any other origin. Checked before the frame's name, which the parent chooses.
@@ -281,28 +282,16 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   // its own links as they are. One with a name or password in it (https://alto-os.com@evil.example) reads like another
   // site's and opens nowhere. Alto's shell hears of it, refuses it and says so (external-link.ts externalUrl); another
   // site doesn't, as it may open what it is asked to (@alto-os/host up to 0.0.7 does).
-  // The app has the last word, as with the keys above: a click it prevents is its own. One it stops on its way up still
-  // follows the link, so this listens at each element up from it, last, and acts where the click ends. Three get past it
-  // and take the frame there as before: one stopped on its way down, one stopped with stopImmediatePropagation, and one on
-  // a link in a closed shadow root.
+  // The app has the last word, as with the keys above (link-click.ts). One that gets past it takes the frame there as before.
   const LINK = "alto:link";
   const inAlto = ["https://alto-os.com", "https://appos.assistant-ui.workers.dev", "http://localhost:10031"].includes(target);
   const isNamed = (url: URL) => /^https?:$/.test(url.protocol) && !!(url.username || url.password);
   const hrefOf = (el: Element) => el.getAttribute("href") ?? el.getAttributeNS("http://www.w3.org/1999/xlink", "href");
-  let way: AbortController | undefined;
   const webkit = "GestureEvent" in window;
   const clicked = (e: MouseEvent) => {
     if (!e.isTrusted) return;
-    way?.abort();
-    if (e.button > 1) return;
     const tab = !webkit && (e.button === 1 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
-    const path = e.composedPath();
-    const link = path.find((n): n is Element => n instanceof Element && /^(a|area)$/.test(n.localName) && hrefOf(n) !== null);
-    // In text being edited the browser follows no link.
-    if (!link || (link as HTMLElement).isContentEditable) return;
-    way = new AbortController();
-    const last = (at: Event) => {
-      if (at !== e || e.defaultPrevented || !(e.cancelBubble || e.currentTarget === window)) return;
+    linkClick(e, (link) => {
       // _top and _parent do nothing in this frame.
       const name = link.getAttribute("target") ?? document.querySelector("base[target]")?.getAttribute("target") ?? "";
       const url = URL.parse(hrefOf(link) ?? "", link.baseURI);
@@ -315,8 +304,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
       if (program) window.open(url.href, "_blank", "noopener,noreferrer");
       else if (isNamed(url) && !inAlto) send("warn", ["A link wasn't opened: its address has a name or password in front of the host."]);
       else post({ type: "alto:open-external", id: LINK, url: url.href });
-    };
-    for (const step of path) step.addEventListener(e.type, last, { signal: way.signal });
+    });
   };
   for (const type of ["click", "auxclick"] as const) window.addEventListener(type, clicked, true);
   // One the shell didn't open says why in the app's log.
@@ -581,7 +569,7 @@ export const companionRelayScript = (app: string) => `(${companionRelay.toString
  * the companionResponder, as one script's source. The links to the app's files (downloads.ts) come with it.
  */
 export function agentSource(parent: string | null, companion?: string): string {
-  const agent = `(${altoAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()}, ${watchPageReports.toString()}, ${watchUse.toString()});`;
+  const agent = `(${altoAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()}, ${watchPageReports.toString()}, ${watchUse.toString()}, ${atLinkClick.toString()});`;
   // After the agent, which throws on a page it stops: that page answers nobody.
   const responder = companion ? `(${companionResponder.toString()})(${JSON.stringify(companion)}, ${JSON.stringify(COMPANION_PATH)});` : "";
   return agent + downloadsScript() + responder;

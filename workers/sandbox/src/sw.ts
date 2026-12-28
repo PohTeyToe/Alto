@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, OPEN_PATH, PROOF_PATH, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
+import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, HANDED_PREFIX, OPEN_PATH, PROOF_PATH, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
 import { agentSource, companionRelayScript, withAgent } from "./inject.ts";
 import {
   bundleDigests,
@@ -756,6 +756,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(originProof());
     return;
   }
+  if (url.pathname.startsWith(HANDED_PREFIX)) {
+    event.respondWith(giveHanded(url.pathname.slice(HANDED_PREFIX.length)));
+    return;
+  }
   if (url.pathname.startsWith(RESERVED_PREFIX)) {
     // Only the boot page and the fonts go through the boot cache; every other sandbox path (the service worker's
     // script, the "no app here" page's scripts, the erase page, the old cloud path the server refuses) goes to the
@@ -794,14 +798,47 @@ async function toServer(url: URL): Promise<boolean> {
   return (await forServer(url)) && !(await inBundle(url.pathname));
 }
 
-/** The file a page's link with `download` names (downloads.ts), as fetch would answer it, but whole and as the app has it: no agent. */
+/** The files pages of this origin save, each for its one navigation here (downloads.ts give). */
+const handed = new Map<string, { blob: Blob; name: string; given?: () => void }>();
+
+/** A handed file, once, always as an attachment: never a page. Nothing where it's gone, so the app's page stays. */
+function giveHanded(id: string): Response {
+  const file = handed.get(id);
+  handed.delete(id);
+  if (!file) return new Response(null, { status: 204 });
+  file.given?.();
+  const name = encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(file.name))).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+  // No type of its own: WebKit would put that type's ending on the name.
+  return new Response(file.blob, { headers: { "content-type": "application/x-download", "content-disposition": `attachment; filename*=UTF-8''${name}`, "x-content-type-options": "nosniff" } });
+}
+
+/** How many redirects of the app's server a download follows. */
+const SAVE_REDIRECTS = 5;
+
+/**
+ * The file a page's link with `download` names (downloads.ts), as fetch would answer it, but whole and as the app has it:
+ * no agent. A redirect of the app's server is followed as fetch follows one, here through this worker again; one to another origin is read as
+ * the page itself could, by that origin's CORS and with no cookies.
+ */
 async function saveFile(event: ExtendableMessageEvent, clientId: string, href: string): Promise<SavedFile> {
-  const url = URL.parse(href);
-  if (url?.origin !== self.location.origin || url.pathname.startsWith(RESERVED_PREFIX)) return { error: "it isn't one of the app's files" };
-  const asker: Asker = { request: new Request(url), clientId, resultingClientId: "", waitUntil: (p) => event.waitUntil(p) };
-  const res = await ((await toServer(url)) ? relayToPage(asker) : serveApp(asker, url, true));
-  if (!res.ok) return { error: `${res.status} ${(await res.text()).slice(0, 200)}` };
-  return { blob: await res.blob(), name: dispositionName(res.headers.get("content-disposition")) };
+  let url = URL.parse(href);
+  if (url?.origin !== self.location.origin) return { error: "it isn't one of the app's files" };
+  for (let step = 0; step <= SAVE_REDIRECTS; step++) {
+    const own = url.origin === self.location.origin;
+    if (own && url.pathname.startsWith(RESERVED_PREFIX)) return { error: "it isn't one of the app's files" };
+    const asker: Asker = { request: new Request(url), clientId, resultingClientId: "", waitUntil: (p) => event.waitUntil(p) };
+    const res: Response = own ? await ((await toServer(url)) ? relayToPage(asker) : serveApp(asker, url, true)) : await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+    const to: string | null = own && [301, 302, 303, 307, 308].includes(res.status) ? res.headers.get("location") : null;
+    if (to === null) {
+      if (!res.ok) return { error: `${res.status} ${(await res.text()).slice(0, 200)}` };
+      return { blob: await res.blob(), name: dispositionName(res.headers.get("content-disposition")) };
+    }
+    void res.body?.cancel().catch(() => {});
+    const next: URL | null = URL.parse(to, url);
+    if (!next || !/^https?:$/.test(next.protocol)) return { error: "it redirects to no web address" };
+    url = next;
+  }
+  return { error: "it redirects too many times" };
 }
 
 /**
@@ -998,6 +1035,9 @@ self.addEventListener("message", (event) => {
     bundleHash?: unknown;
     hash?: unknown;
     url?: unknown;
+    id?: unknown;
+    blob?: unknown;
+    name?: unknown;
     parts?: unknown;
     fetch?: unknown;
   } | null;
@@ -1023,6 +1063,25 @@ self.addEventListener("message", (event) => {
         (error) => port?.postMessage({ error: String(error) } satisfies SavedFile),
       ),
     );
+    return;
+  }
+  if (!APP_ORIGIN && data?.type === "alto:hand-over" && data.blob instanceof Blob && typeof data.name === "string") {
+    if (!(event.source && "type" in event.source && event.source.type === "window")) return;
+    const id = crypto.randomUUID();
+    handed.set(id, { blob: data.blob, name: data.name });
+    // One whose page never came for it.
+    setTimeout(() => {
+      handed.get(id)?.given?.();
+      handed.delete(id);
+    }, 10_000);
+    event.ports[0]?.postMessage({ id });
+    return;
+  }
+  if (!APP_ORIGIN && data?.type === "alto:handed" && typeof data.id === "string") {
+    const port = event.ports[0];
+    const file = handed.get(data.id);
+    if (file) file.given = () => port?.postMessage({});
+    else port?.postMessage({});
     return;
   }
   // An app page asks whether this build's cold open streamed short (inject.ts), on load and when told: the count, taken

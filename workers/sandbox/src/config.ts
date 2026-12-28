@@ -68,6 +68,9 @@ export const CLEAR_PATH = `${RESERVED_PREFIX}clear`;
 /** Always 404 (api.ts): where a download goes whose file the app couldn't give (downloads.ts). */
 export const NOT_SAVED_PATH = `${RESERVED_PREFIX}not-saved`;
 
+/** `<this><id>`: a file a page of the app saves, handed to the service worker for it (downloads.ts give). */
+export const HANDED_PREFIX = `${RESERVED_PREFIX}handed/`;
+
 /** Answered with 204 No Content (api.ts): warms the subframe H2 socket pool on appos-keep without committing a document. */
 export const WARM_PATH = `${RESERVED_PREFIX}warm`;
 

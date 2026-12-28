@@ -3,7 +3,12 @@
 // hands it the file, checked as every other; where no script runs ("Save link as…", a page without the agent), the
 // server answers 404, never its own page under the file's name. Firefox asks the service worker, but a file that isn't
 // there would be the app's page under its name, so it goes the same way.
-import { NOT_SAVED_PATH, RESERVED_PREFIX } from "./config.ts";
+//
+// WebKit and Firefox also check a download of a blob: or data: link in a frame against frame-src of the pages above it, and
+// refuse it in Alto and on any site whose policy names only the sandbox. So there every file a page saves, one the app made
+// itself too, comes from an address of the app's own origin, which such a policy allows: the service worker's (give).
+import { HANDED_PREFIX, NOT_SAVED_PATH, RESERVED_PREFIX } from "./config.ts";
+import { atLinkClick } from "./link-click.ts";
 
 /** What the service worker answers alto:save-file with: the file, and the name its own headers give it; or why not. */
 export type SavedFile = { blob: Blob; name?: string } | { error: string };
@@ -12,31 +17,99 @@ export type SavedFile = { blob: Blob; name?: string } | { error: string };
  * Runs inside every page of the app that the agent let run (inject.ts), the app's own frames too; kept free of imports,
  * as the agent is: it is stringified. A click on a link with `download` to this origin, the person's or a script's, on a
  * link in the page or one that never was, saves what the service worker gives. Asked by message, not by fetch, which
- * the app's own Content-Security-Policy may refuse while it lets a download be. The app has the last word: a click it
- * prevents is its own, so this listens at each element up from the link, last, and reads the link where the click ends.
+ * the app's own Content-Security-Policy may refuse while it lets a download be. A click the app prevents is its own
+ * (link-click.ts). But in Chromium, an app's own blob: and data: links with `download` are taken too.
  */
-export function watchDownloads(reserved: string, notSaved: string) {
-  if (window.parent === window || !navigator.serviceWorker) return;
+export function watchDownloads(reserved: string, notSaved: string, handed: string, linkClick: typeof atLinkClick) {
+  if (!navigator.serviceWorker) return;
   const save = (href: string, name: string) => {
     const link = document.createElement("a");
     link.href = href;
     link.download = name;
     link.click();
   };
-  const ask = async (url: string) => {
+  const ask = async <T>(message: object): Promise<T | { error: string }> => {
     const worker = (await navigator.serviceWorker.ready).active;
-    return new Promise<SavedFile>((resolve) => {
+    return new Promise((resolve) => {
       const { port1, port2 } = new MessageChannel();
-      const done = (answer: SavedFile) => {
+      const done = (answer: T | { error: string }) => {
         clearTimeout(timer);
         port1.close();
         resolve(answer);
       };
       // The browser ends a worker's event after five minutes; it says nothing then.
       const timer = setTimeout(() => done({ error: "it took too long" }), 300_000);
-      port1.onmessage = (e) => done(e.data as SavedFile);
-      worker?.postMessage({ type: "alto:save-file", url }, [port2]);
+      port1.onmessage = (e) => done(e.data as T);
+      worker?.postMessage(message, [port2]);
     });
+  };
+  // Chromium alone has userAgentData, and alone lets a frame save a blob: whatever the policy above it.
+  const byBlob = "userAgentData" in navigator;
+  // What the app's blob: URLs hold, for as long as they do: its own policy may keep fetch from reading them.
+  const blobs = new Map<string, Blob>();
+  if (!byBlob) {
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = (of) => {
+      const url = createObjectURL.call(URL, of);
+      if (of instanceof Blob) blobs.set(url, of);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      blobs.delete(url);
+      revokeObjectURL.call(URL, url);
+    };
+    // The way there leaves no page: the app doesn't hear that it is left, nor a router that takes its navigations of one.
+    window.addEventListener("beforeunload", (e) => handing && e.stopImmediatePropagation());
+    (window as unknown as { navigation?: EventTarget }).navigation?.addEventListener("navigate", (e) => {
+      const to = URL.parse((e as Event & { destination: { url: string } }).destination.url);
+      if (to?.origin === location.origin && to.pathname.startsWith(handed)) e.stopImmediatePropagation();
+    });
+  }
+  const fromData = (href: string): Blob | undefined => {
+    const m = /^data:([^,]*),([^#]*)/i.exec(href);
+    try {
+      if (!m) return undefined;
+      const base64 = /;\s*base64\s*$/i.test(m[1]);
+      // Percent-encoded bytes, one character each.
+      const bytes = unescape(m[2]);
+      return new Blob([Uint8Array.from(base64 ? atob(bytes) : bytes, (c) => c.charCodeAt(0))]);
+    } catch {
+      return undefined;
+    }
+  };
+  const failed = (what: string, why: string, name: string) => {
+    console.error(`[alto] A download failed: ${what}`, why);
+    // The browser's own failed download, in its own place: that address never has a file.
+    save(notSaved, name);
+  };
+  let before = Promise.resolve();
+  let handing = false;
+  /** Gives the person `blob`, as a file called `name`. */
+  const give = (blob: Blob, name: string) => {
+    if (byBlob) {
+      const href = URL.createObjectURL(blob);
+      save(href, name);
+      // Late: a phone may ask the person first, and reads the file once they said yes.
+      setTimeout(() => URL.revokeObjectURL(href), 300_000);
+      return;
+    }
+    // One after another: a navigation ends the one before it that has no answer yet.
+    before = before.then(() => handOver(blob, name)).catch((e: unknown) => failed("not handed over", String(e), name));
+  };
+  const handOver = async (blob: Blob, name: string) => {
+    const answer = await ask<{ id: string }>({ type: "alto:hand-over", blob, name });
+    if ("error" in answer) throw answer.error;
+    const given = ask({ type: "alto:handed", id: answer.id });
+    // Not a link with `download`, which would pass the service worker by. It answers with an attachment: the page stays.
+    const link = document.createElement("a");
+    link.href = handed + answer.id;
+    link.target = "_self";
+    handing = true;
+    link.click();
+    await given;
+    handing = false;
+    // The browser has yet to take the answer for a download.
+    await new Promise((resolve) => setTimeout(resolve, 250));
   };
   const start = async (url: URL, wanted: string) => {
     let last = url.pathname.slice(url.pathname.lastIndexOf("/") + 1);
@@ -46,31 +119,20 @@ export function watchDownloads(reserved: string, notSaved: string) {
       // Not UTF-8: as it is written.
     }
     const name = wanted || last || "download";
-    const file = await ask(url.href).catch((e: unknown): SavedFile => ({ error: String(e) }));
-    if ("error" in file) {
-      console.error(`[alto] A download failed: ${url.pathname}`, file.error);
-      // The browser's own failed download, in its own place: that address never has a file.
-      return save(notSaved, name);
-    }
-    const href = URL.createObjectURL(file.blob);
+    const file = await ask<SavedFile>({ type: "alto:save-file", url: url.href }).catch((e: unknown): SavedFile => ({ error: String(e) }));
+    if ("error" in file) return failed(url.pathname, file.error, name);
     // As browsers do: a name in the file's own headers comes before the link's.
-    save(href, file.name || name);
-    // Late: iOS asks the person first, and reads the file once they said yes.
-    setTimeout(() => URL.revokeObjectURL(href), 300_000);
+    give(file.blob, file.name || name);
   };
-  const watch = (e: Event) => {
-    if ((e as MouseEvent).button > 1) return;
-    const path = e.composedPath();
-    const link = path.find((n): n is HTMLAnchorElement => n instanceof HTMLElement && /^(a|area)$/.test(n.localName) && n.hasAttribute("href"));
-    // In text being edited the browser follows no link.
-    if (!link || link.isContentEditable) return;
-    const end = path[path.length - 1];
-    const listening = new AbortController();
-    const last = (at: Event) => {
-      if (at !== e || e.defaultPrevented || !(e.cancelBubble || e.currentTarget === end) || !link.hasAttribute("download")) return;
+  const watch = (e: Event) =>
+    linkClick(e as MouseEvent, (at) => {
+      // Of HTML's links only: SVG's have no `download`.
+      if (!(at instanceof HTMLElement) || !at.hasAttribute("download")) return;
+      const link = at as HTMLAnchorElement;
       const url = URL.parse(link.href);
+      const made = byBlob || !url ? undefined : url.protocol === "blob:" ? blobs.get(url.href.split("#", 1)[0]) : fromData(url.href);
       // A blob: URL has this origin too.
-      if (!url || !/^https?:$/.test(url.protocol) || url.origin !== location.origin || url.pathname.startsWith(reserved)) return;
+      if (!url || (!made && (!/^https?:$/.test(url.protocol) || url.origin !== location.origin || url.pathname.startsWith(reserved)))) return;
       const { download } = link;
       if (e.cancelable) e.preventDefault();
       else {
@@ -79,11 +141,9 @@ export function watchDownloads(reserved: string, notSaved: string) {
         link.removeAttribute("href");
         queueMicrotask(() => link.hasAttribute("href") || link.setAttribute("href", href));
       }
-      void start(url, download);
-    };
-    for (const step of path) step.addEventListener(e.type, last, { signal: listening.signal });
-    setTimeout(() => listening.abort());
-  };
+      if (made) give(made, download || "download");
+      else void start(url, download);
+    });
   for (const type of ["click", "auxclick"]) window.addEventListener(type, watch, true);
   // A link that isn't in the page: its click never passes the window.
   const links = HTMLAnchorElement.prototype;
@@ -102,7 +162,7 @@ export function watchDownloads(reserved: string, notSaved: string) {
 }
 
 /** watchDownloads, as a script. */
-export const downloadsScript = () => `(${watchDownloads.toString()})(${JSON.stringify(RESERVED_PREFIX)}, ${JSON.stringify(NOT_SAVED_PATH)});`;
+export const downloadsScript = () => `(${watchDownloads.toString()})(${JSON.stringify(RESERVED_PREFIX)}, ${JSON.stringify(NOT_SAVED_PATH)}, ${JSON.stringify(HANDED_PREFIX)}, ${atLinkClick.toString()});`;
 
 /** The file name a Content-Disposition header gives, if it does. */
 export function dispositionName(header: string | null): string | undefined {
@@ -123,7 +183,7 @@ export function dispositionName(header: string | null): string | undefined {
  * through the service worker.) The sandbox's own paths answer for themselves.
  */
 export function mayAnswerPage(request: Request, pathname: string): boolean {
-  if (pathname === NOT_SAVED_PATH) return false;
+  if (pathname === NOT_SAVED_PATH || pathname.startsWith(HANDED_PREFIX)) return false;
   if (pathname.startsWith(RESERVED_PREFIX)) return true;
   const mode = request.headers.get("sec-fetch-mode");
   if (mode === "navigate") return !!request.headers.get("accept")?.includes("text/html");
