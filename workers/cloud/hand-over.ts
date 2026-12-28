@@ -159,7 +159,7 @@ export async function handOverRoute(request: Request, path: string, user: string
   const id = b!.id;
   if (typeof id !== "string" || !id || (op !== "back" && op !== "decline" && op !== "accept")) return fail("bad-request", "Send { op, app, file, id }.", 400);
   const r: { ok: true; due?: number } | No = op === "accept" ? await runner.platformHandOverAccept(user, id, b!.keepOpen === true) : await runner.platformHandOverEnd(user, id, op);
-  // Over at the file: gone from their Home too.
-  if ("error" in r && r.error === "no-ask") await exports.Inbox.getByName(user).dropHandOver(kept, b!.file as string, id);
+  // Who was asked, and it is over at the file: gone from their Home too. (A "back" is the owner's, and says nothing of what this person is asked.)
+  if (op !== "back" && "error" in r && r.error === "no-ask") await exports.Inbox.getByName(user).dropHandOver(kept, b!.file as string, id);
   return answer(r);
 }

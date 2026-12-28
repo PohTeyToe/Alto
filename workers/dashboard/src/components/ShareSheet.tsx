@@ -499,7 +499,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
                     {p?.name && p.handle && p.name !== p.handle && <small>@{p.handle}</small>}
                     {asked && <small>Asked to take the file over, until {day(asked.expiresAt)}</small>}
                   </span>
-                  {asked && (
+                  {asked && state.isOwner && (
                     <button type="button" className={sharingSecondary} disabled={busy} onClick={() => takeBack(asked.id, name)}>
                       Take back
                     </button>
