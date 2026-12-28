@@ -356,6 +356,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
     // for Edit to put back.
     if (!t || document.activeElement !== t) {
       selection.current = [from, to];
+      setCaret(from);
       moved.current = true;
       return;
     }
