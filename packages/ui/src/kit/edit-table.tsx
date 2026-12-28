@@ -26,8 +26,8 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
   useLayoutEffect(() => {
     const was = drawn.current;
     drawn.current = rows;
-    if (next.current || (rows.length === was.length && rows[0]!.length === was[0]!.length)) return;
-    // Someone else put in or took out a row or a column: the keyboard goes along with the cell it is in.
+    if (next.current || rows === was) return;
+    // Someone else put in, took out or moved a row or a column: the keyboard goes along with the cell it is in.
     const field = document.activeElement;
     const [r, c] = field instanceof HTMLTextAreaElement && node.current?.contains(field) ? field.dataset.cell!.split(":").map(Number) : [];
     const to = r === undefined ? undefined : movedCell(was, rows, { r, c: c! });

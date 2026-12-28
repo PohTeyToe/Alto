@@ -21,25 +21,48 @@ export interface Blocks<B extends { id: string }> {
 }
 export type BlocksEdit<B> = { put?: B[]; place?: { id: string; after: string | null }[]; remove?: string[]; from?: B[] };
 
+/** How much two lines of cells (rows, or columns) say the same: their cells with words, and a little for empty ones. -1 for two that are two different ones. */
+function alike(a: string[], b: string[]): number {
+  const rest = [...b];
+  const both = a.filter((cell) => rest.includes(cell) && rest.splice(rest.indexOf(cell), 1));
+  const words = both.filter(Boolean).length;
+  // One cell of it may be written in right now: it starts or ends as it did.
+  const near = a.some((cell, i) => cell && b[i] && cell !== b[i] && (b[i]!.includes(cell) || cell.includes(b[i]!)));
+  if (!words && !near && a.some(Boolean) && b.some(Boolean)) return -1;
+  return words + (near ? 0.5 : 0) + (both.length - words) / 100;
+}
 /**
- * Where each line of a table's cells (its rows, or its columns) is once lines were put in or taken out in one place and
- * somebody typed in others: where the most cells still say the same. -1 for one that is gone.
+ * Where each line of a table's cells (its rows, or its columns) is once somebody else put lines in, took some out or moved
+ * one, and maybe typed in others: where they say the most of what they said. -1 for one that is gone.
  */
 function moved(before: string[][], after: string[][]): (line: number) => number {
-  const by = after.length - before.length;
-  if (!by) return (i) => i;
-  const alike = (a: string[], b: string[]) => {
-    const rest = [...b];
-    return a.filter((cell) => rest.includes(cell) && rest.splice(rest.indexOf(cell), 1)).length;
-  };
-  // Lines before `at` stay, ones after it (and after what was taken out there) move.
-  const to = (at: number) => (i: number) => (i < at ? i : i < at - Math.min(by, 0) ? -1 : i + by);
-  let best = { at: 0, score: -1 };
-  for (let at = 0; at <= before.length + Math.min(by, 0); at++) {
-    const score = before.reduce((sum, line, i) => (to(at)(i) < 0 ? sum : sum + alike(line, after[to(at)(i)]!)), 0);
-    if (score >= best.score) best = { at, score };
+  const changed = stretch(before.map((l) => JSON.stringify(l)), after.map((l) => JSON.stringify(l)));
+  const asTheyWere = before.length === after.length ? before.map((_, i) => i) : undefined;
+  if (asTheyWere && changed.to - changed.from < 2) return (i) => i;
+  const worth = (to: number[]) => to.reduce((sum, t, i) => sum + (t < 0 ? 0 : alike(before[i]!, after[t]!)), 0);
+  // Put in and taken out, in any places: the best way to pair the lines in their order.
+  const [m, n] = [changed.to - changed.from, changed.toB - changed.from];
+  const best = Array.from({ length: m + 1 }, () => new Float64Array(n + 1));
+  const pair = (i: number, j: number) => alike(before[changed.from + i]!, after[changed.from + j]!);
+  for (let i = m - 1; i >= 0; i--)
+    for (let j = n - 1; j >= 0; j--) {
+      const p = pair(i, j);
+      best[i]![j] = Math.max(best[i + 1]![j]!, best[i]![j + 1]!, p < 0 ? 0 : p + best[i + 1]![j + 1]!);
+    }
+  const inOrder = before.map((_, i) => (i < changed.from ? i : i >= changed.to ? i + after.length - before.length : -1));
+  for (let i = 0, j = 0; i < m && j < n; ) {
+    const p = pair(i, j);
+    if (p >= 0 && best[i]![j]! <= p + best[i + 1]![j + 1]! + 1e-9) inOrder[changed.from + i++] = changed.from + j++;
+    else if (best[i + 1]![j]! >= best[i]![j + 1]!) i++;
+    else j++;
   }
-  return to(best.at);
+  const ways = asTheyWere ? [asTheyWere, inOrder] : [inOrder];
+  // One line moved: the ones between where it was and where it is went up or down by one.
+  if (asTheyWere)
+    for (const down of [true, false])
+      ways.push(asTheyWere.map((i) => (i < changed.from || i >= changed.to ? i : down ? (i === changed.from ? changed.to - 1 : i - 1) : i === changed.to - 1 ? changed.from : i + 1)));
+  const to = ways.reduce((a, b) => (worth(b) > worth(a) + 1e-9 ? b : a));
+  return (i) => (to[i]! >= 0 && alike(before[i]!, after[to[i]!]!) >= 0 ? to[i]! : -1);
 }
 const turned = (rows: string[][]) => (rows[0] ?? []).map((_, c) => rows.map((row) => row[c] ?? ""));
 /** Where a table's cell is once somebody else made its rows `now`. Undefined where it is gone. */
@@ -48,14 +71,19 @@ export function movedCell(was: string[][], now: string[][], { r, c }: { r: numbe
   return to.r < 0 || to.c < 0 ? undefined : to;
 }
 
-/** A table's cells, changed twice from `was`: cell by cell, also where one of the two put in or took out rows or columns. Undefined where both changed the same words, or both its shape. */
+/** A table's cells, changed twice from `was`: cell by cell, also where one of the two put in, took out or moved rows or columns. Undefined where both changed the same words, or both its shape. */
 export function bothCells(was: string[][], a: string[][], b: string[][]): string[][] | undefined {
   const wide = (rows: string[][]) => rows[0]?.length ?? 0;
-  const alike = (rows: string[][]) => rows.length === was.length && wide(rows) === wide(was);
-  if (!alike(a) && !alike(b)) return undefined;
+  const inPlace = (rows: string[][]) => {
+    if (rows.length !== was.length || wide(rows) !== wide(was)) return false;
+    const [row, column] = [moved(was, rows), moved(turned(was), turned(rows))];
+    return was.every((_, i) => row(i) === i) && was[0]!.every((_, i) => column(i) === i);
+  };
+  const still = inPlace(a);
+  if (!still && !inPlace(b)) return undefined;
   // `typed` has its cells where they were; `out` has every cell of `typed` that changed put where it is in it now.
-  const typed = alike(a) ? a : b;
-  const out = (alike(a) ? b : a).map((row) => [...row]);
+  const typed = still ? a : b;
+  const out = (still ? b : a).map((row) => [...row]);
   const [row, column] = [moved(was, out), moved(turned(was), turned(out))];
   for (const [r, words] of was.entries())
     for (const [c, cell] of words.entries()) {
