@@ -2469,7 +2469,11 @@ export function launch(
       fileShellError(reason === "missing" ? "not-kept" : `not-opened/${reason}`, "An app was started again and again, and didn't open");
       void handleBootError(error);
     },
-    onDocumentLoad: () => embeds?.reset(),
+    onDocumentLoad: () => {
+      embeds?.reset();
+      // Another page of the app's: what the last one said of itself is over, and this one says its own.
+      if (blank) notBlank();
+    },
     onAppLoad,
     refuseOpen: () => {
       if (presses.here()) return refusal(true, NEEDS_OPEN_GESTURE);
