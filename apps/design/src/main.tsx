@@ -147,18 +147,22 @@ function File({ worker }: { worker: LiveWorker }) {
     if (file.size > 64000000) throw new Error("Choose a design file up to 64 MB.");
     const data = JSON.parse(await file.text());
     const pages = data?.pages ?? [{ name: file.name.replace(/\.json$/i, ""), design: data }];
-    if (!Array.isArray(pages) || !pages.length || pages.length + state!.pages.length > 100) throw new Error("This file holds up to 100 pages.");
+    if (!Array.isArray(pages) || !pages.length || pages.length + (state!.pages[0]!.slot || state!.pages.length > 1 ? state!.pages.length : 0) > 100) throw new Error("This file holds up to 100 pages.");
     const validated = pages.map(({ name, design }) => {
       if (typeof name !== "string" || !name.trim() || name.length > 100) throw new Error("Check the page names in this file.");
       return { name, design: readDesign(design) };
     });
     let revision = state!.revision, target = page;
-    for (const { name, design } of validated) {
-      const receipt = await send(revision, { type: "import", name, design }, uid(), false, target);
-      revision = receipt.revision;
-      target = receipt.page;
-      choose(target);
+    for (const [index, { name, design }] of validated.entries()) {
+      try {
+        const receipt = await send(revision, { type: "import", name, design }, uid(), false, target);
+        revision = receipt.revision;
+        target = receipt.page;
+      } catch (error) {
+        throw new Error("Imported " + index + " of " + validated.length + " pages. " + errorText(error));
+      }
     }
+    choose(target);
   });
   const backup = () => void run(async () => {
     if (!state) return;

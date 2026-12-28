@@ -5,7 +5,8 @@ import { useSharedDraft } from "alto-ui/shared-draft";
 import { useRef, useState } from "react";
 import { resolve } from "./output";
 import type { LibrarySection } from "./layers";
-import { canLink, container, locate, type Design, type Layer, type Op } from "./model";
+import { parts, type Shape } from "./vector";
+import { canLink, make, maxDimension, container, locate, type Design, type Layer, type Op } from "./model";
 
 type Save = (ops: Op[]) => Promise<boolean>;
 type Props = {
@@ -42,6 +43,31 @@ function Paint({ name, value, save }: { name: string; value: string; save: (text
   return <ColorPicker label={name} value={pending ?? value} alpha onChange={set} onSave={(color) => { set(undefined); void save(color); }} />;
 }
 
+function VectorEditor({ shape, save }: { shape: Shape; save: (s: Shape) => Promise<boolean> }) {
+  const list = parts(shape);
+  const [chosen, choose] = useState(() => Math.max(0, list.findIndex((part) => part.tag === "path")));
+  const index = Math.min(chosen, list.length - 1);
+  const part = list[index]!;
+  const keys = new Set(Object.keys(part.attrs));
+  if (part.tag !== "mask") for (const name of ["fill", "stroke", "strokeWidth"]) keys.add(name);
+  return <SettingsSection name="Vector">
+    <SettingsRow label="Shape">
+      <ChoiceField label="Shape" value={String(index)} options={list.map((p, i) => ({ label: (i + 1) + " · " + p.tag, value: String(i) }))} onChange={(v) => choose(Number(v))} />
+    </SettingsRow>
+    {[...keys].filter((k) => !["id","mask","maskUnits"].includes(k)).map((key) => {
+      const label = key === "d" ? "Path data" : key[0]!.toUpperCase() + key.slice(1).replace(/[A-Z]/g, (c) => " " + c.toLowerCase());
+      return <SettingsRow key={index + key} label={label}>
+        <Value name={label} value={part.attrs[key] ?? ""} save={(value) => {
+          const copy: Shape = JSON.parse(JSON.stringify(shape));
+          const attrs = parts(copy)[index]!.attrs;
+          if (value.trim()) attrs[key] = value.trim(); else delete attrs[key];
+          return save(copy);
+        }} />
+      </SettingsRow>;
+    })}
+  </SettingsSection>;
+}
+
 export function Inspector({ doc, node, selected, canEdit, lock, edit, close, duplicate, remove, library, select, width, size, group, ungroup, savePng, code, picture }: Props) {
   const { id, frame, kind, style } = node;
   const { index, siblings, parent } = locate(doc, id);
@@ -55,6 +81,16 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
   const paint = (key: string, value: string | number | null) => patch({ [key]: value });
   const move = (index: number) => void edit([{ type: "move", id, parent: parent?.id ?? null, index }]);
   const text = useSharedDraft(node.text, (text) => set({ text }), { code: true });
+  const [range, mark] = useState<{ start: number; end: number; value: string }>();
+  async function splitText() {
+    if (!range || !parent || node.text !== range.value || text.value !== node.text) return;
+    const { start, end, value } = range;
+    const children = [value.slice(0, start), value.slice(start, end), value.slice(end)].map((part) =>
+      make("text", part.trim().slice(0, 60) || "Space", { text: part }));
+    const box: Layer = { ...node, kind: "box", text: "", style: { display: "inline", whiteSpace: "pre-wrap", ...node.style },
+      children: children.filter((run) => run.text) };
+    if (await edit([{ type: "remove", id }, { type: "insert", parent: parent.id, index, node: box }])) select(children[1]!.id);
+  }
   const multi = (key: string) => selected.some((n) => n.style[key] !== style[key]);
   const effective = resolve(doc, node).style;
   const firstChild = node.children[0];
@@ -71,7 +107,7 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
     <SettingsRow label={label}><ChoiceField label={label} value={multi(key) ? undefined : String(style[key] ?? "")}
       options={[{ value: "", label: "Default" }, ...choices.map((value) => ({ label: value, value }))]} onChange={(value) => void paint(key, value || null)} /></SettingsRow>;
   function dimension(key: "width" | "height", label: string) {
-    if (frame) return <SettingsRow label={label}><NumberField label={label} unit="px" min={64} max={4096} value={frame[key]}
+    if (frame) return <SettingsRow label={label}><NumberField label={label} unit="px" min={64} max={maxDimension} value={frame[key]}
       onChange={(v) => void edit(selected.map((n) => ({ type: "set", id: n.id, fields: { frame: { ...n.frame!, [key]: Math.round(v) } } })))} /></SettingsRow>;
     const value = style[key];
     return <SettingsRow label={label}>
@@ -86,7 +122,7 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
   const position = style.position === "absolute";
   const place = (key: "x" | "y", label: string) => <SettingsRow label={label}><NumberField label={label} min={-1000000} max={1000000} value={frame![key]} onChange={(value) => void set({ frame: { ...frame!, [key]: Math.round(value) } })} /></SettingsRow>;
   const fillKey = style.backgroundColor !== undefined ? "backgroundColor" : "background";
-  const typography = kind !== "image" && !frame;
+  const typography = kind !== "image" && kind !== "vector" && !frame;
   const label = many ? selected.length + " layers" : frame ? "Artboard" : "Properties";
   const interaction = !many && canLink(node);
   const choices = ["Design", ...(interaction ? ["Prototype"] : []), "Inspect"];
@@ -123,10 +159,19 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
     </SettingsSection> : <>
       <SettingsSection>
         {!many && <SettingsRow label="Name"><Value name="Name" value={node.name} save={(name) => set({ name })} /></SettingsRow>}
-        {!many && !container(node) && <>
+        {!many && !container(node) && !node.vector && <>
+          {["text", "button", "input"].includes(kind) && <SettingsRow label="Element">
+            <ChoiceField label="Element" value={kind} options={[{ value: "text", label: "Text" }, { value: "button", label: "Button" }, { value: "input", label: "Input" }]}
+              onChange={(value) => void edit([{ type: "convert", id, kind: value as "text" | "input" | "button" }])} />
+          </SettingsRow>}
           {!node.bind && <Field label={kind === "image" ? "Alternative text" : kind === "input" ? "Placeholder" : "Text"}>
-            <div className="field"><textarea rows={2} {...text} /></div>
+            <div className="field"><textarea rows={2} {...text} onSelect={(event) => {
+              const { selectionStart: start, selectionEnd: end, value } = event.currentTarget;
+              mark(start < end && end - start < value.length ? { start, end, value } : undefined);
+            }} /></div>
           </Field>}
+          {kind === "text" && !node.bind && range && range.value === node.text && text.value === node.text &&
+            <button type="button" className="outline-btn" onClick={() => void splitText()}>Style selection</button>}
           <SettingsRow label="Data"><ChoiceField label="Data" value={node.bind ?? ""} options={[{ value: "", label: "Manual" }, ...Object.keys(doc.data).map((value) => ({ label: value, value })), { label: "Import data…", value: "@data" }]} onChange={(bind) => bind === "@data" ? library("Data") : void set({ bind: bind || null })} /></SettingsRow>
         </>}
         {!many && kind === "input" && <SettingsRow label="Type"><ChoiceField label="Type" value={node.input ?? "text"} options={["text","email","password"].map((value) => ({ label: value, value }))} onChange={(input) => void set({ input: input as Layer["input"] })} /></SettingsRow>}
@@ -137,8 +182,10 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
           {!many && firstChild && !node.component && <button type="button" className="muted-btn" onClick={ungroup}>Ungroup</button>}
         </div>}
       </SettingsSection>
+      {!many && node.vector && <VectorEditor shape={node.vector} save={(vector) => set({ vector })} />}
       <SettingsSection name="Layout">
         {frame && !many && <>
+          <SettingsRow label="Fit content height"><Switch label="Fit content height" on={!!node.autoHeight} onChange={(autoHeight) => void set({ autoHeight })} /></SettingsRow>
           {place("x","X")}{place("y","Y")}
           <button type="button" className="muted-btn" onClick={() => void set({ frame: { ...frame, width: frame.height, height: frame.width } })}>Swap dimensions</button>
         </>}
@@ -147,7 +194,7 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
             onChange={(pos) => void patch(pos === "absolute" ? { position: pos, left: 0, top: 0 } : { position: pos, top: null, left: null, right: null, bottom: null })} />
         </SettingsRow>}
         {position && <>{property("left","Left")}{property("top","Top")}{property("right","Right")}{property("bottom","Bottom")}{property("zIndex","Stack order")}</>}
-        {dimension("width", "Width")}{dimension("height", "Height")}
+        {dimension("width", "Width")}{dimension("height", node.autoHeight ? "Min height" : "Height")}
         {container(node) && <>
           <SettingsRow label="Direction">
             <Segments label="Direction" value={String(style.flexDirection ?? "row")} options={[{ label: "Row", value: "row" }, { label: "Column", value: "column" }]} onChange={(flexDirection) => void patch({ display: "flex", flexDirection })} />
@@ -165,6 +212,9 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
           {property("margin","Margin")}{property("paddingInline","Side padding")}{property("paddingBlock","Vertical padding")}
           {option("alignSelf","Self alignment",["auto","stretch","flex-start","center","flex-end"])}
           {property("flexGrow","Grow")}{property("flexShrink","Shrink")}
+          {property("fontFeatureSettings", "Font features")}{property("outline","Outline")}{property("outlineOffset","Outline offset")}
+          {["Top", "Right", "Bottom", "Left"].map((edge) => property("border" + edge, edge + " border"))}
+          {Object.keys(style).filter((k) => /^border(Left|Right|Top|Bottom).+/.test(k)).map((k) => property(k, k.replace(/[A-Z]/g, (c) => " " + c.toLowerCase())))}
         </div>}</Fold>
       </SettingsSection>
       {typography && <SettingsSection name="Typography">

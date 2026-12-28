@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { fitRect, zoomAround } from "../../frame/src/model/viewport";
 import type { Viewport } from "../../frame/src/model/types";
 import type { State } from "../backend/src/host";
-import { container, locate, lockedBy, moveTo, type Frame, type Layer, type Op } from "./model";
+import { container, locate, lockedBy, maxDimension, moveTo, type Frame, type Layer, type Op } from "./model";
 import { resolve } from "./output";
 import { Content } from "./render";
 
@@ -40,13 +40,34 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
   const [boxes, setBoxes] = useState<Record<string, DOMRect>>({});
   const drag = useRef<Drag>(undefined);
   const pointers = useRef(new Map<number, Point>()).current;
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const automatic = doc.boards.filter((b) => b.autoHeight && !b.hidden).map((b) => b.id);
+  useLayoutEffect(() => {
+    if (!automatic.length) return;
+    const observer = new ResizeObserver((entries) => {
+      setHeights((last) => {
+        const next = { ...last };
+        for (const { target } of entries) {
+          const el = target as HTMLElement;
+          next[el.dataset.layer!] = el.offsetHeight;
+        }
+        return next;
+      });
+    });
+    for (const id of automatic) {
+      const el = elementOf(id);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [automatic.join(",")]);
   const scenes = useMemo(() => doc.boards.map((board) => resolve(doc, board, preview)), [doc, preview]);
   const fit = (boards: Layer[], maxZoom = 1) => {
     boards = boards.filter((n) => !n.hidden);
     if (!boards.length) return;
     const padding = innerWidth < 600 ? 24 : 48;
     const room = { width: innerWidth - left - right, height: innerHeight - 112 };
-    const v = fitRect(bounds(boards), room, padding, maxZoom);
+    const measured = boards.map((b) => b.autoHeight ? { ...b, frame: { ...b.frame!, height: elementOf(b.id)?.offsetHeight || b.frame!.height } } : b);
+    const v = fitRect(bounds(measured), room, padding, maxZoom);
     setView({ ...v, x: v.x + left, y: v.y + 56 });
   };
   useLayoutEffect(() => {
@@ -119,7 +140,11 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
     if (id) select(id, multi);
     const n = id && canEdit && !multi && !lockedBy(doc, id) ? locate(doc, id).node : undefined;
     const el = n && !n.frame && (n.style.position === "absolute" || resize) ? elementOf(n.id) : null;
-    const free = el ? { x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight } : undefined;
+    const free = el ? {
+      x: el.offsetLeft ?? (el.getBoundingClientRect().left - el.parentElement!.getBoundingClientRect().left) / view.zoom,
+      y: el.offsetTop ?? (el.getBoundingClientRect().top - el.parentElement!.getBoundingClientRect().top) / view.zoom,
+      width: el.offsetWidth ?? el.clientWidth, height: el.offsetHeight ?? el.clientHeight,
+    } : undefined;
     drag.current = { ...point, id: n?.id, frame: n?.frame, free, view, revision, resize };
   }
 
@@ -164,7 +189,7 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
     } else if (start.frame) {
       const f = start.frame;
       const w = Math.round(dx / start.view.zoom), h = Math.round(dy / start.view.zoom);
-      const limit = (n: number) => Math.min(4096, Math.max(64, n));
+      const limit = (n: number) => Math.min(maxDimension, Math.max(64, n));
       setFrame(start.resize ? { ...f, width: limit(f.width + w), height: limit(f.height + h) } : { ...f, x: f.x + w, y: f.y + h });
     } else setDrop(Math.hypot(dx, dy) > 5 ? destination(start.id, e.clientX, e.clientY) : undefined);
   }
@@ -196,11 +221,11 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
         <div className="design-world" style={{ transform: "translate(" + view.x + "px," + view.y + "px) scale(" + view.zoom + ")" }}>
           {doc.boards.map((board, i) => {
             const f = frame && drag.current?.id === board.id ? frame : board.frame!;
-            return <div className="design-board" hidden={board.hidden} key={board.id} style={{ left: f.x, top: f.y, width: f.width, height: f.height }}>
+            return <div className="design-board" hidden={board.hidden} key={board.id} style={{ left: f.x, top: f.y, width: f.width, height: board.autoHeight ? "auto" : f.height }}>
               <div data-board={board.id} className="design-caption" style={{ scale: 1 / view.zoom, width: f.width * view.zoom }}>
-                <span>{board.name}</span><span>{f.width} × {f.height}</span>
+                <span>{board.name}</span><span>{f.width} × {board.autoHeight ? heights[board.id] ?? f.height : f.height}</span>
               </div>
-              <div className="design-page"><Content view={scenes[i]!} /></div>
+              <div className="design-page" style={board.autoHeight ? { height: "auto", minHeight: f.height } : undefined}><Content view={scenes[i]!} /></div>
             </div>;
           })}
         </div>

@@ -1,6 +1,7 @@
-import { layers, type Design, type Layer, type Op, type Style } from "./model";
+import { resolveShape, shapeJsx, type Shape } from "./vector";
+import { layers, resolveValue, type Design, type Layer, type Op, type Style } from "./model";
 
-export type View = { instance?: boolean; id: string; kind: Layer["kind"]; style: Style; text: string; fill?: string; src?: string; input?: string; to?: string; children: View[] };
+export type View = { instance?: boolean; vector?: Shape; id: string; kind: Layer["kind"]; style: Style; text: string; fill?: string; src?: string; input?: string; to?: string; children: View[] };
 
 export function fontRules(doc: Design) {
   return Object.entries(doc.fonts).flatMap(([name, weights]) =>
@@ -11,6 +12,7 @@ export function fontRules(doc: Design) {
 
 export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: "style" }>): View {
   const all = new Map(layers(doc.boards).map((node) => [node.id, node]));
+  let vectorId = 0;
   function visit(layer: Layer): View {
     const n = layer.source ? all.get(layer.source)! : layer;
     const style: Style = { boxSizing: "border-box", minWidth: 0, overflowWrap: "anywhere" };
@@ -21,7 +23,7 @@ export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: 
       Object.assign(style, { fontFamily: "inherit", fontSize: "inherit", fontWeight: "inherit", lineHeight: "inherit" });
       if (!n.style.border && !layer.style.border) style.borderStyle = n.style.borderWidth || layer.style.borderWidth ? "solid" : "none";
     }
-    for (const [k, v] of Object.entries({ ...n.style, ...layer.style })) style[k] = typeof v === "string" && v.startsWith("$") ? doc.tokens[v.slice(1)]! : v;
+    for (const [k, v] of Object.entries({ ...n.style, ...layer.style })) style[k] = resolveValue(doc.tokens, v);
     if (preview?.id === layer.id) {
       for (const [key, value] of Object.entries(preview.style)) {
         if (value === null) delete style[key]; else style[key] = value;
@@ -65,7 +67,8 @@ export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: 
     if (n.to) style.cursor = "pointer";
     const binding = layer.bind ?? n.bind;
     const text = binding ? doc.data[binding]! : layer.text || n.text;
-    return { instance: !!layer.source, id: layer.id, kind: n.kind, style, text, fill: fill && doc.assets[fill], src: n.src ? doc.assets[n.src] : undefined, input: n.input, to: n.to, children };
+    const vector = n.vector && resolveShape(n.vector, "v" + root.id.replace(/\./g, "_") + "-" + vectorId++ + "-", (v) => String(resolveValue(doc.tokens, v)));
+    return { vector, instance: !!layer.source, id: layer.id, kind: n.kind, style, text, fill: fill && doc.assets[fill], src: n.src ? doc.assets[n.src] : undefined, input: n.input, to: n.to, children };
   }
   return visit(root);
 }
@@ -98,6 +101,7 @@ export function exportJsx(doc: Design, root: Layer, bundled = false) {
     const link = !v.to ? "" : ' role="link" tabIndex={0}' + action + ' onKeyDown={(event) => { if (event.key === "Enter") { event.stopPropagation(); go(' + to + '); } }}';
     const text = literal(v.text);
     const children = v.children.map((c) => element(c, depth + 1));
+    if (v.vector) return pad + shapeJsx(v.vector, style + link);
     switch (v.kind) {
       case "board":
       case "box":

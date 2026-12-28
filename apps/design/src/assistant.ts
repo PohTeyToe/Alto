@@ -1,6 +1,6 @@
 import { Assistant, tagged, tooling, type Job, type Part, type Turn } from "alto-ui/assistant";
-import { apply, artboard, duplicate, type Design, type Op } from "./model";
-import { parseJsx, prepare, syntax } from "./jsx";
+import { apply, duplicate, type Design, type Op } from "./model";
+import { importedBoard, parseSource, prepare, syntax } from "./jsx";
 import { importPicture } from "./pictures";
 
 type Desk = { page: string; doc: Design; revision: number; selected?: string; write?: (changes: Op[], revision: number, request: string) => Promise<{ revision: number }> };
@@ -22,7 +22,7 @@ export class DesignAssistant extends Assistant {
       tools: desk.write ? [
         tool({
           name: "edit_design",
-          description: 'Apply ordered actions. Use {type:"artboard",name,width,height,jsx} for a new screen, {type:"append",id,jsx} inside an existing container, {type:"duplicate",id} for a variant, {type:"style",id,style} to patch CSS, {type:"set",id,fields:{text}} to change words, {type:"move",id,parent,index} to move. Returns inserted IDs. ' + syntax,
+          description: 'Apply ordered actions. Use {type:"artboard",name,width,height,jsx} for a new screen, {type:"append",id,jsx} inside an existing container, {type:"duplicate",id} for a variant, {type:"style",id,style} to patch CSS, {type:"set",id,fields:{text}} to change words, {type:"convert",id,kind:"input"} to turn text into an input, {type:"move",id,parent,index} to move. Returns inserted IDs. ' + syntax,
           inputSchema: { type: "object", properties: { actions: { type: "array", items: { type: "object" } } }, required: ["actions"] },
           act: async ({ actions }: { actions: Action[] }) => {
             if (this.desk?.page !== desk.page) throw new Error("Return to the original page to continue this edit.");
@@ -33,22 +33,23 @@ export class DesignAssistant extends Assistant {
             const ops: Op[] = [];
             for (const action of actions) {
               let edits: Op[];
-              const nodes = (action.type === "artboard" || action.type === "append") && action.jsx ? parseJsx(action.jsx) : [];
-              const assets = nodes.length ? await prepare(next, nodes, {}, (url) => importPicture(url)) : [];
+              const { nodes, fonts, tokens } = (action.type === "artboard" || action.type === "append") && action.jsx ? parseSource(action.jsx, next) : { nodes: [], tokens: {}, fonts: [] };
+              const assets = nodes.length ? await prepare(next, nodes, tokens, (url) => importPicture(url)) : [];
               switch (action.type) {
                 case "artboard":
-                  edits = [{ type: "insert", parent: null, node: artboard(next, action.name, action.width, action.height, nodes) }];
+                  edits = [{ type: "insert", parent: null, node: importedBoard(next, nodes, action.name, action.width, action.height) }];
                   break;
                 case "append":
                   edits = nodes.map((node) => ({ type: "insert", parent: action.id, node }));
                   break;
                 case "duplicate": edits = [duplicate(next, action.id)]; break;
+                case "convert":
                 case "set":
                 case "move":
                 case "style": edits = [action]; break;
                 default: throw new Error("Unsupported action.");
               }
-              edits.unshift(...assets);
+              edits.unshift(...assets, ...fonts);
               next = apply(next, edits);
               ops.push(...edits);
             }

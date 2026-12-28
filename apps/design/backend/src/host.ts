@@ -5,8 +5,8 @@ import { useState } from "react";
 import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, toolResult, useMcpServer } from "statewire/mcp";
 import { ZodError } from "zod";
-import { artboard, drawing, duplicate, locate, maxScreenshot, picture as imageData, uid, type Design, type Op, type Style, type Layer } from "../../src/model";
-import { editable, parseJsx, prepare, syntax } from "../../src/jsx";
+import { drawing, duplicate, locate, maxScreenshot, picture as imageData, uid, type Design, type Op, type Style, type Layer } from "../../src/model";
+import { editable, importedBoard, parseSource, prepare, syntax } from "../../src/jsx";
 import { exportJsx } from "../../src/output";
 import { Store, sheet, type Atomic, type Change, type PageEdit, type Receipt } from "./store";
 
@@ -37,8 +37,8 @@ const resources = {
 const source = { type: "object", properties: { page, id, offset: { type: "integer" }, revision }, required: ["id"] } as const;
 function chunk(jsx: string, current: number, offset = 0, expected?: number) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > jsx.length || (offset && expected !== current)) throw reject("Read from the start or continue with the same revision.");
-  let end = Math.min(jsx.length, offset + 1500000);
-  while (new TextEncoder().encode(JSON.stringify(jsx.slice(offset, end))).length > 1500000) end = offset + Math.floor((end - offset) / 2);
+  let end = Math.min(jsx.length, offset + 1200000);
+  while (new TextEncoder().encode(JSON.stringify(jsx.slice(offset, end))).length > 1200000) end = offset + Math.floor((end - offset) / 2);
   if (/[\uD800-\uDBFF]/.test(jsx.charAt(end - 1))) end--;
   return { revision: current, jsx: jsx.slice(offset, end), ...end < jsx.length && { nextOffset: end } };
 }
@@ -76,8 +76,13 @@ const host = resource((store: Store) => {
   function imported(caller: { auth?: string | null; claims?: unknown }, revision: number, page: string | undefined, nodes: Layer[], tokens = {}, pictures: Record<string, string> = {}) {
     if (!canWrite((caller.claims as AltoClaims).roles)) throw reject("Only editors can import layers.");
     if (state.revision !== revision) throw reject("The design changed. Read it again.");
-    return prepare(doc(page), nodes, tokens as Style, async (url, id) =>
-      Object.hasOwn(pictures, id) ? pictures[id]! : picture(caller.auth!, id, revision, sheet(state, page).id, url));
+    const deadline = Date.now() + 45000;
+    return prepare(doc(page), nodes, tokens as Style, async (url, id) => {
+      if (revision !== state.revision) throw reject("The design changed. Read it again.");
+      if (Object.hasOwn(pictures, id)) return pictures[id]!;
+      if (Date.now() >= deadline) throw reject("Image import timed out. Supply the pictures with the JSX or import fewer at once.");
+      return picture(caller.auth!, id, revision, sheet(state, page).id, url);
+    });
   }
   const commands = useStatewireCommands({
     open(id: string) {
@@ -153,13 +158,9 @@ const host = resource((store: Store) => {
         parameters: { type: "object", properties: { page, id, compact: { type: "boolean" } } }, annotations: read,
         execute: ({ page, id, compact }) => {
           const item = sheet(state, page);
-          const design = store.page(item);
           const meta = { revision: state.revision, page: item.id };
-          if (id) return { ...meta, design: locate(design, id).node };
-          if (compact || new TextEncoder().encode(JSON.stringify(design)).length > 1200000) {
-            return { ...meta, design: { ...design, assets: {} }, assetRefs: Object.keys(design.assets) };
-          }
-          return { ...meta, design };
+          const result = store.tree(item, compact || !!id);
+          return id ? { ...meta, design: locate(result.design, id).node } : { ...meta, ...result };
         },
       }),
       get_asset: tool({
@@ -167,17 +168,15 @@ const host = resource((store: Store) => {
         parameters: { type: "object", properties: { page, revision, ref: { type: "string" } }, required: ["revision", "ref"] }, annotations: read,
         execute: ({ page, revision, ref }) => {
           if (revision !== state.revision) throw reject("The design changed. Read it again.");
-          const assets = doc(page).assets;
-          if (!Object.hasOwn(assets, ref)) throw reject("No such asset on this page.");
-          return { revision, ref, data: assets[ref] };
+          return { revision, ref, data: store.readAsset(sheet(state, page), ref) };
         },
       }),
       get_jsx: tool({
         description: "Editable JSX. Continue with offset=nextOffset and revision. Use compact to keep asset references for editing on this page.",
         parameters: { ...source, properties: { ...source.properties, compact: { type: "boolean" } } }, annotations: read,
         execute: ({ page, id, offset, revision, compact }) => {
-          const design = doc(page);
-          return chunk(editable(locate(design, id).node, compact ? {} : design.assets), state.revision, offset, revision);
+          const design = compact ? store.tree(sheet(state, page), true).design : doc(page);
+          return chunk(editable(locate(design, id).node, compact ? {} : design.assets, compact ? undefined : design), state.revision, offset, revision);
         },
       }),
       export_jsx: tool({
@@ -192,9 +191,10 @@ const host = resource((store: Store) => {
         description: "Add an artboard at the right with optional JSX children. Defaults to 390 by 844. Returns inserted IDs and revision.",
         parameters: { type: "object", properties: { page, ...resources, revision, name: { type: "string" }, width: { type: "integer" }, height: { type: "integer" }, jsx: { type: "string" } }, required: ["revision", "name"] },
         execute: async ({ page, revision, name, width, height, jsx, tokens, pictures }, { caller }) => {
-          const nodes = jsx ? parseJsx(jsx) : [];
-          const ops = await imported(caller, revision, page, nodes, tokens, pictures as Record<string, string>);
-          const node = artboard(doc(page), name, width, height, nodes);
+          const source = jsx ? parseSource(jsx, doc(page)) : { nodes: [], tokens: {}, fonts: [] };
+          const ops = await imported(caller, revision, page, source.nodes, { ...source.tokens, ...tokens }, pictures as Record<string, string>);
+          const node = importedBoard(doc(page), source.nodes, name, width, height);
+          ops.push(...source.fonts);
           return commands.as(caller).edit(revision, [...ops, { type: "insert", parent: null, node }], uid(), true, page);
         },
       }),
@@ -202,8 +202,9 @@ const host = resource((store: Store) => {
         description: "Append JSX to container id. To replace a subtree, pass replace=true and edit the result of get_jsx, retaining its root ID. Returns inserted IDs and revision. " + syntax,
         parameters: { type: "object", properties: { page, ...resources, revision, id, jsx: { type: "string" }, replace: { type: "boolean" } }, required: ["revision", "id", "jsx"] },
         execute: async ({ page, revision, id, jsx, replace, tokens, pictures }, { caller }) => {
-          const nodes = parseJsx(jsx);
-          const ops = await imported(caller, revision, page, nodes, tokens, pictures as Record<string, string>);
+          const { nodes, fonts, tokens: defaults } = parseSource(jsx, doc(page));
+          const ops = await imported(caller, revision, page, nodes, { ...defaults, ...tokens }, pictures as Record<string, string>);
+          ops.push(...fonts);
           if (!replace) return commands.as(caller).edit(revision, [...ops, ...nodes.map((node) => ({ type: "insert" as const, parent: id, node }))], uid(), true, page);
           const { parent, index } = locate(doc(page), id);
           if (nodes.length !== 1 || nodes[0]!.id !== id) throw reject("Keep the root ID from get_jsx.");
@@ -229,7 +230,7 @@ const host = resource((store: Store) => {
         execute: ({ page, revision, id }, { caller }) => commands.as(caller).edit(revision, [duplicate(doc(page), id)], uid(), true, page),
       }),
       apply: tool({
-        description: 'One undoable batch of up to 200 edits. Each is {type:"style",id,style}, {type:"set",id,fields}, {type:"move",id,parent,index}, {type:"remove",id}, {type:"insert",parent,node}, {type:"token",key,value} {type:"data",values} or {type:"font",family,weight:"500",value:"data:font/woff2;base64,..."} (null to remove). A node matches get_tree. Optional request is a stable retry ID. Returns inserted IDs and revision.',
+        description: 'One undoable batch of up to 200 edits. Each is {type:"style",id,style}, {type:"set",id,fields}, {type:"move",id,parent,index}, {type:"remove",id}, {type:"insert",parent,node}, {type:"token",key,value}, {type:"data",values}, {type:"convert",id,kind:"text"|"button"|"input"} or {type:"font",family,weight:"500",value:"data:font/woff2;base64,..."} (null to remove). A node matches get_tree. Optional request is a stable retry ID. Returns inserted IDs and revision.',
         parameters: { type: "object", properties: { page, revision, ops: { type: "array", items: { type: "object" } }, request: { type: "string" } }, required: ["revision", "ops"] },
         annotations: { destructiveHint: true },
         execute: ({ page, revision, ops, request }, { caller }) => commands.as(caller).edit(revision, ops as Op[], request ?? uid(), true, page),
@@ -238,7 +239,7 @@ const host = resource((store: Store) => {
         description: "PNG of an artboard or layer rendered by your open Design page at this revision. Open it in Alto first.",
         parameters: { type: "object", properties: { page, id }, required: ["id"] }, annotations: read,
         execute: async ({ page, id }, { caller }) => {
-          locate(doc(page), id);
+          locate(store.tree(sheet(state, page), true).design, id);
           const data = await picture(caller.auth!, id, state.revision, sheet(state, page).id);
           return toolResult({ content: [{ type: "image", mimeType: "image/png", data }] });
         },

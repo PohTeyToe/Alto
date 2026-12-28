@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { parts, vector } from "./vector";
 
 const key = z.string().regex(/^[a-zA-Z0-9_-][\w.-]{0,79}$/).refine((s) => !(s in Object.prototype));
-const kinds = ["board", "box", "text", "button", "input", "image", "calendar", "date", "popover", "instance"] as const;
+const kinds = ["board", "box", "text", "button", "input", "image", "calendar", "date", "popover", "instance", "vector"] as const;
 export type Kind = typeof kinds[number];
-const dimensions = z.number().int().min(64).max(4096);
+export const maxDimension = 65536;
+const dimensions = z.number().int().min(64).max(maxDimension);
 const coord = z.number().int().min(-1_000_000).max(1_000_000);
 const position = z.strictObject({ x: coord, y: coord, width: dimensions, height: dimensions });
 const styleNames = new Set([
@@ -11,6 +13,9 @@ const styleNames = new Set([
   "padding paddingTop paddingRight paddingBottom paddingLeft paddingInline paddingBlock margin marginTop marginBottom marginLeft marginRight marginInline marginBlock",
   "width height minWidth minHeight maxWidth maxHeight position top right bottom left inset zIndex rotate boxSizing",
   "background backgroundColor backgroundImage backgroundPosition backgroundSize backgroundRepeat backdropFilter color borderRadius border borderWidth borderStyle borderColor opacity boxShadow",
+  "outline outlineColor outlineWidth outlineStyle outlineOffset fontFeatureSettings fontVariantNumeric",
+  ...["Top", "Right", "Bottom", "Left"].map((edge) => ["", "Width", "Style", "Color"].map((prop) => "border" + edge + prop).join(" ")),
+  "borderTopLeftRadius borderTopRightRadius borderBottomLeftRadius borderBottomRightRadius",
   "fontSize fontFamily fontWeight fontStyle fontSynthesis WebkitFontSmoothing MozOsxFontSmoothing textAlign textTransform textDecoration lineHeight letterSpacing whiteSpace objectFit aspectRatio overflow overflowWrap wordBreak",
 ].flatMap((line) => line.split(" ")));
 const cssFunctions = new Set([
@@ -18,11 +23,12 @@ const cssFunctions = new Set([
   "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
 ]);
+const variable = /var\(\s*--([\w.-]+)\s*\)/g;
 const css = z.union([
   z.number().min(-10000).max(10000),
   z.string().min(1).max(200).regex(/^[\w #$%.,()+/'"-]+$/)
     .refine((s) => !/\d{6}|\d[eE][+-]?\d/.test(s.replace(/#[a-f0-9]{3,8}/gi, "")))
-    .refine((s) => [...s.matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => cssFunctions.has(name!.toLowerCase())), "Use colors, gradients or sizing functions."),
+    .refine((s) => [...s.replace(variable, "0").matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => cssFunctions.has(name!.toLowerCase())), "Use colors, gradients or sizing functions."),
 ]);
 const styleKey = z.string().refine((k) => styleNames.has(k));
 const style = z.record(styleKey, css);
@@ -40,6 +46,8 @@ const fields = z.strictObject({
   src: image.optional(),
   fill: image.optional(),
   frame: position.optional(),
+  autoHeight: z.boolean().optional(),
+  vector: vector.optional(),
   component: z.boolean().optional(),
   hidden: z.boolean().optional(),
   locked: z.boolean().optional(),
@@ -69,7 +77,7 @@ export type Design = z.infer<typeof design>;
 export const blank = (): Design => ({ boards: [], tokens: {}, data: {}, assets: {}, fonts: {} });
 export const uid = () => crypto.randomUUID();
 export const layers = (nodes: Layer[]): Layer[] => nodes.flatMap((n) => [n, ...layers(n.children)]);
-export const canLink = (n: Layer) => ["box", "image", "text", "button"].includes(n.kind);
+export const canLink = (n: Layer) => ["vector", "box", "image", "text", "button"].includes(n.kind);
 
 export function lockedBy(doc: Design, id: string) {
   const find = (n: Layer, ancestor?: Layer): Layer | undefined => {
@@ -140,6 +148,7 @@ const op = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("insert"), ...place, node }),
   z.strictObject({ type: z.literal("move"), id: key, ...place }),
   z.strictObject({ type: z.literal("remove"), id: key }),
+  z.strictObject({ type: z.literal("convert"), id: key, kind: z.enum(["text", "button", "input"]) }),
   z.strictObject({ type: z.literal("style"), id: key, style: z.record(styleKey, css.nullable()) }),
   z.strictObject({ type: z.literal("asset"), ref: reference, data: picture }),
   z.strictObject({ type: z.literal("set"), id: key, fields: fields.partial().extend({ bind: key.nullish(), to: key.nullish(), fill: image.nullish() }) }),
@@ -155,10 +164,21 @@ export function drawing(request: string, ops: Op[]) {
 }
 
 const batch = z.array(op).min(1).max(200);
+export const maxSource = 5000000;
 const maxBytes = 750_000;
 
 export function checkSize(value: unknown) {
-  if (new TextEncoder().encode(JSON.stringify(value)).length > maxBytes) throw new Error("The layout or edit exceeds 750 KB. Import fewer layers at a time.");
+  const encoder = new TextEncoder();
+  let assets = 0;
+  const json = JSON.stringify(value, (_, v) => {
+    if (typeof v === "string" && /^data:(image\/|font\/)/.test(v)) {
+      assets += v.length;
+      return "";
+    }
+    return v;
+  });
+  const bytes = encoder.encode(json).length;
+  if (bytes > maxBytes || bytes + assets > maxSource) throw new Error("The layout exceeds 750 KB or the edit exceeds 5 MB. Import fewer layers at a time.");
 }
 
 function collectAssets(doc: Design, list: Layer[]) {
@@ -188,23 +208,45 @@ function collectAssets(doc: Design, list: Layer[]) {
   doc.assets = used;
 }
 
+export function tokenNames(value: string | number) {
+  if (typeof value !== "string") return [];
+  return value.startsWith("$") ? [value.slice(1)] : Array.from(value.matchAll(variable), (m) => m[1]!);
+}
+
+export function resolveValue(tokens: Style, value: string | number) {
+  function lookup(name: string) {
+    if (!Object.hasOwn(tokens, name)) throw new Error("Missing design token --" + name + ".");
+    return tokens[name]!;
+  }
+  if (typeof value !== "string") return value;
+  return value.startsWith("$") ? lookup(value.slice(1)) : value.replace(variable, (_, k: string) => String(lookup(k)));
+}
+
 export function readDesign(input: unknown): Design {
   const doc = design.parse(input);
   const list = layers(doc.boards);
-  if (list.length > 1000) throw new Error("A design holds up to 1,000 layers.");
+  if (list.length > 3000) throw new Error("A page holds up to 3,000 layers.");
+  for (const value of Object.values(doc.tokens)) if (typeof value === "string" && value.includes("var(")) throw new Error("Token values must be literal.");
   collectAssets(doc, list);
-  checkSize({ ...doc, assets: {} });
+  if (new TextEncoder().encode(JSON.stringify({ ...doc, assets: {} })).length > maxBytes) throw new Error("The layout exceeds 750 KB. Use another page.");
   const byId = new Map(list.map((n) => [n.id, n]));
   if (byId.size !== list.length) throw new Error("Every layer needs a unique ID.");
   let rendered = 0;
   let characters = 2_000_000;
+  let graphics = 0;
   function visit(n: Layer, depth: number) {
     if (depth > 20) throw new Error("Too many nested layers or circular instances.");
-    if (n.kind !== "instance" && ++rendered > 2500) throw new Error("A design can display up to 2,500 layers including component contents.");
+    if (n.kind !== "instance" && ++rendered > 6000) throw new Error("A page can display up to 6,000 layers including component contents.");
     characters -= n.bind ? doc.data[n.bind]?.length ?? 0 : n.text.length;
     if (characters < 0) throw new Error("Too much repeated content. Use fewer instances or smaller images.");
     if ((depth === 0) !== (n.kind === "board") || (n.kind === "board") !== !!n.frame) throw new Error("Only artboards go on the canvas.");
     if (!container(n) && n.children.length) throw new Error("Add children to an artboard or container.");
+    if ((n.kind === "vector") !== !!n.vector) throw new Error("A vector layer needs an SVG.");
+    if (n.vector) for (const part of parts(n.vector)) {
+      if (++graphics > 12000) throw new Error("Too many repeated vector shapes.");
+      for (const paint of [part.attrs.fill, part.attrs.stroke]) if (paint) resolveValue(doc.tokens, paint);
+    }
+    if (n.autoHeight && !n.frame) throw new Error("Only artboards can fit their contents.");
     if (container(n) && (n.text || n.bind)) throw new Error("Add a text layer inside this container.");
     if (n.input && n.kind !== "input") throw new Error("An input type belongs on an input layer.");
     if ((n.kind === "image") !== !!n.src) throw new Error("Choose a PNG, WebP, GIF or JPEG for the image.");
@@ -213,8 +255,7 @@ export function readDesign(input: unknown): Design {
     if (n.component && (n.kind === "board" || n.kind === "instance")) throw new Error("Choose a layer as the component.");
     if ((n.kind === "instance") !== !!n.source) throw new Error("Only instances have a component source.");
     for (const [prop, v] of Object.entries(n.style)) {
-      if (typeof v === "string" && v.startsWith("$") && !Object.hasOwn(doc.tokens, v.slice(1))) throw new Error("This design token is in use or missing.");
-      const resolved = typeof v === "string" && v.startsWith("$") ? doc.tokens[v.slice(1)] : v;
+      const resolved = resolveValue(doc.tokens, v);
       if (prop === "backgroundImage" && resolved !== "none" && !/^(?:repeating-)?(?:linear|radial|conic)-gradient\(/.test(String(resolved))) throw new Error("Choose an image fill or a gradient.");
       if (prop === "position" && resolved !== "relative" && resolved !== "absolute" && resolved !== "static") throw new Error("Position must be relative, absolute or static.");
       if (prop === "backdropFilter" && resolved !== "none" && !/^blur\((?:[0-9]|1[0-9]|20)px\)$/.test(String(resolved))) throw new Error("Use a backdrop blur of 0 to 20px.");
@@ -266,7 +307,12 @@ export function apply(doc: Design, changes: Op[]): Design {
     } else {
       const { node, siblings, index } = locate(next, change.id);
       if (change.type === "remove") siblings.splice(index, 1);
-      else if (change.type === "set") {
+      else if (change.type === "convert") {
+        if (!["text", "button", "input"].includes(node.kind)) throw new Error("Choose a text layer, button or input.");
+        if (node.to && change.kind === "input") throw new Error("Remove the prototype link first.");
+        node.kind = change.kind;
+        if (node.kind !== "input") delete node.input;
+      } else if (change.type === "set") {
         const { bind, to, fill, ...rest } = change.fields;
         if (fill === null) delete node.fill;
         else if (fill) node.fill = fill;

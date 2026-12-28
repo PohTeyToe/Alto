@@ -18,7 +18,7 @@ type FileState = { pages: Sheet[]; revision: number; undo: string | null; redo: 
 export type Atomic = <T>(work: () => T) => T;
 
 const first = { id: "page-1", name: "Page 1", slot: 0 };
-export function sheet(state: FileState, id?: string) {
+export function sheet(state: Pick<FileState, "pages">, id?: string) {
   const page = id === undefined ? state.pages[0] : state.pages.find((p) => p.id === id);
   if (!page) throw new Error("This page no longer exists. Read the page list again.");
   return page;
@@ -55,23 +55,48 @@ export class Store {
     return Number(this.sql("INSERT INTO sheets (body) VALUES (?) RETURNING id", JSON.stringify({ ...doc, assets }))[0]!.id);
   }
 
+  private asset(id: number) {
+    const [row] = this.sql("SELECT data FROM assets WHERE id = ?", id);
+    if (!row) throw new Error("An asset is missing from this version.");
+    return String(row.data);
+  }
+
   private decode(body: string) {
     const doc = JSON.parse(body);
     doc.assets ??= {};
     for (const [ref, id] of Object.entries(doc.assets)) {
-      if (typeof id === "string") continue;
-      const [row] = this.sql("SELECT data FROM assets WHERE id = ?", id);
-      if (!row) throw new Error("An asset is missing from this version.");
-      doc.assets[ref] = row.data;
+      if (typeof id === "number") doc.assets[ref] = this.asset(id);
     }
     return readDesign(doc);
   }
 
-  page(item: Sheet): Design {
-    if (!item.slot) return blank();
+  private body(item: Sheet) {
+    if (!item.slot) return JSON.stringify(blank());
     const [row] = this.sql("SELECT body FROM sheets WHERE id = ?", item.slot);
     if (!row) throw new Error("This page is unavailable.");
-    return this.decode(String(row.body));
+    return String(row.body);
+  }
+
+  page(item: Sheet): Design {
+    return this.decode(this.body(item));
+  }
+
+  tree(item: Sheet, compact = false) {
+    const body = this.body(item);
+    const { assets, ...layout } = JSON.parse(body) as Omit<Design, "assets"> & { assets: Record<string, number> };
+    const assetRefs = Object.keys(assets);
+    if (!compact && assetRefs.length) {
+      const [row] = this.sql("SELECT sum(length(assets.data)) AS bytes FROM json_each(?, '$.assets') AS j JOIN assets ON assets.id = j.value", body);
+      compact = Number(row!.bytes) + new TextEncoder().encode(body).length > 1200000;
+    }
+    if (compact) return { design: { ...layout, assets: {} }, assetRefs };
+    return { design: this.decode(body) };
+  }
+
+  readAsset(item: Sheet, ref: string) {
+    const { assets } = JSON.parse(this.body(item));
+    if (!Object.hasOwn(assets, ref)) throw new Error("No such asset on this page.");
+    return this.asset(assets[ref]);
   }
 
   current(): FileState {
@@ -98,8 +123,14 @@ export class Store {
       return page.id;
     }
     if (changes.type === "import") {
+      const empty = pages.length === 1 && !page.slot;
       if (pages.length >= 100) throw new Error("A file holds up to 100 pages.");
       const doc = readDesign(changes.design);
+      if (empty) {
+        page.slot = this.write(doc);
+        page.name = name.parse(changes.name);
+        return page.id;
+      }
       const base = this.page(page);
       const additions: Op[] = [];
       for (const [key, value] of Object.entries(doc.tokens)) {
@@ -150,7 +181,7 @@ export class Store {
       if (revision !== state.revision) throw new Error("The design changed. Check the new version and try again.");
       let step = Number(this.sql("SELECT step FROM current_design")[0]?.step ?? 0);
       const pages = state.pages.map((p) => ({ ...p }));
-      let page = sheet({ ...state, pages }, id);
+      let page = sheet({ pages }, id);
       if (changes === "undo" || changes === "redo") {
         if (state[changes] !== user) throw new Error("You can only undo or redo your own latest change.");
         step += changes === "undo" ? -1 : 1;

@@ -14,11 +14,11 @@ export async function snapshot(element: HTMLElement, fonts: string) {
     node.style.animation = "none";
     node.style.transition = "none";
   }
-  const width = element.offsetWidth, height = element.offsetHeight;
+  const width = element.offsetWidth ?? element.clientWidth, height = element.offsetHeight ?? element.clientHeight;
   if (!width || !height) throw new Error("Select a visible layer for the screenshot.");
   Object.assign(clone.style, { position: "relative", inset: "auto", margin: "0", width: width + "px", height: height + "px", maxWidth: "none", maxHeight: "none" });
   const source = new XMLSerializer().serializeToString(clone);
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '"><style>' + fonts + '</style><foreignObject width="100%" height="100%">' + source + "</foreignObject></svg>";
+  const svg = element instanceof SVGSVGElement ? source : '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '"><style>' + fonts + '</style><foreignObject width="100%" height="100%">' + source + "</foreignObject></svg>";
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await image.decode();

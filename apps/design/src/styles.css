@@ -1,6 +1,6 @@
 @import "alto-ui/kit.css";
 
-body { overflow: hidden; }
+body, .design-workspace { overflow: clip; }
 .design-editor, .design-workspace { position: relative; height: 100dvh; }
 .design-working {
   position: absolute;
@@ -30,7 +30,7 @@ body { overflow: hidden; }
 .design-canvas {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   background-image: radial-gradient(circle, var(--line-2) 0.8px, transparent 1px);
   touch-action: none;
   user-select: none;
@@ -70,7 +70,7 @@ body { overflow: hidden; }
   isolation: isolate;
   container-type: inline-size;
 }
-.design-page > div { width: 100%; height: 100%; }
+.design-page > div { width: 100%; height: 100%; min-height: inherit; }
 .design-board .design-page :is(button,input), .design-board [data-layer] { cursor: default; }
 .design-outline, .design-drop, .design-peer {
   position: absolute;
@@ -178,7 +178,6 @@ body { overflow: hidden; }
   border-radius: 16px;
 }
 .design-screen .design-page { margin: auto; height: auto; box-shadow: var(--shadow-card); }
-.design-screen .design-page > div { min-height: inherit; }
 .design-code, .design-values { max-height: 55dvh; overflow: auto; user-select: text; }
 .design-values { max-height: 25dvh; overflow-wrap: anywhere; }
 .design-values strong { font-weight: 500; }

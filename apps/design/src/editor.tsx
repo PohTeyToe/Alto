@@ -17,6 +17,7 @@ import { useDrawing } from "./drawing";
 import { Inspector } from "./inspector";
 import { Library } from "./library";
 import { artboard, container, duplicate, layers, locate, lockedBy, make, type Layer, type Op } from "./model";
+import { importedBoard } from "./jsx";
 import { Import } from "./import";
 import { exportJsx, fontRules } from "./output";
 import { buildApp, download } from "./project";
@@ -113,7 +114,8 @@ export function Editor({ importPages, views, choose, manage, backup, worker, sta
     else if (!id || narrow) showRight(false);
   }
   function reveal(id: string, multi = false) {
-    if (!multi && locate(doc, id).board.id !== current?.board.id) center({ id: locate(doc, id).board.id });
+    const owner = !multi && doc.boards.find((b) => b.id === id || layers(b.children).some((c) => c.id === id));
+    if (owner && owner.id !== current?.board.id) center({ id: owner.id });
     pick(id, !multi, multi);
   }
   async function group() {
@@ -139,13 +141,8 @@ export function Editor({ importPages, views, choose, manage, backup, worker, sta
   }
   async function add(nodes: Layer[], into: string | null = parent?.id ?? null, ops: Op[] = []) {
     let target = nodes[0]!;
-    if (into === null && target.kind !== "board") {
-      const dimension = (key: string) => nodes.length === 1 ? Math.ceil(Number(String(target.style[key] ?? "").replace(/px$/, ""))) : 0;
-      const w = dimension("width"), h = dimension("height");
-      target = w >= 64 && w <= 4096
-        ? artboard(doc, target.name, Math.min(4096, w + 32), h >= 64 ? Math.min(4096, h + 32) : 844, nodes)
-        : artboard(doc, "iPhone", 390, 844, nodes);
-      if (w) target.style.padding = 16;
+    if (into === null && (target.kind !== "board" || (modal === "JSX" && nodes.length === 1))) {
+      target = importedBoard(doc, nodes);
       ops.push({ type: "insert", node: target, parent: null });
     } else for (const node of nodes) ops.push({ type: "insert", node, parent: into });
     const saved = edit(ops, state.revision);
@@ -323,7 +320,7 @@ export function Editor({ importPages, views, choose, manage, backup, worker, sta
     {canEdit && modal === "Image" && <Dialog open onOpenChange={(v) => !v && close()} title={imageTarget ? "Replace image" : "Insert an image"}>
       <FileInput label="Image" accept={["image/png", "image/webp", "image/jpeg", "image/gif"]} value={[]} onChange={([file]) => file && image(file)} />
     </Dialog>}
-    {canEdit && modal === "JSX" && <Import doc={doc} parent={parent} jsx={jsx} change={setJsx} close={close} insert={(nodes, ops) => add(nodes, nodes[0]?.kind === "board" ? null : parent?.id ?? null, ops)} />}
+    {canEdit && modal === "JSX" && <Import doc={doc} parent={parent} jsx={jsx} change={setJsx} close={close} insert={(nodes, ops, separate) => add(nodes, separate ? null : parent?.id ?? null, ops)} />}
     {board && modal === "Preview" && <Dialog open title={board.name} width={1490} onOpenChange={(v) => !v && close()}><Preview doc={doc} board={board} /></Dialog>}
     {board && modal === "Code" && <Dialog open title="Export React" width={740} about={"Copy " + (selected ?? board).name + " or download the full " + board.name + " prototype with linked screens."} onOpenChange={(v) => !v && close()}
       foot={<><button type="button" className="outline-btn" onClick={() => void run(png)}>Download PNG</button><button type="button" className="solid-btn" disabled={busy} onClick={() => {

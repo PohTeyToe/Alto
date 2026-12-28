@@ -1,5 +1,6 @@
 import { Calendar, DatePicker, Pop, Segments } from "alto-ui/kit";
-import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { createElement, memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import type { Shape } from "./vector";
 import { resolve, type View } from "./output";
 import type { Design, Layer } from "./model";
 
@@ -7,6 +8,10 @@ function Day({ view }: { view: View }) {
   const [value, onChange] = useState<string | null>(null);
   const Picker = view.kind === "calendar" ? Calendar : DatePicker;
   return <Picker label={view.text || "Date"} value={value} onChange={onChange} />;
+}
+
+function graphic(shape: Shape, index: number): React.ReactElement {
+  return createElement(shape.tag, { key: index, ...shape.attrs }, shape.children.map(graphic));
 }
 
 export const Content = memo(function Content({ view, go, nested }: { view: View; go?: (id: string) => void; nested?: boolean }) {
@@ -19,6 +24,7 @@ export const Content = memo(function Content({ view, go, nested }: { view: View;
   };
   const link = view.to && go && kind !== "button" ? { role: "link", tabIndex: 0, onClick: activate, onKeyDown: (e: KeyboardEvent) => { if (e.key === "Enter") activate(e); } } : {};
   const attrs = { ...link, "data-layer": nested || go ? undefined : id, style: view.fill ? { ...style, backgroundImage: 'url("' + view.fill + '")' } : style };
+  if (view.vector) return <svg {...view.vector.attrs} {...attrs}>{view.vector.children.map(graphic)}</svg>;
   switch (kind) {
     case "button":
       return <button {...attrs} className="solid-btn" type="button" tabIndex={go ? undefined : -1} onClick={activate}>{text}</button>;
