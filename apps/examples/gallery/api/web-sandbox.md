@@ -99,7 +99,7 @@ These are diagnostic details for shell authors. The identifiers below can change
 
 ### Opening a copy
 
-1. A stored copy can open directly. If it can’t, `alto:empty` tells the parent to take the normal boot path.
+1. A stored copy can open directly. If it can’t, `alto:empty` tells the parent to take the normal boot path. Its `reason` is `none`, `missing`, `unverified`, `other-build`, `unreadable` or `parent`. After four in a row the parent stops and shows an error.
 2. The boot page announces `alto:ready` and its boot version. The parent can send `alto:prepare` to start preliminary work while a download runs.
 3. The parent chooses a source. The sandbox checks it and replies `alto:loaded`. The parent can acknowledge with `alto:loaded:reply` before navigation. A refusal returns `alto:error` with a code and message.
 4. The app document takes over. Its first paint and the availability of its data are separate events.
@@ -113,6 +113,8 @@ These are diagnostic details for shell authors. The identifiers below can change
 | `alto:remote` | An app served by a web origin |
 
 For a streamed open, the boot page can send `alto:stream-range` to its service worker. `alto:stream-ended` and `alto:stream-report` let the app page collect the result. `alto:gone` can trigger an update check if the server no longer has the requested build.
+
+After an app throws and stays empty, its page sends `alto:loading` to its service worker over a `MessageChannel` port. This is an internal check with no SDK method. The request has no other fields. The answer is a boolean: whether the worker is still reading a file for that page. It covers files on the app’s own origin that pass through the worker. The page checks its other requests itself before it sends [`alto:blank`](#/frame-protocol/session-and-lifecycle).
 
 ### Download a file from an app
 

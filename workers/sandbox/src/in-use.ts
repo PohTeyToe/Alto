@@ -16,12 +16,12 @@
  * all of it is text whose field went and that was never seen sent: the person may have thrown it away. `text`: a field
  * shows text not known to be saved, which `waiting` leaves out while something else holds the page (sound, a recording).
  *
- * `loading` (blank.ts, not the shell): a request of any kind waits for its answer, or a socket for its first word.
+ * `loading` (blank.ts, not the shell): the page waits for something from the network (`awaited`).
  *
  * Where it can't tell, it says something waits: the person has the notice's Update. Kept free of imports and of
  * anything outside it: it is stringified into the page (inject.ts), before the app's own scripts.
  */
-export function watchUse(): () => { idle: number; waiting?: string; owes: boolean; dropped?: true; text?: true; loading: boolean } {
+export function watchUse(painted: () => boolean): () => { idle: number; waiting?: string; owes: boolean; dropped?: true; text?: true; loading: boolean } {
   /** A call not seen to end counts as running this long at most. */
   const CALL_MAX_MS = 10 * 60_000;
   /** What the person did this soon before the host went out of reach may not have got there either. */
@@ -355,34 +355,59 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
   // Calls. The answers themselves are untouched, but for Statewire's stream (readAnswers): the browser's own record of a
   // load says when a streamed one ended.
   const calls = new Set<{ url: string; at: number }>();
+  /**
+   * What the page waits for, of every kind that can bring it something (`loading`):
+   *   fetch           until its answer is read to its end; a streamed one, and without load records any, until it starts
+   *   XMLHttpRequest  from send to its end
+   *   WebSocket, EventSource  until the first message, or closed
+   * Only until the page has painted: nobody asks after that, and a page that runs for hours keeps nothing here.
+   */
+  const awaited = new Set<object>();
+  const bodies = new Set<{ url: string; at: number }>();
+  let recorded = false;
+  const waitFor = (what: object) => {
+    if (!painted()) return void awaited.add(what);
+    awaited.clear();
+    bodies.clear();
+  };
   /** When the file's host was first out of reach, until an answer or a socket from it. */
   let lost: number | undefined;
   try {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        for (const call of calls) {
-          if (call.url !== entry.name || entry.startTime + 1 < call.at) continue;
-          calls.delete(call);
-          break;
+        for (const open of [calls, bodies]) {
+          for (const call of open) {
+            if (call.url !== entry.name || entry.startTime + 1 < call.at) continue;
+            open.delete(call);
+            awaited.delete(call);
+            break;
+          }
         }
       }
     }).observe({ type: "resource" });
+    recorded = true;
   } catch {
     // Without it a streamed answer counts for CALL_MAX_MS.
   }
-  let asking = 0;
   window.fetch = new Proxy(window.fetch, {
     apply(target, self, args: Parameters<typeof fetch>) {
       const answer = Reflect.apply(target, self, args) as Promise<Response>;
-      asking++;
-      const answered = () => void asking--;
-      answer.then(answered, answered);
+      const load = { url: "", at: performance.now() };
+      waitFor(load);
+      answer.then(
+        (res) => {
+          if (awaited.has(load) && recorded && load.url && res.body && !/event-stream|ndjson/i.test(res.headers.get("content-type") ?? "")) bodies.add(load);
+          else awaited.delete(load);
+        },
+        () => awaited.delete(load),
+      );
       try {
         const [input, init] = args;
         const req = input instanceof Request ? input : undefined;
         const method = (init?.method ?? req?.method ?? "GET").toUpperCase();
         const url = new URL(req ? req.url : String(input), document.baseURI);
         url.hash = "";
+        load.url = url.href;
         // A call to a file's host has the app's token (@alto-os/sdk's directFetch).
         const headers = new Headers(init?.headers ?? req?.headers);
         const toHost = headers.has("authorization");
@@ -426,14 +451,36 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
       return answer;
     },
   });
+  const firstWord = (from: WebSocket | EventSource) => {
+    waitFor(from);
+    for (const type of ["message", "close"]) from.addEventListener(type, () => awaited.delete(from), { once: true });
+  };
+  window.EventSource = new Proxy(window.EventSource, {
+    construct(target, args, self) {
+      const source = Reflect.construct(target, args, self) as EventSource;
+      firstWord(source);
+      return source;
+    },
+  });
+  const send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, ...args: Parameters<typeof send>) {
+    waitFor(this);
+    if (awaited.has(this)) this.addEventListener("loadend", () => awaited.delete(this), { once: true });
+    try {
+      send.apply(this, args);
+    } catch (error) {
+      awaited.delete(this);
+      throw error;
+    }
+  };
+  /** An EventSource says nothing as it closes. */
+  const loading = () => [...awaited].some((a) => !(a instanceof EventSource && a.readyState === 2));
   const sockets = new Set<WebSocket>();
-  const silent = new Set<WebSocket>();
   window.WebSocket = new Proxy(window.WebSocket, {
     construct(target, args, self) {
       const ws = Reflect.construct(target, args, self) as WebSocket;
       sockets.add(ws);
-      silent.add(ws);
-      for (const type of ["message", "close"]) ws.addEventListener(type, () => silent.delete(ws));
+      firstWord(ws);
       ws.addEventListener("open", () => void (lost = undefined));
       ws.addEventListener("close", () => sockets.delete(ws));
       // What a socket sent got there once the host says anything after it: one whose network went still takes data.
@@ -517,6 +564,6 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
     // First: it finds the fields that went, whose text owes() counts.
     const why = waiting(now);
     const held = owes(now);
-    return { idle: now - touched, waiting: why, owes: held, ...(held && !owed.size && { dropped: true as const }), ...(drafts().length > 0 && { text: true as const }), loading: asking > 0 || silent.size > 0 };
+    return { idle: now - touched, waiting: why, owes: held, ...(held && !owed.size && { dropped: true as const }), ...(drafts().length > 0 && { text: true as const }), loading: loading() };
   };
 }

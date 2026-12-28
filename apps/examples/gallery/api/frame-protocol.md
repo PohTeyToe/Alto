@@ -30,6 +30,11 @@ A website embed provides fewer services than Alto. For example, the host package
 | `alto:painted` | The frame reports its initial paint. A host can have a fallback if the signal never arrives. |
 | `alto:hold` and `alto:release` | Add and remove a named hold before the frame is shown. `alto.delayShow()` is time limited. Don’t hold the page while waiting for a person. |
 
+Two more are internal messages with no SDK method. Neither has an ID or a reply.
+
+- `alto:blank` goes from the frame to the parent when the app threw and its page stayed empty. `error` holds a `message` of up to 300 characters and the place it was thrown, `at`, which can be empty. The frame sends it after three quiet seconds with nothing still loading, and never once the page has painted. If content appears later, it sends `error: null` to withdraw the notice. Alto shows a notice with **Reload**. A website embed gets no notice and no `onError` call from it.
+- `alto:signing-out` goes from Alto’s shell to each open app frame as the person signs out, in this tab or another. It carries only its type. Alto’s own apps then drop what they keep in the browser for that person. An app that’s closed doesn’t receive it, and a website embed doesn’t send it. Accept it only from the parent window.
+
 The page can paint before a hosted file connects. Use [`alto.ready()`](#/app-sdk/startup-and-version) for startup context and listen for changes in the file independently.
 
 ### Updates and restarts

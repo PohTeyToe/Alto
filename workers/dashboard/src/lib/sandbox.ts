@@ -1453,14 +1453,18 @@ export function launch(
   let blank: BlankError | undefined;
   let blankTimer: ReturnType<typeof setTimeout> | undefined;
   const asked = new Set<string>();
+  let answeredAt = -Infinity;
   const tellBlank = () => {
     clearTimeout(blankTimer);
-    if (!disposed && revealed && blank && !asked.size) onBlank?.(blank);
+    if (disposed || !revealed || !blank || asked.size) return;
+    const grace = answeredAt + BLANK_AFTER_ANSWER_MS - performance.now();
+    if (grace > 0) blankTimer = setTimeout(tellBlank, grace);
+    else onBlank?.(blank);
   };
   const answered = (id: string) => {
-    if (!asked.delete(id) || asked.size || !blank) return;
-    clearTimeout(blankTimer);
-    blankTimer = setTimeout(tellBlank, BLANK_AFTER_ANSWER_MS);
+    if (!asked.delete(id)) return;
+    answeredAt = performance.now();
+    tellBlank();
   };
   const notBlank = () => {
     clearTimeout(blankTimer);

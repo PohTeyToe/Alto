@@ -490,7 +490,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   // The shell has a newer build for this frame: what the page still holds (in-use.ts), and whether the app wants a say
   // (`asks`: alto.onRestart, which leaves its answer at "alto:on-restart"). Then, once nothing else waits, its word:
   // `saved` true or false, or none when it threw or left it to Alto.
-  const inUse = use();
+  const inUse = use(() => paintSent);
   const onRestart = () => (window as unknown as Record<string, unknown>)["alto:on-restart"];
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;
