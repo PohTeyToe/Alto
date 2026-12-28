@@ -1,6 +1,6 @@
 # Keep a copy or recover a file
 
-If you deleted the whole file, [look in Trash](#restore-from-trash). Before a big change, [make an editable copy](#make-a-working-copy).
+If you deleted the whole file, [look in Trash](#restore-from-trash). Before a big change, [make an editable copy](#make-a-working-copy). To take your work with you, [check what you can save outside Alto](#keep-a-copy-outside-alto).
 
 ## Undo an edit
 
@@ -18,7 +18,23 @@ Closing or reloading the file clears those undo steps. Library doesn’t keep a 
 
 The file’s data and attachments come with it. Sign-ins, schedules and agent connections stay with the original. Changes to either file won’t appear in the other.
 
-**Can’t find Duplicate or Export?** Only the owner can use these Library commands in Alto cloud. Some apps have their own downloads. Even a guest can [save a Community’s message history](../02-projects/05-community.md#hand-the-conversation-to-a-new-owner). Otherwise, ask the owner for a copy.
+**Can’t find Duplicate or Export?** Only the owner can use these Library commands in Alto cloud. Some apps have their own downloads. If the app has no download you can use, ask the owner for a copy.
+
+## Keep a copy outside Alto
+
+When the owner’s [account is deleted](../04-help/02-your-data.md#close-your-account), everyone loses the original file. **Try your copy first.** If someone else will carry on the work, have them open it in their own account.
+
+| File | What you can take with you |
+| --- | --- |
+| Canvas board | The owner can choose [Export data (.zip)](#export-data-zip) in Library. The archive’s `database.sql` includes the notes, their positions and pictures. You can’t reopen it as an editable board. **Duplicate** stays in the owner’s account. |
+| Pages document | Even a viewer can open the page title at the top left and choose **Download → Markdown**. On a blank page in Pages, choose **Import** and pick the `.md` file to edit the writing again. Comments and replies stay on the original. **Web page** and **Plain text** also leave them out. |
+| Frame design | In **Layers**, select the whole frame. Under **Export**, choose **PNG** or **SVG** and press **Export**. You get a [picture of the design](../02-projects/03-frame-export.md#save-a-picture). It won’t reopen as a layered Frame file. |
+| Community conversation | Open the community name and choose **Download a copy**. Even guests can do this. [Bring the JSON into a new community](../02-projects/05-community.md#hand-the-conversation-to-a-new-owner) to keep the messages. Save attachments separately. |
+| Uploaded file in Preview | Choose **Download** for the [original file](05-upload.md). Viewers can do this too. |
+| Markdown document or Slides deck | If you can edit, choose **Edit** and copy all the text into a `.md` file. Paste it into a new document or [deck](../02-projects/04-slides-deck.md) to keep editing. Include the `---` lines between slides. |
+| Stickies | Select and copy the text in each note. This saves the words without their colors or positions. |
+
+**Need the Pages comments too?** Have the owner export the ZIP below as well. Its `database.sql` file includes the comments and replies, even on resolved threads. You can search the text, but importing Markdown won’t put them back beside the writing.
 
 ## Export data (.zip)
 
@@ -30,7 +46,7 @@ A ZIP is an archive of a file you select. **Uploading it won’t restore the fil
 
 The archive can include a database, key-value data and attachments. It leaves out sign-ins, sharing settings, links and agent connections.
 
-Some apps that connect to outside services can’t export their data this way. If the menu says **Not for this app yet** or you want a format you can edit elsewhere, check the app’s own export options.
+If the menu says **Not for this app yet**, check the app’s own export options. Some apps keep their data in an outside service.
 
 ## Find a missing file
 

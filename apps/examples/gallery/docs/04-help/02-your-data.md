@@ -52,7 +52,7 @@ Alto deletes your account **30 days after you ask**. You can change your mind un
 Before you ask for closure, check three things.
 
 - **Shared work.** You can’t transfer ownership. If others still need the work, [help them set up a file they own](../02-apps-and-files/03-sharing.md#leave-a-shared-file).
-- **Your records.** [Export files](../02-apps-and-files/04-copies-and-trash.md#export-data-zip) and save your local app drafts. An export is an archive. Uploading it won’t restore a shared file.
+- **Your records.** [Check what you can keep outside Alto](../02-apps-and-files/04-copies-and-trash.md#keep-a-copy-outside-alto) and save your local app drafts. An export is an archive. Uploading it won’t restore a shared file.
 - **Published apps.** [Take down any public page](../05-building-apps/02-publish-an-app.md#take-the-page-down) you want removed. You can do this from Mint even if you lost the draft. People keep their copies. Alto keeps published builds so their files can still run.
 
 Open **Manage accounts → Close account → Write to privacy@assistant-ui.com**. Send the request from your account email. Say if you want to **keep your assistant-ui sign-in** for other products. The team handles requests by hand.

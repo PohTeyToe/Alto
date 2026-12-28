@@ -30,6 +30,10 @@ Your provider bills you. Pages keeps the conversation [in this browser profile](
 
 **Want advice without edits?** On a phone, the face beside **+** in Alto’s top bar opens [Chat](../03-ai-and-agents/01-ask-alto.md#give-it-the-right-context) by default. On a computer, press **⌘.** or **Ctrl+.** Open the mode menu beside **+** (initially **Build**) and choose **Ask**. Chat can see the app and file names and any selection the app sends. Paste the lines you want it to review.
 
+## Save a copy of the writing
+
+Open the page title at the top left and choose **Download → Markdown**. On a blank page, choose **Import** and pick your `.md` file. You can edit the text again. Comments and replies stay with the original. The owner can [keep a separate record of the comments](../02-apps-and-files/04-copies-and-trash.md#keep-a-copy-outside-alto).
+
 ## Work at the same time
 
 To take back an edit, choose [**Undo**](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit) beside the page name while the page is still open.

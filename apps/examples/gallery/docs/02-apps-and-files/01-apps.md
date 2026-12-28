@@ -6,6 +6,8 @@ Use Explore to find a tool for the job. You can also [open a link or file someon
 
 Open [Explore](https://alto-os.com/explore) from the sidebar. Select an app to see who made it, what it does and what it may ask to use. **Add** puts it in your apps. If Explore asks you to [sign in](../01-start-here/02-sign-in.md), use **Alto Cloud**. You can still keep files on a [different host](../01-start-here/05-accounts.md#add-a-different-host).
 
+You can try **Canvas** and **Stickies** on Home while signed out. To add **Pages**, **Frame**, **Slides** or **Community** from Explore, or to upload files to Library, sign in first.
+
 | I want to… | Try |
 | --- | --- |
 | Jot down a list, one note at a time | [Stickies](../02-projects/00-stickies.md) |
