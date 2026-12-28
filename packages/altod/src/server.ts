@@ -305,14 +305,13 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
 
   /** Runs a file's due schedules, on the build it has: only the owner's own call moves a file to a newer one (gate). */
   async function wakeFile(id: string): Promise<NotWoken | undefined> {
-    let file = store.file(id);
-    if (file && needsClassRead(file)) file = await recoverClass(file);
-    if (!file) return;
+    const file = await settledFile(id);
+    const refused = file instanceof Response;
     // Restoring the note can arm an overdue wake before the shell has checked the build's files.
-    if (!activeFiles.has(id) && !(await runnableBuild({ store, dataDir }, file.build)))
+    if (!refused && !activeFiles.has(id) && !(await runnableBuild({ store, dataDir }, file.build)))
       return { why: "This file's build isn't on this host any more.", busy: false };
     const call = new Request(`${INTERNAL}/${id}/control/wake`, { method: "POST" });
-    const res = await callFile(id, call);
+    const res = refused ? file : await callFile(id, call);
     if (res.ok) return;
     const { message } = (await res.json().catch(() => ({}))) as { message?: string };
     // Deleted meanwhile.
@@ -383,18 +382,19 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     return fail(404, "no-class", `This app's backend has no class ${row.className}.`);
   }
 
-  // A missed startup read can leave the class list behind the file's data. The refusal
-  // would keep the file from opening, so try the same read without waiting for a lock.
-  function needsClassRead(file: FileRow) {
-    return needsRead(file.id) && !wakes.readPending(file.id) && classGone(file)?.status === 404;
-  }
-
-  async function recoverClass(file: FileRow) {
-    const { id } = file;
-    const failed = await readSchedules(file, 0);
-    const current = store.file(id);
-    if (current && failed && needsRead(id)) wakes.retryRead(id, failed);
-    return current;
+  /**
+   * The file on the build its data is from, or why nothing of it can run. A startup read that failed can leave the row on
+   * an older build, whose classes, MCP or missing files say nothing about the file. So read it again before asking them,
+   * without waiting for a lock and unless a retry is due anyway. A file's start settles it too (files.ts), in its own database.
+   */
+  async function settledFile(id: string): Promise<FileRow | Response> {
+    const file = store.file(id);
+    if (file && needsRead(id) && !wakes.readPending(id)) {
+      const failed = await readSchedules(file, 0);
+      if (failed && store.file(id) && needsRead(id)) wakes.retryRead(id, failed);
+    }
+    const row = store.file(id);
+    return classGone(row) ?? row!;
   }
 
   async function checkCall(
@@ -406,12 +406,12 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const hash = request.headers.get("x-alto-client-hash");
     const refused = await gate(file, hash, isOwner);
     if (refused) return refused;
-    let current = store.file(id);
-    if (current && needsClassRead(current)) current = await recoverClass(current);
+    const settled = await settledFile(id);
+    const current = store.file(id);
     // This read or a concurrent one may have selected a build that gate hasn't checked.
     if (current && current.build !== file.build && current.build !== hash)
       return checkCall(current, request, isOwner);
-    return classGone(current);
+    return settled instanceof Response ? settled : undefined;
   }
 
   async function actor(request: Request, app: string, segments: string[]): Promise<Response> {
@@ -627,13 +627,13 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (agent instanceof Response) return agent;
     const [, kind, name, ...rest] = new URL(request.url).pathname.slice(AGENT_API.length + 1).split("/");
     const id = kind === "actor" && ownId(name ?? "");
-    const file = id ? store.file(id) : undefined;
+    const asked = id ? store.file(id) : undefined;
     // Another app's file, or its own under another app's name, is no file at all to it.
-    if (!file || file.did !== agent.app || cliUrlApp(request.url) !== agent.app) return fail(404, "no-actor", "There's no such live file here.");
+    if (!asked || asked.did !== agent.app || cliUrlApp(request.url) !== agent.app) return fail(404, "no-actor", "There's no such live file here.");
     const path = rest.join("/");
     if (path !== "agent" && !isMcpPath(rest[0] ?? "")) return fail(404, "not-on-host", "An agent reaches a file's /agent and /mcp on this host, nothing else of it.");
-    const gone = classGone(file);
-    if (gone) return gone;
+    const file = await settledFile(asked.id);
+    if (file instanceof Response) return file;
     if ((path !== "agent" && path !== "mcp") || !store.build(file.build)?.record.mcp) return fail(404, "no-mcp", "This app serves no MCP here (alto.mcp, at /mcp).");
     if (path === "agent") return request.method === "GET" ? json({ surface: "mcp" }) : fail(405, "method", "GET.");
     if (isUpgrade(request)) return noSockets();
