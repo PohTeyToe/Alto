@@ -57,7 +57,7 @@ import { whenQuiet } from "./build-moves";
 import { externalUrl, openPage } from "./external-link";
 import { linkedPage } from "./shell-paths";
 import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "./first-open";
-import { holds } from "./let-go";
+import { holds } from "../updates/release-app-tabs";
 import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "./press-question";
 import { say } from "./say";
 import { newTryFile, triedInCloud } from "./try-files";
@@ -961,7 +961,7 @@ function takeOpenStart() {
 /**
  * A frame shown outside a tab's pane (a page another app shows, a widget on Home), kept on its app's build as a pane is
  * (AppView): `start` runs it on `target`, and again on a newer build once one is applied and nothing in it waits.
- * `shows`: it only shows a file, and nobody works in it. `onPause`: it went for a moment (let-go.ts). Answers what takes
+ * `shows`: it only shows a file, and nobody works in it. `onPause`: it went for a moment (release-app-tabs.ts). Answers what takes
  * it away.
  */
 async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold: () => () => void) => Promise<{ frame: HTMLIFrameElement; stop: () => void }>, { hold, onPause, shows = false }: { hold?: () => () => void; onPause?: () => void; shows?: boolean } = {}): Promise<() => void> {
@@ -1009,7 +1009,7 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
     });
   };
   const off = onAppsChanged(() => void read());
-  // While the app moves to another DID (let-go.ts): it goes, and comes back as the app then is.
+  // While the app moves to another DID (release-app-tabs.ts): it goes, and comes back as the app then is.
   const free = holds({
     appId: target.id,
     running: () => !!at,

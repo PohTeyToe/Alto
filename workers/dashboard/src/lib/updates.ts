@@ -943,7 +943,7 @@ export function startUpdateChecks(): () => void {
   };
   const scan = async () => {
     // Whatever becomes of it, the scan goes on.
-    await import("./feeds-back").then((m) => m.giveFeedsBack()).catch(() => {});
+    await import("../updates/feeds-back").then((m) => m.giveFeedsBack()).catch(() => {});
     // Followed before their feeds are read.
     if (Date.now() - movesAt >= (await import("./did-moves")).MOVES_EVERY_MS) await follow();
     // Apps made here on an old key (src/lib/device-moves.ts): each scan, as one in use waits until it isn't.

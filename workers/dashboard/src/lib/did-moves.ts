@@ -29,7 +29,7 @@
 // one's LiveWorkers, store and Drive entries (workers/cloud/did-alias.ts), before any device hears of it.
 //
 // Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), one in use now (one that is
-// only open lets go for the moment of the carry: let-go.ts), and one with files on a host other than the Alto cloud (a saved host,
+// only open lets go for the moment of the carry: release-app-tabs.ts), and one with files on a host other than the Alto cloud (a saved host,
 // live-workers/saved-hosts.ts), or while one of those hosts doesn't answer. Such a host keeps what it holds for the app
 // (its LiveWorkers, sign-in scopes, config) under the old DID and knows nothing of the move, so the app stays on its old
 // DID there and here, and keeps working: no host says yet that it took a move (the planned GET
@@ -42,7 +42,7 @@ import { fileShellCount } from "./error-filing";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { moveDeviceGrants } from "./permissions";
-import { freeEverywhere, letGo } from "./let-go";
+import { freeEverywhere, letGo } from "../updates/release-app-tabs";
 import { moveLiveFiles } from "./live-files";
 import { canMoveFrom, canMoveTo, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "./swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
@@ -177,7 +177,7 @@ export const MOVES_AGAIN_MS = 2 * 60 * 1000;
 /**
  * Follows every committed move of an app installed here (the comment at the top). Never throws. True when one waits only
  * for its app to be out of use, in every window: the caller asks again in MOVES_AGAIN_MS. An open app needn't be closed:
- * once nobody uses it, its tabs, widgets and embedded pages go for the moment its data is carried (let-go.ts).
+ * once nobody uses it, its tabs, widgets and embedded pages go for the moment its data is carried (release-app-tabs.ts).
  */
 export async function followMoves(): Promise<boolean> {
   const moves = await committedMoves().catch(() => undefined);
@@ -224,7 +224,7 @@ const isBusy = (error: unknown) => (error as { code?: unknown } | null)?.code ==
 
 /**
  * The carry of the app `id`'s data (`ask`, to the new copy's boot page at `url`), with every frame of the app let go of
- * for it (let-go.ts). The caller holds the app's moveLock. Throws "carry-busy" when one is in use: later, then.
+ * for it (release-app-tabs.ts). The caller holds the app's moveLock. Throws "carry-busy" when one is in use: later, then.
  */
 export async function carryOver(id: string, url: string, ask: { type: "alto:carry" } & Record<string, unknown>): Promise<void> {
   if (!(await letGo(id))) throw Object.assign(new Error("The app is in use: it moves once it isn't."), { code: "carry-busy" });

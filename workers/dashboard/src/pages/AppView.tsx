@@ -56,7 +56,7 @@ import {
 import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
-import { holds } from "../lib/let-go";
+import { holds } from "../updates/release-app-tabs";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
@@ -467,9 +467,9 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const [generation, setGeneration] = useState(0);
-  /** The app is to move to another DID, and the frame keeps text not known to be saved (let-go.ts): said once that has lasted UNSAVED_MS, until it is saved. */
+  /** The app is to move to another DID, and the frame keeps text not known to be saved (release-app-tabs.ts): said once that has lasted UNSAVED_MS, until it is saved. */
   const [sayUnsaved, setSayUnsaved] = useState<Unsaved | "closed">();
-  /** Its frame is away while the app moves to another DID (let-go.ts). */
+  /** Its frame is away while the app moves to another DID (release-app-tabs.ts). */
   const [paused, setPaused] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [timing, setTiming] = useState<OpenTiming | null>(null);
@@ -714,7 +714,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, next, loaded, error]);
 
-  // The app moves to another DID (let-go.ts): the frame goes, at a moment nothing in it waits, and comes back on the page
+  // The app moves to another DID (release-app-tabs.ts): the frame goes, at a moment nothing in it waits, and comes back on the page
   // it was on, as the app then is.
   const runsApp = app?.id;
   useEffect(() => {
@@ -1239,7 +1239,7 @@ const CloseNotice = ({ onClose }: { onClose: () => void }) => (
   </button>
 );
 
-/** Something written here hasn't been saved for UNSAVED_MS, and the app's move waits for it (let-go.ts). */
+/** Something written here hasn't been saved for UNSAVED_MS, and the app's move waits for it (release-app-tabs.ts). */
 function UnsavedNotice({ name, why, onClose }: { name: string; why: Unsaved; onClose: () => void }) {
   return (
     <div className={frameNotice} role="status" data-unsaved={why}>

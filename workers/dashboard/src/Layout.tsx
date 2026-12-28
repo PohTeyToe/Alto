@@ -7,7 +7,7 @@ import { IconButton } from "./components/Button";
 import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./install/DropToInstall";
 import { InstallLink } from "./install/InstallLink";
-import { UpdateBar } from "./components/UpdateBar";
+import { UpdateBar } from "./updates/UpdateBar";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { signInProblem } from "./lib/sign-in-problem";
 import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./lib/tabs";

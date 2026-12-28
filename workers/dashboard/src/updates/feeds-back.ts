@@ -1,11 +1,11 @@
 // Remove after Mar 15, 2027, with its call (updates.ts startUpdateChecks) and home-sync.ts accountApps.
-import { listApps, type AppSummary } from "./apps";
-import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "./catalog";
-import { accountApps } from "./home-sync";
-import { readBuild, saveHosted } from "./hosted";
-import { liveFilesOf } from "./live-files";
-import { FOR_EVERYONE } from "./public-apps";
-import { storeChecked } from "./updates";
+import { listApps, type AppSummary } from "../lib/apps";
+import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "../lib/catalog";
+import { accountApps } from "../lib/home-sync";
+import { readBuild, saveHosted } from "../lib/hosted";
+import { liveFilesOf } from "../lib/live-files";
+import { FOR_EVERYONE } from "../lib/public-apps";
+import { storeChecked } from "../lib/updates";
 
 /**
  * Until Dec 27, 2026 one failed read of its feed left an app following its address for good (catalog.ts storeApp): it gets its feed

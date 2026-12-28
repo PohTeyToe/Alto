@@ -1,10 +1,10 @@
 import { useAppUpdate } from "../lib/alto-desktop";
 import { applyUpdate, dismissUpdate, usePwa } from "../lib/pwa";
 import { PRODUCT_NAME } from "../name";
-import { Icon } from "./Icon";
-import { IconButton } from "./Button";
-import { Tooltip } from "./Tooltip";
-import { barButton, barWords, headerBar } from "./looks";
+import { Icon } from "../components/Icon";
+import { IconButton } from "../components/Button";
+import { Tooltip } from "../components/Tooltip";
+import { barButton, barWords, headerBar } from "../components/looks";
 
 /**
  * A new version is waiting: a bar in the header, never over the page, where an app has its own controls. First of the
