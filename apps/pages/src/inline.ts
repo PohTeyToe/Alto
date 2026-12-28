@@ -85,14 +85,38 @@ export const inAlto = (href: string | undefined): "file" | "app" | "chat" | unde
   return did ? (id ? "file" : "app") : /^\/chat\/./.test(url.pathname) ? "chat" : undefined;
 };
 
+const MAX_LINK = 2000;
+
+/** The ")" that closes the link, after any pairs in the address itself. */
+function linkEnd(md: string, start: number): number {
+  let depth = 0;
+  // Older versions of Pages wrote "(" literally but encoded its matching ")" as "%29".
+  let legacyDepth = 0;
+  let legacyEnd = -1;
+  for (let i = start; i < md.length && i - start <= MAX_LINK; i++) {
+    const ch = md[i];
+    if (ch === "(") {
+      depth++;
+      legacyDepth++;
+    } else if (ch === ")") {
+      if (!depth) return i;
+      if (!legacyDepth && legacyEnd < 0) legacyEnd = i;
+      depth--;
+    } else if (legacyDepth && md.startsWith("%29", i)) legacyDepth--;
+    else if (legacyEnd >= 0 && (space(ch) || ch === "[")) break;
+  }
+  return legacyEnd;
+}
+
 /** A link a page may hold: http, https or mailto, with https put before a bare address; or one to another page, a person or a day. Undefined for anything else. */
 export function linkOf(typed: string): string | undefined {
   const text = typed.trim();
   if (!text || /\s/.test(text)) return undefined;
   if (PAGE.test(text) || isTag(text)) return text;
   const href = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
-  // A ")" would end the link where Markdown writes it.
-  return /^(https?:\/\/|mailto:)[^\s]+$/i.test(href) && href.length <= 2000 ? href.replace(/\)/g, "%29") : undefined;
+  if (!/^(https?:\/\/|mailto:)[^\s]+$/i.test(href) || href.length > MAX_LINK) return undefined;
+  // A typed address with unmatched parentheses still needs to fit between Markdown's "(" and ")".
+  return linkEnd(href + ")", 0) === href.length ? href : href.replace(/[()]/g, (ch) => (ch === "(" ? "%28" : "%29"));
 }
 
 // Markdown
@@ -152,7 +176,7 @@ function tokens(md: string): Token[] {
       out.push({ t: "[" });
       i++;
     } else if (md.startsWith("](", i)) {
-      const end = md.indexOf(")", i + 2);
+      const end = linkEnd(md, i + 2);
       const href = end < 0 ? undefined : linkOf(md.slice(i + 2, end));
       if (href) out.push({ t: "](", href });
       else text(ch);
