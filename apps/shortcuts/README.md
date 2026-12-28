@@ -45,7 +45,9 @@ right panel holds the actions and result.
 | AI | **Ask AI** (an instruction such as “Group by supermarket aisle”) |
 
 In **Extract details**, **Numbers & prices** keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
-or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written.
+or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
+or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
+With an ordinary space and no currency symbol, `1 200` gives two items.
 
 Under **Output**, choose a checklist, bullets, a numbered list or plain text. The result has
 **Copy** and **Download**. Plain text downloads as a `.txt` file. Type `{date}` in the

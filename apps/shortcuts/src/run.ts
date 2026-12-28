@@ -140,10 +140,23 @@ function splitCommas(text: string) {
  */
 const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
 const phone = String.raw`\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d)|\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*|(?<![\p{L}\p{N}_.,])0\d{2,4} \d{3,}(?:[ -]\d{2,})*`;
+const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
+const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
+const noCents = String.raw`(?:,[-–]{1,2}(?![\p{L}\p{N}]))?`;
+const numberEnd = String.raw`(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*${noCents}`;
+const plain = `${firstDigits}${numberEnd}`;
+const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[-−]?`;
+const currencySuffix = String.raw`[ \u00a0\u202f]?\p{Sc}(?!\d)`;
+// An ordinary space can separate two numbers. Only a currency symbol makes “1 200” one price.
+// Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
+const areaCode = String.raw`0\d{2} (?:\d{3}[ -])?\d{4}`;
+const grouped = String.raw`${numberStart}\d{1,3}(?:[ \u00a0\u202f](?!${areaCode})\d{3}(?!\d))+`;
+const priceEnd = String.raw`(?:[.,]\d+)?${noCents}${currencySuffix}`;
+// In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
+const prefixed = String.raw`${currencyPrefix}(?:${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
 const amount =
-  String.raw`(?:(?<![\p{L}\p{N}_])[-−])?(?:(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[-−]?)?(?:(?<![\p{L}\p{N}.])\.)?` +
-  String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])${digit}+(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*` +
-  String.raw`(?:,[-–]{1,2}(?![\p{L}\p{N}]))?(?:[ \u00a0\u202f]?[%‰\p{Sc}](?!\d))?(?![\ufe0f\u20e3])`;
+  String.raw`(?:(?<![\p{L}\p{N}_])[-−])?(?:${grouped}${priceEnd}|${plain}${currencySuffix}|` +
+  String.raw`(?:${prefixed}|${plain})(?:[ \u00a0\u202f]?[%‰](?!\d))?)(?![\ufe0f\u20e3])`;
 
 const phoneOrAmount = new RegExp(`${phone}|${amount}`, "gu");
 // A comma after hh:mm:ss can start a fractional second, unless the next digits start another date.
