@@ -15,7 +15,7 @@ import { errorText } from "alto-ui/error-text";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection, type Toast } from "alto-ui/kit";
 import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
-import { markOf, MOVING, movingOut, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { markOf, MOVING, movingOut, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -128,7 +128,8 @@ function useHere(): boolean {
 /** The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it (moveOf). */
 function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, getState, commands, invoke, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
+  const { state, getState, commands, invoke, outbox, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
+  const sendMove = useMoveSend({ invoke, outbox });
   const canEdit = useCanWrite(worker);
   const [tab] = useState(() => newId());
   const [profileNames, setProfileNames] = useState<Record<string, string>>({});
@@ -199,7 +200,7 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
     return () => clearTimeout(timer);
   }, [unseen]);
   // Not in a board that is only shown: a question or a note has no place there.
-  const moved = useMoveIn(!!state && !shownInside, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, (method, ...params) => invoke("default", method, params, { localMeta: MOVING }))), MOVE_WORDS);
+  const moved = useMoveIn(!!state && !shownInside, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, sendMove)), MOVE_WORDS);
   // The others, by the names their accounts have; one whose account shows none is a guest. An agent, by its own.
   const others = useMemo(
     () => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => (p.agent ? { ...p, name: agentNames[p.id]?.name ?? p.name, unverified: agentNames[p.id]?.unverified } : { ...p, name: profileNames[p.user] || p.name })),
@@ -247,7 +248,7 @@ const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
 const unset = (mine: Settings, there: Settings) =>
   Object.fromEntries(Object.entries(mine).filter(([name, value]) => value !== there[name as keyof Settings] && there[name as keyof Settings] === DEFAULTS[name as keyof Settings])) as Partial<Settings>;
 
-/** Sends one of a move's commands (MOVING). */
+/** Sends one of a move's commands (useMoveSend). */
 type MoveSend = <K extends keyof Commands>(method: K, ...params: Parameters<Commands[K]>) => Promise<unknown>;
 
 /**

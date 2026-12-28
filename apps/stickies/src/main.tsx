@@ -14,7 +14,7 @@ import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useDraft, useNarrow, type Toast } from "alto-ui/kit";
 import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
-import { MOVING, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -51,9 +51,10 @@ function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { 
 /** The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it (movesOf). */
 function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, getState, commands, invoke, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, getState, commands, invoke, outbox, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const sendMove = useMoveSend({ invoke, outbox });
   const canEdit = useCanWrite(worker);
-  const moved = useMoveIn(!!state, () => movesOf(moveIn, worker.id, getState as () => State, (...note) => invoke("default", "add", note, { localMeta: MOVING })), MOVE_WORDS);
+  const moved = useMoveIn(!!state, () => movesOf(moveIn, worker.id, getState as () => State, (...note) => sendMove("add", ...note)), MOVE_WORDS);
   if (!state)
     return (
       <>
