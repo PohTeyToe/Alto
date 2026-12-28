@@ -41,7 +41,7 @@ import {
 import { createSessions } from "./session.ts";
 import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
-import { releaseLabel } from "../../../workers/dashboard/src/lib/swbn/release.ts";
+import { releaseLabel } from "../../app-bundle/src/swbn/release.ts";
 import {
   checkPlace,
   fileMinute,

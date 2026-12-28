@@ -12,7 +12,7 @@ import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./dbat";
 import { type Deployed } from "./deploy";
 import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, CLIENT_IP_HEADER, DEVICE_HEADER, ROLE_CAP_PARAM, SERVER_REDIRECT_HEADER, SHELL_CALL_HEADER, roleCapOf } from "../dashboard/src/lib/cloud-headers";
-import { isDisplayVersion, parseBuild } from "../dashboard/src/lib/swbn/release";
+import { isDisplayVersion, parseBuild } from "../../packages/app-bundle/src/swbn/release";
 import { hostsText } from "../../packages/app-bundle/src/swbn/network";
 import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, proofOf, type InstanceTarget } from "./routing";
 import { proofKey } from "./auth";

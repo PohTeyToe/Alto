@@ -13,7 +13,7 @@
 // key kept per folder in ~/.config/alto/keys/, so the app keeps its
 // did:key, origin and data across pushes.
 //
-// Every bundle signed here has a build (alto.build; workers/dashboard/src/lib/swbn/release.ts): a copy runs no build
+// Every bundle signed here has a build (alto.build; packages/app-bundle/src/swbn/release.ts): a copy runs no build
 // below its floor, and a build number names one bundle. A manifest's own build stays; one without gets the next:
 // publish takes 1 + the highest its live feeds and --out list, sign the same from the feeds the manifest names (else
 // --build), and push and dev a counter kept beside the signing keys (dev's every save, its own build as well).
@@ -42,7 +42,7 @@ import { SignedOut } from "../src/auth.ts";
 import { configDir } from "../src/config.ts";
 import { installedDir } from "../src/edition.ts";
 import { DEFAULT_SITE, OLD_SITE, signedInSite, siteOf } from "../src/site.ts";
-import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
+import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../app-bundle/src/swbn/release.ts";
 
 /**
  * The Alto repo these commands look in for .alto-token, its Vite and its Next adapter, as scripts/alto.mjs's
@@ -606,7 +606,7 @@ async function packCmd(target, opts) {
 
 // --- Publishing updates (see workers/dashboard/src/lib/swbn/updates.ts for the format)
 
-// workers/dashboard/src/lib/swbn/release.ts orders builds (imported above): "version" is display text and the integer alto.build
+// packages/app-bundle/src/swbn/release.ts orders builds (imported above): "version" is display text and the integer alto.build
 // orders them.
 
 const isBuild = (v) => parseBuild(v) !== undefined;

@@ -73,7 +73,7 @@ import { useStorePlace } from "../lib/store-role";
 import { STORE_ID, STORE_PATH } from "../lib/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { fileShellTiming } from "../lib/error-filing";
-import { releaseLabel } from "../lib/swbn/release";
+import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { Tips, type TipShows } from "../components/Tips";
 import { fileName } from "../lib/shown-name";
 import { homeGrid, homeLook, marqueeBand, pageGrows } from "../components/looks";

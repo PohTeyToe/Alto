@@ -28,7 +28,7 @@ import {
   releaseLabel,
   releaseLess,
   type Release,
-} from "./release.ts";
+} from "../../../../../packages/app-bundle/src/swbn/release.ts";
 
 const hashes = new WeakMap<ArrayBuffer, Promise<string>>();
 /** A bundle's hash (integrity.ts bytesHash), kept per buffer. */

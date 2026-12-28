@@ -13,7 +13,7 @@ import { equal, hex, sha256, sha256Hex } from "../../../../../packages/app-bundl
 import { FormatError, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { decodeResponse } from "../../../../../packages/app-bundle/src/swbn/sections.ts";
 import { bootManifestInfo, findManifestAsync, type ManifestJson } from "./boot-manifest.ts";
-import { releaseError } from "./release.ts";
+import { releaseError } from "../../../../../packages/app-bundle/src/swbn/release.ts";
 import { pathOfUrl } from "./wbn.ts";
 
 /** The first read of a bundle: enough for the head of most apps. */

@@ -10,7 +10,7 @@ import { bytesHash, innerBundle } from "../../../workers/dashboard/src/lib/swbn/
 import { sha256Hex } from "../../app-bundle/src/swbn/digest.ts";
 import { readManifest, type ManifestInfo } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { embedRecordKeys, manifestKept, readEmbedCache, writeEmbedRecord } from "./embed-cache.ts";
-import type { Release } from "../../../workers/dashboard/src/lib/swbn/release.ts";
+import type { Release } from "../../app-bundle/src/swbn/release.ts";
 import { BOOT_PATH, KEEP_LABEL, LOCAL_HTTP_HOSTS } from "../../../workers/sandbox/src/config.ts";
 
 /** The hosted sandbox: one origin per app and page. */

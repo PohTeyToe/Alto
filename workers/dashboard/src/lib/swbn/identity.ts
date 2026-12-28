@@ -63,7 +63,7 @@ import {
 import { browserDidFetch } from "./did-fetch.ts";
 import { sha256 } from "../../../../../packages/app-bundle/src/swbn/digest.ts";
 import { isUpdatesEntry } from "../../../../../packages/app-bundle/src/swbn/platform-key.ts";
-import { asRelease, parseBuild, type Release } from "./release.ts";
+import { asRelease, parseBuild, type Release } from "../../../../../packages/app-bundle/src/swbn/release.ts";
 
 type DidMethod = "key" | "web" | "plc";
 

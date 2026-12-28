@@ -47,7 +47,7 @@ import { fileName } from "../lib/shown-name";
 import { HOME_TAB_ID, NEW_TAB_ID, STORE_ID } from "../lib/tab-ids";
 import { mine } from "../lib/brought";
 import { channelOptions, checkForUpdate, currentChannel, feedUrl, followedAddress, installUpdate, setChannel, setUpdateMode, takesUpdates, updateMode, updateStatus } from "../updates/updates";
-import { releaseLabel } from "../lib/swbn/release";
+import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import type { UpdateMode } from "../lib/swbn/updates";
 
 /**

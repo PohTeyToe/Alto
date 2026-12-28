@@ -18,7 +18,7 @@ import { checkUpdateUrl, type UpdateEntry } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { manifestInfo, readManifest, type ManifestInfo } from "./swbn/manifest";
 import { parseMcpListing, type McpListing } from "./swbn/mcp-listing";
-import { compareReleases, releaseLabel } from "./swbn/release";
+import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead, type KeptPart } from "./swbn/range";
 import { readWbn } from "./swbn/wbn";
 import { hex } from "../../../../packages/app-bundle/src/swbn/digest";

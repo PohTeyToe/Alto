@@ -24,7 +24,7 @@ import {
   type OriginBinding,
   type RangeMeta,
 } from "./store";
-import { asRelease, ranAfter, ranRefuses, withFloor, type RanBuilds, type Release } from "../../dashboard/src/lib/swbn/release";
+import { asRelease, ranAfter, ranRefuses, withFloor, type RanBuilds, type Release } from "../../../packages/app-bundle/src/swbn/release";
 import { keepFloor } from "./floor";
 import { identitySummary, verifyRangeHead, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { VerifyError } from "../../../packages/app-bundle/src/swbn/verify-error";

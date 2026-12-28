@@ -10,7 +10,7 @@ import { manifestInfo, type Api, type BackendInfo, type Heritage, type Connectio
 import type { RoleName } from "../../packages/app-bundle/src/app-roles";
 import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
-import { asRelease, compareReleases, type Release } from "../dashboard/src/lib/swbn/release";
+import { asRelease, compareReleases, type Release } from "../../packages/app-bundle/src/swbn/release";
 import { verifyBundle, verifyRangeHead, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
 import { pathOfUrl, readWbn } from "../dashboard/src/lib/swbn/wbn";
 import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
@@ -33,7 +33,7 @@ export interface Deployed {
   bundleHash: string;
   /** Display version ("0" if none). */
   version: string;
-  /** alto.build: what orders this app's bundles (workers/dashboard/src/lib/swbn/release.ts). */
+  /** alto.build: what orders this app's bundles (packages/app-bundle/src/swbn/release.ts). */
   build?: number;
   /** alto.minimumBuild: no server below it runs once this build is stored (AppStore.serverCode). */
   minimumBuild?: number;

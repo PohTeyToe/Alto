@@ -18,7 +18,7 @@ import { launchLinks } from "../lib/sandbox";
 import { parseDid } from "../lib/swbn/identity";
 import { fromDidFeeds } from "../lib/app-source";
 import { movedApp } from "../lib/did-moves";
-import { compareReleases } from "../lib/swbn/release";
+import { compareReleases } from "../../../../packages/app-bundle/src/swbn/release";
 import { checkUpdateUrl, fetchPublished } from "../lib/swbn/updates";
 import { relaunchTab } from "../lib/tabs";
 import { installCloudBuild } from "../updates/updates";

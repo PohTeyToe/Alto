@@ -3,7 +3,7 @@
 import { parseDid } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import type { CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import type { ManifestInfo } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
-import type { Release } from "../../../workers/dashboard/src/lib/swbn/release.ts";
+import type { Release } from "../../app-bundle/src/swbn/release.ts";
 import { BUNDLE_HASH } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 
 export const EMBED_CACHE_PREFIX = "alto:embed:v1:";

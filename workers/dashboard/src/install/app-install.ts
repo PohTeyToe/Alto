@@ -31,7 +31,7 @@ import { storeRole } from "../lib/store-role";
 import { parseDid } from "../lib/swbn/identity";
 import { isSigned } from "../lib/swbn/integrity";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../lib/swbn/updates";
-import { compareReleases } from "../lib/swbn/release";
+import { compareReleases } from "../../../../packages/app-bundle/src/swbn/release";
 import { storeChecked } from "../updates/updates";
 
 /** The bytes an app hands over, as what their signed bundle says. Throws CloudError for anything that isn't a bundle signed by a key its DID lists. */

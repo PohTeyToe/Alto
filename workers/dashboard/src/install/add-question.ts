@@ -17,7 +17,7 @@ import { looksLike, shownName } from "../lib/shown-name";
 import { isSigned } from "../lib/swbn/integrity";
 import { declares, type AskedApi, type ManifestInfo } from "../lib/swbn/manifest";
 import { hostsText } from "../../../../packages/app-bundle/src/swbn/network";
-import { compareReleases, releaseLabel } from "../lib/swbn/release";
+import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 
 /** What a signed bundle says it is, its keys checked against its DID. */
 export interface Found {

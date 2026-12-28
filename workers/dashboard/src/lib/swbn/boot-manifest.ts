@@ -1,6 +1,6 @@
 // Minimal manifest parser for sandbox boot verification (did, version, build, minimumBuild).
 // Kept separate from manifest.ts so boot.html doesn't bundle dashboard/server/permission schema parsers.
-import { minimumBuildError, parseBuild } from "./release.ts";
+import { minimumBuildError, parseBuild } from "../../../../../packages/app-bundle/src/swbn/release.ts";
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
 import { platformFields } from "../../../../../packages/app-bundle/src/swbn/platform-key.ts";
 

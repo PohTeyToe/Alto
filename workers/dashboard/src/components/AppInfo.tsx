@@ -32,7 +32,7 @@ import { appManifest, builtListing, servesMcp } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
 import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";
 import { appsElsewhere, holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
-import { releaseLabel } from "../lib/swbn/release";
+import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { GrantList, useGrants } from "../permissions/GrantList";
 import { backendApp, mcpListing } from "../lib/backend";
 import type { McpListing } from "../lib/swbn/mcp-listing";

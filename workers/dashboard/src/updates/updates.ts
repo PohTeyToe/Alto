@@ -62,7 +62,7 @@ import { didFeeds, pinRefuses } from "../lib/app-source";
 import { readCapped } from "../lib/swbn/did-fetch";
 import { readCbor } from "../../../../packages/app-bundle/src/swbn/cbor";
 import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "../lib/swbn/manifest";
-import { compareReleases, releaseLabel, type Release } from "../lib/swbn/release";
+import { compareReleases, releaseLabel, type Release } from "../../../../packages/app-bundle/src/swbn/release";
 import { hostClient, loadHosts } from "../lib/live-workers/saved-hosts";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
