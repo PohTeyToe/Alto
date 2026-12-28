@@ -22,7 +22,7 @@ import {
   armSchedules,
   boxDir,
   boxLog,
-  checkData,
+  checkColdData,
   fileObject,
   hostDir,
   wakeDetail,
@@ -59,6 +59,7 @@ import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 import { releaseLabel } from "../../app-bundle/src/swbn/release.ts";
 import {
+  LinkedBoxDatabase,
   checkPlace,
   fileMinute,
   holdFolder,
@@ -257,24 +258,27 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   // Pinboard's routes are never served: only this process calls them (worker.fetch below), so the attestation local
   // mode turns off guards nothing here, and its "not for production" banner and refusal don't apply.
   process.env.PINBOARD_ALLOW_DEV_IN_PRODUCTION ??= "1";
+  const openOptions = {
+    dataDir,
+    unarmed,
+    onLog,
+    retryRead: (id: string, why: string) => wakes.retryRead(id, { why, busy: false }),
+  };
   const worker = createWorker({
     hosts: {
       "/file": {
         object: fileObject({
+          ...openOptions,
           store,
           activeFiles,
-          dataDir,
           origin,
           now,
           limits,
           storageBytes: options.storageBytes ?? DEFAULT_STORAGE_MB * 1024 * 1024,
           ...(options.lookup ? { lookup: options.lookup } : {}),
-          onLog,
           onAppLog: options.onLog ?? appLog.line,
           onScheduleError: options.onLog ?? scheduleError,
           setWake: wakes.set,
-          retryRead: (id, why) => wakes.retryRead(id, { why, busy: false }),
-          unarmed,
           restores,
           onStarted: wakes.started,
           appOrigins: (did) => [...(appOrigins.get(did) ?? [])].sort(),
@@ -339,11 +343,11 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     // An open file must check its own database identities and stop its box if they changed.
     if (file?.ran && !activeFiles.has(id)) {
       try {
-        checkData({ dataDir, unarmed, onLog }, file);
+        checkColdData(openOptions, file);
       } catch (e) {
         if (e instanceof FileError) return fail(e.status, e.code, e.message);
-        // Leave filesystem errors to the normal open path.
-        if (!(e instanceof Error) || !("syscall" in e)) throw e;
+        // Leave links and filesystem errors to the normal open path.
+        if (!(e instanceof LinkedBoxDatabase) && !(e instanceof Error && "syscall" in e)) throw e;
       }
     }
     const res = await worker.fetch(request);

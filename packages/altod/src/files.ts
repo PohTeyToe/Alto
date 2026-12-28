@@ -32,6 +32,8 @@ import {
   isRetryableScheduleReadError,
   noRoomToOpen,
   rollsBack,
+  shortPageError,
+  shortWithoutRecovery,
   transaction,
   walIndex,
   type FileRow,
@@ -112,6 +114,8 @@ export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
 
 const boxRefused = (why: string) =>
   new FileError("box-start-failed", `${BOX_DATABASE} ${why}`, 503);
+const restoreBox = "Stop altod and restore the file's folders from a backup.";
+const shortBoxPage = () => boxRefused(`ends partway through a page. ${restoreBox}`);
 
 /**
  * Only the box opens the app's database with SQLite. The host reads its bytes, and of what the app may have put beside
@@ -125,14 +129,13 @@ async function checkBoxPages(
   mode: "start" | "update" | "retry",
 ) {
   const most = storageBytes * (mode === "start" ? 1 : 3) * 1.1;
-  const restore = "Stop altod and restore the file's folders from a backup.";
   try {
     if (mode === "update") {
       const size = await boxDatabaseBytes(path, most);
-      if (size === undefined) throw boxRefused(`has no verifiable committed size. ${restore}`);
+      if (size === undefined) throw boxRefused(`has no verifiable committed size. ${restoreBox}`);
       return size;
     }
-    if (await boxEndsShort(path, most)) throw boxRefused(`ends partway through a page. ${restore}`);
+    if (await boxEndsShort(path, most)) throw shortBoxPage();
     return 0;
   } catch (e) {
     if (!(e instanceof WalTooBig)) throw e;
@@ -457,7 +460,7 @@ export function checkData(
   const sealPath = join(own, SEAL_KEY);
   if (!dataAt(sealPath)) missing.push(sealPath);
   const replaced = ran && open && (host !== open.host || (open.box && box !== open.box));
-  if (!missing.length && !replaced) return;
+  if (!missing.length && !replaced) return dbPaths;
   // Once it opens again its schedules may be others.
   o.unarmed.add(id);
   if (!missing.length) throw new FileError("box-stopped", "This file's data was replaced on this host. Call it again to open what is there now.", 503);
@@ -472,6 +475,15 @@ export function checkData(
   );
 }
 
+type OpenOptions = Pick<FilesOptions, "dataDir" | "unarmed" | "onLog" | "retryRead">;
+
+/** Only for a closed file. Reading a header here could drop SQLite's locks on an open database. */
+export function checkColdData(o: OpenOptions, file: FileRow) {
+  const [box, host] = checkData(o, file);
+  if (host && shortWithoutRecovery(host)) throw openError(o, file.id, shortPageError(host));
+  if (box && shortWithoutRecovery(box)) throw shortBoxPage();
+}
+
 interface Live {
   box: Sandbox.Instance;
   worker: BoxedLiveWorker;
@@ -484,7 +496,7 @@ interface Live {
   updating: boolean;
 }
 
-function openError(o: FilesOptions, id: string, e: unknown) {
+function openError(o: OpenOptions, id: string, e: unknown) {
   if (e instanceof FileError) return e;
   if (o.unarmed.has(id) && isRetryableScheduleReadError(e))
     o.retryRead(id, `could not read its schedules: ${messageOf(e)}`);

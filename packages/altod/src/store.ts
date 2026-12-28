@@ -222,10 +222,22 @@ export async function boxEndsShort(path: string, most: number): Promise<boolean>
   return !(await boxPages(path, most, false));
 }
 
+const hasSqliteHeader = (header: Buffer) =>
+  header.toString("latin1", 0, 16) === "SQLite format 3\0";
+
+/** Before taking a slot, leave any possible rollback or WAL recovery to the normal open checks. */
+export function shortWithoutRecovery(path: string): boolean {
+  const db = mainPages(path, false);
+  if (!db?.short || !hasSqliteHeader(db.header)) return false;
+  if (lstatSync(`${path}-journal`, { throwIfNoEntry: false })) return false;
+  const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
+  return !wal || (wal.isFile() && wal.size === 0);
+}
+
 /** The committed size for an update, including pages that SQLite hasn't checkpointed yet. */
 export async function boxDatabaseBytes(path: string, most: number): Promise<number | undefined> {
   const db = await boxPages(path, most, true);
-  if (!db || db.header.toString("latin1", 0, 16) !== "SQLite format 3\0") return;
+  if (!db || !hasSqliteHeader(db.header)) return;
   if (db.walPages) return db.walPages * db.pageSize;
   // SQLite's in-header page count is current only when the change counter and version-valid-for agree.
   if (db.header.readUInt32BE(24) !== db.header.readUInt32BE(92)) return;
@@ -245,7 +257,7 @@ export function boxDatabaseFile(path: string) {
   return file;
 }
 
-async function boxPages(path: string, most: number, measure: boolean) {
+function mainPages(path: string, measure: boolean) {
   const file = boxDatabaseFile(path);
   if (!file) return;
   const header = readHeader(path, measure ? 96 : 28, fsConstants.O_NOFOLLOW);
@@ -254,6 +266,13 @@ async function boxPages(path: string, most: number, measure: boolean) {
   if (!header || !pageSize || pageSize < MIN_PAGE_BYTES || pageSize & (pageSize - 1)) return;
   const whole = Math.floor(file.size / pageSize);
   const short = file.size % pageSize !== 0;
+  return { header, pageSize, whole, short };
+}
+
+async function boxPages(path: string, most: number, measure: boolean) {
+  const db = mainPages(path, measure);
+  if (!db) return;
+  const { header, pageSize, whole, short } = db;
   let wal;
   if (short || (measure && header[18] === 2)) {
     try {
@@ -395,13 +414,15 @@ function walPages(pageSize: number, header: Buffer) {
  */
 export const rollsBack = (path: string): boolean => existsSync(`${path}-journal`) && !statSync(`${path}-wal`, { throwIfNoEntry: false })?.size;
 
+export const shortPageError = (path: string) =>
+  new Error(
+    `${JSON.stringify(path)} ends partway through a page. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
+  );
+
 /** Refuses a database that ends short (endsShort). `db`: it is open there, and its first read rolls a -journal back. */
 export function checkPages(path: string, db?: DatabaseSync): void {
   const opened = db?.prepare("SELECT page_size FROM pragma_page_size, pragma_schema_version").get();
-  if (endsShort(path, opened?.page_size as number | undefined))
-    throw new Error(
-      `${JSON.stringify(path)} ends partway through a page. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
-    );
+  if (endsShort(path, opened?.page_size as number | undefined)) throw shortPageError(path);
 }
 
 /**
