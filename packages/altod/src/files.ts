@@ -101,6 +101,7 @@ const HOST_DATABASE = "host.sqlite";
 /** How long a write there waits while something else, such as a backup tool, reads it. */
 const LOCK_MS = 1_000;
 const SQLITE_BUSY = 5;
+const SQLITE_READONLY = 8;
 /** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
 const SEAL_KEY = "seal-key";
 /** Its 32 bytes in base64url. */
@@ -942,6 +943,8 @@ function openFile(o: FilesOptions) {
             let admitted = false;
             try {
               const answer = await withWorker((worker) => {
+                // BEGIN IMMEDIATE can succeed on a read-only connection. This write ends before the handler runs.
+                db.exec("DELETE FROM schedules WHERE 0");
                 admitted = true;
                 return worker.scheduled(...due);
               });
@@ -962,6 +965,8 @@ function openFile(o: FilesOptions) {
         o.onWoke(id, wokeAt);
         return new Response(null, { status: 204 });
       } catch (e) {
+        // A read-only connection stays that way after permissions change. Only that file needs to reopen.
+        if (e instanceof Error && "errcode" in e && e.errcode === SQLITE_READONLY) ctx.abort();
         // wakes.ts wakes the file again on its own: a schedule or a cancel until then sets the wake whatever it was.
         schedules.forget();
         return answer(e, "wake-failed", 500);
