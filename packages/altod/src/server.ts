@@ -363,7 +363,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const row = store.file(id);
     if (!row) return fail(404, "no-actor", "There's no such live file here.");
     const record = store.build(row.build)?.record;
-    if (record?.backend?.classes.includes(row.className)) return undefined;
     const restoreError = restores.get(id);
     if (restoreError && record) {
       const error = restoreError(record);
@@ -371,6 +370,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       // The owner selected a build at least as new as the missing one.
       restores.delete(id);
     }
+    if (record?.backend?.classes.includes(row.className)) return undefined;
     return fail(404, "no-class", `This app's backend has no class ${row.className}.`);
   }
 
