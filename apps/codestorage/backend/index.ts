@@ -456,7 +456,7 @@ export class Repo extends DurableObject<Env> {
       // way. It is only compared: whose they are is the caller.
       if (readFrame(body).head.as !== user) return error(409, "another-person", "Somebody else is signed in now.");
       // A restore took the repository back to before: what the page misses here isn't gone, and is to be sent again.
-      if (!this.#drafts.wasLast(readKnown(body))) return error(409, "taken-back", "This repository was restored to an earlier time.");
+      if (!this.#drafts.wasLast(user, readKnown(body))) return error(409, "taken-back", "This repository was restored to an earlier time.");
       if (call === "read") return json(this.#drafts.read(user));
       if (call === "file") {
         const there = this.#drafts.file(user, readPath(body));

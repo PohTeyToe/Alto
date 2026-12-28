@@ -161,9 +161,10 @@ export class Drafts {
   /**
    * Whether `v` was the last number at some time. One it wasn't, though a device heard so, is from after the moment a restore took
    * the repository back to, however much was saved since: what that device misses here isn't gone. So are the oldest, after LASTS.
+   * The number of what `user` has now is always known, however old: it is what a read answers.
    */
-  wasLast(v: number): boolean {
-    return v === 0 || this.#rows(`SELECT 1 FROM _private_last WHERE user = ? AND v = ?`, NEXT, v).length > 0;
+  wasLast(user: string, v: number): boolean {
+    return v === 0 || this.#rows(`SELECT 1 FROM _private_last WHERE user = ? AND v = ? UNION ALL SELECT 1 FROM _private_notes WHERE user = ? AND v = ?`, NEXT, v, user, v).length > 0;
   }
 
   /** Keeps a change of theirs, whole or not at all, and answers what they have then. */

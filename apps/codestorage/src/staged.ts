@@ -65,6 +65,11 @@ export const write = (repo: string, at: string, change: Since): Promise<Kept> =>
     for (const [p, data, base, before] of change.put) {
       // Another window's, or another device's (there.ts), that this page hasn't seen yet: it stays beside this one.
       const other = now.changes.get(p);
+      if (same(data, before)) {
+        // Only what it was changed on is new: whatever text is there by now stays.
+        if (now.changes.has(p) && base !== undefined) now.bases.set(p, base);
+        continue;
+      }
       if (other && !same(other, data) && !same(other, before)) {
         const to = beside(p, "other device", now.changes);
         now.changes.set(to, other);

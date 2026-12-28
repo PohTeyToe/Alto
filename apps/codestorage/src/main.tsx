@@ -337,7 +337,7 @@ void navigator.locks?.request(pageLock(THIS_PAGE), () => new Promise(() => {}));
 /** Where they are kept (staged.ts). */
 const slot = () => (local ? id : `${id}\n${whose ?? DOUBT + THIS_PAGE}`);
 /** They are as they were kept here last, by this window or another: what differs is still to be kept. */
-let kept: Kept = nothing();
+let kept: { at: Kept } = { at: nothing() };
 /** Counts whose they are: what a save for the one before answers isn't for this page any more. */
 let era = 0;
 let saves: Promise<unknown> = Promise.resolve();
@@ -350,8 +350,8 @@ function draftSoon(ms = 0) {
 // Back from the browser's back/forward cache: what was put down as it went is taken in before it is changed again.
 addEventListener("pageshow", (e: PageTransitionEvent) => e.persisted && started && void saveStaged().catch(fail));
 // Nothing staged waits for a page that goes.
-const saveNow = () => void (started && !isNothing(since(kept, { changes, bases, message })) && saveStaged().catch(() => {}));
-onPageAway(saveNow, () => started && part(slot(), THIS_PAGE, since(kept, { changes, bases, message })));
+const saveNow = () => void (started && !isNothing(since(kept.at, { changes, bases, message })) && saveStaged().catch(() => {}));
+onPageAway(saveNow, () => started && part(slot(), THIS_PAGE, since(kept.at, { changes, bases, message })));
 
 /** Keeps what the page changed, and takes what another window did meanwhile: whether there was any. `committed`: as staged.ts has it. */
 function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boolean> {
@@ -360,18 +360,20 @@ function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boo
   const of = era;
   const now = () => ({ changes: new Map(changes), bases: new Map(bases), message });
   let was = now();
-  let change = { ...since(kept, was), committed };
+  // Theirs whose changes these are, also once the page is somebody else's.
+  const mine = kept;
   const run = saves.then(async () => {
     // Against what the save before this one left: what was taken back while that was on its way goes, too.
-    if (of === era) change = { ...since(kept, (was = now())), committed };
+    if (of === era) was = now();
+    const change = { ...since(mine.at, was), committed };
     const there = await write(id, at, change);
     if (!isNothing(change)) {
       channel.postMessage({ type: "draft", id, at });
       // A message a moment after its last word, a file at once.
       if (of === era) togetherSoon(change.put.length || change.drop.length || committed ? 0 : 1000);
     }
+    mine.at = there;
     if (of !== era) return false;
-    kept = there;
     const next = new Map(changes);
     let others = false;
     for (const p of new Set([...was.changes.keys(), ...there.changes.keys()])) {
@@ -469,7 +471,7 @@ async function followStaged() {
   if (own.who() !== now) return;
   era++;
   whose = now;
-  kept = nothing();
+  kept = { at: nothing() };
   const along = { changes: new Map(changes), bases, message };
   if (!theirs) ((changes = new Map()), (bases = new Map()), (message = ""));
   const of = era;
@@ -1720,7 +1722,7 @@ const own: Own = ownKept({
       clearTimeout(thereTimer);
       there = "saved";
       whose = undefined;
-      kept = nothing();
+      kept = { at: nothing() };
       // Nor a page that says what they staged.
       if (changes.has(path)) {
         path = "";
