@@ -1066,11 +1066,12 @@ export class Editor {
 
   /**
    * A table's or a sandbox's text, set in its row as this person's change: what they type in what is drawn over it.
-   * The row stays the row it was, so what draws it keeps its place and its focus.
+   * The row stays the row it was, so what draws it keeps its place and its focus. False: the page didn't take it (#check
+   * said why), and what draws the row shows what it had.
    */
-  write(id: string, text: string) {
+  write(id: string, text: string): boolean {
     const key = this.#keys.get(id);
-    if (!this.#editable || !key) return;
+    if (!this.#editable || !key) return false;
     this.#editor.update(
       () => {
         const row = $getNodeByKey(key);
@@ -1078,6 +1079,7 @@ export class Editor {
       },
       { tag: this.#elsewhere(), discrete: true },
     );
+    return this.#block(id)?.text === text;
   }
 
   /** The file's blocks as the page has them now: none while only the line to start on is shown. */

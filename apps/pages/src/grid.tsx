@@ -22,7 +22,7 @@ const EMPTY: Cell = { name: "", html: "" };
 const put = <T,>(list: T[], at: number, gone: number, ...these: T[]) => [...list.slice(0, at), ...these, ...list.slice(at + gone)];
 
 /** As DocTable's. `onRemove`: its last box was deleted, and it goes with it. */
-export function DocGrid({ text, canEdit, focus, dark, onWrite, onRemove, onProblem }: { text: string; canEdit: boolean; focus?: boolean; dark: boolean; onWrite: (text: string) => void; onRemove: () => void; onProblem: (text: string) => void }) {
+export function DocGrid({ text, canEdit, focus, dark, onWrite, onRemove, onProblem }: { text: string; canEdit: boolean; focus?: boolean; dark: boolean; onWrite: (text: string) => boolean; onRemove: () => void; onProblem: (text: string) => void }) {
   // What is shown is this person's own, the moment they type it; what someone else changed meanwhile replaces it. Each
   // has a key of its own here, so one that moves keeps its code open.
   const seq = useRef(0);
@@ -38,21 +38,24 @@ export function DocGrid({ text, canEdit, focus, dark, onWrite, onRemove, onProbl
     // By their places: a change of someone else's words leaves the open code open.
     setRows((was) => gridIn(text).map((row, r) => row.map((cell, c) => ({ ...cell, key: was[r]?.[c]?.key ?? seq.current++ }))));
   }, [text]);
+  /** Makes these its boxes; false where the page has no room for them, once the person was told why. */
   const change = (to: typeof rows) => {
     const made = to.filter((row) => row.length);
     const written = gridText(made);
-    if (written.length > MAX.text) return onProblem(`HTML holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
+    if (written.length > MAX.text) return onProblem(`HTML holds at most ${MAX.text.toLocaleString("en-US")} characters.`), false;
+    const was = mine.current;
     mine.current = written;
+    if (!onWrite(written)) return (mine.current = was), false;
     setRows(made);
-    onWrite(written);
+    return true;
   };
   const full = rows.flat().length >= GRID.cells;
   /** Puts a new box in row `r`, before the one at `c`; with no `c`, in a row of its own before that row. */
   const add = (cell: Cell, r: number, c?: number) => {
     if (full) return onProblem(`HTML holds at most ${GRID.cells} boxes.`);
     const made = { name: cell.name, html: cell.html, key: seq.current++ };
-    change(c === undefined ? put(rows, r, 0, [made]) : put(rows, r, 1, put(rows[r]!, c, 0, made)));
-    if (!cell.html) (show(made.key, true), setFresh(made.key));
+    const kept = change(c === undefined ? put(rows, r, 0, [made]) : put(rows, r, 1, put(rows[r]!, c, 0, made)));
+    if (kept && !cell.html) (show(made.key, true), setFresh(made.key));
   };
   /** Moves a box along its row. */
   const along = (r: number, c: number, to: number) => change(put(rows, r, 1, put(put(rows[r]!, c, 1), to, 0, rows[r]![c]!)));

@@ -16,7 +16,7 @@ import "./example.css";
 /** The page's files as they were when Run was pressed. A new one runs every example again. */
 export type Ran = { files: SandboxFile[] };
 
-export function Example({ text, ran, canEdit, dark, focus, onRun, onWrite, onProblem }: { text: string; ran: Ran | undefined; canEdit: boolean; dark: boolean; focus: boolean; onRun: () => void; onWrite: (text: string) => void; onProblem: (text: string) => void }) {
+export function Example({ text, ran, canEdit, dark, focus, onRun, onWrite, onProblem }: { text: string; ran: Ran | undefined; canEdit: boolean; dark: boolean; focus: boolean; onRun: () => void; onWrite: (text: string) => boolean; onProblem: (text: string) => void }) {
   // What is shown is this person's own, the moment they type it; what someone else changed meanwhile replaces it.
   const [code, setCode] = useState(text);
   const mine = useRef(text);
@@ -25,8 +25,10 @@ export function Example({ text, ran, canEdit, dark, focus, onRun, onWrite, onPro
   }, [text]);
   const type = (typed: string) => {
     if (typed.length > MAX.text) return onProblem(`An example holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
-    setCode((mine.current = typed));
-    onWrite(typed);
+    const was = mine.current;
+    mine.current = typed;
+    if (onWrite(typed)) setCode(typed);
+    else mine.current = was;
   };
 
   const [open, setOpen] = useState(focus);

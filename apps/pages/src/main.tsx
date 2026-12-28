@@ -1233,14 +1233,14 @@ function Drawn({ editor, root, blocks, at, canEdit, made, ran, onRun, onAnnotate
     <div ref={layer} className="drawn">
       {blocks.map((b) =>
         b.kind === "sandbox" ? (
-          <Sandbox key={b.id} id={b.id} text={b.text} canEdit={canEdit} dark={dark} place={place} onAnnotate={canEdit ? () => onAnnotate(b.id) : undefined} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
+          <Sandbox key={b.id} id={b.id} text={b.text} canEdit={canEdit} dark={dark} place={place} onAnnotate={canEdit ? () => onAnnotate(b.id) : undefined} onWrite={(text) => !!editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
         ) : b.kind === "grid" ? (
           <div key={b.id} className="drawn-grid" data-for={b.id} data-kind="grid">
-            <DocGrid text={b.text} canEdit={canEdit} focus={b.id === made} dark={dark} onRemove={() => editor?.remove([b.id])} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
+            <DocGrid text={b.text} canEdit={canEdit} focus={b.id === made} dark={dark} onRemove={() => editor?.remove([b.id])} onWrite={(text) => !!editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
           </div>
         ) : b.kind === "example" ? (
           <div key={b.id} className="drawn-example" data-for={b.id} data-kind="example">
-            <Example text={b.text} ran={ran} canEdit={canEdit} dark={dark} focus={b.id === made} onRun={onRun} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
+            <Example text={b.text} ran={ran} canEdit={canEdit} dark={dark} focus={b.id === made} onRun={onRun} onWrite={(text) => !!editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
           </div>
         ) : b.kind === "app" ? (
           <AppPage key={b.id} id={b.id} text={b.text} place={place} />
@@ -1251,7 +1251,7 @@ function Drawn({ editor, root, blocks, at, canEdit, made, ran, onRun, onAnnotate
         ) : (
           b.kind === "table" && (
             <div key={b.id} className="drawn-table" data-for={b.id} data-kind="table">
-              <DocTable text={b.text} canEdit={canEdit} focus={b.id === made} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
+              <DocTable text={b.text} canEdit={canEdit} focus={b.id === made} onWrite={(text) => !!editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
             </div>
           )
         ),

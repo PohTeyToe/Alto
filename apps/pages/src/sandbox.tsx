@@ -160,7 +160,7 @@ export function SandboxHead({ label, name, code, edited, running, scripted, plac
  * following the files as they are typed, until the person presses Run; then it runs as it was, and goes on running
  * until they press Run again or Stop.
  */
-export function Sandbox({ id, text, canEdit, dark, place, onAnnotate, onWrite, onProblem }: { onAnnotate?: () => void; id: string; text: string; canEdit: boolean; dark: boolean; place: () => void; onWrite: (text: string) => void; onProblem: (text: string) => void }) {
+export function Sandbox({ id, text, canEdit, dark, place, onAnnotate, onWrite, onProblem }: { onAnnotate?: () => void; id: string; text: string; canEdit: boolean; dark: boolean; place: () => void; onWrite: (text: string) => boolean; onProblem: (text: string) => void }) {
   // What is shown is this person's own, the moment they type it; what someone else changed meanwhile replaces it.
   const [files, setFiles] = useState(() => filesOf(text));
   const mine = useRef(text);
@@ -169,13 +169,14 @@ export function Sandbox({ id, text, canEdit, dark, place, onAnnotate, onWrite, o
     mine.current = text;
     setFiles(filesOf(text));
   }, [text]);
-  /** Makes these the sandbox's files; false where they are more than a block holds. */
+  /** Makes these the sandbox's files; false where they are more than the block or the page holds. */
   const change = (made: SandboxFile[]) => {
     const written = sandboxText(made);
     if (written.length > MAX.text) return onProblem(`A sandbox holds at most ${MAX.text.toLocaleString("en-US")} characters.`), false;
+    const was = mine.current;
     mine.current = written;
+    if (!onWrite(written)) return (mine.current = was), false;
     setFiles(filesOf(written));
-    onWrite(written);
     return true;
   };
 
