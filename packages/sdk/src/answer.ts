@@ -1,4 +1,4 @@
-// An answer as an app's code gets it. A module of its own so that scripts/app-stub-client.ts, which has no shell and no
+// An answer as an app's code gets it. A module of its own so that scripts/app-stub/client.ts, which has no shell and no
 // host, runs the same code over the answers a page gets there. No export of the package.
 
 /** The platform's headers on a direct answer, which the shell hears and the app's code doesn't (app-direct.ts exposes them). */

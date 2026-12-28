@@ -6,16 +6,16 @@
 // for a check to read, with `alto` itself for a check to call. A sign-in (liveWorker.oauth) takes
 // the tab to the stub's own /dbcr/<DID>/start, as outside Alto. Alto's connections (alto.connections.fetch and list,
 // alto.github) are the stub's platform.connections (app-stub.mjs), the LiveWorker's too: with none given, none is
-// connected. What the shell gives the Files app (alto.files.all() and the rest) is app-stub-files.ts's small index.
+// connected. What the shell gives the Files app (alto.files.all() and the rest) is files.ts's small index.
 // Anything else that asks the shell fails as it does outside Alto.
-import { alto, backend, CloudError, LiveWorker, type Connection, type LiveFile, type Selection } from "../packages/sdk/src/index.ts";
-import { controlCall } from "../packages/sdk/src/dbat.ts";
-import { appAnswer } from "../packages/sdk/src/answer.ts";
-import { leaving } from "../packages/sdk/src/leaving.ts";
-import "./app-stub-files.ts";
+import { alto, backend, CloudError, LiveWorker, type Connection, type LiveFile, type Selection } from "../../packages/sdk/src/index.ts";
+import { controlCall } from "../../packages/sdk/src/dbat.ts";
+import { appAnswer } from "../../packages/sdk/src/answer.ts";
+import { leaving } from "../../packages/sdk/src/leaving.ts";
+import "./files.ts";
 
-export * from "../packages/sdk/src/index.ts";
-export { default } from "../packages/sdk/src/index.ts";
+export * from "../../packages/sdk/src/index.ts";
+export { default } from "../../packages/sdk/src/index.ts";
 
 /**
  * Whether the app has a LiveWorker (app-stub.mjs defines it): its file is then the stub's LiveWorker, else a local one.
@@ -59,7 +59,7 @@ Object.assign(window, { altoStub: stub });
 // while typing, or when the page takes the key. The kit's theme does it, loaded once it is needed: on the first press, or
 // before the page draws, to show what was chosen before. The page fades from the one to the other, as the shell's does
 // (workers/dashboard/src/lib/theme.ts shift, tailwind.css).
-const theme = () => import("../packages/ui/src/kit/theme.tsx");
+const theme = () => import("../../packages/ui/src/kit/theme.tsx");
 const themeKept = (() => {
   try {
     return localStorage.getItem("theme");

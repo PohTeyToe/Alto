@@ -1,9 +1,9 @@
 // pnpm app:stub <app>: an app's page (apps/<app>) on Vite's dev server, against the app's own LiveWorker running in
 // this process, so a change can be seen and screenshotted live with no Alto shell, cloud or real file.
 //
-//   - The page is served with the app's own Vite config. Its "@alto-os/sdk" is scripts/app-stub-client.ts: the real
+//   - The page is served with the app's own Vite config. Its "@alto-os/sdk" is scripts/app-stub/client.ts: the real
 //     client with the shell's side stood in for (alto.embed and alto.setSelection are kept on window.altoStub; the
-//     Files app's alto.files.* is a small index in memory, scripts/app-stub-files.ts). ?role=editor (or viewer) makes the
+//     Files app's alto.files.* is a small index in memory, scripts/app-stub/files.ts). ?role=editor (or viewer) makes the
 //     page and its requests to the LiveWorker someone else's with that role.
 //   - The LiveWorker is the class the manifest's alto.actors names, from the app's backend, wrapped as the platform
 //     wraps it (workers/cloud/runtime.ts), over an in-memory SQLite as a Durable Object's storage (packages/host-kit/durable-sql.ts).
@@ -15,7 +15,7 @@
 //     cloud's do ("<code>: <message>"); each file has its own, and they are gone when the stub stops.
 //   - <url>/__alto/actor/stub/_rpc takes the page's liveWorker.call(method, …args), as the runner does: the class's
 //     method, with the same caller.
-//   - <url>/__alto/actor/stub/_info answers worker.info() (scripts/app-stub-info.ts): the caller's role, and for the owner
+//   - <url>/__alto/actor/stub/_info answers worker.info() (scripts/app-stub/info.ts): the caller's role, and for the owner
 //     who else is on the file, which is nobody unless startStub's `platform` gives a `members` or `profiles` that says so.
 //     ?info=fail in the page's address has it fail there instead, as a cloud that doesn't answer.
 //   - <url>/__alto/actor/stub/_oauth and <url>/dbcr/<DID>/start and /callback are host-owned sign-in
@@ -312,7 +312,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     cacheDir: join(repo, "node_modules/.vite", `app-stub-${app}`),
     logLevel: "warn",
     server: { strictPort: false },
-    resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub-client.ts") }] },
+    resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub/client.ts") }] },
     define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined), __ALTO_STUB_CLASS__: JSON.stringify(className ?? ""), __ALTO_STUB_START__: JSON.stringify(manifest.alto.startPage === true) },
     plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
   });
@@ -337,7 +337,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   oauth = await server.ssrLoadModule(join(repo, "workers/cloud/oauth-signin.ts"));
   ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/cookies.ts")));
   modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
-  const { stubInfo } = await server.ssrLoadModule(join(repo, "scripts/app-stub-info.ts"));
+  const { stubInfo } = await server.ssrLoadModule(join(repo, "scripts/app-stub/info.ts"));
   const LiveWorker = (await server.ssrLoadModule("virtual:app-stub"))[className];
 
   await server.listen();
