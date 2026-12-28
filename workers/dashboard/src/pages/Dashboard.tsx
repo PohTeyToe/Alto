@@ -783,7 +783,7 @@ export function Dashboard() {
 
   // The icon whose menu is open: the app it is when it is one here, and whether the menu is for all the picked ones
   // (it is one of several), as aiellie.apps' Apps has it (apps/apps/src/menu.tsx).
-  const menuKey = menu?.kind === "icon" && icons.has(menu.key) ? menu.key : undefined;
+  const menuKey = menu?.kind === "icon" ? (names.get(menu.key) ?? menu.key) : undefined;
   const menuIcon = menuKey ? icons.get(menuKey) : undefined;
   const menuApp = menuKey ? appOf(menuKey) : undefined;
   /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the store) is not. */
