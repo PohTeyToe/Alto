@@ -31,7 +31,7 @@ export const markdownPath = (doc: Pick<Doc, "slug">) => `/explore/docs/${doc.slu
 /** A modified click belongs to the browser. */
 export const plainPress = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
-export function toHeading(hash: string) {
+export function toHeading(hash: string, from = document.activeElement) {
   if (!hash) return;
   let id: string;
   try {
@@ -39,5 +39,12 @@ export function toHeading(hash: string) {
   } catch {
     return;
   }
-  document.getElementById(id)?.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+  const target = document.getElementById(id);
+  target?.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+  if (!target?.closest(".ex-docs")) return;
+  // A link can open a chapter that takes a while to load. Leave focus in search or another panel the reader opened meanwhile.
+  const active = document.activeElement;
+  if (active === document.body || (active === from && active?.closest(".ex-docs") && !active.closest("dialog"))) {
+    target.focus({ preventScroll: true });
+  }
 }

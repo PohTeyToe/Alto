@@ -234,6 +234,22 @@
 .ex-browse {
   display: none;
 }
+.ex-skip-article {
+  position: absolute;
+  z-index: 3;
+  padding: 8px 12px;
+  background: var(--surface);
+  scroll-margin-top: var(--reader-top);
+}
+.ex-skip-article:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+}
+.ex-docs h1 {
+  scroll-margin-top: var(--reader-top);
+}
 .ex-docs-back {
   display: inline-flex;
   align-items: center;

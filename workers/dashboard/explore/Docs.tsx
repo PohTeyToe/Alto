@@ -38,7 +38,7 @@ function Index({ go, missing }: { go: Go; missing: boolean }) {
     <div className="ex-explore ex-library">
       <header className="ex-library-head">
         <div>
-          <div className="ex-library-title"><h1>Alto docs</h1><a href="/docs/alpha" data-doc>Alpha</a></div>
+          <div className="ex-library-title"><h1 tabIndex={-1}>Alto docs</h1><a href="/docs/alpha" data-doc>Alpha</a></div>
           {missing
             ? <p role="status">We couldn’t find that page. Search the docs or choose a guide below.</p>
             : <p>New to Alto? <a href="/docs/what-is-alto" data-doc>Take a tour</a> or <a href="/docs/troubleshooting" data-doc>get help</a>.</p>}
@@ -57,7 +57,7 @@ function Index({ go, missing }: { go: Go; missing: boolean }) {
       </nav>
       {sections.map(({ key, title, groups }) => (
         <section className="ex-library-section" key={key} aria-labelledby={key}>
-          <h2 id={key}>{title}</h2>
+          <h2 id={key} tabIndex={-1}>{title}</h2>
           <div>{groups.map(([name, items]) => <Group key={name} name={name} items={items} />)}</div>
         </section>
       ))}
@@ -86,6 +86,7 @@ function Sidebar({ doc, go, search }: { doc: Doc; go: Go; search: Ref<() => void
         toggle.current?.focus();
       }
     }}>
+      <a className="ex-skip-article" href="#article-start">Skip to article</a>
       <a className="ex-docs-back" href="/docs" data-doc><Icon name="arrow-left-02" size={16} /> All docs</a>
       <button type="button" className="ex-browse" ref={toggle} aria-expanded={expanded} aria-controls={chapters} onClick={(e) => {
         e.currentTarget.focus({ preventScroll: true });
@@ -301,9 +302,13 @@ function decorateBlock(el: Element, i: number): ReactNode {
 /** The article's text, once its chapter is here. */
 function Body({ doc, chapter, onDrawn }: { doc: Doc; chapter: ReturnType<typeof readChapter>; onDrawn: (doc: Doc) => void }) {
   const pages = useDownload(chapter);
+  const from = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    if (!pages) return;
-    toHeading(location.hash);
+    if (!pages) {
+      from.current = document.activeElement;
+      return;
+    }
+    toHeading(location.hash, from.current);
     onDrawn(doc);
   }, [doc, onDrawn, pages]);
   return pages ? <ArticleBody html={pages[doc.slug]!} enhance={decorateBlock} /> : <Waiting />;
@@ -336,7 +341,7 @@ function Article({ doc, chapter, retry, go }: Reading & { go: Go }) {
       <article className="ex-doc ex-prose" key={doc.slug}>
         <header>
           <div className="ex-doc-meta">{doc.group} <span>·</span> {doc.minutes} min read</div>
-          <h1 tabIndex={-1}>{doc.title}</h1>
+          <h1 id="article-start" tabIndex={-1}>{doc.title}</h1>
           {doc.download && <a className="ex-download" href={doc.download} download><Icon name="file-zip" size={17} />Download project</a>}
           {doc.headings.length > 0 && (
             <details className="ex-outline-small">
@@ -371,10 +376,19 @@ function Article({ doc, chapter, retry, go }: Reading & { go: Go }) {
 }
 
 export default function Docs({ article, go, missing }: { article?: Reading; go: Go; missing: boolean }) {
-  // An article does this itself once it is drawn (Body).
+  const root = useRef<HTMLDivElement>(null);
+  const doc = article?.doc;
+  const previous = useRef(doc);
   useLayoutEffect(() => {
-    if (!article) toHeading(location.hash);
-  }, [article]);
+    // An article handles its own anchor when the chapter arrives. On a change of page without
+    // an anchor, continue from its title, even when the link in the sidebar is still mounted.
+    if (!doc) toHeading(location.hash);
+    if (previous.current !== doc && !location.hash) {
+      const active = document.activeElement;
+      if (active === document.body || root.current?.contains(active)) root.current?.querySelector("h1")?.focus({ preventScroll: true });
+    }
+    previous.current = doc;
+  }, [doc]);
   function follow(e: MouseEvent) {
     const href = plainPress(e) && (e.target as Element).closest("a[data-doc]")?.getAttribute("href");
     if (!href) return;
@@ -382,7 +396,7 @@ export default function Docs({ article, go, missing }: { article?: Reading; go: 
     go(href);
   }
   return (
-    <div className="ex-docs" lang="en" data-deploy-check="docs" onClick={follow}>
+    <div ref={root} className="ex-docs" lang="en" data-deploy-check="docs" onClick={follow}>
       {article ? <Article {...article} go={go} /> : <Index go={go} missing={missing} />}
     </div>
   );
