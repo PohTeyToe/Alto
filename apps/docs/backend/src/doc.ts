@@ -2,7 +2,7 @@
 // file has them (src/main.tsx). A document is a title and blocks in an order. Every change is an Edit, which names
 // blocks by id: two people's edits to different blocks both stay, and so do their edits to different words of one block.
 // Where both changed the same words, both versions stand, one below the other (alto-ui/lay-blocks).
-import { bothCells, eitherWay, layBlocks, type Blocks } from "alto-ui/lay-blocks";
+import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
 import { rebase } from "alto-ui/rebase";
 
 export const TYPES = ["paragraph", "h1", "h2", "h3", "check", "bullet", "numbered", "quote", "callout", "code", "divider", "table"] as const;
@@ -89,16 +89,9 @@ export function readEdit(input: unknown, doc: Doc): Edit {
   });
   const remove = list(e.remove, "remove").map(id);
   const made = new Set(put.filter((b) => !doc.blocks[b.id]).map((b) => b.id));
-  // One that adds none is let through, as below for the characters: two versions kept can bring a document past MAX.blocks.
+  // One that adds none is let through: two versions kept can bring a document past MAX.blocks.
   const more = made.size - remove.filter((r) => doc.blocks[r]).length;
   if (more > 0 && doc.order.length + more > MAX.blocks) throw new Error(`A document holds at most ${MAX.blocks} blocks.`);
-  // What the blocks it names hold after it, less what they held. One that doesn't grow the document is let through, so
-  // one already past MAX.chars can be trimmed.
-  const sizes = new Map(put.map((b) => [b.id, chars(b)]));
-  for (const r of remove) sizes.set(r, 0);
-  const grows = [...sizes].reduce((sum, [b, n]) => sum + n - chars(doc.blocks[b]), 0);
-  if (grows > 0 && doc.order.reduce((sum, b) => sum + chars(doc.blocks[b]), 0) + grows > MAX.chars)
-    throw new Error(`A document holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another document for the rest.`);
   if (put.length) edit.put = put;
   if (place.length) edit.place = place;
   if (remove.length) edit.remove = remove;
@@ -112,6 +105,7 @@ export function readEdit(input: unknown, doc: Doc): Edit {
     }
   });
   if (from.length) edit.from = from;
+  if (overfills(doc, edit, BLOCKS, chars, MAX.chars)) throw new Error(`A document holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another document for the rest.`);
   return edit;
 }
 

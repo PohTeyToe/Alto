@@ -21,7 +21,7 @@
 // words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
 import { REACTIONS, TABLE } from "alto-ui/file-rules";
 import { lay } from "alto-ui/lay";
-import { bothCells, eitherWay, layBlocks, type Blocks } from "alto-ui/lay-blocks";
+import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
 import { rebase, stretch } from "alto-ui/rebase";
 
 export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "math", "sandbox", "app", "grid", "example", "table", "divider"] as const;
@@ -468,16 +468,9 @@ export function readEdit(input: unknown, page: Page): Edit {
   });
   const remove = list(e.remove, "remove").map(id);
   const made = new Set(put.filter((b) => !page.blocks[b.id]).map((b) => b.id));
-  // One that adds none is let through, as below for the characters: two versions kept can bring a page past MAX.blocks.
+  // One that adds none is let through: two versions kept can bring a page past MAX.blocks.
   const more = made.size - new Set(remove.filter((r) => page.blocks[r])).size;
   if (more > 0 && page.order.length + more > MAX.blocks) throw new Error(`A page holds at most ${MAX.blocks.toLocaleString("en-US")} blocks.`);
-  // What the blocks it names hold after it, less what they held. One that doesn't grow the page is let through, so a
-  // page already past MAX.chars can be trimmed.
-  const sizes = new Map(put.map((b) => [b.id, b.text.length]));
-  for (const r of remove) sizes.set(r, 0);
-  const grows = [...sizes].reduce((sum, [b, n]) => sum + n - (page.blocks[b]?.text.length ?? 0), 0);
-  if (grows > 0 && page.order.reduce((sum, b) => sum + (page.blocks[b]?.text.length ?? 0), 0) + grows > MAX.chars)
-    throw new Error(`A page holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another page for the rest.`);
   if (put.length) edit.put = put;
   if (place.length) edit.place = place;
   if (remove.length) edit.remove = remove;
@@ -485,6 +478,7 @@ export function readEdit(input: unknown, page: Page): Edit {
   const named = new Set([...put.map((b) => b.id), ...remove]);
   const from = (Array.isArray(e.from) ? (e.from as (Block | null)[]) : []).filter((b): b is Block => !!b && named.has(b.id) && KINDS.includes(b.kind) && typeof b.text === "string" && b.text.length <= MAX.text);
   if (from.length) edit.from = from;
+  if (overfills(page, edit, BLOCKS, (b) => b.text.length, MAX.chars)) throw new Error(`A page holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another page for the rest.`);
   return edit;
 }
 

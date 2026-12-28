@@ -95,9 +95,11 @@ export function bothCells(was: string[][], a: string[][], b: string[][]): string
       const line = out[row(r)];
       const there = line?.[column(c)];
       if (there === undefined) return undefined;
+      // Two who began in one empty cell wrote two things: a space keeps them apart.
+      const begun = !cell.trim() && !!mine.trim() && !!there.trim() && mine !== there;
       const laid = rebase(cell, mine, there);
-      if (laid.lost) return undefined;
-      line![column(c)] = laid.text;
+      if (laid.lost && !begun) return undefined;
+      line![column(c)] = begun || laid.lost ? `${there.trimEnd()} ${mine.trimStart()}` : laid.text;
     }
   return out;
 }
@@ -209,6 +211,20 @@ export function carryCaret<B extends { id: string }>(at: { id: string; at: numbe
     left -= shown(b).length + END.length;
   }
   return undefined;
+}
+/**
+ * Whether `edit` leaves more than `most` characters (`size` is a block's) in `doc`, and more than it has now: a version
+ * kept beside another counts too. One that makes it shorter never does, so a document already too long can be trimmed.
+ */
+export function overfills<B extends { id: string }>(doc: { blocks: Record<string, B>; order: string[] }, edit: BlocksEdit<B>, of: Blocks<B>, size: (b: B) => number, most: number): boolean {
+  const all = (blocks: Record<string, B>) => Object.values(blocks).reduce((sum, b) => sum + size(b), 0);
+  const now = all(doc.blocks);
+  // At the most what it puts comes on top of all there is. Far from full that says enough, at every key.
+  if (now + (edit.put ?? []).reduce((sum, b) => sum + size(b), 0) <= most) return false;
+  const then = { blocks: { ...doc.blocks }, order: [...doc.order] };
+  layBlocks(then, edit, of);
+  const after = all(then.blocks);
+  return after > most && after > now;
 }
 /**
  * Makes the edit's changes to blocks in `doc`, in place, and answers the ids of the blocks it changed or took away, which
