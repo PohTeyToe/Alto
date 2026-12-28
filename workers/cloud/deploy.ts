@@ -7,7 +7,7 @@ import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
-import type { RoleName } from "../dashboard/src/lib/roles";
+import type { RoleName } from "../../packages/app-bundle/src/app-roles";
 import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../dashboard/src/lib/swbn/release";
@@ -68,7 +68,7 @@ export interface Deployed {
   embeddable?: string[];
   /** alto.connections: what the build uses through env.alto.connections (workers/cloud/connections.ts). */
   connections?: ConnectionsInfo;
-  /** alto.roles: the OS roles the build can fill (workers/dashboard/src/lib/roles.ts). */
+  /** alto.roles: the OS roles the build can fill (packages/app-bundle/src/app-roles.ts). */
   roles?: RoleName[];
   /** SHA-256 of the LiveWorkers' module text, hex; checked again before it runs ("" without LiveWorkers). */
   codeHash: string;

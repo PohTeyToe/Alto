@@ -1,4 +1,4 @@
-// OS roles in the cloud (workers/dashboard/src/lib/roles.ts): which app holds each of a person's roles (Workspace keeps
+// OS roles in the cloud (packages/app-bundle/src/app-roles.ts): which app holds each of a person's roles (Workspace keeps
 // it), the checks on picking one, and the way a call reaches the holder.
 //
 // A call for a role goes from the calling app to the host (this cloud) to the holder's LiveWorker, the person's home
@@ -21,7 +21,7 @@ import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
 import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { type Call, log } from "./worker";
-import { AI_GATEWAY_PATH, AI_INSTEAD_HEADER, AI_INSTEAD_PATH, OLD_AI_GATEWAY_PATH, ROLES, isRole, lacksHome, mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
+import { AI_GATEWAY_PATH, AI_INSTEAD_HEADER, AI_INSTEAD_PATH, OLD_AI_GATEWAY_PATH, ROLES, isRole, lacksHome, mayHoldRole, type RoleName, type RolesState } from "../../packages/app-bundle/src/app-roles";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { BUILT_IN, onlyClaude, otherThanClaude, withProvider, type InsteadAnswers, type OtherProvider } from "../dashboard/src/lib/ai-spend";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";

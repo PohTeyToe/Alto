@@ -29,10 +29,10 @@ import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
 import { byUse, keyFault, MAX_KEYS, modelFault, nextKey, restUntil, untilAnswer, withKeys, type Rest } from "./keys";
 import { PROVIDERS, standIn, type Provider } from "./providers";
 
-/** The paths the host sends the role's calls to (workers/dashboard/src/lib/roles.ts AI_GATEWAY_PATH), and the one before the Alto rename. */
+/** The paths the host sends the role's calls to (packages/app-bundle/src/app-roles.ts AI_GATEWAY_PATH), and the one before the Alto rename. */
 const ROLE_PATHS = new Set(["/alto/ai-gateway/v1/language-model", "/appos/ai-gateway/v1/language-model"]);
 
-/** Which question the person is to be asked about the calling app, if any (workers/dashboard/src/lib/roles.ts AI_INSTEAD_PATH). */
+/** Which question the person is to be asked about the calling app, if any (packages/app-bundle/src/app-roles.ts AI_INSTEAD_PATH). */
 const INSTEAD_PATH = "/alto/ai-gateway/v1/instead";
 /** The person's answers for the calling app, on each of its calls: "google,!openai" (roles.ts AI_INSTEAD_HEADER). */
 const ALLOWED = "ai-gateway-instead";

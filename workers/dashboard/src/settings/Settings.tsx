@@ -38,7 +38,7 @@ import {
 } from "../lib/connections-account";
 import { appNamed, committedMoves } from "../lib/did-moves";
 import { CHAT_ENTRY, EXPLORE_ENTRY } from "../lib/public-apps";
-import { ROLES, canHoldRole, type RoleName, type RolesState } from "../lib/roles";
+import { ROLES, canHoldRole, type RoleName, type RolesState } from "../../../../packages/app-bundle/src/app-roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import { shownName } from "../lib/shown-name";
 import { type SettingsPane, SETTINGS_FINDS, type SettingsFind } from "./panes";
@@ -453,7 +453,7 @@ function AiSection() {
 const AI_GATEWAY_INSTALL = "/?install=/apps/aigateway/aigateway.wbn";
 
 /**
- * Roles (src/lib/roles.ts): for each OS role, the app that holds it for this person, changed here and nowhere else.
+ * Roles (packages/app-bundle/src/app-roles.ts): for each OS role, the app that holds it for this person, changed here and nowhere else.
  * The list offers installed apps that declare the role and may hold it (canHoldRole). Signed in only: the account keeps
  * the choice, and the cloud sends each AI call to the gateway's holder. An assistant and a store are asked about once more,
  * with what each will see.

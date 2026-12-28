@@ -1,6 +1,6 @@
 import type { IconName } from "../components/Icon";
 import { PUSH_READY } from "../lib/push";
-import { ROLES } from "../lib/roles";
+import { ROLES } from "../../../../packages/app-bundle/src/app-roles";
 
 const panes = [
   { id: "ai", title: "AI & voice", icon: "ai-magic", terms: ["Anthropic API key", "Transcription", "ElevenLabs API key"] },

@@ -2,7 +2,7 @@
 // each one. Only Settings changes them; no app can.
 import { accountResource } from "./account-resource";
 import { personNow } from "./cloud";
-import type { RoleName, RolesState } from "./roles";
+import type { RoleName, RolesState } from "../../../../packages/app-bundle/src/app-roles";
 
 const roles = accountResource<RolesState>("roles");
 

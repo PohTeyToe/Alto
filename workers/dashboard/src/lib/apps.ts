@@ -16,7 +16,7 @@ import { limited } from "./answer-limit";
 import { hostSilent } from "./read-hosted";
 import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
-import type { RoleName } from "./roles";
+import type { RoleName } from "../../../../packages/app-bundle/src/app-roles";
 import type { FolderLook } from "alto-ui/folder";
 import { offered } from "./offered";
 import { CHAT_ENTRY, DRAW_ENTRY, SLOTS, STARTER, STARTERS, TUCKED, slotKeys, standInKeys, starterKey } from "./public-apps";
@@ -107,7 +107,7 @@ export interface InstalledApp {
   connections?: ConnectionsInfo;
   /** The apps whose pages or files it showed inside its own here (alto.embed, alto.embedFile), by DID: no manifest says so. */
   shows?: string[];
-  /** The signed manifest's alto.roles: the OS roles it can fill, which Settings offers it for (src/lib/roles.ts). */
+  /** The signed manifest's alto.roles: the OS roles it can fill, which Settings offers it for (packages/app-bundle/src/app-roles.ts). */
   roles?: RoleName[];
   /** The signed manifest's alto.multiple: the picker picks several files, saved as a workspace (src/lib/picker.ts). */
   multiple?: true;

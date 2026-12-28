@@ -4,7 +4,7 @@
 import { useMemo } from "react";
 import { mayChange } from "../drafts/draft-changers";
 import type { EmbeddedSelection } from "./embeds";
-import { ROLES } from "./roles";
+import { ROLES } from "../../../../packages/app-bundle/src/app-roles";
 import { CHAT_ENTRY } from "./public-apps";
 import { pickedApp, roleHolder, type Holder } from "./role-holder";
 import { plainName } from "./shown-name";

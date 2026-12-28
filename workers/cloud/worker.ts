@@ -60,7 +60,7 @@ import { AiAccount } from "./ai-account";
 import { appRunner, appStore, didBatch, storageDid, type StorageDid } from "./did-alias";
 import type { StoreAbout } from "./app-store";
 import { type AiGrant, aiByRole, builtInRefuses } from "./roles";
-import { listedHolders, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
+import { listedHolders, type RoleName, type RolesState } from "../../packages/app-bundle/src/app-roles";
 import { MintStore, mintOrigin, mintPublic } from "./mint";
 import { parseMintPath } from "./mint-core";
 import { ownTownFile } from "./town";
