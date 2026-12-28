@@ -297,22 +297,25 @@ Drag from the empty space beside the page to draw a band over several blocks. Th
 - **Title, icon and cover.** Hover just above the title for Add icon and Add cover. An icon is an emoji or one of the drawn icons. Add details puts the page's tags, when it was made and its author under the title. A cover can move: turn on Motion where you pick it.
 - **Pin.** A pinned page comes first in your list of pages.
 - **Headings.** The dashes at the right edge are this page's headings. Hover to see their names, and click one to go there.
-- **Undo and redo** take back your own changes, never someone else's.
+- **Undo** takes back your last edit. **Redo** puts it back. Everyone on the page sees the result. Reloading or closing the page clears these steps.
 ## The bar
 - **The sidebar button**, at the far left, lists all your pages, each with a menu of its own. Click one to open it.
-- **The page's name** opens its menu: New page (blank, from a template, or from a Markdown file), Rename, the icon and cover, Duplicate, Copy as Markdown, Download (as Markdown, a web page or plain text), Commands and Delete.
+- **The page's name** opens the menu for starting a new page, renaming or duplicating this one, and finding commands.
+- **Download** in that menu lets you save the writing as Markdown, a web page or plain text. These copies leave out comments. To edit the writing in another page, choose **Import** on a blank page and pick the Markdown file.
 - **Comments**, beside it, lists the page's comment threads. To comment, select some words and choose Comment in the bar that appears. The words stay marked, and a press on them, or on the face beside them, opens the thread right there.
 **Settings** has text size, full width, spell check, the glass look and the dark theme, with Clear page and Delete page at the bottom.
 - **The faces** at the far right are who has the page open right now. Click them to see who is who.
-- **Share**, beside them, invites people and sets who the page's link lets in.
+- **Share** lets the owner invite people as viewers or editors and choose who can open a link.
 ## Templates
 An empty page offers **Templates** and **Import**. Each template is shown as the page it makes. On an empty page a template fills that page; on a page with writing it opens a new one. Typing \`/templates\` opens them too.
 ## App info
 The app's icon at the bottom left opens App info: what Pages is, who it is by, what it may use and where its updates come from.
 ## Ask Alto
-The round button at the bottom right opens Ask Alto. Ask it about the page, or say what to write or change: it edits the page as you watch, and Undo takes back what it did. It works on what you have selected when you say "this". Type \`@\` there, or press the plus, to name someone or to send along a file, one of your pages, an app or a chat.
+Choose the **face at the bottom right** to ask about this page. If you can edit it, try “Turn this list into a table.” Everyone on the page sees the change. Viewers can ask questions.
+Select some words to show what you mean by “this”. Your AI provider can still receive the whole page, including code and comments, even resolved ones. The provider charges for use.
+Type \`@\` or press **+** to mention someone or include a file, page, app or chat.
 ## Together
-A page is live for everyone on it: what others write appears as they type. Agents can read and edit it too, by the same rules as people. What people write all stays, in the same block too; when two of them change the same words, both versions stay, one below the other. An agent's edit replaces the whole block.
+You can see each other type. Pages combines edits to different parts of a paragraph. If you both rewrite the same words, you may see two versions, one below the other. Agree on the wording and delete the extra line. An agent can replace a whole block at once.
 ## Every command
 Press **⌘ /** (Ctrl / on Windows) for the full list of commands and keyboard shortcuts.`,
   },
