@@ -12,6 +12,8 @@ export type Connection = { reconnect: () => void } & ({ degraded: false } | { de
 /** Its mark says what it is before its words do: `good` a green tick, `problem` a red one to read, `busy` a ring that turns. `detail`: a second, quieter line. `media`: a picture or a logo in place of the mark. `action`: the way on. Any toast goes with a swipe up, but one that is `busy` with an `action`: closing it would hide the action while the work goes on, so it stays till that is over, with no Dismiss. An action that `stays` leaves the toast there, whose label then says what came of it. */
 export type Toast = { id: number; text: string; good?: boolean; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void; stays?: boolean }; detail?: string; media?: ReactNode };
 const stays = (t: Toast) => !!t.busy && !!t.action;
+/** A dialog as it opens: the shell's own, and the kit's (@ui-sdk), which is a popover that holds the page. What a button opens beside itself, a menu or a Pop, isn't one. */
+const DIALOG = 'dialog, [role="dialog"][aria-modal="true"], [role="alertdialog"]';
 /** No toasts, as one list: a new one at every render would read as a change each time. */
 const NONE: Toast[] = [];
 
@@ -57,7 +59,7 @@ export function ToastCard({ toast: t, offline, onClose, className, ...props }: {
   );
 }
 
-/** What went wrong, or is going on, and that the page is offline: at the top, over every popup and dialog. `at`: the middle of what they are about, from the left; `top`: how far down (the kit's, under its bars, unless given). No `connection`: no offline toast (a page with no file). */
+/** What went wrong, or is going on, and that the page is offline: at the top, over every dialog, and over what is open as they come; a menu opened later is over them. `at`: the middle of what they are about, from the left; `top`: how far down (the kit's, under its bars, unless given). No `connection`: no offline toast (a page with no file). */
 export function Toasts({ connection, canEdit = true, toasts = NONE, at = "50%", top, onClose }: { connection?: Connection; canEdit?: boolean; toasts?: Toast[]; at?: number | string; top?: number | string; onClose?: (id: number) => void }) {
   const stopped = !!connection?.degraded && connection.status === "stopped";
   const node = useRef<HTMLDivElement>(null);
@@ -100,19 +102,27 @@ export function Toasts({ connection, canEdit = true, toasts = NONE, at = "50%", 
     el.addEventListener("pointercancel", end);
   };
   const any = !!connection?.degraded || shown.length > 0;
-  // Of what is in the browser's top layer the last shown is on top: it is shown again when a popup opens.
+  // Of what is in the browser's top layer the last shown is on top. A new one comes over what is open, and all of them over
+  // a dialog that opens. A menu, or another popup of a button, stays over them: the person has just asked for it, and once
+  // it closes they are there again.
+  const raise = () => {
+    node.current!.hidePopover();
+    node.current!.showPopover();
+  };
+  const seen = useRef(new Set<number>());
+  useEffect(() => {
+    const more = toasts.some((t) => !seen.current.has(t.id));
+    seen.current = new Set(toasts.map((t) => t.id));
+    if (more) raise();
+  }, [toasts]);
+  useEffect(() => void (any && raise()), [any, stopped]);
   useEffect(() => {
     if (!any) return;
     const el = node.current!;
-    const raise = (e?: Event) => {
-      if (e && ((e as ToggleEvent).newState !== "open" || el.contains(e.target as Node))) return;
-      el.hidePopover();
-      el.showPopover();
-    };
-    raise();
-    document.addEventListener("toggle", raise, true);
+    const opened = (e: Event) => void ((e as ToggleEvent).newState === "open" && (e.target as Element).matches(DIALOG) && raise());
+    document.addEventListener("toggle", opened, true);
     return () => {
-      document.removeEventListener("toggle", raise, true);
+      document.removeEventListener("toggle", opened, true);
       el.hidePopover();
     };
   }, [any]);
