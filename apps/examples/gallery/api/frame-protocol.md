@@ -33,7 +33,10 @@ A website embed provides fewer services than Alto. For example, the host package
 The following internal messages have no SDK method, ID or reply.
 
 - `alto:blank` goes from the frame to the parent when the app threw and its page stayed empty. `error` holds a `message` of up to 300 characters and the place it was thrown, `at`, which can be empty. The frame sends it after three quiet seconds with nothing still loading, and never once the page has painted. If content appears later, it sends `error: null` to withdraw the notice. Alto shows a notice with **Reload**. A website embed gets no notice or `onError` call from it. [Debug a blank screen](#/debug-an-app/the-screen-is-blank).
-- `alto:signing-out` goes from Alto’s shell to each open app frame as the person signs out, in this tab or another. It carries only its type. For example, Pages clears the assistant chat and unsent draft. An app that’s closed doesn’t receive it, and a website embed doesn’t send it. Accept it only from the parent window.
+- `alto:signing-out` goes from Alto’s shell to each open app frame as the person signs out, in this tab or another. It carries only its type. For example, Pages clears the assistant chat and unsent draft. An app that’s closed doesn’t receive it, and a website embed doesn’t send it.
+- `alto:signed-in` tells a still-open frame that the **same person** is signed in again. This can also happen if sign-out didn’t finish. The message carries only its type. The app can resume saving drafts for that person. If someone else signs in, Alto restarts the page.
+
+Accept both account messages only from the parent window.
 
 The page can paint before a hosted file connects. Use [`alto.ready()`](#/app-sdk/startup-and-version) for startup context and listen for changes in the file independently.
 
