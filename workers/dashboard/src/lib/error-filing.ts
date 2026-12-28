@@ -158,7 +158,9 @@ export function fileRemoveFailed(e: unknown, seconds: number): void {
 
 /** One of the shell's own errors, filed as app "alto-shell" with the shell's route. */
 export function fileShellError(code: ShellCode, message: string): void {
-  fileErrorReport({ host: CLOUD, app: SHELL_APP, version: shellBuild().slice(0, 12) }, { code, message, route: location.pathname });
+  // The address may name a person's file, and a file that is gone has nothing to do with it.
+  const route = code === "chunk-gone" ? undefined : location.pathname;
+  fileErrorReport({ host: CLOUD, app: SHELL_APP, version: shellBuild().slice(0, 12) }, { code, message, route });
 }
 
 /** Files that this page had to load itself again before it started (entry-retry.ts): the failed tries, and the wait since the first. */
@@ -200,9 +202,9 @@ export function fileShellTiming(target: string, ms: number, interaction: "tap" |
  * closing it within the wait loses none.
  */
 export function watchShellErrors(): void {
-  // A chunk that failed to load is stale-chunks.ts's: it files the ones that aren't a deploy or the network. The rest
+  // A chunk that failed to load is stale-chunks.ts's: it files the ones that aren't the network. The rest
   // by the rule an app's page follows too (page-reports.ts).
-  watchStaleChunks((message) => fileShellError("chunk", message));
+  watchStaleChunks(fileShellError);
   // Storage that is blocked is told and filed once (main.tsx), not for everyone who asked for it.
   watchPageReports(fileShellError, (reason) => isStaleChunk(reason) || reason instanceof StorageBlocked);
   // The shell's own slow spots, as an app page's are (sandbox/src/slow-spots.ts), with the React work in each (react-commits.ts).

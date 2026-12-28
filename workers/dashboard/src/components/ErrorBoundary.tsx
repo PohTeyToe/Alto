@@ -1,6 +1,6 @@
-import { Component, Suspense, useEffect, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useState, type ReactNode } from "react";
 import { isStaleChunk } from "../lib/chunk-retry";
-import { CHUNK_FAILED, notice } from "../lib/stale-chunks";
+import { CHUNK_FAILED, CHUNK_GONE, OPEN_CURRENT, chunkGone, offerCurrent, openCurrent } from "../lib/stale-chunks";
 
 /**
  * Keeps one part of the shell's failure to itself: a render that throws shows `fallback` instead of taking the whole
@@ -38,12 +38,37 @@ export class ErrorBoundary extends Component<
   }
 }
 
+/**
+ * What a failure's place shows: `gone` when it is a lazy import whose file is gone, where trying again can't help, else
+ * `children`. Nothing while the site is asked which it is.
+ */
+export function IfGone({ error, gone, children }: { error: unknown; gone: ReactNode; children: ReactNode }) {
+  const [answer, setAnswer] = useState<boolean | undefined>(isStaleChunk(error) ? undefined : false);
+  useEffect(() => {
+    if (!isStaleChunk(error)) return setAnswer(false);
+    let current = true;
+    void chunkGone(error).then((is) => current && setAnswer(is === true));
+    return () => {
+      current = false;
+    };
+  }, [error]);
+  return answer === undefined ? null : answer ? gone : children;
+}
+
+/** The shell's own `gone`: a sentence and its button. */
+export const GONE = (
+  <>
+    <p>{CHUNK_GONE}</p>
+    <button onClick={openCurrent}>{OPEN_CURRENT}</button>
+  </>
+);
+
 /** An error as plain text, whatever was thrown. */
 export const errorText = (error: unknown) => (isStaleChunk(error) ? CHUNK_FAILED : error instanceof Error ? error.message : typeof error === "string" ? error : "Unknown error");
 
-function OfferReload({ onFail }: { onFail?: () => void }) {
+function OfferReload({ error, onFail }: { error: unknown; onFail?: () => void }) {
   useEffect(() => {
-    notice();
+    void offerCurrent(error);
     onFail?.();
   }, []);
   return null;
@@ -59,7 +84,7 @@ export function LazyPart({ background, loading = null, onFail, children }: { bac
     <ErrorBoundary
       fallback={(error) => {
         if (!isStaleChunk(error)) throw error;
-        return background ? null : <OfferReload onFail={onFail} />;
+        return background ? null : <OfferReload error={error} onFail={onFail} />;
       }}
     >
       <Suspense fallback={loading}>{children}</Suspense>

@@ -10,6 +10,9 @@ import "./dark.css";
 import { setTheme, theme } from "./strings";
 import { resumeHandoff } from "../src/lib/sign-in";
 import { ENTRY_TRIES } from "../entry-retry";
+import { onChunkFailed } from "../src/lib/chunk-retry";
+import { chunkGone } from "../src/lib/stale-chunks";
+import { GUEST_REPORTS, SHELL_APP } from "../src/lib/error-reports";
 
 setTheme(theme(), false);
 try {
@@ -17,6 +20,14 @@ try {
 } catch {
   // Storage blocked: nothing counted them.
 }
+// A lazy file that is gone (404) is counted, once a page, where a signed-out shell's errors go. This page files nothing else.
+let told = false;
+onChunkFailed(async (error) => {
+  if (!(await chunkGone(error)) || told) return;
+  told = true;
+  const body = JSON.stringify({ app: SHELL_APP, reports: [{ code: "chunk-gone", message: "", count: 1 }] });
+  void fetch(GUEST_REPORTS, { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", credentials: "omit" }).catch(() => {});
+});
 // An installed app that came back from signing in through Safari, started over here (members-only's guest Home): back to paste its code.
 resumeHandoff();
 // The scrollbar's width, which the page keeps as room while a dialog holds it still (explore.css html:has).

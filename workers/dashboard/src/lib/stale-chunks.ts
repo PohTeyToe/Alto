@@ -4,10 +4,16 @@
 // of its own, and it fails without a word. One that nobody caught is a caller that was missed, and is filed.
 // The page never reloads by itself here: someone may be typing or drawing in it. (A page that never drew loads itself
 // again: entry-retry.ts.)
-import { isStaleChunk, onChunkFailed } from "./chunk-retry";
+import { filesOf, isStaleChunk, onChunkFailed } from "./chunk-retry";
 
 /** What a person reads when a part of Alto they asked for didn't load. */
 export const CHUNK_FAILED = "Part of Alto didn't load. Reload to try again.";
+
+/** And when its file is gone, which no reload of the part can bring back. */
+export const CHUNK_GONE = "This tab runs an older version of Alto, and this part of it is gone.";
+export const OPEN_CURRENT = "Open the current version";
+/** The same page in a new tab, which is the current version: what is open in this one stays. */
+export const openCurrent = () => void window.open(location.href, "_blank", "noopener");
 
 /** The words shown now: each notice once, however often it is asked for. */
 const shown = new Set<string>();
@@ -48,6 +54,12 @@ export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: ()
   stack.append(box);
 }
 
+/** Tells the person that something they asked for didn't load, and what helps. */
+export async function offerCurrent(error: unknown): Promise<void> {
+  if (await chunkGone(error)) notice(CHUNK_GONE, { label: OPEN_CURRENT, run: openCurrent });
+  else notice();
+}
+
 /** The failures waited() told the person of. */
 const said = new WeakSet<object>();
 
@@ -56,7 +68,7 @@ export function waited<T>(load: Promise<T>): Promise<T> {
   load.catch((error: unknown) => {
     if (!isStaleChunk(error)) return;
     if (error instanceof Error) said.add(error);
-    notice();
+    void offerCurrent(error);
   });
   return load;
 }
@@ -71,45 +83,51 @@ export function background(work: Promise<unknown>): Promise<void> {
   );
 }
 
-/** The build this page runs (the deployed commit in index.html, vite.config.ts), or "dev". */
-const BUILD_META = /<meta name="alto-build" content="([^"]*)"/;
-const thisBuild = () => document.querySelector<HTMLMetaElement>('meta[name="alto-build"]')?.content || "dev";
-
 /**
- * Whether the chunk an error names (a URL, or Vite's path) is gone from this origin: true, false (it answers), or
- * undefined (no answer). An error that names none: whether the page now serves another build.
+ * Whether a file a failed lazy import needed is gone from this site (404): true, false (all of them answer), or undefined
+ * (no answer, or no file known). Built files stay 30 days after a deploy replaced them (scripts/built-files.mjs), so
+ * gone means a tab open longer than that, or a file taken away.
  */
-async function chunkGone(error: unknown): Promise<boolean | undefined> {
-  const message = error instanceof Error ? error.message : String(error);
-  const named = /(?:https?:\/\/[^\s'"]+?|\/assets\/[^\s'"]+?)\.(?:js|css)\b/.exec(message)?.[0];
-  try {
-    if (!named) {
-      const page = await fetch("/", { cache: "no-store" });
-      if (!page.ok) return undefined;
-      const live = BUILD_META.exec(await page.text())?.[1];
-      return live === undefined ? undefined : live !== thisBuild();
-    }
-    const url = new URL(named, location.href);
-    if (url.origin !== location.origin) return undefined;
-    const res = await fetch(url, { method: "HEAD", cache: "no-store" });
-    if (res.status === 404) return true;
-    return res.ok ? false : undefined;
-  } catch {
-    return undefined;
-  }
+async function askGone(error: unknown): Promise<boolean | undefined> {
+  const named = /(?:https?:\/\/[^\s'"]+?|\/(?:explore\/)?assets\/[^\s'"]+?)\.(?:js|css)\b/.exec(error instanceof Error ? error.message : String(error))?.[0];
+  const urls = [...new Set([...(named ? [named] : []), ...filesOf(error)].map((file) => new URL(file, location.href).href))].filter((url) => new URL(url).origin === location.origin);
+  if (!urls.length) return undefined;
+  const found = await Promise.all(
+    urls.map((url) =>
+      fetch(url, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5000) }).then(
+        (res) => (res.status === 404 ? true : res.ok ? false : undefined),
+        () => undefined,
+      ),
+    ),
+  );
+  return found.includes(true) || (found.includes(undefined) ? undefined : false);
 }
 
-/** The built file a failed import names, for a report: its name alone, never the error's own words. WebKit names none. */
-const fileOf = (error: unknown) => /\/assets\/([\w.-]+\.(?:js|css))\b/.exec(error instanceof Error ? error.message : String(error))?.[1] ?? "a file the browser doesn't name";
+const asked = new WeakMap<object, Promise<boolean | undefined>>();
+/** askGone, once for each failure. */
+export function chunkGone(error: unknown): Promise<boolean | undefined> {
+  if (!(error instanceof Error)) return askGone(error);
+  let answer = asked.get(error);
+  if (!answer) asked.set(error, (answer = askGone(error)));
+  return answer;
+}
 
-/** Files a lazy import that failed every try though its file is there, and any whose failure nobody caught. */
-export function watchStaleChunks(fileError: (message: string) => void): void {
+/** The built file a failed import names, for a report: its name alone, never the error's own words. */
+const fileOf = (error: unknown) => /\/assets\/([\w.-]+\.(?:js|css))\b/.exec([error instanceof Error ? error.message : String(error), ...filesOf(error)].join(" "))?.[1] ?? "a file the browser doesn't name";
+
+/**
+ * Files a lazy import that failed every try though its file is there ("chunk"), one whose file is gone ("chunk-gone"),
+ * and any whose failure nobody caught. One without an answer is the network's, and isn't filed.
+ */
+export function watchStaleChunks(fileError: (code: "chunk" | "chunk-gone", message: string) => void): void {
   onChunkFailed(async (error) => {
-    if ((await chunkGone(error)) === false) fileError(`A lazy import failed though its file is there: ${fileOf(error)}`);
+    const gone = await chunkGone(error);
+    if (gone) fileError("chunk-gone", `A built file is gone: ${fileOf(error)}`);
+    if (gone === false) fileError("chunk", `A lazy import failed though its file is there: ${fileOf(error)}`);
   });
   window.addEventListener("unhandledrejection", (e) => {
     if (!isStaleChunk(e.reason)) return;
     e.preventDefault();
-    if (!said.has(e.reason)) fileError(`A lazy import failed and its caller neither says so nor marks it background: ${fileOf(e.reason)}`);
+    if (!said.has(e.reason)) fileError("chunk", `A lazy import failed and its caller neither says so nor marks it background: ${fileOf(e.reason)}`);
   });
 }

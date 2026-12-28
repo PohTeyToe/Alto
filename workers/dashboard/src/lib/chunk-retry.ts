@@ -22,13 +22,25 @@ export function onChunkFailed(listener: (error: unknown) => void) {
   failed = listener;
 }
 
-export async function retried<T>(load: () => Promise<T>): Promise<T> {
+/** The built files a failed lazy import needed, by its error: WebKit's names none, and no browser says which of several failed. */
+const needed = new WeakMap<object, string[]>();
+export const filesOf = (error: unknown): string[] => (error instanceof Error && needed.get(error)) || [];
+
+/** What Vite's preload helper is called with: the import itself, whose code names its file, and what that file needs. */
+const filesIn = ([load, needs = []]: [load?: unknown, needs?: string[], ...rest: unknown[]]): string[] => {
+  const own = /import\(\s*[`'"]\.\/([\w.-]+\.js)[`'"]/.exec(String(load))?.[1];
+  // Beside this file: one page's chunks are all in one folder.
+  return [...new Set([...(own ? [new URL(own, import.meta.url).pathname] : []), ...needs.map((file) => `/${file}`)])];
+};
+
+export async function retried<T>(load: () => Promise<T>, call: Parameters<typeof filesIn>[0] = []): Promise<T> {
   for (let tries = 0; ; tries++) {
     try {
       return await load();
     } catch (error) {
       if (!isStaleChunk(error)) throw error;
       if (tries === PAUSES.length) {
+        if (error instanceof Error) needed.set(error, filesIn(call));
         failed(error);
         throw error;
       }

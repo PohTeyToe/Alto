@@ -17,7 +17,7 @@ export function fileRetry(): Plugin {
       filter: { id: /vite\/preload-helper/ },
       handler(code) {
         if (!code.includes(EXPORT)) throw new Error("alto:file-retry: Vite's preload helper changed; lazy chunks would not be retried.");
-        return { code: `import { retried } from ${JSON.stringify(RETRY)};\n${code.replace(EXPORT, "const loadOnce =")};\nexport const __vitePreload = (...args) => retried(() => loadOnce(...args));`, map: null };
+        return { code: `import { retried } from ${JSON.stringify(RETRY)};\n${code.replace(EXPORT, "const loadOnce =")};\nexport const __vitePreload = (...args) => retried(() => loadOnce(...args), args);`, map: null };
       },
     },
   };

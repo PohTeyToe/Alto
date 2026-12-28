@@ -9,12 +9,16 @@
 // was last known to be in the newest build: as that build came, and as the next one took its place. A file stays
 // KEEP_MS after that, longer than any tab runs one version (src/lib/pwa.ts updates it hourly, or as it's hidden).
 //
+// A security fix can take an old file away, once the version without it is live, by its exact name:
+//   nomos secret run ALTO_BUILT_FILES_R2_TOKEN:ALTO_BUILT_FILES_R2_TOKEN -- node scripts/built-files.mjs remove assets/index-DYBmNIBU.js
+//
 // ALTO_BUILT_FILES_R2_TOKEN: a Cloudflare account token with Object Read & Write on the bucket alone. R2's S3 API takes
 // its id and its value's SHA-256 as the key pair (developers.cloudflare.com/r2/api/tokens).
 import { createHash, createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { HASHED_FILE } from "../workers/dashboard/built-files.ts";
+import { readJsonc } from "./jsonc.mjs";
 
 const BUCKET = "alto-built-files";
 const INDEX = "index.json";
@@ -88,4 +92,38 @@ export async function keepBuiltFiles(bucket, dist, files, now = Date.now()) {
   await bucket("PUT", INDEX, JSON.stringify({ current: files, seen: index.seen }), "application/json");
   await each(old, 16, (key) => bucket("DELETE", key));
   console.log(`built-files: ${fresh.length} new of ${files.length} file(s) put in ${BUCKET}, ${old.length} old one(s) dropped, ${Object.keys(index.seen).length} there.`);
+}
+
+/**
+ * Takes one replaced file out of the bucket. Its entry in index.json stays until its 30 days are over: a deploy may be
+ * writing the index now, and a build that names the file again then doesn't put it back.
+ */
+export async function removeBuiltFile(bucket, key) {
+  const usage = "Name one file exactly, as it's served: assets/<name>-<hash>.js or explore/assets/<name>-<hash>.js.";
+  if (!key || !HASHED_FILE.test(`/${key}`)) throw new Error(`built-files: ${key ? `${key} isn't a built file's name. ` : ""}${usage}`);
+  const found = await bucket("GET", INDEX);
+  if (found.status === 404) throw new Error(`built-files: ${BUCKET} has no ${INDEX}.`);
+  if ((await found.json()).current.includes(key)) throw new Error(`built-files: ${key} is in the newest build, which serves it itself. Put the version without it live first.`);
+  const file = await bucket("GET", key);
+  if (file.status === 404) throw new Error(`built-files: ${key} isn't in ${BUCKET}. ${usage}`);
+  await file.body?.cancel();
+  await bucket("DELETE", key);
+  if ((await bucket("GET", key)).status !== 404) throw new Error(`built-files: ${key} is still in ${BUCKET}.`);
+  console.log(`built-files: ${key} is removed from ${BUCKET}: Alto's site answers 404 for it now.
+What this can't reach: browsers that loaded it keep their own copy for up to a year, and a tab that runs it goes on.
+A rollback to a version that has the file serves it again.`);
+}
+
+if (import.meta.main) {
+  const [command, key, ...more] = process.argv.slice(2);
+  try {
+    if (command !== "remove" || more.length) throw new Error("built-files: node scripts/built-files.mjs remove <file>, one at a time.");
+    const token = process.env.ALTO_BUILT_FILES_R2_TOKEN;
+    if (!token) throw new Error("built-files: set ALTO_BUILT_FILES_R2_TOKEN.");
+    const config = join(import.meta.dirname, "../workers/dashboard/wrangler.jsonc");
+    await removeBuiltFile(await builtFilesBucket(token, process.env.CLOUDFLARE_ACCOUNT_ID ?? readJsonc(readFileSync(config, "utf8"), config).account_id), key);
+  } catch (e) {
+    console.error(e.message);
+    process.exitCode = 1;
+  }
 }

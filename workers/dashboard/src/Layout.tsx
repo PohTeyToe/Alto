@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "re
 import { AppIcon } from "./components/AppIcon";
 import { Icon } from "./components/Icon";
 import { IconButton } from "./components/Button";
-import { ErrorBoundary, LazyPart, errorText } from "./components/ErrorBoundary";
+import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { UpdateBar } from "./components/UpdateBar";
@@ -469,8 +469,10 @@ export function Layout() {
             fallback={(error) => (
               <div className={appMessage} role="alert">
                 <h2>This page stopped</h2>
-                <p>{errorText(error)}</p>
-                <button onClick={() => window.location.reload()}>Reload</button>
+                <IfGone error={error} gone={GONE}>
+                  <p>{errorText(error)}</p>
+                  <button onClick={() => window.location.reload()}>Reload</button>
+                </IfGone>
               </div>
             )}
           >

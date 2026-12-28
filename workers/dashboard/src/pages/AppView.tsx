@@ -71,7 +71,7 @@ import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
 import { appUrl, cleanAppPath, moveFor, pageAt, pageStep } from "../lib/app-url";
-import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
+import { ErrorBoundary, GONE, IfGone, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
 import { NewTabPane } from "../start/NewTabPane";
 import { stepTo } from "../start/become";
@@ -405,8 +405,10 @@ export function TabPane(props: PaneProps) {
         <div className={`${appPane}${active ? ` ${activeLook}` : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active}>
           <div className={appMessage} role="alert">
             <h2>This tab stopped</h2>
-            <p>{errorText(error)}</p>
-            <button onClick={reset}>Open again</button>
+            <IfGone error={error} gone={GONE}>
+              <p>{errorText(error)}</p>
+              <button onClick={reset}>Open again</button>
+            </IfGone>
             <Link className={ghostButton} to="/" onClick={() => closeTab(id)}>
               Close tab
             </Link>
