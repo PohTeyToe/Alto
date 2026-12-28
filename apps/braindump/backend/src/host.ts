@@ -25,7 +25,7 @@ import { ONCE_MS, type Once } from "alto-ui/once-host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { below } from "./lay";
+import { below } from "alto-ui/lay";
 
 export const KINDS = ["stickies", "bullets", "writeup", "evaluate"] as const;
 export type Kind = (typeof KINDS)[number];

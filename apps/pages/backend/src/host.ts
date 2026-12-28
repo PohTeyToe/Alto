@@ -105,10 +105,12 @@ export class Store {
     for (const id of ids) this.#sql(`DELETE FROM comments WHERE id = ?`, id);
   }
 
-  /** Keeps what an edit changed: `page` is the page after it. */
-  write(page: Page, edit: Edit): void {
-    for (const block of edit.put ?? []) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, block.id, JSON.stringify(block));
-    for (const id of edit.remove ?? []) this.#sql(`DELETE FROM blocks WHERE id = ?`, id);
+  /** Keeps what an edit changed: `page` is the page after it, `touched` the blocks it changed or took away (apply). */
+  write(page: Page, edit: Edit, touched: Set<string>): void {
+    for (const id of touched) {
+      if (page.blocks[id]) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, id, JSON.stringify(page.blocks[id]));
+      else this.#sql(`DELETE FROM blocks WHERE id = ?`, id);
+    }
     for (const [path, text] of Object.entries(edit.files ?? {})) {
       if (text === null) this.#sql(`DELETE FROM files WHERE path = ?`, path);
       else this.#sql(`INSERT OR REPLACE INTO files (path, text) VALUES (?, ?)`, path, text);
@@ -169,11 +171,11 @@ const PagesHost = resource((file: PagesFile) => {
       } catch (e) {
         throw new StatewireReject((e as Error).message, { code: "invalid" });
       }
-      apply(state, edit);
+      const touched = apply(state, edit);
       // The first edit is when the page was made, and whoever makes it its author: an edit can't say either.
       if (!state.created) state.created = Date.now();
       if (!state.author && this.caller.auth) state.author = this.caller.auth;
-      file.page.write(state, edit);
+      file.page.write(state, edit, touched);
       file.changed(state, this.caller);
       return { blocks: state.order.length };
     },

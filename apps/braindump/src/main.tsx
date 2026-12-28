@@ -20,7 +20,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type StatewireClient } from "statewire";
 import type { Commands, Kind, Output, State, Wrote } from "../backend/src/host";
-import { below, lay } from "../backend/src/lay";
+import { below, lay } from "alto-ui/lay";
 import { format } from "./format";
 import { evaluationOf, type NoteType, optionParts, untagged } from "./prompt";
 

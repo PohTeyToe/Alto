@@ -3,14 +3,27 @@ import { Add01Icon, ArrowDown02Icon, ArrowLeft02Icon, ArrowRight02Icon, ArrowUp0
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { TABLE } from "../file-rules";
 import { commitFirst, composing } from "../keys";
+import { carried, lay } from "../lay";
 import { cx, Icon, Item, Line, Menu, Tip } from "./index";
 import "./edit-table.css";
 
 type At = { r: number; c: number };
 
-/** `rows`: its cells, as many in each, the first row its headings. Without `onChange` it is only read. The row and the column the keyboard is in have a grip, whose menu inserts, moves and deletes, and Tab past the last cell makes a row. `focus`: the keyboard starts in its first cell. `onChange` answers false for rows it doesn't take. */
+/** `rows`: its cells, as many in each, the first row its headings. Without `onChange` it is only read. The row and the column the keyboard is in have a grip, whose menu inserts, moves and deletes, and Tab past the last cell makes a row. `focus`: the keyboard starts in its first cell. `onChange` answers false for rows it doesn't take. Someone else may change `rows` while the keyboard is in a cell: the caret stays in its words. */
 export function EditTable({ label, rows, focus, onChange }: { label: string; rows: string[][]; focus?: boolean; onChange?: (rows: string[][]) => void | boolean }) {
   const node = useRef<HTMLDivElement>(null);
+  /** What the cell the keyboard is in shows, and where the caret is in it. */
+  const shown = useRef({ words: "", from: 0, to: 0 });
+  /** The cell a word is being composed in (Japanese, an accent), and what it shows until that is done. */
+  const [composed, setComposed] = useState<At & { words: string }>();
+  const look = (field: HTMLTextAreaElement) => void (shown.current = { words: field.value, from: field.selectionStart, to: field.selectionEnd });
+  useLayoutEffect(() => {
+    const field = document.activeElement;
+    if (!(field instanceof HTMLTextAreaElement) || !node.current?.contains(field) || field.value === shown.current.words) return;
+    const { words, from, to } = shown.current;
+    field.setSelectionRange(carried(words, field.value, from), carried(words, field.value, to));
+    look(field);
+  });
   /** The cell the keyboard is in, whose row and column show their grips. */
   const [at, setAt] = useState<At>();
   /** The cell the keyboard goes to once the rows are drawn again. */
@@ -31,7 +44,13 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
   const change = (made: string[][], to?: At) => {
     if (onChange?.(made) !== false) next.current = to;
   };
-  const type = (r: number, c: number, words: string) => change(rows.map((row, i) => (i === r ? row.map((was, j) => (j === c ? words : was)) : row)));
+  const type = (r: number, c: number, field: HTMLTextAreaElement) => {
+    // While a word is composed the cell may show less than it has by now.
+    const words = lay(shown.current.words, field.value, rows[r]![c]!).text;
+    if (composed) setComposed({ r, c, words: field.value });
+    look(field);
+    change(rows.map((row, i) => (i === r ? row.map((was, j) => (j === c ? words : was)) : row)));
+  };
   const moved = <T,>(list: T[], from: number, to: number) => {
     const out = [...list];
     out.splice(to, 0, ...out.splice(from, 1));
@@ -125,7 +144,7 @@ export function EditTable({ label, rows, focus, onChange }: { label: string; row
                       {onChange && !c && grip("row", r)}
                       {/* The field is as high as its words: they are written again under it, unseen, and it takes the room they do. */}
                       <div className="cells-text" data-words={`${words}\u200b`}>
-                        <textarea rows={1} data-cell={`${r}:${c}`} aria-label={`Row ${r + 1}, column ${c + 1}`} value={words} readOnly={!onChange} spellCheck onFocus={() => setAt({ r, c })} onChange={(e) => type(r, c, e.target.value)} onKeyDown={(e) => onKeyDown(e, r, c)} />
+                        <textarea rows={1} data-cell={`${r}:${c}`} aria-label={`Row ${r + 1}, column ${c + 1}`} value={composed?.r === r && composed.c === c ? composed.words : words} readOnly={!onChange} spellCheck onFocus={(e) => (look(e.currentTarget), setAt({ r, c }))} onSelect={(e) => look(e.currentTarget)} onCompositionStart={(e) => setComposed({ r, c, words: e.currentTarget.value })} onCompositionEnd={() => setComposed(undefined)} onBlur={() => setComposed(undefined)} onChange={(e) => type(r, c, e.currentTarget)} onKeyDown={(e) => onKeyDown(e, r, c)} />
                       </div>
                     </Cell>
                   );

@@ -22,11 +22,12 @@ import { BOLD_ITALIC_STAR, BOLD_STAR, CHECK_LIST, CODE, HEADING, HIGHLIGHT, INLI
 import { $createHeadingNode, $createQuoteNode, $isHeadingNode, $isQuoteNode, HeadingNode, QuoteNode, registerRichText } from "@lexical/rich-text";
 import { $patchStyleText } from "@lexical/selection";
 import { composing } from "alto-ui/keys";
-import { stretch } from "alto-ui/rebase";
+import { carryCaret } from "alto-ui/lay-blocks";
 import {
   $createLineBreakNode,
   $createParagraphNode,
   $createRangeSelection,
+  $createRangeSelectionFromDom,
   $createTextNode,
   $getNearestNodeFromDOMNode,
   $getNodeByKey,
@@ -57,7 +58,7 @@ import {
   type SerializedLexicalNode,
   type TextFormatType,
 } from "lexical";
-import { apply, CODES, diff, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
+import { apply, BLOCKS, CODES, diff, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
@@ -531,7 +532,8 @@ export class Editor {
     // What the editor has is what the file says, or was drawn from it and not changed since.
     const drawn = (b: Block, mine: Block | undefined) => !!mine && b.id === mine.id && (same(b, mine) || same(b, this.#from.get(mine.id)));
     if (!force && next.length === this.blocks.length && next.every((b, i) => drawn(b, this.blocks[i]))) return;
-    const sel = document.activeElement === this.#root ? this.#at : undefined;
+    // As the screen has it: the browser tells of a new selection only a moment after it is made.
+    const sel = document.activeElement === this.#root ? this.#now() : undefined;
     const carried = sel && { anchor: this.#carry(sel.anchor, next), focus: this.#carry(sel.focus, next) };
     // Only words changed, each block where and what it was: those rows alone are drawn again.
     const inPlace = !force && next.length === this.blocks.length && next.every((b, i) => b.id === this.blocks[i]!.id && b.kind === this.blocks[i]!.kind && b.indent === this.blocks[i]!.indent && b.kind !== "divider");
@@ -560,17 +562,19 @@ export class Editor {
     );
   }
 
-  /** A place after the file changed the page: the same block, moved by what changed before it in its text. */
+  /** The selection as the screen has it now. */
+  #now(): Sel | undefined {
+    return this.#editor.read(() => {
+      const s = $createRangeSelectionFromDom(getSelection(), this.#editor);
+      const [anchor, focus] = s ? [this.#pos(s.anchor), this.#pos(s.focus)] : [];
+      return anchor && focus ? { anchor, focus } : this.#at;
+    });
+  }
+
+  /** A place after somebody else changed the page: with the words it is in, whichever block has them now. */
   #carry(pos: Pos, next: Block[]): Pos {
-    const was = this.#block(pos.id);
-    const now = next.find((b) => b.id === pos.id);
-    if (!was || !now) {
-      const near = next[Math.min(Math.max(this.#index(pos.id), 0), next.length - 1)] ?? next[0]!;
-      return { id: near.id, at: 0 };
-    }
-    if (was.text === now.text) return pos;
-    const d = stretch(plain(runsOf(was)), plain(runsOf(now)));
-    return { id: pos.id, at: pos.at <= d.from ? pos.at : pos.at >= d.to ? pos.at + d.toB - d.to : d.toB };
+    const near = next[Math.min(Math.max(this.#index(pos.id), 0), next.length - 1)] ?? next[0]!;
+    return carryCaret(pos, this.#block(pos.id), next, BLOCKS, (b) => plain(runsOf(b))) ?? { id: near.id, at: 0 };
   }
 
   // The tree back into blocks
@@ -620,7 +624,9 @@ export class Editor {
       const one = !edit.place && !edit.remove && edit.put?.length === 1 ? `type:${edit.put[0]!.id}` : undefined;
       const last = this.#undo.at(-1);
       const now = Date.now();
-      if (one && last?.group === one && now - last.at < 1000) Object.assign(last, { after: next, now: this.#at, at: now });
+      // What somebody else wrote between two of its keys is before it too, or Undo would take their words as well.
+      const before = one && last?.group === one && now - last.at < 1000 ? (last.after === prev ? last.before : edited(last.before, diff(last.after, prev))) : undefined;
+      if (last && before?.every((b) => prev.some((p) => p.id === b.id))) Object.assign(last, { before, after: next, now: this.#at, at: now });
       else this.#undo.push({ before: prev, after: next, was, now: this.#at, group: one, at: now });
       if (this.#undo.length > 200) this.#undo.shift();
       this.#redo = [];
@@ -823,6 +829,9 @@ export class Editor {
     if (!step || !this.#editable) return;
     (again ? this.#undo : this.#redo).push(step);
     const change = again ? diff(step.before, step.after) : diff(step.after, step.before);
+    // A block somebody else deleted since stays deleted: that is their change, not this person's.
+    const gone = new Set(change.from?.filter((b) => !carryCaret({ id: b.id, at: 0 }, b, this.blocks, BLOCKS)).map((b) => b.id));
+    if (change.put && gone.size) change.put = change.put.filter((b) => !gone.has(b.id));
     if (Object.keys(change).length) {
       const next = edited(this.blocks, change);
       const sel = again ? step.now : step.was;
@@ -995,9 +1004,9 @@ export class Editor {
    * undo in one step, with what it changes beside the blocks (`was`: the page before). What is selected is let go:
    * the keyboard may be somewhere else.
    */
-  edit({ put, place, remove, ...page }: Edit, was: Page) {
+  edit({ put, place, remove, from, ...page }: Edit, was: Page) {
     if (!this.#editable) return;
-    const next = edited(this.held, { ...(put && { put }), ...(place && { place }), ...(remove && { remove }) });
+    const next = edited(this.held, { ...(put && { put }), ...(place && { place }), ...(remove && { remove }), ...(from && { from }) });
     const drawn = next.length !== this.held.length || next.some((b, i) => !same(b, this.held[i]));
     this.#both(page, was, drawn ? () => this.#rebuild(next) : undefined);
   }

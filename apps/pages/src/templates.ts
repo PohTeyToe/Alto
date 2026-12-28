@@ -312,7 +312,7 @@ The app's icon at the bottom left opens App info: what Pages is, who it is by, w
 ## Ask Alto
 The round button at the bottom right opens Ask Alto. Ask it about the page, or say what to write or change: it edits the page as you watch, and Undo takes back what it did. It works on what you have selected when you say "this". Type \`@\` there, or press the plus, to name someone or to send along a file, one of your pages, an app or a chat.
 ## Together
-A page is live for everyone on it: what others write appears as they type. Agents can read and edit it too, by the same rules as people. Changes to different blocks all stay; when two people change the same block, the later one wins.
+A page is live for everyone on it: what others write appears as they type. Agents can read and edit it too, by the same rules as people. What people write all stays, in the same block too; when two of them change the same words, both versions stay, one below the other. An agent's edit replaces the whole block.
 ## Every command
 Press **⌘ /** (Ctrl / on Windows) for the full list of commands and keyboard shortcuts.`,
   },

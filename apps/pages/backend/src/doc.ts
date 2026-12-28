@@ -1,7 +1,8 @@
 // A Pages file's page, for both sides: the file keeps it (host.ts) and the page lays its own edits over it until the
 // file has them (src/main.tsx). A page is a title, an icon and a cover if it has them, whether it is pinned, and blocks
 // in an order. Every change is an Edit, which names blocks
-// by id: two people's edits to different blocks both stay, and on one block the last one wins.
+// by id: two people's edits to different blocks both stay, and so do their edits to different words of one block. Where
+// both changed the same words, both versions stand, one below the other (alto-ui/lay-blocks).
 //
 // A block's words are inline Markdown, so a person's bold and an agent's are the same text (src/inline.ts reads and
 // writes it for the page):
@@ -19,6 +20,8 @@
 // names beside it, and its scripts run once a person presses Run; HTML alone is that one page (sandboxFiles). A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
 // words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
 import { REACTIONS, TABLE } from "alto-ui/file-rules";
+import { bothCells, eitherWay, layBlocks, type Blocks } from "alto-ui/lay-blocks";
+import { rebase, stretch } from "alto-ui/rebase";
 
 export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "math", "sandbox", "app", "grid", "example", "table", "divider"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -146,6 +149,11 @@ export type Edit = {
   /** Where blocks go, one after another: after that block, or first (null). One whose `after` is gone stays where it is. */
   place?: { id: string; after: string | null }[];
   remove?: string[];
+  /**
+   * The blocks of `put` and `remove` as they were where the change was made. What somebody else changed in one since
+   * stays (apply); without it, the change wins whole.
+   */
+  from?: Block[];
   /** Files of its code that are new or changed, each whole by its path; null takes one away. */
   files?: Record<string, string | null>;
 };
@@ -457,11 +465,79 @@ export function readEdit(input: unknown, page: Page): Edit {
   if (put.length) edit.put = put;
   if (place.length) edit.place = place;
   if (remove.length) edit.remove = remove;
+  // Only compared with, never kept: one that is no block is as good as none.
+  const named = new Set([...put.map((b) => b.id), ...remove]);
+  const from = (Array.isArray(e.from) ? (e.from as (Block | null)[]) : []).filter((b): b is Block => !!b && named.has(b.id) && KINDS.includes(b.kind) && typeof b.text === "string" && b.text.length <= MAX.text);
+  if (from.length) edit.from = from;
   return edit;
 }
 
-/** Makes the edit in `page`, in place. Making it twice changes nothing more, so a browser lays its own over what the file has. */
-export function apply(page: Page, edit: Edit): void {
+/** The marks in a block's inline Markdown, or (1) a character written plainly, which is none. */
+const MARKS = /(\\[\s\S])|\*+|~~|==|`|<\/?(?:u|color|bg)(?: \w+)?>|\[|\]\([^)]*\)/g;
+const unmarked = (text: string) => text.replace(MARKS, (_, plain?: string) => plain ?? "");
+/** The marks of `marked` on `words`, which somebody changed meanwhile. Undefined where the words they were on are gone. */
+function remarked(marked: string, words: string): string | undefined {
+  const d = stretch(unmarked(marked), words);
+  if (d.to > d.from && d.toB === d.from) return undefined;
+  let out = "";
+  let written = 0;
+  let at = 0;
+  let last = 0;
+  for (const mark of marked.matchAll(MARKS)) {
+    if (mark[1]) continue;
+    at += mark.index - last;
+    last = mark.index + mark[0].length;
+    const to = at <= d.from ? at : at >= d.to ? at + d.toB - d.to : d.toB;
+    out += words.slice(written, to) + mark[0];
+    written = to;
+  }
+  return out + words.slice(written);
+}
+
+/** `mine` and `now`, each changed from `from`, as one block's words with both changes. Undefined where both changed the same ones. */
+function both(kind: Kind, from: string, mine: string, now: string): string | undefined {
+  if (mine === from) return now;
+  if (now === from || now === mine) return mine;
+  // An app's page is an address: half of each is none.
+  if (kind === "app") return undefined;
+  if (kind === "table") {
+    const cells = bothCells(tableRows(from), tableRows(mine), tableRows(now));
+    return cells && tableText(cells);
+  }
+  const laid = rebase(from, mine, now);
+  if (!laid.lost) return laid.text;
+  if (CODES.includes(kind) || SOLIDS.includes(kind)) return undefined;
+  // One of them only marked the words the other wrote in (bold, a link).
+  const [was, my, their] = [from, mine, now].map(unmarked) as [string, string, string];
+  return my === their ? mine : my === was ? remarked(mine, their) : their === was ? remarked(now, my) : undefined;
+}
+
+/** How two people's changes to one block are laid together (alto-ui/lay-blocks). */
+export const BLOCKS: Blocks<Block> = {
+  words: (b) => (SOLIDS.includes(b.kind) ? undefined : b.text),
+  reworded: (b, text) => ({ ...b, text }),
+  says: (b) => b.text,
+  same,
+  max: MAX.text,
+  both(from, mine, now) {
+    // Words and a table (or a rule) are not laid together.
+    if (mine.kind !== now.kind && (SOLIDS.includes(mine.kind) || SOLIDS.includes(now.kind))) return undefined;
+    const text = both(mine.kind, from.text, mine.text, now.text);
+    try {
+      return text === undefined ? undefined : block({ ...eitherWay(from, mine, now), text });
+    } catch {
+      // Too long together, or no such block any more.
+      return undefined;
+    }
+  },
+};
+
+/**
+ * Makes the edit in `page`, in place, and answers the ids of the blocks it changed or took away, which are more than it
+ * names where its words were laid together with somebody else's. A browser lays its own over what the file has with
+ * this too, so both sides come to the same page.
+ */
+export function apply(page: Page, edit: Edit): Set<string> {
   if (edit.title !== undefined && edit.title !== page.title) page.title = edit.title;
   if (edit.icon !== undefined && edit.icon !== page.icon) page.icon = edit.icon;
   if (edit.cover !== undefined && edit.cover !== page.cover) page.cover = edit.cover;
@@ -475,22 +551,7 @@ export function apply(page: Page, edit: Edit): void {
     if (text === null) delete page.files[path];
     else if (page.files[path] !== text) page.files[path] = text;
   }
-  // The order is made here and set once: the file's state keeps and sends each set of it whole.
-  const was = page.order;
-  let order = [...was];
-  for (const b of edit.put ?? []) {
-    if (!page.blocks[b.id]) order.push(b.id);
-    if (!same(page.blocks[b.id], b)) page.blocks[b.id] = b;
-  }
-  for (const { id, after } of edit.place ?? []) {
-    if (!page.blocks[id] || id === after || (after !== null && !page.blocks[after])) continue;
-    order = order.filter((o) => o !== id);
-    order.splice(after === null ? 0 : order.indexOf(after) + 1, 0, id);
-  }
-  const gone = new Set((edit.remove ?? []).filter((id) => page.blocks[id]));
-  for (const id of gone) delete page.blocks[id];
-  if (gone.size) order = order.filter((o) => !gone.has(o));
-  if (order.length !== was.length || order.some((o, i) => o !== was[i])) page.order = order;
+  return layBlocks(page, edit, BLOCKS);
 }
 
 /** Of the ids in both lists, the ones that changed place: all but the most that kept their order (a longest rising run). */
@@ -517,7 +578,8 @@ function moved(before: string[], after: string[]): Set<string> {
 
 /**
  * What turns the blocks `before` into `after`: the ones that are new or differ, where the new and moved ones go, and
- * the ones that went. Only those are placed, so someone else's moves of other blocks stay.
+ * the ones that went. Only those are placed, so someone else's moves of other blocks stay; `from` is what they were, so
+ * someone else's words in them do too.
  */
 export function diff(before: Block[], after: Block[]): Edit {
   const was = new Map(before.map((b) => [b.id, b]));
@@ -526,5 +588,6 @@ export function diff(before: Block[], after: Block[]): Edit {
   const put = after.filter((b) => !same(was.get(b.id), b));
   const place = after.flatMap((b, i) => (shifted.has(b.id) || !was.has(b.id) ? [{ id: b.id, after: after[i - 1]?.id ?? null }] : []));
   const remove = before.filter((b) => !ids.has(b.id)).map((b) => b.id);
-  return { ...(put.length && { put }), ...(place.length && { place }), ...(remove.length && { remove }) };
+  const from = [...put.map((b) => b.id), ...remove].flatMap((id) => was.get(id) ?? []);
+  return { ...(put.length && { put }), ...(place.length && { place }), ...(remove.length && { remove }), ...(from.length && { from }) };
 }

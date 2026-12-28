@@ -1,9 +1,10 @@
 // One person's typing laid over someone else's change to the same text (Slides' deck, a Markdown document): where
 // each changed it (stretch), and both changes in one text where they touch different parts (rebase).
 import { findAgain } from "./find-again";
+import { hunksOf } from "./line-hunks";
 
-/** Where `b` differs from `a`, as one stretch: from `from` in both, to `to` in `a` and `toB` in `b`. */
-export function stretch(a: string, b: string) {
+/** Where `b` differs from `a`, two texts or two lists, as one stretch: from `from` in both, to `to` in `a` and `toB` in `b`. */
+export function stretch(a: ArrayLike<string>, b: ArrayLike<string>) {
   const n = Math.min(a.length, b.length);
   let from = 0;
   while (from < n && a[from] === b[from]) from++;
@@ -29,10 +30,20 @@ export function rebase(base: string, mine: string, theirs: string): { text: stri
   // The same change on both sides (this page's own save read back before it answered): once, not twice.
   if (theirs === mine) return merged(mine);
   const t = stretch(base, theirs);
+  // What they did letter by letter: with more than one change of theirs, right before and after the typing, say, the stretch says too little.
+  const between = () => {
+    const hunks = hunksOf(base.slice(t.from, t.to).split(""), theirs.slice(t.from, t.toB).split("")).map((h) => ({ from: h.from + t.from, to: h.to + t.from, by: h.toB - h.fromB - (h.to - h.from) }));
+    if (!hunks.every((h) => h.to < m.from || h.from > m.to || (h.from === h.to && (h.from === m.from || h.from === m.to)))) return undefined;
+    // What they put right where the typing is goes after it; before what it replaces.
+    const by = hunks.reduce((sum, h) => (h.from < m.from || (h.from === m.from && m.to > m.from) ? sum + h.by : sum), 0);
+    return merged(theirs.slice(0, m.from + by) + mine.slice(m.from, m.toB) + theirs.slice(m.to + by), m.from + by);
+  };
+  const near = (m.to === t.from || t.to === m.from) && t.to > t.from && t.toB > t.from ? between() : undefined;
+  if (near) return near;
   if (m.to <= t.from) return merged(mine.slice(0, m.toB) + base.slice(m.to, t.from) + theirs.slice(t.from));
   if (t.to <= m.from) return merged(theirs.slice(0, t.toB) + base.slice(t.to, m.from) + mine.slice(m.from), t.toB + m.from - t.to);
   // Their changes on both sides of the typing: find what the person changed, with the text around it, once in theirs.
   const at = findAgain(base, theirs, m.from, m.to);
   if (at !== undefined) return merged(theirs.slice(0, at) + mine.slice(m.from, m.toB) + theirs.slice(at + m.to - m.from), at);
-  return { ...merged(mine), lost: true };
+  return between() ?? { ...merged(mine), lost: true };
 }
