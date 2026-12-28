@@ -18,7 +18,7 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   Turn it off with `keepCommandsOnStop: false` where a command sets a whole text that somebody else may have changed
   meanwhile. It needs statewire 0.38.4: with an earlier one such a command fails with "lost", as before.
 - `backend.fetch` and `liveWorker.fetch`: a call that changes something and starts as the page goes (`pagehide`) now
-  outlives the page, so an app's last save there arrives: Safari cancelled it. Up to 60 KB in all; what is longer goes as before.
+  outlives the page, so an app's last save there arrives: Safari cancelled it. Up to 64 KB in all; what is longer goes as before.
 
 ## 0.0.12
 

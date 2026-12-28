@@ -32,7 +32,8 @@ import { LanguageModel } from "./language-model.ts";
 import { appAnswer, bodiless, PLATFORM_HEADERS } from "./answer.ts";
 import { NO_CHECKED_PARENT, parentOrigin } from "./parent-origin.ts";
 import { askBroker, callTarget, controlCall, backendUrlAt, DbatError, directFetch, directHeaders, directHost, directSocket, hostOrigin, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./dbat.ts";
-import { bytesOf, leaving, LEAVING_BYTES } from "./leaving.ts";
+import { leaving } from "./leaving.ts";
+import { withKeepalive } from "../../../workers/dashboard/src/lib/keepalive.ts";
 import { oauthSnapshot, type OAuthClient, type OAuthState } from "./oauth.ts";
 
 export type { OAuthClient, OAuthState } from "./oauth.ts";
@@ -447,18 +448,15 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
   return (st.last = direct);
 }
 
-/** The bytes on their way with keepalive: the browser's limit is for all of them together, and it refuses what is over. */
-let onTheWay = 0;
-leaving.fetch = (path, { method, headers, body }) => {
+leaving.fetch = (path, { method, headers, body }, asEver) => {
   const id = /^\/actor\/([^/?#]+)/.exec(path)?.[1];
   const st = id === undefined ? undefined : targets.get(decodeURIComponent(id));
   const url = st?.last && backendUrlAt(st.last.host, path);
-  const bytes = body === undefined ? 0 : bytesOf(body);
   // `until` is a minute before it runs out, for calls that wait; one that goes now has that minute too. The cloud refuses
   // a call that doesn't name its build.
-  if (!url || !st.hash || !st.kept || st.kept.until + 60_000 <= Date.now() || onTheWay + bytes > LEAVING_BYTES) return undefined;
-  onTheWay += bytes;
-  return fetch(url, { method, headers: directHeaders(st.last!, headers, st.kept.token, st.hash), body, keepalive: true, mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" }).finally(() => void (onTheWay -= bytes));
+  if (!url || !st.hash || !st.kept || st.kept.until + 60_000 <= Date.now()) return asEver();
+  const own = directHeaders(st.last!, headers, st.kept.token, st.hash);
+  return withKeepalive(body ?? "", (keepalive) => (keepalive ? fetch(url, { method, headers: own, body, keepalive, mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" }) : asEver()));
 };
 
 /**
@@ -1228,20 +1226,22 @@ export const backend = {
     const headers = new Headers(init.headers ?? req?.headers);
     const signal = init.signal ?? req?.signal;
     signal?.throwIfAborted();
+    const asEver = async () => {
+      const encoded = await bodyBytes(
+        init.body !== undefined ? init.body : req && !["GET", "HEAD"].includes(method) ? req.body : undefined,
+        signal,
+      );
+      const body = encoded.bytes;
+      if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
+      // The app's data goes straight to its file's host with its own token: the shell never carries it. Only Alto's
+      // controls (its files, who is on one, its room and build) go through the shell.
+      if (!controlCall(path, method)) return ownCall(path, { method, headers, ...(body && method !== "GET" && method !== "HEAD" ? { body } : {}), signal });
+      return portCall(path, method, headers, body, signal);
+    };
     // A page that goes has no time to wait for anything, and the browser drops what it sends (WebKit, when it goes to
     // another): sent so that it outlives the page (leaving.ts), once, or as ever where it can't be.
-    const last = leaving.now && !req && method !== "GET" && (init.body == null || typeof init.body === "string") && !controlCall(path, method) ? leaving.fetch?.(path, { method, headers, ...(init.body != null && { body: init.body }) }) : undefined;
-    if (last) return last;
-    const encoded = await bodyBytes(
-      init.body !== undefined ? init.body : req && !["GET", "HEAD"].includes(method) ? req.body : undefined,
-      signal,
-    );
-    const body = encoded.bytes;
-    if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
-    // The app's data goes straight to its file's host with its own token: the shell never carries it. Only Alto's
-    // controls (its files, who is on one, its room and build) go through the shell.
-    if (!controlCall(path, method)) return ownCall(path, { method, headers, ...(body && method !== "GET" && method !== "HEAD" ? { body } : {}), signal });
-    return portCall(path, method, headers, body, signal);
+    const last = leaving.now && !req && method !== "GET" && (init.body == null || typeof init.body === "string") && !controlCall(path, method);
+    return last && leaving.fetch ? leaving.fetch(path, { method, headers, ...(init.body != null && { body: init.body as string }) }, asEver) : asEver();
   },
 
   /**
