@@ -163,6 +163,8 @@ export function signInEnded() {
  * `pressed`: from a press of Alto's own (pressedHere), not because an app asked.
  */
 export function signIn(path = location.pathname + location.search + location.hash, pressed = true) {
+  // The page is on its way already, with the way back it left with (leave): a second one would have another value.
+  if (leaving) return;
   forgetPerson();
   // Whoever signed out before is, or signs in again now.
   noteSigningOut(undefined);

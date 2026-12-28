@@ -2081,8 +2081,13 @@ export function launch(
               }
               // The day's end for a draft made without an account: read-only first, then shut. Its page keeps what it has.
               if (liveFile?.guest && access.liveWorker === liveFile.actor && (access.day || access.role)) tellRefused(liveFile.id, access.day || access.role === "viewer" ? { code: "guest-day", message: DAY_OVER } : undefined);
-              if (access.day) return;
               const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
+              if (access.day) {
+                // It answers: what was said, or was about to be, of no answer goes.
+                if (own) late = void clearTimeout(late);
+                if (own && problem === "no-answer") found(null);
+                return;
+              }
               if (own && access.state === "ok") read = true;
               // The cloud may not know for a moment what a draft may do: its page asks again (alto-ui's begun.ts openFile), and
               // nothing is said until that lasts.

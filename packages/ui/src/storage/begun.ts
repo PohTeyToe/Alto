@@ -121,7 +121,8 @@ function resting(worker: Pick<LiveWorker, "info">) {
       // Said again without a message before each new try, before `rest` looks.
       if (connection.status === "retrying" && connection.message === undefined) return;
       refused = connection.status === "retrying" && connection.message === "HTTP 429";
-      if (connection.status === "connected") dayOver = false;
+      // Lost for another reason since: that is to be said.
+      if (!refused) dayOver = false;
     },
     rest: async () => {
       if (!refused) return;
