@@ -54,7 +54,7 @@ import { readMintDid } from "./mint-did";
 import { readTownDid, TOWN, townDid, townFeed, townPage } from "./town-did";
 import { personStore } from "./town";
 import { FROM_MINT, newDid } from "../dashboard/app-moves";
-import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
+import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "./ai-keys";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "./deploy";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { didFetcher, type R2BucketLike } from "./worker";
@@ -70,16 +70,13 @@ import { cleanHandle, HandleError } from "../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "./secrets";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminSet } from "./admin-changes";
 
-interface MintEnv {
+interface MintEnv extends SealingEnv {
   /** Alto's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
   ALTO_SHELL_ORIGINS: string;
   /** The bucket the cloud's builds are served from (workers/dashboard/src/lib/bundle-url.ts). */
   BUNDLES: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>; head(key: string): Promise<unknown | null> };
   /** Where a build Mint signs in parts waits while it is checked and signed (mintSignParts), then is deleted. */
   BLOBS?: R2BucketLike;
-  /** The cloud's at-rest secret (ai-keys.ts): seals the keys Mint holds for apps it didn't make. */
-  ALTO_AI_KEYS_SECRET?: string;
-  APPOS_AI_KEYS_SECRET?: string;
 }
 
 /** The AppStore's side, as Mint uses it (workers/cloud/worker.ts). */
@@ -378,7 +375,7 @@ async function takedown(exports: any, user: string, what: string, down: boolean)
 
 /** A held key, in its DID's object: the private half sealed (ai-keys.ts), bound to the DID. */
 interface HeldKey {
-  sealed: { iv: string; ct: string };
+  sealed: Sealed;
   /** The public half, raw, base64url. */
   publicRaw: string;
   created: number;
@@ -971,7 +968,7 @@ export class MintStore extends DurableObject<MintEnv> {
       const inUse = !!before.next && (await this.#current(before)).publicRaw === before.next.publicRaw;
       if (before.next && !inUse) return said(before.next);
       const { pkcs8, raw } = await generateP384Key();
-      const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), toBase64Url(pkcs8));
+      const sealed = await sealKey(this.env, heldSeal(did), toBase64Url(pkcs8));
       // Read again: another call may have made one, or changed whose key it is, while this one awaited.
       const h = this.#owned(user, did);
       if (h.next?.publicRaw !== before.next?.publicRaw) return said(h.next ?? h);
@@ -999,11 +996,33 @@ export class MintStore extends DurableObject<MintEnv> {
     return current ?? keys[h.next ? 1 : 0]!;
   }
 
+  /** Where one of the app's keys is, by its public half: a rotation may move it from one place to another meanwhile. */
+  #keyPlace(publicRaw: string): SealedPlace {
+    const kv = this.ctx.storage.kv;
+    return {
+      read: () => {
+        const h = kv.get<Held>("held");
+        return h && keysOf(h).find((k) => k.publicRaw === publicRaw)?.sealed;
+      },
+      write: (sealed) => {
+        const put = <K extends HeldKey>(k: K): K => (k.publicRaw === publicRaw ? { ...k, sealed } : k);
+        const h = put(kv.get<Held>("held")!);
+        kv.put("held", { ...h, ...(h.next ? { next: put(h.next) } : {}), ...(h.old ? { old: h.old.map(put) } : {}) } satisfies Held);
+      },
+    };
+  }
+
+  /** What is sealed here, by secret: every key held for the app, those before and after a rotation too; `move`: sealed again first (operator.ts). */
+  sealed(move: boolean): Promise<SealedTally> {
+    const h = this.ctx.storage.kv.get<Held>("held");
+    return tallySealed(this.env, h ? keysOf(h).map((k) => [heldSeal(h.did), this.#keyPlace(k.publicRaw)] as const) : [], move);
+  }
+
   /** #current, opened, for signing. */
   async #heldKey(h: Held, listed = false): Promise<{ key: CryptoKey; raw: Uint8Array }> {
-    const { sealed, publicRaw } = await this.#current(h, listed);
-    const raw = fromBase64(publicRaw);
-    const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(h.did), sealed));
+    const k = await this.#current(h, listed);
+    const raw = fromBase64(k.publicRaw);
+    const pkcs8 = fromBase64(await openKey(this.env, heldSeal(h.did), k.sealed, this.#keyPlace(k.publicRaw)));
     return { key: await importMintPrivateKey(pkcs8, raw), raw };
   }
 
@@ -1038,7 +1057,7 @@ export class MintStore extends DurableObject<MintEnv> {
       if (!now.reached || keysOf(other).some((k) => now.keys.includes(formOf(k)))) throw taken();
       rotated = true;
     }
-    const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), toBase64Url(pkcs8));
+    const sealed = await sealKey(this.env, heldSeal(did), toBase64Url(pkcs8));
     // Another add may have landed while this one awaited: only the keys just found unlisted give way.
     const had = kv.get<Held>("held");
     const replacing = !!had && had.owner !== user;
@@ -1068,7 +1087,8 @@ export class MintStore extends DurableObject<MintEnv> {
   heldCarry(user: string, did: string, to: string): Promise<Answer<{ key: string }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
-      const pkcs8 = await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), (await this.#current(h)).sealed);
+      const k = await this.#current(h);
+      const pkcs8 = await openKey(this.env, heldSeal(did), k.sealed, this.#keyPlace(k.publicRaw));
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-carried", did, to }));
       return { key: pkcs8 };
     });

@@ -19,7 +19,7 @@
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { checkMove, keysFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../../packages/app-bundle/src/swbn/identity";
 import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys";
-import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
+import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "./ai-keys";
 import { b64 } from "./b64";
 import { consistencyProof, inclusionProof, leafHash, openCheckpoint, rootOf, signCheckpoint, unb64, verifyConsistency, verifyInclusion, vkeyOf, type Hash } from "./tlog";
 import { SET_TIMES } from "./move-times";
@@ -76,6 +76,11 @@ export interface LoggedEntry {
 }
 
 const SEAL = "recovery-log-key";
+/** The log's key as it is kept: the private half sealed (ai-keys.ts). */
+interface Kept {
+  pub: string;
+  sealed: Sealed;
+}
 
 export class RecoveryLog extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -176,21 +181,30 @@ export class RecoveryLog extends DurableObject<Env> {
     return signCheckpoint(RECOVERY_LOG_ORIGIN, leaves.length, await rootOf(leaves), key, pub);
   }
 
+  /** Where the key is, for sealing it again. */
+  #place: SealedPlace = {
+    read: () => this.ctx.storage.kv.get<Kept>("key")?.sealed,
+    write: (sealed) => this.ctx.storage.kv.put("key", { ...this.ctx.storage.kv.get<Kept>("key")!, sealed } satisfies Kept),
+  };
+
+  /** What is sealed here, by secret; `move`: sealed again first (operator.ts). */
+  sealed(move: boolean): Promise<SealedTally> {
+    return tallySealed(this.env, [[SEAL, this.#place]], move);
+  }
+
   /** The log's key, made on first use. */
   async #key(): Promise<{ key: CryptoKey; pub: Uint8Array }> {
     const kv = this.ctx.storage.kv;
-    const seal = await keysKey(aiKeysSecret(this.env));
-    type Kept = { pub: string; sealed: { iv: string; ct: string } };
     if (!kv.get<Kept>("key")) {
       const pair = (await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])) as CryptoKeyPair;
       const pkcs8 = new Uint8Array((await crypto.subtle.exportKey("pkcs8", pair.privateKey)) as ArrayBuffer);
       const pub = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
-      const sealed = await sealKey(seal, SEAL, toBase64Url(pkcs8));
+      const sealed = await sealKey(this.env, SEAL, toBase64Url(pkcs8));
       // Another call may have made it meanwhile: the first one stays.
       if (!kv.get<Kept>("key")) kv.put("key", { pub: toBase64Url(pub), sealed } satisfies Kept);
     }
     const kept = kv.get<Kept>("key")!;
-    const pkcs8 = fromBase64(await openKey(seal, SEAL, kept.sealed)) as Uint8Array<ArrayBuffer>;
+    const pkcs8 = fromBase64(await openKey(this.env, SEAL, kept.sealed, this.#place)) as Uint8Array<ArrayBuffer>;
     return { key: await crypto.subtle.importKey("pkcs8", pkcs8, "Ed25519", false, ["sign"]), pub: fromBase64(kept.pub) };
   }
 }

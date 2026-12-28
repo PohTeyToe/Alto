@@ -74,7 +74,7 @@ And whoever writes a person's handle or name into somebody else's Inbox takes it
 - Apps they published, out of the store but not deleted: other people's files run on them. The store keeps the account's
   id and their notes on each build.
 - A handle an app was made under: it leads to that app for good. Of any other only a hash stays, so nobody else ever gets
-  it: old links may name it. (The hash is made with ALTO_AI_KEYS_SECRET: change that, and these names are free again.)
+  it: old links may name it. (The hash is made with the cloud's first sealing secret, `SECRETS.md`: without that, these names are free again.)
 - Server logs, 7 days. Cloudflare's recovery history, up to 30 days. The sign-in database's at Neon, about two weeks: a
   daily snapshot is kept for 14 days.
 - Our emails with them, the request itself too, for as long as we need them.

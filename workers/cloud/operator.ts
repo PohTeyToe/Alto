@@ -15,6 +15,8 @@
 //   told   { user, gone? }       the person was told which sign-ins weren't ended: the record's list of them goes; `gone`:
 //                               what was left out too, deleted by hand meanwhile
 //   reopen { user, by }         lets a deleted account in again, empty
+//   sealed { of, ids, move? }   what objects of class `of` (SEALING) keep sealed, counted by the secret each value names
+//                               (SECRETS.md); `move`: each is sealed again with the current secret first. No value is answered
 //   wake   { app, after? }      runs one call into each file of an app, so a build's onUpgrade runs in files nobody opened
 //
 // `all`: the id of every object there is of each of ALL's classes, as Cloudflare lists them (scripts/account.mjs). Nothing
@@ -38,6 +40,7 @@ import type { HandOverLook, No } from "./hand-over";
 import type { StoreAbout } from "./app-store";
 import type { About } from "./handles";
 import { readShut } from "./restore";
+import { currentKeyId, type SealedTally } from "./ai-keys";
 
 /** The classes with an object for each app, key, relay or person, which may name someone. */
 const ALL = ["AppStore", "MintStore", "HookRelay", "Inbox"] as const;
@@ -84,6 +87,8 @@ interface At {
   store?: number;
   after?: number;
 }
+/** The classes that keep something sealed with the cloud's secret (ai-keys.ts). */
+const SEALING = ["AiAccount", "GithubAccount", "AppStore", "MintStore", "RecoveryLog"] as const;
 /** Files one call deletes or visits: each may wait on a provider. */
 const BATCH = 5;
 const VISIT = 25;
@@ -109,6 +114,7 @@ async function within<T>(run: () => Promise<T>, ms = ANSWER_MS): Promise<T> {
 }
 /** A file as a run names it, for `skip` too. */
 const nameOf = (app: string, f: { className: string; name: string }) => `${app} ${f.className}/${f.name}`;
+const isIds = (ids: unknown): ids is string[] => Array.isArray(ids) && ids.every((id) => typeof id === "string" && /^[0-9a-f]{64}$/.test(id));
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const unwrap = <T>(a: { ok: T } | { refused: { message: string } }): T => {
@@ -132,11 +138,16 @@ export class Operator extends WorkerEntrypoint<Env> {
       if (b?.op === "find") return json({ user: await this.#find(b) });
       if (b?.op === "due") return json({ closings: await this.#dir.closings() });
       if (b?.op === "wake") return json(await this.#wake(String(b.app), Number(b.after) || 0));
+      if (b?.op === "sealed") {
+        const of = SEALING.find((s) => s === b.of);
+        if (!of || !isIds(b.ids)) return fail("bad-request", `Name a class (${SEALING.join(", ")}) and its objects' ids.`, 400);
+        return json(await this.#sealed(of, b.ids, b.move === true));
+      }
       const user = b?.user;
       if (typeof user !== "string" || !user) return fail("bad-request", "Name the account by its id (find).", 400);
       const all = () => {
         const a = b!.all as All | undefined;
-        if (!ALL.every((of) => Array.isArray(a?.[of]) && a[of].every((id) => /^[0-9a-f]{64}$/.test(id)))) throw new Error("Send every object's id (`all`), as scripts/account.mjs does: without them something would be missed.");
+        if (!ALL.every((of) => isIds(a?.[of]))) throw new Error("Send every object's id (`all`), as scripts/account.mjs does: without them something would be missed.");
         return a!;
       };
       const skip = new Set(Array.isArray(b!.skip) ? b!.skip.filter((s): s is string => typeof s === "string") : []);
@@ -185,6 +196,23 @@ export class Operator extends WorkerEntrypoint<Env> {
       return fail("failed", e instanceof Error ? e.message : String(e), 500);
     }
     return fail("bad-request", "No such op.", 400);
+  }
+
+  /** What the objects `ids` of class `of` keep sealed, together, and those that failed. One that `move` breaks off in is counted the next time. */
+  async #sealed(of: (typeof SEALING)[number], ids: string[], move: boolean): Promise<{ current: string; by: Record<string, number>; failed: string[] }> {
+    const by: Record<string, number> = {};
+    const failed: string[] = [];
+    await each(ids, async (id) => {
+      try {
+        const one = await within(() => this.#x[of].get(this.#x[of].idFromString(id)).sealed(move) as Promise<SealedTally>);
+        for (const [k, count] of Object.entries(one.by)) by[k] = (by[k] ?? 0) + count;
+        if (one.failed) failed.push(`${of} ${id}: ${one.failed} didn't open`);
+      } catch (e) {
+        failed.push(`${of} ${id}: ${said(e)}`);
+      }
+    });
+    if (move) log("sealed-moved", { of, objects: ids.length, failed: failed.length });
+    return { current: await currentKeyId(this.env), by, failed };
   }
 
   async #find(b: Record<string, unknown>): Promise<string | null> {

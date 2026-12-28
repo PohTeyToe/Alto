@@ -4,7 +4,7 @@ import { pendingIndex, type Entry } from "./files/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
 import { SESSION_ID } from "./agent-sessions";
 import { randomId, timingSafeEqual } from "./b64";
-import { aiKeysSecret } from "./ai-keys";
+import { firstSecret } from "./ai-keys";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError, updateFeedsFromDidDocument } from "../../packages/app-bundle/src/swbn/identity";
@@ -5359,12 +5359,12 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * env.alto.sealKey(): this app's sealing key for its owner's files here (seal-key.ts), from the cloud's
-   * ALTO_AI_KEYS_SECRET; undefined while that isn't set.
+   * first secret (ai-keys.ts firstSecret); undefined while none is set.
    */
   async platformSealKey(): Promise<string | undefined> {
     this.#budget.charge();
     const meta = this.#meta()!;
-    const secret = aiKeysSecret(this.env);
+    const secret = firstSecret(this.env);
     if (!secret) return undefined;
     return appSealKey(Uint8Array.from(atob(secret), (c) => c.charCodeAt(0)), meta.app, meta.owner);
   }

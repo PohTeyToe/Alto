@@ -19,8 +19,9 @@
 import { loggedAlarm } from "./alarm-error";
 import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "./decided";
 import { DurableObject } from "cloudflare:workers";
-import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
+import { aiKeysSecret, markOf, openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "./ai-keys";
 import {
+  CUSTOM,
   Refusal,
   answerOf,
   asRefused,
@@ -42,7 +43,7 @@ import {
   type SharedSummary,
   type StreamedResult,
 } from "./connections";
-import { CustomConnections, type CustomInput, type Sealed } from "./custom-connections";
+import { CUSTOM_ROW, CustomConnections, type CustomInput } from "./custom-connections";
 import { checkEgress } from "./egress";
 import { PROVIDERS, providerOf } from "./providers";
 import type { ConnectionsInfo } from "../../packages/app-bundle/src/swbn/manifest";
@@ -50,15 +51,16 @@ import type { ConnectionsInfo } from "../../packages/app-bundle/src/swbn/manifes
 /** How long a provider gets to end a sign-in the person disconnects. */
 const END_MS = 10_000;
 
-interface ConnectionsEnv {
-  ALTO_AI_KEYS_SECRET?: string;
-  APPOS_AI_KEYS_SECRET?: string;
+interface ConnectionsEnv extends SealingEnv {
   /** Each provider's own: its OAuth client's id and secret (Worker secrets). */
   [name: string]: unknown;
 }
 
 /** The most connections of other people's an account lists for its files. */
 const MAX_SHARED = 1000;
+
+/** What a provider's row is bound to, besides the person: "token" to the provider alone, as GitHub's always was. */
+const boundOf = (p: Provider, name: "token" | "states") => (name === "token" ? p.id : `${p.id}:${name}`);
 
 /** What one call of an app's carries besides the request. */
 interface Caller {
@@ -80,7 +82,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   #customs = new CustomConnections({
     kv: this.ctx.storage.kv,
     seal: (bound, plain) => this.#seal(bound, plain),
-    open: (bound, sealed) => this.#open(bound, sealed),
+    open: (bound, sealed) => this.#open(bound, sealed, this.#customPlace(bound)),
     configured: () => !!aiKeysSecret(this.env),
     egress: (url, init) => this.#egress(url, init),
   });
@@ -109,11 +111,19 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   }
 
   async #seal(bound: string, plain: string): Promise<Sealed> {
-    return sealKey(await keysKey(aiKeysSecret(this.env)), `${bound}:${this.#kv.get<string>("user")!}`, plain);
+    return sealKey(this.env, `${bound}:${this.#kv.get<string>("user")!}`, plain);
   }
 
-  async #open(bound: string, sealed: Sealed): Promise<string> {
-    return openKey(await keysKey(aiKeysSecret(this.env)), `${bound}:${this.#kv.get<string>("user")!}`, sealed);
+  async #open(bound: string, sealed: Sealed, place?: SealedPlace): Promise<string> {
+    return openKey(this.env, `${bound}:${this.#kv.get<string>("user")!}`, sealed, place);
+  }
+
+  /** Where a custom connection's credential is kept, by what it is bound to; none for a sign-in in progress (10 minutes). */
+  #customPlace(bound: string): SealedPlace | undefined {
+    if (!bound.startsWith(`${CUSTOM}:`)) return undefined;
+    const key = CUSTOM_ROW + bound.slice(CUSTOM.length + 1);
+    const row = () => this.#kv.get<{ secret?: Sealed }>(key);
+    return { read: () => row()?.secret, write: (secret) => this.#kv.put(key, { ...row()!, secret }) };
   }
 
   // --- Providers
@@ -135,16 +145,41 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     return s;
   }
 
+  /** Where one of its two rows is. GitHub's states from before they were sealed are none. */
+  #place(p: Provider, name: "token" | "states"): SealedPlace {
+    const key = this.#key(p.id, name);
+    return {
+      read: () => {
+        const row = this.#kv.get<Sealed>(key);
+        return typeof row?.iv === "string" && typeof row.ct === "string" ? row : undefined;
+      },
+      write: (sealed) => this.#kv.put(key, sealed),
+    };
+  }
+
+  /** What is sealed here, by secret; `move`: sealed again first (operator.ts). Without custom connections' sign-ins under way, which last 10 minutes. */
+  sealed(move: boolean): Promise<SealedTally> {
+    const user = this.#kv.get<string>("user");
+    if (!user) return tallySealed(this.env, [], move);
+    const rows = Object.values(PROVIDERS).flatMap((p) => (["token", "states"] as const).map((name) => [boundOf(p, name), this.#place(p, name)] as const));
+    const customs = [...this.#kv.list({ prefix: CUSTOM_ROW })].map(([key]) => `${CUSTOM}:${key.slice(CUSTOM_ROW.length)}`).map((bound) => [bound, this.#customPlace(bound)!] as const);
+    return tallySealed(this.env, [...rows, ...customs].map(([bound, place]) => [`${bound}:${user}`, place] as const), move);
+  }
+
   /** Its two rows, sealed (#session). */
   #store(p: Provider): SessionStore {
-    const bound = (name: "token" | "states") => (name === "token" ? p.id : `${p.id}:${name}`);
+    const bound = (name: "token" | "states") => boundOf(p, name);
     const store: SessionStore = {
       get: async (name) => {
-        const sealed = this.#kv.get<Sealed>(this.#key(p.id, name));
-        if (typeof sealed?.iv !== "string" || typeof sealed.ct !== "string" || !this.#kv.get<string>("user")) return undefined;
-        return this.#open(bound(name), sealed);
+        const place = this.#place(p, name);
+        const sealed = place.read();
+        if (!sealed || !this.#kv.get<string>("user")) return undefined;
+        return this.#open(bound(name), sealed, place);
       },
-      row: (name) => this.#kv.get<Sealed>(this.#key(p.id, name))?.iv,
+      row: (name) => {
+        const sealed = this.#kv.get<Sealed>(this.#key(p.id, name));
+        return sealed && markOf(sealed);
+      },
       put: async (name, plain, over) => {
         const sealed = await this.#seal(bound(name), plain);
         if (over === undefined || store.row(name) === over) this.#kv.put(this.#key(p.id, name), sealed);

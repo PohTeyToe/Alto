@@ -43,7 +43,7 @@ const REVOKE_MS = 10_000;
 /** The most people one connection's uses name: a file's member limit. The one whose last call is oldest goes first. */
 const MAX_USERS = 100;
 
-/** A credential as sealed: AES-GCM's iv and ciphertext. */
+/** A credential as sealed: AES-GCM's iv and ciphertext. A place may keep more beside them (Cloud: ai-keys.ts Sealed). */
 export interface Sealed {
   iv: string;
   ct: string;
@@ -90,7 +90,7 @@ export interface CustomInput {
 type Refused = { refused: RefusalCode; message: string };
 
 /** A custom connection's own row: "custom-row:<id>". */
-const CUSTOM_ROW = "custom-row:";
+export const CUSTOM_ROW = "custom-row:";
 
 interface CustomRow extends CustomSummary {
   /** auth "key": the key. auth "oauth": an OAuthSecret as JSON. */
@@ -527,20 +527,21 @@ export class CustomConnections {
     };
     if (gone(row)) return sessionGone(req.method);
     let by = row;
-    let res = await send(by, await this.#customAccess(by));
+    const used = await this.#customAccess(by);
+    let res = await send(by, used);
     // A sign-in's token the server no longer takes: one refresh, then the person signs in again.
     if (res.status === 401 && row.auth === "oauth") {
       await res.body?.cancel().catch(() => {});
       // Read again: another call may have refreshed meanwhile, spending the refresh token this row holds. Then its new
-      // token is tried as it is; only a row still the same is refreshed.
+      // token is tried as it is; only one still the same is refreshed.
       const now = this.#customRow(id);
       if (!now) throw customRefusal("not-found");
       // Signed in again since: so is the session this names from before.
       if (gone(now)) return sessionGone(req.method);
-      // By value: each read parses a new object. A seal takes a fresh iv, so iv and ct change with every refresh.
-      const same = now.secret?.iv === row.secret?.iv && now.secret?.ct === row.secret?.ct;
       by = now;
-      res = await send(by, await this.#customAccess(by, same));
+      // By the token, not by the row: a place may seal the same sign-in anew (CustomPlace open).
+      const next = await this.#customAccess(by);
+      res = await send(by, next === used ? await this.#customAccess(by, true) : next);
       if (res.status === 401) {
         await res.body?.cancel().catch(() => {});
         throw this.#signInOver(by);

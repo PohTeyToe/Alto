@@ -77,7 +77,7 @@ import { importUrlKey } from "./signed-url";
 import { cleanImage, generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
 import { FILE_STORAGE_BYTES } from "./runtime";
-import { aiKeysSecret } from "./ai-keys";
+import { firstSecret, type SealingEnv } from "./ai-keys";
 import { loggedAlarm } from "./alarm-error";
 import { allStorageKey, allStorageNotice, storageWarning } from "./storage-warning";
 import { HAND_OVER, askNotice, askNoticeKey, type HandOverAsk } from "./hand-over";
@@ -85,7 +85,7 @@ import { AllStorage, PersonStorage, RECOUNT_MS, STORAGE, BUILDS_FULL, YOURS_FULL
 import { forget, wakeBy, type By } from "./decided";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
-export interface Env {
+export interface Env extends SealingEnv {
   LOADER: WorkerLoader;
   /**
    * An R2 bucket: blob storage for LiveWorkers (env.alto.blobs), and the bundles sent in parts while they are checked (AppStore.putParts).
@@ -110,13 +110,6 @@ export interface Env {
   ACCOUNTS_OIDC?: { getToken(): Promise<string> };
   /** The shell origins (space-separated) whose page may use app backends. */
   ALTO_SHELL_ORIGINS: string;
-  /**
-   * Secret: 32 random bytes (base64) that seal users' AI keys and their connections' credentials
-   * (workers/cloud/ai-keys.ts). Replacing it makes both unreadable. APPOS_AI_KEYS_SECRET, its name before the Alto
-   * rename, is read while it isn't set (aiKeysSecret).
-   */
-  ALTO_AI_KEYS_SECRET?: string;
-  APPOS_AI_KEYS_SECRET?: string;
   /**
    * Secret, as it lists people: names Alto's team would be known by, space separated. Only the team takes one as its
    * handle (handles.ts). Unset: none is kept back.
@@ -935,7 +928,7 @@ export type DriveOp =
 // --- Directory: handles (handles.ts). One for the host ("all").
 
 export class Directory extends DurableObject<Env> {
-  #dir = new HandleDirectory(this.ctx.storage.sql, this.env.ALTO_TEAM_NAMES, aiKeysSecret(this.env));
+  #dir = new HandleDirectory(this.ctx.storage.sql, this.env.ALTO_TEAM_NAMES, () => firstSecret(this.env));
   #discord = new DiscordLinks(this.ctx.storage.sql);
   #stored = new AllStorage(this.ctx.storage.sql, this.ctx.storage.kv);
   // Accounts being deleted (closing.ts), for the operator (operator.ts) and ShellEntry's check.

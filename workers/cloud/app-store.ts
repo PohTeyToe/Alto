@@ -30,7 +30,7 @@ import { allowNetwork, forgetNetwork, knowsNetwork, unallowedHosts } from "./ser
 import { type InstanceTarget } from "./routing";
 import { liveWorkerId, parseLiveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
-import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
+import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "./ai-keys";
 import { readRequestCapped } from "./bodies";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { fail, json } from "./answers";
@@ -94,11 +94,14 @@ const uploadEnds = (u: OpenUpload) => Math.min(u.at + UPLOAD_IDLE_MS, u.begun + 
 /** When a file that couldn't be deleted for good is tried again. */
 const PURGE_RETRY_MS = 3600_000;
 
+/** What an OAuth client's row starts with (AppStore #oauthKey). */
+const OAUTH_CLIENT = "oauth-client:";
+
 /** The "secrets" row. Rows stored plain before Dec 13 were all sealed that day (none left by a count of every store). */
 interface StoredSecrets {
   rev: number;
   iat: number;
-  sealed: { iv: string; ct: string };
+  sealed: Sealed;
 }
 
 /** What an app's store has of one person (AppStore.about). */
@@ -795,7 +798,7 @@ export class AppStore extends DurableObject<Env> {
 
   /** A stored set's values; none stored: none. Throws when they can't be opened. */
   async #openSecrets(s: StoredSecrets | undefined): Promise<Record<string, string>> {
-    return s ? JSON.parse(await openKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), s.sealed)) : {};
+    return s ? JSON.parse(await openKey(this.env, this.#secretsBound(), s.sealed, this.#secretsPlace)) : {};
   }
 
   /** One of the app's files has waited about an hour to run its schedules, as the app doesn't start (AppRunner #notStarted). An error line, for all its files once a day; the files' own schedules-not-started lines say why. */
@@ -827,7 +830,7 @@ export class AppStore extends DurableObject<Env> {
       return { error: "bad-secrets", message: e.message, status: e.status };
     }
     // Sealed before the read below, so nothing comes between the check of iat and the write.
-    const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), JSON.stringify(values));
+    const sealed = await sealKey(this.env, this.#secretsBound(), JSON.stringify(values));
     const kv = this.ctx.storage.kv;
     const prev = kv.get<StoredSecrets>("secrets");
     if (prev && iat <= prev.iat) return { error: "bad-secrets", message: "A newer upload of these secrets exists.", status: 409 };
@@ -845,9 +848,10 @@ export class AppStore extends DurableObject<Env> {
    * was given.
    */
   async oauthConfig(owner: string, name: string): Promise<{ id: string; secret?: string; token: string; authorize: string } | undefined> {
-    const row = this.ctx.storage.kv.get<{ iv: string; ct: string }>(this.#oauthKey(owner, name));
+    const key = this.#oauthKey(owner, name);
+    const row = this.ctx.storage.kv.get<Sealed>(key);
     if (!row) return undefined;
-    return JSON.parse(await openKey(await keysKey(aiKeysSecret(this.env)), this.#oauthKey(owner, name), row)) as { id: string; secret?: string; token: string; authorize: string };
+    return JSON.parse(await openKey(this.env, key, row, this.#oauthPlace(key))) as { id: string; secret?: string; token: string; authorize: string };
   }
 
   /** Keeps (or, with null, forgets) the OAuth client `owner` gives this app under `name`. */
@@ -857,16 +861,31 @@ export class AppStore extends DurableObject<Env> {
       this.ctx.storage.kv.delete(key);
       return;
     }
-    this.ctx.storage.kv.put(key, await sealKey(await keysKey(aiKeysSecret(this.env)), key, JSON.stringify(client)));
+    this.ctx.storage.kv.put(key, await sealKey(this.env, key, JSON.stringify(client)));
   }
 
   #oauthKey(owner: string, name: string): string {
-    return `oauth-client:${this.ctx.id.toString()}\n${owner}\n${name}`;
+    return `${OAUTH_CLIENT}${this.ctx.id.toString()}\n${owner}\n${name}`;
   }
 
   /** What the secrets are bound to: this store (one per DID), so they open nowhere else. */
   #secretsBound(): string {
     return `app-secrets:${this.ctx.id.toString()}`;
+  }
+
+  /** Where the secrets are, for sealing them again. */
+  #secretsPlace: SealedPlace = {
+    read: () => this.ctx.storage.kv.get<StoredSecrets>("secrets")?.sealed,
+    write: (sealed) => this.ctx.storage.kv.put("secrets", { ...this.ctx.storage.kv.get<StoredSecrets>("secrets")!, sealed } satisfies StoredSecrets),
+  };
+  #oauthPlace(key: string): SealedPlace {
+    return { read: () => this.ctx.storage.kv.get<Sealed>(key), write: (sealed) => this.ctx.storage.kv.put(key, sealed) };
+  }
+
+  /** What is sealed here, by secret; `move`: sealed again first (operator.ts). */
+  sealed(move: boolean): Promise<SealedTally> {
+    const clients = [...this.ctx.storage.kv.list({ prefix: OAUTH_CLIENT })].map(([key]) => [key, this.#oauthPlace(key)] as const);
+    return tallySealed(this.env, [[this.#secretsBound(), this.#secretsPlace], ...clients], move);
   }
 
   /**

@@ -9,16 +9,10 @@
 // hears, to drop a copy of it on their device (workers/dashboard/src/lib/ai-account.ts dropKeyCopy).
 import { DurableObject } from "cloudflare:workers";
 import { loggedAlarm } from "./alarm-error";
-import { aiKeysSecret, keyHint, keysKey, openKey, sealKey } from "./ai-keys";
+import { keyHint, openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "./ai-keys";
 import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "./decided";
 import { keyId } from "../dashboard/src/lib/key-id";
 import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type InsteadAnswers, type SpendLimit } from "../dashboard/src/lib/ai-spend";
-
-interface AiKeyEnv {
-  /** Secret: 32 random bytes, base64. Without it no key can be saved or used. */
-  ALTO_AI_KEYS_SECRET?: string;
-  APPOS_AI_KEYS_SECRET?: string;
-}
 
 
 /** The longest a call's hold counts without its end(): past any call the gateway serves. */
@@ -35,14 +29,12 @@ interface Instead {
   asked?: string;
 }
 
-interface StoredKey {
-  iv: string;
-  ct: string;
+interface StoredKey extends Sealed {
   hint: string;
 }
 
 
-export class AiAccount extends DurableObject<AiKeyEnv> {
+export class AiAccount extends DurableObject<SealingEnv> {
   /** Deletes all of it: the account is being deleted (operator.ts). */
   async wipe(): Promise<void> {
     await this.ctx.storage.deleteAlarm();
@@ -63,9 +55,20 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     if (!had) kv.put("user", user);
   }
 
+  /** Where the key is, for sealing it again. */
+  #place: SealedPlace = {
+    read: () => this.ctx.storage.kv.get<StoredKey>("key"),
+    write: (sealed) => this.ctx.storage.kv.put("key", { ...sealed, hint: this.ctx.storage.kv.get<StoredKey>("key")!.hint } satisfies StoredKey),
+  };
+
+  /** What is sealed here, by secret; `move`: sealed again first (operator.ts). */
+  sealed(move: boolean): Promise<SealedTally> {
+    return tallySealed(this.env, this.#place.read() ? [[this.#user(), this.#place]] : [], move);
+  }
+
   async setKey(user: string, plain: string): Promise<{ hint: string }> {
     this.#bind(user);
-    const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), user, plain);
+    const sealed = await sealKey(this.env, user, plain);
     const stored: StoredKey = { ...sealed, hint: keyHint(plain) };
     this.ctx.storage.kv.put("key", stored);
     return { hint: stored.hint };
@@ -264,7 +267,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     // Held before anything awaits, so a call let in next counts it.
     this.#setHolds(did, [...this.#holds(did), { held, until: Date.now() + HOLD_MS }]);
     try {
-      return { apiKey: await openKey(await keysKey(aiKeysSecret(this.env)), this.#user(), stored), maxOutputTokens, held };
+      return { apiKey: await openKey(this.env, this.#user(), stored, this.#place), maxOutputTokens, held };
     } catch (e) {
       this.end(did, held, 0);
       throw e;
@@ -324,7 +327,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     if (!stored) return { key: { saved: false }, apps };
     let is: string | undefined;
     try {
-      is = await keyId(this.#user(), await openKey(await keysKey(aiKeysSecret(this.env)), this.#user(), stored));
+      is = await keyId(this.#user(), await openKey(this.env, this.#user(), stored, this.#place));
     } catch {
       // It can't be opened: still the saved one, which begin() says more of.
     }

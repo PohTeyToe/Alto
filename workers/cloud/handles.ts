@@ -45,8 +45,8 @@ export interface About {
 export class Directory {
   readonly #team: Set<string>;
 
-  /** `team`: names only Alto's team may take (worker.ts Env ALTO_TEAM_NAMES). `secret`: the cloud's own, so nobody finds a deleted account's handle by hashing names (#hashOf). */
-  constructor(private readonly sql: Sql, team = "", private readonly secret?: string) {
+  /** `team`: names only Alto's team may take (worker.ts Env ALTO_TEAM_NAMES). `secret`: the cloud's first (ai-keys.ts firstSecret), so nobody finds a deleted account's handle by hashing names (#hashOf). */
+  constructor(private readonly sql: Sql, team = "", private readonly secret: () => string | undefined) {
     this.#team = namesOf(team);
     sql.exec(`CREATE TABLE IF NOT EXISTS handles (handle TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`);
     // Handles someone changed away from: theirs for good.
@@ -169,8 +169,9 @@ export class Directory {
   }
 
   #hashOf(handle: string): string {
-    if (!this.secret) throw new Error("The cloud's secret isn't set.");
-    return Array.from(sha256Sync(new TextEncoder().encode(`handle\n${this.secret}\n${handle}`)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const secret = this.secret();
+    if (!secret) throw new Error("The cloud's secret isn't set.");
+    return Array.from(sha256Sync(new TextEncoder().encode(`handle\n${secret}\n${handle}`)), (b) => b.toString(16).padStart(2, "0")).join("");
   }
   /** Whether a deleted account's handle was this one. */
   #isGone(handle: string): boolean {
