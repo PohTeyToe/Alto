@@ -26,7 +26,7 @@ export function showFirst(view: typeof welcomeView, room: typeof WELCOME_ROOM, a
     Object.assign((paper.firstElementChild as HTMLElement).style, at.board);
   };
   const draw = () => {
-    const look = `${narrow.matches ? "phone" : "desk"} ${document.documentElement.dataset.theme}`;
+    const look = narrow.matches ? "phone" : "desk";
     first.replaceChildren(pictures.find((t) => t.dataset.first === look)!.content.cloneNode(true));
     fit();
   };

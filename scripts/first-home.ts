@@ -11,14 +11,13 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { brotliCompressSync } from "node:zlib";
 import postcss, { type AtRule } from "postcss";
+import { scriptHash } from "../workers/dashboard/csp.ts";
 import { appIcons } from "./app-icons.ts";
 import { build, type Plugin, type Rolldown } from "vite";
 
 const LOOKS = [
-  { name: "phone light", width: 390, scheme: "light" },
-  { name: "phone dark", width: 390, scheme: "dark" },
-  { name: "desk light", width: 1440, scheme: "light" },
-  { name: "desk dark", width: 1440, scheme: "dark" },
+  { name: "phone", width: 390 },
+  { name: "desk", width: 1440 },
 ];
 type Drawn = { html: string; script: string; welcome: string; welcomeScript: string; font: { name: string; file: string }; icons: string[] };
 
@@ -116,10 +115,11 @@ export function firstHome(): Plugin {
       order: "post",
       async handler(_options, bundle) {
         const text = (file: Rolldown.OutputAsset | Rolldown.OutputChunk | undefined) => (file?.type === "asset" ? Buffer.from(file.source).toString() : undefined);
-        const index = text(bundle["index.html"]);
+        const shell = bundle["index.html"];
+        const index = text(shell);
         const link = index?.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/);
         const css = link && text(bundle[link[1]!]);
-        if (!index || !link || !css) throw new Error("first-home: index.html has no stylesheet of its own");
+        if (shell?.type !== "asset" || !index || !link || !css) throw new Error("first-home: index.html has no stylesheet of its own");
         const dir = mkdtempSync(join(tmpdir(), "alto-first-home-"));
         try {
           await build({
@@ -132,7 +132,7 @@ export function firstHome(): Plugin {
             build: { ssr: "src/first-home.tsx", outDir: dir, minify: false, copyPublicDir: false, rolldownOptions: { output: { codeSplitting: false } } },
           });
           const draw = async (look: (typeof LOOKS)[number]): Promise<Drawn> => {
-            const { stdout } = await promisify(execFile)(process.execPath, [join(import.meta.dirname, "first-home-draw.mjs"), join(dir, "first-home.js"), String(look.width), look.scheme], { maxBuffer: 1 << 26 });
+            const { stdout } = await promisify(execFile)(process.execPath, [join(import.meta.dirname, "first-home-draw.mjs"), join(dir, "first-home.js"), String(look.width), "light"], { maxBuffer: 1 << 26 });
             return JSON.parse(stdout) as Drawn;
           };
           const drawn = await Promise.all(LOOKS.map(draw));
@@ -151,10 +151,15 @@ export function firstHome(): Plugin {
           // What a part that loads later leaves in its place is for a server that goes on: nothing here does.
           const pages = drawn.map((d) => inPage(d.html).replace(/<template\b[^>]*><\/template>|<!--.*?-->/g, ""));
           const rules = rulesFor(css, welcome + pages.join("")) + OWN_CSS + FONT_CSS;
+          // Keep the integrity checked React preload ahead of the inline stylesheet.
           const page = index
-            .replace(link[0], () => `<style>${rules}</style>`)
+            .replace(link[0], "")
+            .replace("</head>", () => `<style>${rules}</style></head>`)
             .replace('<div id="root"></div>', () => `${pages.map((html, i) => `<template data-first="${LOOKS[i]!.name}">${html}</template>`).join("")}<div id="root"></div><script data-first-home>${script}</script>${welcome}${NO_SCRIPT}<script data-first-home>${welcomeScript}</script><style data-first-font>${face}</style>${link[0]}`);
-          if (!page.includes("data-first-home")) throw new Error("first-home: index.html has no root");
+          if (!page.includes("data-first-home") || !page.includes("</head>")) throw new Error("first-home: index.html needs a head and root");
+          // The Worker can read the hashes with the shell's preloads without fetching the uncompressed Home.
+          const hashes = (await Promise.all([script, welcomeScript].map(scriptHash))).join(" ");
+          shell.source = index.replace("</head>", `<meta name="first-home-scripts" content="${hashes}"></head>`);
           this.emitFile({ type: "asset", fileName: "first-home.html", source: page });
           // The Worker answers with it compressed: our pages say no-transform, so Cloudflare compresses none of them.
           this.emitFile({ type: "asset", fileName: "first-home.html.br", source: brotliCompressSync(page) });
