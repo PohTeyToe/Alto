@@ -221,7 +221,8 @@ export function createSignIn(options: SignInOptions) {
         authorization_response_iss_parameter_supported: true,
         client_id_metadata_document_supported: true,
         ...(options.alwaysOn ? { alto_always_on: true } : {}),
-        ...(options.localNetwork ? { alto_local_network: true } : {}),
+        // Chrome guards this computer's own addresses as it does the network's.
+        ...(options.localNetwork || devHost ? { alto_local_network: true } : {}),
       },
       { headers: { ...cors(), "cache-control": "no-store" } },
     );

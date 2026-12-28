@@ -515,7 +515,7 @@ Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the comman
   on port 80. Every sign-in and proof is checked against it.
 - `--always-on`: tells Alto this is a server that stays up.
 - `--local-network`: tells Alto it's on your own network (a tailnet or your LAN), so apps opened on its files may
-  reach it from the browser. Leave it off for a public address.
+  reach it from the browser. Leave it off for a public address. An `--origin` on `localhost` says it by itself.
 - `--listen` defaults to `127.0.0.1` when omitted. An empty or whitespace-only value makes `start` exit with
   code `2`. Keep the default behind a proxy on the same machine.
 - For `--port` (8787), enter a number from 1 to 65535 using only decimal digits.
