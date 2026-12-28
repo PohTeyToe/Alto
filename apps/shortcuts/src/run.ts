@@ -93,11 +93,11 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A list's markers at the start of an item. In doubt a marker stays: a number left in is a nuisance, a day taken out is wrong.
 const month =
-  "(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|March|May|June|July|October|December)";
+  "(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|Mar(?:ch)?|May|June|July|Oct(?:ober)?|Dec(?:ember)?)";
 /** Quote marks, but not the ">" of "> 1.5 kg", which says more than. */
 const quote = String.raw`^\s*(?:>(?!\s*\d(?!\d*[.)]\s))\s*)*`;
 /** "3. Milk", but not "3. Oktober". */
-const numbered = new RegExp(String.raw`${quote}\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "u");
+const numbered = new RegExp(String.raw`${quote}\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+\)\s+)?`, "u");
 const box = /^\s*(?:\[[ xX]\]\s+|[☐☑☒]\s*)/;
 
