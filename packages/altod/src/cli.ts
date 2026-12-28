@@ -136,9 +136,9 @@ async function main(argv: string[]): Promise<number> {
   if (command === "start" && (!/^\d+$/.test(values.port) || port < 1 || port > 65535))
     throw new Usage(PORT_USAGE);
   if (command === "start" && values.listen?.trim() === "") throw new Usage(LISTEN_USAGE);
-  if (values.data !== undefined) checkDataLink(values.data);
   const dataDir = values.data ?? defaultData();
   const db = storePath(dataDir);
+  if (values.data !== undefined) checkDataLink(values.data);
   const noOwner = new Usage(
     `This host has no owner yet. Run: ${altodCommand("init", values.data)}`,
   );
