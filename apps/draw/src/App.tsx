@@ -2,10 +2,11 @@
 // .claude/skills/alto-app/design.md): the board is the ground, and the pen, Undo, Clear and Share float over it.
 import { Delete02Icon, PencilEdit02Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useStatewire } from "statewire";
+import { useStatewire, type Statewire } from "statewire";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
+import { thoseSeen } from "alto-ui/as-seen";
 import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
@@ -153,9 +154,31 @@ function Pen({ color, size, onColor, onSize }: { color: string; size: number; on
   );
 }
 
+/** The strokes drawn in this page, by id, and who that is, once a stroke of theirs came back from the board. */
+const drawn = new Set<string>();
+let me: string | undefined;
+
+/**
+ * What the person does shows, and counts for what they do next, before the board answers: Undo right after a stroke is
+ * for that stroke (seen).
+ */
+function optimistic(draft: BoardState, command: Statewire.Command<BoardCommands>) {
+  me ??= [...draft.strokes, ...Object.values(draft.live)].find((s) => s.by && drawn.has(s.id))?.by;
+  if (command.method === "commit") {
+    const [stroke] = command.params;
+    if (!draft.strokes.some((s) => s.id === stroke.id)) draft.strokes.push({ ...stroke, ...(me && { by: me }) });
+  } else if (command.method === "undo") {
+    const last = thoseSeen(draft.strokes, command.params[0]).filter((s) => drawn.has(s.id) || (me && s.by === me)).at(-1);
+    if (last) draft.strokes = draft.strokes.filter((s) => s.id !== last.id);
+  } else if (command.method === "clear") {
+    const gone = new Set(thoseSeen(draft.strokes, command.params[0]).map((s) => s.id));
+    draft.strokes = draft.strokes.filter((s) => !gone.has(s.id));
+  }
+}
+
 function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   const [transport] = useState(() => cloudTransport<BoardState, BoardCommands>(board));
-  const { state, getState, commands, invoke, outbox, connection } = useStatewire<BoardState | undefined, BoardCommands>({ transport });
+  const { state, getState, commands, invoke, outbox, connection } = useStatewire<BoardState | undefined, BoardCommands>({ transport, optimistic });
   const sendMove = useMoveSend({ invoke, outbox, connection });
   // The board kept for this file moves into it, into the person's own file only (move.ts).
   const moved = useMoveIn(!!state && !!kept && board.roles.includes("owner"), () => [moveOf(kept!, board.id, () => getState()!.strokes, (strokes) => sendMove("takeIn", strokes))], MOVE_WORDS);
@@ -265,6 +288,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
     const s = drawing.current;
     if (!s) return;
     drawing.current = null;
+    drawn.add(s.id);
     void commands.commit(s).catch((e: unknown) => flash(errorText(e)));
     paint();
   };
