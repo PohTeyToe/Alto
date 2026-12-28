@@ -5,8 +5,10 @@ import { createContext, useContext, useMemo, type ComponentProps, type MouseEven
 import ReactMarkdown, { type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Boundary } from "./boundary";
-import { addressed, bounded, tooMuch } from "./markdown-limits";
+import { cn } from "./cn";
+import { addressed, bounded, isQuick, tooMuch, unkerned } from "./markdown-limits";
 import { ownPicture } from "./own-picture";
+import { useWithin } from "./use-within";
 
 /** Inside a link's text, where an image can't be a link of its own. */
 const InLink = createContext(false);
@@ -40,25 +42,49 @@ export function Image({ node: _, ...props }: ComponentProps<"img"> & { node?: un
 
 type Props = { text: string; pre?: (props: ComponentProps<"pre">) => ReactElement; rehype?: Options["rehypePlugins"] };
 
-/** The text as it was written. */
-const Plain = ({ text }: { text: string }) => (
-  <div className="prose">
-    <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</p>
+/** The text as it was written; `soon`, for as long as it is being read: one that is read at once isn't seen as its source before. */
+const Plain = ({ text, soon }: { text: string; soon?: boolean }) => (
+  <div className={cn("prose", unkerned(text))}>
+    <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }} className={soon ? "shown-late" : undefined}>
+      {text}
+    </p>
   </div>
 );
 
-const Drawn = ({ text, pre, rehype }: Props) => (
-  <div className="prose">
-    <ReactMarkdown remarkPlugins={[remarkGfm, addressed]} rehypePlugins={[bounded, ...(rehype ?? [])]} components={{ a: Link, img: Image, ...(pre && { pre }) }}>
-      {text}
+type Tree = Parameters<NonNullable<ReturnType<typeof bounded>>>[0];
+/** A text to draw, with the tree a worker made of it, if one did. */
+type Read = { text: string; tree?: Tree };
+
+const Drawn = ({ read: { text, tree }, pre, rehype }: Omit<Props, "text"> & { read: Read }) => (
+  <div className={cn("prose", unkerned(text))}>
+    <ReactMarkdown
+      remarkPlugins={tree ? [] : [remarkGfm, addressed]}
+      // An app's steps change the tree they get, and React may draw more than once.
+      rehypePlugins={[tree ? () => () => (rehype?.length ? structuredClone(tree) : tree) as never : bounded, ...(rehype ?? [])]}
+      components={{ a: Link, img: Image, ...(pre && { pre }) }}
+    >
+      {tree ? "" : text}
     </ReactMarkdown>
   </div>
 );
 
+const reader = () => new Worker(new URL("./markdown-worker.ts", import.meta.url), { type: "module" });
+
+/** A short text is read here, a long one by a worker, whose tree the page draws as react-markdown draws its own. */
+function Reading({ text, pre, rehype }: Props) {
+  const { made, working } = useWithin<Read>(
+    reader,
+    useMemo(() => (isQuick(text) ? { now: { text } } : { ask: text, made: (tree: Tree) => ({ text, tree }) }), [text]),
+  );
+  const drawn = useMemo(() => made && <Drawn read={made} pre={pre} rehype={rehype} />, [made, pre, rehype]);
+  return drawn ?? <Plain text={text} soon={working} />;
+}
+
 /**
  * `pre` draws its fenced code, such as in color. `rehype`: steps over its HTML before it is drawn (Community marks mentions).
- * A text that is too much to draw (markdown-limits.ts), or that can't be drawn, shows as it was written, and the page
- * round it goes on.
+ * A long text is read beside the page (a worker), and stays as it was drawn until then: give it a `key` where another
+ * document can take its place. One that is too much to draw (markdown-limits.ts), takes too long to read, or can't be
+ * drawn shows as it was written, and the page round it goes on.
  */
 export function Markdown(props: Props) {
   const { text } = props;
@@ -66,7 +92,7 @@ export function Markdown(props: Props) {
   if (much) return <Plain text={text} />;
   return (
     <Boundary of={text} instead={<Plain text={text} />}>
-      <Drawn {...props} />
+      <Reading {...props} />
     </Boundary>
   );
 }

@@ -154,7 +154,7 @@ function Present({ slides, start, onExit }: { slides: string[]; start: number; o
   return (
     <div ref={stage} tabIndex={-1} onKeyDown={onKeyDown} className="fixed inset-0 z-50 flex items-center justify-center bg-black outline-none" role="region" aria-label="Presenting">
       <div className="present-box" onClick={onClick}>
-        <Slide text={slides[now] ?? ""} />
+        <Slide key={now} text={slides[now] ?? ""} />
       </div>
       <p className="sr-only" aria-live="polite">
         Slide {now + 1} of {slides.length}
@@ -586,7 +586,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
         <main className="grid min-h-0 flex-1 grid-rows-[auto_1fr] gap-3 p-gutter md:grid-cols-2 md:grid-rows-1">
           <section aria-label={`Slide ${current + 1}`} className="md:order-2">
             <div className="overflow-hidden rounded-lg border">
-              <Slide text={slides[current] ?? ""} />
+              <Slide key={current} text={slides[current] ?? ""} />
             </div>
           </section>
           <textarea

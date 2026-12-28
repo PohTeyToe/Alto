@@ -97,17 +97,31 @@ function Messages({ assistant, about, starts }: { assistant: Assistant } & Omit<
   const turns = useAssistant(assistant, (a) => a.turns);
   const box = useRef<HTMLDivElement>(null);
   const awayRef = useRef(false);
+  const topRef = useRef(0);
   useEffect(() => void markdown(), []);
   useLayoutEffect(() => {
     if (!awayRef.current) box.current!.scrollTop = box.current!.scrollHeight;
   }, [turns]);
+  // A long answer is drawn a moment after its words came (markdown.tsx).
+  const talking = turns.length > 0;
+  useEffect(() => {
+    const node = box.current!;
+    const sizes = new ResizeObserver(() => {
+      if (!awayRef.current) node.scrollTop = node.scrollHeight;
+    });
+    sizes.observe(node.firstElementChild!);
+    return () => sizes.disconnect();
+  }, [talking]);
   return (
     <div
       ref={box}
       className="chat-scroll"
       onScroll={(e) => {
         const node = e.currentTarget;
-        awayRef.current = node.scrollHeight - node.clientHeight - node.scrollTop > 24;
+        // More words may have come since it was scrolled to the last ones: only going up is leaving them.
+        const foot = node.scrollHeight - node.clientHeight - node.scrollTop <= 24;
+        if (foot || node.scrollTop < topRef.current) awayRef.current = !foot;
+        topRef.current = node.scrollTop;
       }}
     >
       {turns.length ? (

@@ -112,7 +112,7 @@ function SummaryView({ s, onAgain, busy, unsaved, onSave }: { s: Saved; onAgain?
         <p className="mt-1 text-[15px] leading-snug font-medium">{s.title}</p>
       </header>
       <div className="px-5 py-5 sm:px-6">
-        <Markdown text={s.markdown} />
+        <Markdown key={s.key} text={s.markdown} />
       </div>
       <footer className="flex items-center gap-3 border-t border-border px-5 py-3 text-[12.5px] text-muted-foreground sm:px-6">
         {unsaved ? (

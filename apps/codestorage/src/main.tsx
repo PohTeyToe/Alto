@@ -79,7 +79,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { asText, formatSize, imageType, imageUrl } from "./content";
@@ -93,7 +93,8 @@ import { highlight } from "alto-ui/highlight";
 import { ownKept, type Own } from "alto-ui/own-kept";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
-import { renderMarkdown, scrollToSection, TooMuch } from "./markdown";
+import { pageOf, scrollToSection } from "./markdown";
+import { htmlOf, TooMuch } from "./markdown-html";
 import { bringIn, MoveFailed } from "./move";
 import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, hasRepo, loadFiles, openFs, putMeta, type RepoMeta } from "./store";
@@ -101,6 +102,9 @@ import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock
 import { ago } from "alto-ui/ago";
 import { Boundary } from "alto-ui/boundary";
 import { hasMarks, MARKS_NOTE, showMarks } from "alto-ui/hidden-marks";
+import { isQuick, tooMuch, unkerned } from "alto-ui/markdown-limits";
+import { withoutPictures } from "alto-ui/markdown-pictures";
+import { within } from "alto-ui/within";
 import { Avatar, dayOf, fullDate, isTime, plural, When, whoOf } from "./ui";
 
 type View = "code" | "history" | "branches" | "insights" | "clone" | "repos";
@@ -1303,29 +1307,51 @@ function markdownHooks(dir: string) {
   };
 }
 
-/** A text file as it is written, wrapped. */
-const Plain = ({ text }: { text: string }) => <pre className="px-6 py-5 font-mono text-meta [overflow-wrap:anywhere] whitespace-pre-wrap">{showMarks(text)}</pre>;
+/** A text file as it is written, wrapped; `soon`, while it is being read as a page. */
+const Plain = ({ text, soon }: { text: string; soon?: boolean }) => <pre className={cn(soon && "shown-late", "px-6 py-5 font-mono text-meta [overflow-wrap:anywhere] whitespace-pre-wrap")}>{showMarks(text)}</pre>;
 
-/** A Markdown file, in alto-ui's prose (markdown.ts renders and sanitizes it, with its links and images); its text, and why, where it can't be a page. */
+const TOO_LARGE = "This file is too much to show as a page. This is its text.";
+const readMarkdown = () => new Worker(new URL("./markdown-worker.ts", import.meta.url), { type: "module" });
+
+/** A Markdown file, in alto-ui's prose (markdown.ts sanitizes it, with its links and images); its text while a long one is read, and, with why, where it can't be a page. */
 function Markdown({ text, p }: { text: string; p: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [why, setWhy] = useState<string>();
+  const [reading, setReading] = useState(false);
+  const look = useMemo(() => unkerned(withoutPictures(text).text), [text]);
+  /** Another number each time it is drawn. */
+  const [drawn, setDrawn] = useState(0);
   useEffect(() => {
     const doc = ref.current;
     if (!doc) return;
-    try {
-      doc.replaceChildren(renderMarkdown(text, markdownHooks(parentDir(p))));
-      setWhy(undefined);
-    } catch (e) {
-      doc.replaceChildren();
-      return setWhy(e instanceof TooMuch ? e.message : "This file couldn't be shown as a page. This is its text.");
-    }
-    const linked = linkedSection;
-    if (linked && (linked.path === p || linked.path === parentDir(p))) {
-      linkedSection = undefined;
-      scrollToSection(doc, linked.section);
-    }
+    const show = (make: () => string | undefined) => {
+      setReading(false);
+      try {
+        const html = make();
+        if (html === undefined) throw new TooMuch();
+        doc.replaceChildren(pageOf(html, markdownHooks(parentDir(p))));
+        setWhy(undefined);
+        setDrawn((n) => n + 1);
+      } catch (e) {
+        doc.replaceChildren();
+        setWhy(e instanceof TooMuch ? TOO_LARGE : "This file couldn't be shown as a page. This is its text.");
+      }
+    };
+    if (tooMuch(text)) return show(() => undefined);
+    const { text: words, back } = withoutPictures(text);
+    if (isQuick(words)) return show(() => back(htmlOf(words)));
+    doc.replaceChildren();
+    setWhy(undefined);
+    setReading(true);
+    return within<string>(readMarkdown, words, (html) => show(() => (html === undefined ? undefined : back(html))));
   }, [text, p]);
+  // Once it is on the page, and its text no longer above it.
+  useEffect(() => {
+    const linked = linkedSection;
+    if (!drawn || !ref.current || !linked || (linked.path !== p && linked.path !== parentDir(p))) return;
+    linkedSection = undefined;
+    scrollToSection(ref.current, linked.section);
+  }, [drawn]);
   return (
     <>
       {hasMarks(text) && <Marks>{why === undefined ? "This has hidden characters that change the order it reads in. In its code they are shown as [U+202E] and the like." : MARKS_NOTE}</Marks>}
@@ -1335,7 +1361,8 @@ function Markdown({ text, p }: { text: string; p: string }) {
           <Plain text={text} />
         </>
       )}
-      <div ref={ref} hidden={why !== undefined} className="markdown prose max-w-none px-6 pt-5 pb-7 max-sm:px-4" />
+      {reading && <Plain text={text} soon />}
+      <div ref={ref} hidden={reading || why !== undefined} className={cn("markdown prose max-w-none px-6 pt-5 pb-7 max-sm:px-4", look)} />
     </>
   );
 }

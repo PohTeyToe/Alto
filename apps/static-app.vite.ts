@@ -12,6 +12,7 @@
 // whose src/index.ts is bundled with "react" read as tap's react-shim (backendReactShim), the rule tap's own packages
 // are built with.
 import { readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -33,6 +34,19 @@ const BACKEND_SRC = /\/apps\/[^/]+\/backend\/src\//;
 export function backendReactShim(): Plugin {
   return reactShim((importer) => BACKEND_SRC.test(importer));
 }
+
+/**
+ * react-markdown's reader takes the page's own table of names (&amp;) in a browser: a worker has no page, and dies as it
+ * starts. Its other version has a table in it. In a build only the workers get it, on the dev server the page, too.
+ */
+const ENTITIES = "decode-named-character-reference";
+const withoutPage = (apply?: "serve"): Plugin => ({
+  name: "alto-without-page",
+  enforce: "pre",
+  apply,
+  config: () => (apply ? { optimizeDeps: { rolldownOptions: { plugins: [withoutPage()] } } } : undefined),
+  resolveId: (id, importer) => (id === ENTITIES && importer ? createRequire(importer).resolve(id) : undefined),
+});
 
 /** CSP directives: an app's `csp` goes over PAGE_CSP, and undefined drops one. */
 type Csp = Record<string, string | undefined>;
@@ -138,7 +152,8 @@ export function staticApp(root: string, port: number, { backend, startup = [], c
     // Its own, or a second dev server (pnpm dev's, another app's) replaces the dependencies this one serves, and both go blank.
     cacheDir: resolve(import.meta.dirname, "../node_modules/.vite", `app-${name}`),
     base: "/",
-    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), dependencies.plugin(), ...(backend ? [backendModule(backend)] : []), listing],
+    plugins: [withoutPage("serve"), react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), dependencies.plugin(), ...(backend ? [backendModule(backend)] : []), listing],
+    worker: { format: "es", plugins: () => [withoutPage(), evalCheck] },
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true, rolldownOptions: { output: { intro } } },
   });

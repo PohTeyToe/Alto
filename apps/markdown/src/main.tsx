@@ -8,13 +8,16 @@
 import "./styles.css";
 import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { isRetryable } from "alto-ui/retry";
-import { copyText, Button } from "alto-ui";
+import { cn, copyText, Button } from "alto-ui";
 import { useCanWrite } from "alto-ui/live";
 import { lay } from "alto-ui/lay";
+import { isQuick, tooMuch, unkerned } from "alto-ui/markdown-limits";
+import { withoutPictures } from "alto-ui/markdown-pictures";
 import { useMoveIn, type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
 import { holds, kept, rebase } from "alto-ui/rebase";
 import { Unsaved } from "alto-ui/unsaved";
+import { type Job, useWithin } from "alto-ui/use-within";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { render, titleOf } from "./render";
@@ -635,14 +638,27 @@ function Markdown() {
   );
 }
 
-/** The document as a page. render() escapes raw HTML and keeps only safe links (render.ts). */
+const reader = () => new Worker(new URL("./render-worker.ts", import.meta.url), { type: "module" });
+
+/**
+ * The document as a page. render() escapes raw HTML and keeps only safe links (render.ts). A long one is read beside the
+ * page (a worker): it stays as it was drawn until then.
+ */
 function Page({ text }: { text: string }) {
-  const html = useMemo(() => render(text), [text]);
-  if (html !== undefined) return <article className="doc prose" dangerouslySetInnerHTML={{ __html: html }} />;
+  const { job, look } = useMemo((): { look?: string; job?: Job<string> } => {
+    const { text: words, back } = withoutPictures(text);
+    const look = unkerned(words);
+    if (tooMuch(text)) return { look };
+    if (!isQuick(words)) return { look, job: { ask: words, made: back } };
+    const made = render(words);
+    return { look, job: { now: made === undefined ? undefined : back(made) } };
+  }, [text]);
+  const { made: html, working: reading } = useWithin(reader, job);
+  if (html !== undefined) return <article className={cn("doc prose", look)} dangerouslySetInnerHTML={{ __html: html }} />;
   return (
-    <article className="doc prose">
-      <p>This is too much to show as a page. This is its text.</p>
-      <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">{text}</p>
+    <article className={cn("doc prose", look)}>
+      {!reading && <p>This is too much to show as a page. This is its text.</p>}
+      <p className={cn(reading && "shown-late", "[overflow-wrap:anywhere] whitespace-pre-wrap")}>{text}</p>
     </article>
   );
 }

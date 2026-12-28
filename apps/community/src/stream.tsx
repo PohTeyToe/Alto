@@ -159,6 +159,14 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     const box = scroller.current;
     if (box && atBottom.current) scrollTo(box, box.scrollHeight);
   }, [newest?.id, waiting.length, !!stream]);
+  // A long message is drawn a moment after it came (alto-ui/markdown): the foot stays in view then, too.
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const sizes = new ResizeObserver(() => atBottom.current && scrollTo(box, box.scrollHeight));
+    sizes.observe(box.firstElementChild!);
+    return () => sizes.disconnect();
+  }, []);
   // Read up to the newest while the page is in view.
   useEffect(() => {
     if (!newest || newest.n <= 0) return;
@@ -319,7 +327,8 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
         className="stream-scroll"
         onScroll={(e) => {
           const box = e.currentTarget;
-          atBottom.current = footIn(box);
+          // One drawn since the page went to the foot itself leaves them there: only going up is leaving it.
+          atBottom.current = footIn(box) || (atBottom.current && box.scrollTop >= put.current);
           if (Math.abs(box.scrollTop - put.current) > 50) search.current.over = true;
           if (rests !== undefined && Math.abs(box.scrollTop - rests) > 2) setRests(undefined);
           note();
