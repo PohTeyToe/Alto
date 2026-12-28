@@ -37,12 +37,16 @@ const DRIVE_LIMITS = {
  * each folder above it, had been where it was (`since`, one for each name of the path).
  *
  * Kept are a file's last departures (`perFile`), and the last of all a person's files (`files`) and folders (`folders`). A
- * name an app gives (alto.setTitle) is no departure: it changes as somebody types. The address of a file they handed over
+ * name an app gives (alto.setTitle) changes as somebody types: what it leaves is remembered only where the file had stood
+ * there for `byApp.stoodMs`, or for `byApp.sharedMs` if somebody else can open it (AppStore reached) and may have the
+ * address. Those are counted apart (`auto`), so they put no other one out. The address of a file they handed over
  * (`kept`) stays its own for good, and past these, with any ending too (a link names a file with or without its app's): no
  * other file or folder of theirs comes to be there, or git and agents set up for that file would bring theirs what is meant
  * for it. One that was there before under its own name, "plan.md" beside "plan", keeps that.
  */
-const MOVED = { perFile: 5, files: 500, folders: 500, perPath: 10, steps: 200 };
+const MOVED = { perFile: 5, files: 500, folders: 500, perPath: 10, steps: 200, byApp: { perFile: 3, files: 500, stoodMs: 10 * 60_000, sharedMs: 60_000 } };
+/** That a file left its address (`was_file`): `path` lowercased. */
+export type Departure = { path: string; since: string; at: number; app: string; id: string };
 
 export interface Folder {
   id: string;
@@ -147,6 +151,7 @@ export class Tree {
       if (!sql.exec(`SELECT 1 FROM pragma_table_info(?) WHERE name = 'since'`, table).toArray().length) sql.exec(`ALTER TABLE ${table} ADD COLUMN since INTEGER`);
     }
     sql.exec(`CREATE TABLE IF NOT EXISTS was_file (path TEXT NOT NULL, since TEXT, at INTEGER NOT NULL, app TEXT NOT NULL, id TEXT NOT NULL, kept INTEGER)`);
+    if (!sql.exec(`SELECT 1 FROM pragma_table_info('was_file') WHERE name = 'auto'`).toArray().length) sql.exec(`ALTER TABLE was_file ADD COLUMN auto INTEGER`);
     sql.exec(`CREATE TABLE IF NOT EXISTS was_folder (path TEXT NOT NULL, since TEXT NOT NULL, at INTEGER NOT NULL, became TEXT NOT NULL)`);
     for (const table of ["was_file", "was_folder"]) sql.exec(`CREATE INDEX IF NOT EXISTS ${table}_path ON ${table} (path)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS last_step (one INTEGER PRIMARY KEY, at INTEGER NOT NULL)`);
@@ -338,9 +343,10 @@ export class Tree {
 
   /**
    * Renames a file. A person's name (`auto` false) is refused on a taken name and sticks; an app's
-   * (alto.setTitle, `auto`) takes the next free one, and only while nobody renamed the file.
+   * (alto.setTitle, `auto`) takes the next free one, and only while nobody renamed the file. `soon` gets an
+   * address an app's leaves that is remembered (leftByApp) only if somebody else can open the file (MOVED).
    */
-  rename(app: string, id: string, raw: unknown, { auto = false, from }: { auto?: boolean; from?: string } = {}): DriveFile {
+  rename(app: string, id: string, raw: unknown, { auto = false, from, soon }: { auto?: boolean; from?: string; soon?: (left: Departure) => void } = {}): DriveFile {
     const f = this.#needFile(app, id, from);
     if (auto && f.named) return f;
     const wanted = cleanName(raw);
@@ -355,7 +361,15 @@ export class Tree {
     const taken = this.#taken(f.folder, { app, id });
     if (!auto && taken.has(key(wanted))) throw this.#nameTaken(f.folder, wanted, "here");
     const name = auto ? freeName(wanted, taken) : wanted;
+    // "Plan" again for "Plan (2)": it stays where it is, since then.
+    if (name === f.name) return f;
     if (!auto) this.#leaves(app, id);
+    else {
+      const left = this.#departure(app, id);
+      const stood = left ? left.at - (JSON.parse(left.since) as number[]).at(-1)! : 0;
+      if (stood >= MOVED.byApp.stoodMs) this.leftByApp(left!);
+      else if (stood >= MOVED.byApp.sharedMs) soon?.(left!);
+    }
     this.sql.exec(`UPDATE files SET name = ?, named = ?, since = ? WHERE app = ? AND id = ?`, name, auto ? null : 1, this.#step(), app, id);
     return this.get(app, id)!;
   }
@@ -436,13 +450,28 @@ export class Tree {
     return r ? [...this.#folderSince(r.folder as string), (r.since as number | null) ?? 0] : [];
   }
 
-  /** Remembers the address a file is about to leave (MOVED). A draft has none. */
-  #leaves(app: string, id: string, kept = false) {
+  /** The address a file is about to leave. A draft has none. */
+  #departure(app: string, id: string): Departure | undefined {
     const path = this.pathOf(app, id);
-    if (!path) return;
-    this.sql.exec(`INSERT INTO was_file (path, since, at, app, id, kept) VALUES (?, ?, ?, ?, ?, ?)`, key(path.join("/")), JSON.stringify(this.#fileSince(app, id)), this.#step(), app, id, kept ? 1 : null);
-    this.sql.exec(`DELETE FROM was_file WHERE kept IS NULL AND app = ?1 AND id = ?2 AND rowid NOT IN (SELECT rowid FROM was_file WHERE app = ?1 AND id = ?2 ORDER BY at DESC LIMIT ?3)`, app, id, MOVED.perFile);
-    this.sql.exec(`DELETE FROM was_file WHERE kept IS NULL AND rowid NOT IN (SELECT rowid FROM was_file ORDER BY at DESC LIMIT ?)`, MOVED.files);
+    return path && { path: key(path.join("/")), since: JSON.stringify(this.#fileSince(app, id)), at: this.#step(), app, id };
+  }
+  /** Remembers the address a file is about to leave (MOVED). */
+  #leaves(app: string, id: string, kept = false) {
+    const left = this.#departure(app, id);
+    if (!left) return;
+    this.sql.exec(`INSERT INTO was_file (path, since, at, app, id, kept) VALUES (?, ?, ?, ?, ?, ?)`, left.path, left.since, left.at, app, id, kept ? 1 : null);
+    this.#keepLast("kept IS NULL AND auto IS NULL", app, id, MOVED);
+  }
+  /** Remembers an address the app's own naming left (MOVED), while the file is here. */
+  leftByApp({ path, since, at, app, id }: Departure) {
+    if (!this.get(app, id)) return;
+    this.sql.exec(`INSERT INTO was_file (path, since, at, app, id, auto) VALUES (?, ?, ?, ?, ?, 1)`, path, since, at, app, id);
+    this.#keepLast("auto = 1", app, id, MOVED.byApp);
+  }
+  /** Of the departures `which` names, a file's last ones and the last of all stay. */
+  #keepLast(which: string, app: string, id: string, { perFile, files }: { perFile: number; files: number }) {
+    this.sql.exec(`DELETE FROM was_file WHERE ${which} AND app = ?1 AND id = ?2 AND rowid NOT IN (SELECT rowid FROM was_file WHERE ${which} AND app = ?1 AND id = ?2 ORDER BY at DESC LIMIT ?3)`, app, id, perFile);
+    this.sql.exec(`DELETE FROM was_file WHERE ${which} AND rowid NOT IN (SELECT rowid FROM was_file WHERE ${which} ORDER BY at DESC LIMIT ?)`, files);
   }
 
   /** Remembers that a folder's path became another (MOVED), which it is by now. `since`: as it was before. */
@@ -457,19 +486,21 @@ export class Tree {
 
   /**
    * The files whose address these names were before (as locate reads them, with nothing under it), the last to have it first:
-   * those of that very name, then those without its ending. Whether one has it now, locate says.
+   * those of that very name, then those without its ending; of each, those whose app's naming left it after the others.
+   * Whether one has it now, locate says.
    */
   movedFrom(segments: string[]): { app: string; id: string }[] {
     const names = segments.map(key);
     const last = names.at(-1) ?? "";
     const dot = last.lastIndexOf(".");
-    const all = [...this.#hadIt(names), ...(dot > 0 ? this.#hadIt([...names.slice(0, -1), last.slice(0, dot)]) : [])];
+    const all = [names, ...(dot > 0 ? [[...names.slice(0, -1), last.slice(0, dot)]] : [])].flatMap((at) => [...this.#hadIt(at), ...this.#hadIt(at, true)]);
     return all.filter((f, i) => all.findIndex((x) => x.app === f.app && x.id === f.id) === i).slice(0, MOVED.perPath);
   }
   #had(names: string[], id: string): boolean {
-    return this.#hadIt(names).some((f) => f.id === id);
+    return [false, true].some((auto) => this.#hadIt(names, auto).some((f) => f.id === id));
   }
-  #hadIt(names: string[]): { app: string; id: string }[] {
+  /** `auto`: those whose app's naming left it, and no others. */
+  #hadIt(names: string[], auto = false): { app: string; id: string }[] {
     const out = new Map<string, { app: string; id: string }>();
     let steps = MOVED.steps;
     // `after`: the step that led to this path. `before`: when each of its names has to have been there by, to be what lay in
@@ -478,15 +509,15 @@ export class Tree {
       if (out.size >= MOVED.perPath || steps-- <= 0) return;
       const there = (since: number[] | undefined, n = names.length) => (since ? since.length === n && since.every((s, i) => s < before[i]!) : before.every((b) => b === Infinity));
       const rows = (table: "was_file" | "was_folder", path: string[]) =>
-        this.sql.exec(`SELECT * FROM ${table} WHERE path = ? AND at > ?`, path.join("/"), after).toArray().map((r) => ({ ...r, at: r.at as number, since: r.since ? (JSON.parse(r.since as string) as number[]) : undefined }) as { at: number; since?: number[]; app: string; id: string; became: string });
-      const files = rows("was_file", names).filter((r) => there(r.since));
+        this.sql.exec(`SELECT * FROM ${table} WHERE path = ? AND at > ?`, path.join("/"), after).toArray().map((r) => ({ ...r, at: r.at as number, since: r.since ? (JSON.parse(r.since as string) as number[]) : undefined }) as { at: number; since?: number[]; app: string; id: string; became: string; auto?: number | null });
+      const files = rows("was_file", names).filter((r) => !!r.auto === auto && there(r.since));
       const folders = names.slice(1).flatMap((_, i) => rows("was_folder", names.slice(0, i + 1)).filter((r) => there(r.since, i + 1)).map((r) => ({ at: r.at, under: i + 1, became: r.became.split("/") })));
       for (const r of [...files, ...folders].sort((a, b) => b.at - a.at)) {
         if ("under" in r) walk([...r.became, ...names.slice(r.under)], r.at, [...r.became.map(() => r.at + 1), ...before.slice(r.under).map((b) => Math.min(b, r.at))]);
         else out.set(`${r.app} ${r.id}`, { app: r.app, id: r.id });
       }
       // Where the steps led it still is.
-      const here = after > 0 ? this.#find(names) : undefined;
+      const here = after > 0 && !auto ? this.#find(names) : undefined;
       if (here && !here.rest.length && key(here.name) === names.at(-1) && there(this.#fileSince(here.app, here.id))) out.set(`${here.app} ${here.id}`, { app: here.app, id: here.id });
     };
     walk(names, 0, names.map(() => Infinity));

@@ -28,7 +28,7 @@ import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, Publisher
 import { People, type AppPerson } from "./people";
 import { allowNetwork, forgetNetwork, knowsNetwork, unallowedHosts } from "./server-network";
 import { type InstanceTarget } from "./routing";
-import { liveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
+import { liveWorkerId, parseLiveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { readRequestCapped } from "./bodies";
@@ -466,6 +466,13 @@ export class AppStore extends DurableObject<Env> {
   /** Whether a LiveWorker is open to the web, as its runner says (App info and the Files app show it). */
   setOpenWeb(className: string, name: string, open: boolean) {
     this.ctx.storage.sql.exec(`UPDATE rooms SET open_web = ? WHERE class = ? AND name = ?`, open ? 1 : null, className, name);
+  }
+
+  /** Whether somebody besides its owner can open a LiveWorker: people on it, a share link that works, or the open web. */
+  reached(id: string): boolean {
+    const ref = parseLiveWorkerId(id);
+    const r = ref && this.ctx.storage.sql.exec(`SELECT open_web, link_until, EXISTS (SELECT 1 FROM grants g WHERE g.class = rooms.class AND g.name = rooms.name) AS shared FROM rooms WHERE class = ? AND name = ?`, ref.name, ref.key).toArray()[0];
+    return !!r && (!!r.open_web || !!r.shared || (typeof r.link_until === "number" && r.link_until > Date.now()));
   }
 
   /** Until when a share link of a LiveWorker's works (null: none does), as its runner says. Its owner's listing says one is on. */

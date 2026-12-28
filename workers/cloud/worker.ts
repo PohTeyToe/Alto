@@ -57,7 +57,7 @@ import { readJson } from "./bodies";
 import { gatewayResponse, isAltoGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
 import { declares, notDeclared, type Api } from "../../packages/app-bundle/src/swbn/manifest";
 import { AiAccount } from "./ai-account";
-import { appRunner, appStore, didBatch, storageDid, type StorageDid } from "./did-alias";
+import { appRunner, appStore, didBatch, keptDid, storageDid, type StorageDid } from "./did-alias";
 import type { StoreAbout } from "./app-store";
 import { type AiGrant, aiByRole, builtInRefuses } from "./roles";
 import { listedHolders, type RoleName, type RolesState } from "../../packages/app-bundle/src/app-roles";
@@ -66,7 +66,7 @@ import { parseMintPath } from "./mint-core";
 import { ownTownFile } from "./town";
 import { ConnectionsAccount } from "./connections-account";
 import { NO_KEY_MESSAGE, overLimitMessage, type InsteadAnswers } from "../dashboard/src/lib/ai-spend";
-import { DriveError, ROOT, Tree, type DriveFile, type Folder } from "./drive";
+import { DriveError, ROOT, Tree, type Departure, type DriveFile, type Folder } from "./drive";
 import { HomeRecords, type HomeAnswer, type HomeWrite } from "./home-layout";
 import { Directory as HandleDirectory, type About, type Holder, type Standing } from "./handles";
 import { DiscordLinks } from "./discord";
@@ -893,13 +893,18 @@ export class Drive extends DurableObject<Env> {
   movedFrom(segments: string[]) {
     return this.#tree.movedFrom(segments);
   }
+  /** An app named its file anew soon after it came to its address: that is remembered if somebody else can open the file, and may have it. Never waited for, so names stay in their order. */
+  async #leftSoon(left: Departure): Promise<void> {
+    const reached: boolean = await appStore(this.ctx.exports, keptDid(left.app)).reached(left.id).catch(() => false);
+    if (reached) this.#tree.leftByApp(left);
+  }
   /** One change a person (or their app) asked for; a DriveError comes back as { error } so it crosses RPC whole. */
   change(op: DriveOp): { file?: DriveFile; folder?: Folder; error?: { code: string; message: string; status: number } } {
     try {
       const t = this.#tree;
       switch (op.op) {
         case "rename":
-          return { file: t.rename(op.app, op.id, op.name, { auto: op.auto === true, from: op.from }) };
+          return { file: t.rename(op.app, op.id, op.name, { auto: op.auto === true, from: op.from, soon: (left) => this.ctx.waitUntil(this.#leftSoon(left)) }) };
         case "move":
           return { file: t.move(op.app, op.id, op.folder, op.from) };
         case "save":
