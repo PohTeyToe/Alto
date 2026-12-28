@@ -162,10 +162,23 @@ let me: string | undefined;
  * for that stroke (seen).
  */
 function optimistic(draft: BoardState, command: Statewire.Command<BoardCommands>) {
-  me ??= [...draft.strokes, ...Object.values(draft.live)].find((s) => s.by && drawn.has(s.id))?.by;
+  if (!me && drawn.size) {
+    const mine = (s: Stroke) => s.by && drawn.has(s.id);
+    me = draft.strokes.find(mine)?.by ?? Object.values(draft.live).find(mine)?.by;
+  }
   if (command.method === "commit") commit(draft, { ...command.params[0], ...(me && { by: me }) });
   else if (command.method === "undo") undo(draft, command.params[0], (s) => drawn.has(s.id) || (!!me && s.by === me));
   else if (command.method === "clear") clear(draft, command.params[0]);
+}
+
+function trace(g: CanvasRenderingContext2D, s: Stroke, k: number, ink: string, from = 0) {
+  g.strokeStyle = s.color === INK ? ink : s.color;
+  g.lineWidth = s.size * k;
+  g.beginPath();
+  g.moveTo(s.points[from] * k, s.points[from + 1] * k);
+  if (s.points.length === 2) g.lineTo(s.points[0] * k + 0.01, s.points[1] * k);
+  for (let i = from + 2; i < s.points.length; i += 2) g.lineTo(s.points[i] * k, s.points[i + 1] * k);
+  g.stroke();
 }
 
 function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
@@ -186,7 +199,19 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   /** The strokes on the board as it shows, by id. */
   const seen = () => getState()?.strokes.map((s) => s.id);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef<Stroke | null>(null);
+  const drawing = useRef<{ pointer: number; stroke: Stroke } | null>(null);
+  const frame = useRef<number>(undefined);
+  const painted = useRef<{
+    strokes?: Stroke[];
+    live: Stroke[];
+    points?: number[];
+    length: number;
+    w: number;
+    h: number;
+    dpr: number;
+    ink: string;
+    g: CanvasRenderingContext2D;
+  }>(undefined);
   const lastSent = useRef(0);
   /**
    * CSS pixels per board unit. A board is as wide as the canvas, and as tall as its ink: where the ink goes lower than
@@ -198,54 +223,54 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   const paint = useCallback(() => {
     const c = canvas.current;
     if (!c) return;
+    const { strokes, live } = getState() ?? {};
+    const active = drawing.current?.stroke;
+    const others = Object.values(live ?? {}).filter((s) => s.id !== active?.id);
     const dpr = window.devicePixelRatio || 1;
     const w = c.clientWidth;
     const h = c.clientHeight;
+    const ink = getComputedStyle(c).getPropertyValue("--ink").trim() || INK;
+    const last = painted.current;
+    const sameView = last && last.w === w && last.h === h && last.dpr === dpr && last.ink === ink;
+    const sameBoard = last && last.strokes === strokes && last.live.length === others.length && others.every((s, i) => s === last.live[i]);
+    if (sameView && sameBoard && last.points === active?.points) return;
+    const g = c.getContext("2d")!;
+    painted.current = { strokes, live: others, points: active?.points, length: active?.points.length ?? 0, w, h, dpr, ink, g };
+    if (sameView && sameBoard && !last.points && active) return trace(g, active, scale.current, ink);
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
       c.width = Math.round(w * dpr);
       c.height = Math.round(h * dpr);
     }
-    const g = c.getContext("2d")!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    const strokes = [
-      ...(state?.strokes ?? []),
-      ...Object.values(state?.live ?? {}).filter((s) => s.id !== drawing.current?.id),
-      ...(drawing.current ? [drawing.current] : []),
-    ];
-    let low = 0;
-    let right = 1;
-    for (const s of strokes)
-      for (let i = 0; i < s.points.length; i += 2) {
-        right = Math.max(right, s.points[i]! + s.size / 2);
-        low = Math.max(low, s.points[i + 1]! + s.size / 2);
-      }
-    let k = w / right;
-    if (low * k > h) k = h / low;
-    if (drawing.current) k = scale.current;
-    else scale.current = k;
-    const ink = getComputedStyle(c).getPropertyValue("--ink").trim() || INK;
     g.lineCap = "round";
     g.lineJoin = "round";
-    for (const s of strokes) {
-      g.strokeStyle = s.color === INK ? ink : s.color;
-      g.lineWidth = s.size * k;
-      g.beginPath();
-      g.moveTo(s.points[0] * k, s.points[1] * k);
-      if (s.points.length === 2) g.lineTo(s.points[0] * k + 0.01, s.points[1] * k);
-      for (let i = 2; i < s.points.length; i += 2) g.lineTo(s.points[i] * k, s.points[i + 1] * k);
-      g.stroke();
+    const all = [...(strokes ?? []), ...others];
+    if (!active) {
+      let low = 0;
+      let right = 1;
+      for (const s of all)
+        for (let i = 0; i < s.points.length; i += 2) {
+          right = Math.max(right, s.points[i]! + s.size / 2);
+          low = Math.max(low, s.points[i + 1]! + s.size / 2);
+        }
+      scale.current = w / right;
+      if (low * scale.current > h) scale.current = h / low;
     }
-  }, [state]);
+    for (const s of all) trace(g, s, scale.current, ink);
+    if (active) trace(g, active, scale.current, ink);
+  }, [getState]);
 
-  useLayoutEffect(paint, [paint]);
-  useEffect(() => {
+  useLayoutEffect(paint, [paint, state]);
+  useLayoutEffect(() => {
     const ro = new ResizeObserver(paint);
     if (canvas.current) ro.observe(canvas.current);
     // The ink follows the theme.
     const dark = matchMedia("(prefers-color-scheme: dark)");
     dark.addEventListener("change", paint);
     return () => {
+      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+      frame.current = undefined;
       ro.disconnect();
       dark.removeEventListener("change", paint);
     };
@@ -260,25 +285,42 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   };
   const onDown = (e: React.PointerEvent) => {
     // A pen or a finger, or the mouse's main button: a right or middle click draws nothing.
-    if (!state || !writer || e.button !== 0) return;
+    if (!state || !writer || drawing.current || e.button !== 0) return;
     canvas.current!.setPointerCapture(e.pointerId);
-    drawing.current = { id: crypto.randomUUID().slice(0, 18), color, size, points: point(e) };
+    drawing.current = { pointer: e.pointerId, stroke: { id: crypto.randomUUID().slice(0, 18), color, size, points: point(e) } };
     paint();
   };
-  const onMove = (e: React.PointerEvent) => {
-    const s = drawing.current;
-    if (!s) return;
+  const append = (s: Stroke, e: React.PointerEvent) => {
+    const [x, y] = point(e);
+    if (e.type === "pointerup" && s.points.at(-2) === x && s.points.at(-1) === y) return;
     if (s.points.length + 2 > MAX_POINTS) s.points = thin(s.points);
-    s.points.push(...point(e));
-    paint();
-    if (Date.now() - lastSent.current > 60) {
-      lastSent.current = Date.now();
+    s.points.push(x, y);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (drawing.current?.pointer !== e.pointerId) return;
+    const s = drawing.current.stroke;
+    append(s, e);
+    frame.current ??= requestAnimationFrame(() => {
+      frame.current = undefined;
+      const last = painted.current;
+      // Thinning replaces the path. Otherwise continue from the last painted point.
+      if (!last || last.points !== s.points || last.dpr !== (window.devicePixelRatio || 1)) return paint();
+      if (last.length === s.points.length) return;
+      trace(last.g, s, scale.current, last.ink, last.length - 2);
+      last.length = s.points.length;
+    });
+    const now = Date.now();
+    if (now - lastSent.current > 60) {
+      lastSent.current = now;
       void commands.draw({ ...s, points: [...s.points] }).catch(() => {});
     }
   };
-  const onUp = () => {
-    const s = drawing.current;
-    if (!s) return;
+  const onUp = (e: React.PointerEvent) => {
+    if (drawing.current?.pointer !== e.pointerId) return;
+    const s = drawing.current.stroke;
+    if (e.type === "pointerup") append(s, e);
+    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+    frame.current = undefined;
     drawing.current = null;
     drawn.add(s.id);
     void commands.commit(s).catch((e: unknown) => flash(errorText(e)));
