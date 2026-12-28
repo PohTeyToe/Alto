@@ -209,6 +209,23 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
     }
   };
 
+  /**
+   * For a change to somebody's role, or its end: the cloud then replaces a link they could still come back by. `heard`
+   * takes its answer, `notice` is what to say of it: nothing, where no link stopped.
+   */
+  const replacedLink = () => {
+    const before = state?.links.filter((l) => l.state === "live") ?? [];
+    let rotated = false;
+    return {
+      heard: (answer: { rotated?: unknown } | undefined) => void (rotated = !!answer?.rotated),
+      // `rotated` is lost with an answer that didn't come: then the links themselves say it.
+      notice: (now?: State) =>
+        rotated || now?.links.some((l) => l.state === "revoked" && before.some((o) => o.id === l.id))
+          ? " Links they had stopped working for everyone. Share the new link with anyone who still needs it."
+          : "",
+    };
+  };
+
   const person = (id: string) => state?.people.find((p) => p.id === id);
   const nameOf = (id: string) => {
     const p = person(id);
@@ -235,6 +252,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
     let id = "";
     let name = "";
     let pending = false;
+    const links = replacedLink();
     void run(
       {
         make: async (b) => {
@@ -248,8 +266,9 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
             if (found.id === state.owner) throw new Error(`${name} owns this file.`);
             id = found.id;
             const lowers = state.roles[id] === "editor" && role === "viewer";
-            const r = await shareCall<{ pending?: string }>(b, liveWorker, "_members", "POST", { user: id, role }, lowers ? `${name} may still be an editor` : undefined);
+            const r = await shareCall<{ pending?: string; rotated?: unknown }>(b, liveWorker, "_members", "POST", { user: id, role }, lowers ? `${name} may still be an editor` : undefined);
             pending = !!r.pending;
+            links.heard(r);
           } finally {
             whoField.current?.focus();
           }
@@ -259,33 +278,29 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
           setWho((w) => (w.trim() === raw ? "" : w));
           const as = role === "editor" ? "an editor" : "a viewer";
           // Someone with no link to the owner yet is invited: no access until they accept in their Home.
-          return pending || (now && id in now.invited) ? `Invited ${name} as ${as}. They get access once they accept.` : state.roles[id] ? `${name} is ${as} now.` : `Added ${name} as ${as}.`;
+          return pending || (now && id in now.invited) ? `Invited ${name} as ${as}. They get access once they accept.` : state.roles[id] ? `${name} is ${as} now.${links.notice(now)}` : `Added ${name} as ${as}.`;
         },
       },
       setInviteError,
     );
   }
 
-  const setRole = (id: string, role: GrantRole) =>
+  const setRole = (id: string, role: GrantRole) => {
+    const links = replacedLink();
     void run({
-      make: (b) => shareCall(b, liveWorker, "_members", "POST", { user: id, role }, role === "viewer" && state?.roles[id] === "editor" ? `${nameOf(id)} may still be an editor` : undefined),
+      make: async (b) =>
+        links.heard(await shareCall<{ rotated?: unknown }>(b, liveWorker, "_members", "POST", { user: id, role }, role === "viewer" && state?.roles[id] === "editor" ? `${nameOf(id)} may still be an editor` : undefined)),
       done: (now) => now.roles[id] === role,
-      said: () => `${nameOf(id)} is ${role === "editor" ? "an editor" : "a viewer"} now.`,
+      said: (now) => `${nameOf(id)} is ${role === "editor" ? "an editor" : "a viewer"} now.${links.notice(now)}`,
     });
+  };
 
   const remove = (id: string) => {
-    const before = state?.links.filter((l) => l.state === "live") ?? [];
-    let rotated = false;
+    const links = replacedLink();
     void run({
-      make: async (b) => {
-        rotated = !!(await takeAway<{ rotated?: { id: string } }>(b, "_members", { user: id }, `${nameOf(id)} may still have access`))?.rotated;
-      },
+      make: async (b) => links.heard(await takeAway<{ rotated?: unknown }>(b, "_members", { user: id }, `${nameOf(id)} may still have access`)),
       done: (now) => !(id in now.roles),
-      // `rotated` is lost with an answer that didn't come: then the links themselves say it.
-      said: (now) =>
-        rotated || now?.links.some((l) => l.state === "revoked" && before.some((o) => o.id === l.id))
-          ? `Removed ${nameOf(id)}. Links they had stopped working for everyone. Share the new link with anyone who still needs it.`
-          : `Removed ${nameOf(id)}.`,
+      said: (now) => `Removed ${nameOf(id)}.${links.notice(now)}`,
     });
   };
 
