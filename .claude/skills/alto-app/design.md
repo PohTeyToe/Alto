@@ -42,6 +42,8 @@ written under it.
   `.panel-name`, and `.panel-named` a field with its label. Words a person may want to copy get `user-select: text`.
 - **Few controls.** Show what is used all the time. The rest goes in a menu, or appears with what it acts on once that is
   selected.
+- **The app hears of every change.** When an app keeps what a widget shows, each control in the widget that changes it
+  hands the change to the app: writing, and also clearing, a new one, reordering, marking done and undoing.
 
 ## Which piece
 

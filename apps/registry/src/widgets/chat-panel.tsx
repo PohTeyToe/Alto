@@ -22,16 +22,18 @@ export type ChatPanelProps = {
   critter?: CritterName;
   /** The critter's color, its own without one. */
   color?: string;
-  /** The talk's own id. With another one it is a new talk, and an answer still on its way to the one before is dropped. */
+  /** The talk's own id. With another one it is a new talk, and an answer still on its way to the one before is dropped: so it is there before the talk's first message is sent, not made by onSend. */
   talk?: string;
   /** What was said so far. An app that saves each message gives them all back here, the answer too; one that keeps nothing leaves it as it was. */
   start?: Said[];
   /** Takes what was asked and all that was said before, and gives back the answer. */
   onSend?: (text: string, before: Said[]) => Promise<string>;
+  /** New chat was pressed. An app that keeps the talk answers with another `talk` and an empty `start`. */
+  onNew?: () => void;
   onCall?: (calling: boolean) => void;
 };
 
-export default function ChatPanel({ name = "Iggy", critter = "orb", color, talk: id, start, onSend, onCall }: ChatPanelProps) {
+export default function ChatPanel({ name = "Iggy", critter = "orb", color, talk: id, start, onSend, onNew, onCall }: ChatPanelProps) {
   const [said, setSaid] = useGiven(start, undefined, START);
   const [writing, setWriting] = useState(false);
   const [seconds, setSeconds] = useState<number>();
@@ -77,7 +79,7 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, talk:
   return (
     <div className="widget is-card chat-panel">
       <header>
-        <button type="button" aria-label="New chat" title="New chat" onClick={() => (talk.current++, setSaid(() => []), setWriting(false))}>
+        <button type="button" aria-label="New chat" title="New chat" onClick={() => (talk.current++, setSaid(() => []), setWriting(false), onNew?.())}>
           <HugeiconsIcon icon={PencilEdit02Icon} size={18} />
         </button>
         <span data-busy={writing || calling || undefined}>

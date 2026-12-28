@@ -20,10 +20,11 @@ function own(cells: Cells): number {
   return wins("O") ?? wins("X") ?? open[Math.floor(Math.random() * open.length)]!;
 }
 
-/** `onMove`: gives back the cell the other one takes, 0 to 8. */
-export default function TicTacToeWidget({ name = "Pip", onMove = async (cells) => own(cells) }: { name?: string; onMove?: (cells: Cells) => Promise<number> }) {
+/** `onMove`: gives back the cell the other one takes, 0 to 8. `onChange`: the board after each move, and the empty one of a new game. */
+export default function TicTacToeWidget({ name = "Pip", onMove = async (cells) => own(cells), onChange }: { name?: string; onMove?: (cells: Cells) => Promise<number>; onChange?: (cells: Cells) => void }) {
   const [cells, setCells] = useState(EMPTY);
   const [score, setScore] = useState({ X: 0, O: 0, draw: 0 });
+  const put = (next: Cells) => (setCells(next), onChange?.(next));
   const line = lineOf(cells);
   const winner = line ? cells[line[0]!]! : free(cells).length ? undefined : "draw";
   const marks = 9 - free(cells).length;
@@ -33,7 +34,7 @@ export default function TicTacToeWidget({ name = "Pip", onMove = async (cells) =
     let gone = false;
     const timer = setTimeout(async () => {
       const cell = await onMove(cells).catch(() => own(cells));
-      if (!gone) setCells(cells.map((was, i) => (i === (cells[cell] === null ? cell : own(cells)) ? "O" : was)));
+      if (!gone) put(cells.map((was, i) => (i === (cells[cell] === null ? cell : own(cells)) ? "O" : was)));
     }, 650);
     return () => {
       gone = true;
@@ -55,7 +56,7 @@ export default function TicTacToeWidget({ name = "Pip", onMove = async (cells) =
             disabled={!!mark || !!winner || theirs}
             data-mark={mark}
             data-won={line?.includes(i) || undefined}
-            onClick={() => setCells(cells.map((was, j) => (j === i ? "X" : was)))}
+            onClick={() => put(cells.map((was, j) => (j === i ? "X" : was)))}
           >
             {mark && <HugeiconsIcon icon={mark === "X" ? Cancel01Icon : CircleIcon} size={30} />}
           </button>
@@ -67,7 +68,7 @@ export default function TicTacToeWidget({ name = "Pip", onMove = async (cells) =
         </span>
         <strong role="status">{winner === "X" ? "You won" : winner === "O" ? `${name} won` : winner ? "A draw" : theirs ? "Thinking" : "Your turn"}</strong>
         {winner ? (
-          <button type="button" onClick={() => setCells(EMPTY)}>
+          <button type="button" onClick={() => put(EMPTY)}>
             Play again
           </button>
         ) : (
