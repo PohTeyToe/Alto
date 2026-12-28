@@ -55,28 +55,29 @@ export async function keepOnBuild(
     running = start(next, grants, counted);
     if (revision !== mine) changed();
   };
+  /** Only for a frame that is gone and can't come back: one that runs isn't ended by a look that failed. */
   const fail = (error: unknown) => {
     if (!ended) on.failed(error);
   };
+  /** Looks for a newer build. One that can't be read ends nothing: the frame stays, and so does the wait for a build found before. */
   const changed = () => {
     const mine = ++revision;
     if (!running) return;
-    waiting?.();
-    waiting = undefined;
     void getApp(target.id).then((next) => {
       if (mine !== revision || !running) return;
+      waiting?.();
+      waiting = undefined;
       if (!next || next.hash === target.hash || next.bundleId !== target.bundleId) return;
       waiting = whenQuiet({
         ...use,
         move: (placed) => {
-          if (mine !== revision) return;
+          // A look since has no answer yet, or couldn't be read: once the frame runs again, another one.
+          const looks = mine !== revision;
           pause(placed, next.name);
-          void run(next).catch(fail);
+          void run(next).then(() => looks && changed()).catch(fail);
         },
       });
-    }, (error) => {
-      if (mine === revision) fail(error);
-    });
+    }, (error) => console.warn("[alto] couldn't look for a newer build:", error instanceof Error ? error.name : "unknown"));
   };
   const off = onAppsChanged(changed);
   try {
