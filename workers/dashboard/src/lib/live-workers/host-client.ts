@@ -302,9 +302,11 @@ export async function discoverHost(origin: string, doFetch: typeof fetch = fetch
     // A network error, an answer without CORS (a site that isn't an Alto host), or the browser refusing a host on the
     // user's own network (Local Network Access): the page can't tell which.
     // An http address is this computer's own (hostOrigin), and Safari lets no https page reach it.
-    if (origin.startsWith("http:") && globalThis.location?.protocol === "https:")
-      throw new HostError("no-host", `Couldn't reach ${host}. Check that the host is running and the address is right. If your browser asks, allow Alto to reach this computer, then try again. Safari can't use an http address from here; there the host needs https.`);
-    throw new HostError("no-host", `Couldn't reach ${host}'s sign-in. Check the address. If the host is on your own network, allow Alto to access it when your browser asks.`);
+    const browser =
+      origin.startsWith("http:") && globalThis.location?.protocol === "https:"
+        ? "If your browser asks, allow Alto to reach this computer, then try again. Safari can't use an http address from here; there the host needs https."
+        : "If the host is on your own network, allow Alto to access it when your browser asks.";
+    throw new HostError("no-host", `Couldn't reach ${host}. Check that the host is running and the address is right. ${browser}`);
   }
   if (!res.ok) throw notHost(`it has no sign-in for Alto (${DISCOVERY_PATH} answered ${res.status}).`);
   const text = await res.text();
