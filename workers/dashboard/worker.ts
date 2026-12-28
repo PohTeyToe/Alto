@@ -241,6 +241,22 @@ function sessionOf(request: Request, env: Env, ctx: Ctx) {
   return resolving;
 }
 
+/**
+ * The request's sign-in and what refuses it: what a page, the check it asks for (arrived) and DBAT go by, so a new gate is
+ * added here, for all three. `refusal`: the answer in its place, for someone signed in: `members` (Members only), else an
+ * address that isn't confirmed or the Discord. Nobody signed in is refused nothing here. `unsure`: nobody, but not for
+ * certain (accounts unreachable): no sign-out.
+ */
+async function gatedSession(request: Request, env: Env, ctx: Ctx) {
+  // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
+  if (!signInReady(env)) return { session: null, setCookies: [], unread: false, unsure: false, members: null, refusal: null };
+  const { session, setCookies, refused, resolvedWithoutWebSession, unread } = await sessionOf(request, env, ctx);
+  const members = membersOnly(env) && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
+  const gate = members ? null : await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request));
+  const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
+  return { session, setCookies, unread, unsure, members, refusal: members ?? gate };
+}
+
 /** The sign-in's token cookies for this request: only these are renewed (workers/dashboard/renewal.ts). */
 function names(request: Request, env: Env): TokenNames {
   return tokenCookieNames(request, signInOf(env, request).clientId);
@@ -684,13 +700,10 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
     const shell = notFound(await appFile(request, env), nowhere);
     return atLanding && words ? withWords(shell, request, env, words) : shell;
   }
-  // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
-  const { session, setCookies, refused = false, resolvedWithoutWebSession = false, unread: unknown = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
-  // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out.
-  const unsureSession = unknown || (signInReady(env) && signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) }));
-  const members = membersOnly(env) ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
+  const { session, setCookies, unread: unknown, unsure, ...found } = await gatedSession(request, env, ctx);
+  const members = found.members ?? (membersOnly(env) && !session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null);
   // The Discord gate (discord-gate.ts): for someone signed in, and at a link to a cloud file, for someone signed out too.
-  const gate = members ? null : session ? await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request)) : read && isPageLoad(request) && !unsureSession ? sharedFilePage(request, env) : null;
+  const gate = members ? null : session ? found.refusal : read && isPageLoad(request) && !unsure ? sharedFilePage(request, env) : null;
   const no = members ?? gate;
   // The landing page's own: for someone signed in who may not have the shell, and for what reads a text without loading a page.
   // Not Explore for someone yet to join the Discord: its + sends people to sign in and back to it, so the gate asks them there.
@@ -702,7 +715,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const guest = !session && (atHome || atLanding || (read && isGuestPage(pathname)) || nowhere || unknown || !isPageLoad(request));
   if (members && session) noteRefusedSignIn(request, session, env, ctx);
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages; left as it is when the sign-in is unsure.
-  const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsureSession ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
+  const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
   // A page that is refused is the refusal's own plain page (members-only.ts page), as a file's is the refusal itself: not the landing page, which nobody signed out is shown in the shell's place.
   const answer = guest ? null : no;
   const shell = answer ?? notFound(await appFile(request, env), nowhere);
@@ -725,11 +738,9 @@ const passedCookie = (yes: boolean): string => `${PASSED_COOKIE}=${yes ? 1 : ""}
  */
 async function arrived(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (request.headers.get("sec-fetch-site") !== "same-origin") return Response.json({ error: "own-page-only" }, { status: 403, headers: { "Cache-Control": "no-store" } });
-  const { session, setCookies, refused = false, resolvedWithoutWebSession = false, unread: unknown = false } = await sessionOf(request, env, ctx);
-  const unsure = unknown || signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
-  const no = (membersOnly(env) && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null) ?? (await discordRefusal(request, session, env, env.CLOUD, false));
+  const { session, setCookies, unsure, refusal: no } = await gatedSession(request, env, ctx);
   const broker = env.CLOUD && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
-  return withCookies(Response.json({ refused: !!session && !!no }, { headers: { "Cache-Control": "no-store" } }), [...setCookies, ...broker, ...(unsure ? [] : [passedCookie(!!session && !no)])]);
+  return withCookies(Response.json({ refused: !!no }, { headers: { "Cache-Control": "no-store" } }), [...setCookies, ...broker, ...(unsure ? [] : [passedCookie(!!session && !no)])]);
 }
 
 /** The shell's page as a 404, where nothing can be at the address (`nowhere`). A file that is there (/static/alto.mp4) is itself. */
@@ -1267,12 +1278,8 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
     sandboxes: sandboxesOf(env),
     members: extraMembers(env),
     session: async () => {
-      if (!signInReady(env)) return { session: null, setCookies: [] };
-      const { session, setCookies, refused, resolvedWithoutWebSession } = await sessionOf(request, env, ctx);
       // Signed out is no refusal here: the sign-in page sends them to sign in.
-      const no = (membersOnly(env) && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null) ?? (await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request)));
-      // No session, yet sign-in cookies that accounts didn't refuse: it couldn't be renewed now, not signed out.
-      const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
+      const { session, setCookies, unsure, refusal: no } = await gatedSession(request, env, ctx);
       return { session: no ? null : dbatSession(session), setCookies, refusal: no, ...(unsure ? { unsure: true } : {}) };
     },
   };
