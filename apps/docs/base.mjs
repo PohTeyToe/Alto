@@ -161,7 +161,7 @@ import { carried, lay } from 'alto-ui/lay';
       ref.current = el;
 `,
 `    ref: (el: HTMLElement | null) => {
-      if (!el && ref.current && document.activeElement === ref.current) held.current = caretIn(ref.current);
+      if (!el) held.current = ref.current && document.activeElement === ref.current ? caretIn(ref.current) : null;
       ref.current = el;
 `,
     ],

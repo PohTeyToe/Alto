@@ -79,7 +79,7 @@ export function DocEditable({ as = 'div', value, onChange, placeholder, readOnly
 
   return createElement(as, {
     ref: (el: HTMLElement | null) => {
-      if (!el && ref.current && document.activeElement === ref.current) held.current = caretIn(ref.current);
+      if (!el) held.current = ref.current && document.activeElement === ref.current ? caretIn(ref.current) : null;
       ref.current = el;
       if (typeof innerRef === 'function') innerRef(el);
       else if (innerRef) (innerRef as { current: HTMLElement | null }).current = el;
