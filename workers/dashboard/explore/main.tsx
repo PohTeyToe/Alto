@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { keepPlaces } from "alto-ui/places";
 import "./ds/tokens.css";
 import "./ds/bundle.css";
 import { Explore } from "./Explore";
@@ -32,6 +33,8 @@ onChunkFailed(async (error) => {
 resumeHandoff();
 // The scrollbar's width, which the page keeps as room while a dialog holds it still (explore.css html:has).
 document.documentElement.style.setProperty("--scrollbar", `${innerWidth - document.documentElement.clientWidth}px`);
+
+keepPlaces({ key: "alto:explore-places", page: () => location.pathname });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, type MouseEvent } from "react";
+import { goToPlace, leavePlace } from "alto-ui/places";
 import docs from "virtual:docs";
 import { FreshDocLink } from "./FreshDocLink";
 import legal from "virtual:legal";
@@ -131,6 +132,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   const [focusOnOpen, setFocusOnOpen] = useState(false);
   /** To another of them, without a page load. */
   const turnTo = (to: string, replace = false) => {
+    leavePlace();
     if (!shell && page !== "docs") setFocusOnOpen(!replace && pageAt(to) === "docs");
     // When only the anchor changes the reader stays mounted. Other anchors are handled by the new page.
     if (to.includes("#") && to.split("#")[0] === path) toHeading(to.slice(to.indexOf("#")));
@@ -139,6 +141,10 @@ export function Explore({ shell }: { shell?: InShell }) {
     setPath(location.pathname);
     if (!location.hash) scrollTo({ top: 0, behavior: "instant" });
   };
+  // Back on one of them. In the shell its page does this (src/pages/Explore.tsx), as it is what scrolls.
+  useLayoutEffect(() => {
+    if (!shell) goToPlace();
+  }, [path, shell]);
   useEffect(() => {
     const linked = page === "explore" && docsLink();
     if (linked) turnTo(linked, true);

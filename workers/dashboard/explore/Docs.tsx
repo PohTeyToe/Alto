@@ -1,6 +1,7 @@
 // Guides and examples in the standalone site and the Alto shell. Only this reader loads the articles.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { escapes } from "alto-ui/keys";
+import { goToPlace } from "alto-ui/places";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
 import { FreshDocLink } from "./FreshDocLink";
@@ -124,6 +125,9 @@ function Outline({ doc, drawn, children }: { doc: Doc; drawn: boolean; children?
       if (page.scrollHeight - page.clientHeight - page.scrollTop <= 1) {
         const linked = headings.find((h) => h === document.activeElement) ?? headings.find((h) => "#" + h.id === location.hash);
         if (linked && linked.getBoundingClientRect().top >= line - 10) return setCurrent(linked.id);
+        // Scrolled here by the reader: the last one in view.
+        const last = page.scrollTop > 0 && headings.find((h) => h.getBoundingClientRect().top < innerHeight);
+        if (last) return setCurrent(last.id);
       }
       setCurrent(headings.find((h) => h.getBoundingClientRect().top <= line)?.id ?? "");
     };
@@ -324,6 +328,8 @@ function Body({ doc, chapter, onDrawn }: { doc: Doc; chapter: ReturnType<typeof 
     }
     // With a cached chapter there was no wait. Focus is still on the control that opened the section.
     toHeading(location.hash, from.current ?? document.activeElement);
+    // Back here, it goes on where it was left.
+    goToPlace();
     onDrawn(doc);
   }, [doc, onDrawn, pages]);
   return pages ? <ArticleBody html={pages[doc.slug]!} enhance={decorateBlock} /> : <Waiting />;
@@ -407,67 +413,29 @@ export default function Docs({ article, go, missing, focusOnOpen }: { article?: 
     }
     previous.current = doc;
   }, [doc]);
-  // An outline jump creates two places to read. After Back or Forward the reader can move
-  // on from either place. Keep that entry up to date once scrolling stops.
+  // Back or Forward within this article: alto-ui/places goes to where the reader left it. The section in the address gets
+  // the focus as well when it is in view there, or when nothing has it (Firefox).
   useEffect(() => {
-    if (!doc) return;
     const path = location.pathname;
-    const scroller = root.current?.closest(".main") ?? window;
-    let frame = 0;
-    let settled: ReturnType<typeof setTimeout>;
-    function save() {
-      if (location.pathname === path && (location.hash || history.state?.docTop !== undefined)) rememberPosition();
-    }
-    // Older versions of Safari have no scrollend.
-    function scrolling() {
-      clearTimeout(settled);
-      settled = setTimeout(save, 160);
-    }
-    const event = "onscrollend" in scroller ? "scrollend" : "scroll";
-    const listener = event === "scrollend" ? save : scrolling;
-    // Restore after the browser's own scroll. Don't let a pending save cross history entries.
-    function restore(event: PopStateEvent) {
-      clearTimeout(settled);
-      cancelAnimationFrame(frame);
-      if (location.pathname !== path) return;
-      const top: unknown = event.state?.docTop;
-      frame = requestAnimationFrame(() => {
-        if (typeof top === "number") scroller.scrollTo({ top, behavior: "instant" });
-        else if (location.hash) toHeading(location.hash);
-      });
-    }
-    scroller.addEventListener(event, listener, { passive: true });
-    window.addEventListener("popstate", restore);
-    return () => {
-      clearTimeout(settled);
-      scroller.removeEventListener(event, listener);
-      window.removeEventListener("popstate", restore);
-      cancelAnimationFrame(frame);
+    const back = () => {
+      if (!doc || location.pathname !== path || !location.hash) return;
+      const top = document.getElementById(location.hash.slice(1))?.getBoundingClientRect().top ?? -1;
+      if ((top < 0 || top > innerHeight) && document.activeElement !== document.body) return;
+      toHeading(location.hash);
+      goToPlace();
     };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
   }, [doc]);
-  // Back should restore the line where the reader followed the link, including in the shell's scroller.
-  function rememberPosition() {
-    const docTop = root.current?.closest(".main")?.scrollTop ?? scrollY;
-    if (history.state?.docTop !== docTop) history.replaceState({ ...history.state, docTop }, "");
-  }
-  function visit(href: string) {
-    if (doc && href.startsWith(docPath(doc) + "#")) rememberPosition();
-    go(href);
-  }
   function follow(e: MouseEvent) {
-    if (!plainPress(e) || e.defaultPrevented) return;
-    const link = (e.target as Element).closest("a");
-    const href = link?.getAttribute("href");
+    const href = plainPress(e) && (e.target as Element).closest("a[data-doc]")?.getAttribute("href");
     if (!href) return;
-    // The outline and the links on headings let the browser do the jump.
-    if (doc && href.startsWith("#")) rememberPosition();
-    if (!link?.hasAttribute("data-doc")) return;
     e.preventDefault();
-    visit(href);
+    go(href);
   }
   return (
     <div ref={root} className="ex-docs" lang="en" data-deploy-check="docs" onClick={follow}>
-      {article ? <Article {...article} go={visit} /> : <Index go={go} missing={missing} />}
+      {article ? <Article {...article} go={go} /> : <Index go={go} missing={missing} />}
     </div>
   );
 }

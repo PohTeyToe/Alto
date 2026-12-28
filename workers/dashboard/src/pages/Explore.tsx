@@ -10,7 +10,8 @@ import "../../explore/explore.css?scoped";
 import "../../explore/docs.css?scoped";
 import "../../../../apps/examples/gallery/diagram.css?scoped";
 import "../../explore/dark.css?scoped";
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { goToPlace, keepPlaces } from "alto-ui/places";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, GUEST_APPS } from "../../explore/Explore";
@@ -61,9 +62,13 @@ export function Explore() {
   const close = () => (setOpen(false), setKept(null));
   const opened = open && info?.path === path;
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
-  // Each of them starts at its top, but at a heading its link names: the shell's page is what scrolls. Drawn for its tab's picture (components/LiveTab.tsx) it is in no page.
+  // Each of them starts at its top, but at a heading its link names, or on the way back where it was left: the shell's page is what scrolls. Drawn for its tab's picture (components/LiveTab.tsx) it is in no page.
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => void (location.hash || root.current?.closest(".main")?.scrollTo(0, 0)), [path]);
+  useLayoutEffect(() => {
+    const main = root.current?.closest(".main");
+    return main ? keepPlaces({ key: "alto:explore-places", page: () => location.pathname, scroller: main }) : undefined;
+  }, []);
+  useEffect(() => void (goToPlace() || location.hash || root.current?.closest(".main")?.scrollTo(0, 0)), [path]);
   return (
     // The shell's .main scrolls. self-start lets the page grow past the viewport so its background reaches the footer.
     // Mirror the shell's top and bottom padding so the background also covers the header and the phone's safe area.
