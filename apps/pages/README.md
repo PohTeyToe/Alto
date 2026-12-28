@@ -11,6 +11,11 @@ both changed the same words both versions stand, one below the other
 (`alto-ui/lay-blocks`). An agent's edit replaces the block. The editor is Lexical (`src/editor.ts`); a
 block's words are inline Markdown (`backend/src/doc.ts` says how).
 
+- **Markdown to-dos.** When you copy or download Markdown, Pages indents each
+  extra line of a to-do two spaces past its list marker. Import and paste keep
+  those lines under the same checkbox. A new list marker starts another item,
+  even when nested. A blank line ends the to-do. Pages adds a backslash before
+  a blank line or list marker that belongs to the to-do's text.
 - **Markdown tables.** When you import or paste plain text, Pages stops before
   changing the page if a table exceeds 200 rows (including the header) or 20
   columns. The alert gives the table's starting line so you can split it and try again.
