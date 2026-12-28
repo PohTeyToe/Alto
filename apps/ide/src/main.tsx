@@ -230,7 +230,7 @@ function useEdits(project: Writes) {
         for (const [id, { path }] of [...coming]) {
           if (files.some((f) => f.id === id)) continue;
           const text = this.take(id);
-          if (text?.trim()) latest.current.unmade(id, path, text);
+          if (text?.trim() && !removing.has(id)) latest.current.unmade(id, path, text);
         }
         for (const [id, edit] of Object.entries(typed)) {
           const file = files.find((f) => f.id === id);
@@ -265,6 +265,9 @@ function Project({ worker }: { worker: LiveWorker }) {
     return toast.id;
   };
   const say = (e: unknown) => void tell(errorText(e));
+  // Words that are only in a notice, till it is closed: Alto restarting the page waits for it.
+  const offering = useRef(false);
+  offering.current = toasts.some((t) => t.action);
   const untell = (id: number) => setToasts((all) => all.filter((t) => t.id !== id));
   const files = state?.files;
   /** What was in the new files that weren't made, each with the notice that offers it. */
@@ -298,7 +301,7 @@ function Project({ worker }: { worker: LiveWorker }) {
     const leave = () => void edits.flush();
     document.addEventListener("keydown", onKey);
     addEventListener("pagehide", leave);
-    const stop = alto.onRestart(async () => (await edits.flush()) && !edits.waiting());
+    const stop = alto.onRestart(async () => (await edits.flush()) && !edits.waiting() && !offering.current);
     return () => {
       document.removeEventListener("keydown", onKey);
       removeEventListener("pagehide", leave);
@@ -315,6 +318,8 @@ function Project({ worker }: { worker: LiveWorker }) {
   const [removing, setRemoving] = useState<{ open: boolean; file?: File }>({ open: false });
   /** The file whose other version is shown, where someone else changed the lines typed here. */
   const [comparing, setComparing] = useState<{ open: boolean; id?: string }>({ open: false });
+  /** The files this page is renaming: the path the project had last confirmed (`from`), the names asked for since, and how many are on their way. */
+  const [renaming] = useState(() => new Map<string, { from: string; asked: string[]; going: number }>());
   /** Whether the person did anything here since they last named a file: a refusal then doesn't take their place. */
   const wentOn = useRef(false);
   useEffect(() => {
@@ -358,6 +363,33 @@ function Project({ worker }: { worker: LiveWorker }) {
     if (naming.open && naming.text) tell("The new file isn't made yet.", { ...HERE, action: { label: "Name it", run: () => setNaming({ ...naming, open: true }) } });
   }
 
+  /**
+   * Gives `file` the name `path`, over the one the page showed. That one may be this page's own, still on its way, and be
+   * refused: this one then goes again, over what the project had. Somebody else's name since is never written over, as
+   * the project has another path by then than either.
+   */
+  async function rename(file: File, path: string) {
+    const { id } = file;
+    const now = renaming.get(id) ?? { from: file.path, asked: [], going: 0 };
+    renaming.set(id, now);
+    now.asked.push(path);
+    now.going++;
+    try {
+      for (let saw = file.path; ; saw = now.from) {
+        try {
+          await commands.rename(id, path, saw);
+          break;
+        } catch (e) {
+          // Over what the project had confirmed by then, and refused all the same: that is somebody else's.
+          if (refusedAs(e) !== "changed" || saw === now.from || !now.asked.includes(file.path)) throw e;
+        }
+      }
+      now.from = path;
+    } finally {
+      if (!--now.going) renaming.delete(id);
+    }
+  }
+
   /** The dialog closes as it is pressed: the page shows the name at once (optimistic), and the project's answer may be long in coming. */
   async function name(e: FormEvent) {
     e.preventDefault();
@@ -370,16 +402,19 @@ function Project({ worker }: { worker: LiveWorker }) {
     const id = file?.id ?? crypto.randomUUID();
     if (!file) show(id);
     try {
-      await (file ? commands.rename(id, path, file.path) : commands.create(id, path, naming.text));
+      await (file ? rename(file, path) : commands.create(id, path, naming.text));
     } catch (e) {
       const code = refusedAs(e);
       // Nobody refused it: it may be there, or still go. If it isn't, `unmade` offers what was in it.
       if (code === undefined) return say(e);
-      const text = file ? undefined : takeBack(id);
+      const text = file ? undefined : (takeBack(id) ?? naming.text);
       if (!file) {
         setTabs((now) => now?.filter((other) => other !== id));
         setFront((now) => (now === id ? current?.id : now));
       }
+      // Another name was given since, which counts: what becomes of that one is said.
+      const last = renaming.get(id)?.asked.at(-1);
+      if (last !== undefined && last !== path) return;
       const now = file && getState()?.files.find((f) => f.id === id);
       // Opened again meanwhile, over the name that was refused.
       if (now) setNaming((other) => (other.file?.id === id && other.file.path === path ? { ...other, file: now } : other));
