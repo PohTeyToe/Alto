@@ -25,7 +25,7 @@ import { lay } from "alto-ui/lay";
 import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { notAsRead, unsaid } from "alto-ui/as-seen";
+import { notAsRead } from "alto-ui/as-seen";
 import { revOf, sameNote, samePicture, type Saw } from "./saw";
 import { place } from "./order";
 
@@ -228,13 +228,11 @@ const BaselineHost = resource((file: BaselineFile) => {
     },
   });
 
-  /** An agent's change of a note's words, or its removal: only over the note it read (`rev`). What it says to one that names none. `to`: what it writes; words that are there already are its own call, sent again. */
-  const asRead = (id: number, rev: string | undefined, to?: string): { note?: string } => {
+  /** An agent's change of a note's words, or its removal: only over the note it read (`rev`). `to`: what it writes; words that are there already are its own call, sent again. */
+  const asRead = (id: number, rev: string | undefined, to?: string) => {
     const there = state.notes.find((n) => n.id === id);
-    if (!there || there.text === to) return {};
-    if (rev === undefined) return { note: unsaid("rev") };
-    if (rev !== revOf(there)) throw new StatewireReject(`Nothing was done. ${notAsRead("That note", revOf(there), there.text)}`, { code: "stale" });
-    return {};
+    if (!there || there.text === to || (!there.text && there.picture === undefined)) return;
+    if (rev !== revOf(there)) throw new StatewireReject(`Nothing was done. ${notAsRead("That note", rev, revOf(there), there.text)}`, { code: "stale" });
   };
   const mcp = useMcpServer({
     name: "baseline",
@@ -256,11 +254,11 @@ const BaselineHost = resource((file: BaselineFile) => {
         parameters: { type: "object", properties: { id: { type: "integer" }, text: { type: "string" }, rev: { type: "string" } }, required: ["id", "text"] },
         annotations: { idempotentHint: true },
         execute: async ({ id, text, rev }, { caller }) => {
-          const said = asRead(id, rev, text);
+          asRead(id, rev, text);
           const done = commands.as(caller).change(id, text);
           // Before anything is waited for: another call may change it.
           const now = state.notes.find((n) => n.id === id);
-          return { ...(await done), ...(now && { rev: revOf(now) }), ...said };
+          return { ...(await done), ...(now && { rev: revOf(now) }) };
         },
       }),
       move: tool({
@@ -273,9 +271,9 @@ const BaselineHost = resource((file: BaselineFile) => {
         description: "Removes a note by its id. rev: the one list or change answered for it. Refused where somebody has changed it since, with what it says now.",
         parameters: { type: "object", properties: { id: { type: "integer" }, rev: { type: "string" } }, required: ["id"] },
         annotations: { destructiveHint: true, idempotentHint: true },
-        execute: async ({ id, rev }, { caller }) => {
-          const said = asRead(id, rev);
-          return { ...(await commands.as(caller).remove(id)), ...said };
+        execute: ({ id, rev }, { caller }) => {
+          asRead(id, rev);
+          return commands.as(caller).remove(id);
         },
       }),
     },

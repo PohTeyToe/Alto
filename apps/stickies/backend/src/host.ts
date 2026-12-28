@@ -23,7 +23,7 @@ import { StatewireReject, useStatewireCommands, useStatewireState } from "statew
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { asSeen, markOf, notAsRead, unsaid } from "alto-ui/as-seen";
+import { asSeen, markOf, notAsRead } from "alto-ui/as-seen";
 import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, written, type Color, type Note, type State } from "./board";
 
 export type { State };
@@ -177,13 +177,10 @@ const StickiesHost = resource((file: StickiesFile) => {
     },
   });
 
-  /** An agent's change of a sticky's words, or its removal: only over the words it read (`rev`). What it says to one that names none. `to`: what it writes; words that are there already are its own call, sent again. */
-  const asRead = (id: string, rev: string | undefined, to?: string): { note?: string } => {
+  /** An agent's change of a sticky's words, or its removal: only over the words it read (`rev`). `to`: what it writes; words that are there already are its own call, sent again. */
+  const asRead = (id: string, rev: string | undefined, to?: string) => {
     const text = state.notes.find((n) => n.id === id)?.text;
-    if (!text || text === to) return {};
-    if (rev === undefined) return { note: unsaid("rev") };
-    if (rev !== markOf(text)) throw new StatewireReject(`Nothing was done. ${notAsRead("That sticky", markOf(text), text)}`, { code: "stale" });
-    return {};
+    if (text && text !== to && rev !== markOf(text)) throw new StatewireReject(`Nothing was done. ${notAsRead("That sticky", rev, markOf(text), text)}`, { code: "stale" });
   };
   const mcp = useMcpServer({
     name: "stickies",
@@ -205,15 +202,15 @@ const StickiesHost = resource((file: StickiesFile) => {
         },
       }),
       write: tool({
-        description: `Replaces a sticky's text, by its id, with up to ${MAX_CHARS} characters. rev: the one list or write answered for the text you change. Refused where somebody has written on it since, with what it says now. Answers its id and new rev.`,
+        description: `Replaces a sticky's text, by its id, with up to ${MAX_CHARS} characters. rev: the one list or write answered for the text you change; a blank one needs none. Refused where somebody has written on it since, with what it says now. Answers its id and new rev.`,
         parameters: { type: "object", properties: { id: { type: "string" }, text: { type: "string" }, rev: { type: "string" } }, required: ["id", "text"] },
         annotations: { idempotentHint: true },
         execute: async ({ id, text, rev }, { caller }) => {
-          const said = asRead(id, rev, text);
+          asRead(id, rev, text);
           const done = commands.as(caller).write(id, text);
           // Before anything is waited for: another call may write on it.
           const now = state.notes.find((n) => n.id === id);
-          return { ...(await done), ...(now && { rev: markOf(now.text) }), ...said };
+          return { ...(await done), ...(now && { rev: markOf(now.text) }) };
         },
       }),
       paint: tool({
@@ -229,12 +226,12 @@ const StickiesHost = resource((file: StickiesFile) => {
         execute: ({ id, x, y }, { caller }) => commands.as(caller).move(id, x, y),
       }),
       remove: tool({
-        description: "Takes a sticky down, by its id. It is gone for everyone on the board. rev: the one list or write answered for it. Refused where somebody has written on it since, with what it says now.",
+        description: "Takes a sticky down, by its id. It is gone for everyone on the board. rev: the one list or write answered for it; a blank one needs none. Refused where somebody has written on it since, with what it says now.",
         parameters: { type: "object", properties: { id: { type: "string" }, rev: { type: "string" } }, required: ["id"] },
         annotations: { destructiveHint: true, idempotentHint: true },
-        execute: async ({ id, rev }, { caller }) => {
-          const said = asRead(id, rev);
-          return { ...(await commands.as(caller).remove(id)), ...said };
+        execute: ({ id, rev }, { caller }) => {
+          asRead(id, rev);
+          return commands.as(caller).remove(id);
         },
       }),
     },

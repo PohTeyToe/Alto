@@ -8,7 +8,8 @@
 //           read { path }              anyone on the project: one file's text and its version
 //           write { path, text, version? }   owner, editor: makes the file, or replaces the text it had at `version`
 //           rename { from, to }        owner, editor; one already at `to` answers as renamed
-//           remove { path, version }   owner, editor: only the text it had at `version`; one already gone answers as removed
+//           remove { path, version }   owner, editor: only the text it had at `version` (an empty file asks for none); one
+//                                      already gone answers as removed
 //           wait_for_events { names?, cursor? }   statewire's: waits for `changed`
 //   Events  changed   a file written, renamed or removed, from the page or an agent
 //
@@ -25,7 +26,7 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
-import { asSeen, beginning, markOf, unsaid } from "alto-ui/as-seen";
+import { asSeen, beginning, markOf, whyNot } from "alto-ui/as-seen";
 import { GivenTexts } from "alto-ui/given-texts";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -260,14 +261,14 @@ const IdeHost = resource((project: Project) => {
         },
       }),
       remove: tool({
-        description: "Removes the file at a path, for everyone on the project. `version`: the one read, list or write answered for it. Refused where somebody has changed the file since, with the text and version it has now.",
+        description: "Removes the file at a path, for everyone on the project. `version`: the one read, list or write answered for it; only an empty file goes without. Refused where somebody has changed the file since, with the text and version it has now.",
         parameters: { type: "object", properties: { path: { type: "string" }, version: { type: "string" } }, required: ["path"] },
         annotations: { destructiveHint: true, idempotentHint: true },
         execute: async ({ path, version }, { caller }) => {
           const file = at(path);
-          if (file && version !== undefined && version !== file.version) throw new StatewireReject(`${file.path} isn't as you read it: somebody has changed it since. Nothing was removed. It is at version ${file.version} now:\n\n${beginning(file.text)}`, { code: "stale" });
+          if (file && version !== file.version && (version !== undefined || file.text)) throw new StatewireReject(`${whyNot(file.path, version, "version")} Nothing was removed. It is at version ${file.version} now:\n\n${beginning(file.text)}`, { code: "stale" });
           if (file) await commands.as(caller).remove(file.id);
-          return { removed: pathOf(path), ...(file && version === undefined && { note: unsaid("version") }) };
+          return { removed: pathOf(path) };
         },
       }),
     },

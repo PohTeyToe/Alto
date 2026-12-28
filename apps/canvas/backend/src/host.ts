@@ -25,7 +25,7 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { markOf, notAsRead, unsaid } from "alto-ui/as-seen";
+import { markOf, notAsRead } from "alto-ui/as-seen";
 
 import { endsOf, middle, turn, type Pt } from "../../src/geometry";
 import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type AgentNames, type Patch, type Peer, type Presence, type Settings, type State } from "./board";
@@ -338,17 +338,14 @@ const CanvasHost = resource((file: CanvasFile) => {
 
   /**
    * An agent's change of items' words, or their removal: only over the words it read, each by its rev; one that isn't as it
-   * read it stops the whole call. What it says to one that names none. `text`: what it writes; words that are there already are its own
-   * call, sent again.
+   * read it stops the whole call. `text`: what it writes; words that are there already are its own call, sent again.
    */
-  const asRead = (named: { id: string; rev?: unknown; text?: unknown }[]): { note?: string } => {
-    const worded = named.flatMap(({ id, rev, text: to }) => {
+  const asRead = (named: { id: string; rev?: unknown; text?: unknown }[]) => {
+    const stale = named.flatMap(({ id, rev, text: to }) => {
       const item = state.items.find((i) => i.id === id);
-      return item && "text" in item && item.text && item.text !== to ? [{ id, rev, text: item.text }] : [];
+      return item && "text" in item && item.text && item.text !== to && rev !== markOf(item.text) ? [{ id, rev, text: item.text }] : [];
     });
-    const stale = worded.filter(({ rev, text }) => rev !== undefined && rev !== markOf(text));
-    if (stale.length) throw new StatewireReject(`Nothing was done. ${stale.map(({ id, text }) => notAsRead(`Item ${id}`, markOf(text), text)).join("\n\n")}`, { code: "stale" });
-    return worded.some(({ rev }) => rev === undefined) ? { note: unsaid("rev") } : {};
+    if (stale.length) throw new StatewireReject(`Nothing was done. ${stale.map(({ id, rev, text }) => notAsRead(`Item ${id}`, rev, markOf(text), text)).join("\n\n")}`, { code: "stale" });
   };
   const mcp = useMcpServer({
     name: "canvas",
@@ -384,13 +381,13 @@ const CanvasHost = resource((file: CanvasFile) => {
         execute: async ({ changes }, { caller }) => {
           const all = (Array.isArray(changes) ? changes : []) as (Patch & { rev?: unknown })[];
           const rewritten = all.filter((c) => c && "text" in c);
-          const said = asRead(rewritten);
+          asRead(rewritten);
           const done = commands.as(caller).change(Array.isArray(changes) ? all.map((c) => (c && typeof c === "object" ? (({ rev: _, ...patch }) => patch as Patch)(c) : c)) : (changes as Patch[]));
           // Before anything is waited for: another call may change them.
           const revs = Object.fromEntries(rewritten.flatMap(({ id }) => state.items.flatMap((i) => (i.id === id && "text" in i && typeof i.text === "string" ? [[id, markOf(i.text)]] : []))));
           const made = await done;
           worked(caller, made.ids);
-          return { ...made, ...(rewritten.length && { revs }), ...said };
+          return { ...made, ...(rewritten.length && { revs }) };
         },
       }),
       remove: tool({
@@ -398,11 +395,11 @@ const CanvasHost = resource((file: CanvasFile) => {
         parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" } }, revs: { type: "object" } }, required: ["ids"] },
         annotations: { destructiveHint: true, idempotentHint: true },
         execute: async ({ ids, revs }, { caller }) => {
-          const said = asRead((Array.isArray(ids) ? ids : []).map((id) => ({ id: id as string, rev: (revs as Record<string, unknown> | undefined)?.[id as string] })));
+          asRead((Array.isArray(ids) ? ids : []).map((id) => ({ id: id as string, rev: (revs as Record<string, unknown> | undefined)?.[id as string] })));
           const at = Array.isArray(ids) ? tipOf(ids, state.items) : undefined;
           const removed = await commands.as(caller).remove(ids as string[]);
           worked(caller, [], at);
-          return { ...removed, ...said };
+          return removed;
         },
       }),
       settings: tool({

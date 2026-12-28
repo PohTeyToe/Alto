@@ -18,7 +18,7 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { asSeen, unsaid } from "alto-ui/as-seen";
+import { asSeen, whyNot } from "alto-ui/as-seen";
 import { kindOf } from "alto-ui/file-kinds";
 import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw, type Store } from "./store";
 
@@ -123,16 +123,16 @@ const PreviewHost = resource((file: PreviewFile) => {
     },
   });
 
-  /** Refuses an agent's write unless what is here is still what it read, with what is here now. No `rev`: it named nothing. */
+  /** Refuses an agent's write unless what is here is still what it read (`rev`; none where nothing is), with what is here now. */
   const asRead = async (rev: string | undefined) => {
     const o = state.original;
-    if (rev === undefined || rev === (o?.id ?? "")) return;
+    if ((rev ?? "") === (o?.id ?? "")) return;
     if (!o) return reject("The file you read isn't here any more. Nothing was written. To put yours here, write without a rev.", "stale");
     const kind = kindOf(o.name, o.type);
     // Gone meanwhile, too: then without its words.
     const start = kind === "text" || kind === "table" ? await file.store.bytes(0, 4000).catch(() => undefined) : undefined;
     const words = start?.length ? `\n\n${new TextDecoder().decode(start.subarray(0, start.length < o.size ? wholeCharacters(start) : start.length))}${start.length < o.size ? "\n… (read has the rest)" : ""}` : "";
-    reject(`Somebody has put another file here since you read it. Nothing was written. ${o.name} is here now (${kind}, ${o.size} bytes), with rev ${o.id}.${words}`, "stale");
+    reject(`${whyNot("The file here", rev)} Nothing was written. ${o.name} is here now (${kind}, ${o.size} bytes), with rev ${o.id}.${words}`, "stale");
   };
   const mcp = useMcpServer({
     name: "preview",
@@ -169,19 +169,18 @@ const PreviewHost = resource((file: PreviewFile) => {
           if (kind !== "text" && kind !== "table") reject("write takes a text or a table: a name such as notes.md, data.csv or main.py.", "not-text");
           const bytes = new TextEncoder().encode(text);
           if (bytes.length > PART) reject("write takes at most 1 MB.", "too-big");
-          const was = state.original?.id;
           await asRead(rev);
           const id = crypto.randomUUID();
           const as = commands.as(caller);
           await as.begin(id, name, kind === "table" ? "text/csv" : "text/plain", bytes.length);
           await file.store.put(id, 0, bytes.buffer as ArrayBuffer);
           // Another may have come while this one was on its way.
-          const now = await as.finish(id, rev ?? was ?? "").catch(async (e: unknown) => {
+          const now = await as.finish(id, rev ?? "").catch(async (e: unknown) => {
             void as.cancel(id).catch(() => {});
-            await asRead(rev ?? was ?? "");
+            await asRead(rev);
             throw e;
           });
-          return { original: { ...infoOf(now), rev: now.id }, ...(was && rev === undefined && { note: unsaid("rev") }) };
+          return { original: { ...infoOf(now), rev: now.id } };
         },
       }),
       rename: tool({

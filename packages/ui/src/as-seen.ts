@@ -48,13 +48,10 @@ export function markOf(what: unknown): string {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
-/**
- * What an agent's tool says of a change that named nothing it had seen (`what`: the parameter it left out). It still goes
- * through, for agents and scripts that learned the tool before it asked for that; from January 11, 2027 it is refused.
- */
-export const unsaid = (what: string): string => `Done without ${what}, so over whatever somebody changed since you read it. Send the ${what} that read answers: soon a call without it is refused.`;
 /** The words of a thing that stays, for the refusal an agent gets: enough to know them by. */
 export const beginning = (text: string, most = 4000): string => (text.length > most ? `${text.slice(0, most)}\n… (${text.length - most} more characters: read has them)` : text);
 
-/** Why an agent's change of `what` was refused: it named `rev`, and the thing is at `now` by then, with these words. */
-export const notAsRead = (what: string, now: string, text: string): string => `${what} isn't as you read it: somebody has changed it since. It has rev ${now} now, and says:\n\n${beginning(text)}`;
+/** Why an agent's change of a thing with something to lose was refused: its `rev` (or `version`: `by`) is another by then, or the call named none (`named`). */
+export const whyNot = (what: string, named: unknown, by: "rev" | "version" = "rev"): string => (named === undefined ? `${what} may have changed since you read it, and this call has no ${by}.` : `${what} isn't as you read it: somebody has changed it since.`);
+/** The same, with what there is now and its rev, so the agent can go on without another read. */
+export const notAsRead = (what: string, named: unknown, now: string, text: string): string => `${whyNot(what, named)} It has rev ${now} now, and says:\n\n${beginning(text)}`;

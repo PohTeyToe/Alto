@@ -8,7 +8,7 @@
 //           remove { name }                 owner, editor; one already gone answers as removed
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { asSeen, beginning, unsaid } from "alto-ui/as-seen";
+import { asSeen, beginning, whyNot } from "alto-ui/as-seen";
 import { Once } from "alto-ui/once-host";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
@@ -182,12 +182,12 @@ const RegistryHost = resource((store: Store) => {
         annotations: { destructiveHint: true, idempotentHint: true },
         execute: async ({ name, version }, { caller }) => {
           const there = state.components.find((c) => c.name === name);
-          if (there && version !== undefined && version !== there.version) {
+          if (there && version !== there.version) {
             const { title, about, files } = there;
-            throw refuse(`${there.name} isn't as you read it: somebody has saved it since. Nothing was removed. It is at version ${there.version} now:\n\n${beginning(JSON.stringify({ title, about, files }, null, 1))}`, "stale");
+            throw refuse(`${whyNot(there.name, version, "version")} Nothing was removed. It is at version ${there.version} now:\n\n${beginning(JSON.stringify({ title, about, files }, null, 1))}`, "stale");
           }
           await commands.as(caller).remove(there?.id ?? "");
-          return { removed: name, ...(there && version === undefined && { note: unsaid("version") }) };
+          return { removed: name };
         },
       }),
     },
