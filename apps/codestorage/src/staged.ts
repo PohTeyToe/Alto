@@ -84,7 +84,8 @@ export const write = (repo: string, at: string, change: Since): Promise<Kept> =>
     for (const [p, base] of change.committed ?? []) if (now.changes.has(p)) now.bases.set(p, base);
     if (change.message !== undefined) {
       // Another's words that this page hasn't seen yet stay under its own.
-      const other = now.message === change.said || change.message.includes(now.message) ? "" : now.message;
+      const added = change.said && now.message.startsWith(`${change.said}\n`) ? now.message.slice(change.said.length + 1) : now.message;
+      const other = added === change.said || change.message.includes(added) ? "" : added;
       now.message = other.includes(change.message) && other ? other : [change.message, other].filter(Boolean).join("\n");
     }
     put(all, at, now);

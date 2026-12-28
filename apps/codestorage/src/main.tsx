@@ -345,7 +345,7 @@ let saves: Promise<unknown> = Promise.resolve();
 /** Keeps them after what goes on now; `ms` later for a message being typed, as each save writes all of them. */
 function draftSoon(ms = 0) {
   clearTimeout(draftTimer);
-  draftTimer = setTimeout(() => void saveStaged().catch(fail), ms);
+  draftTimer = setTimeout(() => void saveStaged().then((others) => (others ? render() : undefined)).catch(fail), ms);
 }
 // Back from the browser's back/forward cache: what was put down as it went is taken in before it is changed again.
 addEventListener("pageshow", (e: PageTransitionEvent) => e.persisted && started && void saveStaged().catch(fail));
