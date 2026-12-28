@@ -42,7 +42,15 @@ import { createSessions } from "./session.ts";
 import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 import { releaseLabel } from "../../../workers/dashboard/src/lib/swbn/release.ts";
-import { checkPlace, fileMinute, holdFolder, openStore, storePath, type BuildRow, type FileRow, type Store } from "./store.ts";
+import {
+  checkPlace,
+  fileMinute,
+  holdFolder,
+  openStore,
+  storePath,
+  type FileRow,
+  type Store,
+} from "./store.ts";
 import { createWakes, type NotWoken } from "./wakes.ts";
 
 export interface AltodOptions {
@@ -279,6 +287,9 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
 
   /** Every call to a file. One whose answer breaks off midway says so in the file's log. */
   async function callFile(id: string, request: Request): Promise<Response> {
+    // The file can change while we check its build or read the body. Recheck before Pinboard takes a slot.
+    const gone = classGone(id);
+    if (gone) return gone;
     const res = await worker.fetch(request);
     if (!res.body) return res;
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
@@ -291,8 +302,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
 
   /** Runs a file's due schedules, on the build it has: only the owner's own call moves a file to a newer one (gate). */
   async function wakeFile(id: string): Promise<NotWoken | undefined> {
-    if (!store.file(id)) return;
-    const res = classGone(id) ?? (await callFile(id, new Request(`${INTERNAL}/${id}/control/wake`, { method: "POST" })));
+    const call = new Request(`${INTERNAL}/${id}/control/wake`, { method: "POST" });
+    const res = await callFile(id, call);
     if (res.ok) return;
     const { message } = (await res.json().catch(() => ({}))) as { message?: string };
     // Deleted meanwhile.
@@ -320,15 +331,19 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
    * view-only one waits, since the move runs the app's onUpgrade on the file's data. The cloud also moves a file, on
    * anyone's call, to a build its trusted feed lists; altod reads no feeds.
    */
-  async function gate(file: FileRow, hash: string | null, isOwner: boolean): Promise<Response | BuildRow> {
+  async function gate(
+    file: FileRow,
+    hash: string | null,
+    isOwner: boolean,
+  ): Promise<Response | undefined> {
     if (!hash) return fail(400, "client-version", "Send x-alto-client-hash: the hash of the build the shell runs.");
     const build = await keptBuild({ store, dataDir }, hash);
     if (!build || build.did !== file.did) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
-    if (hash === file.build) return build;
+    if (hash === file.build) return;
     const running = store.build(file.build);
     // The owner's own newer client is the owner's approval, as in the cloud; an older one is served by the newer build.
     const newer = running && releaseLess(releaseOf(running.record), releaseOf(build.record));
-    if (!newer && running && (await runnableBuild({ store, dataDir }, file.build))) return running;
+    if (!newer && running && (await runnableBuild({ store, dataDir }, file.build))) return;
     // Recovery can take long enough for another call to switch builds or delete the file.
     const current = store.file(file.id);
     if (!current) return fail(404, "no-actor", "There's no such live file here.");
@@ -341,15 +356,13 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (!isOwner)
       return fail(409, "upgrade-pending", `This file isn't on version ${releaseLabel(releaseOf(build.record))} of the app yet. Open the file itself to update it.`);
     store.setBuild(file.id, hash);
-    return build;
   }
 
   /** The cloud's check (app-runner.ts): a build whose backend dropped the file's class runs nothing for it. */
-  function classGone(id: string, known?: BuildRow): Response | undefined {
-    // A file can change while its body arrives. Recheck it before Pinboard can evict another file.
+  function classGone(id: string): Response | undefined {
     const row = store.file(id);
     if (!row) return fail(404, "no-actor", "There's no such live file here.");
-    const record = (row.build === known?.hash ? known : store.build(row.build))?.record;
+    const record = store.build(row.build)?.record;
     if (record?.backend?.classes.includes(row.className)) return undefined;
     return fail(404, "no-class", `This app's backend has no class ${row.className}.`);
   }
@@ -409,9 +422,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         }
         case "_rpc": {
           if (method !== "POST") return fail(405, "method", "POST.");
-          const build = await gate(file, request.headers.get("x-alto-client-hash"), !cap);
-          if (build instanceof Response) return build;
-          const refused = classGone(id, build);
+          const refused =
+            (await gate(file, request.headers.get("x-alto-client-hash"), !cap)) ?? classGone(id);
           if (refused) return refused;
           const bytes = await readBytes(request, RPC_BYTES);
           if (!bytes) return fail(413, "too-big", "Request bodies are capped at 1 MB.");
@@ -423,8 +435,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
             body = null;
           }
           if (!body || typeof body.method !== "string") return fail(400, "bad-rpc", "Send { method, args }.");
-          const gone = classGone(id, build);
-          if (gone) return gone;
           const call = new Request(`${INTERNAL}/${id}/control/rpc`, {
             method: "POST",
             headers: { "content-type": "application/json", ...(cap ? { [ROLE_CAP_HEADER]: cap } : {}) },
@@ -440,18 +450,23 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     }
     if (isMcpPath(first)) return fail(404, "no-mcp", "This host serves a file's MCP to signed-in agents only (alto attach).");
     if (isUpgrade(request)) return noSockets();
-    const build = await gate(file, request.headers.get("x-alto-client-hash"), !cap);
-    if (build instanceof Response) return build;
-    const refused = classGone(id, build);
+    const refused =
+      (await gate(file, request.headers.get("x-alto-client-hash"), !cap)) ?? classGone(id);
     if (refused) return refused;
-    return toApp(request, id, rest, FETCH_BYTES, undefined, build);
+    return toApp(request, id, rest, FETCH_BYTES);
   }
 
   const isUpgrade = (request: Request) => (request.headers.get("upgrade") ?? "").toLowerCase() === "websocket";
   const noSockets = () => fail(501, "no-sockets", "Live sockets to files on this host aren't supported yet.");
 
   /** A request for the app's own code, at the file's path `rest`, with a body of at most `max` bytes. `agent`: the agent of the owner's it is from. */
-  async function toApp(request: Request, id: string, rest: string[], max: number, agent?: AgentCaller, build?: BuildRow): Promise<Response> {
+  async function toApp(
+    request: Request,
+    id: string,
+    rest: string[],
+    max: number,
+    agent?: AgentCaller,
+  ): Promise<Response> {
     const method = request.method;
     const bytes = method === "GET" || method === "HEAD" ? null : await readBytes(request, max);
     if (bytes === undefined)
@@ -472,8 +487,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const url = new URL(request.url);
     const inner = new URL(`${INTERNAL}/${id}/app/${rest.join("/")}${url.search}`);
     if (!inner.pathname.startsWith(`/file/${id}/app/`) || /\\|%5c/i.test(inner.pathname)) return fail(400, "bad-path", "Not a path of this live file.");
-    const gone = bytes !== null && classGone(id, build);
-    if (gone) return gone;
     return fromBoxes(await callFile(id, new Request(inner, { method, headers, body })));
   }
 
