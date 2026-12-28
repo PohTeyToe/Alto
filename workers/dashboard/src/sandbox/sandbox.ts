@@ -58,7 +58,7 @@ import { whenQuiet } from "../lib/build-moves";
 import { externalUrl, openPage } from "../lib/external-link";
 import { linkedPage } from "../lib/shell-paths";
 import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../lib/first-open";
-import { holds } from "../updates/release-app-tabs";
+import { keepOnBuild } from "./frame-build";
 import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../lib/press-question";
 import { say } from "../lib/say";
 import { newTryFile, triedInCloud } from "../lib/try-files";
@@ -955,108 +955,50 @@ function takeOpenStart() {
 }
 
 /**
- * A frame shown outside a tab's pane (a page another app shows, a widget on Home), kept on its app's build as a pane is
- * (AppView): `start` runs it on `target`, and again on a newer build once one is applied and nothing in it waits.
- * `shows`: it only shows a file, and nobody works in it. `onGone`: the frame went, for its newer page or for a moment
- * (release-app-tabs.ts), and what comes next hasn't loaded. `placeGone`: it went with the person's place in it
- * (place-gone.ts), told before `onGone`. Answers what takes it away.
- */
-async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold: () => () => void) => Promise<{ frame: HTMLIFrameElement; stop: () => void }>, { hold, onGone, placeGone, shows = false }: { hold?: () => () => void; onGone?: () => void; placeGone?: (name: string) => void; shows?: boolean } = {}): Promise<() => void> {
-  let work = 0;
-  const counted = () => {
-    const release = hold?.();
-    let held = true;
-    work++;
-    return () => {
-      if (held) work--;
-      held = false;
-      release?.();
-    };
-  };
-  let ended = false;
-  let at: Awaited<ReturnType<typeof start>> | undefined = await start(target, counted);
-  let waiting: (() => void) | undefined;
-  const stop = () => {
-    // The frame first, so what its page writes as it goes still reaches its ports.
-    at?.frame.remove();
-    at?.stop();
-    at = undefined;
-  };
-  /** The frame goes, and another comes, now or later: every way it does goes through here, so its owner always hears that nothing is loaded. */
-  const goes = (placed: boolean, name: string) => {
-    waiting?.();
-    if (placed) placeGone?.(name);
-    stop();
-    onGone?.();
-  };
-  const run = (next: InstalledApp) => {
-    target = next;
-    waiting?.();
-    void start(next, counted).then((now) => {
-      at = now;
-      if (ended) stop();
-    });
-  };
-  const looked = () => document.visibilityState === "visible";
-  const read = async () => {
-    const next = await getApp(target.id);
-    if (ended || !at || !next || next.hash === target.hash || next.bundleId !== target.bundleId) return;
-    waiting?.();
-    waiting = whenQuiet({
-      frames: () => (at ? [at.frame] : []),
-      working: () => work > 0,
-      looked,
-      move: (placed) => {
-        goes(placed, next.name);
-        run(next);
-      },
-    });
-  };
-  const off = onAppsChanged(() => void read());
-  // While the app moves to another DID (release-app-tabs.ts): it goes, and comes back as the app then is.
-  const free = holds({
-    appId: target.id,
-    running: () => !!at,
-    ...(shows ? {} : { use: { frames: () => (at ? [at.frame] : []), working: () => work > 0, looked } }),
-    pause: (placed) => goes(placed, target.name),
-    resume: () => void getApp(target.id).then((now) => !ended && run(now ?? target)),
-  });
-  return () => {
-    ended = true;
-    off();
-    free();
-    waiting?.();
-    stop();
-  };
-}
-
-/**
  * How a frame outside a tab's pane is doing: shown or not, or not opening and why. `placeGone`: it went with the caret or
  * the menu the person had in it, and a page of the app `name` comes next (the table in frame-focus.ts).
  */
-type InBox = { loaded(on: boolean): void; fail(why: string): void; placeGone(name: string): void };
+type InBox = { loaded(on: boolean): void; fail(why: string): void; placeGone?(name: string): void };
 
 /**
  * `app` in a frame of its own in `box`, with its grants, kept on its build: a page another app shows (`embed`), or with
  * none a file to use, which a permission it is given starts again (`restart`).
  */
-const frameIn = (box: HTMLElement, app: InstalledApp, embed: EmbedOf | undefined, on: InBox & { restart?(): void; key?(): void }, { hold, ...opts }: Pick<LaunchOptions, "startPath" | "liveFile" | "hold" | "front">) =>
-  keepOnBuild(
-    app,
-    async (target, hold) => {
-      const grants = await grantsOf(target.bundleId);
-      const frame = document.createElement("iframe");
-      frame.referrerPolicy = "no-referrer";
-      frame.title = target.name;
-      // Without the clipboard for a shown page: it can't ask for it, and nothing restarts it.
-      frame.allow = frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
-      box.append(frame);
-      // The assistant's own file, unread here: the panel says so, as its tab would, not what the app draws without it.
-      const onAccess = opts.front && ((_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here."));
-      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), ...(on.restart && { onRestart: on.restart }), onAccess, onAssistantKey: on.key }, { ...opts, ...(opts.liveFile && { liveFile: { ...opts.liveFile, did: target.bundleId } }), embed, hold }) };
-    },
-    { hold, onGone: () => on.loaded(false), placeGone: on.placeGone },
-  );
+function frameIn(
+  box: HTMLElement,
+  app: InstalledApp,
+  embed: EmbedOf | undefined,
+  on: InBox & { restart?(): void; key?(): void },
+  { hold, ...opts }: Pick<LaunchOptions, "startPath" | "liveFile" | "hold" | "front" | "persist">,
+) {
+  const preview = opts.persist === false;
+  const onAccess = preview || opts.front ? (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.") : undefined;
+  const handlers: LaunchHandlers = {
+    onError: on.fail,
+    onAppLoaded: () => on.loaded(true),
+    onHide: () => on.loaded(false),
+    onRestart: on.restart,
+    onAssistantKey: on.key,
+    onAccess,
+  };
+  return keepOnBuild(app, (target, grants, counted) => {
+    const allow = frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
+    const early = preview ? takeStoreBoot(box, target, allow) : undefined;
+    const frame = early?.iframe ?? document.createElement("iframe");
+    frame.referrerPolicy = "no-referrer";
+    frame.title = preview && opts.liveFile ? liveFileTitle(opts.liveFile, target) : target.name;
+    if (preview) frame.tabIndex = -1;
+    frame.allow = allow;
+    if (!early) box.append(frame);
+    const liveFile = opts.liveFile && { ...opts.liveFile, did: target.bundleId };
+    try {
+      return { frame, stop: launch(frame, target, handlers, { ...opts, liveFile, embed, hold: preview ? undefined : counted, early }) };
+    } catch (error) {
+      frame.remove();
+      throw error;
+    }
+  }, { hold, gone: handlers.onHide, placeGone: on.placeGone, shows: preview, failed: (error) => on.fail(told(error).message) });
+}
 
 /** The live file `find` names, opened in `box` as its tab runs it, with the person's role: Browse's file to use or app to try, and the assistant's home file. */
 async function openToUse(box: HTMLElement, find: () => Promise<LiveFile | undefined>, on: InBox & { key?(): void }, opts: Pick<LaunchOptions, "hold" | "front">): Promise<() => void> {
@@ -1201,26 +1143,7 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
     return () => {};
   }
   const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
-  return keepOnBuild(
-    app,
-    async (target) => {
-      const grants = await grantsOf(target.bundleId);
-      const allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
-      const early = takeStoreBoot(box, target, allow);
-      const frame = early?.iframe ?? document.createElement("iframe");
-      frame.referrerPolicy = "no-referrer";
-      frame.title = liveFileTitle(liveFile, target);
-      // Nothing in it takes focus, nor a press on Home: its own widget under it opens the file.
-      frame.tabIndex = -1;
-      frame.allow = allow;
-      if (!early) box.append(frame);
-      // The app may have moved to another DID while the frame was away: its file is that DID's now.
-      // A file that can't be read here (signed out, say): Home's card says so, not what its app draws without it.
-      const onAccess = (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.");
-      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), onAccess }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false, early }) };
-    },
-    { shows: true, onGone: () => on.loaded(false) },
-  );
+  return frameIn(box, app, embed, on, { liveFile, persist: false });
 }
 
 /**
