@@ -67,7 +67,7 @@ If you [opened the file to the web](#if-a-file-is-open-to-the-web), close that a
 
 On a file someone else owns, choose **Leave** to give up your access. Your saved edits stay in the file. To come back, you’ll need access again from the owner or a working link.
 
-**Can I transfer ownership?** Alto Cloud keeps you as the owner of the original and any [duplicate](04-copies-and-trash.md#make-a-working-copy) you make. An editor can’t take over the file.
+**Can I transfer ownership?** Alto Cloud keeps you as the owner of the original and any [duplicate](04-copies-and-trash.md#make-a-working-copy) you make. An editor can’t take over the file. In Community, the next organizer can [bring the conversation into a new file](../02-projects/05-community.md#hand-the-conversation-to-a-new-owner).
 
 If the group needs a board after you [close your account](../04-help/02-your-data.md#close-your-account), ask a teammate to start a new board in their account. For a route, they can [add the original map and mark the stops](../02-projects/01-canvas-board.md#add-a-map) with the old board open beside it. Have them invite the group and check the new board together. The original link still opens the old board.
 

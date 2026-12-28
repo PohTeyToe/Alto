@@ -18,7 +18,7 @@ Closing or reloading the file clears those undo steps. Library doesn’t keep a 
 
 The file’s data and attachments come with it. Sign-ins, schedules and agent connections stay with the original. Changes to either file won’t appear in the other.
 
-**Can’t find Duplicate or Export?** Only the owner can use them in Alto cloud. If someone shared a file with you, ask them for a copy.
+**Can’t find Duplicate or Export?** Only the owner can use these Library commands in Alto cloud. Some apps have their own downloads. Even a guest can [save a Community’s message history](../02-projects/05-community.md#hand-the-conversation-to-a-new-owner). Otherwise, ask the owner for a copy.
 
 ## Export data (.zip)
 
