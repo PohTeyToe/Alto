@@ -1046,6 +1046,14 @@ function openFile(o: FilesOptions) {
         throw e;
       }
     }
+    // An edit check mustn't cause a retry or hide the handler's own error.
+    const checkWakeEdits = () => {
+      try {
+        sawCommits();
+      } catch (error) {
+        o.onLog?.(id, `Could not check for edits during a wake: ${messageOf(error)}`);
+      }
+    };
     app.post("/control/wake", async () => {
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
@@ -1060,7 +1068,8 @@ function openFile(o: FilesOptions) {
                 // The schedule may have been cancelled while waiting for the worker.
                 if (!checkScheduleWrite(due[0])) return;
                 admitted = true;
-                return worker.scheduled(...due);
+                // A wake can run several handlers. Each can commit even if it throws.
+                return worker.scheduled(...due).finally(checkWakeEdits);
               });
               return answer && new NotReached(forCaller(answer.why));
             } catch (e) {
@@ -1083,7 +1092,7 @@ function openFile(o: FilesOptions) {
         schedules.forget();
         return answer(e, "wake-failed", 500);
       } finally {
-        sawCommits();
+        checkWakeEdits();
       }
     });
     return app;
