@@ -235,6 +235,16 @@
       "bundle": "shiplog/shiplog.wbn"
     },
     {
+      "id": "did:web:alto-os.com:apps:design",
+      "name": "Design",
+      "category": "design",
+      "description": "Design responsive interfaces on a shared canvas. Try a prototype and take the React code with you.",
+      "icon": "design/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "design/feed.json",
+      "bundle": "design/design.wbn"
+    },
+    {
       "id": "did:web:alto-os.com:apps:frame",
       "name": "Frame",
       "category": "write",
