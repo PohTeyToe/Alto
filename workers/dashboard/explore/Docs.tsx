@@ -407,22 +407,40 @@ export default function Docs({ article, go, missing, focusOnOpen }: { article?: 
     }
     previous.current = doc;
   }, [doc]);
-  // A new article handles its own anchor. For a jump within this article, follow browser
-  // history after its usual scroll restoration has finished.
+  // An outline jump creates two places to read. After Back or Forward the reader can move
+  // on from either place. Keep that entry up to date once scrolling stops.
   useEffect(() => {
+    if (!doc) return;
     const path = location.pathname;
+    const scroller = root.current?.closest(".main") ?? window;
     let frame = 0;
+    let settled: ReturnType<typeof setTimeout>;
+    function save() {
+      if (location.pathname === path && (location.hash || history.state?.docTop !== undefined)) rememberPosition();
+    }
+    // Older versions of Safari have no scrollend.
+    function scrolling() {
+      clearTimeout(settled);
+      settled = setTimeout(save, 160);
+    }
+    const event = "onscrollend" in scroller ? "scrollend" : "scroll";
+    const listener = event === "scrollend" ? save : scrolling;
+    // Restore after the browser's own scroll. Don't let a pending save cross history entries.
     function restore(event: PopStateEvent) {
+      clearTimeout(settled);
       cancelAnimationFrame(frame);
-      if (!doc || location.pathname !== path) return;
+      if (location.pathname !== path) return;
       const top: unknown = event.state?.docTop;
       frame = requestAnimationFrame(() => {
-        if (typeof top === "number") (root.current?.closest(".main") ?? window).scrollTo({ top, behavior: "instant" });
+        if (typeof top === "number") scroller.scrollTo({ top, behavior: "instant" });
         else if (location.hash) toHeading(location.hash);
       });
     }
+    scroller.addEventListener(event, listener, { passive: true });
     window.addEventListener("popstate", restore);
     return () => {
+      clearTimeout(settled);
+      scroller.removeEventListener(event, listener);
       window.removeEventListener("popstate", restore);
       cancelAnimationFrame(frame);
     };
@@ -430,7 +448,7 @@ export default function Docs({ article, go, missing, focusOnOpen }: { article?: 
   // Back should restore the line where the reader followed the link, including in the shell's scroller.
   function rememberPosition() {
     const docTop = root.current?.closest(".main")?.scrollTop ?? scrollY;
-    history.replaceState({ ...history.state, docTop }, "");
+    if (history.state?.docTop !== docTop) history.replaceState({ ...history.state, docTop }, "");
   }
   function visit(href: string) {
     if (doc && href.startsWith(docPath(doc) + "#")) rememberPosition();
