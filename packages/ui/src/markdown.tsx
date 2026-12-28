@@ -5,7 +5,7 @@ import { createContext, useContext, useMemo, type ComponentProps, type MouseEven
 import ReactMarkdown, { type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Boundary } from "./boundary";
-import { bounded, tooMuch } from "./markdown-limits";
+import { addressed, bounded, tooMuch } from "./markdown-limits";
 
 /** Inside a link's text, where an image can't be a link of its own. */
 const InLink = createContext(false);
@@ -50,7 +50,7 @@ const Plain = ({ text }: { text: string }) => (
 
 const Drawn = ({ text, pre, rehype }: Props) => (
   <div className="prose">
-    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[bounded, ...(rehype ?? [])]} components={{ a: Link, img: Image, ...(pre && { pre }) }}>
+    <ReactMarkdown remarkPlugins={[remarkGfm, addressed]} rehypePlugins={[bounded, ...(rehype ?? [])]} components={{ a: Link, img: Image, ...(pre && { pre }) }}>
       {text}
     </ReactMarkdown>
   </div>
