@@ -74,3 +74,8 @@ export function tabAt(pathname: string): { id: string; page?: string } | undefin
   const id = (byPath ??= addressIndex()).get(decoded(address));
   return id === undefined ? undefined : { id, page };
 }
+
+/** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/lib/app-url.ts). */
+export function activeAppId(pathname: string): string | undefined {
+  return tabAt(pathname)?.id;
+}

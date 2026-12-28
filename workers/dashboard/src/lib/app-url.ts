@@ -63,7 +63,7 @@ export type AppPlace = Required<Page> | null | undefined;
 
 /**
  * What a step of the shell's history records of the app's page it shows (its state's `appPage`, and `sidePage` for the
- * app in the side window; AppView showInUrl): the file, the
+ * app in the side window; showInUrl): the file, the
  * app's path, its own history state, and which load of the app's pages it is on (`doc`): steps on one load move the page
  * that is there (popstate), a step on another loads its page. The shell owns an app's history (inject.ts alto:own-history), so Back and
  * Forward reach the page from this even after the app's frame is gone (a hibernated tab) and opens again.

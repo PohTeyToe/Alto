@@ -1,5 +1,5 @@
 import { shownExtension } from "alto-ui/file-kinds";
-import { setFileAddress, tabAt } from "../lib/file-addresses";
+import { activeAppId, setFileAddress } from "../lib/file-addresses";
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
 import { errorMessage } from "../lib/error-reports";
@@ -73,8 +73,8 @@ import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../tab
 import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../permissions/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
-import { appUrl, cleanAppPath, moveFor, otherLoad, pageAt, pageStep, withParam, type AppPlace, type PageStep } from "../lib/app-url";
-import { canPush, countWrite, waiting, writeNow, writeSoon, type PageWrite } from "../lib/page-writes";
+import { cleanAppPath, moveFor, otherLoad, pageAt, type AppPlace } from "../lib/app-url";
+import { countWrite, showInUrl, shows, stepHere, stepNow, waiting } from "../lib/page-writes";
 import { ErrorBoundary, GONE, IfGone, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
 import { NewTabPane } from "../start/NewTabPane";
@@ -180,11 +180,6 @@ export function markOpened(id: string) {
   void getLiveFile(id).then((g) => {
     if (g) void updateLiveFile(g.id, { openedAt: Date.now() });
   });
-}
-
-/** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/lib/app-url.ts). */
-export function activeAppId(pathname: string): string | undefined {
-  return tabAt(pathname)?.id;
 }
 
 /** What the tab of `shown`, open on `liveFile`, says; `all`: this device's live files. */
@@ -1395,59 +1390,6 @@ async function didFloor(did: string): Promise<number | undefined> {
 
 /** What a failed remove says: its error's words, or a sentence when it threw something else. */
 const shownError = (e: unknown) => (e instanceof Error && e.message ? e.message : "Couldn't remove it. Try again.");
-
-/**
- * Puts the app's page in the URL while the URL names file `id`: a step of its own for the app's pushState
- * (`push`, once the shell owns the page's history), else in place of what's there. Before the app has said where it is, the
- * step keeps the page it names, under the file's address as it is now. The step records the page and
- * its history state (app-url.ts pageStep), so Back and Forward take the app there, or open it there once its frame is
- * gone. Read from the address bar itself, not a render: a page that reports as the person leaves (its first load, as
- * they go Home) must not take the URL back. The app in the side window (`side`) has its steps there too, under the
- * same URL. True when a step was added.
- */
-function showInUrl(id: string, at: AppPlace, navigate: ReturnType<typeof useNavigate>, push: boolean, side = false): boolean {
-  if (!shows(id, side)) return false;
-  const { pathname, search, hash, state: kept } = stepNow();
-  const here = pathname + search + hash;
-  const recorded = pageStep(kept, id);
-  const path = at === undefined ? pageAt(id, { pathname, search, hash, state: kept })?.path : at?.path;
-  const url = side ? here : appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
-  // A frame that opens again on a step's page (a hibernated tab woken) has no state of its own yet: the step keeps its.
-  const page: PageStep | undefined = at === undefined ? recorded : at ? { id, path: at.path, state: at.state ?? (recorded?.path === at.path ? recorded.state : null), doc: at.doc } : undefined;
-  const pages = { appPage: kept?.appPage, sidePage: kept?.sidePage, [side ? "sidePage" : "appPage"]: page };
-  if (push && page && canPush()) {
-    writeNow();
-    countWrite();
-    void navigate(url, { state: pages });
-    return true;
-  }
-  if (url === here && (!page || JSON.stringify(recorded) === JSON.stringify(page))) return false;
-  writeSoon({ url, usr: { ...kept, ...pages } }, (write) => {
-    const { pathname, search, hash } = window.location;
-    const to = new URL(write.url, window.location.origin);
-    if (activeAppId(pathname) !== activeAppId(to.pathname)) return;
-    // The side window may have changed meanwhile.
-    const url = to.pathname + withParam(to.search, "side", new URLSearchParams(search).get("side") ?? undefined) + to.hash;
-    const { usr } = write;
-    // Only the page is new (the app's root, or its own state): no render, React Router reads it on Back and Forward.
-    if (url === pathname + search + hash) window.history.replaceState({ ...(window.history.state as object | null), usr }, "");
-    else void navigate(url, { replace: true, state: usr });
-  });
-  return false;
-}
-
-/** The step that shows, with what is still to be written to it (page-writes.ts). */
-function stepNow(): { pathname: string; search: string; hash: string; state: Record<string, unknown> | undefined } {
-  const to: PageWrite | undefined = waiting();
-  const { pathname, search, hash } = to ? new URL(to.url, window.location.origin) : window.location;
-  return { pathname, search, hash, state: to?.usr ?? (window.history.state as { usr?: Record<string, unknown> } | null)?.usr };
-}
-
-/** File `id` is the one the address bar names, or the side window's. */
-const shows = (id: string, side = false) => (side ? sideNow() : activeAppId(window.location.pathname)) === id;
-
-/** The app's page the step in the address bar records for file `id`. */
-const stepHere = (id: string) => pageStep(stepNow().state, id);
 
 /** The signed-in person, as a message about their access names them. */
 function whoIs(account: Account) {

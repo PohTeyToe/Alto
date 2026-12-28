@@ -1,10 +1,15 @@
-// The shell's writes of an app's page into the browser's history (AppView showInUrl), few enough for WebKit: it refuses
+// The shell's writes of an app's page into the browser's history (showInUrl), few enough for WebKit: it refuses
 // more than 100 in 10 seconds, the app's frame counted in, and React Router loads Alto anew for a push that is refused.
 // So writes in place are gathered (the last one wins), and while an app moves that fast its step isn't one of its own:
 // it takes the place of the last.
 
+import type { NavigateFunction } from "react-router";
+import { appUrl, pageAt, pageStep, withParam, type AppPlace, type PageStep } from "./app-url";
+import { activeAppId } from "./file-addresses";
+import { sideNow } from "./windows";
+
 /** What a write in place puts on the step that shows. */
-export type PageWrite = { url: string; usr: Record<string, unknown> };
+type PageWrite = { url: string; usr: Record<string, unknown> };
 
 const EVERY_MS = 500;
 const AGAIN_MS = 2000;
@@ -26,7 +31,7 @@ export function countWrite(): void {
 }
 
 /** Whether a step can be added now. */
-export function canPush(): boolean {
+function canPush(): boolean {
   return recent.length < MANY || recent[0]! <= performance.now() - SPAN_MS;
 }
 
@@ -40,7 +45,7 @@ export function waiting(): PageWrite | undefined {
 }
 
 /** The step that shows takes `write`, by `put`, which throws when the browser refuses it: at once, or with what else comes soon. */
-export function writeSoon(write: PageWrite, put: (write: PageWrite) => void): void {
+function writeSoon(write: PageWrite, put: (write: PageWrite) => void): void {
   const step = stepShown();
   pending.delete(step?.idx);
   pending.set(step?.idx, { key: step?.key, write, put });
@@ -54,7 +59,7 @@ function next(ms: number) {
 }
 
 /** Puts in what waits: before a step is added, and as Alto goes away. Refused, it waits on. */
-export function writeNow(): void {
+function writeNow(): void {
   clearTimeout(timer);
   timer = undefined;
   const step = stepShown();
@@ -75,3 +80,56 @@ export function writeNow(): void {
 // Restore the destination before React Router reads its state.
 window.addEventListener("popstate", writeNow, { capture: true });
 window.addEventListener("pagehide", writeNow);
+
+/**
+ * Puts the app's page in the URL while the URL names file `id`: a step of its own for the app's pushState
+ * (`push`, once the shell owns the page's history), else in place of what's there. Before the app has said where it is, the
+ * step keeps the page it names, under the file's address as it is now. The step records the page and
+ * its history state (app-url.ts pageStep), so Back and Forward take the app there, or open it there once its frame is
+ * gone. Read from the address bar itself, not a render: a page that reports as the person leaves (its first load, as
+ * they go Home) must not take the URL back. The app in the side window (`side`) has its steps there too, under the
+ * same URL. True when a step was added.
+ */
+export function showInUrl(id: string, at: AppPlace, navigate: NavigateFunction, push: boolean, side = false): boolean {
+  if (!shows(id, side)) return false;
+  const { pathname, search, hash, state: kept } = stepNow();
+  const here = pathname + search + hash;
+  const recorded = pageStep(kept, id);
+  const path = at === undefined ? pageAt(id, { pathname, search, hash, state: kept })?.path : at?.path;
+  const url = side ? here : appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
+  // A frame that opens again on a step's page (a hibernated tab woken) has no state of its own yet: the step keeps its.
+  const page: PageStep | undefined = at === undefined ? recorded : at ? { id, path: at.path, state: at.state ?? (recorded?.path === at.path ? recorded.state : null), doc: at.doc } : undefined;
+  const pages = { appPage: kept?.appPage, sidePage: kept?.sidePage, [side ? "sidePage" : "appPage"]: page };
+  if (push && page && canPush()) {
+    writeNow();
+    countWrite();
+    void navigate(url, { state: pages });
+    return true;
+  }
+  if (url === here && (!page || JSON.stringify(recorded) === JSON.stringify(page))) return false;
+  writeSoon({ url, usr: { ...kept, ...pages } }, (write) => {
+    const { pathname, search, hash } = window.location;
+    const to = new URL(write.url, window.location.origin);
+    if (activeAppId(pathname) !== activeAppId(to.pathname)) return;
+    // The side window may have changed meanwhile.
+    const url = to.pathname + withParam(to.search, "side", new URLSearchParams(search).get("side") ?? undefined) + to.hash;
+    const { usr } = write;
+    // Only the page is new (the app's root, or its own state): no render, React Router reads it on Back and Forward.
+    if (url === pathname + search + hash) window.history.replaceState({ ...(window.history.state as object | null), usr }, "");
+    else void navigate(url, { replace: true, state: usr });
+  });
+  return false;
+}
+
+/** The step that shows, with what is still to be written to it (page-writes.ts). */
+export function stepNow(): { pathname: string; search: string; hash: string; state: Record<string, unknown> | undefined } {
+  const to = waiting();
+  const { pathname, search, hash } = to ? new URL(to.url, window.location.origin) : window.location;
+  return { pathname, search, hash, state: to?.usr ?? (window.history.state as { usr?: Record<string, unknown> } | null)?.usr };
+}
+
+/** File `id` is the one the address bar names, or the side window's. */
+export const shows = (id: string, side = false) => (side ? sideNow() : activeAppId(window.location.pathname)) === id;
+
+/** The app's page the step in the address bar records for file `id`. */
+export const stepHere = (id: string) => pageStep(stepNow().state, id);

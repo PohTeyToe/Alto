@@ -30,7 +30,7 @@ import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { useStorePlace } from "../lib/store-role";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../name";
-import { activeAppId } from "../pages/AppView";
+import { activeAppId } from "../lib/file-addresses";
 import { AppIcon } from "./AppIcon";
 import { Avatar } from "./Avatar";
 import { Button, IconButton } from "./Button";
