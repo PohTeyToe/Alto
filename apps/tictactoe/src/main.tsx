@@ -72,7 +72,7 @@ function Game({ worker }: { worker: LiveWorker }) {
           {!started && <p className="quiet">You are X and move first. Bring your agent in from Alto's top bar: tap an agent pinned there, and it plays O.</p>}
         </div>
       </main>
-      <Bar status={status(state)} viewOnly={!canPlay} onNew={canPlay && (started || state.winner) ? () => run(commands.reset()) : undefined} />
+      <Bar status={status(state)} viewOnly={!canPlay} onNew={canPlay && (started || state.winner) ? () => run(commands.reset(state.cells)) : undefined} />
       <Toasts connection={connection} canEdit={canPlay} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );

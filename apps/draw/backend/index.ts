@@ -23,6 +23,7 @@ import { useEffect, useRef } from "react";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { canWrite, statewireFile } from "@alto-os/sdk/statewire";
 import { tool, useMcpServer } from "statewire/mcp";
+import { thoseSeen } from "alto-ui/as-seen";
 import { COLORS, EDGE, MAX_BOARD_POINTS, MAX_POINTS, MAX_STROKES, SIZES, strokeOf, type BoardState, type Stroke } from "../src/board";
 
 /** Where @statewire/cloudflare kept a board's state before. */
@@ -67,14 +68,8 @@ class Strokes {
     this.#sql(`INSERT OR IGNORE INTO strokes (id, by, stroke) VALUES (?, ?, ?)`, stroke.id, stroke.by ?? null, JSON.stringify(stroke));
   }
 
-  /** Removes `by`'s newest stroke; answers its id, if they had one. */
-  removeLast(by: string): string | undefined {
-    const [row] = this.#sql(`DELETE FROM strokes WHERE seq = (SELECT MAX(seq) FROM strokes WHERE by = ?) RETURNING id`, by);
-    return row ? String(row.id) : undefined;
-  }
-
-  clear() {
-    this.#sql(`DELETE FROM strokes`);
+  remove(ids: string[]) {
+    for (const id of ids) this.#sql(`DELETE FROM strokes WHERE id = ?`, id);
   }
 
   /** Strokes from the `from`th on, about PAGE_BYTES of them, and where the next page starts, if there is more. */
@@ -131,6 +126,11 @@ const BoardHost = resource((store: Strokes) => {
   }, [state]);
   /** Whether `stroke` still fits on the board: MAX_STROKES strokes, and MAX_BOARD_POINTS points in all. */
   const fits = (stroke: Stroke) => state.strokes.length < MAX_STROKES && state.strokes.reduce((n, s) => n + s.points.length, stroke.points.length) <= MAX_BOARD_POINTS;
+  const take = (ids: string[]) => {
+    store.remove(ids);
+    const gone = new Set(ids);
+    state.strokes = state.strokes.filter((s) => !gone.has(s.id));
+  };
   const commands = useStatewireCommands({
     draw(sent: Stroke) {
       const me = writer(this);
@@ -171,17 +171,16 @@ const BoardHost = resource((store: Strokes) => {
         state.strokes.push(done);
       }
     },
-    undo() {
+    undo(seen?: string[]) {
       const me = writer(this);
-      const id = store.removeLast(me);
-      if (id) state.strokes = state.strokes.filter((s) => s.id !== id);
+      const id = thoseSeen(state.strokes, seen).filter((s) => s.by === me).at(-1)?.id;
+      if (id) take([id]);
       return { removed: id ?? null };
     },
-    clear() {
+    clear(seen?: string[]) {
       writer(this);
-      store.clear();
-      state.strokes = [];
-      state.live = {};
+      take(thoseSeen(state.strokes, seen).map((s) => s.id));
+      if (!seen) state.live = {};
     },
   });
 

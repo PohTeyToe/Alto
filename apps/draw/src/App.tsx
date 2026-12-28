@@ -168,6 +168,8 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   const writer = useCanWrite(board);
   // Clear takes every stroke, everyone's, and Undo can't bring them back: it asks first.
   const [clearing, setClearing] = useState(false);
+  /** The strokes on the board as it shows, by id. */
+  const seen = () => getState()?.strokes.map((s) => s.id);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<Stroke | null>(null);
   const lastSent = useRef(0);
@@ -299,7 +301,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
           {writer ? (
             // Only over a board that shows: one still on its way isn't what they'd undo or clear.
             <div className="pill">
-              <IconButton icon={Undo02Icon} label="Undo" disabled={!state} onClick={() => void commands.undo().catch((e: unknown) => flash(errorText(e)))} />
+              <IconButton icon={Undo02Icon} label="Undo" disabled={!state} onClick={() => void commands.undo(seen()).catch((e: unknown) => flash(errorText(e)))} />
               <IconButton icon={Delete02Icon} label="Clear" disabled={!state} onClick={() => setClearing(true)} />
             </div>
           ) : (
@@ -315,7 +317,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
           </Tip>
         </div>
       </header>
-      <Confirm open={clearing} onOpenChange={setClearing} title="Clear the board?" action="Clear" onAction={() => void commands.clear().catch((e: unknown) => flash(errorText(e)))}>
+      <Confirm open={clearing} onOpenChange={setClearing} title="Clear the board?" action="Clear" onAction={() => void commands.clear(seen()).catch((e: unknown) => flash(errorText(e)))}>
         Every stroke is gone for everyone on it, and Undo can't bring them back.
       </Confirm>
       <Toasts connection={connection} canEdit={writer} toasts={shownToasts} onClose={(id) => (moved.close(id), setToasts((all) => all.filter((t) => t.id !== id)))} />

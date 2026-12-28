@@ -24,11 +24,15 @@ export type BoardCommands = {
   draw(stroke: Stroke): void;
   /** A finished stroke. */
   commit(stroke: Stroke): void;
-  /** Removes the caller's last stroke; answers its id, or null when they had none. */
-  undo(): { removed: string | null };
+  /**
+   * Removes the caller's last stroke; answers its id, or null when they had none. `seen`: the strokes on the page when it
+   * was pressed, by id, and only one of those goes: a command can arrive long after, when more was drawn.
+   */
+  undo(seen?: string[]): { removed: string | null };
   /** The owner's only: strokes of the board kept for this file before it moved to a host (move.ts). */
   takeIn(strokes: Stroke[]): void;
-  clear(): void;
+  /** Removes every stroke, or those in `seen` (undo). */
+  clear(seen?: string[]): void;
 };
 
 export const COLORS = ["#111111", "#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#0090ff", "#8e4ec6"];

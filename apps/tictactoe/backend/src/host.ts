@@ -29,7 +29,8 @@ export type { State };
 export type Commands = {
   play(cell: number): State;
   move(cell: number): State;
-  reset(): State;
+  /** A new game. `seen`: the cells the page showed when it was pressed; a board that changed since stays. */
+  reset(seen?: (Mark | null)[]): State;
 };
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
@@ -109,8 +110,9 @@ const GameHost = resource((file: GameFile) => {
     move(cell: number) {
       return take(this, "O", cell);
     },
-    reset() {
+    reset(seen?: (Mark | null)[]) {
       if (!canWrite(this)) throw new StatewireReject("Only the game's owner and editors start a game.", { code: "forbidden" });
+      if (Array.isArray(seen) && state.cells.some((mark, i) => mark !== seen[i])) throw new StatewireReject("The game went on meanwhile. Look at the board, then start a new one.", { code: "stale" });
       keep(fresh(state.score));
       file.events.emit("new_game", {}, this.caller);
       return state;
