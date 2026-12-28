@@ -54,8 +54,8 @@ If you took a shortcut off Home, the file can still be in **Library**. [Check th
 
 In **Library**, open the menu for a file you own and choose **Delete…**. Check the name and [where the file lives](02-files-and-drafts.md#check-the-location) before you confirm.
 
-- **Move to Trash** gives you 30 days to put the file back. Nobody can open it while it’s in Trash.
-- **Delete** can be permanent on this device or another host. If others use the file, they lose it too. [Keep a copy first](#keep-a-copy-outside-alto).
+- **Move to Trash** in your Alto cloud account gives you 30 days to put the file back. Nobody can open it while it’s in Trash.
+- **Delete** is permanent for a file on **This device**, a guest draft or a file you own on another host. If others use the file, they lose it too. [Keep a copy first](#keep-a-copy-outside-alto).
 - **Leave** or **Remove** on someone else’s file leaves the original with its owner. [Check what access you’ll keep](03-sharing.md#leave-a-shared-file).
 
 To take an app off Home, [hide or remove the app](01-apps.md#hide-or-remove-an-app).
