@@ -9,7 +9,7 @@ import { Icon, type IconName } from "./Icon";
 const LINES: { icon: IconName; title: string; text: string }[] = [
   { icon: "computer", title: "A desktop in your browser", text: "Draw on a whiteboard, put up sticky notes, or open an app somebody sent you." },
   { icon: "file-01", title: "Every app is a file", text: "Send an app the way you send a photo. It opens like a website, with nothing to install." },
-  { icon: "user", title: "No account needed to try it", text: "What you make stays in this browser. Sign in to keep it in your account and share it." },
+  { icon: "user", title: "No account needed to try it", text: "Your work stays in this browser, which may clear it. Sign in to keep it and share it." },
 ];
 /** The video, `src` and its `poster` both files of this site: without one there is no room for it. Only the picture loads before the press. */
 const video = undefined as { src: string; poster: string; length: string } | undefined;
