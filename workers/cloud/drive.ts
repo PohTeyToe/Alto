@@ -30,15 +30,16 @@ const DRIVE_LIMITS = {
 };
 
 /**
- * Whoever may open a file still gets there by an address it had before, while no other file has it (ShellEntry #resolvePath);
- * of files that had the same one, by the last that person may open. What is remembered is each time a file left its address
+ * Whoever is on a file still gets there by an address it had before, while no other file has it (ShellEntry #resolvePath);
+ * nobody and nothing else does, git at a file open to the web and agents among them (filesOnceAt). Of files that had the
+ * same one, by the last that person may open. What is remembered is each time a file left its address
  * (`was_file`), and each time a folder's path became another, once for all that is in it (`was_folder`). Through such a step
  * a file is found only when it was in that folder at that place as the step was made: so both keep since when a file, and
  * each folder above it, had been where it was (`since`, one for each name of the path).
  *
  * Kept are a file's last departures (`perFile`), and the last of all a person's files (`files`) and folders (`folders`). A
  * name an app gives (alto.setTitle) changes as somebody types: what it leaves is remembered only where the file had stood
- * there for `byApp.stoodMs`, or for `byApp.sharedMs` if somebody else can open it (AppStore reached) and may have the
+ * there for `byApp.stoodMs`, or for `byApp.sharedMs` if somebody else is on it (AppStore hasPeople) and may have the
  * address. Those are counted apart (`auto`), so they put no other one out. The address of a file they handed over
  * (`kept`) stays its own for good, and past these, with any ending too (a link names a file with or without its app's): no
  * other file or folder of theirs comes to be there, or git and agents set up for that file would bring theirs what is meant
@@ -344,7 +345,7 @@ export class Tree {
   /**
    * Renames a file. A person's name (`auto` false) is refused on a taken name and sticks; an app's
    * (alto.setTitle, `auto`) takes the next free one, and only while nobody renamed the file. `soon` gets an
-   * address an app's leaves that is remembered (leftByApp) only if somebody else can open the file (MOVED).
+   * address an app's leaves that is remembered (leftByApp) only if somebody else is on the file (MOVED).
    */
   rename(app: string, id: string, raw: unknown, { auto = false, from, soon }: { auto?: boolean; from?: string; soon?: (left: Departure) => void } = {}): DriveFile {
     const f = this.#needFile(app, id, from);

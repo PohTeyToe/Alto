@@ -471,11 +471,10 @@ export class AppStore extends DurableObject<Env> {
     this.ctx.storage.sql.exec(`UPDATE rooms SET open_web = ? WHERE class = ? AND name = ?`, open ? 1 : null, className, name);
   }
 
-  /** Whether somebody besides its owner can open a LiveWorker: people on it, a share link that works, or the open web. */
-  reached(id: string): boolean {
+  /** Whether anybody besides its owner is on a LiveWorker: who may open it by an address it had before (drive.ts MOVED). */
+  hasPeople(id: string): boolean {
     const ref = parseLiveWorkerId(id);
-    const r = ref && this.ctx.storage.sql.exec(`SELECT open_web, link_until, EXISTS (SELECT 1 FROM grants g WHERE g.class = rooms.class AND g.name = rooms.name) AS shared FROM rooms WHERE class = ? AND name = ?`, ref.name, ref.key).toArray()[0];
-    return !!r && (!!r.open_web || !!r.shared || (typeof r.link_until === "number" && r.link_until > Date.now()));
+    return !!ref && this.ctx.storage.sql.exec(`SELECT 1 FROM grants WHERE class = ? AND name = ? LIMIT 1`, ref.name, ref.key).toArray().length > 0;
   }
 
   /** Whether others than its owner have work in a LiveWorker in Trash that only they can see, as its runner says. */

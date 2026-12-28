@@ -893,10 +893,10 @@ export class Drive extends DurableObject<Env> {
   movedFrom(segments: string[]) {
     return this.#tree.movedFrom(segments);
   }
-  /** An app named its file anew soon after it came to its address: that is remembered if somebody else can open the file, and may have it. Never waited for, so names stay in their order. */
+  /** An app named its file anew soon after it came to its address: that is remembered if somebody else is on the file, and may have it. Never waited for, so names stay in their order. */
   async #leftSoon(left: Departure): Promise<void> {
-    const reached: boolean = await appStore(this.ctx.exports, keptDid(left.app)).reached(left.id).catch(() => false);
-    if (reached) this.#tree.leftByApp(left);
+    const people: boolean = await appStore(this.ctx.exports, keptDid(left.app)).hasPeople(left.id).catch(() => false);
+    if (people) this.#tree.leftByApp(left);
   }
   /** One change a person (or their app) asked for; a DriveError comes back as { error } so it crosses RPC whole. */
   change(op: DriveOp): { file?: DriveFile; folder?: Folder; error?: { code: string; message: string; status: number } } {
