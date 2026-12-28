@@ -1,6 +1,6 @@
 # Make your first board
 
-Sketch a Saturday walk in Canvas. You can try it signed out in this browser. For a private invitation or a second device, [sign in](02-sign-in.md). Accounts are free during the alpha and require joining Alto’s Discord.
+Sketch a Saturday walk in Canvas. You can try it signed out in this browser. For a private invitation or a second device, [sign in](02-sign-in.md). Accounts are free during the developer preview and require joining Alto’s Discord.
 
 ## Start a blank board
 

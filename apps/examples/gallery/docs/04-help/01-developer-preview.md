@@ -1,6 +1,6 @@
-# What to expect in the alpha
+# What to expect in the developer preview
 
-Try a small project with sample data first. Alto is free during the alpha, and you can lose work. [Keep a copy outside Alto](../02-apps-and-files/04-copies-and-trash.md#keep-a-copy-outside-alto) of anything you can’t replace.
+Alto is a developer preview: things change, and some don’t work yet. Try a small project with sample data first. Alto is free for now, and you can lose work. [Keep a copy outside Alto](../02-apps-and-files/04-copies-and-trash.md#keep-a-copy-outside-alto) of anything you can’t replace.
 
 ## Before you bring a team
 
@@ -24,7 +24,8 @@ Try a small project with sample data first. Alto is free during the alpha, and y
 - **Local work.** A guest board, an app draft and a local project may exist in one browser only. Private windows and clearing site data can erase them. Even quitting Safari can clear an app’s local storage.
 - **Offline changes.** Keep the tab open and [check that your changes reached the file](../01-start-here/04-devices.md#if-you-go-offline) before switching devices.
 - **New and third-party apps.** Explore includes experiments. Check the publisher, the permissions and whether the app offers a useful export. Try it with sample data first.
-- **Agents and other hosts.** The options vary by account, computer and host. Try a disposable project first. Review what an agent changed before relying on it.
+- **Agents.** The options vary by account and computer. Try a disposable project first. Review what an agent changed before relying on it.
+- **Your own server.** You can [keep files on a host you run](../01-start-here/05-accounts.md#add-a-different-host). It’s for one person for now, without sharing, live sockets or notifications.
 
 ## Costs and limits
 
@@ -34,4 +35,4 @@ The [current terms](https://alto-os.com/terms) include 2 GB for your files, incl
 
 ## Get help
 
-On Home, choose **Help → Tips** in the account menu to take the tour. **Help → Video** shows Alto in use. If something breaks, [try the recovery steps and report it](03-troubleshooting.md).
+On Home, choose **Help → Tips** in the account menu to take the tour. **Help → Video** shows Alto in use. If something breaks, [try the recovery steps](03-troubleshooting.md) and [report it](03-troubleshooting.md#report-a-problem).

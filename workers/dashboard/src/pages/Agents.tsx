@@ -190,7 +190,7 @@ function ReadError({ error, code, className = "" }: { error?: string; code?: str
     <p className={`${agentsError} ${className}`} role="alert">
       {code === "discord-required" ? (
         <>
-          Alto is new, and joining its Discord is the way in. <a className={linkButton} href={DISCORD_CHECK}>Join the Discord</a>
+          Alto is a developer preview, and joining its Discord is the way in. <a className={linkButton} href={DISCORD_CHECK}>Join the Discord</a>
         </>
       ) : (
         error
@@ -222,7 +222,7 @@ export function Agents() {
           <h1>Agents</h1>
           <p className={agentsHint}>
             Run coding agents on your Mac and follow them here.{" "}
-            {isUnread(account) ? UNREAD_WORDS : <>{signInLabel} to start one. <button className={linkButton} onClick={() => signIn()}>{signInLabel}</button>. Alto is new, so signing in means joining our Discord, to tell us what breaks.</>}
+            {isUnread(account) ? UNREAD_WORDS : <>{signInLabel} to start one. <button className={linkButton} onClick={() => signIn()}>{signInLabel}</button>. Alto is a developer preview, so signing in means joining our Discord, to tell us what breaks.</>}
           </p>
         </AgentsHead>
         <GetMacApp />

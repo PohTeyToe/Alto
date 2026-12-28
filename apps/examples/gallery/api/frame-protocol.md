@@ -1,6 +1,6 @@
 # Frame messages
 
-Use this page to interpret a trace while debugging a host integration. It describes the current alpha implementation. For supported application code, use the [App SDK](#/app-sdk). To build a website around an app, use the [Host API](#/host-api).
+Use this page to interpret a trace while debugging a host integration. It describes Alto’s current implementation, which can still change. For supported application code, use the [App SDK](#/app-sdk). To build a website around an app, use the [Host API](#/host-api).
 
 ## Frame protocol
 

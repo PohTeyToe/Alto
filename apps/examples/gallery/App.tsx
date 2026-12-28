@@ -4,6 +4,7 @@ import { DownloadProject } from "./Download.tsx";
 import { markdownHtml } from "./markdown.ts";
 import type { Base } from "../scripts/base.ts";
 import { goToPlace } from "./arrival.ts";
+import { slugNow } from "./doc-names.ts";
 import { examples, linkHref, type Codebase, type Example, type HostModule, type SourceFile } from "./examples.ts";
 import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocSection } from "./Docs.tsx";
 import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAgenda } from "./Reference.tsx";
@@ -45,7 +46,7 @@ const firstSlugOf = (section: DocSection): string =>
 export function App() {
   const route = useRoute();
   const legacyRefSection = Object.hasOwn(REFERENCE_LEGACY_SLUGS, route.slug) ? REFERENCE_LEGACY_SLUGS[route.slug] : undefined;
-  const doc = legacyRefSection !== undefined ? REFERENCE_DOC : DOCS.find((d) => d.slug === route.slug);
+  const doc = legacyRefSection !== undefined ? REFERENCE_DOC : DOCS.find((d) => d.slug === slugNow(route.slug));
   const docSection = legacyRefSection !== undefined ? (route.file || legacyRefSection || undefined) : route.file;
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
   const section: DocSection = doc ? doc.section : "examples";

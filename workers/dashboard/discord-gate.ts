@@ -197,8 +197,8 @@ function gatePage(to: string, { signedIn, problem, done }: { signedIn: boolean; 
   const join = (label: string) => `<a class="primary" id="join" data-deploy-check="refused" data-back="${escape(back)}"${done ? ` data-done="${escape(done)}"` : ""} href="${escape(signedIn ? start : `/api/auth/login?${new URLSearchParams({ return: start })}`)}">${label}</a>`;
   const notNow = signedIn ? `<form method="post" action="/api/auth/logout"><button>Not now</button></form>` : `<a href="/">Not now</a>`;
   const why = file
-    ? `${file.text} Alto is new, so ${signedIn ? "using it" : "signing in"} means joining our Discord, to tell us what breaks. Then the file opens.`
-    : "Alto is new. Join our Discord and tell us what breaks.";
+    ? `${file.text} Alto is a developer preview, so ${signedIn ? "using it" : "signing in"} means joining our Discord, to tell us what breaks. Then the file opens.`
+    : "Alto is a developer preview. Join our Discord and tell us what breaks.";
   const body = problem?.invite
     ? `<p>${escape(problem.text)}</p>
 <nav><a class="primary" href="${DISCORD_INVITE}" target="_blank" rel="noopener">Open the invite</a><a id="check" data-back="${escape(back)}" href="${escape(checkAt(back))}">I've joined</a></nav>`
@@ -214,7 +214,7 @@ function gatePage(to: string, { signedIn, problem, done }: { signedIn: boolean; 
 const TOLD = "alto.discord-told";
 
 /** What signing in takes, said where someone is about to: here, and to an installed app's person in Safari (handoff.ts). */
-export const SIGN_IN_TAKES = "Alto is new, so signing in means joining our Discord, to tell us what breaks.";
+export const SIGN_IN_TAKES = "Alto is a developer preview, so signing in means joining our Discord, to tell us what breaks.";
 
 /**
  * While the gate is on, a browser's first way to sign in or sign up (/api/auth/login): a page saying that joining the
@@ -245,7 +245,7 @@ const go = (to: string, status = 302) => new Response(null, { status, headers: {
 const signInFirst = (path: string) => go(`/api/auth/login?${new URLSearchParams({ return: path })}`);
 
 const PROBLEMS: Record<DiscordFinishError | "not-yet", Problem> = {
-  declined: { text: "Discord wasn't connected. Alto is new, so joining is the way in: come and tell us what breaks." },
+  declined: { text: "Discord wasn't connected. Alto is a developer preview, so joining is the way in: come and tell us what breaks." },
   expired: { text: "That took too long, or was done already." },
   "other-account": { text: "That Discord sign-in was started by another Alto account." },
   "not-configured": { text: "Joining isn't set up on this Alto yet." },

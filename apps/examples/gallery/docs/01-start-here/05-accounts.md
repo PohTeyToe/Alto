@@ -14,7 +14,7 @@ You can change it once every 30 days. Your previous handle stays yours. Old file
 
 ## See what takes up space
 
-Check **Storage** under **Alto Cloud**. During the alpha, the [file allowance](https://alto-os.com/terms) is **2 GB**. It includes files you own, attachments and **Trash**. Files others share with you don’t count.
+Check **Storage** under **Alto Cloud**. During the developer preview, the [file allowance](https://alto-os.com/terms) is **2 GB**. It includes files you own, attachments and **Trash**. Files others share with you don’t count.
 
 - **One file is full.** If you have account space left, the app may offer to give this file more room.
 - **App builds are full.** Once you’ve uploaded a build, **App builds** shows a separate **2 GB** allowance. It covers versions you publish and apps with a backend that Alto uploads when you run them. You can’t delete individual builds to free up space. Email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) for more room.
@@ -27,7 +27,7 @@ Check **Storage** under **Alto Cloud**. During the alpha, the [file allowance](h
 
 ## Add a different host
 
-**Experimental.** If you run an Alto host or have an account on one, you can keep files there. Use a host you trust with their contents. Ask its operator about backups, deletion and sharing. For example, `altod` is a single-person host. You can’t invite someone to edit a file there.
+**Experimental.** If you run an Alto host or have an account on one, you can keep files there. Use a host you trust with their contents. Ask its operator about backups, deletion and sharing. The host you can run yourself, `altod`, is for one person: you can’t share a file there, and apps on it get no live sockets and no notifications yet.
 
 **Is the host on this computer?** Safari can’t use an address such as `http://localhost:8787` from alto-os.com. Chrome can: choose **Allow** when it asks whether Alto may reach this computer. An `https` address works in both, and from your other devices. For `altod`, `packages/altod/README.md` in your Alto checkout shows how to put HTTPS in front.
 

@@ -173,7 +173,7 @@ const SECTIONS = [
   ["use", "App guides", "apps", "send-an-app", "stickies", "canvas-board", "pages-comments", "frame-export", "slides-deck", "community"],
   ["use", "AI and agents", "ask-alto", "make-an-app", "ai-and-voice", "connect-an-agent", "agents"],
   ["use", "Accounts and devices", "accounts", "devices", "app-permissions"],
-  ["use", "Help and privacy", "alpha", "troubleshooting", "your-data"],
+  ["use", "Help and privacy", "developer-preview", "troubleshooting", "your-data"],
   ["build", "Start building", "build-an-app", "web-apps-as-files", "build-in-alto", "local-development", "build-with-agents"],
   ["build", "App development", "manifest", "sdk", "nextjs-app", "fork-an-app"],
   ["build", "Files and collaboration", "backends", "live-files", "statewire", "move-a-file", "mcp"],

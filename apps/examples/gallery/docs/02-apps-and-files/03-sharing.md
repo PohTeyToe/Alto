@@ -1,6 +1,6 @@
 # Share a file
 
-To share a file privately, invite someone by name from **Alto cloud**. Choose **Viewer** if they only need to read. You’ll each need an [Alto account](../01-start-here/02-sign-in.md), which includes joining Alto’s Discord during the alpha.
+To share a file privately, invite someone by name from **Alto cloud**. Choose **Viewer** if they only need to read. You’ll each need an [Alto account](../01-start-here/02-sign-in.md), which includes joining Alto’s Discord during the developer preview.
 
 If someone sent **you** a file, [open their link or download](08-open-a-link.md).
 

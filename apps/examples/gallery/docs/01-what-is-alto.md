@@ -16,17 +16,21 @@ Keep favorites on [Home](01-start-here/03-home.md) and find more apps in [Explor
 
 A signed-out board lives in this browser. Clearing site data or quitting Safari can erase it. To use it on your phone and computer, [sign in](01-start-here/02-sign-in.md) in the browser where you started, reopen the board and check it in **Library → Alto cloud**. Then sign in on your [other device](01-start-here/04-devices.md).
 
-During the [alpha](04-help/01-alpha.md), an Alto account is free and requires joining Alto’s Discord. [Keep a copy outside Alto](02-apps-and-files/04-copies-and-trash.md#keep-a-copy-outside-alto) of anything you can’t replace.
+Alto is a [developer preview](04-help/01-developer-preview.md). For now, an Alto account is free and requires joining Alto’s Discord. [Keep a copy outside Alto](02-apps-and-files/04-copies-and-trash.md#keep-a-copy-outside-alto) of anything you can’t replace.
 
 ## Work together
 
-[Before you bring a team](04-help/01-alpha.md#before-you-bring-a-team), check who can read your files and who should own them. You can’t transfer ownership later.
+[Before you bring a team](04-help/01-developer-preview.md#before-you-bring-a-team), check who can read your files and who should own them. You can’t transfer ownership later.
 
 To plan a walk with a friend, [invite them to the board](02-apps-and-files/03-sharing.md). You both need accounts for a private invitation. A **Viewer** can read the map. An **Editor** can add the picnic spot. You can change their role or remove them later.
 
+## Your own server
+
+You can keep files on [a server you run yourself](01-start-here/05-accounts.md#add-a-different-host) in place of Alto cloud. It’s experimental and for one person for now, without sharing, live sockets or notifications.
+
 ## Built for people and their agents
 
-[Ask Alto](03-ai-and-agents/01-ask-alto.md) for help, [make an app with Chat](03-ai-and-agents/04-make-an-app.md) or [connect an agent to one file](03-ai-and-agents/06-connect-an-agent.md) that offers tools. These are optional. Chat needs a provider key and can cost money.
+[Ask Alto](03-ai-and-agents/01-ask-alto.md) for help, [make an app with Chat](03-ai-and-agents/04-make-an-app.md) or [connect an agent to one file](03-ai-and-agents/06-connect-an-agent.md) that offers tools. These are optional. Chat needs [your own key from an AI provider](03-ai-and-agents/03-ai-and-voice.md#add-your-first-key), who bills you.
 
 ## For developers
 

@@ -72,7 +72,7 @@ If Alto itself won’t load, try [Home](https://alto-os.com/) in another tab. A 
 
 ## Report a problem
 
-Use Alto’s Discord for a reproducible bug with sample data, or email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) privately. Include the app, device, browser or Mac app, roughly when it happened and whether you were signed in. A short example helps.
+Use [Alto’s Discord](https://alto-os.com/discord) for a reproducible bug with sample data, or email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) privately. Include the app, device, browser or Mac app, roughly when it happened and whether you were signed in. A short example helps.
 
 > In Stickies on my phone, I made a yellow note, closed the tab and opened the same board. I expected the note to be there. The board was empty.
 

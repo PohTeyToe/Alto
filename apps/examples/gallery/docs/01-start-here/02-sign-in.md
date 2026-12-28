@@ -1,6 +1,6 @@
 # Sign in and keep your work
 
-Sign in to use more apps, keep files in your account and invite people. Your **assistant-ui account** is your sign-in. During the [alpha](../04-help/01-alpha.md#costs-and-limits), access is free and requires membership in Alto’s Discord.
+Sign in to use more apps, keep files in your account and invite people. Your **assistant-ui account** is your sign-in. Alto is a [developer preview](../04-help/01-developer-preview.md#costs-and-limits). For now, access is free and requires membership in Alto’s Discord.
 
 **Borrowing a computer?** Use your own [browser profile](../04-help/02-your-data.md#leave-a-shared-computer) from the start. Work left in a shared profile can move into the next person’s account.
 

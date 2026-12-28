@@ -162,7 +162,7 @@ function llms(pages: Doc[]) {
     "",
     "> Alto is a desktop in the browser. Apps are web bundles. A hosted file can run its own backend and offer tools to agents.",
     "",
-    "Open https://alto-os.com/ or read the guides at https://alto-os.com/docs. Alto is in alpha. Some features require an account and access to a connected computer is limited.",
+    "Open https://alto-os.com/ or read the guides at https://alto-os.com/docs. Alto is a developer preview (https://alto-os.com/docs/developer-preview). Some features require an account and access to a connected computer is limited.",
     "",
     "## Start here",
     "",

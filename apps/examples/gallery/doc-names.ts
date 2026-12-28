@@ -15,6 +15,10 @@ export function apiPagePath(file: string) {
   return file === "frame-protocol.md" ? "06-platform/02-frame-protocol.md" : file;
 }
 
+/** Pages under the name they had before, which links out there still have: to the one they have now. */
+const RENAMED: Readonly<Record<string, string>> = { alpha: "developer-preview" };
+export const slugNow = (slug: string): string => (Object.hasOwn(RENAMED, slug) ? RENAMED[slug]! : slug);
+
 export const REFERENCE_SLUG = "spec";
 
 /** Legacy slugs mapped to heading IDs on #/spec. */

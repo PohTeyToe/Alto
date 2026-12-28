@@ -26,7 +26,7 @@ import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refusal } from "./members-only";
-import { pageAt, wordsAt } from "./explore/pages";
+import { movedDoc, pageAt, wordsAt } from "./explore/pages";
 import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/lib/shell-paths";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
@@ -1604,6 +1604,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (/^\/discord\/?$/i.test(pathname)) {
     // Alto's Discord, for whoever reads or types the address: a file's address has a name after the handle.
     res = new Response(null, { status: 302, headers: { Location: DISCORD_INVITE, "Cache-Control": "no-store" } });
+  } else if (movedDoc(pathname)) {
+    res = new Response(null, { status: 301, headers: { Location: `${movedDoc(pathname)}${requestUrl.search}`, "Cache-Control": "public, max-age=3600" } });
   } else if (pathname === "/llms.txt") {
     // For agents: what Alto is, how to start, and the docs as Markdown (explore/guides.ts makes it with the docs).
     res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}llms.txt`, request.url)));

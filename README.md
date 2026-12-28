@@ -4,7 +4,7 @@ Alto is a desktop in your browser, for web apps that are files. An app is one fi
 
 **[Open Alto](https://alto-os.com)** and choose **Continue as guest**. You don’t need an account to try it.
 
-Alto is a [developer preview](https://alto-os.com/docs/alpha): things will break and change, so start with a small project. An account is free for now, and signing in includes joining Alto’s Discord.
+Alto is a [developer preview](https://alto-os.com/docs/developer-preview): things will break and change, so start with a small project. An account is free for now, and signing in includes joining Alto’s Discord.
 
 - **Try it.** [Make a board](https://alto-os.com/docs/first-board), then [sign in to keep it and share it](https://alto-os.com/docs/sign-in).
 - **Make an app.** [Start in the browser](https://alto-os.com/docs/build-in-alto) or [build a Vite app from an empty folder](https://alto-os.com/docs/local-development). You don’t need this repository for either.

@@ -40,7 +40,7 @@ function Index({ go, missing }: { go: Go; missing: boolean }) {
     <div className="ex-explore ex-library">
       <header className="ex-library-head">
         <div>
-          <div className="ex-library-title"><h1 tabIndex={-1}>Alto docs</h1><a href="/docs/alpha" data-doc>Alpha</a></div>
+          <div className="ex-library-title"><h1 tabIndex={-1}>Alto docs</h1><a href="/docs/developer-preview" data-doc>Developer preview</a></div>
           {missing
             ? <p role="status">We couldn’t find that page. Search the docs or choose a guide below.</p>
             : <p>New to Alto? <a href="/docs/what-is-alto" data-doc>Take a tour</a> or <a href="/docs/troubleshooting" data-doc>get help</a>.</p>}

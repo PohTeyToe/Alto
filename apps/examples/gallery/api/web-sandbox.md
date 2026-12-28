@@ -95,7 +95,7 @@ Opaque origins, including a local `file:` page, can fail with `refused-parent`. 
 
 ## Boot and storage
 
-These are diagnostic details for shell authors. The identifiers below can change during the alpha. Use [the loader](#/host-loader/loadapp) to manage them. [Frame messages](#/frame-protocol) cover the application after launch.
+These are diagnostic details for shell authors. The identifiers below can change during the developer preview. Use [the loader](#/host-loader/loadapp) to manage them. [Frame messages](#/frame-protocol) cover the application after launch.
 
 ### Opening a copy
 
