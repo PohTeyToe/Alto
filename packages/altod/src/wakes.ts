@@ -13,13 +13,22 @@ const { wakeGapMs } = SCHEDULE_LIMITS as typeof SCHEDULE_LIMITS & { wakeGapMs: n
 type Next = number | "read";
 
 /** Why, how many tries in a row failed, and when the next may come on the monotonic clock. */
-type Retry = NotWoken & { tries: number; until: number };
+type Retry = Omit<NotWoken, "boxDetail"> & {
+  boxKey: string | undefined;
+  tries: number;
+  until: number;
+};
 
-/** Why a file's schedules couldn't be read or run. Neither costs a handler a try. */
-export interface NotWoken {
-  why: string;
+export interface WakeDetail {
   /** Different host errors and paths can give the caller the same message. */
   hostDetail?: string;
+  /** The app log gets the full startup error. Only its key survives until the next try. */
+  boxDetail?: { key: string; line: string };
+}
+
+/** Why a file's schedules couldn't be read or run. Neither costs a handler a try. */
+export interface NotWoken extends WakeDetail {
+  why: string;
   /** Every box slot is in use. */
   busy: boolean;
 }
@@ -34,6 +43,7 @@ export function createWakes(o: {
   wake: (id: string) => Promise<NotWoken | undefined>;
   log: (line: string) => void;
   onLog: (id: string, line: string) => void;
+  onAppLog: (id: string, line: string) => void;
   /** Logs a reason an app may have written: its onUpgrade's error, or why its module doesn't load. */
   scheduleError: (id: string, line: string) => void;
 }) {
@@ -115,9 +125,11 @@ export function createWakes(o: {
     }
     const before = retries.get(id);
     const tries = before?.tries ?? 0;
+    const { boxDetail, ...retry } = failed;
     // Once for each reason, however often it is tried again.
     if (failed.hostDetail && failed.hostDetail !== before?.hostDetail)
       o.onLog(id, failed.hostDetail);
+    if (boxDetail && boxDetail.key !== before?.boxKey) o.onAppLog(id, boxDetail.line);
     if (failed.why !== before?.why) {
       const line = at === "read" ? failed.why : `its due schedules wait: ${failed.why}`;
       if (at === "read" || failed.busy) o.log(`${id}: ${line}`);
@@ -128,7 +140,12 @@ export function createWakes(o: {
       (failed.busy
         ? BUSY_MS
         : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs));
-    retries.set(id, { ...failed, tries: failed.busy ? tries : tries + 1, until });
+    retries.set(id, {
+      ...retry,
+      boxKey: boxDetail?.key,
+      tries: failed.busy ? tries : tries + 1,
+      until,
+    });
     if (at !== "read" && asked !== "none") next.set(id, asked ?? at);
   }
 

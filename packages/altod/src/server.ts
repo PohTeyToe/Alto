@@ -69,7 +69,7 @@ import {
   type FileRow,
   type Store,
 } from "./store.ts";
-import { createWakes, type NotWoken } from "./wakes.ts";
+import { createWakes, type NotWoken, type WakeDetail } from "./wakes.ts";
 
 export interface AltodOptions {
   /** Where altod keeps everything: its records, the builds, each file's box folder and the host's folder for it. */
@@ -179,6 +179,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   // All of altod's and Pinboard's log lines go through here, as any of them may quote an app, a page or a site.
   const log = (line: string, error?: unknown) => print(printable(line) + (error === undefined ? "" : `: ${printableError(error)}`));
   const appLog = createAppLog(log);
+  const onAppLog = options.onLog ?? appLog.line;
   // Apart from what the app prints, which would hide why its schedules failed.
   const scheduleError = (id: string, line: string) => appLog.line(`schedule error in ${id}`, line);
   const maxBoxes = options.maxBoxes ?? 32;
@@ -215,6 +216,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     wake: wakeFile,
     log,
     onLog,
+    onAppLog,
     scheduleError,
   });
   async function finishDeletion(id: string) {
@@ -276,7 +278,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           limits,
           storageBytes: options.storageBytes ?? DEFAULT_STORAGE_MB * 1024 * 1024,
           ...(options.lookup ? { lookup: options.lookup } : {}),
-          onAppLog: options.onLog ?? appLog.line,
+          onAppLog,
           onScheduleError: options.onLog ?? scheduleError,
           setWake: wakes.set,
           onWoke: wakes.woke,
@@ -369,7 +371,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (!refused && !activeFiles.has(id) && !(await runnableBuild({ store, dataDir }, file.build)))
       return { why: "This file's build isn't on this host any more.", busy: false };
     const call = new Request(`${INTERNAL}/${id}/control/wake`, { method: "POST" });
-    const detail: Pick<NotWoken, "hostDetail"> = {};
+    const detail: WakeDetail = {};
     const res = refused ? file : await wakeDetail.run(detail, callFile, id, call, () => undefined);
     if (res.ok) return;
     const { message } = (await res.json().catch(() => ({}))) as { message?: string };

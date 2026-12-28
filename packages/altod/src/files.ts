@@ -6,7 +6,7 @@
 // schedule due (wakes.ts), starts it again on the same folder. A deleted file's row is gone before its instance is
 // evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
 import { AsyncLocalStorage } from "node:async_hooks";
-import { randomBytes } from "node:crypto";
+import { hash, randomBytes } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -39,6 +39,7 @@ import {
   type FileRow,
   type Store,
 } from "./store.ts";
+import type { WakeDetail } from "./wakes.ts";
 import { isPlatformHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 
 /** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
@@ -440,7 +441,7 @@ interface DatabaseIdentities {
 }
 
 // Keep local paths with this wake for logging, out of the response and separate from concurrent calls.
-export const wakeDetail = new AsyncLocalStorage<{ hostDetail?: string }>();
+export const wakeDetail = new AsyncLocalStorage<WakeDetail>();
 
 function logOpenError(o: Pick<FilesOptions, "onLog">, id: string, line: string) {
   const wake = wakeDetail.getStore();
@@ -670,7 +671,13 @@ function openFile(o: FilesOptions) {
       return extra;
     };
 
-    const logEnd = (e: SandboxError) => o.onAppLog?.(id, `its box ended: ${boxLog(e)}`);
+    const logEnd = (e: SandboxError, detail?: WakeDetail) => {
+      const line = `its box ended: ${boxLog(e)}`;
+      if (!detail) return o.onAppLog?.(id, line);
+      // Each start puts a fresh temporary path in the stack. Pinboard gives us the whole message without it.
+      const reason = [e.code, e.sentence, e.thrown?.name, e.thrown?.message];
+      detail.boxDetail = { key: hash("sha256", JSON.stringify(reason)), line };
+    };
 
     const start = async (row: FileRow): Promise<Live> => {
       // Setting even a null alarm cancels the startup read that can still correct a stale build.
@@ -856,7 +863,7 @@ function openFile(o: FilesOptions) {
           e instanceof SandboxError
             ? e
             : new SandboxError("start-failed", messageOf(e), { cause: e });
-        logEnd(error);
+        logEnd(error, wakeDetail.getStore());
         throw forCaller(error);
       });
       try {
