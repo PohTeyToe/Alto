@@ -1,17 +1,21 @@
 import { composing, commitFirst } from "alto-ui/keys";
-import { ArrowDown02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
-import { ChoiceField, ColorPicker, Field, IconButton, NumberField, Panel, Segments, SettingsRow, SettingsSection, Switch, TextField, useDraft } from "alto-ui/kit";
+import { ArrowDown02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, TextBoldIcon, TextItalicIcon, TextUnderlineIcon } from "@hugeicons/core-free-icons";
+import { ChoiceField, ColorPicker, Field, Fold, Icon, IconButton, Item, Menu, useNarrow, NumberField, Panel, Segments, SettingsRow, SettingsSection, Switch, TextField, useDraft } from "alto-ui/kit";
 import { useSharedDraft } from "alto-ui/shared-draft";
 import { useRef, useState } from "react";
-import { container, locate, type Design, type Layer, type Op } from "./model";
+import { resolve } from "./output";
+import type { LibrarySection } from "./layers";
+import { canLink, container, locate, type Design, type Layer, type Op } from "./model";
 
 type Save = (ops: Op[]) => Promise<boolean>;
 type Props = {
+  canEdit: boolean; selected: Layer[]; lock?: Layer; width: number; size: (width: number) => void;
+  group: () => void; ungroup: () => void; savePng: () => void; code: () => void; picture: () => void;
   doc: Design; node: Layer; edit: Save; close: () => void;
-  duplicate: () => void; remove: () => void; library: (section: "Data" | "Tokens") => void; select: (id: string) => void;
+  duplicate: () => void; remove: () => void; library: (section: LibrarySection) => void; select: (id: string) => void;
 };
 
-function Value({ name, value, save }: { name: string; value: string; save: (text: string) => Promise<boolean> }) {
+function Value({ name, value, save, placeholder }: { placeholder?: string; name: string; value: string; save: (text: string) => Promise<boolean> }) {
   const base = useRef<string>(undefined);
   const [error, setError] = useState<string>();
   const draft = useDraft(value, async (text) => {
@@ -27,7 +31,7 @@ function Value({ name, value, save }: { name: string; value: string; save: (text
     }
     return kept;
   }, { typing: false });
-  return <TextField label={name} {...draft} error={error} onChange={(e) => {
+  return <TextField label={name} placeholder={placeholder} {...draft} error={error} onChange={(e) => {
     base.current ??= value;
     draft.onChange(e);
   }} onKeyDown={(e) => { if (e.key === "Enter" && !composing(e) && !commitFirst(e)) e.currentTarget.blur(); }} />;
@@ -38,71 +42,158 @@ function Paint({ name, value, save }: { name: string; value: string; save: (text
   return <ColorPicker label={name} value={pending ?? value} alpha onChange={set} onSave={(color) => { set(undefined); void save(color); }} />;
 }
 
-export function Inspector({ doc, node, edit, close, duplicate, remove, library, select }: Props) {
+export function Inspector({ doc, node, selected, canEdit, lock, edit, close, duplicate, remove, library, select, width, size, group, ungroup, savePng, code, picture }: Props) {
   const { id, frame, kind, style } = node;
   const { index, siblings, parent } = locate(doc, id);
+  const narrow = useNarrow();
+  const many = selected.length > 1;
+  const writable = canEdit && !lock;
+  const [section, change] = useState("Design");
+  const [details, setDetails] = useState(false);
   const set = (fields: Extract<Op, { type: "set" }>["fields"]) => edit([{ type: "set", id, fields }]);
-  const paint = (key: string, value: string | number | null) => edit([{ type: "style", id, style: { [key]: value } }]);
+  const patch = (style: Record<string, string | number | null>) => edit(selected.map((n) => ({ type: "style", id: n.id, style })));
+  const paint = (key: string, value: string | number | null) => patch({ [key]: value });
   const move = (index: number) => void edit([{ type: "move", id, parent: parent?.id ?? null, index }]);
   const text = useSharedDraft(node.text, (text) => set({ text }), { code: true });
-  const tokenNames = Object.keys(doc.tokens);
-  function property(key: string, label: string) {
-    const v = style[key];
-    const color = key === "background" || key === "color";
+  const multi = (key: string) => selected.some((n) => n.style[key] !== style[key]);
+  const effective = resolve(doc, node).style;
+  const firstChild = node.children[0];
+  function property(key: string, label: string, color = false) {
     const save = (s: string) => paint(key, s === "" ? null : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : s);
-    const raw = String(v ?? "");
+    const raw = multi(key) ? "" : String(style[key] ?? "");
     return <SettingsRow key={key} label={label}>
-      {color && /^#[\da-f]{6}([\da-f]{2})?$/i.test(raw) ? <Paint name={label} value={raw} save={save} /> : <Value name={label} value={raw} save={save} />}
+      {color && /^#[\da-f]{6}([\da-f]{2})?$/i.test(raw)
+        ? <Paint name={label} value={raw} save={save} />
+        : <Value name={label} placeholder={multi(key) ? "Mixed" : "Auto"} value={raw} save={save} />}
     </SettingsRow>;
   }
   const option = (key: string, label: string, choices: string[]) =>
-    <SettingsRow label={label}><ChoiceField label={label} value={String(style[key] ?? "")} options={[{ value: "", label: "Default" }, ...choices.map((value) => ({ label: value, value }))]} onChange={(value) => void paint(key, value || null)} /></SettingsRow>;
-  const size = (key: "width" | "height", label: string) => frame
-    ? <SettingsRow label={label}><NumberField label={label} unit="px" min={64} max={4096} value={frame[key]} onChange={(v) => void set({ frame: { ...frame, [key]: Math.round(v) } })} /></SettingsRow>
-    : property(key, label);
-
-  return <Panel name={kind === "board" ? "Artboard" : "Properties"} onClose={close}
-    actions={<>
-      {parent && <>
+    <SettingsRow label={label}><ChoiceField label={label} value={multi(key) ? undefined : String(style[key] ?? "")}
+      options={[{ value: "", label: "Default" }, ...choices.map((value) => ({ label: value, value }))]} onChange={(value) => void paint(key, value || null)} /></SettingsRow>;
+  function dimension(key: "width" | "height", label: string) {
+    if (frame) return <SettingsRow label={label}><NumberField label={label} unit="px" min={64} max={4096} value={frame[key]}
+      onChange={(v) => void edit(selected.map((n) => ({ type: "set", id: n.id, fields: { frame: { ...n.frame!, [key]: Math.round(v) } } })))} /></SettingsRow>;
+    const value = style[key];
+    return <SettingsRow label={label}>
+      <Value name={label} value={multi(key) ? "" : String(value ?? "")} placeholder={multi(key) ? "Mixed" : "Auto"} save={(v) => paint(key, !v ? null : /^\d+(\.\d+)?$/.test(v) ? Number(v) : v)} />
+      <Menu label={label + " sizing"} tip={label + " sizing"} side="left" trigger={<button type="button" className="ib" aria-label={label + " sizing"}><Icon name="chevron-down" /></button>}>
+        <Item onSelect={() => void paint(key, null)}>Auto</Item>
+        <Item onSelect={() => void paint(key, "100%")}>Fill parent</Item>
+        <Item onSelect={() => void paint(key, "fit-content")}>Fit content</Item>
+      </Menu>
+    </SettingsRow>;
+  }
+  const position = style.position === "absolute";
+  const place = (key: "x" | "y", label: string) => <SettingsRow label={label}><NumberField label={label} min={-1000000} max={1000000} value={frame![key]} onChange={(value) => void set({ frame: { ...frame!, [key]: Math.round(value) } })} /></SettingsRow>;
+  const fillKey = style.backgroundColor !== undefined ? "backgroundColor" : "background";
+  const typography = kind !== "image" && !frame;
+  const label = many ? selected.length + " layers" : frame ? "Artboard" : "Properties";
+  const interaction = !many && canLink(node);
+  const choices = ["Design", ...(interaction ? ["Prototype"] : []), "Inspect"];
+  const showing = !writable ? "Inspect" : choices.includes(section) ? section : "Design";
+  return <Panel name={label} onClose={close} width={width} onWidth={narrow ? undefined : size}
+    actions={writable && <>
+      {parent && !many && <>
         <IconButton label="Move earlier" icon={ArrowUp02Icon} disabled={!index} onClick={() => move(index - 1)} />
         <IconButton label="Move later" icon={ArrowDown02Icon} disabled={index === siblings.length - 1} onClick={() => move(index + 1)} />
       </>}
       <IconButton label="Duplicate" icon={Copy01Icon} shortcut="⌘D" onClick={duplicate} />
       <IconButton label="Delete layer" icon={Delete02Icon} className="is-danger" onClick={remove} />
     </>}>
-    <SettingsSection>
-      <SettingsRow label="Name"><Value name="Name" value={node.name} save={(name) => set({ name })} /></SettingsRow>
-      {!container(node) && <>
-        {!node.bind && <Field label={kind === "image" ? "Alternative text" : kind === "input" ? "Placeholder" : "Text"}>
-          <div className="field"><textarea rows={2} {...text} /></div>
-        </Field>}
-        <SettingsRow label="Data"><ChoiceField label="Data" value={node.bind ?? ""} options={[{ value: "", label: "Manual" }, ...Object.keys(doc.data).map((value) => ({ label: value, value })), { label: "Import data…", value: "@data" }]} onChange={(bind) => bind === "@data" ? library("Data") : void set({ bind: bind || null })} /></SettingsRow>
-      </>}
-      {kind === "input" && <SettingsRow label="Type"><ChoiceField label="Type" value={node.input ?? "text"} options={["text","email","password"].map((value) => ({ label: value, value }))} onChange={(input) => void set({ input: input as Layer["input"] })} /></SettingsRow>}
-      {kind === "button" && <SettingsRow label="On click"><ChoiceField label="On click" value={node.to ?? ""} options={[{ value: "", label: "No action" }, ...doc.boards.map((b) => ({ label: b.name, value: b.id }))]} onChange={(to) => void set({ to: to || null })} /></SettingsRow>}
-      {!frame && (node.source ? <button className="muted-btn" onClick={() => select(node.source!)}>Edit component</button> :
-        <SettingsRow label="Component"><Switch label="Component" on={!!node.component} onChange={(component) => void set({ component })} /></SettingsRow>)}
-    </SettingsSection>
-    <SettingsSection name="Layout">
-      {size("width", "Width")}{size("height", "Height")}
-      {container(node) && <>
-        <SettingsRow label="Direction">
-          <Segments label="Direction" value={String(style.flexDirection ?? "column")} options={[{ label: "Row", value: "row" }, { label: "Column", value: "column" }]} onChange={(flexDirection) => void edit([{ type: "style", id, style: { display: "flex", flexDirection } }])} />
-        </SettingsRow>
-        {property("gap", "Gap")}{property("padding", "Padding")}
-        {option("alignItems", "Align", ["stretch", "flex-start", "center", "flex-end", "baseline"])}
-        {option("justifyContent", "Distribute", ["flex-start", "center", "flex-end", "space-between", "space-around", "space-evenly"])}
-        <SettingsRow label="Wrap"><Switch label="Wrap" on={style.flexWrap === "wrap"} onChange={(on) => void paint("flexWrap", on ? "wrap" : "nowrap")} /></SettingsRow>
-      </>}
-      {!frame && property("flex", "Flex")}
-    </SettingsSection>
-    <SettingsSection name="Appearance">
-      {property("background", "Fill")}{property("borderRadius", "Radius")}{property("border", "Border")}
-      {kind !== "image" && <>
-        {property("color", "Text color")}{property("fontSize", "Font size")}{property("fontWeight", "Weight")}{property("fontFamily", "Typeface")}
-        {option("textAlign", "Text align", ["left", "center", "right"])}
-      </>}
-      <button type="button" className="muted-btn" onClick={() => library("Tokens")}>{tokenNames.length ? "Apply a token" : "Create a token"}</button>
-    </SettingsSection>
+    {writable && <Segments label="Inspector" value={showing} onChange={change} options={choices.map((value) => ({ label: value, value }))} />}
+    {lock && <div className="design-actions">
+      <span>Locked by {lock.name}</span>
+      {canEdit && <button className="outline-btn" type="button" onClick={() => void edit([{ type: "set", id: lock.id, fields: { locked: false } }])}>Unlock</button>}
+    </div>}
+    {showing === "Inspect" ? <SettingsSection name={node.name}>
+      <dl className="design-values design-inspect">
+        <dt>Layer</dt><dd>{kind}</dd>
+        {frame && <><dt>Size</dt><dd>{frame.width} × {frame.height}</dd></>}
+        {Object.entries(effective).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}
+      </dl>
+      <div className="design-actions">
+        <button type="button" className="outline-btn" onClick={code}>React code</button>
+        <button type="button" className="solid-btn" disabled={node.hidden} onClick={savePng}>Save PNG</button>
+      </div>
+    </SettingsSection> : showing === "Prototype" ? <SettingsSection name={node.name}>
+      <SettingsRow label="On click" about="Open an artboard in Preview and exported apps.">
+        <ChoiceField label="On click" value={node.to ?? ""} options={[{ value: "", label: "No action" }, ...doc.boards.filter((b) => !b.hidden).map((b) => ({ label: b.name, value: b.id }))]} onChange={(to) => void set({ to: to || null })} />
+      </SettingsRow>
+      {node.to && <button type="button" className="outline-btn" onClick={() => select(node.to!)}>Go to destination</button>}
+    </SettingsSection> : <>
+      <SettingsSection>
+        {!many && <SettingsRow label="Name"><Value name="Name" value={node.name} save={(name) => set({ name })} /></SettingsRow>}
+        {!many && !container(node) && <>
+          {!node.bind && <Field label={kind === "image" ? "Alternative text" : kind === "input" ? "Placeholder" : "Text"}>
+            <div className="field"><textarea rows={2} {...text} /></div>
+          </Field>}
+          <SettingsRow label="Data"><ChoiceField label="Data" value={node.bind ?? ""} options={[{ value: "", label: "Manual" }, ...Object.keys(doc.data).map((value) => ({ label: value, value })), { label: "Import data…", value: "@data" }]} onChange={(bind) => bind === "@data" ? library("Data") : void set({ bind: bind || null })} /></SettingsRow>
+        </>}
+        {!many && kind === "input" && <SettingsRow label="Type"><ChoiceField label="Type" value={node.input ?? "text"} options={["text","email","password"].map((value) => ({ label: value, value }))} onChange={(input) => void set({ input: input as Layer["input"] })} /></SettingsRow>}
+        {!frame && !many && (node.source ? <button className="muted-btn" onClick={() => select(node.source!)}>Edit component</button> :
+          <SettingsRow label="Component"><Switch label="Component" on={!!node.component} onChange={(component) => void set({ component })} /></SettingsRow>)}
+        {parent && <div className="design-actions">
+          <button type="button" className="muted-btn" onClick={group}>{many ? "Group layers" : "Wrap in container"}</button>
+          {!many && firstChild && !node.component && <button type="button" className="muted-btn" onClick={ungroup}>Ungroup</button>}
+        </div>}
+      </SettingsSection>
+      <SettingsSection name="Layout">
+        {frame && !many && <>
+          {place("x","X")}{place("y","Y")}
+          <button type="button" className="muted-btn" onClick={() => void set({ frame: { ...frame, width: frame.height, height: frame.width } })}>Swap dimensions</button>
+        </>}
+        {!frame && <SettingsRow label="Position">
+          <Segments label="Position" value={position ? "absolute" : "relative"} options={[{ label: "Flow", value: "relative" }, { label: "Free", value: "absolute" }]}
+            onChange={(pos) => void patch(pos === "absolute" ? { position: pos, left: 0, top: 0 } : { position: pos, top: null, left: null, right: null, bottom: null })} />
+        </SettingsRow>}
+        {position && <>{property("left","Left")}{property("top","Top")}{property("right","Right")}{property("bottom","Bottom")}{property("zIndex","Stack order")}</>}
+        {dimension("width", "Width")}{dimension("height", "Height")}
+        {container(node) && <>
+          <SettingsRow label="Direction">
+            <Segments label="Direction" value={String(style.flexDirection ?? "row")} options={[{ label: "Row", value: "row" }, { label: "Column", value: "column" }]} onChange={(flexDirection) => void patch({ display: "flex", flexDirection })} />
+          </SettingsRow>
+          {property("gap", "Gap")}{property("padding", "Padding")}
+          {option("alignItems", "Align", ["stretch", "flex-start", "center", "flex-end", "baseline"])}
+          {option("justifyContent", "Distribute", ["flex-start", "center", "flex-end", "space-between", "space-around", "space-evenly"])}
+          <SettingsRow label="Wrap"><Switch label="Wrap" on={effective.flexWrap === "wrap"} onChange={(on) => void paint("flexWrap", on ? "wrap" : "nowrap")} /></SettingsRow>
+          <SettingsRow label="Clip content"><Switch label="Clip content" on={style.overflow === "hidden" || style.overflow === "clip"} onChange={(on) => void paint("overflow", on ? "hidden" : null)} /></SettingsRow>
+        </>}
+        {!frame && property("flex", "Flex")}
+        <button type="button" className="muted-btn" aria-expanded={details} onClick={() => setDetails(!details)}>{details ? "Fewer options" : "More layout options"}</button>
+        <Fold open={details}><div>
+          {property("minWidth","Min width")}{property("maxWidth","Max width")}{property("minHeight","Min height")}{property("maxHeight","Max height")}
+          {property("margin","Margin")}{property("paddingInline","Side padding")}{property("paddingBlock","Vertical padding")}
+          {option("alignSelf","Self alignment",["auto","stretch","flex-start","center","flex-end"])}
+          {property("flexGrow","Grow")}{property("flexShrink","Shrink")}
+        </div></Fold>
+      </SettingsSection>
+      {typography && <SettingsSection name="Typography">
+        <div className="design-actions">
+          <IconButton label="Bold" icon={TextBoldIcon} on={Number(style.fontWeight) >= 600} onClick={() => void paint("fontWeight", Number(style.fontWeight) >= 600 ? 400 : 700)} />
+          <IconButton label="Italic" icon={TextItalicIcon} on={style.fontStyle === "italic"} onClick={() => void paint("fontStyle",style.fontStyle === "italic" ? null : "italic")} />
+          <IconButton label="Underline" icon={TextUnderlineIcon} on={style.textDecoration === "underline"} onClick={() => void paint("textDecoration",style.textDecoration === "underline" ? null : "underline")} />
+          <button type="button" className="tb" onClick={() => library("Fonts")}>Fonts</button>
+        </div>
+        {property("fontFamily","Typeface")}{property("fontSize","Font size")}{property("fontWeight","Weight")}
+        {property("lineHeight","Line height")}{property("letterSpacing","Tracking")}
+        {option("textAlign", "Text align", ["left", "center", "right", "justify"])}
+        {option("textTransform","Case",["uppercase","lowercase","capitalize"])}
+      </SettingsSection>}
+      <SettingsSection name="Appearance">
+        {property(fillKey, "Fill", true)}
+        {kind !== "image" && property("color","Text color",true)}
+        {property("borderRadius","Radius")}{property("border","Border")}{property("opacity","Opacity (0 to 1)")}
+        {!frame && <SettingsRow label="Rotation"><NumberField label="Rotation" value={parseFloat(String(style.rotate ?? 0))} min={-360} max={360} unit="°" onChange={(v) => void paint("rotate", v + "deg")} /></SettingsRow>}
+        {property("boxShadow","Shadow")}
+        <SettingsRow label="Backdrop blur"><NumberField label="Backdrop blur" unit="px" value={Number(String(style.backdropFilter ?? "").match(/\d+/)?.[0] ?? 0)} max={20} onChange={(v) => void paint("backdropFilter", v ? "blur(" + Math.round(v) + "px)" : null)} /></SettingsRow>
+        {!many && <div className="design-actions">
+          <button type="button" className="muted-btn" onClick={picture}>{node.fill || node.src ? "Replace image" : "Add background image"}</button>
+          {node.fill && <button type="button" className="muted-btn" onClick={() => void set({ fill: null })}>Clear image</button>}
+        </div>}
+        {kind === "image" && option("objectFit","Image fit",["cover","contain","fill","none"])}
+        {node.fill && <>{option("backgroundSize","Image size",["cover","contain","100% 100%"])}{property("backgroundPosition","Position")}</>}
+        {!many && <button type="button" className="muted-btn" onClick={() => library("Tokens")}>{Object.keys(doc.tokens).length ? "Apply a token" : "Create a token"}</button>}
+      </SettingsSection>
+    </>}
   </Panel>;
 }
