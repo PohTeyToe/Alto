@@ -114,17 +114,19 @@ function packWalk(dir: string, built: boolean, top = true, rules: IgnoreRule[] =
   });
 }
 
-/**
- * The files a pack of `root` takes, read, each at its path in the bundle; `keep` leaves some out. Alto reads a page as
- * UTF-8 (its title, its links), so an index.html saved as UTF-16 comes as that, its byte order mark too.
- */
+/** The page at `file`, as a pack takes it: Alto reads one as UTF-8 (its title, its links), so one saved as UTF-16 comes as that, its byte order mark too. */
+export function readPage(file: string): Uint8Array {
+  const body = new Uint8Array(readFileSync(file));
+  const utf16 = body[0] === 0xff && body[1] === 0xfe ? "utf-16le" : body[0] === 0xfe && body[1] === 0xff ? "utf-16be" : undefined;
+  return utf16 ? new TextEncoder().encode(`\ufeff${new TextDecoder(utf16).decode(body)}`) : body;
+}
+
+/** The files a pack of `root` takes, read, each at its path in the bundle, index.html by readPage; `keep` leaves some out. */
 export function packedFolder(root: string, built: boolean, keep: (file: string) => boolean = () => true): { path: string; body: Uint8Array }[] {
   return packWalk(root, built)
     .filter(keep)
     .map((file) => {
       const path = packPath(root, file);
-      const body = new Uint8Array(readFileSync(file));
-      const utf16 = path !== "/index.html" ? undefined : body[0] === 0xff && body[1] === 0xfe ? "utf-16le" : body[0] === 0xfe && body[1] === 0xff ? "utf-16be" : undefined;
-      return { path, body: utf16 ? new TextEncoder().encode(`\ufeff${new TextDecoder(utf16).decode(body)}`) : body };
+      return { path, body: path === "/index.html" ? readPage(file) : new Uint8Array(readFileSync(file)) };
     });
 }

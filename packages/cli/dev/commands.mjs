@@ -28,7 +28,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { manifestRewriter, packFiles, withBuild } from "../../../workers/dashboard/src/lib/pack.ts";
 import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
-import { isBuildOutput, packedFolder } from "../../sdk/src/pack-walk.ts";
+import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/pack-walk.ts";
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../../workers/dashboard/src/lib/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
@@ -286,7 +286,7 @@ function lastWrite(dir) {
 
 /** Whether the page in `root` is unbuilt source: its index.html loads a script Vite would compile (/src/main.tsx). */
 function isSource(root) {
-  const html = readFileSync(join(root, "index.html"), "utf8");
+  const html = new TextDecoder().decode(readPage(join(root, "index.html")));
   return /<script\b[^>]*\bsrc\s*=\s*["']?[^"'\s>]+\.(?:tsx?|jsx|mts|cts)(?:[?#][^"'\s>]*)?["'\s>]/i.test(html);
 }
 
