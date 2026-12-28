@@ -20,6 +20,12 @@ export function thoseSeen<T extends { id: string | number }>(all: readonly T[], 
   return all.filter(({ id }) => ids.has(id));
 }
 
+/** What is left of them then: for the backend, and for the page, which shows it at once. */
+export function leftOf<T extends { id: string | number }>(all: readonly T[], saw: unknown): T[] {
+  const gone = new Set(thoseSeen(all, saw));
+  return all.filter((one) => !gone.has(one));
+}
+
 /** A short mark of a value: 53 bits, enough to tell one text from its next version (cyrb53). */
 export function markOf(what: unknown): string {
   const text = JSON.stringify(what) ?? "";

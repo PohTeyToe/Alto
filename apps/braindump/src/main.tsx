@@ -7,6 +7,7 @@ import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn, confirm } from "alto-ui";
+import { leftOf } from "alto-ui/as-seen";
 import { carriedOut, errorText } from "alto-ui/error-text";
 import { radioKeys } from "alto-ui/keys";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
@@ -622,13 +623,14 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     setBusy(true);
     setProblem(undefined);
     setNote(undefined);
+    const saw = shown();
     try {
       const text = latest.current.trim();
       const kept = unkept.current;
       const made = kept && kept.kind === kind && kept.text === text ? kept.made : await format(kind, text);
       unkept.current = { kind, text, made };
       // One result at a time: the new one takes the old one's place, also one of a try nobody answered.
-      await once("result", (id, n) => commands.add(kind, made.title, made.items, true, id, n), { lastWins: true });
+      await once("result", (id, n) => commands.add(kind, made.title, made.items, true, id, n, saw), { lastWins: true });
       unkept.current = undefined;
       setNote(made.note);
     } catch (e) {
@@ -638,17 +640,27 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     }
   }
 
+  /** The versions there were when Clear was pressed, by id: gone from the page at once, though the file is told later. */
+  const [cleared, setCleared] = useState<number[]>([]);
+  /** The versions the person has before them, by id: those make way for a new one, or go with Clear. One that comes while that is on its way stays. */
+  const shown = () => leftOf(newest.current?.outputs ?? [], cleared).map((o) => o.id);
+
   /** Start over: an empty box and no result. */
   async function clear() {
+    const saw = shown();
+    setCleared((before) => [...before, ...saw]);
     stopVoice.current?.();
     fill("");
     setPartial("");
     setNote(undefined);
     await save();
-    await once("result", (id, n) => commands.clear(id, n), { lastWins: true }).catch((e: unknown) => setProblem(errorText(e)));
+    await once("result", (id, n) => commands.clear(id, n, saw), { lastWins: true }).catch((e: unknown) => {
+      setProblem(errorText(e));
+      setCleared((all) => all.filter((id) => !saw.includes(id)));
+    });
   }
 
-  const result = state?.outputs[0];
+  const result = leftOf(state?.outputs ?? [], cleared)[0];
 
   return (
     <main className="page mx-auto px-gutter pb-16 text-body">

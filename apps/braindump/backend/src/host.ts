@@ -21,6 +21,7 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
+import { leftOf, thoseSeen } from "alto-ui/as-seen";
 import { ONCE_MS, type Once } from "alto-ui/once-host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -48,10 +49,10 @@ export type Commands = {
    * `alone`: in place of every version there is, as the page's Format adds its own. `once` and `n`, here and in clear:
    * the page's id for its Formats and Clears, and which of them this is (alto-ui/once). The last one pressed wins.
    */
-  add(kind: Kind, title: string, items: string[], alone?: boolean, once?: string, n?: number): { id: number };
+  add(kind: Kind, title: string, items: string[], alone?: boolean, once?: string, n?: number, saw?: number[]): { id: number };
   remove(id: number): { removed: number };
-  /** Removes every version, as the page's Clear does. */
-  clear(once?: string, n?: number): Record<string, never>;
+  /** Removes every version, as the page's Clear does; with `saw`, here and in add's `alone`, only the ones with these ids. */
+  clear(once?: string, n?: number, saw?: number[]): Record<string, never>;
 };
 
 /** The longest dump, the most outputs a file keeps, and the most and longest items in one. */
@@ -156,9 +157,10 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
     }
     return { kind, title: title.trim(), items: items.map((i) => i.trim()) };
   };
-  const removeAll = () => {
-    for (const { id } of state.outputs) file.store.remove(id);
-    state.outputs = [];
+  /** Removes every version, or the ones somebody saw: one made since stays, as a press can arrive long after it (alto-ui/as-seen). */
+  const removeAll = (saw?: number[]) => {
+    for (const { id } of thoseSeen(state.outputs, saw)) file.store.remove(id);
+    state.outputs = leftOf(state.outputs, saw);
   };
 
   const commands = useStatewireCommands({
@@ -199,11 +201,11 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
       if (fresh.length) file.events.emit("changed", { what: "outputs" }, this.caller);
       return { rev: state.rev ?? 0 };
     },
-    add(kind: Kind, title: string, items: string[], alone = false, once?: string, n?: number) {
+    add(kind: Kind, title: string, items: string[], alone = false, once?: string, n?: number, saw?: number[]) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors add to it.", { code: "forbidden" });
       const made = output(kind, title, items);
       inOrder(once, n);
-      if (alone === true) removeAll();
+      if (alone === true) removeAll(saw);
       if (state.outputs.length >= MAX_OUTPUTS) throw new StatewireReject(`A file keeps at most ${MAX_OUTPUTS} formatted versions. Remove some first.`, { code: "full" });
       const added = file.store.add(made.kind, made.title, made.items);
       state.outputs.unshift(added);
@@ -219,11 +221,11 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
       file.events.emit("changed", { what: "outputs" }, this.caller);
       return { removed: id };
     },
-    clear(once?: string, n?: number) {
+    clear(once?: string, n?: number, saw?: number[]) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors remove from it.", { code: "forbidden" });
       inOrder(once, n);
       if (!state.outputs.length) return {};
-      removeAll();
+      removeAll(saw);
       file.events.emit("changed", { what: "outputs" }, this.caller);
       return {};
     },
