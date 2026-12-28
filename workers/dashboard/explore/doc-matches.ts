@@ -127,9 +127,9 @@ function rootOf(word: string) {
   return root.length >= 4 ? root : word;
 }
 
-function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typeof makeIndex>, strict: boolean) {
+/** `strict`: every word counts as typed. `asking`: a question, whose words also match in another form. */
+function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typeof makeIndex>, strict: boolean, asking = !strict && new Set(phrase.split(" ")).size >= 5) {
   const all = [...new Set(phrase.split(" "))];
-  const asking = !strict && all.length >= 5;
   const telling = all.filter((word) => !filler.has(word) && (!asking || !questionWords.has(word)));
   const words = (telling.length ? telling : all).map((word) => {
     // A word of the docs, or the beginning of one, stays as typed. So does one with several possible spellings.
@@ -148,6 +148,24 @@ function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typ
     weight: 1 + Math.log2((docs.length + 1) / ((articlesPerWord.get(word) ?? docs.length) + 1)) / 4,
   }));
   return { words, asking, keywords: words.map(({ word }) => word).join(" ") };
+}
+
+/** The words a passage has: more in a heading than in a title, and least in the text. */
+function scoreWords(p: Passage, words: ReturnType<typeof wordsIn>["words"], seen?: Set<string>) {
+  let score = 0, hits = 0;
+  for (const { word, weight, root } of words) {
+    if (contains(p.label, word)) score += 9 * weight;
+    else if (contains(p.title, word)) score += 7 * weight;
+    else if (p.terms.some((term) => contains(term, word))) score += 6 * weight;
+    else if (startsWord(p.label, word) || startsWord(p.title, word) || p.terms.some((term) => startsWord(term, word))) score += 5 * weight;
+    else if (root !== word && (startsWord(p.label, root) || startsWord(p.title, root) || p.terms.some((term) => startsWord(term, root)))) score += 4 * weight;
+    else if (startsWord(p.body, word)) score += 2 * weight;
+    else if (root !== word && startsWord(p.body, root)) score += 1.5 * weight;
+    else continue;
+    seen?.add(word);
+    hits++;
+  }
+  return { score, hits };
 }
 
 type Query = { phrase: string; typed: string; punctuated: boolean; signature: RegExp | undefined; requireAll: boolean } & ReturnType<typeof wordsIn>;
@@ -171,20 +189,8 @@ function rank(p: Passage, { phrase, typed, punctuated, signature, words, keyword
   if (p.doc.slug === "release-commands" && p.label && phrase === "alto " + p.label) return base + 90;
   if (p.terms.includes(phrase)) return base + 95;
   if (p.terms.includes(keywords)) return base + 80;
-  // 4. The query's words, in a heading before a title before the text, and more for those that stand together.
-  let score = 0, hits = 0;
-  for (const { word, weight, root } of words) {
-    if (contains(p.label, word)) score += 9 * weight;
-    else if (contains(p.title, word)) score += 7 * weight;
-    else if (p.terms.some((term) => contains(term, word))) score += 6 * weight;
-    else if (startsWord(p.label, word) || startsWord(p.title, word) || p.terms.some((term) => startsWord(term, word))) score += 5 * weight;
-    else if (root !== word && (startsWord(p.label, root) || startsWord(p.title, root) || p.terms.some((term) => startsWord(term, root)))) score += 4 * weight;
-    else if (startsWord(p.body, word)) score += 2 * weight;
-    else if (root !== word && startsWord(p.body, root)) score += 1.5 * weight;
-    else continue;
-    seen?.add(word);
-    hits++;
-  }
+  // 4. The query's words, and more for those that stand together.
+  let { score, hits } = scoreWords(p, words, seen);
   // Keep a distinctive subject in view even when the reader uses a different verb.
   const topic = p.terms.some((term) => term.length >= 4 && contains(phrase, term));
   // A question can use several words the article never does. Code paths still need every part.
@@ -206,25 +212,92 @@ function rank(p: Passage, { phrase, typed, punctuated, signature, words, keyword
   return base + score;
 }
 
+/** Where a call's arguments end, from after its opening bracket. An argument can be a call or a function. */
+function endOfCall(query: string, from: number) {
+  let end = from;
+  for (let open = 1; open && end < query.length; end++) open += query[end] === "(" ? 1 : query[end] === ")" ? -1 : 0;
+  return end;
+}
+
 /** A call without its arguments, which are the reader's own: share(address) is looked up as share(). Words after it count. */
 function withoutArguments(query: string) {
   const call = /^[a-z][\w.]*\(/.exec(query)?.[0];
   if (!call) return query;
-  // To its own bracket: an argument can be a call or a function.
-  let end = call.length;
-  for (let open = 1; open && end < query.length; end++) open += query[end] === "(" ? 1 : query[end] === ")" ? -1 : 0;
-  const after = query.slice(end);
+  const after = query.slice(endOfCall(query, call.length));
   return /[\p{L}\p{N}]/u.test(after) ? call + ")" + after : call;
+}
+
+const pathLike = /[a-z0-9][.:/_][a-z0-9]/i;
+
+// "worker.info" and "file.id", but not "Next.js", "alto.town", "did.json" or "e.g.".
+const memberLike = /^[a-z]\w+(?:\.\w{2,})+$/;
+const fileOrSite = /\.(?:[cm]?[jt]sx?|json|html?|css|md|wbn|zip|com|org|net|io|dev|town)$/;
+
+/** The SDK names in a question ("why does alto.ready() hang"), and its other words. */
+function namesIn(query: string) {
+  const names: { name: string; call: boolean }[] = [];
+  let others = "", at = 0;
+  for (const { 0: call, index } of query.matchAll(/(?<![\w.])[a-z][\w.]*\(/g)) {
+    // Inside another call's arguments, or a plural: "file(s)".
+    if (index < at || /^e?s\)/.test(query.slice(index + call.length))) continue;
+    names.push({ name: call.slice(0, -1), call: true });
+    others += query.slice(at, index) + " ";
+    at = endOfCall(query, index + call.length);
+  }
+  const words = (others + query.slice(at)).split(/\s+/).filter((word) => {
+    const name = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    if (!memberLike.test(name) || fileOrSite.test(name)) return true;
+    names.push({ name, call: false });
+  });
+  return { names, others: normalize(words.join(" ")) };
+}
+
+/**
+ * A question about SDK names: the passages that have one, the reference first, and the other words choose among them.
+ * None for a method the docs don't have, rather than pages that share its words. Undefined when this isn't such a question.
+ */
+function resultsByName(query: string, index: Index): Match[] | undefined {
+  const { names, others } = namesIn(query);
+  if (!names.length || !others) return;
+  const patterns = names.map(({ name, call }) => {
+    const own = name.replace(/\./g, "\\.");
+    // "share()" is any object's share(…), "alto.ready()" also a mention without brackets. A name still being typed may go on.
+    const end = !call ? (query.endsWith(name) ? "" : "(?!\\w)") : name.includes(".") ? "(?!\\w|\\.\\w)" : "(?=\\()";
+    const bare = call && !name.includes(".");
+    return { has: new RegExp(`(?<!${bare ? "\\w" : "[\\w.]"})${own}${end}`), row: new RegExp(`^(?:await )?${bare ? "(?:\\w+\\.)*" : ""}${own}${end}`, "m"), term: normalize(name) };
+  });
+  const telling = others.split(" ").filter((word) => !filler.has(word) && !questionWords.has(word)).join(" ");
+  const words = telling ? wordsIn(telling, index, false, true).words : [];
+  const best = new Map<string, { p: Passage; score: number }>();
+  for (const p of index.passages) {
+    const text = ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
+    let score = 0;
+    // The guides, a mention in the reference, the method's own row, a section doc-terms.ts names it for. Close enough
+    // for the other words to pick a section of the reference, too far for them to bring a guide before it.
+    for (const { has, row, term } of patterns) if (has.test(text)) score += p.doc.category !== "api" ? 10 : p.terms.includes(term) ? 64 : row.test(text) ? 60 : 52;
+    if (!score) continue;
+    score += Math.min(30, scoreWords(p, words).score);
+    if (score > (best.get(p.doc.slug)?.score ?? 0)) best.set(p.doc.slug, { p, score });
+  }
+  if (!best.size) return names.some(({ name, call }) => call || name.startsWith("alto.")) ? [] : undefined;
+  const mark = new RegExp([...patterns.map(({ has }) => has.source), ...words.map(({ root }) => `\\b${root}\\p{L}*`)].join("|"), "giu");
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 12).map(({ p }) => ({
+    doc: p.doc, heading: p.heading, mark,
+    excerpt: excerpt(p.text.split("\n").filter((line) => patterns.some(({ has }) => has.test(line.toLowerCase()))).join("\n"), mark),
+  }));
 }
 
 /** The best passage of each page, by rank(). */
 export function results(query: string, index?: Index): Match[] {
-  const raw = withoutArguments(query.trim().slice(0, 240).toLowerCase());
+  const asIs = query.trim().slice(0, 240).toLowerCase();
+  const byName = index && resultsByName(asIs, index);
+  if (byName) return byName;
+  const raw = withoutArguments(asIs);
   const phrase = phraseFor(raw);
   if (!phrase) return frequent.flatMap((slug) => docs.filter((p) => p.slug === slug).map((doc) => ({ doc })));
   // Titles, headings and synonyms are searchable while full text is still on the way.
   const available = index ?? (headings ??= makeIndex({}));
-  const requireAll = /[a-z0-9][.:/_][a-z0-9]/i.test(raw);
+  const requireAll = pathLike.test(raw);
   const { words, asking, keywords } = wordsIn(phrase, available, requireAll);
   // As typed, but for what ends it: "alto.ready()" is in the text as alto.ready(options?) too.
   const typed = raw.replace(/[^\p{L}\p{N}]+$/u, "");
