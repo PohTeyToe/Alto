@@ -69,7 +69,7 @@ export type Unread = { what: string; named: unknown; now: string; text: string }
 /** Why a call was refused that changes several: none of it is done. The first ones with their words, the rest by their revs alone. */
 export function notDone(all: readonly Unread[]): string {
   const shown = all.slice(0, 5);
-  const said = shown.map(({ what, named, now, text }) => `${whyNot(what, named)} It has rev ${now} now, and says:\n\n${beginning(text, Math.floor(4000 / shown.length))}`);
+  const said = shown.map(({ what, named, now, text }) => `${whyNot(what, named)} It has rev ${now} now${text ? `, and says:\n\n${beginning(text, Math.floor(4000 / shown.length))}` : "."}`);
   const rest = all.slice(5, 55).map(({ what, now }) => `${what} (rev ${now})`);
   const more = all.length - shown.length - rest.length;
   return `Nothing was done. ${[...said, ...(rest.length ? [`The same goes for ${rest.join(", ")}${more ? ` and ${more} more` : ""}: read them first.`] : [])].join("\n\n")}`;
