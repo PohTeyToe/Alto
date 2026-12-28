@@ -8,18 +8,20 @@ import { ArrowReloadHorizontalIcon, TicTacToeIcon } from "@hugeicons/core-free-i
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
+import { asSeen, markOf, sawOf } from "alto-ui/as-seen";
 import { errorText } from "alto-ui/error-text";
 import { Icon, IconButton, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { play, type State } from "../backend/src/game";
+import { fresh, play, type State } from "../backend/src/game";
 import type { Commands } from "../backend/src/host";
 
 
-/** The person's X shows as it is played; the file answers with the agent's O. */
+/** The person's X shows as it is played, and a new game at once; the file answers with the agent's O. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
+  if (command.method === "reset" && asSeen(markOf(draft.cells), markOf(command.params[0] ?? draft.cells))) return void Object.assign(draft, fresh(draft.score));
   if (command.method !== "play") return;
   const next = play(draft, "X", command.params[0]);
   if (!("refused" in next)) Object.assign(draft, next);
@@ -35,7 +37,7 @@ function status(state: State): string {
 
 function Game({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, getState, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canPlay = useCanWrite(worker);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const run = (work: Promise<unknown>) => void work.catch((e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]));
@@ -72,7 +74,7 @@ function Game({ worker }: { worker: LiveWorker }) {
           {!started && <p className="quiet">You are X and move first. Bring your agent in from Alto's top bar: tap an agent pinned there, and it plays O.</p>}
         </div>
       </main>
-      <Bar status={status(state)} viewOnly={!canPlay} onNew={canPlay && (started || state.winner) ? () => run(commands.reset(state.cells)) : undefined} />
+      <Bar status={status(state)} viewOnly={!canPlay} onNew={canPlay && (started || state.winner) ? () => run(commands.reset(sawOf({ getState }, optimistic)((now) => now.cells))) : undefined} />
       <Toasts connection={connection} canEdit={canPlay} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
