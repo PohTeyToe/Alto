@@ -82,6 +82,9 @@ export function recordText(history: History, inverse: Op[], id: string, before: 
 const SAME = 1e-6;
 const same = (a: unknown, b: unknown) => Object.is(a, b) || (typeof a === "number" && typeof b === "number" && Math.abs(a - b) < SAME);
 
+/** Whether the last step is the words of the text layer `id`. */
+export const wroteLast = (history: History, id: string) => !!history.undo.at(-1)?.some(writes(id));
+
 /**
  * `history` as an edit of the text layer `id` ends, written in several saves: without what its last step no longer changes on `doc`. `asBegun`: it
  * ended with the words it began with, and leaves none: the sizes in it only followed from them.
@@ -89,7 +92,7 @@ const same = (a: unknown, b: unknown) => Object.is(a, b) || (typeof a === "numbe
 export function settled(history: History, doc: Doc, id: string, asBegun: boolean): History {
   const last = history.undo.at(-1);
   if (!last) return history;
-  const none = asBegun && last.some(writes(id));
+  const none = asBegun && wroteLast(history, id);
   const sets = setsOf(last);
   const step = last.filter((op) => {
     if (none) return false;

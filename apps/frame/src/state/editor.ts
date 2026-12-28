@@ -10,6 +10,7 @@ import {
   transact,
   treeError,
   undo,
+  wroteLast,
   type Doc,
   type Guide,
   type History,
@@ -91,6 +92,8 @@ type Send = (ops: readonly Op[]) => void | Promise<{ gone: string[] } | undefine
 export class Editor {
   private state: EditorState;
   private listeners = new Set<Listener>();
+  /** Somebody else changed, since the last step began, what taking it back would set. */
+  private touched = false;
 
   constructor(
     doc: Doc,
@@ -157,6 +160,7 @@ export class Editor {
       this.set({ ...cleared, selection: existing(this.state.doc, selection) });
       return;
     }
+    if (!text) this.touched = false;
     const before = this.state.doc;
     const inverse = keepingPlace(before, result.doc, result.inverse);
     this.set({ ...cleared, doc: result.doc, history: text ? recordText(this.state.history, inverse, text, before, result.doc) : record(this.state.history, inverse), selection: existing(result.doc, selection) });
@@ -164,8 +168,19 @@ export class Editor {
   }
 
   /** A text written in several saves is left: its one step for Undo as it ended, or none where that is `asBegun`. */
-  settle(id: string, asBegun: boolean) {
-    this.set({ history: settled(this.state.history, this.state.doc, id, asBegun) });
+  settle(id: string, asBegun: boolean, from: string) {
+    const { doc, history } = this.state;
+    const now = doc.nodes[id];
+    // With no one else's words in it, and nothing else of it changed by them, the step is taken back whole: its box may have been sized by hand.
+    const back = asBegun && !this.touched && !this.state.readOnly && now && "content" in now && now.content === from && wroteLast(history, id) ? undo(doc, history) : undefined;
+    const then = back?.doc.nodes[id];
+    if (back && then && "content" in then && then.content === from && !treeError(back.doc.nodes)) {
+      this.set({ doc: back.doc, history: { undo: back.history.undo, redo: [] } });
+      const ops = changesOnly(doc, back.ops);
+      if (ops.length) this.send?.(ops);
+      return;
+    }
+    this.set({ history: settled(history, doc, id, asBegun) });
   }
 
   /**
@@ -175,6 +190,8 @@ export class Editor {
   receive(nodes: Record<string, SceneNode>) {
     const { doc, selection } = this.state;
     if (nodes === doc.nodes) return;
+    const of = (all: Record<string, SceneNode>, id: string) => all[id] as unknown as Record<string, unknown> | undefined;
+    if (this.state.history.undo.at(-1)?.some((op) => op.type === "set" && Object.keys(op.props).some((key) => !Object.is(of(doc.nodes, op.id)?.[key], of(nodes, op.id)?.[key])))) this.touched = true;
     this.set({ doc: { ...doc, nodes }, selection: existing({ ...doc, nodes }, selection) });
   }
 

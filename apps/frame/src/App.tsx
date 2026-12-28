@@ -13,6 +13,7 @@ import { IconButton } from "./ui/controls";
 import { Gone, type Storage } from "./storage";
 import { Icon } from "./ui/icons";
 import { LayersPanel } from "./ui/LayersPanel";
+import { Notice } from "./ui/Notice";
 import { PropertiesPanel } from "./ui/PropertiesPanel";
 import { HistoryButtons, Toolbar, type Sheet } from "./ui/Toolbar";
 import { useMediaQuery } from "./ui/useMediaQuery";
@@ -150,7 +151,7 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept, onGone: () =>
   return saveError;
 }
 
-function EditorShell({ storage, kept, isPhone, layer }: { storage: Storage; kept: Kept; isPhone: boolean; layer?: ReactNode }) {
+function EditorShell({ storage, kept, isPhone, layer, notices }: { storage: Storage; kept: Kept; isPhone: boolean; layer?: ReactNode; notices?: ReactNode }) {
   const editor = useEditor();
   const [sheet, setSheet] = useState<Sheet>(null);
   const hasSelection = useEditorState((s) => s.selection.length > 0);
@@ -174,7 +175,10 @@ function EditorShell({ storage, kept, isPhone, layer }: { storage: Storage; kept
         )
       }
     >
-      <Canvas>{layer}</Canvas>
+      <Canvas>
+        {layer}
+        <Notice>{notices}</Notice>
+      </Canvas>
       {note && <Toasts toasts={[note]} onClose={close} />}
       {isPhone && !sheet && (
         <div className="absolute bottom-3 left-3 flex gap-0.5 rounded-lg border border-line bg-panel p-0.5 shadow-sm">
@@ -186,12 +190,12 @@ function EditorShell({ storage, kept, isPhone, layer }: { storage: Storage; kept
   );
 }
 
-/** The editor at work on a file: `kept` is what `storage` keeps of it on this device, `layer` draws over the canvas. */
-export function Workspace({ editor, storage, kept, layer }: { editor: Editor; storage: Storage; kept: Kept; layer?: ReactNode }) {
+/** The editor at work on a file: `kept` is what `storage` keeps of it on this device, `layer` draws over the canvas, `notices` stand over its top with the editor's own. */
+export function Workspace({ editor, storage, kept, layer, notices }: { editor: Editor; storage: Storage; kept: Kept; layer?: ReactNode; notices?: ReactNode }) {
   const isPhone = useMediaQuery("(max-width: 767px)");
   return (
     <EditorContext.Provider value={editor}>
-      <EditorShell storage={storage} kept={kept} isPhone={isPhone} layer={layer} />
+      <EditorShell storage={storage} kept={kept} isPhone={isPhone} layer={layer} notices={notices} />
     </EditorContext.Provider>
   );
 }

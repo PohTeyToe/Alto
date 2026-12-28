@@ -14,10 +14,11 @@ import type { Commands, Presence, State } from "../backend/src/host";
 import { Opening, typing, Workspace, type Kept } from "./App";
 import { Peers } from "./canvas/Peers";
 import { emptyDoc, parseViewport, type Op, type Vec, type Viewport } from "./model";
-import { Editor, useEditor, useEditorState, VIEW_ONLY } from "./state/editor";
+import { Editor, useEditorState, VIEW_ONLY } from "./state/editor";
 import type { Storage } from "./storage";
 import { MOVE_WORDS, moveOf, type Kept as KeptDesign } from "./move";
 import { HEARTBEAT_MS, newest, optimistic, peers, PRESENCE_MS, STALE_MS, track, type Seen } from "./sync";
+import { pill } from "./ui/Notice";
 
 /** A cloud file keeps only its viewport on this device: its nodes are the LiveWorker's. */
 const keepViewport: Kept = ({ viewport: { x, y, zoom } }) => ({ x, y, zoom });
@@ -77,33 +78,11 @@ type Connection = ReturnType<typeof useStatewire<State | undefined, Commands>>["
 /** The file's connection, read by the notice only, like PresenceContext. */
 const ConnectionContext = createContext<Connection | undefined>(undefined);
 
-const pill = "flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-1.5 text-[12px] shadow-sm";
-
-/**
- * The notices over the top of the canvas: the connection while it is down (a writer's changes then wait in this tab),
- * and the editor's: a viewer's standing line, or why a change wasn't kept.
- */
-function Notice() {
-  const editor = useEditor();
+/** The connection while it is down: a writer's changes then wait in this tab. */
+function Down() {
   const connection = useContext(ConnectionContext);
-  const notice = useEditorState((s) => s.notice);
   const readOnly = useEditorState((s) => s.readOnly);
-  if (!notice && !connection?.degraded) return null;
-  return (
-    <div data-canvas-ignore className="absolute left-1/2 top-3 flex max-w-[90%] -translate-x-1/2 flex-col items-center gap-1.5">
-      {connection && <Offline connection={connection} unsaved={!readOnly} className={pill} />}
-      {notice && (
-        <div role="status" className={pill}>
-          <span>{notice}</span>
-          {!readOnly && (
-            <button type="button" onClick={() => editor.set({ notice: null })} className="text-dim hover:text-fg" aria-label="Dismiss">
-              ×
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
+  return connection?.degraded ? <Offline connection={connection} unsaved={!readOnly} className={pill} /> : null;
 }
 
 export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; viewport: Storage; kept?: KeptDesign }) {
@@ -204,13 +183,7 @@ export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; vie
       mine.current.cursor = cursor;
       tell();
     };
-    const layer = (
-      <>
-        <PresenceLayer worker={worker} onCursor={onCursor} />
-        <Notice />
-      </>
-    );
-    return <Workspace editor={editor} storage={viewport} kept={keepViewport} layer={layer} />;
+    return <Workspace editor={editor} storage={viewport} kept={keepViewport} layer={<PresenceLayer worker={worker} onCursor={onCursor} />} notices={<Down />} />;
   }, [editor, viewport, worker, tell]);
   const presence = useMemo(() => ({ presence: state?.presence ?? {}, me }), [state?.presence, me]);
   if (!workspace) {
