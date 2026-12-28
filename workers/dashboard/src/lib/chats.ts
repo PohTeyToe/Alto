@@ -1,12 +1,23 @@
 // The conversations with Alto's earlier chat, on this device in a database of their own, as dev apps are (dev-store.ts):
 // each under its first question, with what was said. Nothing adds to them any more: the Chat app shows, moves and deletes
 // them (old-chats.ts).
-import type { ThreadMessage } from "@assistant-ui/react";
 import { committed, connection, req } from "./db.ts";
 import { nameFor } from "./storage-move";
 
-/** A message as assistant-ui handed one to be kept: the message, and the one it answers. */
-type ChatMessage = { message: ThreadMessage; parentId: string | null };
+/**
+ * What was said, as assistant-ui wrote it down: the fields that are read. A stored one has more, and parts of other types,
+ * which go along to the account as they are.
+ */
+export interface OldMessage {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: readonly (TextPart | { type: "tool-call"; toolName: string; args?: Record<string, unknown>; result?: unknown; isError?: boolean })[];
+  /** What went with a question. */
+  attachments?: readonly { name: string; content?: readonly (TextPart | { type: "image"; image: string })[] }[];
+}
+type TextPart = { type: "text"; text: string };
+/** A message, and the one it answers. */
+export type ChatMessage = { message: OldMessage; parentId: string | null };
 
 export interface Chat {
   id: string;

@@ -21,11 +21,11 @@ import { useCanWrite } from "alto-ui/live";
 import { useCopy } from "alto-ui/use-copy";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import type { ThreadMessage } from "@assistant-ui/react";
 import { useStatewire, type StatewireClient } from "statewire";
 import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
 import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
+import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
 import type { Attached, Head, Linked, Made, Message, Part, State, Stop } from "../backend/src/chat";
 import type { Commands } from "../backend/src/host";
 import { answer, isCut, type Progress } from "./assistant";
@@ -969,7 +969,7 @@ function Thread({ chat, held, original, running, made, onProblem, onLink, at, pa
 interface Original {
   /** The messages it has: what was said since the move has no other form than the one shown. */
   has: ReadonlySet<string>;
-  of: (message: string) => Promise<ThreadMessage>;
+  of: (message: string) => Promise<OldMessage>;
   onProblem: (e: unknown) => void;
 }
 
@@ -1102,13 +1102,13 @@ function Under({ parts, onAgain }: { parts: Part[]; onAgain?: () => void }) {
 }
 
 /** The step at `at` of an answer of Alto's earlier chat, all of it. */
-function stepOf(m: ThreadMessage, at: number): Step {
+function stepOf(m: OldMessage, at: number): Step {
   const call = m.content.filter((p) => p.type === "tool-call")[at];
   if (!call) throw new Error("The original doesn't have this step.");
   return { type: "step", name: call.toolName, input: call.args as Record<string, unknown>, ...(call.isError ? { error: String(call.result) } : { output: call.result }) };
 }
 
-function Answered({ parts, whole, doing, model, live, onAgain, children }: { /** What it made, after its words. */ children?: ReactNode; parts: Part[]; /** The answer as it was, for one that moved here with something cut. */ whole?: () => Promise<ThreadMessage>; doing?: string; model?: string; live?: boolean; onAgain?: () => void }) {
+function Answered({ parts, whole, doing, model, live, onAgain, children }: { /** What it made, after its words. */ children?: ReactNode; parts: Part[]; /** The answer as it was, for one that moved here with something cut. */ whole?: () => Promise<OldMessage>; doing?: string; model?: string; live?: boolean; onAgain?: () => void }) {
   // Steps in a row are one trace.
   const groups: Part[][] = [];
   for (const p of parts) {

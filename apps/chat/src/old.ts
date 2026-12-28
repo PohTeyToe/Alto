@@ -6,12 +6,12 @@
 // Its original goes along beside it, every message as it was (original.ts), and only then has the account all of it. A
 // move deletes nothing in this browser: that is the person's, and Chat says what they would lose.
 import { StatewireSendError } from "statewire";
-import type { ThreadMessage } from "@assistant-ui/react";
 import { CloudError } from "@alto-os/sdk";
 import { MAX_MESSAGE, type Attached, type Made, type Message, type Part } from "../backend/src/chat";
 import type { Brought } from "../backend/src/host";
 import { cut, cutAll, cutOutput, cutTo } from "./assistant";
 import { attach } from "alto-ui/attach";
+import type { ChatMessage, OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
 import type { OldChatHere, OldChatsAsk, OldChatsHere } from "../../../workers/dashboard/src/lib/old-chats.ts";
 import { NotReached, type Found, type Line } from "./original";
 
@@ -22,7 +22,7 @@ interface Old {
   custom?: Record<string, unknown>;
   at: number;
   made?: Made;
-  messages: { message: ThreadMessage; parentId: string | null }[];
+  messages: ChatMessage[];
 }
 
 /** How long a question of Alto's to the person may stand: before a delete, and in Safari and Firefox before Chat first reads one. */
@@ -65,9 +65,9 @@ async function attached(name: string, part: { type: string; image?: string; text
 }
 
 /** The conversation's messages as it stood last: an answer written again, or a question asked otherwise, leaves the older one out. */
-function line({ messages }: Old): ThreadMessage[] {
+function line({ messages }: Old): OldMessage[] {
   const by = new Map(messages.map((m) => [m.message.id, m]));
-  const last: ThreadMessage[] = [];
+  const last: OldMessage[] = [];
   for (let m: Old["messages"][number] | undefined = messages[messages.length - 1]; m; m = m.parentId ? by.get(m.parentId) : undefined) {
     by.delete(m.message.id);
     last.unshift(m.message);
@@ -79,12 +79,12 @@ function line({ messages }: Old): ThreadMessage[] {
 const MAX_WORDS = MAX_MESSAGE / 4;
 const LOST = "[This picture is only in the original.]";
 
-async function messageOf(m: ThreadMessage): Promise<Message | undefined> {
+async function messageOf(m: OldMessage): Promise<Message | undefined> {
   const id = idOf(m.id);
   if (m.role === "user") {
     const text = m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
     const files: Attached[] = [];
-    for (const a of m.attachments ?? []) for (const p of a.content ?? []) files.push(...[await attached(a.name, p as { type: string })].filter((f) => !!f));
+    for (const a of m.attachments ?? []) for (const p of a.content ?? []) files.push(...[await attached(a.name, p)].filter((f) => !!f));
     // What doesn't fit in one message stays in the original, from its end. Its name stays here.
     for (let i = files.length - 1; i >= 0 && JSON.stringify(files).length + text.length > MAX_MESSAGE - 10_000; i--) files[i] = { name: files[i]!.name, type: "text", data: LOST };
     return text || files.length ? { id, from: "person", text: cutTo(text, MAX_WORDS), ...(files.length && { files }) } : undefined;
@@ -93,7 +93,7 @@ async function messageOf(m: ThreadMessage): Promise<Message | undefined> {
   const parts = m.content.flatMap((p): Part[] => {
     if (p.type === "text") return p.text ? [{ type: "text", text: cutTo(p.text, MAX_WORDS) }] : [];
     if (p.type !== "tool-call") return [];
-    const input = cutAll((p.args ?? {}) as Record<string, unknown>);
+    const input = cutAll(p.args ?? {});
     return [{ type: "step", name: p.toolName, input, ...(p.isError ? { error: cut(String(p.result)) } : p.result === undefined ? {} : { output: cutOutput(p.result) }) }];
   });
   return parts.length ? { id, from: "assistant", parts } : undefined;

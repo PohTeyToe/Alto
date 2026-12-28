@@ -1,7 +1,7 @@
 // A conversation's original from Alto's earlier chat, message by message, as the account keeps it (../backend/src/originals.ts):
 // how a message is written down so that nothing of it is lost, sent, and read again.
 import { CloudError, type LiveWorker } from "@alto-os/sdk";
-import type { ThreadMessage } from "@assistant-ui/react";
+import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
 import { DIFFERS, PART } from "../backend/src/chat";
 
 /** One line: the conversation itself (its message is ""), or one of its messages. */
@@ -199,7 +199,7 @@ const listed = async (worker: LiveWorker, chat: string) => (await get(worker, `/
 /** The messages the original of a conversation has. */
 export const originalHas = async (worker: LiveWorker, chat: string): Promise<ReadonlySet<string>> => new Set((await listed(worker, chat)).lines.slice(1).map((l) => l.message));
 /** One message as it was. */
-export const originalOf = async (worker: LiveWorker, chat: string, message: string): Promise<ThreadMessage> => (untag(await (await get(worker, `/old/${chat}/m/${message}`)).json()) as { message: ThreadMessage }).message;
+export const originalOf = async (worker: LiveWorker, chat: string, message: string): Promise<OldMessage> => (untag(await (await get(worker, `/old/${chat}/m/${message}`)).json()) as { message: OldMessage }).message;
 
 /** All of it in one file, a line of JSON for the conversation and for each of its messages. */
 export async function originalFile(worker: LiveWorker, chat: string): Promise<Blob> {
