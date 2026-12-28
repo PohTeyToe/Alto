@@ -68,7 +68,7 @@ const propsSchema = z.strictObject({ ...painted, ...frameProps, ...pathProps, ..
 
 const opSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("create"), node: nodeSchema }),
-  z.object({ type: z.literal("delete"), id: nodeId }),
+  z.object({ type: z.literal("delete"), id: nodeId, was: z.string().max(MAX_TEXT).optional() }),
   z.object({ type: z.literal("set"), id: nodeId, props: propsSchema, was: z.string().max(MAX_TEXT).optional() }),
 ]);
 

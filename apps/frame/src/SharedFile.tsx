@@ -142,17 +142,19 @@ export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; vie
     if (!isReady || editor) return;
     const send = (ops: readonly Op[]) => {
       unsent.current++;
-      void commands
+      return commands
         .apply([...ops])
+        .then(() => ({ gone: ops.flatMap((op) => (op.type === "set" && !getState()?.nodes[op.id] ? [op.id] : [])) }))
         .catch((error: unknown) => {
           console.error("[frame] the file refused a change:", error);
           made.refused(errorText(error));
+          return undefined;
         })
         .finally(() => unsent.current--);
     };
     const made = new Editor({ ...emptyDoc(), nodes: state.nodes, viewport: saved ?? emptyDoc().viewport }, send);
     setEditor(made);
-  }, [isReady, editor, state, saved, commands]);
+  }, [isReady, editor, state, saved, commands, getState]);
 
   useEffect(() => {
     if (state) editor?.receive(state.nodes);

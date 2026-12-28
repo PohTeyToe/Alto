@@ -72,7 +72,7 @@ export interface EditorState {
 type Listener = () => void;
 
 /** Where a shared file's editor sends each batch that changed its document (sync.ts). */
-type Send = (ops: readonly Op[]) => void;
+type Send = (ops: readonly Op[]) => void | Promise<{ gone: string[] } | undefined>;
 
 /**
  * Editor state outside React. Every document change of its own goes through `commit` or a history step, and each
@@ -123,8 +123,8 @@ export class Editor {
     for (const listener of this.listeners) listener();
   }
 
-  /** Applies ops as one undoable step, then selects `selection` (kept to nodes that still exist). */
-  commit(ops: readonly Op[], selection: readonly string[] = this.state.selection) {
+  /** Applies ops as one undoable step, then selects `selection` (kept to nodes that still exist). In a shared file, answers which nodes weren't there any more. */
+  commit(ops: readonly Op[], selection: readonly string[] = this.state.selection): ReturnType<Send> {
     const cleared = { preview: null, guides: [], dropTargetId: null };
     if (this.state.readOnly) {
       this.set({ ...cleared, notice: VIEW_ONLY });
@@ -144,7 +144,7 @@ export class Editor {
     }
     const before = this.state.doc;
     this.set({ ...cleared, doc: result.doc, history: record(this.state.history, keepingPlace(before, result.doc, result.inverse)), selection: existing(result.doc, selection) });
-    this.send?.(changesOnly(before, ops));
+    return this.send?.(changesOnly(before, ops));
   }
 
   /**

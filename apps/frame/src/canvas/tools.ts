@@ -62,15 +62,7 @@ export function commitTextEdit(editor: Editor, content?: string) {
   const { isNew } = textEdit;
   const current = doc.nodes[textEdit.node.id] as TextNode | undefined;
   if (!isNew && !current) {
-    if (!text.trim() || text === textEdit.node.content) return;
-    // In its own frame where it was in it, even if the frame moved; that frame gone with it, where it was on screen, in
-    // the nearest of its frames still there.
-    const own = textEdit.node.parentId;
-    const parentId = own !== null && doc.nodes[own] ? own : (textEdit.place?.ancestors.find((id) => doc.nodes[id]) ?? null);
-    const at = parentId !== own && textEdit.place ? placementIn(doc, textEdit.node, parentId, textEdit.place.world) : {};
-    const node = { ...textEdit.node, ...at, id: newId(), parentId, index: topIndex(doc, parentId), content: text, ...measureText({ ...textEdit.node, content: text }) };
-    editor.commit([{ type: "create", node }], [node.id]);
-    editor.set({ notice: "Someone else deleted that text layer while you wrote in it. Your text is kept as a new layer." });
+    if (text.trim() && text !== textEdit.node.content) keepAsNew(editor, textEdit, text);
     return;
   }
   const node = isNew ? textEdit.node : (current as TextNode);
@@ -84,8 +76,25 @@ export function commitTextEdit(editor: Editor, content?: string) {
   }
   // Emptied: gone with its layer, unless someone else has written in it since.
   if (!both.trim()) {
-    editor.commit([{ type: "delete", id: node.id }], []);
+    editor.commit([{ type: "delete", id: node.id, was: node.content }], []);
     return;
   }
-  if (text !== textEdit.node.content) editor.commit([{ type: "set", id: node.id, props: { content: both, ...size }, was: node.content }]);
+  if (text === textEdit.node.content) return;
+  // Deleted by someone else as this went: the file had no layer to put it in.
+  void editor.commit([{ type: "set", id: node.id, props: { content: both, ...size }, was: node.content }])?.then((answer) => {
+    if (answer?.gone.includes(node.id)) keepAsNew(editor, textEdit, both);
+  });
+}
+
+/** A layer someone else deleted while this person wrote in it, as a new one with `text`. */
+function keepAsNew(editor: Editor, { node: was, place }: NonNullable<ReturnType<Editor["getState"]>["textEdit"]>, text: string) {
+  const { doc } = editor.getState();
+  // In its own frame where it was in it, even if the frame moved; that frame gone with it, where it was on screen, in
+  // the nearest of its frames still there.
+  const own = was.parentId;
+  const parentId = own !== null && doc.nodes[own] ? own : (place?.ancestors.find((id) => doc.nodes[id]) ?? null);
+  const at = parentId !== own && place ? placementIn(doc, was, parentId, place.world) : {};
+  const node = { ...was, ...at, id: newId(), parentId, index: topIndex(doc, parentId), content: text, ...measureText({ ...was, content: text }) };
+  void editor.commit([{ type: "create", node }], [node.id]);
+  editor.set({ notice: "Someone else deleted that text layer while you wrote in it. Your text is kept as a new layer." });
 }

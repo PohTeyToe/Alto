@@ -118,7 +118,8 @@ export interface Doc {
 
 export type Op =
   | { type: "create"; node: SceneNode }
-  | { type: "delete"; id: string }
+  /** `was`: the words of a text that was emptied, and so goes: words someone else wrote in it since stay. */
+  | { type: "delete"; id: string; was?: string }
   /** `was`: the words a text's new `content` was changed from, so what someone else wrote in it since stays (alto-ui/lay). */
   | { type: "set"; id: string; props: NodeProps; was?: string };
 

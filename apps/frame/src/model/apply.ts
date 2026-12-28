@@ -17,7 +17,8 @@ interface ApplyResult {
 export function apply(doc: Doc, ops: readonly Op[]): ApplyResult {
   const nodes = { ...doc.nodes };
   const inverse: Op[] = [];
-  for (const op of ops) {
+  for (const sent of ops) {
+    let op = sent;
     if (op.type === "create") {
       const prev = nodes[op.node.id];
       nodes[op.node.id] = op.node;
@@ -26,6 +27,8 @@ export function apply(doc: Doc, ops: readonly Op[]): ApplyResult {
     }
     const prev = nodes[op.id];
     if (!prev) continue;
+    // A text emptied, and so deleted: what someone else has written in it since stays, in it.
+    if (op.type === "delete" && op.was !== undefined && "content" in prev && lay(op.was, "", prev.content).text.trim()) op = { type: "set", id: op.id, props: { content: "" }, was: op.was };
     if (op.type === "delete") {
       delete nodes[op.id];
       inverse.push({ type: "create", node: prev });
