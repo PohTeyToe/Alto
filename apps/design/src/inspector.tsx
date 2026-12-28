@@ -160,12 +160,12 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
         </>}
         {!frame && property("flex", "Flex")}
         <button type="button" className="muted-btn" aria-expanded={details} onClick={() => setDetails(!details)}>{details ? "Fewer options" : "More layout options"}</button>
-        <Fold open={details}><div>
+        <Fold open={details}>{details && <div>
           {property("minWidth","Min width")}{property("maxWidth","Max width")}{property("minHeight","Min height")}{property("maxHeight","Max height")}
           {property("margin","Margin")}{property("paddingInline","Side padding")}{property("paddingBlock","Vertical padding")}
           {option("alignSelf","Self alignment",["auto","stretch","flex-start","center","flex-end"])}
           {property("flexGrow","Grow")}{property("flexShrink","Shrink")}
-        </div></Fold>
+        </div>}</Fold>
       </SettingsSection>
       {typography && <SettingsSection name="Typography">
         <div className="design-actions">

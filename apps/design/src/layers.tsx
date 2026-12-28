@@ -1,6 +1,6 @@
 import { ArrowDown01Icon, ArrowRight01Icon, Image01Icon, Layers01Icon, Search01Icon, SquareLock01Icon, SquareUnlock01Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 import { Icon, IconButton, Panel, Segments, TextField, useNarrow } from "alto-ui/kit";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { container, layers, make, moveTo, type Design, type Layer, type Op } from "./model";
 
 export type LibrarySection = "Tokens" | "Data" | "Fonts";
@@ -14,7 +14,7 @@ type Props = {
 export function LayerList({ doc, chosen, width, size, pick, close, edit, library, insert }: Props) {
   const [tab, setTab] = useState("Layers");
   const [query, search] = useState("");
-  const [folded, fold] = useState<Set<string>>(() => new Set());
+  const [choices, fold] = useState<Map<string, boolean>>(() => new Map());
   const [multi, chooseMany] = useState(false);
   const dragging = useRef<string>(undefined);
   const [drop, setDrop] = useState<{ id: string; side: "before" | "after" | "inside" }>();
@@ -22,7 +22,18 @@ export function LayerList({ doc, chosen, width, size, pick, close, edit, library
   const narrow = useNarrow();
   const needle = query.trim().toLowerCase();
   const matches = (n: Layer) => [n.name, n.kind, n.text, n.bind && doc.data[n.bind]].some((value) => value?.toLowerCase().includes(needle));
-  const all = layers(doc.boards);
+  const { all, parents, collapsed } = useMemo(() => {
+    const all = layers(doc.boards);
+    const parents = new Map<string, string>();
+    const collapsed = new Set<string>();
+    for (const n of all) {
+      for (const c of n.children) parents.set(c.id, n.id);
+      if (all.length > 40 && n.children.length && (parents.has(parents.get(n.id) ?? "") || n.children.length > 12)) collapsed.add(n.id);
+    }
+    return { all, parents, collapsed };
+  }, [doc.boards]);
+  const isClosed = (id: string) => choices.get(id) ?? collapsed.has(id);
+  const folded = all.some((n) => n.children.length && isClosed(n.id));
   const components = all.filter((n) => n.component && matches(n));
   const pictures = Object.entries(doc.assets).filter(([, data]) => data.startsWith("data:image/"));
   const active = chosen[0];
@@ -30,23 +41,26 @@ export function LayerList({ doc, chosen, width, size, pick, close, edit, library
   useEffect(() => {
     if (!active || tab !== "Layers" || needle) return;
     fold((old) => {
-      const next = new Set(old);
-      for (const n of all) if (old.has(n.id) && layers(n.children).some((c) => c.id === active)) next.delete(n.id);
-      return next.size === old.size ? old : next;
+      let next = old;
+      for (let id = parents.get(active); id; id = parents.get(id)) {
+        if (old.get(id) ?? collapsed.has(id)) {
+          if (next === old) next = new Map(old);
+          next.set(id, false);
+        }
+      }
+      return next;
     });
     const frame = requestAnimationFrame(() => tree.current?.querySelector('[aria-pressed="true"].design-row')?.scrollIntoView({ block: "nearest" }));
     return () => cancelAnimationFrame(frame);
   }, [active, tab, needle]);
 
   function toggle(n: Layer) {
-    const next = new Set(folded);
-    if (next.has(n.id)) next.delete(n.id); else next.add(n.id);
-    fold(next);
+    fold(new Map(choices).set(n.id, !isClosed(n.id)));
   }
 
   function rows(nodes: Layer[], depth: number, locked = false): React.ReactNode[] {
     return nodes.flatMap((n): React.ReactNode[] => {
-      const closed = !needle && folded.has(n.id);
+      const closed = !needle && isClosed(n.id);
       const children = !closed ? rows(n.children, depth + 1, locked || n.locked) : [];
       if (needle && !matches(n) && !children.length) return [];
       const icon = n.kind === "text" ? "text" : n.kind === "image" ? Image01Icon : n.frame ? "rail" : n.component || n.source ? Layers01Icon : "shape-rectangle";
@@ -101,7 +115,7 @@ export function LayerList({ doc, chosen, width, size, pick, close, edit, library
       {tab === "Layers" ? <>
         {!needle && <div className="design-layer-head">
           <span>{doc.boards.length === 1 ? "1 artboard" : doc.boards.length + " artboards"}</span>
-          <button type="button" className="tb" onClick={() => fold(folded.size ? new Set() : new Set(all.filter((n) => n.children.length).map((n) => n.id)))}>{folded.size ? "Expand all" : "Collapse all"}</button>
+          <button type="button" className="tb" onClick={() => fold(new Map(all.filter((n) => n.children.length).map((n) => [n.id, !folded])))}>{folded ? "Expand all" : "Collapse all"}</button>
         </div>}
         <ul className="design-tree" ref={tree}>{list}</ul>
         {!list.length && <p>No matching layers</p>}
