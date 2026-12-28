@@ -52,7 +52,7 @@ export const docTerms: Record<string, string[]> = {
   "sharing#invite-someone": ["invite a friend", "add people", "invite only", "editor", "edit with a friend", "viewer"],
   "sharing#let-people-join-with-a-link": ["invite link", "view only link", "edit link", "open shared link", "shared link"],
   "sharing#leave-a-shared-file": ["transfer ownership", "change owner", "another owner", "new owner", "leave a file", "hand over a file"],
-  "sharing#stop-sharing": ["unshare", "revoke link", "wrong person", "stop sharing a file", "remove someone", "remove access", "remove edit access", "revoke access", "lock someone out", "stop editing", "change to viewer", "kick out", "kick someone off"],
+  "sharing#stop-sharing": ["unshare", "revoke link", "wrong person", "stop sharing a file", "remove someone", "remove access", "remove edit access", "revoke access", "lock someone out", "stop editing", "change to viewer", "editor to viewer", "read only for someone", "view only for someone", "someone cant edit", "kick out", "kick someone off"],
   "your-data#who-can-read-a-file": ["privacy", "data access", "who can see", "what can alto see", "can Alto see"],
   "your-data#request-your-account-data": ["account export", "export my account", "account backup", "request my data", "all information", "personal information"],
   "your-data#close-your-account": ["delete account", "remove account", "account deletion"],
@@ -165,3 +165,24 @@ const byPage: Record<string, string[]> = {};
 for (const [key, terms] of Object.entries(docTerms)) (byPage[key.split("#")[0]] ??= []).push(...terms);
 
 export const keywordsFor = (slug: string) => byPage[slug] ?? [];
+
+/**
+ * What someone can ask to be rid of ("delete this app"), and the section that says how. The thing named decides, before
+ * any other word: instructions for another one can cost more than was meant (doc-matches.ts removalOf).
+ */
+export const removals: Record<string, string> = {
+  "apps#hide-or-remove-an-app": "app application",
+  "copies-and-trash#delete-a-file": "file document doc board deck drawing design draft upload",
+  "ask-alto#stop-a-reply-or-delete-a-conversation": "chat conversation",
+  "ai-and-voice#remove-a-key": "key apikey",
+  "connect-an-agent#revoke-access": "agent assistant",
+  "app-permissions#connect-an-outside-service": "connection github server integration",
+  "pages-comments": "page",
+  "stickies#rearrange-or-remove-a-note": "note sticky stickies",
+  "sharing#stop-sharing": "someone person people member friend guest collaborator colleague coworker teammate boss viewer editor link",
+  "devices#if-you-lose-a-device": "device",
+  "your-data#close-your-account": "account",
+};
+
+/** People the guides call "someone": those of their examples, and these. A word the guides don't have at all can be one too (doc-matches.ts withSomeone). */
+export const people = "jo sam ada boss manager colleague coworker teammate client student".split(" ");

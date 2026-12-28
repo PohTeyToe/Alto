@@ -3,7 +3,7 @@
 import { readChapters } from "./doc-content";
 import docs from "virtual:docs";
 import { docPath, type Doc } from "./doc-list";
-import { docTerms } from "./doc-terms";
+import { docTerms, people, removals } from "./doc-terms";
 
 type Match = { doc: Doc; heading?: Doc["headings"][number]; excerpt?: string; mark?: RegExp };
 type Passage = Match & { title: string; label: string; terms: string[]; text: string; body: string; code: string };
@@ -296,9 +296,53 @@ function resultsByName(query: string, index: Index, unbracketed = false): Match[
   }));
 }
 
+const removing = /^(?:delet|remov|uninstall|eras|clear|wip|discard|revok|disconnect)(?:e|ing)?$/;
+const removable = new Map(Object.entries(removals).flatMap(([at, things]) => things.split(" ").map((thing) => [thing, at] as const)));
+const removableAs = (word: string) => removable.get(word) ?? removable.get(word.replace(/s$/, ""));
+const closing = "your-data#close-your-account", leaving = "your-data#leave-a-shared-computer";
+// "from this computer" is where, not what.
+const place = / (?:from|on|off) (?:(?:this|that|my|the|a|an|our|your|shared|other|old|new) )+(?:computer|laptop|mac|pc|device|browser|phone|tablet|iphone|ipad)s?\b/;
+
+/**
+ * Where a request to remove something goes: the section for the first thing it names after the verb ("delete a page from
+ * my file"). `account`: closing the account is what it may mean, which nobody wants to read first who named another thing.
+ * Undefined for anything else, as for what is gone already.
+ */
+function removalOf(query: string): { at?: string; account: boolean } | undefined {
+  const asked = " " + normalize(query).replace(/\b(?:get|getting) rid of\b/g, "remove");
+  const words = asked.replace(place, "").trim().split(" "), here = place.test(asked);
+  const verb = words.findIndex((word) => removing.test(word));
+  if (verb < 0 || words.some((word) => /^(?:restor|recover|undo)/.test(word) || word === "back")) return;
+  let at = [...words.slice(verb + 1), ...words.slice(0, verb)].map(removableAs).find(Boolean);
+  if (at?.startsWith("apps#") && words.some((word) => /^drafts?$/.test(word))) at = "apps#delete-an-app-draft";
+  // Alto itself and everything in it go with the account. Uninstalled, only the app does.
+  if (!at && !words[verb].startsWith("uninstall") && words.some((word) => word === "everything" || word === "alto")) at = closing;
+  if (at === closing) return here ? { at: leaving, account: false } : { at, account: true };
+  return { at, account: !at && (words.length === verb + 1 || words.some((word) => /^(?:data|profile|information|me)$/.test(word))) };
+}
+
+/**
+ * A request about someone's access, with the person as "someone": who they are is no word of the guides, and would only
+ * lead to a page that happens to have it. "Make it read-only for Sam", "take access away from my boss", "remove Priya".
+ */
+function withSomeone(query: string, { vocabulary, articlesPerWord }: Index) {
+  if (!/\b(?:read.only|view.only|viewer|editor|edit|editing|access|shar(?:e|ing)|unshare|invit(?:e|ing)|remov(?:e|ing)|kick|block)\b/.test(query) || /\b(?:apps?|tools?|agents?|api|servers?|workers?|methods?|sdk|mcp|cli)\b/.test(query)) return query;
+  const known = (word: string) => {
+    if (people.includes(word.replace(/s$/, ""))) return false;
+    if (vocabulary.has(word) || articlesPerWord.has(word) || articlesPerWord.has(rootOf(word))) return true;
+    for (const other of articlesPerWord.keys()) if (other.startsWith(word) || (word.length > 4 && oneEdit(word, other))) return true;
+    return false;
+  };
+  const [, first, rest] = /^(?:(?:my|our|a|an|the|one) )?(\p{L}{2,})( (?:can['’]?t|cannot|can not|should ?n['’]?t|can|may) .*)$/u.exec(query) ?? [];
+  if (first && !filler.has(first) && !known(first)) return "someone" + rest;
+  return query.replace(/\b(for|from|with|to|so|let|stop|remove|removing|block|invite|kick) (?:(?:my|our|a|an|the|one) )?([\p{L}]{2,})(?:['’]s)?(?![\p{L}\p{N}.(/-])/gu,
+    (all, before: string, word: string) => (known(word) ? all : before + " someone"));
+}
+
 /** The best passage of each page, by rank(). */
 export function results(query: string, index?: Index): Match[] {
-  const asIs = query.trim().slice(0, 240).toLowerCase();
+  const request = query.trim().slice(0, 240).toLowerCase().replace(/^(?:(?:please|(?:can|could|would) you|i want to|i need to|i['’]d like to) )+/, "");
+  const asIs = index ? withSomeone(request, index) : request;
   const byName = index && resultsByName(asIs, index);
   if (byName) return byName;
   const raw = withoutArguments(asIs);
@@ -320,6 +364,8 @@ export function results(query: string, index?: Index): Match[] {
     .sort((a, b) => b.text.length - a.text.length)
     .map(({ text, more }) => [...text].join("[’']?") + (more ? "\\p{L}*" : ""));
   const wordMark = long.length ? new RegExp(`\\b(?:${long.join("|")})`, "giu") : undefined;
+  // Unless a page or a heading is called just that.
+  const removal = available.passages.some((p) => p.terms.includes(phrase) || (p.heading ? p.label : p.title) === phrase) ? undefined : removalOf(asIs);
   const best = new Map<string, Match & { score: number; text: string }>();
   // Keep track of the words each article covers, even across separate headings.
   const coverage = new Map<string, Set<string>>();
@@ -328,7 +374,10 @@ export function results(query: string, index?: Index): Match[] {
     const text = ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
     const exact = text.includes(typed);
     const asTyped = exact || (names.length > 0 && names.every((name) => text.includes(name)));
-    const score = rank(p, asked, asTyped, coverage.get(p.doc.slug));
+    let score = rank(p, asked, asTyped, coverage.get(p.doc.slug));
+    const at = p.doc.slug + (p.heading ? "#" + p.heading.id : "");
+    if (removal?.at === at) score += 200;
+    else if (removal && !removal.account && at === closing) score = Math.min(score, 1);
     if (score > (best.get(p.doc.slug)?.score ?? 0)) {
       const show = !contains(p.title, phrase) && !contains(p.label, phrase);
       const mark = exact ? typedMark : wordMark;
