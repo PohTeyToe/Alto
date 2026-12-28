@@ -373,6 +373,8 @@ const REMOVED = "The file's owner removed you. Only they can add you again.";
 const CANT_SHARE: AdminRefusal = { code: "cant-share", message: "This file can't be shared with them, so nothing was changed.", status: 409 };
 /** They left, or were taken off, while their role was being changed (#setMember). */
 const NOT_ON_IT: AdminRefusal = { code: "changed", message: "They aren't on this file any more, so nothing was changed.", status: 409 };
+/** Taken off by a call that came after this one, which was slower (#barredSince). */
+const TAKEN_OFF: AdminRefusal = { code: "changed", message: "They were removed from this file meanwhile, so nothing was changed.", status: 409 };
 const NO_INVITE: AdminRefusal = { code: "no-invite", message: "That invite isn't open any more.", status: 404 };
 /** What the role to give somebody is, said in the turn it is written in (#setRole), or why there is none. */
 type Granted = { role: GrantRole; via?: string };
@@ -3589,6 +3591,10 @@ export class AppRunner extends DurableObject<Env> {
   #joinCaps() {
     return this.#kv.get<Record<string, "viewer" | null>>("join-cap") ?? {};
   }
+  /** Whether the owner took `who` off since the #joinCaps were `then`: a share that began before that would undo it. */
+  #barredSince(then: Record<string, "viewer" | null>, who: string): boolean {
+    return this.#joinCaps()[who] === null && then[who] !== null;
+  }
   /** Everyone who ever held a role here, with when they first did: people() answers for them. The privacy policy names this record: what is kept, who sees it and for how long changes there too. */
   #ever() {
     return this.#kv.get<Record<string, number>>("ever") ?? {};
@@ -3742,9 +3748,9 @@ export class AppRunner extends DurableObject<Env> {
     if (role === null) delete grants[user];
     else grants[user] = role;
     this.#setGrants({ owner: g.owner, grants });
-    // In, by whichever way: an invite they had waiting is spent.
+    // In, by whichever way, or taken off: an invite they had waiting is over.
     const { [user]: invite, ...invites } = this.#kv.get<InviteRecords>("invites") ?? {};
-    const spent = role !== null && invite !== undefined;
+    const spent = invite !== undefined;
     if (spent) this.#kv.put("invites", invites);
     // Out: being on it again later doesn't bring the ask back.
     if (role === null && this.#kv.get<HandOver>("hand-over")?.to === user) this.#dropHandOver(meta);
@@ -3775,16 +3781,17 @@ export class AppRunner extends DurableObject<Env> {
     // No longer an editor: the connections they added for the file come off it now (#connectionsNow checks again
     // on every use).
     if (role !== "editor") await this.#sweepConnections(meta);
-    if (spent) await this.#endInvite(meta, user);
+    if (spent) await this.#clearInvited(meta, user);
     if (changed) await this.#deliverAccess();
     return { role };
   }
 
-  /** The invites waiting on their people (#membersCall), past INVITE_MS left out. */
+  /** The invites waiting on their people (#membersCall), past INVITE_MS left out, and those of people who are on the file. */
   #invites(): Record<string, { role: GrantRole; at: number; expiresAt: number; handle?: string; name?: string }> {
     const now = Date.now();
     const all = this.#kv.get<InviteRecords>("invites") ?? {};
-    return Object.fromEntries(Object.entries(all).filter(([, i]) => i.expiresAt > now));
+    const { grants } = this.#grants();
+    return Object.fromEntries(Object.entries(all).filter(([who, i]) => i.expiresAt > now && !(who in grants)));
   }
 
   /**
@@ -3813,7 +3820,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Invites `who` as `role` (again: a new role, the same expiry), into their Home's Invited, with a notice the first time. */
-  async #sendInvite(meta: Meta, who: string, role: GrantRole): Promise<Response | undefined> {
+  async #sendInvite(meta: Meta, who: string, role: GrantRole, capsThen: Record<string, "viewer" | null>): Promise<Response | undefined> {
     const all = this.#invites();
     const had = all[who];
     if (!had && Object.keys(this.#grants().grants).length + Object.keys(all).length >= LIMITS.membersPerLiveWorker) return fail("quota", `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, 507);
@@ -3859,8 +3866,10 @@ export class AppRunner extends DurableObject<Env> {
     }
     // They answered it, came by a link, or it was withdrawn meanwhile: put back, it would let them in, or lower them, later.
     const on = who in this.#grants().grants;
-    if (on || (had && !(who in this.#invites()))) {
-      await inbox.removeInvite(meta.app, id);
+    const barred = this.#barredSince(capsThen, who);
+    if (on || barred || (had && !(who in this.#invites()))) {
+      await this.#clearInvited(meta, who);
+      if (barred) return refusal(TAKEN_OFF);
       return fail("changed", on ? "They joined this file meanwhile, so nothing was changed." : "That invite was answered or withdrawn meanwhile, so nothing was changed.", 409);
     }
     this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
@@ -3889,6 +3898,11 @@ export class AppRunner extends DurableObject<Env> {
     this.#kv.delete("invites");
     this.#dropHandOver(meta);
     await Promise.all(Object.keys(all).map((who) => this.ctx.exports.Inbox.getByName(who).removeInvite(meta.app, this.#id(meta)).catch(() => {})));
+  }
+
+  /** Takes the invite out of `who`'s Home, unless the file has one for them: a newer one. */
+  async #clearInvited(meta: Meta, who: string) {
+    if (!(who in this.#invites())) await this.ctx.exports.Inbox.getByName(who).removeInvite(meta.app, this.#id(meta));
   }
 
   /** Ends `who`'s invite on both sides: here and in their Home. */
@@ -3952,6 +3966,7 @@ export class AppRunner extends DurableObject<Env> {
     };
     if (request.method === "GET") return json(await view());
     if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
+    const capsThen = this.#joinCaps();
     const body = (await jsonBody(request)) as { user?: unknown; role?: unknown } | null;
     // The app names people by its own ids; one it doesn't know is nobody here.
     if (body && !call.shell) body.user = (await this.#userOf(body.user)) ?? "";
@@ -3990,18 +4005,20 @@ export class AppRunner extends DurableObject<Env> {
       return json(await view());
     }
     if (role !== null && !(who in g.grants) && (who in invites || !(await this.#linked(meta, who)))) {
-      const refused = await this.#sendInvite(meta, who, role);
+      const refused = await this.#sendInvite(meta, who, role, capsThen);
       // pending: who was invited by this call (invited, the owner's view, lists every one).
       return refused ?? json({ ...(await view()), pending: who });
     }
     if (role !== null && !(who in g.grants) && (await this.#closed(who))) return refusal(CANT_SHARE);
     if (role === null && !(who in g.grants)) {
+      // They left just before, say: a link doesn't bring them back all the same.
+      if (who in this.#ever()) this.#kv.put("join-cap", { ...this.#joinCaps(), [who]: null });
       // Out already: their lists hear it again, for a removal from before the runner kept what the index hadn't heard.
       await this.#index(meta, { user: who });
       return json(await view());
     }
     // Still its owner's: the file doesn't change hands during this call (#ownerCalls).
-    const done = await this.#setMember(meta, who, role);
+    const done = await this.#setMember(meta, who, role, { before: () => (role !== null && this.#barredSince(capsThen, who) ? TAKEN_OFF : undefined) });
     if ("refused" in done) return refusal(done.refused);
     const { rotated } = done;
     // The link made in place of one this removal ended, with its key: the Share sheet's to show, never an app's.
