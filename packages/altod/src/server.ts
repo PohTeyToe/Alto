@@ -178,6 +178,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const activeFiles = new Map<string, ActiveFile>();
   const deletions = new Map<string, Promise<void>>();
   const unarmed = new Set<string>();
+  // Listings retry these reads on every request. Timed retries log their own reasons in wakes.ts.
+  const loggedReadErrors = new Map<string, string>();
   const restores: FilesOptions["restores"] = new Map();
   const needsRead = (id: string) => unarmed.has(id) || restores.get(id) === "unread";
   const wakes = createWakes({
@@ -196,6 +198,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (!parseHostLiveWorkerId(id)) throw new Error("Invalid file id in the deletion queue.");
     wakes.gone(id);
     unarmed.delete(id);
+    loggedReadErrors.delete(id);
     restores.delete(id);
     await activeFiles.get(id)?.close();
     await rm(boxDir(dataDir, id), { recursive: true, force: true });
@@ -281,9 +284,15 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   async function readSchedules(file: FileRow, timeoutMs?: number): Promise<NotWoken | undefined> {
     try {
       await armSchedules(scheduleOptions, file, timeoutMs);
+      loggedReadErrors.delete(file.id);
     } catch (e) {
       const why = `could not read its schedules: ${e instanceof Error ? e.message : String(e)}`;
-      if (isRetryableScheduleReadError(e)) return { why, busy: false };
+      if (isRetryableScheduleReadError(e)) {
+        loggedReadErrors.delete(file.id);
+        return { why, busy: false };
+      }
+      if (deletions.has(file.id) || loggedReadErrors.get(file.id) === why) return;
+      loggedReadErrors.set(file.id, why);
       log(`${file.id}: ${why}`);
     }
   }
