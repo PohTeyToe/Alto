@@ -212,7 +212,8 @@ async function write(): Promise<boolean> {
     }
   } else {
     // First: when the page goes, nothing after a wait is carried out any more.
-    live?.save(text);
+    // Not again with each try for this device's copy.
+    if (live && live.data !== text) live.save(text);
     await saveDoc(id, text).catch(() => (stored = false));
   }
   nameFile();
@@ -292,9 +293,7 @@ async function place(incoming: string) {
   );
   if (read && known && writable && !text.trim()) {
     text = incoming;
-    if (worker) await flush(true);
-    else await saveDoc(id, text);
-    live?.save(text);
+    await flush(true);
     nameFile();
     setEditing(false);
     return;
@@ -476,7 +475,8 @@ async function start() {
     const first = await Promise.race([file.loaded(), new Promise<undefined>((r) => setTimeout(r, rec ? 1500 : 10_000))]);
     if (first !== undefined) {
       text = first;
-      await saveDoc(id, text);
+      // The cloud has it: without room for a copy here it opens all the same.
+      await saveDoc(id, text).catch(() => {});
     } else {
       // Slow or offline: show what this device has, and take the cloud's text when it comes.
       known = false;
