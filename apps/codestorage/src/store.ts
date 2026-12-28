@@ -97,6 +97,18 @@ export async function openFs(id: string): Promise<RepoFs> {
 export const PARTING = "\r";
 /** Every draft of the repository `id`, whoever's. */
 const draftsOf = (id: string) => IDBKeyRange.bound(id, `${id}${PARTING}\uffff`);
+/** The same for a commit message alone, in localStorage: before a draft's id. Moved into the drafts as they are next read. */
+const PARTED = "codestorage:parting:";
+/** The keys of those of the repository `id`, whoever's. */
+function partedKeys(id: string): string[] {
+  try {
+    return Object.keys(localStorage).filter((k) => k.startsWith(PARTED + id) && ["", "\n", PARTING].includes(k.charAt(PARTED.length + id.length)));
+  } catch {
+    // Storage is blocked: nothing was put there.
+    return [];
+  }
+}
+
 /**
  * Changes the drafts of the repository `id` in one transaction, so no window writes over what another one just did: `change`
  * gets them all by their ids and puts, replaces or deletes there. Answers what `change` does.
@@ -106,17 +118,36 @@ export async function inDrafts<T>(id: string, change: (all: Map<string, Draft>) 
   const s = t.objectStore("drafts");
   const was = new Map(((await req(s.getAll(draftsOf(id)))) as Draft[]).map((d) => [d.id, d]));
   const now = new Map(was);
+  const parted = partedKeys(id).map((k) => [k, localStorage.getItem(k) ?? ""] as const);
+  for (const [k, message] of parted) {
+    const at = k.slice(PARTED.length);
+    now.set(at, { ...(was.get(at) ?? { id: at, changes: [] }), message });
+  }
   const answer = change(now);
   for (const at of was.keys()) if (!now.has(at)) s.delete(at);
   for (const [at, draft] of now) if (was.get(at) !== draft) s.put(draft);
   await done(t);
+  // One that its page put anew meanwhile stays.
+  for (const [k, message] of parted) if (localStorage.getItem(k) === message) localStorage.removeItem(k);
   return answer;
 }
 
-/** Puts `draft` as the page goes: one write, with nothing read first and nothing waited for. */
+/**
+ * Puts `draft` as the page goes: one write, with nothing read first and nothing waited for. WebKit drops a write to the
+ * database that starts then, so its message, the one thing that waits while it is typed, goes where a write is done at once.
+ * There alone: a second copy could be read later than the first, and go over newer words.
+ */
 export function putParting(draft: Draft) {
+  let { message } = draft;
+  try {
+    if (message) localStorage.setItem(PARTED + draft.id, message);
+    message = "";
+  } catch {
+    // Storage is full or blocked: the database may still get it.
+  }
+  if (!message && !draft.changes.length) return;
   const t = dbOpen?.transaction("drafts", "readwrite");
-  t?.objectStore("drafts").put(draft);
+  t?.objectStore("drafts").put({ ...draft, message });
   t?.commit?.();
 }
 
@@ -132,4 +163,5 @@ export async function deleteRepo(id: string, moved = false) {
   t.objectStore("git").delete(range(id));
   if (!moved) t.objectStore("drafts").delete(draftsOf(id));
   await done(t);
+  if (!moved) for (const k of partedKeys(id)) localStorage.removeItem(k);
 }
