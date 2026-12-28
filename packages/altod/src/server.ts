@@ -176,7 +176,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     read: async (id) => {
       const file = store.file(id);
       // A retry runs while serving. Waiting for a SQLite lock would hold up every request.
-      if (file && unarmed.has(id)) return readSchedules(file, 0);
+      if (file) return readSchedules(file, 0);
     },
     wake: wakeFile,
     log,
@@ -237,6 +237,10 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           onAppLog: options.onLog ?? appLog.line,
           onScheduleError: options.onLog ?? scheduleError,
           setWake: wakes.set,
+          retryRead(id, error) {
+            const failed = readFailure(id, error);
+            if (failed) wakes.retryRead(id, failed);
+          },
           unarmed,
           onStarted: wakes.started,
           appOrigins: (did) => [...(appOrigins.get(did) ?? [])].sort(),
@@ -267,14 +271,21 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
 
   async function readSchedules(file: FileRow, timeoutMs?: number): Promise<NotWoken | undefined> {
     try {
-      await armSchedules(scheduleOptions, file, timeoutMs);
+      // The kit remembers its last alarm and skips setting an unchanged one.
+      const active = activeFiles.get(file.id);
+      if (active) await active.arm();
+      else await armSchedules(scheduleOptions, file, timeoutMs);
     } catch (e) {
-      // The low byte of an extended SQLite result is its primary code.
-      const code = ((e as { errcode?: number })?.errcode ?? 0) & 0xff;
-      const why = `could not read its schedules: ${e instanceof Error ? e.message : String(e)}`;
-      if (code === SQLITE_BUSY || code === SQLITE_LOCKED) return { why, busy: false };
-      log(`${file.id}: ${why}`);
+      return readFailure(file.id, e);
     }
+  }
+
+  function readFailure(id: string, e: unknown): NotWoken | undefined {
+    // The low byte of an extended SQLite result is its primary code.
+    const code = ((e as { errcode?: number })?.errcode ?? 0) & 0xff;
+    const why = `could not read its schedules: ${e instanceof Error ? e.message : String(e)}`;
+    if (code === SQLITE_BUSY || code === SQLITE_LOCKED) return { why, busy: false };
+    log(`${id}: ${why}`);
   }
 
   /** Every call to a file. One whose answer breaks off midway says so in the file's log. */

@@ -8,8 +8,10 @@ const CHECK_MS = 10_000;
 /** How soon a file that found every box slot in use is tried again. */
 const BUSY_MS = 5_000;
 
-/** A retry of the startup read has no known due time yet. */
 type Next = number | "read";
+
+/** Why, how many tries in a row failed, and when the next may come on the monotonic clock. */
+type Retry = { why: string; tries: number; until: number };
 
 /** Why a file's schedules couldn't be read or run. Neither costs a handler a try. */
 export interface NotWoken {
@@ -30,15 +32,14 @@ export function createWakes(o: {
   /** Logs a reason an app may have written: its onUpgrade's error, or why its module doesn't load. */
   scheduleError: (id: string, line: string) => void;
 }) {
-  // A file waits for a read or a wake (in `next`), is doing one (in `waking`, never in `next`) or neither.
-  // A failed read is forgotten as soon as the schedules are known. A failed wake is forgotten only when a wake
-  // succeeds, the box starts (started) or the file is deleted (gone). What is asked for during a read or wake
-  // waits in `asked` for its end (after), so a file is never woken twice at once.
-  const next = new Map<string, Next>();
+  // A read can wait alongside an existing wake. The wake may come first, or the kit may read the same
+  // time and skip setting it again. A file still runs only one read or wake at a time.
+  const next = new Map<string, number>();
+  const reads = new Map<string, Retry>();
+  /** A failed wake is forgotten only when a wake succeeds, the box starts or the file is deleted. */
+  const failing = new Map<string, Retry>();
   /** `asked`: what was asked for since that wake began: a new time, "none" when nothing is due any more, or "gone". */
   const waking = new Map<string, { asked?: number | "none" | "gone"; ended: Promise<void> }>();
-  /** Why, how many tries in a row failed, and when the next may come on the monotonic clock. */
-  const failing = new Map<string, { why: string; tries: number; until: number }>();
   let timer: NodeJS.Timeout | undefined;
   let on = false;
 
@@ -49,11 +50,12 @@ export function createWakes(o: {
     const wall = o.now();
     const monotonic = performance.now();
     // Keep the requested time in `next` so starting the box can lift just the retry delay.
-    const queue = Array.from(next, ([id, at]) => {
-      const wallWait = at === "read" ? 0 : at - wall;
+    const queue: { id: string; at: Next; wait: number }[] = Array.from(next, ([id, at]) => {
+      const wallWait = at - wall;
       const retry = failing.get(id);
       return { id, at, wait: retry ? Math.max(wallWait, retry.until - monotonic) : wallWait };
     });
+    for (const [id, retry] of reads) queue.push({ id, at: "read", wait: retry.until - monotonic });
     for (const { id, at, wait } of queue.sort((a, b) => a.wait - b.wait)) {
       // The wake that ends next looks again.
       if (waking.size >= o.atOnce) return;
@@ -62,7 +64,10 @@ export function createWakes(o: {
         timer = setTimeout(tick, Math.min(Math.ceil(wait), CHECK_MS)).unref();
         return;
       }
-      next.delete(id);
+      if (at !== "read") {
+        next.delete(id);
+        reads.delete(id);
+      }
       const ended = Promise.resolve(id)
         .then(at === "read" ? o.read : o.wake)
         .catch((e: unknown): NotWoken => ({ why: String(e), busy: false }))
@@ -83,12 +88,14 @@ export function createWakes(o: {
     failed: NotWoken | undefined,
     asked: number | "none" | "gone" | undefined,
   ) {
+    const retries = at === "read" ? reads : failing;
     if (!failed || asked === "gone" || (at === "read" && asked !== undefined)) {
-      failing.delete(id);
+      retries.delete(id);
       if (typeof asked === "number") next.set(id, asked);
+      else if (asked === "none") next.delete(id);
       return;
     }
-    const before = failing.get(id);
+    const before = retries.get(id);
     const tries = before?.tries ?? 0;
     // Once for each reason, however often it is tried again.
     if (failed.why !== before?.why) {
@@ -101,27 +108,28 @@ export function createWakes(o: {
       (failed.busy
         ? BUSY_MS
         : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs));
-    failing.set(id, { why: failed.why, tries: failed.busy ? tries : tries + 1, until });
-    if (asked !== "none") next.set(id, asked ?? at);
+    retries.set(id, { why: failed.why, tries: failed.busy ? tries : tries + 1, until });
+    if (at !== "read" && asked !== "none") next.set(id, asked ?? at);
   }
 
   return {
-    /** The startup read failed before it could set a wake. */
+    /** A read failed at startup or after a schedule committed. */
     retryRead(id: string, failed: NotWoken) {
+      if (reads.has(id) || waking.get(id)?.asked === "gone") return;
       after(id, "read", failed, undefined);
+      tick();
     },
     /**
      * Wakes `id` at `at`, in place of any earlier time, but one whose wakes fail no sooner than its next try; null:
      * nothing of it is due.
      */
     set(id: string, at: number | null) {
+      reads.delete(id);
       const running = waking.get(id);
       if (running) {
         if (running.asked !== "gone") running.asked = at ?? "none";
         return;
       }
-      // Opening the file can read its schedules before the retry.
-      if (next.get(id) === "read") failing.delete(id);
       if (at === null) next.delete(id);
       else next.set(id, at);
       tick();
@@ -136,6 +144,7 @@ export function createWakes(o: {
       const running = waking.get(id);
       if (running) running.asked = "gone";
       failing.delete(id);
+      reads.delete(id);
       next.delete(id);
       tick();
     },
