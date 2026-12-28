@@ -11,7 +11,7 @@
 //
 // Signed out, the shell's own go to the alto Worker's guest path instead (GUEST_REPORTS): the error's name for its
 // message and no route (guestReport). It keeps only a code the shell files (SHELL_CODES, else "other"), a name of
-// ERROR_NAMES (else "other"), the shell's build and a count: anyone can send one.
+// ERROR_NAMES or a word of ERROR_WORDS (else "other"), the shell's build and a count: anyone can send one.
 //
 // Pure: the cloud worker and altod read the wire with readErrorReports; the shell's sending is error-filing.ts.
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
@@ -142,10 +142,13 @@ export function errorMessage(e: unknown): string {
 }
 
 /** The errors' names a guest's report may say, the browser's own: which kind it was, and nothing of what it was about. */
-const ERROR_NAMES = ["TypeError", "ReferenceError", "RangeError", "SyntaxError", "SecurityError", "QuotaExceededError", "NetworkError", "AbortError", "NotAllowedError", "NotFoundError", "InvalidStateError", "DataError", "DataCloneError", "TimeoutError", "UnknownError", "Error"];
+const ERROR_NAMES = ["TypeError", "ReferenceError", "RangeError", "SyntaxError", "AggregateError", "SecurityError", "QuotaExceededError", "NetworkError", "AbortError", "NotAllowedError", "NotFoundError", "NotSupportedError", "NotReadableError", "InvalidStateError", "InvalidAccessError", "InvalidCharacterError", "HierarchyRequestError", "OperationError", "EncodingError", "ConstraintError", "VersionError", "ReadOnlyError", "TransactionInactiveError", "DataError", "DataCloneError", "TimeoutError", "UnknownError", "Error"];
+/** And words of ours for what has no such name, by how its message starts: a browser's notice that a size settles a frame later (harmless), another site's script, whose error the browser hides, and Alto's own errors. */
+const ERROR_WORDS: Record<string, RegExp> = { "resize-loop": /^ResizeObserver loop /, "script-error": /^Script error\.?$/, "own-error": /^(?:Cloud|Capability|Ai|Dbat)Error(?::|$)/ };
 
-/** The name an error's message starts with ("TypeError: …", or the name alone), else "other". */
-const nameIn = (message: string): string => ERROR_NAMES.find((n) => message === n || message.startsWith(`${n}:`)) ?? "other";
+/** The name an error's message starts with ("TypeError: …", or the name alone), or its word of ERROR_WORDS, else "other". */
+const nameIn = (message: string): string =>
+  ERROR_NAMES.find((n) => message === n || message.startsWith(`${n}:`)) ?? Object.keys(ERROR_WORDS).find((w) => message === w || ERROR_WORDS[w]!.test(message)) ?? "other";
 
 /** A report as a signed-out shell sends it: its code, count and the error's name, never its words or the page's path. */
 export const guestReport = ({ code, message, count }: ErrorReport): ErrorReport => ({ code, message: nameIn(message), count });
@@ -175,7 +178,7 @@ type Refused = { refused: { code: string; message: string; status: number } };
  * A POST of error reports (`raw`: its body, undefined past MAX_REPORTS_BYTES), checked: one client-error line's fields
  * per report, or why it's refused. The cloud's /api/cloud/error-reports (signed in) and the alto Worker's guest path
  * (signed out: `guest`, which takes the shell's own reports only, SHELL_APP, keeps only a code of SHELL_CODES and an
- * error's name of ERROR_NAMES (each else "other"), the shell's build and a count, and marks it guest) both log these.
+ * error's name of ERROR_NAMES or its word of ERROR_WORDS (each else "other"), the shell's build and a count, and marks it guest) both log these.
  */
 export function errorReportLines(raw: Uint8Array | undefined, guest = false): { lines: Record<string, unknown>[] } | Refused {
   const no = (code: string, message: string, status = 400): Refused => ({ refused: { code, message, status } });
