@@ -18,16 +18,19 @@ type Props = {
 
 function Value({ name, value, save, placeholder }: { placeholder?: string; name: string; value: string; save: (text: string) => Promise<boolean> }) {
   const base = useRef<string>(undefined);
+  // Somebody else's value, once the field says it is there. Only Enter replaces it: not the caret or the page leaving.
+  const seen = useRef<string>(undefined);
+  const enter = useRef(false);
   const [error, setError] = useState<string>();
   const draft = useDraft(value, async (text) => {
-    if (base.current !== undefined && base.current !== value && text !== value) {
-      base.current = value;
+    if (base.current !== undefined && base.current !== value && text !== value && !(enter.current && seen.current === value)) {
+      seen.current = value;
       setError("Changed to " + (value || "empty") + ". Review and press Enter to replace.");
       return false;
     }
     const kept = text === value || await save(text);
     if (kept) {
-      base.current = undefined;
+      base.current = seen.current = undefined;
       setError(undefined);
     }
     return kept;
@@ -35,7 +38,12 @@ function Value({ name, value, save, placeholder }: { placeholder?: string; name:
   return <TextField label={name} placeholder={placeholder} {...draft} error={error} onChange={(e) => {
     base.current ??= value;
     draft.onChange(e);
-  }} onKeyDown={(e) => { if (e.key === "Enter" && !composing(e) && !commitFirst(e)) e.currentTarget.blur(); }} />;
+  }} onKeyDown={(e) => {
+    if (e.key !== "Enter" || composing(e) || commitFirst(e)) return;
+    enter.current = true;
+    e.currentTarget.blur();
+    enter.current = false;
+  }} />;
 }
 
 function Paint({ name, value, save }: { name: string; value: string; save: (text: string) => Promise<boolean> }) {
