@@ -37,6 +37,7 @@
     "./error-text": "./src/error-text.ts",
     "./file-rules": "./src/file-rules.ts",
     "./files": "./src/files.ts",
+    "./own-picture": "./src/own-picture.ts",
     "./places": "./src/places.ts",
     "./unsaved": "./src/unsaved.tsx",
     "./use-copy": "./src/use-copy.ts",

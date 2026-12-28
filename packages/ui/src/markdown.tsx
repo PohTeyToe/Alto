@@ -6,6 +6,7 @@ import ReactMarkdown, { type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Boundary } from "./boundary";
 import { addressed, bounded, tooMuch } from "./markdown-limits";
+import { ownPicture } from "./own-picture";
 
 /** Inside a link's text, where an image can't be a link of its own. */
 const InLink = createContext(false);
@@ -28,15 +29,13 @@ export const Link = ({ node: _, ...props }: ComponentProps<"a"> & { node?: unkno
   </InLink.Provider>
 );
 
-/** Another host's: resolved as the browser would (`//host`, `\\host`), not just by its prefix. */
-const remote = (src: string) => URL.parse(src, "http://page.invalid/")?.host !== "page.invalid";
-
 export function Image({ node: _, ...props }: ComponentProps<"img"> & { node?: unknown }) {
   const inLink = useContext(InLink);
   const src = typeof props.src === "string" ? props.src : "";
-  if (!src || !remote(src)) return <img {...props} />;
+  const own = ownPicture(src);
+  if (!src || own) return <img {...props} src={own} />;
   const label = props.alt || "Image";
-  return inLink ? label : <Written href={URL.parse(src, "https://page.invalid/")?.href}>{label}</Written>;
+  return inLink ? label : <Written href={URL.parse(src, document.baseURI)?.href}>{label}</Written>;
 }
 
 type Props = { text: string; pre?: (props: ComponentProps<"pre">) => ReactElement; rehype?: Options["rehypePlugins"] };

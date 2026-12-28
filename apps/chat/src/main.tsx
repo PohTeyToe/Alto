@@ -14,6 +14,7 @@ import { commitFirst, composing } from "alto-ui/keys";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
+import { ownPicture } from "alto-ui/own-picture";
 import { AppName as TagName, type AnyIcon, byTags, Confirm, Icon, IconButton, Item, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { Panels, usePanels } from "alto-ui/kit/panels";
@@ -1116,14 +1117,17 @@ function saveFile(url: string, name: string) {
 
 const Files = ({ files, onRemove, onOpen, onLink }: { files: Attached[]; onRemove?: (i: number) => void; /** Shows one as it was before it moved here. */ onOpen?: (i: number) => void; onLink?: (link: Linked) => void }) => (
   <ul className="chat-files" aria-label="Attached">
-    {files.map((f, i) => (
-      <li key={i}>
-        {f.type === "image" || f.link?.icon ? <img src={f.link?.icon ?? f.data} alt="" /> : <Icon name={f.link ? iconOf(f.link, f.name) : File01Icon} />}
-        {f.link && onLink ? <button type="button" className="chat-link" onClick={() => onLink(f.link!)}>{f.name}</button> : <span>{f.name}</span>}
-        {onOpen && <IconButton icon={ArrowExpand01Icon} label={`Open ${f.name} as it was`} onClick={() => onOpen(i)} />}
-        {onRemove && <IconButton icon={Cancel01Icon} label={`Remove ${f.name}`} onClick={() => onRemove(i)} />}
-      </li>
-    ))}
+    {files.map((f, i) => {
+      const picture = ownPicture(f.link?.icon ?? (f.type === "image" ? f.data : undefined));
+      return (
+        <li key={i}>
+          {picture ? <img src={picture} alt="" /> : <Icon name={f.link ? iconOf(f.link, f.name) : File01Icon} />}
+          {f.link && onLink ? <button type="button" className="chat-link" onClick={() => onLink(f.link!)}>{f.name}</button> : <span>{f.name}</span>}
+          {onOpen && <IconButton icon={ArrowExpand01Icon} label={`Open ${f.name} as it was`} onClick={() => onOpen(i)} />}
+          {onRemove && <IconButton icon={Cancel01Icon} label={`Remove ${f.name}`} onClick={() => onRemove(i)} />}
+        </li>
+      );
+    })}
   </ul>
 );
 

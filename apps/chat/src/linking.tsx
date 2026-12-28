@@ -7,6 +7,7 @@ import { errorText } from "alto-ui/error-text";
 import { plainKind } from "alto-ui/file-kinds";
 import { type AnyIcon, byTags, Icon, type Tag } from "alto-ui/kit";
 import { linkIcon, SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
+import { ownPicture } from "alto-ui/own-picture";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Attached, Head, Linked, Message } from "../backend/src/chat";
 
@@ -27,7 +28,10 @@ export type LinkRow = SignRow & { link?: Linked };
 export const iconOf = (link: Linked, name: string): AnyIcon => linkIcon({ kind: link.kind, name, app: { did: "", name: "", ...link.app } });
 
 /** A link as it stands in words: its app's icon, or what it is, and its name in that icon's color. */
-export const tagOf = ({ name, link }: Named): Tag => ({ name, icon: link.icon ? <img src={link.icon} alt="" /> : <Icon name={iconOf(link, name)} size={16} />, color: link.color ?? "var(--blue)" });
+export const tagOf = ({ name, link }: Named): Tag => {
+  const icon = ownPicture(link.icon);
+  return { name, icon: icon ? <img src={icon} alt="" /> : <Icon name={iconOf(link, name)} size={16} />, color: link.color ?? "var(--blue)" };
+};
 
 /** The name a thing gets in `words` as it is linked: its own, the one it has there already, or, where another thing of its name is there, "Untitled (2)", or "report (2).pdf" for a plain file, which is known by its extension. */
 export function nameFor(name: string, link: Linked, words: string, named: Named[]): string {
