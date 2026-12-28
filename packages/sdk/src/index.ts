@@ -375,8 +375,9 @@ interface TargetState {
   /** A token asked for ahead of the first call that needs one (tokenAhead). */
   ahead?: Promise<void>;
   build?: Promise<string>;
-  /** The last call's way there, and the build it named: for a call that can't wait for either (leaving.fetch). */
-  last?: { h: Hello; direct: DirectBackend; hash?: string };
+  /** The last call's way there, and the build that host said it runs: for a call that can't wait for either (leaving.fetch). */
+  last?: DirectBackend;
+  hash?: string;
   connect?: Promise<boolean>;
 }
 const targets = new Map<string, TargetState>();
@@ -429,10 +430,12 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
       if (again || !st.build) {
         const asked = ask<{ hash: string }>("alto:dbat-build", { ...targetAsk(target), ...(again ? { again: true } : {}) }, 120_000).then((r) => r.hash);
         asked.then(
-          (hash) => void (last.hash = hash),
+          (hash) => void (st.build === asked && (st.hash = hash)),
           () => st.build === asked && (st.build = undefined),
         );
         st.build = asked;
+        // The host refused the last one: none is known till it says.
+        st.hash = undefined;
       }
       return st.build;
     },
@@ -440,18 +443,21 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
     ...(h.build !== undefined ? { buildNumber: h.build } : {}),
     ...(h.embedded?.role === "viewer" ? { cap: "viewer" as const } : {}),
   };
-  const last = (st.last = { h, direct, ...(st.last?.hash && { hash: st.last.hash }) });
-  return direct;
+  return (st.last = direct);
 }
 
+/** The bytes on their way with keepalive: the browser's limit is for all of them together, and it refuses what is over. */
+let onTheWay = 0;
 leaving.fetch = (path, { method, headers, body }) => {
   const id = /^\/actor\/([^/?#]+)/.exec(path)?.[1];
   const st = id === undefined ? undefined : targets.get(decodeURIComponent(id));
-  const url = st?.last && backendUrlAt(st.last.direct.host, path);
-  // `until` is a minute before it runs out, for calls that wait; one that goes now has that minute too.
-  if (!url || !st.kept || st.kept.until + 60_000 <= Date.now() || (body && bytesOf(body) > LEAVING_BYTES)) return undefined;
-  const { direct, hash } = st.last!;
-  return fetch(url, { method, headers: directHeaders(direct, headers, st.kept.token, hash), body, keepalive: true, mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" });
+  const url = st?.last && backendUrlAt(st.last.host, path);
+  const bytes = body === undefined ? 0 : bytesOf(body);
+  // `until` is a minute before it runs out, for calls that wait; one that goes now has that minute too. The cloud refuses
+  // a call that doesn't name its build.
+  if (!url || !st.hash || !st.kept || st.kept.until + 60_000 <= Date.now() || onTheWay + bytes > LEAVING_BYTES) return undefined;
+  onTheWay += bytes;
+  return fetch(url, { method, headers: directHeaders(st.last!, headers, st.kept.token, st.hash), body, keepalive: true, mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" }).finally(() => void (onTheWay -= bytes));
 };
 
 /**
@@ -500,7 +506,9 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
   const h = await getHello();
   const t = target ?? (await targetOf(h, h.grain?.actor ? `/actor/${encodeURIComponent(h.grain.actor)}/` : "/server/"));
   const st = stateOf(t);
-  if (!fresh) await st.ahead;
+  // The host refused the one kept: a page that goes meanwhile sends nothing with it (leaving.fetch).
+  if (fresh) st.kept = undefined;
+  else await st.ahead;
   const now = Date.now();
   if (!fresh && st.kept && st.kept.until > now) return { token: st.kept.token, expires_in: Math.floor((st.kept.until - now) / 1000) + 60 };
   const ok = (b: BrokerInfo | undefined) => {

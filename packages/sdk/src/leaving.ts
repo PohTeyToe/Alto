@@ -10,8 +10,9 @@ export const leaving: {
   /** From pagehide on, until the page is shown again. */
   now: boolean;
   /**
-   * Sends to the backend path `path` now, with the token the page has. Undefined when it can't: it has none that is still
-   * good, never called that host before (asking for either takes time the page hasn't got), or `body` is too large.
+   * Sends to the backend path `path` now, with the token the page has. Undefined when it can't for certain, and the call
+   * then goes as any other: it has no token that is still good, never heard which build that host runs (asking for either
+   * takes time the page hasn't got), or `body` is too large beside what is still on its way.
    */
   fetch?: (path: string, init: { method: string; headers: Headers; body?: string }) => Promise<Response> | undefined;
 } = { now: false };
