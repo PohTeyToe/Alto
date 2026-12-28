@@ -80,6 +80,7 @@ import { FILE_STORAGE_BYTES } from "./runtime";
 import { aiKeysSecret } from "./ai-keys";
 import { loggedAlarm } from "./alarm-error";
 import { allStorageKey, allStorageNotice, storageWarning } from "./storage-warning";
+import { HAND_OVER, askNotice, askNoticeKey, type HandOverAsk } from "./hand-over";
 import { AllStorage, PersonStorage, RECOUNT_MS, STORAGE, BUILDS_FULL, YOURS_FULL, amount, fileKey, type StorageKind, type StorageUse } from "./person-storage";
 import { forget, wakeBy, type By } from "./decided";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
@@ -121,6 +122,8 @@ export interface Env {
    * handle (handles.ts). Unset: none is kept back.
    */
   ALTO_TEAM_NAMES?: string;
+  /** "1": files can be handed over to somebody else (hand-over.ts). Off, nobody can ask or accept; what is under way is finished. */
+  ALTO_HAND_OVER?: string;
   /** Alto's GitHub App (workers/cloud/github.ts): client id and secret, Worker secrets. Without them GitHub is off. */
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
@@ -507,7 +510,7 @@ export interface Notice {
   path?: string;
   /** What somebody typed (a file's name, an admin's reason), which the shell sets apart from Alto's words. An admin's change alone has it. */
   said?: { label: string; text: string }[];
-  /** Whom an admin's change is about, and how it reads once that account is deleted (Inbox forgetSender). Never sent to the shell. */
+  /** Whom an admin's change or a hand-over (hand-over.ts) is about, and how it reads once that account is deleted (Inbox forgetSender). Never sent to the shell. */
   person?: { id: string; gone: Pick<Notice, "title" | "body" | "said"> };
   /** An admin's change (admin-changes.ts) the person hasn't said they saw: it stands first. As list() says, never kept. */
   unseen?: true;
@@ -521,7 +524,7 @@ export interface Notice {
 export const inviteNoticeKey = (app: string, id: string) => `invite ${app} ${id}`;
 
 /** Whether a notice is Alto's own, not an app's words. An app's key starts otherwise (push.ts appNoticeKey). */
-const ownNotice = (n: Notice) => /^(?:storage|invite|admin) /.test(n.key ?? "");
+const ownNotice = (n: Notice) => /^(?:storage|invite|admin|handover) /.test(n.key ?? "");
 
 /**
  * A share waiting on its person (#membersCall): the file, who shared it, as what, and until when. It gives no access
@@ -568,13 +571,16 @@ export class Inbox extends DurableObject<Env> {
     if (rest.length !== all.length) this.ctx.storage.kv.put("list", rest);
   }
   /**
-   * Someone's account is deleted: the invites they sent here go, open or run out, and what said so with their name. An
-   * admin's change about them stays, and names them no more.
+   * Someone's account is deleted: the invites they sent here go, open or run out, what they asked to hand over too, and what
+   * said so with their name. An admin's change about them stays, and what became of a hand-over, and names them no more.
    */
   forgetSender(user: string): boolean {
     this.#dropOldInvites();
     const theirs = (this.ctx.storage.kv.get<Invite[]>("invites") ?? []).filter((x) => x.by === user);
     for (const i of theirs) this.removeInvite(i.app, i.id);
+    const asks = this.ctx.storage.kv.get<HandOverAsk[]>("hand-overs") ?? [];
+    const asked = asks.some((a) => a.from === user);
+    if (asked) this.#keepHandOvers(asks.filter((a) => a.from !== user));
     let named = false;
     for (const key of ["admin-notices", "list"]) {
       const all = this.ctx.storage.kv.get<Notice[]>(key) ?? [];
@@ -582,13 +588,51 @@ export class Inbox extends DurableObject<Env> {
       named = true;
       this.ctx.storage.kv.put(key, all.map(({ person, ...n }) => (person?.id === user ? { ...n, ...person.gone } : { ...n, ...(person ? { person } : {}) })));
     }
-    return theirs.length > 0 || named;
+    return theirs.length > 0 || asked || named;
   }
   removeInvite(app: string, id: string) {
     const all = this.ctx.storage.kv.get<Invite[]>("invites") ?? [];
     const rest = all.filter((x) => !(x.app === app && x.id === id));
     if (rest.length !== all.length) this.ctx.storage.kv.put("invites", rest);
     this.remove(inviteNoticeKey(app, id));
+  }
+  // What they are asked to take over (hand-over.ts), with one notice for each person who asks.
+  /** The asks still open, newest first. */
+  handOvers(): HandOverAsk[] {
+    const now = Date.now();
+    return (this.ctx.storage.kv.get<HandOverAsk[]>("hand-overs") ?? []).filter((a) => a.expiresAt > now);
+  }
+  /** Puts an ask in, in place of one for the same file: false, and nothing put, when too many wait here. */
+  addHandOver(ask: HandOverAsk): boolean {
+    const rest = this.handOvers().filter((a) => !(a.app === ask.app && a.file === ask.file));
+    if (rest.length >= HAND_OVER.waiting || rest.filter((a) => a.from === ask.from).length >= HAND_OVER.waitingFromOne) return false;
+    this.#keepHandOvers([ask, ...rest]);
+    return true;
+  }
+  /** Takes out that ask alone: another for the same file may have come since. */
+  dropHandOver(app: string, file: string, id: string) {
+    const all = this.ctx.storage.kv.get<HandOverAsk[]>("hand-overs") ?? [];
+    const rest = all.filter((a) => !(a.app === app && a.file === file && a.id === id));
+    if (rest.length !== all.length) this.#keepHandOvers(rest);
+  }
+  #keepHandOvers(asks: HandOverAsk[]) {
+    const was = this.ctx.storage.kv.get<HandOverAsk[]>("hand-overs") ?? [];
+    this.ctx.storage.kv.put("hand-overs", asks);
+    for (const from of new Set([...was, ...asks].map((a) => a.from))) {
+      const theirs = asks.filter((a) => a.from === from);
+      if (theirs.length === was.filter((a) => a.from === from).length && theirs.every((a) => was.some((w) => w.id === a.id))) continue;
+      if (theirs.length) this.add(askNotice(from, theirs));
+      else this.remove(askNoticeKey(from));
+    }
+  }
+  /** Counts one ask this person sends: false once they sent HAND_OVER.asksPerHour in this hour. */
+  sendHandOver(): boolean {
+    const hour = Math.floor(Date.now() / 3600_000);
+    const sent = this.ctx.storage.kv.get<{ hour: number; n: number }>("hand-overs-sent");
+    const n = sent?.hour === hour ? sent.n + 1 : 1;
+    if (n > HAND_OVER.asksPerHour) return false;
+    this.ctx.storage.kv.put("hand-overs-sent", { hour, n });
+    return true;
   }
   /** Counts one invite this person sends: false once they sent LIMITS.invitesPerHour in this hour. */
   sendInvite(): boolean {
@@ -666,12 +710,12 @@ export class Inbox extends DurableObject<Env> {
   list(): Notice[] {
     const apps = this.pushApps();
     const held = new Set<string>();
-    const invited = new Set(this.invites().map((i) => inviteNoticeKey(i.app, i.id)));
+    const invited = new Set([...this.invites().map((i) => inviteNoticeKey(i.app, i.id)), ...this.handOvers().map((a) => askNoticeKey(a.from))]);
     const out: Notice[] = (this.ctx.storage.kv.get<Notice[]>("admin-notices") ?? []).map(({ person: _, ...n }) => ({ ...n, own: true, unseen: true }));
     for (const { person: _, ...n } of this.ctx.storage.kv.get<Notice[]>("list") ?? []) {
       const policy = apps[n.app];
       if (ownNotice(n)) {
-        if (!n.key!.startsWith("invite ") || invited.has(n.key!)) out.push({ ...n, own: true });
+        if (!/^(?:invite|handover ask) /.test(n.key!) || invited.has(n.key!)) out.push({ ...n, own: true });
       } else if (policy?.allowed) out.push(n);
       else if (!policy && !held.has(n.app)) {
         held.add(n.app);
@@ -813,9 +857,9 @@ export class Drive extends DurableObject<Env> {
   list() {
     return this.#tree.list();
   }
-  /** A file they just made: named after its app (or what its maker asked for), the first free name at the top, or an unsaved draft. */
-  add(app: string, id: string, base: string, folder: string = ROOT, opts?: { draft?: boolean }): DriveFile {
-    return this.#tree.add(app, id, base, Date.now(), folder, opts);
+  /** A file they just made: named after its app (or what its maker asked for), the first free name at the top, or an unsaved draft. One handed over to them was `made` before. */
+  add(app: string, id: string, base: string, folder: string = ROOT, { made, ...opts }: { draft?: boolean; named?: boolean; made?: number } = {}): DriveFile {
+    return this.#tree.add(app, id, base, made ?? Date.now(), folder, opts);
   }
   /** Files' names and paths (folders' names, then the file's), for someone they're shared with. */
   names(ids: { app: string; id: string }[]): ((DriveFile & { path?: string[] }) | null)[] {
@@ -841,6 +885,13 @@ export class Drive extends DurableObject<Env> {
   }
   forget(app: string, id: string) {
     this.#tree.forget(app, id);
+  }
+  handOver(app: string, id: string) {
+    this.#tree.handOver(app, id);
+  }
+  /** The files that had this address before (drive.ts movedFrom). */
+  movedFrom(segments: string[]) {
+    return this.#tree.movedFrom(segments);
   }
   /** One change a person (or their app) asked for; a DriveError comes back as { error } so it crosses RPC whole. */
   change(op: DriveOp): { file?: DriveFile; folder?: Folder; error?: { code: string; message: string; status: number } } {

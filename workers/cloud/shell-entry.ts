@@ -34,7 +34,7 @@ import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
-import { ROOT, fileAtAddress } from "./drive";
+import { ROOT, fileAtAddress, filesOnceAt } from "./drive";
 import { filePeople } from "./file-people";
 import { filesAsTheyCome, listFiles } from "./file-list";
 import { homeWrites } from "./home-layout";
@@ -59,6 +59,7 @@ import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER, PERSON_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { guestCookie, guestOf, isGuest } from "./guest-id";
+import { handOverRoute } from "./hand-over";
 import { guestApp, guestBusy, guestRoute, guestToken } from "./guest";
 
 class BodyTooBig extends Error {}
@@ -1001,14 +1002,15 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
    */
   async #resolvePath(p: string, user: string): Promise<Response> {
     const none = () => fail("not-found", "Nothing at that address, or it isn't shared with you.", 404);
-    const at = await fileAtAddress(this.ctx.exports, p);
-    if (!at) return none();
-    const { hit, ref } = at;
-    const store = appStore(this.ctx.exports, keptDid(hit.app));
-    const [role, latest]: [Role | null, Deployed | null] = await Promise.all([store.roleOf(ref.name, ref.key, user), store.latest()]);
-    if (!role) return none();
-    // Drive keeps the DID the file was made under; devices know its app by its newest (did-alias.ts).
-    return json({ app: await publicDid(this.ctx.exports, hit.app), id: hit.id, role, ...(latest ? { hash: latest.bundleHash } : {}) });
+    const now = await fileAtAddress(this.ctx.exports, p);
+    for (const hit of now ? [{ ...now.hit, ref: now.ref }] : await filesOnceAt(this.ctx.exports, p)) {
+      const store = appStore(this.ctx.exports, keptDid(hit.app));
+      const [role, latest]: [Role | null, Deployed | null] = await Promise.all([store.roleOf(hit.ref.name, hit.ref.key, user), store.latest()]);
+      if (!role) continue;
+      // Drive keeps the DID the file was made under; devices know its app by its newest (did-alias.ts).
+      return json({ app: await publicDid(this.ctx.exports, hit.app), id: hit.id, role, ...(latest ? { hash: latest.bundleHash } : {}) });
+    }
+    return none();
   }
 
   /**
@@ -1495,6 +1497,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       await this.ctx.exports.Inbox.getByName(user).seenAdminNotice(key);
       return json({ ok: true });
     }
+    if (path === "/hand-overs" || path.startsWith("/hand-overs/")) return handOverRoute(request, path, user, this.env, this.ctx.exports);
     // Shares waiting on this person (AppRunner #sendInvite): GET lists them, POST { app, id, accept } answers one.
     if (path === "/invites" && request.method === "GET") {
       return json({ invites: await this.#newest((await this.ctx.exports.Inbox.getByName(user).invites()) as { app: string }[]) });

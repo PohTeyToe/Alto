@@ -340,7 +340,13 @@ export class Operator extends WorkerEntrypoint<Env> {
     }
 
     if (at.part === "files") {
-      for (const { store, did: app, about } of await this.#apps(user, all, skip)) {
+      const apps = await this.#apps(user, all, skip);
+      // What they were taking over (hand-over.ts) says whose it is first. (An app's store a deploy behind has no such list.)
+      const coming = apps.flatMap(({ did: app, about }) => (about.coming ?? []).filter((f) => !skip.has(nameOf(app!, f))).map((f) => ({ app: app!, f })));
+      for (const { app, f } of coming) {
+        await within(() => appRunner(x, app, f).platformOwnerTold()).catch((e: unknown) => failed.push(`${nameOf(app, f)}: ${said(e)} (it may be theirs)`));
+      }
+      for (const { store, did: app, about } of coming.length ? await this.#apps(user, all, skip) : apps) {
         let gone = 0;
         for (const f of about.owned.filter((f) => skip.has(nameOf(app!, f)))) {
           const place = nameOf(app!, f);

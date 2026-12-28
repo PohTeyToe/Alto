@@ -25,13 +25,14 @@ import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER,
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { DAY_OVER, GUEST, GUEST_COST, GUEST_NO_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
+import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, agentsNotice, declinedNotice, handedNotice, no, yoursNotice, type HandOver, type HandOverLook, type Handed, type No } from "./hand-over";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
-import { OWNER_FULL, fileKey, ownerFull, refusedText, type StorageUse } from "./person-storage";
+import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } from "./person-storage";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "./blobs";
 import { mintCall } from "./mint";
 import { MintError } from "./mint-core";
@@ -190,7 +191,7 @@ class FileGone extends Error {
 }
 
 /** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, which of an admin's changes were made to that, and what agent sessions told it that waits. */
-const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "session-events", "turn-ended-queue", "session-ended-queue", "admin-made"];
+const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "hand-over", "hand-reserved", "handed", "hand-last", "hand-declined", "hand-links", "session-events", "turn-ended-queue", "session-ended-queue", "admin-made"];
 
 /** What an admin of Alto asks a file (platformAdminLook). */
 type AdminAsks = { app: string; className: string; person: string; role: AdminRole | null };
@@ -220,6 +221,12 @@ const NOT_STARTED_SAID = 10;
 
 /** The build that last ran a LiveWorker's facet (its onUpgrade done): the supervisor's "ran". */
 type Ran = { bundleHash: string; version: string; build?: number };
+
+/** What a call notes for its end (#handle): it counts among the owner's (#ownerCalls). */
+type Hold = { owner?: true };
+
+/** How long the two whose roles change may keep the app from starting anew as a file changes hands. */
+const ROLE_CHANGE_MS = 2_000;
 
 const INVITE_MS = 30 * 86400_000;
 
@@ -344,9 +351,9 @@ const FORK_PARTS = 100;
 const FORK_ABANDONED_MS = 86400_000;
 /**
  * What the app's index holds of a file beside people's roles, and only the file changes: whether it is open to the web,
- * until when a link works, its room, and whether it is in Trash. (Its size and when it changed are sent again as it is used.)
+ * until when a link works, its room, whether it is in Trash, and whose it is once that changed (hand-over.ts). (Its size and when it changed are sent again as it is used.)
  */
-type Fact = "web" | "links" | "room" | "trash";
+type Fact = "web" | "links" | "room" | "trash" | "owner";
 /** One thing the index holds of a file: a fact, or one person's role. */
 type Entry = Fact | { user: string };
 /** A share link that opens nothing: never made, turned off, expired, or its file gone. One answer, so none says which, nor that there is a file. */
@@ -678,7 +685,8 @@ export class AppRunner extends DurableObject<Env> {
     // once it is known (#facet), and what a read found out is answered only then.
     const waits = request.method !== "GET" && request.method !== "HEAD" && call.target?.call !== undefined && call.target.call !== "_rpc";
     if (waits && (await shut)) return restoring();
-    const res = await this.#handle(request, call).catch((e) => {
+    const hold: Hold = {};
+    const res = await this.#handle(request, call, hold).finally(() => hold.owner && this.#ownerCalls--).catch((e) => {
       if (e instanceof BuildRefused) return fail(e.refusal.error, e.refusal.message, e.refusal.status);
       if (e instanceof FileGone) return fail("no-actor", e.message, 404);
       if (e instanceof FileRestoring) return fail("restoring", e.message, 503);
@@ -714,7 +722,7 @@ export class AppRunner extends DurableObject<Env> {
     return answer;
   }
 
-  async #handle(request: Request, call: KeptCall): Promise<Response> {
+  async #handle(request: Request, call: KeptCall, hold: Hold): Promise<Response> {
     if (call.open) return this.#openWebRequest(request, call);
     if (call.signed) return this.#signedRequest(request, call);
     const { target, user } = call;
@@ -764,6 +772,11 @@ export class AppRunner extends DurableObject<Env> {
       if (refused) return refused;
     }
     let isOwner = meta.owner === user;
+    // Allowed as the owner's from here to its end, however long its body takes: the file doesn't change hands meanwhile.
+    if (isOwner && target.call !== undefined && target.call !== "_rpc" && request.method !== "GET") {
+      hold.owner = true;
+      this.#ownerCalls++;
+    }
     let roles = rolesOf(this.#grants(), user);
     const isMember = roles.length > 0;
     // Their role as this request came in: the answer stands only if it holds still when the app has answered (#track).
@@ -1524,7 +1537,11 @@ export class AppRunner extends DurableObject<Env> {
     await this.#notRestoring();
     const meta = this.#meta();
     if (!meta || meta.forking || meta.owner === user) return false;
+    // It was theirs until just now: what is still to be told names them.
+    if (this.#kv.get<Handed[]>("handed")?.some((h) => h.from === user || h.to === user)) await this.#tellOwner();
     let knew = false;
+    const links = Object.entries(this.#kv.get<Record<string, Link>>("links") ?? {});
+    if (links.some(([, l]) => l.by === user)) this.#kv.put("links", Object.fromEntries(links.map(([id, l]) => [id, l.by === user ? { ...l, by: "" } : l])));
     if (user in (this.#kv.get<InviteRecords>("invites") ?? {})) {
       await this.#endInvite(meta, user);
       knew = true;
@@ -1536,7 +1553,7 @@ export class AppRunner extends DurableObject<Env> {
     // Sent later, it would have the index know them again.
     if (this.#kv.get<Unindexed>("unindexed")?.users.includes(user) && !(await this.#indexed(meta, { user }))) throw new Error("The app's index didn't hear that they left.");
     for (const g of this.#agents().revokeUser(user)) await this.#agentGone(g);
-    for (const key of ["profiles", "profile-lookups", "ever", "grant-via", "join-cap", "ids"]) {
+    for (const key of ["profiles", "profile-lookups", "ever", "grant-via", "join-cap", "ids", "hand-links", "hand-declined"]) {
       const { [user]: was, ...rest } = this.#kv.get<Record<string, unknown>>(key) ?? {};
       if (was === undefined) continue;
       this.#kv.put(key, rest);
@@ -3313,6 +3330,8 @@ export class AppRunner extends DurableObject<Env> {
         const bytes = () => blobs.room().bytes;
         return as(() => (bytes() > BLOB_LIMITS.totalBytes ? bytes() : null), async (room) => store.setStorage(className, name, room));
       }
+      case "owner":
+        return this.#tellOwner();
       case "trash":
         // In its owner's Drive too.
         return as(() => this.#meta()?.deleted, async (deleted) => {
@@ -3402,6 +3421,8 @@ export class AppRunner extends DurableObject<Env> {
     if (role === null) delete grants[user];
     else grants[user] = role;
     this.#setGrants({ owner: g.owner, grants });
+    // Out: being on it again later doesn't bring the ask back.
+    if (role === null && this.#kv.get<HandOver>("hand-over")?.to === user) this.#dropHandOver(meta);
     // In the same write: a restart before the index has it leaves this to say so.
     this.#unindexed({ user });
     const vias = this.#vias();
@@ -3520,10 +3541,11 @@ export class AppRunner extends DurableObject<Env> {
     return this.#isHere() && who in this.#invites();
   }
 
-  /** Ends every invite of this file, here and in each invited person's Home: the file was deleted. */
+  /** Ends every invite of this file, and the ask to take it over, here and in each person's Home: the file was deleted. */
   async #endAllInvites(meta: Meta) {
     const all = this.#kv.get<InviteRecords>("invites") ?? {};
     this.#kv.delete("invites");
+    this.#dropHandOver(meta);
     await Promise.all(Object.keys(all).map((who) => this.ctx.exports.Inbox.getByName(who).removeInvite(meta.app, this.#id(meta)).catch(() => {})));
   }
 
@@ -3626,33 +3648,39 @@ export class AppRunner extends DurableObject<Env> {
     return json({ ...(await view()), ...(rotated && call.shell ? { rotated } : {}) });
   }
 
-  /** The share link that goes with what `who` loses as they become `role`: the one they came by, unless they keep what it gives. A link raises whoever opens it (#join), so an editor's can't stay with someone lowered. */
-  #linkLost(who: string, role: GrantRole | null): Link | undefined {
+  /**
+   * The share links that go with what `who` loses as they become `role`: the one they came by, and those there were as they
+   * handed the file over (hand-over.ts), whose keys they saw, unless they keep what it gives. A link raises whoever opens it (#join), so an editor's
+   * can't stay with someone lowered.
+   */
+  #linksLost(who: string, role: GrantRole | null): Link[] {
     const was = this.#grants().grants[who];
-    if (role !== null && !(role === "viewer" && was === "editor")) return undefined;
-    const link = this.#kv.get<Record<string, Link>>("links")?.[this.#vias()[who]?.via ?? ""];
-    return link && link.revokedAt === undefined && (role === null || link.role === "editor") ? link : undefined;
+    if (role !== null && !(role === "viewer" && was === "editor")) return [];
+    const via = this.#vias()[who]?.via;
+    const seen = this.#kv.get<Record<string, string[]>>("hand-links")?.[who];
+    return Object.values(this.#kv.get<Record<string, Link>>("links") ?? {}).filter((l) => (l.id === via || seen?.includes(l.id)) && l.revokedAt === undefined && (role === null || l.role === "editor"));
   }
 
   /**
    * Makes `who` a `role` of the file (null: off it), as its owner says or an admin of Alto (platformAdminSet), and ends
-   * the share link that goes with what they lose (#linkLost): a live one is replaced, so there is still one of that role to
-   * hand out. Only the new link's key is waited for. Then everything is one write, with nothing awaited from `before` on,
-   * which sees the file as it is written to: it may refuse, or write along. Answers the link that took the old one's place.
+   * the share links that go with what they lose (#linksLost): a live one is replaced, so there is still one of that role to
+   * hand out. Only the new links' keys are waited for. Then everything is one write, with nothing awaited from `before` on,
+   * which sees the file as it is written to: it may refuse, or write along. Answers a link that took an old one's place.
    */
   async #setMember(meta: Meta, who: string, role: GrantRole | null, before?: () => AdminRefusal | undefined): Promise<{ refused: AdminRefusal } | { rotated?: { id: string; key: string; role: GrantRole } }> {
-    let lost: Link | undefined;
-    let made: { link: Link; key: string } | undefined;
+    let lost: Link[];
+    let made: { link: Link; key: string }[];
+    const ids = (links: Link[]) => links.map((l) => l.id).join();
     do {
-      lost = this.#linkLost(who, role);
-      made = lost && linkState(lost, Date.now()) === "live" ? await makeLink(this.#linkSecret(), lost.role, meta.owner, Date.now(), lost) : undefined;
-      // Another change came in while the key was made: from the start.
-    } while (this.#linkLost(who, role)?.id !== lost?.id);
+      lost = this.#linksLost(who, role);
+      made = await Promise.all(lost.filter((l) => linkState(l, Date.now()) === "live").map((l) => makeLink(this.#linkSecret(), l.role, meta.owner, Date.now(), l)));
+      // Another change came in while the keys were made: from the start.
+    } while (ids(this.#linksLost(who, role)) !== ids(lost));
     const refused = before?.();
     if (refused) return { refused };
     const was = this.#grants().grants[who];
-    if (lost) {
-      this.#kv.put("links", { ...this.#kv.get<Record<string, Link>>("links"), [lost.id]: { ...lost, revokedAt: Date.now() }, ...(made ? { [made.link.id]: made.link } : {}) });
+    if (lost.length) {
+      this.#kv.put("links", { ...this.#kv.get<Record<string, Link>>("links"), ...Object.fromEntries([...lost.map((l) => ({ ...l, revokedAt: Date.now() })), ...made.map((m) => m.link)].map((l) => [l.id, l])) });
       this.#unindexed("links");
     }
     // What the owner takes away stays away (#joinCaps). Leaving on one's own changes nothing here.
@@ -3662,8 +3690,313 @@ export class AppRunner extends DurableObject<Env> {
     this.#kv.put("join-cap", caps);
     // It writes the role before it waits for anything.
     await this.#setRole(meta, who, role);
-    if (lost) await this.#index(meta, "links");
-    return made ? { rotated: { id: made.link.id, key: made.key, role: made.link.role } } : {};
+    if (lost.length) await this.#index(meta, "links");
+    const [one] = made;
+    return one ? { rotated: { id: one.link.id, key: one.key, role: one.link.role } } : {};
+  }
+
+  // --- Handing it over to somebody on it (hand-over.ts)
+
+  /** The owner's calls under way that change something of the file's own (#handle). */
+  #ownerCalls = 0;
+  /** Somebody is accepting it. */
+  #accepting = false;
+
+  /** The open ask: its owner's still, to somebody still on the file, which isn't in Trash. */
+  #handOver(): HandOver | undefined {
+    const h = this.#kv.get<HandOver>("hand-over");
+    return h && this.#isHere() && h.from === this.#meta()!.owner && h.expiresAt > Date.now() && this.#grants().grants[h.to] ? h : undefined;
+  }
+  /** The ask ends here at once, and in their Home. */
+  #dropHandOver(meta: Meta) {
+    const h = this.#kv.get<HandOver>("hand-over");
+    if (!h) return;
+    this.#kv.delete("hand-over");
+    this.ctx.waitUntil(this.ctx.exports.Inbox.getByName(h.to).dropHandOver(meta.app, this.#id(meta), h.id).catch(() => {}));
+  }
+  /** Why this file can't be handed over now, whoever asks. */
+  #cantHandOver(): No | undefined {
+    const meta = this.#meta();
+    if (!meta || !this.#isHere() || meta.forking || isGuest(meta.owner)) return no("no-file", "That file isn't there, or is in Trash.", 404);
+    if (!this.#running()) return STILL;
+    return this.platformSignsIn() || this.#running()!.roles?.length ? no("holds-keys", HOLDS_KEYS) : undefined;
+  }
+
+  /** What Alto says of the file before its owner asks, or who is asked accepts. */
+  async platformHandOverLook(user: string): Promise<HandOverLook | No> {
+    if (await this.#shut()) return no("restoring", RESTORING, 503);
+    const meta = this.#meta();
+    const h = this.#handOver();
+    if (!meta || !this.#isHere() || (meta.owner !== user && h?.to !== user)) return meta?.owner === user ? no("no-file", "That file is in Trash.", 404) : NO_ASK;
+    const bytes = await this.#stored();
+    const cant = this.#cantHandOver();
+    return {
+      ...(h ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt } } : {}),
+      ...(cant ? { cant: cant.message } : {}),
+      bytes,
+      people: 1 + Object.keys(this.#grants().grants).length,
+      openWeb: this.#kv.get("open-web") !== undefined,
+      invites: Object.keys(this.#invites()).length,
+      connections: Object.values(this.#boundConnections()).filter((by) => by === meta.owner).length,
+      agents: this.#agents().list().length,
+    };
+  }
+
+  /** Whether `user`'s account is open, and not asked to be closed. */
+  async #mayTakeOver(user: string): Promise<boolean> {
+    const dir = this.ctx.exports.Directory.getByName("all");
+    const [standing, closing]: [string | undefined, unknown] = await Promise.all([dir.standing(user, null), dir.closingOf(user)]);
+    return standing === "member" && (closing === null || (closing as { done: number | null; locked: number | null }).done !== null && (closing as { locked: number | null }).locked === null);
+  }
+
+  /** The owner asks `to` to take it over. Asked again, the ask that is open is sent again. */
+  async platformHandOverAsk(user: string, to: string): Promise<{ id: string; expiresAt: number } | No> {
+    if (await this.#shut()) return no("restoring", RESTORING, 503);
+    const refused = (): No | undefined => {
+      if (this.#meta()?.owner !== user) return no("forbidden", "Only the file's owner can hand it over.", 403);
+      const cant = this.#cantHandOver();
+      if (cant) return cant;
+      if (!this.#grants().grants[to]) return no("not-member", "Share the file with them first.");
+      const open = this.#handOver();
+      if (open && open.to !== to) return no("asked", "Somebody else is asked already. Take that back first.");
+      const declined = this.#kv.get<Record<string, number>>("hand-declined")?.[to] ?? 0;
+      return Date.now() < declined + HAND_OVER.declinedMs ? no("declined", "They declined it. You can ask them again a week after that.") : undefined;
+    };
+    const first = refused();
+    if (first) return first;
+    if (!(await this.ctx.exports.Inbox.getByName(user).sendHandOver())) return no("rate-limited", `At most ${HAND_OVER.asksPerHour} an hour.`, 429);
+    if (!(await this.#mayTakeOver(to))) return no("cant-take", "They can't take it over.");
+    const [named, handle]: [DriveFile | null, string | null] = await Promise.all([this.#named(this.#meta()!), this.ctx.exports.Directory.getByName("all").handleOf(user)]);
+    const id = randomId(16);
+    const again = refused();
+    if (again) return again;
+    const meta = this.#meta()!;
+    const now = Date.now();
+    const h: HandOver = this.#handOver() ?? { id, from: user, to, at: now, expiresAt: now + HAND_OVER.askMs };
+    this.#kv.put("hand-over", h);
+    const inbox = this.ctx.exports.Inbox.getByName(to);
+    const put: boolean = await inbox.addHandOver({ ...h, app: meta.app, file: this.#id(meta), ...(handle ? { byHandle: handle } : {}), ...(named?.name ? { title: named.name } : {}) });
+    // Taken back, or they left, while it was put there.
+    if (this.#handOver()?.id !== h.id) {
+      await inbox.dropHandOver(meta.app, this.#id(meta), h.id);
+      return no("no-ask", "It was taken back.");
+    }
+    if (!put) {
+      this.#kv.delete("hand-over");
+      return no("too-many", "They have too many of these waiting already.");
+    }
+    log("hand-over-asked", { app: meta.app });
+    return { id: h.id, expiresAt: h.expiresAt };
+  }
+
+  /** The owner takes the ask back, or who is asked says no. */
+  async platformHandOverEnd(user: string, id: string, how: "back" | "decline"): Promise<{ ok: true } | No> {
+    if (await this.#shut()) return no("restoring", RESTORING, 503);
+    const meta = this.#meta();
+    const h = this.#kv.get<HandOver>("hand-over");
+    if (!meta || h?.id !== id || user !== (how === "back" ? h.from : h.to)) {
+      return how === "back" && this.#kv.get("hand-last") === id ? no("handed", "They accepted it already.") : NO_ASK;
+    }
+    this.#dropHandOver(meta);
+    if (how === "decline") {
+      this.#kv.put("hand-declined", { ...this.#kv.get<Record<string, number>>("hand-declined"), [user]: Date.now() });
+      const [named, handle]: [DriveFile | null, string | null] = await Promise.all([this.#named(meta), this.ctx.exports.Directory.getByName("all").handleOf(user).catch(() => null)]);
+      await this.ctx.exports.Inbox.getByName(h.from).add(declinedNotice({ app: meta.app, file: this.#id(meta), title: named?.name, at: Date.now() }, { id: user, handle })).catch(() => {});
+    }
+    return { ok: true };
+  }
+
+  /** Who is asked accepts: from the one write on, it is theirs. `keepOpen`: they saw it is open to the web, and said it stays so. */
+  async platformHandOverAccept(user: string, id: string, keepOpen: boolean): Promise<{ ok: true } | No> {
+    if (await this.#shut()) return no("restoring", RESTORING, 503);
+    // Sent again after an answer that got lost.
+    if (this.#kv.get("hand-last") === id && this.#meta()?.owner === user) return { ok: true };
+    if (this.#accepting) return STILL;
+    this.#accepting = true;
+    try {
+      const refused = (): No | undefined => {
+        const h = this.#handOver();
+        return h?.id === id && h.to === user ? this.#cantHandOver() : NO_ASK;
+      };
+      const first = refused();
+      if (first) return first;
+      const meta = this.#meta()!;
+      if (!(await this.#mayTakeOver(user))) return no("cant-take", "Your account is being closed, so it can't take files over.");
+      if (((await this.#store(meta.app).ownedCount(user)) as number) >= LIMITS.liveWorkersPerUser) return no("quota", full(), 507);
+      const over = await this.#reserve(meta, user);
+      if (over) return over;
+      let taken = false;
+      try {
+        // Owning it is a yes to the app, and its people, knowing who they are, as sharing one is.
+        await this.#agree(user);
+        const named = await this.#named(meta);
+        const until = Date.now() + HAND_OVER.settleMs;
+        while (this.#ownerCalls > 0) {
+          if (Date.now() > until) return STILL;
+          await new Promise((r) => setTimeout(r, 25));
+        }
+        // Nothing awaits from here until it is written (#changeOwner).
+        const again = refused();
+        if (again) return again;
+        this.#changeOwner(user, id, named, keepOpen);
+        taken = true;
+        // Everything open was let in under the owner before. These two's sockets close first, with the code that has their
+        // pages ask for their role; then the app starts anew, which knew its owner as it started, and ends all others.
+        await within(ROLE_CHANGE_MS, Promise.all([meta.owner, user].map((u) => this.#closeConnections(u)))).catch(() => {});
+        this.#endFacet(FACET_RESTARTED);
+      } finally {
+        // What fails here the file does again by itself (#index).
+        if (!taken) await this.#unreserve().catch(() => {});
+      }
+      const now = this.#meta()!;
+      await Promise.all([this.#index(now, "owner"), this.#index(now, "web")]);
+      this.ctx.waitUntil(Promise.all([meta.owner, user].map((u) => this.#index(now, { user: u }))).then(() => this.#deliverAccess()).catch((e) => log("hand-over-tell-error", { message: e instanceof Error ? e.message : String(e) })));
+      return { ok: true };
+    } finally {
+      this.#accepting = false;
+    }
+  }
+
+  /** `user`'s storage takes the file, before it is theirs. Kept first: cut off, #tellOwner gives it back. */
+  async #reserve(meta: Meta, user: string): Promise<No | undefined> {
+    const bytes = await this.#stored();
+    this.#kv.put("hand-reserved", user);
+    this.#unindexed("owner");
+    await this.#wakeForIndex();
+    await this.#store(meta.app).setComing(meta.className, meta.name, user);
+    const use: StorageUse & { ok: boolean } = await this.ctx.exports.Workspace.getByName(user).storageSet(user, "files", fileKey(meta), bytes, true);
+    if (use.ok) return undefined;
+    await this.#unreserve();
+    return no("quota", `This file needs ${amount(bytes)}. You have ${amount(Math.max(0, (use.limit ?? 0) - use.used))} left.`, 507);
+  }
+
+  /** Gives back a reservation nothing came of. */
+  async #unreserve(): Promise<void> {
+    const user = this.#kv.get<string>("hand-reserved");
+    if (user === undefined) return;
+    const meta = this.#meta()!;
+    await this.ctx.exports.Workspace.getByName(user).storageSet(user, "files", fileKey(meta), 0);
+    await this.#store(meta.app).setComing(meta.className, meta.name, null);
+    this.#kv.delete("hand-reserved");
+  }
+
+  /** The one write: whose it is, and all that goes with it. Nothing here awaits; what is open is its caller's to end. */
+  #changeOwner(user: string, id: string, named: DriveFile | null, keepOpen: boolean) {
+    const kv = this.#kv;
+    const meta = this.#meta()!;
+    const from = meta.owner;
+    const { [user]: was, ...grants } = this.#grants().grants;
+    kv.put("meta", { ...meta, owner: user } satisfies Meta);
+    kv.put("grants", { ...grants, [from]: "editor" });
+    const { [user]: _v, ...vias } = this.#vias();
+    kv.put("grant-via", { ...vias, [from]: { via: "direct" } });
+    const { [user]: _u, [from]: _f, ...caps } = this.#joinCaps();
+    kv.put("join-cap", caps);
+    if (!this.#ever()[from]) kv.put("ever", { ...this.#ever(), [from]: Date.now() });
+    const bound = this.#boundConnections();
+    kv.put("connections", Object.fromEntries(Object.entries(bound).filter(([, by]) => by !== from)));
+    // What the owner before knew of links: all there were (#linksLost).
+    kv.put("hand-links", { ...kv.get<Record<string, string[]>>("hand-links"), [from]: liveLinks(kv.get<Record<string, Link>>("links") ?? {}, Date.now()).map((l) => l.id) });
+    if (!keepOpen) for (const key of ["open-web", "hook"]) kv.delete(key);
+    const handed: Handed = {
+      id,
+      from,
+      to: user,
+      at: Date.now(),
+      ...(named ? { name: named.name, named: named.named === true } : {}),
+      connections: Object.keys(bound).filter((c) => bound[c] === from),
+      invited: Object.keys(kv.get<InviteRecords>("invites") ?? {}),
+      agents: this.#agents().revokeAll(),
+    };
+    kv.put("handed", [...(kv.get<Handed[]>("handed") ?? []), handed]);
+    kv.put("hand-last", id);
+    // The flows of a sign-in the owner before began, and what was said of their storage.
+    for (const [key] of [...kv.list({ prefix: "oauth-" })]) kv.delete(key);
+    for (const key of ["invites", "hand-over", "hand-reserved", "hand-declined", "maker", "stored-full", "storage-warned", "refused:attachment", "refused:database", "schedules-held"]) kv.delete(key);
+    const at = Date.now();
+    this.#queueAccess({ type: "role", user: from, role: "editor", rev: this.#bump(), at });
+    this.#queueAccess({ type: "role", user, ...(was ? { was } : {}), rev: this.#bump(), at });
+    this.#unindexed({ user: from });
+    this.#unindexed({ user });
+    this.#unindexed("owner");
+    this.#unindexed("web");
+    this.#refusedTold.clear();
+    log("handed-over", { app: meta.app, class: meta.className, from, to: user });
+  }
+
+  /**
+   * Tells everything else whose the file is now, after it changed hands, perhaps more than once since, and gives back a
+   * reservation nothing came of. Each step may be done again.
+   */
+  async #tellOwner(): Promise<void> {
+    const kv = this.#kv;
+    const x = this.ctx.exports;
+    if (!kv.get("handed")) {
+      // Still being accepted: later.
+      if (this.#accepting) throw new Error("Somebody is accepting this file.");
+      return this.#unreserve();
+    }
+    for (let all: Handed[]; (all = kv.get<Handed[]>("handed") ?? []).length; ) {
+      const meta = this.#meta()!;
+      const key = fileKey(meta);
+      const file = this.#id(meta);
+      const to = meta.owner;
+      const inbox = (user: string) => x.Inbox.getByName(user);
+      const drive = (user: string) => x.Drive.getByName(user);
+      const formers = [...new Set(all.flatMap((h) => [h.from, h.to]))].filter((user) => user !== to);
+      await this.#store(meta.app).setOwner(meta.className, meta.name, to);
+      // Its name is with whoever was told last that it is theirs.
+      let placed: (DriveFile & { with: string }) | undefined;
+      for (const user of [...all.map((h) => h.to).reverse(), all[0]!.from]) {
+        const [d]: (DriveFile | null)[] = await drive(user).names([{ app: meta.app, id: file }]);
+        if (d) {
+          placed = { ...d, with: user };
+          break;
+        }
+      }
+      const kept = placed ?? [...all].reverse().find((h) => h.name !== undefined);
+      if (placed?.with !== to) {
+        // When it was made goes along: a restore goes no further back (restore.ts look).
+        const made: number | null = placed ? await drive(placed.with).made(meta.app, file) : null;
+        await drive(to).add(meta.app, file, kept?.name ?? "Untitled", ROOT, { named: kept?.named === true, ...(made === null ? {} : { made }) });
+      }
+      for (const user of formers) await drive(user).handOver(meta.app, file);
+      // After what was on its way to them (#tellStored).
+      const gone = this.#telling.then(() => Promise.all(formers.map((user) => x.Workspace.getByName(user).storageSet(user, "files", key, 0))));
+      this.#telling = gone.catch(() => {});
+      await gone;
+      await this.#tellStored({ again: true });
+      await Promise.all(all.flatMap((h) => h.connections.map((id) => this.#connectionsAccount(h.from).removeCustom(id, meta.app, file))));
+      const bound = this.#boundConnections();
+      for (const user of formers) {
+        const { shared }: { shared: { id: string; by: string }[] } = await this.#connectionsAccount(user).summary();
+        for (const s of shared.filter((s) => Object.hasOwn(bound, s.id))) {
+          if (s.by !== to) await this.#connectionsAccount(to).noteShared(s);
+          await this.#connectionsAccount(user).forgetShared(s.id);
+        }
+      }
+      await Promise.all(all.flatMap((h) => [inbox(h.to).dropHandOver(meta.app, file, h.id), ...h.invited.map((user) => inbox(user).removeInvite(meta.app, file))]));
+      const old = [storageNoticeKey(meta.app, file), refusedNoticeKey(meta.app, file, "attachment"), refusedNoticeKey(meta.app, file, "database")];
+      await Promise.all(formers.flatMap((user) => old.map((k) => inbox(user).remove(k))));
+      const last = all.at(-1)!;
+      const handles: Record<string, string> = await x.Directory.getByName("all").handlesOf([to, last.from]);
+      const who = (id: string) => ({ id, handle: handles[id] ?? null });
+      const about = { app: meta.app, file, title: kept?.name, at: last.at };
+      await inbox(to).add(yoursNotice(about, who(last.from)));
+      await Promise.all(formers.map((user) => inbox(user).add(handedNotice(about, who(to)))));
+      const others = [...new Set(all.flatMap((h) => h.agents))].filter((user) => user !== to && !formers.includes(user));
+      await Promise.all(others.map((user) => inbox(user).add(agentsNotice(about, who(to)))));
+      // It may have changed hands again meanwhile: from the start then.
+      const left = (kv.get<Handed[]>("handed") ?? []).filter((h) => !all.some((a) => a.id === h.id));
+      if (left.length) kv.put("handed", left);
+      else kv.delete("handed");
+    }
+  }
+
+  /** Everything else hears whose the file is, now: an account is being deleted that was taking it over (operator.ts). Throws while it can't. */
+  async platformOwnerTold(): Promise<void> {
+    await this.#notRestoring();
+    if (this.#meta()) await this.#tellOwner();
   }
 
   /** What this file is now to an admin of Alto who would make `person` a `role` of it (admin-changes.ts). Not in Trash, and not a draft: its owner can't share it then either. */
@@ -3682,8 +4015,8 @@ export class AppRunner extends DurableObject<Env> {
   #adminLook({ app, className, person, role }: AdminAsks): AdminLook {
     const meta = this.#meta();
     if (!meta || !this.#isHere() || meta.app !== app || meta.className !== className) return { refused: { code: "no-file", message: "That file isn't there, or is in Trash, so nothing was changed.", status: 404 } };
-    const lost = role === "signer" ? undefined : this.#linkLost(person, role);
-    return { ok: { owner: meta.owner, role: this.#grants().grants[person] ?? null, ...(lost && linkState(lost, Date.now()) === "live" ? { link: true as const } : {}) } };
+    const lost = role === "signer" ? [] : this.#linksLost(person, role);
+    return { ok: { owner: meta.owner, role: this.#grants().grants[person] ?? null, ...(lost.some((l) => linkState(l, Date.now()) === "live") ? { link: true as const } : {}) } };
   }
 
   /**

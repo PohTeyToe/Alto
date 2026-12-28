@@ -249,6 +249,13 @@ export class AgentGrants {
     return gone;
   }
 
+  /** Every grant goes: the file's address changed hands. Answers whose agents could still come in. */
+  revokeAll(): string[] {
+    const all = this.#all();
+    for (const g of all) this.kv.delete(PREFIX + g.id);
+    return [...new Set(all.filter((g) => g.codeUsed !== undefined && this.#live(g)).map((g) => g.user))];
+  }
+
   /** Deletes a grant, and returns it as read (asRead), so what logs the revoke names the via the rule gives. */
   #revoke(id: string): AgentGrant | undefined {
     const g = this.kv.get<AgentGrant>(PREFIX + id);

@@ -107,6 +107,8 @@ export interface StoreAbout {
   files: number;
   owned: { className: string; name: string; people: number; openWeb?: true; size?: number; deleted?: number }[];
   shared: { className: string; name: string }[];
+  /** Files they are taking over, or did just now (setComing): each says itself whose it is. */
+  coming: { className: string; name: string }[];
   known: boolean;
 }
 
@@ -125,6 +127,8 @@ export class AppStore extends DurableObject<Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS homes (owner TEXT PRIMARY KEY, class TEXT, name TEXT)`);
     // Who accepted an invite from whom (acceptInvite): what makes a later share between them instant.
     sql.exec(`CREATE TABLE IF NOT EXISTS accepted (owner TEXT, user TEXT, PRIMARY KEY (owner, user))`);
+    // Who is about to have a LiveWorker (hand-over.ts), until its row says so or nothing came of it.
+    sql.exec(`CREATE TABLE IF NOT EXISTS coming (class TEXT, name TEXT, user TEXT, PRIMARY KEY (class, name))`);
     // Trash: when the owner deleted it (null: not deleted) and the title it had on Home.
     // size: its storage in bytes, as its runner last measured it (the Files app shows it).
     // open_web: 1 while its owner has it open to the web (its runner holds the grant; this is for listing it).
@@ -222,6 +226,7 @@ export class AppStore extends DurableObject<Env> {
         ...(typeof r.deleted === "number" ? { deleted: r.deleted } : {}),
       })),
       shared,
+      coming: sql.exec(`SELECT class, name FROM coming WHERE user = ?`, user).toArray().map((r) => ({ className: r.class as string, name: r.name as string })),
       known: this.#people.has(user) || this.#knew(user) || sql.exec(`SELECT 1 FROM uploaded WHERE user = ? LIMIT 1`, user).toArray().length > 0,
     };
   }
@@ -403,8 +408,32 @@ export class AppStore extends DurableObject<Env> {
    */
   claimGuest(className: string, name: string, guest: string, person: string, home: boolean): boolean {
     this.#people.of(person);
-    this.ctx.storage.sql.exec(`UPDATE rooms SET owner = ? WHERE class = ? AND name = ? AND owner = ?`, person, className, name, guest);
+    if (this.#ownerOf(className, name) === guest) this.setOwner(className, name, person);
     return home && this.setHome(person, className, name).name === name;
+  }
+
+  /** Whose file it is now, as its runner says: they hold no other role in it, and it is nobody else's home file. */
+  setOwner(className: string, name: string, owner: string): void {
+    this.#people.of(owner);
+    const sql = this.ctx.storage.sql;
+    sql.exec(`UPDATE rooms SET owner = ? WHERE class = ? AND name = ?`, owner, className, name);
+    sql.exec(`DELETE FROM grants WHERE class = ? AND name = ? AND user = ?`, className, name, owner);
+    sql.exec(`DELETE FROM homes WHERE class = ? AND name = ? AND owner <> ?`, className, name, owner);
+    sql.exec(`DELETE FROM coming WHERE class = ? AND name = ? AND user = ?`, className, name, owner);
+  }
+  /** `user` is about to have it (null: nobody): noted before it is theirs, so that a deletion of their account in between finds it. */
+  setComing(className: string, name: string, user: string | null): void {
+    const sql = this.ctx.storage.sql;
+    if (user === null) sql.exec(`DELETE FROM coming WHERE class = ? AND name = ?`, className, name);
+    else sql.exec(`INSERT OR REPLACE INTO coming (class, name, user) VALUES (?, ?, ?)`, className, name, user);
+  }
+  #ownerOf(className: string, name: string): string | undefined {
+    return this.ctx.storage.sql.exec(`SELECT owner FROM rooms WHERE class = ? AND name = ?`, className, name).toArray()[0]?.owner as string | undefined;
+  }
+
+  /** How many files of this app they have, but for those in Trash. */
+  ownedCount(owner: string): number {
+    return this.ctx.storage.sql.exec(`SELECT count(*) AS n FROM rooms WHERE owner = ? AND deleted IS NULL`, owner).one().n as number;
   }
 
   /** The user's home file of this app, if it has one. */
@@ -1329,8 +1358,7 @@ export class AppStore extends DurableObject<Env> {
     const sql = this.ctx.storage.sql;
     const held = sql.exec(`SELECT owner FROM rooms WHERE class = ? AND name = ?`, className, name).toArray()[0];
     if (held) return held.owner === owner;
-    const n = sql.exec(`SELECT count(*) AS n FROM rooms WHERE owner = ? AND deleted IS NULL`, owner).one().n as number;
-    if (n >= LIMITS.liveWorkersPerUser) return false;
+    if (this.ownedCount(owner) >= LIMITS.liveWorkersPerUser) return false;
     this.#people.of(owner);
     sql.exec(`INSERT INTO rooms (class, name, owner, updated) VALUES (?, ?, ?, ?)`, className, name, owner, Date.now());
     return true;
