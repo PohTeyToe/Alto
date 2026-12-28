@@ -106,16 +106,16 @@ export function commitTextEdit(editor: Editor, content?: string) {
   // Emptied: gone with its layer, unless someone else has written in it since.
   if (!both.trim()) {
     editor.commit([{ type: "delete", id: node.id, was: node.content }], [], saved && node.id);
-    if (saved) editor.settle();
+    if (saved) editor.settle(node.id, text === textEdit.from);
     return;
   }
   if (text === textEdit.node.content) {
-    if (saved) editor.settle();
+    if (saved) editor.settle(node.id, text === textEdit.from);
     return textEdit.made ? editor.select([node.id]) : undefined;
   }
   textEdit.goes.text = both;
   const sent = editor.commit([{ type: "set", id: node.id, props: { content: both, ...namedBy(textEdit, node, text), ...size }, was: node.content }], textEdit.made ? [node.id] : undefined, saved && node.id);
-  if (saved) editor.settle();
+  if (saved) editor.settle(node.id, text === textEdit.from);
   void sent?.then((answer) => {
     if (answer?.gone.includes(node.id)) keepGone(editor, textEdit);
   });

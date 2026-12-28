@@ -163,9 +163,9 @@ export class Editor {
     return this.send?.(changesOnly(before, ops));
   }
 
-  /** A text written in several saves is left: its one step for Undo as it ended. */
-  settle() {
-    this.set({ history: settled(this.state.history, this.state.doc) });
+  /** A text written in several saves is left: its one step for Undo as it ended, or none where that is `asBegun`. */
+  settle(id: string, asBegun: boolean) {
+    this.set({ history: settled(this.state.history, this.state.doc, id, asBegun) });
   }
 
   /**
@@ -198,6 +198,13 @@ export class Editor {
   private step(result: ReturnType<typeof undo>) {
     if (!result || this.state.readOnly) return;
     const { nodes } = result.doc;
+    // As a commit is refused (above): saved, a broken tree would keep the file from opening. The step goes, or it would stand in the way of those before it, and isn't there to do again.
+    if (treeError(nodes)) {
+      const { undo: taken, redo: made } = this.state.history;
+      const { undo, redo } = result.history;
+      this.set({ history: undo.length < taken.length ? { undo, redo: made } : { undo: taken, redo }, notice: "That step couldn't be made: it would leave a layer without its frame." });
+      return;
+    }
     const gone = (parentId: string | null) => parentId !== null && !nodes[parentId];
     // A pen path or a text being written whose frame the step removed ends here, with nothing made.
     const { pen, textEdit } = this.state;
