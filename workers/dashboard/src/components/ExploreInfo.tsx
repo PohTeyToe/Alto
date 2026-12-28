@@ -26,7 +26,7 @@ import { openOther, OTHER } from "../lib/other-apps";
 import { usePinned } from "../lib/pinned";
 import { OPEN_FORK, tryApp, type ForkAsk } from "../lib/sandbox";
 import { say } from "../lib/say";
-import { hostsThat, useFiles } from "../lib/use-files";
+import { hostsThat, useFiles } from "../files/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { startWork } from "../lib/work";
 import { Dialog, dialogActions } from "./Dialog";

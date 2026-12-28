@@ -1,9 +1,9 @@
 // The person's files as a page shows them while their hosts answer: Search, App info, the assistant's files menu.
 import { useEffect, useState } from "react";
-import { followFiles, keepingFiles, type FileTree, type ListingState } from "./files";
-import { onLiveFilesChanged } from "./live-files";
-import { askHostsAgain } from "./live-workers/hosts";
-import { onHostsChanged } from "./live-workers/saved-hosts";
+import { followFiles, keepingFiles, type FileTree, type ListingState } from "../lib/files";
+import { onLiveFilesChanged } from "../lib/live-files";
+import { askHostsAgain } from "../lib/live-workers/hosts";
+import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 
 /**
  * The files so far, again as each host answers and whenever they change; undefined until there is something to show, and

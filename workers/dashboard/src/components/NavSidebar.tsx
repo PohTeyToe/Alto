@@ -24,7 +24,7 @@ import { applyUpdate, usePwa } from "../lib/pwa";
 import { useHomeView } from "../lib/home-view";
 import { failed } from "../lib/say";
 import { signIn } from "../lib/sign-in";
-import { useFiles } from "../lib/use-files";
+import { useFiles } from "../files/use-files";
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";

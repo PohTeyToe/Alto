@@ -6,18 +6,18 @@
 // (another app's file, one they can't reach, an address that names nothing) gets the one answer "no-file", but while a
 // host that may have it doesn't answer: "unreachable". Other
 // apps' files reach an app only as names and links (linksFor), once the person allowed it that ("names", permissions.ts).
-import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
-import { assistantNow } from "./assistant";
-import { backendApp, chatNames, liveWorkersByHost } from "./backend";
-import { filesOfApp, filesUnread, FOLDERS, liveWorkerLink, ownCloudTree } from "./cloud";
+import { getApp, listApps, type AppSummary, type InstalledApp } from "../lib/apps";
+import { assistantNow } from "../lib/assistant";
+import { backendApp, chatNames, liveWorkersByHost } from "../lib/backend";
+import { filesOfApp, filesUnread, FOLDERS, liveWorkerLink, ownCloudTree } from "../lib/cloud";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
-import { fileUrl, folderNames, homeFiles, hostLabel, isShared, loadFileTree, type HomeFile, type HostFolder, type HostName } from "./files";
-import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
-import type { LiveWorkerEntry } from "./live-workers/hosts";
-import { CLOUD } from "./live-workers/model";
-import { mayListFiles } from "./public-apps";
-import { shownName } from "./shown-name";
-import { asTheyCome } from "../files/partial-results";
+import { fileUrl, folderNames, homeFiles, hostLabel, isShared, loadFileTree, type HomeFile, type HostFolder, type HostName } from "../lib/files";
+import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "../lib/live-files";
+import type { LiveWorkerEntry } from "../lib/live-workers/hosts";
+import { CLOUD } from "../lib/live-workers/model";
+import { mayListFiles } from "../lib/public-apps";
+import { shownName } from "../lib/shown-name";
+import { asTheyCome } from "./partial-results";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 

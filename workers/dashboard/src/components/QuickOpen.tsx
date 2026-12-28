@@ -21,7 +21,7 @@ import { useStorePlace } from "../lib/store-role";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
 import { openAt, type OpenAt } from "../lib/opening";
-import { hostsThat, useFiles } from "../lib/use-files";
+import { hostsThat, useFiles } from "../files/use-files";
 import { searchName } from "../../former-names";
 import { openSettings } from "../settings/open";
 import { type SettingsPane, SETTINGS_FINDS } from "../settings/panes";

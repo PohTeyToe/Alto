@@ -39,7 +39,7 @@ import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../lib/
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../lib/offered";
-import { useFiles } from "../lib/use-files";
+import { useFiles } from "../files/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, accountNow, isUnread, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
