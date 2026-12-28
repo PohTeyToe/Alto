@@ -191,6 +191,9 @@ class FileGone extends Error {
   }
 }
 
+/** The person's access changed between a call's check and the moment the app would have got it (AppRunner #handle). */
+class AccessChanged extends Error {}
+
 /** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, which of an admin's changes were made to that, and what agent sessions told it that waits. */
 const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "hand-over", "hand-reserved", "handed", "hand-last", "hand-declined", "hand-links", "session-events", "turn-ended-queue", "session-ended-queue", "admin-made", "private"];
 
@@ -949,6 +952,16 @@ export class AppRunner extends DurableObject<Env> {
     const via = agent ? agent.via : call.session || call.beside ? "mcp" : call.from ? "file" : call.via;
     if (request.method !== "GET" && request.method !== "HEAD") await this.#measure();
     if (target.call === "_oauth") return this.#oauthCall(request, meta, call, isOwner);
+    // Asked again as the app is about to get the call, and once it has answered (#track): a call can wait long between the
+    // check above and the app, for a body or while the platform reads the database (#asCopier). One of somebody taken off
+    // meanwhile would still write under their name, after their rows went (#forgetPrivate).
+    const access = {
+      holds: () => this.#roleNow(user) === (roleThen ?? null) && (!agent || this.#agents().get(agent.id) !== undefined),
+      refused: () => (agent ? agentRefused() : fail("access-changed", "Your access to this file changed while it answered. Try again.", 403)),
+    };
+    const stillAllowed = () => {
+      if (!access.holds()) throw new AccessChanged();
+    };
     if (target.call === "_rpc") {
       const body = (await jsonBody(request)) as { method?: unknown; args?: unknown } | null | undefined;
       if (body === undefined) return fail("too-big", "Request bodies are capped at 1 MB.", 413);
@@ -956,15 +969,17 @@ export class AppRunner extends DurableObject<Env> {
       try {
         await this.#changesFirst();
         const ticket = this.#callerTicket(user, roles[0]!, call);
-        const result = await this.#withFacet((facet) =>
-          facet.__altoRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user: me, roles, ...(via ? { via } : {}), ...(ticket ? { ticket } : {}) }),
-        ).finally(() => ticket && this.#callerTickets.delete(ticket));
+        const result = await this.#withFacet((facet) => {
+          stillAllowed();
+          return facet.__altoRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user: me, roles, ...(via ? { via } : {}), ...(ticket ? { ticket } : {}) });
+        }).finally(() => ticket && this.#callerTickets.delete(ticket));
         // A method the class doesn't have: the caller's miss, not the app's error (runtime.ts FACET_NO_METHOD).
         const refused = noMethod(result);
         if (refused !== undefined) return fail("no-method", refused, 404);
         this.#noteChange();
         return json({ result: result === undefined ? null : result });
       } catch (e) {
+        if (e instanceof AccessChanged) return access.refused();
         if (e instanceof UpgradeFailed || e instanceof BuildRefused || isRestart(e)) throw e;
         return storageFull(e) ?? fail("rpc-error", e instanceof Error ? e.message : String(e), 400);
       }
@@ -1035,7 +1050,10 @@ export class AppRunner extends DurableObject<Env> {
     if (write) await this.#changesFirst();
     let res: Response | "over";
     try {
-      res = await this.#fetchIn(url, request.method, headers, body);
+      res = await this.#fetchIn(url, request.method, headers, body, stillAllowed);
+    } catch (e) {
+      if (e instanceof AccessChanged) return access.refused();
+      throw e;
     } finally {
       if (ticket) this.#callerTickets.delete(ticket);
     }
@@ -1046,10 +1064,6 @@ export class AppRunner extends DurableObject<Env> {
     if (res.status === 101 && exp) await this.#closeExpired();
     // An agent's event stream ends when its token does. All it has open ends when the grant is revoked (#agentGone) or
     // the person's access changes (#closeConnections).
-    const access = {
-      holds: () => this.#roleNow(user) === (roleThen ?? null) && (!agent || this.#agents().get(agent.id) !== undefined),
-      refused: () => (agent ? agentRefused() : fail("access-changed", "Your access to this file changed while it answered. Try again.", 403)),
-    };
     if (isGuest(user) && isLongLived(res)) this.#guestUsed(meta, false);
     return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, access, agent && call.agent ? call.agent.exp * 1000 : undefined);
   }
@@ -1068,12 +1082,16 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** The facet's answer to a request with this body (bytes, or #streamIn's stream); "over" when the stream passed its limit, its rest read. */
-  async #fetchIn(url: URL, method: string, headers: Headers, body: BodyInit | ReturnType<typeof cappedStream> | null): Promise<Response | "over"> {
+  async #fetchIn(url: URL, method: string, headers: Headers, body: BodyInit | ReturnType<typeof cappedStream> | null, before?: () => void): Promise<Response | "over"> {
     const capped = body && typeof body === "object" && "over" in body ? body : undefined;
     const init = capped ? capped.stream : (body as BodyInit | null);
     let res: Response;
     try {
-      res = appAnswer(await this.#withFacet((facet) => facet.fetch(new Request(url, { method, headers, body: init, redirect: "manual" }))));
+      const ask = (facet: FacetStub) => {
+        before?.();
+        return facet.fetch(new Request(url, { method, headers, body: init, redirect: "manual" }));
+      };
+      res = appAnswer(await this.#withFacet(ask));
     } catch (e) {
       await capped?.rest();
       if (capped?.over()) return "over";

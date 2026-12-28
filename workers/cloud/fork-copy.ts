@@ -73,7 +73,8 @@ export const COPIER_CLASS = "Copier";
  * - The platform's own tables in a facet's storage: the vault, _alto_oauth (_appos_oauth before the Alto rename), where the host
  *   keeps the file's sign-ins (runtime.ts), and Cloudflare's and SQLite's.
  * - Private tables: those named _private_…, in any case. Such a table holds what each person on the file has for themselves
- *   alone, and its app gives it to nobody else: Forge's uncommitted changes. The file's owner gets these copies, so it isn't in them.
+ *   alone, and its app gives it to nobody else. The file's owner gets these copies, so it isn't in them. No app
+ *   has one yet; Forge's uncommitted changes are to be the first.
  *
  * What a private table keeps to: its name is written out in the app's code (namesPrivate), it has a column named "user", the
  * person's id as the app knows them, and no trigger is on it or names it. By that column the platform deletes a person's rows

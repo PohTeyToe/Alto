@@ -47,7 +47,7 @@ In an up-to-date Alto checkout with packages installed, signed in to Cloudflare 
 | **Sign-ins the app keeps in the file** | As they were then. One ended since may need doing again; one made since is gone from the file, and still valid at its provider. |
 | **Who may open the file:** people, links, invites, agents, open to the web, webhook URL, connections | **As now.** Someone removed since stays out. |
 | **Rights the app keeps in its own data** | As they were then: Alto can't tell them from other data. Example: a name an agent session had on the Board and its owner took back returns. Take it away again. |
-| **What a person has in the file for themselves alone** (a Forge repository's uncommitted changes; `SKIPPED` in `fork-copy.ts`) | As it was then, for everybody the file knows now. Of somebody whose account was deleted since, nothing: their rows go before the restore is done (`restore-forgot`, with how many). |
+| **What a person has in the file for themselves alone** (`SKIPPED` in `fork-copy.ts`; no app has any yet: Forge's uncommitted changes are only in the person's browser) | As it was then, for everybody the file knows now. Of somebody whose account was deleted since, nothing: their rows go before the restore is done (`restore-forgot`, with how many). |
 | **Name, folder, Trash** | As now. |
 | **The app's build** | The one of that moment, or the last one if that was pruned. It then updates as any file does, and `onUpgrade` runs again. |
 | **Attachments** | **Not brought back.** One deleted since is listed, and reading it fails. One replaced since may show its newer content. One added since isn't listed, and stays in `appos-blobs` until the file is deleted for good: `undo` needs it. |
