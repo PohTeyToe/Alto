@@ -1,6 +1,6 @@
 # Host API
 
-Use `@alto-os/host` on a website that runs an Alto app. This reference describes 0.0.9. For a complete project, [embed a counter](#/embed-an-app). For code inside the counter, see the [App SDK](../03-app-sdk/01-app-sdk.md).
+Use `@alto-os/host` on a website that runs an Alto app. This reference describes 0.0.10. For a complete project, [embed a counter](#/embed-an-app). For code inside the counter, see the [App SDK](../03-app-sdk/01-app-sdk.md).
 
 | Entry point | Use it for |
 | --- | --- |

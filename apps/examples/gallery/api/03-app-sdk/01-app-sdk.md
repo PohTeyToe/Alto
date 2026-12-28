@@ -1,6 +1,6 @@
 # App SDK
 
-Use `@alto-os/sdk` in the app. Use [`@alto-os/host`](../04-host-api/01-host-api.md) in a website that runs the app. This reference covers SDK 0.0.11. For a first project, [run an app locally](#/local-development).
+Use `@alto-os/sdk` in the app. Use [`@alto-os/host`](../04-host-api/01-host-api.md) in a website that runs the app. This reference covers SDK 0.0.12. For a first project, [run an app locally](#/local-development).
 
 ```js
 import { alto, CloudError } from "@alto-os/sdk";
