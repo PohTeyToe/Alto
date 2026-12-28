@@ -33,10 +33,16 @@ let editing = false;
 let started = false;
 let message = "";
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** The next try of a save that failed: apart from saveTimer, or what is typed since would wait for it. */
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+/** Whether something here waits to be saved. */
+const waits = () => !!(saveTimer || retryTimer);
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let lastTitle: string | undefined;
 /** The cloud copy, once this document is a live file. */
 let live: LiveText | undefined;
+/** Where this document is kept: in this browser alone, in the cloud on a link of its own (`live`), or in its file on a host (`worker`). */
+let home: "device" | "link" | "host" = "device";
 /** The file's LiveWorker, when the file is on a host: it holds the text, and this device keeps none. */
 let worker: LiveWorker | undefined;
 /** Writes on their way (flush). */
@@ -166,9 +172,10 @@ const HELD = "Someone else edited this part too. ⌘S keeps your version.";
 
 /** Saves what is waiting to be saved; `now`: saves the text whether or not a save waits. True once the text is saved. */
 async function flush(now = false): Promise<boolean> {
-  if (!saveTimer && !now) return true;
+  if (!waits() && !now) return true;
   clearTimeout(saveTimer);
-  saveTimer = undefined;
+  clearTimeout(retryTimer);
+  saveTimer = retryTimer = undefined;
   if (held) return say(HELD, 0), false;
   writes++;
   try {
@@ -216,7 +223,7 @@ async function write(): Promise<boolean> {
   // Not tried again: the next edit tries once more, and someone else's text goes under it meanwhile (hear).
   if (refused) return say("Not saved", 0), false;
   // Still to be saved: it says so until a save goes through, and Save (or the next try) writes it again.
-  saveTimer ??= setTimeout(() => void flush(), RETRY_MS);
+  retryTimer ??= setTimeout(() => void flush(), RETRY_MS);
   say(worker ? "Couldn't save. Trying again…" : "Couldn't save on this device. Trying again…", 0);
   return false;
 }
@@ -247,7 +254,7 @@ async function hear(doc: { text: string; rev: number }): Promise<boolean> {
 
 /** Someone else changed the live file: show their text, unless we're mid-edit (ours wins then). */
 function applyRemote(incoming: string) {
-  if (saveTimer || incoming === text) return;
+  if (waits() || incoming === text) return;
   text = incoming;
   if (!worker) void saveDoc(id, text);
   nameFile();
@@ -257,6 +264,7 @@ function applyRemote(incoming: string) {
 
 function attach(file: LiveText) {
   live = file;
+  home = "link";
   file.onChange(applyRemote);
   file.onStatus((s) => {
     if (s.state === "offline" || s.state === "error") say(s.message, 0);
@@ -266,7 +274,7 @@ function attach(file: LiveText) {
 
 function typed(value: string) {
   text = value;
-  if (!worker) {
+  if (home === "device") {
     saveTimer ??= setTimeout(() => void flush(), DEVICE_SAVE_MS);
     return;
   }
@@ -333,7 +341,7 @@ document.addEventListener("keydown", (e) => {
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
     // The key is Alto's, which saves a draft to a folder and says Saved. With text here still to be saved it waits for
     // that save, and goes on to Alto only once it went through; one that didn't says so itself.
-    if (!held && !saveTimer && (!worker || text === saved)) return;
+    if (!held && !waits() && (!worker || text === saved)) return;
     e.preventDefault();
     // Held: the person chose their version over the lines someone else changed.
     held = false;
@@ -354,12 +362,12 @@ addEventListener("pagehide", () => void flush());
 // Alto wants to restart the page: what is typed is saved first.
 alto.onRestart(async () => {
   await flush();
-  return !saveTimer && !writes && !unstored && !held && !live?.saving;
+  return !waits() && !writes && !unstored && !held && !live?.saving;
 });
 
 // A file made by Import in another tab, or this file saved elsewhere.
 channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string }>) => {
-  if (e.data?.type !== "saved" || e.data.id !== id || saveTimer) return;
+  if (e.data?.type !== "saved" || e.data.id !== id || waits()) return;
   // A live file hears changes from the cloud instead.
   if (live) return;
   // A file on a host: its text there (another window saved it), or this device's record for it (Import made it).
@@ -367,7 +375,7 @@ channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string 
   const before = text;
   void loadDoc(id).then((rec) => {
     // Typing while it was read is newer than what it read.
-    if (!rec || rec.text === text || text !== before || saveTimer) return;
+    if (!rec || rec.text === text || text !== before || waits()) return;
     // An empty editor (a file Import just made) switches to the document.
     const keepEditing = editing && editor?.value.trim() !== "";
     text = rec.text;
@@ -378,9 +386,9 @@ channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string 
 
 /** The text on the file's host, when it changed there since this page read it (another window, another device). */
 async function refresh() {
-  if (!worker || saveTimer) return;
+  if (!worker || waits()) return;
   const doc = await worker.call<{ text: string; rev: number }>("read").catch(() => undefined);
-  if (!doc || doc.rev === rev || saveTimer) return;
+  if (!doc || doc.rev === rev || waits()) return;
   hear(doc);
 }
 
@@ -437,6 +445,7 @@ const MOVE_WORDS: MoveWords = {
 /** A file on a host: its text is the LiveWorker's. */
 async function startOnHost(actor: string) {
   worker = await alto.liveWorkers.open(actor);
+  home = "host";
   const doc = await worker.call<{ text: string; rev: number }>("read");
   rev = doc.rev;
   text = saved = doc.text;
