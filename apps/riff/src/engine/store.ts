@@ -26,7 +26,7 @@ const SAVE_MS = 500;
 const HOST_SAVE_MS = 2000;
 const RENDER_MS = 50;
 /** What is said is kept on this device this soon (Heard). */
-const HEARD_MS = 200;
+const HEARD_MS = 30;
 /** A save that failed but may go through later (the host or network is down) is tried again after this, doubling, */
 const RETRY_MS = 2000;
 /** up to this; it never gives up while the page is open. */
