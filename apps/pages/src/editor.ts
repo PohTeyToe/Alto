@@ -24,6 +24,7 @@ import { $patchStyleText } from "@lexical/selection";
 import { composing } from "alto-ui/keys";
 import { carryCaret } from "alto-ui/lay-blocks";
 import {
+  $addUpdateTag,
   $createLineBreakNode,
   $createParagraphNode,
   $createRangeSelection,
@@ -33,6 +34,7 @@ import {
   $getNodeByKey,
   $getRoot,
   $getSelection,
+  $hasUpdateTag,
   $isElementNode,
   $isLineBreakNode,
   $isRangeSelection,
@@ -48,6 +50,7 @@ import {
   OUTDENT_CONTENT_COMMAND,
   PASTE_COMMAND,
   REDO_COMMAND,
+  RootNode,
   SKIP_DOM_SELECTION_TAG,
   SKIP_SCROLL_INTO_VIEW_TAG,
   UNDO_COMMAND,
@@ -418,7 +421,7 @@ export interface EditorOptions {
   page(): Page;
   /** The person changed the page: what changed. */
   onChange(edit: Edit): void;
-  /** What was pasted, or was to fill the page, can't be kept: nothing was drawn. */
+  /** What the person put in the page can't be kept: nothing was drawn. */
   onProblem(error: unknown): void;
   /** What is selected, or the "/" or "@" being typed after, changed. */
   onSelect(): void;
@@ -472,6 +475,8 @@ export class Editor {
   #marks = 0;
   #undo: Step[] = [];
   #redo: Step[] = [];
+  /** The rows as #check read them, for the draw that follows. */
+  #ready: { blocks: Block[]; ids: Map<NodeKey, string> } | undefined;
   readonly #off: () => void;
 
   constructor(root: HTMLElement, opts: EditorOptions) {
@@ -496,6 +501,8 @@ export class Editor {
     root.addEventListener("compositionend", () => setTimeout(() => this.#waiting && this.set(this.#waiting)), on);
     this.#off = mergeRegister(
       registerRichText(editor),
+      // Lexical runs the root's after every other, once for all an update did, before it draws any of it.
+      editor.registerNodeTransform(RootNode, () => this.#check()),
       registerList(editor),
       registerMarkdownShortcuts(editor, [HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST, RULE, CODE, INLINE_CODE, BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH, HIGHLIGHT]),
       editor.registerCommand(PASTE_COMMAND, (e) => this.#paste(e), COMMAND_PRIORITY_HIGH),
@@ -639,12 +646,28 @@ export class Editor {
     }
   }
 
+  /**
+   * Every change this person makes, whichever way it came in (typed, pasted plain or rich, dropped, from a menu), before
+   * it is drawn: one the file wouldn't keep is undone here, and leaves nothing to draw, to send or for Undo.
+   */
+  #check() {
+    this.#ready = undefined;
+    if ($hasUpdateTag(REMOTE) || $hasUpdateTag(UNDOING)) return;
+    const ready = this.#read();
+    if (this.#keeps(ready.blocks)) return void (this.#ready = ready);
+    $addUpdateTag(REMOTE);
+    this.#build(this.blocks);
+    const sel = this.#sel();
+    if (!sel || !this.#select(sel)) $setSelection(null);
+  }
+
   /** After every change Lexical made or was given: the rows read back, marked, and what this person changed handed on. */
   #updated(tags: Set<string>, changed: boolean) {
     const prev = this.blocks;
     this.#editor.getEditorState().read(() => {
       if (changed) {
-        const { blocks, ids } = this.#read();
+        const { blocks, ids } = this.#ready ?? this.#read();
+        this.#ready = undefined;
         this.blocks = blocks;
         this.#ids = ids;
         this.#keys = new Map([...ids].map(([key, id]) => [id, key]));
@@ -1306,13 +1329,7 @@ export class Editor {
     }
     if (!pasted.length) return false;
     e.preventDefault();
-    const [anchor, focus] = [this.#pos(s.anchor), this.#pos(s.focus)];
     s.insertNodes($nodes(pasted));
-    // Still in Lexical's update: what the file wouldn't keep goes before the page is drawn.
-    if (!this.#keeps(this.#read().blocks)) {
-      this.#build(this.blocks);
-      if (!anchor || !focus || !this.#select({ anchor, focus })) $setSelection(null);
-    }
     return true;
   }
 

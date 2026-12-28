@@ -170,6 +170,9 @@ list), have that answer take a second or two, scroll and type meanwhile, and let
 - [ ] Hover and keyboard focus on every control, and every icon button's tooltip
 - [ ] `?role=viewer`, and `?info=fail` if the page calls `worker.info()`
 - [ ] An agent's change through MCP shows on the open page at once
+- [ ] A change to a saved format: what the last released version wrote, read by the new one, with real addresses (parentheses, `*`, `[]`)
+- [ ] A change to pasting: a plain and a rich clipboard, and a drop
+- [ ] A change to an editor: on an empty page too, with a look at what is sent and at what Undo does
 - [ ] The checklist at the end of design.md
 - [ ] No errors in the console
 
