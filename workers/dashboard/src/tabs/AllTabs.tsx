@@ -1,13 +1,13 @@
 // All tabs: the page zooms out to a card among a card for each open tab, over a plain gray that a white page and
 // any of Home's wallpapers stand out from, and picking one zooms into it. What is open is shown as it is (LiveTab.tsx): the page in front, and each tab whose app is awake
-// (lib/tabs.ts), are moved over their cards. A tab that sleeps has its icon on its card. A card is dragged to
+// (tabs/tabs.ts), are moved over their cards. A tab that sleeps has its icon on its card. A card is dragged to
 // another's place to reorder the tabs, by the rule the header's are (press-drag.ts); Home's stays first. With only
 // Home open, a card beside it opens a new tab.
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { HOME_TAB_ID, isPageId, isPagePane } from "../lib/tab-ids";
-import { reorderTabs, useTabInfo } from "../lib/tabs";
+import { reorderTabs, useTabInfo } from "./tabs";
 import { Icon } from "../components/Icon";
 import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "../components/LiveTab";
 import { pressDrag, type Press } from "../components/press-drag";

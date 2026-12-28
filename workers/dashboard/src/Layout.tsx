@@ -10,7 +10,7 @@ import { InstallLink } from "./install/InstallLink";
 import { UpdateBar } from "./updates/UpdateBar";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { signInProblem } from "./lib/sign-in-problem";
-import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./lib/tabs";
+import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./tabs/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
 import { BesidePageContext, HomeBar, HomePanelsProvider, TellPanePanels, usePagePanels, type PanePanels } from "./components/PagePanels";

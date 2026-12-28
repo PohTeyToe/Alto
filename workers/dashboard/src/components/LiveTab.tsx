@@ -7,7 +7,7 @@ import { Route, Routes } from "react-router";
 import { altoDesktop } from "../lib/alto-desktop";
 import { HOME_TAB_ID, pageTabAt } from "../lib/tab-ids";
 import { onPersonHere } from "../lib/person-here";
-import { getTabs } from "../lib/tabs";
+import { getTabs } from "../tabs/tabs";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PageSkeleton, SkeletonReveal } from "./SkeletonReveal";
 import { tabHref } from "../tabs/TabParts";

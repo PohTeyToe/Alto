@@ -11,7 +11,7 @@ import { openApp } from "../lib/files";
 import { openAt } from "../lib/opening";
 import { isExploreApp } from "../lib/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
-import { getTabs, replaceTab } from "../lib/tabs";
+import { getTabs, replaceTab } from "../tabs/tabs";
 import { STORE_PATH, pageTabAt } from "../lib/tab-ids";
 import { StoreInstead } from "./AppView";
 import { Explore } from "./Explore";

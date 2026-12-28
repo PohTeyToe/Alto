@@ -14,7 +14,7 @@ import { removeApps } from "./remove-app";
 import { say } from "./say";
 import { shownName } from "./shown-name";
 import { isStartId, startAppId, startId } from "./tab-ids";
-import { onTabsClosed, openAnywhere } from "./tabs";
+import { onTabsClosed, openAnywhere } from "../tabs/tabs";
 
 const DAYS = 30;
 const KEPT_MS = DAYS * 24 * 3600_000;

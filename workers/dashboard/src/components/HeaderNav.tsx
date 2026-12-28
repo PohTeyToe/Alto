@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import { useStorePlace } from "../lib/store-role";
 import { STORE_PATH } from "../lib/tab-ids";
-import { useTabInfo } from "../lib/tabs";
+import { useTabInfo } from "../tabs/tabs";
 import { activeAppId } from "../pages/AppView";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";

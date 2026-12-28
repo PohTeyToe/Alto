@@ -52,7 +52,7 @@ import {
   useTabInfo,
   useTabs,
   type TabInfo,
-} from "../lib/tabs";
+} from "../tabs/tabs";
 import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
@@ -234,7 +234,7 @@ const LINGER_MS = 1200;
 
 /**
  * Open tabs' panes. Only active, side-window, start-page, and recently used
- * ("awake", src/lib/tabs.ts) app tabs keep an iframe mounted; older or idle
+ * ("awake", src/tabs/tabs.ts) app tabs keep an iframe mounted; older or idle
  * background app tabs hibernate with zero renderer processes and wake behind
  * what shows when selected. Rendered by Layout so route changes never unmount
  * awake frames.

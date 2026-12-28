@@ -33,7 +33,7 @@ import { SO_FAR_MS } from "../files/partial-results";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace } from "../files/picker";
 import { noteDraft, startsAsDraft, takeBlank } from "../drafts/drafts";
-import { getTabs } from "./tabs";
+import { getTabs } from "../tabs/tabs";
 import { startId } from "./tab-ids";
 import { looksUp } from "./timing-watch";
 import { withoutTryFiles } from "./try-list";

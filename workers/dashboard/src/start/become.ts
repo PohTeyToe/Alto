@@ -5,7 +5,7 @@ import { tabAt } from "../lib/file-addresses";
 import { appUrl } from "../lib/app-url";
 import type { OpenAt } from "../lib/opening";
 import { markOpenStart } from "../lib/sandbox";
-import { getTabs, isHeld, replaceTab } from "../lib/tabs";
+import { getTabs, isHeld, replaceTab } from "../tabs/tabs";
 import { renameScreen } from "../lib/windows";
 
 /** What the two steps say of each other, in their state: the page's, the tab it became; that tab's, the page it was; and both, whether the tab was open already (`own`). They name tabs, not steps: every new tab has the one id. */

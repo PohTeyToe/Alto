@@ -13,7 +13,7 @@ import { showAgent } from "../tabs/TabMenu";
 import { barButton, barWords, headerBar } from "./looks";
 import { useAccount } from "../lib/cloud";
 import { activeAppId } from "../pages/AppView";
-import { useTabInfo } from "../lib/tabs";
+import { useTabInfo } from "../tabs/tabs";
 import { addToSession, inCloud, pin, removeFromSession, usePinnedAgents, useTabFile, type PinnedAgent, type TabFile } from "../lib/file-agents";
 
 /** What went wrong, said once the menu is gone (as the tab's menu says it). */

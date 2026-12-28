@@ -24,7 +24,7 @@ import { focusFrame, letGo, opening } from "../sandbox/frame-focus";
 import { requestPermission } from "../lib/permissions";
 import { showAssistant } from "../lib/sandbox";
 import { signIn } from "../lib/sign-in";
-import { useTabInfo } from "../lib/tabs";
+import { useTabInfo } from "../tabs/tabs";
 import { useCloudSignIn } from "../lib/accounts";
 
 /** Keeps `layer` over `slot`, inside its border, until the returned function is called. */

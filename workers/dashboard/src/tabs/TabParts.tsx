@@ -2,7 +2,7 @@
 import { useNavigate } from "react-router";
 import { abandon } from "../lib/opening";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "../lib/tab-ids";
-import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "../lib/tabs";
+import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "./tabs";
 import { AltoFace } from "../components/AltoFace";
 import { AppIcon } from "../components/AppIcon";
 import { FileGlyph } from "../components/Glyph";

@@ -43,7 +43,7 @@ import { takesUpdates } from "../updates/updates";
 import { useFiles } from "../files/use-files";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useAddMenu } from "../apps/NewApp";
-import { closeTab, setTabInfo } from "../lib/tabs";
+import { closeTab, setTabInfo } from "../tabs/tabs";
 import { startAppId } from "../lib/tab-ids";
 import { become, pickedHere } from "./become";
 import type { LiveFile } from "../lib/live-files";
@@ -267,7 +267,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
 
   // Each card shows its file itself, small and read-only, as a widget on Home does (components/FileWidgets.tsx): only
   // the cards in view or near it, so a long list runs a few frames, not one a file. And only while the page is shown:
-  // a start tab is never put to sleep as an app's is (lib/tabs.ts), so its frames would run for as long as it is open.
+  // a start tab is never put to sleep as an app's is (tabs/tabs.ts), so its frames would run for as long as it is open.
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
   const [previews, setPreviews] = useState<Record<string, WidgetState | undefined>>({});
   const onPreview = useCallback((key: string, state: WidgetState | undefined) => setPreviews((was) => (was[key] === state ? was : { ...was, [key]: state })), []);

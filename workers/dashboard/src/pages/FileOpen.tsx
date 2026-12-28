@@ -5,7 +5,7 @@ import { liveFileInfo } from "../lib/cloud";
 import { findOrCreateLiveFile, updateLiveFile } from "../lib/live-files";
 import { offered } from "../lib/offered";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
-import { relaunchTab } from "../lib/tabs";
+import { relaunchTab } from "../tabs/tabs";
 import { FILE_ID_RE, FILE_KEY_RE, GC_DAYS } from "../livefile/protocol";
 import { appForLink } from "./ShareOpen";
 import { pageWait, shareOpen } from "../components/looks";

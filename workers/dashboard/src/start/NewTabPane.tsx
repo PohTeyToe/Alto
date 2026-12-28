@@ -32,7 +32,7 @@ import { appPin, folderPin, pinnedThings, usePinned } from "../lib/pinned";
 import { failed } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../lib/tab-ids";
-import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
+import { closeTab, replaceTab, setTabInfo } from "../tabs/tabs";
 import { useFiles } from "../files/use-files";
 import { useKept } from "../lib/use-kept";
 import { become } from "./become";

@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { fileShellError } from "./error-filing";
 import { errorMessage } from "./error-reports";
-import { appsInUse } from "./tabs";
+import { appsInUse } from "../tabs/tabs";
 import { onActivity, workInFlight } from "./work";
 
 interface PwaState {
