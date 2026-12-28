@@ -32,11 +32,12 @@ const DRIVE_LIMITS = {
 /**
  * How many addresses a file had before are remembered, and how many of all a person's files: whoever may open the file still
  * gets there by one, while no other file has it (ShellEntry #resolvePath). Of files that had the same one (`perPath`, the
- * last ones), it is the last that person may open. A name an app gives (alto.setTitle) isn't one:
+ * last ones), it is the last that person may open. A folder that is renamed or moved changes the address of every file in it: that is
+ * remembered once, as the path it had and the one it got (`folders` of them), and followed. A name an app gives (alto.setTitle) isn't one:
  * it changes as somebody types. The address of a file they handed over (`kept`) stays its own for good, and past these: no
  * other file or folder of theirs is ever there, or git and agents set up for that file would bring theirs what is meant for it.
  */
-const MOVED = { perFile: 5, all: 500, perPath: 10 };
+const MOVED = { perFile: 5, all: 500, perPath: 10, folders: 500, steps: 100 };
 
 export interface Folder {
   id: string;
@@ -135,6 +136,7 @@ export class Tree {
     const looks = new Set(sql.exec(`SELECT name FROM pragma_table_info('folders')`).toArray().map((c) => c.name as string));
     // Where files were before: MOVED.
     sql.exec(`CREATE TABLE IF NOT EXISTS moved (path TEXT NOT NULL, app TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, kept INTEGER, PRIMARY KEY (path, app, id))`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS moved_folders (path TEXT NOT NULL, became TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (path, became))`);
     for (const col of ["color", "icon"]) if (!looks.has(col)) sql.exec(`ALTER TABLE folders ADD COLUMN ${col} TEXT`);
   }
 
@@ -370,18 +372,52 @@ export class Tree {
   #leaves(app: string, id: string, kept = false) {
     const path = this.pathOf(app, id);
     if (!path) return;
-    this.sql.exec(`INSERT OR REPLACE INTO moved (path, app, id, at, kept) VALUES (?, ?, ?, ?, ?)`, key(path.join("/")), app, id, Date.now(), kept ? 1 : null);
+    this.sql.exec(`INSERT OR REPLACE INTO moved (path, app, id, at, kept) VALUES (?, ?, ?, ?, ?)`, key(path.join("/")), app, id, this.#nextStep(), kept ? 1 : null);
     this.sql.exec(`DELETE FROM moved WHERE kept IS NULL AND app = ?1 AND id = ?2 AND rowid NOT IN (SELECT rowid FROM moved WHERE app = ?1 AND id = ?2 ORDER BY at DESC, rowid DESC LIMIT ?3)`, app, id, MOVED.perFile);
     this.sql.exec(`DELETE FROM moved WHERE kept IS NULL AND rowid NOT IN (SELECT rowid FROM moved ORDER BY at DESC, rowid DESC LIMIT ?)`, MOVED.all);
   }
 
-  /** The files whose address these names were before (as locate reads them, with nothing under it), the last to have it first. Whether one has it now, locate says. */
+  /** Now, but later than every step before, in the same millisecond too: movedFrom follows them in their order. */
+  #nextStep(): number {
+    const last = this.sql.exec(`SELECT max((SELECT coalesce(max(at), 0) FROM moved_folders), (SELECT coalesce(max(at), 0) FROM moved)) AS at`).toArray()[0]!.at as number;
+    return Math.max(Date.now(), last + 1);
+  }
+
+  /** Remembers that a folder's path became another (MOVED). */
+  #folderLeft(was: string[], now: string[]) {
+    const [path, became] = [was, now].map((names) => key(names.join("/"))) as [string, string];
+    if (path === became) return;
+    this.sql.exec(`INSERT OR REPLACE INTO moved_folders (path, became, at) VALUES (?, ?, ?)`, path, became, this.#nextStep());
+    this.sql.exec(`DELETE FROM moved_folders WHERE rowid NOT IN (SELECT rowid FROM moved_folders ORDER BY at DESC LIMIT ?)`, MOVED.folders);
+  }
+
+  /**
+   * The files whose address these names were before (as locate reads them, with nothing under it), the last to have it first.
+   * Whether one has it now, locate says. What a folder's path became is followed, from each step only to later ones.
+   */
   movedFrom(segments: string[]): { app: string; id: string }[] {
-    const path = segments.join("/");
-    const dot = path.lastIndexOf(".");
-    return [path, ...(dot > path.lastIndexOf("/") + 1 ? [path.slice(0, dot)] : [])]
-      .flatMap((p) => this.sql.exec(`SELECT app, id FROM moved WHERE path = ? ORDER BY at DESC, rowid DESC LIMIT ?`, key(p), MOVED.perPath).toArray())
-      .map((r) => ({ app: r.app as string, id: r.id as string }));
+    const out = new Map<string, { app: string; id: string }>();
+    let steps = MOVED.steps;
+    const walk = (path: string, since: number) => {
+      if (out.size >= MOVED.perPath || steps-- <= 0) return;
+      const dot = path.lastIndexOf(".");
+      const names = path.split("/");
+      const paths = [path, ...(dot > path.lastIndexOf("/") + 1 ? [path.slice(0, dot)] : [])];
+      const files = paths.flatMap((p) => this.sql.exec(`SELECT app, id, at FROM moved WHERE path = ? AND at > ? ORDER BY at DESC LIMIT ?`, p, since, MOVED.perPath).toArray().map((r) => ({ at: r.at as number, app: r.app as string, id: r.id as string })));
+      const folders = names.slice(1).flatMap((_, i) => {
+        const at = names.slice(0, i + 1).join("/");
+        return this.sql.exec(`SELECT became, at FROM moved_folders WHERE path = ? AND at > ?`, at, since).toArray().map((r) => ({ at: r.at as number, to: `${r.became as string}${path.slice(at.length)}` }));
+      });
+      for (const r of [...files, ...folders].sort((a, b) => b.at - a.at)) {
+        if ("to" in r) walk(r.to, r.at);
+        else out.set(`${r.app} ${r.id}`, { app: r.app, id: r.id });
+      }
+      // Where the steps led there is a file now.
+      const here = since > 0 ? this.locate(names) : undefined;
+      if (here && !here.rest.length) out.set(`${here.app} ${here.id}`, { app: here.app, id: here.id });
+    };
+    walk(key(segments.join("/")), 0);
+    return [...out.values()];
   }
 
   mkdir(raw: unknown, parent: string, now: number, look: Look = {}): Folder {
@@ -412,12 +448,14 @@ export class Tree {
     }
     const color = look.color === undefined ? (f.color ?? null) : cleanLook(look.color);
     const icon = look.icon === undefined ? (f.icon ?? null) : cleanLook(look.icon);
+    const was = this.#folderPath(id);
     this.sql.exec(`UPDATE folders SET name = ?, parent = ?, color = ?, icon = ? WHERE id = ?`, name, to, color, icon, id);
     // What is in it may lie now where a file they handed over was.
     if ((name !== f.name || to !== f.parent) && this.sql.exec(`SELECT path FROM moved WHERE kept = 1`).toArray().some((r) => this.#find((r.path as string).split("/")))) {
       this.sql.exec(`UPDATE folders SET name = ?, parent = ?, color = ?, icon = ? WHERE id = ?`, f.name, f.parent, f.color ?? null, f.icon ?? null, id);
       throw new DriveError("Something in it would get the address of a file you handed over. Rename that first.", "name-taken", 409);
     }
+    this.#folderLeft(was, this.#folderPath(id));
     return this.#folder(id)!;
   }
 

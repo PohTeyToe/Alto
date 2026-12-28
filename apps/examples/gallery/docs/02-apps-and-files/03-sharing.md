@@ -13,7 +13,7 @@ If someone sent **you** a file, [open their link or download](08-open-a-link.md)
 3. Check the role before choosing **Invite**. **Editor** can make changes. **Viewer** can read. Neither role can invite others by name or change people’s roles.
 4. Check **People**. If the invitation is pending, they get access when they choose **Accept** on Home. You can **Withdraw** it before then.
 
-To send someone who already has access straight to the file, choose **Copy file address** in Library’s file menu. That address doesn’t grant a new person access. If you move or rename the file, copy its new address.
+To send someone who already has access straight to the file, choose **Copy file address** in Library’s file menu. That address doesn’t grant a new person access. If you rename the file or move it to another folder, its address changes. People who have access still get there by the old one, as long as no other file of yours has it. Agents and Git need the new address.
 
 ## Who can see the folder?
 
