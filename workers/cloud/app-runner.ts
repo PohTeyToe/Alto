@@ -23,7 +23,7 @@ import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeL
 import { loggedAlarm } from "./alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, GUEST_SPARE_ROWS, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { Schedules } from "./schedules";
-import { DAY_OVER, GUEST, GUEST_COST, isGuest, nextDay } from "./guest-id";
+import { DAY_OVER, GUEST, GUEST_COST, GUEST_NO_MS, isGuest, nextDay } from "./guest-id";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
@@ -390,8 +390,6 @@ const GUEST_READING_ROWS = 500;
 const GUEST_CLOCK_MS = 30_000;
 /** What its guest's other drafts hold is asked again after this, when it didn't grow itself. */
 const GUEST_ROOM_MS = 5_000;
-/** One that may only be read asks again after this, when somebody comes: others give back what they don't use. */
-const GUEST_NO_MS = 5 * 60_000;
 /** A facet found gone sooner than this after its start didn't go for being idle: Cloudflare ends those after some 15 s. */
 const GUEST_YOUNG_MS = 10_000;
 const today = () => Math.floor(Date.now() / 86_400_000);
@@ -1120,7 +1118,7 @@ export class AppRunner extends DurableObject<Env> {
     if (refused) return refused;
     // A new day, or it gave back what it had as it went to rest: before anything runs.
     const had = this.#guestAccount();
-    const due = had && (had.state === "open" ? had.left < this.#guestHold(had) && this.#guestAgain === undefined : Date.now() - (had.no ?? 0) > GUEST_NO_MS);
+    const due = had && (had.state === "open" ? had.left < this.#guestHold(had) && this.#guestAgain === undefined : !this.#guestOver(had) && Date.now() - (had.no ?? 0) > GUEST_NO_MS);
     if (had?.day !== today() || due) {
       await this.#guestAsk();
       const now = others();
@@ -1129,7 +1127,7 @@ export class AppRunner extends DurableObject<Env> {
     const account = this.#guestAccount();
     if (account?.day !== today()) return fail("try-again", "Alto was interrupted. Try again.", 503);
     if (account.state !== "open") call.cap = "viewer";
-    if (account.state === "closed") return fail("guest-day", DAY_OVER, 429, { until: nextDay() });
+    if (account.state === "closed") return fail("guest-day", DAY_OVER, 429, { until: this.#guestOver(account) ? nextDay() : Math.min((account.no ?? Date.now()) + GUEST_NO_MS, nextDay()) });
     // What isn't a page's command has no beginning to be refused at (runtime.ts): an agent's call, or one of a method.
     if (account.state === "open" && account.left < this.#guestNeed(account) && (call.target.call === "_rpc" || (call.target.path === "/mcp" && call.target.call === undefined))) {
       return fail("guest-fast", GUEST_FAST, 429);
@@ -1153,6 +1151,10 @@ export class AppRunner extends DurableObject<Env> {
   /** What the largest command on this board writes, and what the draft holds so that one can always begin. */
   #guestNeed = (a: GuestAccount): number => Math.max(GUEST_COST.command, Math.min(a.items, GUEST_COST.items) * GUEST_COST.perItem + 100, a.more ?? 0);
   #guestHold = (a: GuestAccount): number => this.#guestNeed(a) + GUEST_COST.hold;
+  /** The least it asks for. */
+  #guestLeast = (a: GuestAccount): number => Math.max(0, this.#guestNeed(a) - a.left) + GUEST_COST.batch;
+  /** Its own part of the day is used up: until the next, nothing others give back helps it. */
+  #guestOver = (a: GuestAccount): boolean => GUEST_COST.draft - a.spent - Math.max(0, a.left) < this.#guestLeast(a);
   /** The rows the facet may have written in all since it started, and how many of them have to be left for a command. */
   #guestMay(a: GuestAccount | undefined): [number, number] {
     if (!a || a.state !== "open") return [this.#guestTold.billed + (a?.state === "reading" ? GUEST_READING_ROWS : 0), 1];
@@ -1197,8 +1199,7 @@ export class AppRunner extends DurableObject<Env> {
       const want = Math.ceil(Math.max(GUEST_COST.batch, this.#guestHold(a) - a.left + Math.min(20_000, 2 * (a.spent - a.asked)) + GUEST_COST.batch));
       // Its own part of the day has an end too: past it nothing is enough, and what reading it costs still counts for all.
       const mine = GUEST_COST.draft - a.spent - Math.max(0, a.left);
-      const least = Math.max(0, this.#guestNeed(a) - a.left) + GUEST_COST.batch;
-      const answer: { day: number; given: number } | undefined = await this.ctx.exports.GuestCount.getByName("all").spend(this.#id(meta), start + Math.min(want, mine), mine < least ? Infinity : start + least, day, a.no !== undefined).catch(() => undefined);
+      const answer: { day: number; given: number } | undefined = await this.ctx.exports.GuestCount.getByName("all").spend(this.#id(meta), start + Math.min(want, mine), this.#guestOver(a) ? Infinity : start + this.#guestLeast(a), day, a.no !== undefined).catch(() => undefined);
       if (this.#meta()?.owner !== meta.owner) return;
       if (!answer || answer.day !== day) {
         // Midnight passed on the way: again, for the new day.
@@ -1214,8 +1215,8 @@ export class AppRunner extends DurableObject<Env> {
       const now = this.#guestAccount()?.day === day ? this.#guestAccount()! : a;
       if (answer.given) {
         this.#guestKeep({ ...now, state: "open", spent: now.spent + start, left: now.left + answer.given - start, asked: now.spent + start });
-        // Who reads it may write again: they come back as its owner.
-        if (now.state !== "open") this.#endFacet(FACET_RESTARTED);
+        // Who reads it, today or since yesterday, may write again: they come back as its owner.
+        if (now.state !== "open" || (was && was.state !== "open")) this.#endFacet(FACET_RESTARTED);
       } else this.#guestRead({ ...now, spent: now.spent + start });
     })().finally(() => (this.#guestAsking = undefined)));
   }

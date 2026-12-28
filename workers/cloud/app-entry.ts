@@ -32,7 +32,7 @@ import type { AppPerson } from "./people";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
 import { AGENT_REFUSED } from "./names";
-import { DAY_OVER, guestMay, isGuest } from "./guest-id";
+import { DAY_OVER, GUEST_NO_MS, guestMay, isGuest, nextDay } from "./guest-id";
 import { guestApp } from "./guest";
 import { readableRedirect } from "./server-redirect";
 import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
@@ -149,7 +149,7 @@ function forwardedHeaders(request: Request): Headers {
 /** Whose id in an app a token named (people.ts), by app and id: a pair never changes. */
 const ownIds = new Map<string, string>();
 
-/** Guests' drafts their runners closed for the day, until when: by guest and file. */
+/** Guests' drafts their runners closed, until when they aren't asked again: by guest and file. */
 const shutUntil = new Map<string, number>();
 
 /** What the shell names its browser (DEVICE_HEADER). */
@@ -250,9 +250,17 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         return gone ? json({ deleted: Date.now(), purged: true }) : fail("no-actor", "This live file does not exist.", 404);
       }
       if (!guestMay(target, request.method)) return no();
-      // Closed for the day: its runner isn't asked again.
-      const until = shutUntil.get(`${claims.sub} ${target.name}`) ?? 0;
-      if (until > Date.now()) return fail("guest-day", DAY_OVER, 429, { until });
+      // Closed: its runner sleeps, and isn't woken before there may be more for it.
+      const key = `${claims.sub} ${target.name}`;
+      let until = shutUntil.get(key) ?? 0;
+      if (until && until <= Date.now()) {
+        const id = liveWorkerId({ host: "cloud", name: target.className, key: target.name });
+        const more: boolean = await this.ctx.exports.GuestCount.getByName("all").more(id).catch(() => true);
+        until = more ? 0 : Math.min(Date.now() + GUEST_NO_MS, nextDay());
+        if (more) shutUntil.delete(key);
+        else shutUntil.set(key, until);
+      }
+      if (until) return fail("guest-day", DAY_OVER, 429, { until });
     }
     if (target.kind === "whoami") return json({ user: await this.#idIn(app, claims.sub), app: claims.aud });
     if (target.kind === "agree") {

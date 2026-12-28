@@ -87,6 +87,8 @@ export const GUEST_COST = {
   message: 0.02,
 } as const;
 
+/** One that may only be read, or not even that, asks again after this, when somebody comes: others give back what they don't use. */
+export const GUEST_NO_MS = 5 * 60_000;
 /** When the day is over that a draft or the whole ran out of (UTC). */
 export const nextDay = (now = Date.now()): number => (Math.floor(now / 86_400_000) + 1) * 86_400_000;
 export const DAY_OVER = "Alto has given all it can today to people without an account. Sign in to keep your work and go on.";
