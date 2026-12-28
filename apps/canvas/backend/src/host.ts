@@ -33,7 +33,7 @@ export type { State };
 export type Commands = {
   add(items: Item[]): { ids: string[] };
   change(changes: Patch[], was?: Record<string, string>): { ids: string[] };
-  remove(ids: string[]): { ids: string[] };
+  remove(ids: string[], saw?: Record<string, string>): { ids: string[]; kept?: string[] };
   settings(patch: Partial<Settings>): Settings;
   /** Keeps a picture's data, a data: URL, under the name the page gave it. */
   image(id: string, data: string): { id: string };
@@ -287,11 +287,12 @@ const CanvasHost = resource((file: CanvasFile) => {
       for (const item of made) file.board.put(item);
       return { ids: made.map((i) => i.id) };
     },
-    remove(ids: string[]) {
+    remove(ids: string[], saw?: Record<string, string>) {
       writing(this, "remove from it");
       // One already gone answers as removed: a retry after a lost answer isn't an error.
-      for (const id of removeItems(state, listOf<string>(ids, "the ids"))) file.board.remove(id);
-      return { ids };
+      for (const id of removeItems(state, listOf<string>(ids, "the ids"), saw)) file.board.remove(id);
+      const kept = ids.filter((id) => state.items.some((i) => i.id === id));
+      return { ids, ...(kept.length && { kept }) };
     },
     settings(patch: Partial<Settings>) {
       const next = settingsOf(patch);

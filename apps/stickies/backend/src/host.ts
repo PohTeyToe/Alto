@@ -23,7 +23,7 @@ import { StatewireReject, useStatewireCommands, useStatewireState } from "statew
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, written, type Color, type Note, type State } from "./board";
+import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, asSeen, freeSpot, place, written, type Color, type Note, type State } from "./board";
 
 export type { State };
 export type Commands = {
@@ -31,7 +31,7 @@ export type Commands = {
   write(id: string, text: string, from?: string): { id: string };
   paint(id: string, color: Color): { id: string };
   move(id: string, x: number, y: number): { id: string };
-  remove(id: string): { removed: string };
+  remove(id: string, saw?: string): { removed: string };
 };
 
 /** A sticky's id, which the page makes: letters, digits, dashes and underscores. */
@@ -163,10 +163,12 @@ const StickiesHost = resource((file: StickiesFile) => {
       Object.assign(note, at);
       return { id };
     },
-    remove(id: string) {
+    remove(id: string, saw?: string) {
       if (!canWrite(this)) throw new StatewireReject("Only the board's owner and editors remove stickies.", { code: "forbidden" });
       // A sticky already gone answers as removed: the tool is idempotent, so a retry after a lost answer isn't an error.
-      if (typeof id !== "string" || !state.notes.some((n) => n.id === id)) return { removed: String(id) };
+      const note = typeof id === "string" ? state.notes.find((n) => n.id === id) : undefined;
+      if (!note) return { removed: String(id) };
+      if (!asSeen(note, saw)) throw new StatewireReject("Someone has written on that sticky since, so it stays.", { code: "changed" });
       file.notes.remove(id);
       state.notes = state.notes.filter((n) => n.id !== id);
       return { removed: id };

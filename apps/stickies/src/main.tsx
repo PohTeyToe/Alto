@@ -21,7 +21,7 @@ import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, written, type Color, type Note, type State } from "../backend/src/board";
+import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, asSeen, freeSpot, place, written, type Color, type Note, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 
 
@@ -42,7 +42,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { 
     if (!draft.notes.some((n) => n.id === id)) draft.notes.push({ id, color, text, ...place(x, y), at: Date.now() });
     return;
   }
-  if (command.method === "remove") return void (draft.notes = draft.notes.filter((n) => n.id !== id));
+  if (command.method === "remove") return void (draft.notes = draft.notes.filter((n) => n.id !== id || !asSeen(n, command.params[1])));
   const note = draft.notes.find((n) => n.id === id);
   if (!note) return;
   if (command.method === "write") note.text = written(note, command.params[1], command.params[2]) ?? note.text;
@@ -165,7 +165,7 @@ function LocalBoard({ storage }: { storage: string }) {
       write: async (id, text, from) => change((notes) => notes.map((n) => (n.id === id ? { ...n, text: written(n, text, from) ?? n.text } : n))),
       paint: async (id, color) => edit(id, { color }),
       move: async (id, x, y) => edit(id, place(x, y)),
-      remove: async (id) => change((notes) => notes.filter((n) => n.id !== id)),
+      remove: async (id, saw) => change((notes) => notes.filter((n) => n.id !== id || !asSeen(n, saw))),
     };
   });
   return <Board state={state} send={send} canEdit note={note} onCloseNote={close} />;
@@ -206,6 +206,8 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
   }
   /** The new sticky of each that somebody removed while words were written in it here. */
   const [instead] = useState(() => new Map<string, string>());
+  /** The stickies removed here: what was still being typed on one goes with it, and isn't put on a new one. */
+  const [taken] = useState(() => new Set<string>());
   const now = useRef(state);
   now.current = state;
   /** Writes on a sticky. Where it is gone, or has no room for what each of two wrote, the words written here go on a new one. */
@@ -224,8 +226,8 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
     }
     const later = instead.get(note.id);
     if (later) return run(send.write(later, text, from));
-    if (!text) return true;
     const gone = !now.current.notes.some((n) => n.id === note.id);
+    if (!text || (gone && taken.has(note.id))) return true;
     const id = crypto.randomUUID();
     if (gone) instead.set(note.id, id);
     // The caret goes with the words, unless its person is somewhere else by now.
@@ -241,7 +243,11 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
     const box = ground.current?.getBoundingClientRect();
     add(listed || !box ? undefined : place(e.clientX - box.left - SIZE / 2, e.clientY - box.top - 20));
   }
-  const remove = (note: Note) => void run(send.remove(note.id));
+  /** Its words go along as they are now, with what was just typed here: written on by somebody else since, it stays. */
+  const remove = ({ id }: Note) => {
+    taken.add(id);
+    void run(send.remove(id, now.current.notes.find((n) => n.id === id)?.text)).then((went) => went || taken.delete(id));
+  };
 
   // Room past the last sticky each way, so one can be put beyond it.
   const far = state.notes.reduce((to, n) => ({ x: Math.max(to.x, n.x), y: Math.max(to.y, n.y) }), { x: 0, y: 0 });

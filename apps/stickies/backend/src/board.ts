@@ -14,6 +14,12 @@ export type State = { notes: Note[] };
 export const MAX_CHARS = 2000;
 export const MAX_NOTES = 200;
 
+/**
+ * Whether a sticky may be taken down by somebody who saw `saw` on it: not once somebody else has written on it since (a
+ * remove can arrive long after it was pressed). Without `saw` it may.
+ */
+export const asSeen = (note: Pick<Note, "text">, saw?: string): boolean => typeof saw !== "string" || note.text === saw;
+
 /** A sticky's words once `text`, changed from `from`, is written on it: what somebody else wrote since stays (alto-ui/lay). Undefined where there is no room for both. Without `from` it replaces them. */
 export function written(note: Pick<Note, "text">, text: string, from?: string): string | undefined {
   const both = typeof from === "string" ? lay(from, text, note.text).text : text;

@@ -5,10 +5,13 @@ import type { Item, LineItem, Patch } from "../backend/src/board";
 import { endsOf, type ById } from "./geometry";
 
 /** Items to add, then changes to make, then ids to remove. `was`: the words each new text in `change` was changed from, by the item's id, so what somebody else wrote since stays. */
-export type Op = { add?: Item[]; change?: Patch[]; was?: Record<string, string>; remove?: string[] };
+export type Op = { add?: Item[]; change?: Patch[]; was?: Record<string, string>; remove?: string[]; /** The words each item in `remove` had, by its id: one somebody else has written in since stays. */ saw?: Record<string, string> };
 
 export const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 const R = (n: number) => Math.round(n * 100) / 100;
+
+/** The words in these items, by their ids. */
+export const sawIn = (items: readonly Item[]): Record<string, string> => Object.fromEntries(items.flatMap((item) => ("text" in item ? [[item.id, item.text]] : [])));
 
 /** The Op that takes `op` back, on the board as it is before it. */
 export function inverse(op: Op, byId: ById): Op {
@@ -20,6 +23,7 @@ export function inverse(op: Op, byId: ById): Op {
     }),
     ...(op.was && { was: Object.fromEntries((op.change ?? []).flatMap((patch) => (typeof patch.text === "string" ? [[patch.id, patch.text]] : []))) }),
     remove: op.add?.map((item) => item.id),
+    ...(op.add && { saw: sawIn(op.add) }),
   };
 }
 
@@ -110,5 +114,21 @@ export function batches(items: readonly Item[]): Item[][] {
     bytes += size;
   }
   if (batch.length) all.push(batch);
+  return all;
+}
+
+/** The ids of a remove in batches, each with its words within what one request carries (1 MB). */
+export function removals(ids: readonly string[], saw: Record<string, string> = {}): string[][] {
+  const all: string[][] = [[]];
+  let bytes = 0;
+  for (const id of ids) {
+    const size = JSON.stringify(saw[id] ?? "").length + 64;
+    if (all.at(-1)!.length && bytes + size > 256 * 1024) {
+      all.push([]);
+      bytes = 0;
+    }
+    all.at(-1)!.push(id);
+    bytes += size;
+  }
   return all;
 }

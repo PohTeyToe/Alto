@@ -18,7 +18,7 @@ import { Broken, generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
 import { sendEvery } from "./glide";
 import { resumeAt, type OnText, type Pictures, type Wordy } from "./items";
-import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
+import { batches, copies, inverse, newId, removals, restack, sawIn, settle, type Op } from "./ops";
 import type { Other } from "./overlay";
 import { held, Stage } from "./stage";
 import { paint } from "./pickers";
@@ -259,13 +259,24 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       const made = (await send.change(op.change, op.was)) as { ids?: string[] } | undefined;
       onChanged?.(made?.ids);
     }
-    if (op.remove?.length) await send.remove(op.remove);
+    if (op.remove?.length) {
+      const kept: string[] = [];
+      for (const ids of removals(op.remove, op.saw)) {
+        const saw = op.saw && Object.fromEntries(ids.flatMap((id) => (op.saw![id] === undefined ? [] : [[id, op.saw![id]!]])));
+        kept.push(...((((await send.remove(ids, saw)) ?? {}) as { kept?: string[] }).kept ?? []));
+      }
+      if (kept.length) flash(kept.length > 1 ? "Someone has written in some of those since, so they stay." : "Someone has written in that since, so it stays.");
+    }
   };
   /** Does `op`, as one step of undo unless `record` is off, back to the items as they are in `before`. `onChanged`: the items the file says it changed. Answers whether the board took it. */
   async function run(op: Op, record = true, before: ById = real, onChanged?: (ids: string[] | undefined) => void): Promise<boolean> {
     if (!op.add?.length && !op.change?.length && !op.remove?.length) return true;
+    // What a remove takes away is what its person sees now.
+    if (op.remove?.length && !op.saw) op = { ...op, saw: sawIn(op.remove.flatMap((id) => real.get(id) ?? [])) };
     if (record) {
-      steps.current.push({ undo: inverse(op, before), redo: op });
+      // Done again it takes away what its undo brought back: the items as they were in `before`.
+      const again = op.remove?.length ? { ...op, saw: sawIn(op.remove.flatMap((id) => before.get(id) ?? [])) } : op;
+      steps.current.push({ undo: inverse(op, before), redo: again });
       if (steps.current.length > 200) steps.current.shift();
       undone.current = [];
       setTick((n) => n + 1);
@@ -954,6 +965,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       setTick((n) => n + 1);
     }
     now.step.undo.remove!.push(item.id);
+    Object.assign((now.step.undo.saw ??= {}), sawIn([item]));
     now.step.redo.add!.push(item);
     touched.current.add(item.id);
     send.add([item]).catch((e: unknown) => {

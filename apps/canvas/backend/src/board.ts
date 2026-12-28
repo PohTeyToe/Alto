@@ -298,9 +298,13 @@ export function changeItems(state: State, patches: Patch[], was: Record<string, 
   return [...made.keys()];
 }
 
-/** Takes the items named off the board. Answers the ids that were there. */
-export function removeItems(state: State, ids: string[]): string[] {
-  const gone = new Set(ids);
+/**
+ * Takes the items named off the board. `saw`: the words each had for whoever takes it off, by its id: one somebody else has
+ * written in since stays (a remove can arrive long after it was made). Answers the ids that went.
+ */
+export function removeItems(state: State, ids: string[], saw: Record<string, string> = {}): string[] {
+  const stays = (item: Item | undefined) => !!item && "text" in item && typeof saw?.[item.id] === "string" && item.text !== saw[item.id];
+  const gone = new Set(ids.filter((id) => !stays(state.items.find((i) => i.id === id))));
   const removed = state.items.filter((i) => gone.has(i.id)).map((i) => i.id);
   if (removed.length) state.items = state.items.filter((i) => !gone.has(i.id));
   return removed;

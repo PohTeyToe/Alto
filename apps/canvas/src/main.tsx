@@ -52,7 +52,7 @@ function fold(draft: State, command: Statewire.Command<Commands>, sent?: { local
   if (sent?.localMeta === MOVING) return;
   if (command.method === "add") addItems(draft, command.params[0].flatMap((raw) => (typeof itemOf(raw) === "string" ? [] : [itemOf(raw) as Item])));
   else if (command.method === "change") changeItems(draft, command.params[0], command.params[1]);
-  else if (command.method === "remove") removeItems(draft, command.params[0]);
+  else if (command.method === "remove") removeItems(draft, command.params[0], command.params[1]);
   else if (command.method === "settings") {
     const next = settingsOf(command.params[0]);
     if (typeof next !== "string") Object.assign(draft.settings, next);
@@ -419,7 +419,7 @@ function LocalBoard({ storage, first }: { storage: string; first?: () => State }
         command("add", items);
       },
       change: async (changes, was) => command("change", changes, was),
-      remove: async (ids) => command("remove", ids),
+      remove: async (ids, saw) => command("remove", ids, saw),
       settings: async (patch) => command("settings", patch),
       // One this browser has no room for isn't put on the board (board.tsx addPictures).
       image: async (id, data) => put(id, data, []),
@@ -517,7 +517,7 @@ function LinkBoard({ live }: { live: LiveText }) {
       const gone = { ...was.gone };
       if (command.method === "add") for (const item of next.items) if (!there.has(item.id)) (at[item.id] = t), delete gone[item.id];
       if (command.method === "change") for (const id of named) if (there.has(id)) at[id] = t;
-      if (command.method === "remove") for (const id of command.params[0]) if (there.has(id)) (gone[id] = t), delete at[id];
+      if (command.method === "remove") for (const id of command.params[0]) if (there.has(id) && !next.items.some((i) => i.id === id)) (gone[id] = t), delete at[id];
       const made: Linked = { ...was, items: next.items, settings: next.settings, settingsAt: command.method === "settings" ? t : was.settingsAt, at, gone };
       if (command.method !== "remove" && textOf(made).length > LINK_CHARS) throw new Error(TOO_BIG);
       put(made);
@@ -527,7 +527,7 @@ function LinkBoard({ live }: { live: LiveText }) {
     return {
       add: async (items) => command("add", items),
       change: async (changes, was) => command("change", changes, was),
-      remove: async (ids) => command("remove", ids),
+      remove: async (ids, saw) => command("remove", ids, saw),
       settings: async (patch) => command("settings", patch),
       // Kept here until its item is added: the text holds the pictures its items show.
       image: async (id, data) => put({ ...now.current, images: { ...now.current.images, [id]: data } }),
