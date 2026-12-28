@@ -953,11 +953,21 @@ function openFile(o: FilesOptions) {
         sawCommits();
       }
     });
-    const checkScheduleWrite = () => {
-      // BEGIN IMMEDIATE can succeed on a read-only connection. This write ends before the handler runs.
-      const probe = "DELETE FROM schedules WHERE 0";
+    const checkScheduleWrite = (scheduleId: string) => {
+      // Only changing a page makes SQLite create its journal beside host.sqlite.
+      const probe = (connection: DatabaseSync) => {
+        connection.exec("BEGIN");
+        try {
+          const update = connection.prepare(
+            "UPDATE schedules SET attempts = attempts + 1 WHERE id = ?",
+          );
+          return update.run(scheduleId).changes === 1;
+        } finally {
+          if (connection.isTransaction) connection.exec("ROLLBACK");
+        }
+      };
       try {
-        return db.exec(probe);
+        return probe(db);
       } catch (e) {
         if ((e as { errcode?: number }).errcode !== SQLITE_READONLY) throw e;
       }
@@ -969,9 +979,10 @@ function openFile(o: FilesOptions) {
       try {
         checkData(o, row, inUse);
         setDeleteJournal(next);
-        next.exec(probe);
+        const pending = probe(next);
         db.close();
         db = next;
+        return pending;
       } catch (e) {
         next.close();
         throw e;
@@ -987,8 +998,9 @@ function openFile(o: FilesOptions) {
           async (...due) => {
             let admitted = false;
             try {
-              const answer = await withWorker((worker) => {
-                checkScheduleWrite();
+              const answer = await withWorker(async (worker) => {
+                // The schedule may have been cancelled while waiting for the worker.
+                if (!checkScheduleWrite(due[0])) return;
                 admitted = true;
                 return worker.scheduled(...due);
               });
