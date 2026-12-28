@@ -30,14 +30,14 @@ export function kept(was: string, now: string, start: number, end: number): [num
   // Text put in right at a selection's start (or after a start it shares: "- Limes" before a selected "- Beans") goes
   // before it, not into it; a caret stays before such text.
   const d = start < end && start < changed.from ? beginAt(was, now, changed, start) : changed;
-  const before = start < end && d.to === d.from && start === d.from;
-  const outside = (i: number) => (i <= d.from && !(before && i === start) ? i : i >= d.to ? i + d.toB - d.to : undefined);
-  const [from, to] = [outside(start), outside(end)];
-  // A change within the selection (one save putting lines on both sides of it) would stretch it over that change:
-  // the selected text found again, untouched, is where it went.
-  const found = from === undefined || to === undefined || (d.from < end && d.to > start) ? findAgain(was, now, start, end) : undefined;
+  if (end <= d.from) return [start, end];
+  if (start >= d.to) {
+    const shift = d.toB - d.to;
+    return [start + shift, end + shift];
+  }
+  // Both endpoints can survive even when someone replaced every word between them.
+  const found = findAgain(was, now, start, end);
   if (found !== undefined) return [found, found + end - start];
-  if (from !== undefined && to !== undefined) return [from, to];
   if (start < end) return undefined;
   const at = Math.min(start, d.toB);
   return [at, at];

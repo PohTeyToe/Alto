@@ -346,7 +346,8 @@ function Deck({ worker }: { worker: LiveWorker }) {
       t.scrollTop = fresh.scroll;
       if (fresh.focused) t.focus({ preventScroll: true });
     }
-    const range: [number, number] | undefined = move ? [move(start), move(end)] : kept(was, text, start, end);
+    const range: [number, number] | undefined =
+      move && start === end ? [move(start), move(end)] : kept(was, text, start, end);
     // The selected text changed under it: typing goes nowhere until the person picks again.
     const lostRange = !range;
     if (lostRange) setProblem("Someone else changed the text you had selected. Select it again.");
