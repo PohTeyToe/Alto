@@ -91,9 +91,9 @@ export const GUEST_COST = {
   message: 0.02,
 } as const;
 
-/** One that may only be read, or not even that, asks again after this, when somebody comes: others give back what they don't use. */
 /** An open draft's time awake is paid for so far ahead, again and again (app-runner.ts #guestPays). */
 export const GUEST_SLICE_MS = 5 * 60_000;
+/** One that may only be read, or not even that, asks again after this, when somebody comes: others give back what they don't use. */
 export const GUEST_NO_MS = 5 * 60_000;
 /** When the day is over that a draft or the whole ran out of (UTC). */
 export const nextDay = (now = Date.now()): number => (Math.floor(now / 86_400_000) + 1) * 86_400_000;

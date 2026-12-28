@@ -1314,6 +1314,9 @@ function wrap(Base, name) {
         // a facet that hibernated and that the runtime starts again on its own, for a WebSocket's message, still has it.
         const room = own(ctx.props, "room");
         state.room = typeof room === "number" && DATE_NOW() - own(ctx.props, "at") < ROOM_MS ? room : 0;
+        // A guest's draft: the rows its constructor may write, before anything can be told (__altoAttach).
+        state.may = own(ctx.props, "may");
+        state.need = own(ctx.props, "need");
         state.upgrades = 0;
         sealed = sealCtx(ctx, accept, () => state.room || STORAGE_BYTES, () => (state.room ? undefined : state.full), (what) => {
           const store = current();
