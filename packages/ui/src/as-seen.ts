@@ -9,6 +9,10 @@
 //
 // What a page sent itself and got no answer for counts as seen: it may have arrived, and the page can't name what it made.
 // The backend finds that by the id the press carried (once-host's made).
+//
+// A command whose `saw` only the backend can say (the stamp of a picture that is on its way) waits for that answer. Where
+// the one before it wasn't carried out, it goes on with what the page showed at the press. It isn't sent when the one
+// before was refused as "changed", or when it may still be carried out, or was, and nobody knows.
 
 /**
  * Whether a thing may go for somebody who saw it as `saw`: its text, its revision, how much was in it. `now` is the same

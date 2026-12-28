@@ -7,7 +7,7 @@ import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AskAlto } from "alto-ui/ask-alto";
 import { canDictate, dictate } from "alto-ui/dictate";
-import { errorText } from "alto-ui/error-text";
+import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { useHere, useProfiles } from "alto-ui/here";
 import { AskBar, Confirm, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { lay } from "alto-ui/lay";
@@ -53,17 +53,28 @@ function Notes({ worker }: { worker: LiveWorker }) {
 
   /** A note as the page has it now, with what was written on it here a moment ago. */
   const now = (note: Note) => getState()?.notes.find((n) => n.id === note.id) ?? note;
-  /** The picture on its way to each note, put there here: what is done next to the note is over that one, or isn't done where somebody else's stays. */
+  /**
+   * The picture each note has once the one put there here a moment ago is answered, taken or not: what is done next to the
+   * note is over that one. It isn't done where that one was refused as somebody else's stays, or may still go through.
+   */
   const putting = useRef(new Map<number, Promise<Saw["picture"]>>()).current;
   const putPicture = (note: Note, pick: Pick | null) =>
     run(async () => {
-      const [before, picture] = [putting.get(note.id), now(note).picture ?? null];
+      const before = putting.get(note.id);
+      let shown: Saw["picture"] = now(note).picture ?? null;
       const sent = (async () => {
+        if (before) shown = await before;
         const data = pick && (await small(pick));
-        return (await commands.picture(note.id, data, { picture: before ? await before : picture })).picture;
+        return (await commands.picture(note.id, data, { picture: shown })).picture;
       })();
-      putting.set(note.id, sent);
-      await sent.finally(() => putting.get(note.id) === sent && putting.delete(note.id));
+      const after = sent.catch((e: unknown) => {
+        if (refusedAs(e) === "changed" || carriedOut(e)) throw e;
+        return shown;
+      });
+      // With nothing done next, nobody waits for it.
+      after.catch(() => {});
+      putting.set(note.id, after);
+      await sent.finally(() => putting.get(note.id) === after && putting.delete(note.id));
     });
   const remove = (note: Note) =>
     run(async () => {
