@@ -685,8 +685,9 @@ function openFile(o: FilesOptions) {
       return extra;
     };
 
-    const logEnd = (e: SandboxError, detail?: WakeDetail) => {
-      const line = `its box ended: ${boxLog(e)}`;
+    const logBoxError = (e: SandboxError, detail?: WakeDetail) => {
+      const prefix = e.code === "handler-error" ? "a call failed" : "its box ended";
+      const line = `${prefix}: ${boxLog(e)}`;
       if (!detail) return o.onAppLog?.(id, line);
       // Both log lines include the measured usage, which can change on every try.
       detail.boxLimit = e.code === "memory-limit" || e.code === "cpu-limit";
@@ -761,19 +762,26 @@ function openFile(o: FilesOptions) {
         }
         const origins = [...originsOf(row.did)];
         // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
-        const send = (r: Request) =>
+        const send = (r: Request, attachWake?: WakeDetail) =>
           box.fetch(r).catch((e: unknown) => {
             if (!(e instanceof SandboxError)) throw e;
-            if (e.code !== "handler-error") live.dead = true;
-            else o.onAppLog?.(id, `a call failed: ${boxLog(e)}`);
+            if (e.code === "handler-error") logBoxError(e, attachWake);
+            else if (attachWake) onStop(e, attachWake);
+            else live.dead = true;
             throw forCaller(e);
           });
         // Each wrapper attaches lazily. Order just those calls so a slow attach can't undo a later addition.
         let attaching: Promise<unknown> = Promise.resolve();
+        let attached = false;
         const fetch = (r: Request) => {
           const call = r.headers.get("x-alto-call");
           if (call !== "attach") return send(r);
-          const next = () => send(r);
+          // The constructor runs on attach. Another wake or a direct call can retry it in the same box.
+          const next = async () => {
+            const response = await send(r, attached ? undefined : wakeDetail.getStore());
+            attached = true;
+            return response;
+          };
           const response = attaching.then(next, next);
           attaching = response;
           return response;
@@ -782,10 +790,13 @@ function openFile(o: FilesOptions) {
           boxedLiveWorker(fetch, attachOf(record, row, owner.id, origins), { pieceMs: o.limits.callMs });
         const worker = attach(origins);
         const live: Live = { box, build: row.build, origins, attach, dead: false, updating, worker };
-        // Once, however many calls it ended. The listener can outlive the wake that started the box.
-        const onStop = (e: SandboxError) => {
+        // Pinboard rejects the attach first. By the time box.stopped resolves with the same error, the wake can be over.
+        let reportedStop: SandboxError | undefined;
+        const onStop = (e: SandboxError, detail = startupWake) => {
           live.dead = true;
-          if (e.code !== "stopped") logEnd(e, startupWake);
+          if (e.code === "stopped" || e === reportedStop) return;
+          reportedStop = e;
+          logBoxError(e, detail);
         };
         void wakeDetail.exit(() => box.stopped.then(onStop));
         if (!row.ran) {
@@ -887,7 +898,7 @@ function openFile(o: FilesOptions) {
           e instanceof SandboxError
             ? e
             : new SandboxError("start-failed", messageOf(e), { cause: e });
-        logEnd(error, wakeDetail.getStore());
+        logBoxError(error, wakeDetail.getStore());
         throw forCaller(error);
       });
       try {
