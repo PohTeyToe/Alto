@@ -1,4 +1,6 @@
 import { AppName } from "alto-ui/app-name";
+import { Toasts } from "alto-ui/kit/toasts";
+import { goneNote } from "alto-ui/shared-kept";
 import { alto } from "@alto-os/sdk";
 import { useEffect, useState, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
@@ -8,7 +10,7 @@ import { emptyDoc, parseDoc } from "./model";
 import { deleteSelection } from "./state/actions";
 import { Editor, EditorContext, useEditor, useEditorState, type EditorState } from "./state/editor";
 import { IconButton } from "./ui/controls";
-import type { Storage } from "./storage";
+import { Gone, type Storage } from "./storage";
 import { Icon } from "./ui/icons";
 import { LayersPanel } from "./ui/LayersPanel";
 import { PropertiesPanel } from "./ui/PropertiesPanel";
@@ -69,35 +71,37 @@ const sameKept = (a: Record<string, unknown>, b: Record<string, unknown>) => Obj
 /** Whether a field has the caret: what is typed there, a color's code, say, is no change yet, so Alto looks for itself (alto.onRestart). */
 export const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches("input, textarea, [contenteditable]");
 
-/** Saves the editor's state a moment after each change; true while a write failed and none since has confirmed it all. */
+/** Saves the editor's state a moment after each change; "failed" while a write failed and none since has confirmed it all, "gone" once what was kept here isn't any more. */
 function useAutosave(editor: Editor, storage: Storage, kept: Kept) {
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState<"failed" | "gone">();
   useEffect(() => {
     /** What the last flush sent (the next one sends only if the state moved from it). */
     let saved = kept(editor.getState());
     /** What a write confirmed: the storage holds this, from this tab. */
     let confirmed = saved;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const flush = async () => {
+    const flush = async (leaving = false) => {
       clearTimeout(timer);
       timer = undefined;
       const now = kept(editor.getState());
-      if (sameKept(now, saved)) return;
-      const changed = Object.keys(now).filter((k) => now[k] !== saved[k]);
+      // As the page goes, a write still on its way may not get there.
+      const from = leaving ? confirmed : saved;
+      if (sameKept(now, from)) return;
+      const changed = Object.keys(now).filter((k) => now[k] !== from[k]);
       saved = now;
       const json = JSON.stringify(now);
       // Only the viewport moved: the document saved there (maybe another tab's, newer than this one) stays.
       const patch = !!storage.patch && changed.length === 1 && changed[0] === "viewport";
-      const write = patch ? storage.patch!({ viewport: now.viewport }) : storage.save(json);
+      const write = patch ? storage.patch!({ viewport: now.viewport }) : storage.save(json, leaving);
       await write.then(
         () => {
           // Writes settle in the order they started; a patch confirms only the viewport.
           confirmed = patch ? { ...confirmed, viewport: now.viewport } : now;
-          setSaveError((was) => was && !sameKept(confirmed, saved));
+          setSaveError((was) => (was === "failed" && sameKept(confirmed, saved) ? undefined : was));
         },
         (error: unknown) => {
           console.error("[frame] save failed", error);
-          setSaveError(true);
+          setSaveError(error instanceof Gone ? "gone" : "failed");
           // Not saved: the next flush (an edit, the page hiding) tries again from what a write confirmed, never from a
           // write still on its way. Two in flight (a document save, then a viewport patch) can both fail: the retry
           // is then a document save again. A failed viewport patch alone stays a viewport-only write, never this
@@ -109,10 +113,11 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept) {
     const unsubscribe = editor.subscribe(() => {
       if (sameKept(kept(editor.getState()), saved)) return;
       clearTimeout(timer);
-      timer = setTimeout(flush, SAVE_DEBOUNCE_MS);
+      timer = setTimeout(() => void flush(), SAVE_DEBOUNCE_MS);
     });
     const onHide = () => document.visibilityState === "hidden" && void flush();
-    window.addEventListener("pagehide", flush);
+    const onLeave = () => void flush(true);
+    window.addEventListener("pagehide", onLeave);
     const offRestart = alto.onRestart(async () => {
       await flush();
       return !sameKept(confirmed, kept(editor.getState())) ? false : typing() ? undefined : true;
@@ -122,12 +127,15 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept) {
       void flush();
       offRestart();
       unsubscribe();
-      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("pagehide", onLeave);
       document.removeEventListener("visibilitychange", onHide);
     };
   }, [editor, storage, kept]);
   return saveError;
 }
+
+/** The design is gone from this browser, and was changed here since. */
+const GONE = [{ id: 1, problem: true, ...goneNote("design") }];
 
 function EditorShell({ storage, kept, isPhone, layer }: { storage: Storage; kept: Kept; isPhone: boolean; layer?: ReactNode }) {
   const editor = useEditor();
@@ -135,11 +143,13 @@ function EditorShell({ storage, kept, isPhone, layer }: { storage: Storage; kept
   const hasSelection = useEditorState((s) => s.selection.length > 0);
   useKeyboard(editor);
   // Shown only for a local file: a cloud file keeps just its viewport here, and its design is safe in the LiveWorker.
-  const saveError = useAutosave(editor, storage, kept) && kept === keepDocument;
+  const error = useAutosave(editor, storage, kept);
+  const saveError = kept === keepDocument ? error : undefined;
+  const [closed, setClosed] = useState(false);
   return (
     <Layout
       isPhone={isPhone}
-      toolbar={<Toolbar sheet={sheet} onSheet={setSheet} isPhone={isPhone} saveError={saveError} />}
+      toolbar={<Toolbar sheet={sheet} onSheet={setSheet} isPhone={isPhone} saveError={saveError === "failed"} />}
       left={<LayersPanel />}
       right={<PropertiesPanel />}
       sheet={
@@ -152,6 +162,7 @@ function EditorShell({ storage, kept, isPhone, layer }: { storage: Storage; kept
       }
     >
       <Canvas>{layer}</Canvas>
+      {saveError === "gone" && !closed && <Toasts toasts={GONE} onClose={() => setClosed(true)} />}
       {isPhone && !sheet && (
         <div className="absolute bottom-3 left-3 flex gap-0.5 rounded-lg border border-line bg-panel p-0.5 shadow-sm">
           <HistoryButtons />

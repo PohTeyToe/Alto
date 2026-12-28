@@ -14,10 +14,20 @@ interface DocRecord {
 /** Where the page reads and writes its document. */
 export interface Storage {
   load(): Promise<string | undefined>;
-  save(json: string): Promise<void>;
+  /**
+   * Refused (Gone) once the document this page had here is gone: it moved into its file, or was deleted, and written again
+   * it would be offered to the account once more. `leaving`: the page is going, and has no time to look.
+   */
+  save(json: string, leaving?: boolean): Promise<void>;
   /** Sets only these fields of the saved JSON, leaving the rest as it is there (another tab's edits). Nothing when there is none: it moved into its file, or was deleted. */
   patch?(fields: Record<string, unknown>): Promise<void>;
 }
+
+/** Why a save was refused: what was kept here isn't any more. */
+export class Gone extends Error {}
+
+/** Says to this origin's other tabs that a design left this browser, so one that is closed knows it at once. */
+const left = new BroadcastChannel("frame-left");
 
 let dbPromise: Promise<IDBDatabase> | undefined;
 /** The database once open, so a write can start in the same task (a closing frame runs no later one). */
@@ -50,9 +60,27 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
 
 /** The document of live file `id`, in this origin's IndexedDB. */
 export function fileStorage(id: string): Storage {
+  /** Whether this page had it here, and that it is gone since: for good, whatever is kept under its id later. */
+  let seen = false;
+  let gone = false;
+  left.addEventListener("message", ({ data }) => (gone ||= seen && data === id));
   return {
-    load: async () => (await tx<DocRecord | undefined>("readonly", (s) => s.get(id)))?.json,
-    save: async (json) => void (await tx("readwrite", (s) => s.put({ id, json } satisfies DocRecord))),
+    async load() {
+      const json = (await tx<DocRecord | undefined>("readonly", (s) => s.get(id)))?.json;
+      seen ||= json !== undefined;
+      return json;
+    },
+    async save(json, leaving) {
+      const put = (s: IDBObjectStore) => s.put({ id, json } satisfies DocRecord);
+      if (!gone && (leaving || !seen)) await tx("readwrite", put);
+      else if (!gone)
+        await tx<void>("readwrite", (s) => {
+          const r = s.getKey(id);
+          r.onsuccess = () => (r.result === undefined ? (gone = true) : put(s));
+        });
+      if (gone) throw new Gone("This design isn't in this browser any more.");
+      seen = true;
+    },
     patch: (fields) =>
       tx<void>("readwrite", (s) => {
         const r = s.get(id);
@@ -83,6 +111,7 @@ export async function forgetDesign(id: string, json: string): Promise<boolean> {
       if (same) s.delete(id);
     };
   });
+  if (same) left.postMessage(id);
   return same;
 }
 
