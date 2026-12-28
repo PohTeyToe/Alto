@@ -52,7 +52,7 @@ import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "./export";
 import { streamOf, zip, type ZipEntry } from "./zip";
-import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub, type CopySink } from "./fork-copy";
+import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "./fork-copy";
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "./restore";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
@@ -192,7 +192,7 @@ class FileGone extends Error {
 }
 
 /** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, which of an admin's changes were made to that, and what agent sessions told it that waits. */
-const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "hand-over", "hand-reserved", "handed", "hand-last", "hand-declined", "hand-links", "session-events", "turn-ended-queue", "session-ended-queue", "admin-made"];
+const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "hand-over", "hand-reserved", "handed", "hand-last", "hand-declined", "hand-links", "session-events", "turn-ended-queue", "session-ended-queue", "admin-made", "private"];
 
 /** What an admin of Alto asks a file (platformAdminLook). */
 type AdminAsks = { app: string; className: string; person: string; role: AdminRole | null };
@@ -1530,7 +1530,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * `user`'s account is deleted (operator.ts), and this file isn't theirs: they leave it as if they had left it
    * themselves, and it forgets their name, picture and that they were ever on it. What they wrote in it stays: it is the
-   * file's. Answers whether it knew them.
+   * file's, but for what they had there for themselves alone (#forgetPrivate). Answers whether it knew them.
    * The privacy policy says how long a file keeps someone's name and picture: what changes here changes there.
    */
   async platformForgetPerson(user: string): Promise<boolean> {
@@ -1554,6 +1554,8 @@ export class AppRunner extends DurableObject<Env> {
     // Sent later, it would have the index know them again.
     if (this.#kv.get<Unindexed>("unindexed")?.users.includes(user) && !(await this.#indexed(meta, { user }))) throw new Error("The app's index didn't hear that they left.");
     for (const g of this.#agents().revokeUser(user)) await this.#agentGone(g);
+    // They can save nothing more by now.
+    if (await this.#forgetPrivate(user)) knew = true;
     for (const key of ["profiles", "profile-lookups", "ever", "grant-via", "join-cap", "ids", "hand-links", "hand-declined"]) {
       const { [user]: was, ...rest } = this.#kv.get<Record<string, unknown>>(key) ?? {};
       if (was === undefined) continue;
@@ -1572,6 +1574,22 @@ export class AppRunner extends DurableObject<Env> {
     drop<AccessEvent>("access-queue", (e) => e.user === user);
     drop<SessionEvent>("session-events", (e) => e.user === user);
     return knew;
+  }
+
+  /**
+   * Deletes what `user` alone has in the file's database (fork-copy.ts SKIPPED), whether they are on it or were, in Trash too.
+   * Before the file forgets their id in the app, which their rows are under: it throws while it can't, and is asked again.
+   * No app code runs, but for a trigger such a table has. Whether there was any. A file that never ran a build with such tables isn't touched: this ends the
+   * app for a moment, for whoever has it open.
+   */
+  async #forgetPrivate(user: string): Promise<boolean> {
+    if (!this.#kv.get("private")) return false;
+    const id = this.#kv.get<Record<string, string>>("ids")?.[user] ?? (this.#kv.get<string[]>("old-people")?.includes(user) ? user : undefined);
+    // The app never heard of them.
+    if (id === undefined) return false;
+    const { rows, left } = await this.#asCopier((copier) => copier.forget(id));
+    if (left) log("private-left-error", { app: this.#meta()?.app, message: `${left} private tables kept the rows of somebody whose account goes.` });
+    return rows > 0;
   }
 
   /** One call into the facet that does nothing but start it, so a new build's onUpgrade runs (#upgraded): false in Trash. */
@@ -2733,6 +2751,8 @@ export class AppRunner extends DurableObject<Env> {
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
           throw new Error("The stored backend does not match its verified hash.");
         }
+        // Before any of it runs, and for good: tables stay when a later build has none (#forgetPrivate).
+        if (namesPrivate(stored.code)) this.#kv.put("private", true);
         return {
           ...config(stored.code),
           // The facet's link to its own attach (runtime.ts FACET_ATTACHER): for what reaches it without this supervisor.

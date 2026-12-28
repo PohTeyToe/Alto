@@ -10,7 +10,8 @@
 // Only the file's owner, and only from Alto's own page (shellOnlyCall): a file's data can hold more than its app shows
 // a viewer or an editor. Not of an app that works with an outside service (worksOutside): its files may hold keys to it.
 //
-// What a copy never has: the vault (the file's sign-ins, SKIPPED), who the file is shared with, its links, invites,
+// What a copy never has: the vault (the file's sign-ins, SKIPPED), what a person has there for themselves alone (SKIPPED,
+// _private_…), who the file is shared with, its links, invites,
 // agents, connections, schedules and webhook URL. None of those are in the app's storage, and nothing here reads them. Nor
 // what the SDK keeps there for itself (EXPORTER, left).
 // What the app itself wrote is there as it wrote it: names people typed, and other people's ids in this app.
@@ -201,7 +202,8 @@ kv.json       Small values the app kept beside the database, if it kept any.
 blobs/        Pictures and other attachments, unchanged. blobs.json says what type each one is.
 file.json     The file's name, and the app and version that wrote it.
 
-Not in it: sign-ins, who the file was shared with, its links, and its agents.
+Not in it: sign-ins, who the file was shared with, its links, its agents, and what each person kept in it for
+themselves alone, yours too, such as changes to a repository that aren't committed yet.
 It has everything else the app kept, which can be more than the app shows, such as what other people wrote in the
 file. Share it as carefully as the file itself.
 `;

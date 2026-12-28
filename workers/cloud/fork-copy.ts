@@ -17,6 +17,9 @@
 // Limits: a virtual table (FTS5) is copied through the table itself, so a contentless one comes out empty; alarms the
 // app set on its facet are not copied.
 
+/** Whether a backend's code names a private table (SKIPPED): written out there, never put together from parts. */
+export const namesPrivate = (code: string): boolean => /_private_/i.test(code);
+
 /** One table of a dump: how to make it, and what its rows hold. */
 export interface CopyTable {
   name: string;
@@ -52,6 +55,8 @@ export interface CopierStub {
   finish(schema: CopySchema): Promise<void>;
   /** The database's size in bytes. */
   size(): Promise<number>;
+  /** Deletes what is there for the person `user` alone (SKIPPED), by their id in the app: how many rows, and how many such tables it couldn't do. */
+  forget(user: string): Promise<{ rows: number; left: number }>;
 }
 
 /** What a copy is read from, and what it goes into (copyDatabase). */
@@ -61,8 +66,18 @@ export type CopySink = Pick<CopierStub, "create" | "write" | "put" | "finish">;
 /** The copier's class name in COPIER. */
 export const COPIER_CLASS = "Copier";
 
-/** The platform's own tables in a facet's storage, never read or written by what copies a file (this and export.ts): the vault's, and Cloudflare's. */
-export const SKIPPED = String.raw`const skipped = (name) => name.startsWith("sqlite_") || name.startsWith("_cf_") || name === "_alto_oauth" || name === "_appos_oauth";`;
+/**
+ * What is never read or written by what copies a file, a fork (this) or a download (export.ts): the platform's own tables in a
+ * facet's storage, the vault's and Cloudflare's, and those named _private_…, in any case.
+ *
+ * A table named so holds what each person on the file has for themselves alone, and its app gives it to nobody else: Forge's
+ * uncommitted changes. The file's owner gets these copies, so it is in neither. Each such table has a column named "user", the
+ * person's id as the app knows them: by that the platform deletes their rows as their account goes (Copier forget), in
+ * the files that ran code which names such a table (namesPrivate). For our
+ * own apps for now: not in the reference, and no promise to anybody else's.
+ */
+export const SKIPPED = String.raw`const isPrivate = (name) => name.toLowerCase().startsWith("_private_");
+const skipped = (name) => isPrivate(name) || name.startsWith("sqlite_") || name.startsWith("_cf_") || name === "_alto_oauth" || name === "_appos_oauth";`;
 
 /** Source of the copier's module. Plain JS: the Worker Loader runs it as it is. */
 export const COPIER = String.raw`
@@ -253,6 +268,22 @@ export class Copier extends DurableObject {
 
   size() {
     return this.ctx.storage.sql.databaseSize;
+  }
+
+  forget(user) {
+    let rows = 0;
+    let left = 0;
+    for (const { name } of this.#all("SELECT name FROM pragma_table_list WHERE schema = 'main' AND type <> 'shadow' AND type <> 'view'")) {
+      if (!isPrivate(name)) continue;
+      // Any app can name a table so. One with no such column, or whose own trigger fails, keeps nobody's account from going.
+      try {
+        if (!this.#all("SELECT 1 FROM pragma_table_xinfo(?) WHERE name = 'user' COLLATE NOCASE", name).length) throw new Error("No user column.");
+        rows += this.ctx.storage.transactionSync(() => this.#all("DELETE FROM " + q(name) + " WHERE user = ? RETURNING 1", user).length);
+      } catch {
+        left++;
+      }
+    }
+    return { rows, left };
   }
 }
 `;
