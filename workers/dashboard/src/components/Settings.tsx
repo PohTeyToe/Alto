@@ -43,6 +43,7 @@ import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import { shownName } from "../lib/shown-name";
 import type { SettingsPane } from "../lib/sandbox";
 import { SETTINGS_FINDS, type SettingsFind } from "../lib/settings-panes";
+import { AI_BILLING_DOCS } from "../name";
 import { Icon } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
@@ -394,7 +395,7 @@ function AiSection() {
     <section aria-labelledby="ai-voice">
       <header className={settingsHead}>
         <h2 id="ai-voice">AI &amp; voice</h2>
-        <p className={settingsLead}>Apps call AI and transcription through Alto and never see your keys. {gateway ? `${gateway} counts their AI use. Alto's daily limits don't apply.` : gateway === null && "Each app spends up to the daily limit you set."}</p>
+        <p className={`${settingsLead} [&_a]:text-inherit`}>Apps call AI and transcription through Alto and never see your keys. {gateway ? `${gateway} counts their AI use. Alto's daily limits don't apply.` : gateway === null && "Alto estimates what each app spends on AI and stops it at the daily limit you set for it. Your provider's bill can differ."} <a href={AI_BILLING_DOCS} target="_blank" rel="noopener">How AI billing works</a></p>
       </header>
       {ai && (
         <>

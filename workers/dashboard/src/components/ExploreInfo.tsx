@@ -262,7 +262,7 @@ export function ExploreInfo({ shown: { did, app: listed }, add, adding, onShow }
               remove={app.drop && (() => void removeListed(app.key, (ask) => new Promise((answer) => setQuestion({ ...ask, answer }))).catch(failed))}
               onApp={(key) => void listedApp(key).then((to) => onShow({ did: to.bundleId }), failed)}
               askLimit={(value, done) =>
-                setAsked({ title: "Custom spend limit", text: `The most ${app.name} can spend on AI each day, in dollars.`, label: "Dollars a day", like: "10", action: "Set limit", dollars: true, value, done: (dollars) => done(Number(dollars.replace(/[$,\s]/g, ""))) })
+                setAsked({ title: "Custom spend limit", text: `About how much ${app.name} can spend on AI each day, in dollars. Alto estimates the cost.`, label: "Dollars a day", like: "10", action: "Set limit", dollars: true, value, done: (dollars) => done(Number(dollars.replace(/[$,\s]/g, ""))) })
               }
               askFeed={(value, done) =>
                 setAsked({ title: "Custom feed URL", text: `${app.name} gets its updates from this feed instead. Alto still checks that they are signed by its publisher.`, label: "Address", like: "https://example.com/app/updates.json", action: "Use feed", value, done })

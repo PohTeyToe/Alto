@@ -1433,7 +1433,7 @@ function App() {
         kind: "name",
         title: "Custom spend limit",
         value,
-        address: `The most ${app.name} can spend on AI each day, in dollars.`,
+        address: `About how much ${app.name} can spend on AI each day, in dollars. Alto estimates the cost.`,
         like: "10",
         dollars: true,
         action: "Set limit",

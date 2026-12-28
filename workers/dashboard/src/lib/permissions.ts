@@ -47,7 +47,7 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
   ai: {
     label: "AI",
     ask: "wants to use AI",
-    detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to the daily limit you set.",
+    detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to about the daily limit you set. Alto estimates the cost, and each app has its own limit.",
   },
   microphone: {
     label: "Microphone",

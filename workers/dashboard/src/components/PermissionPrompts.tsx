@@ -17,6 +17,7 @@ import { answerInsteadPrompt, type InsteadPrompt } from "../lib/ai-instead";
 import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
 import { hostInSentence } from "../lib/files";
+import { AI_BILLING_DOCS } from "../name";
 import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../lib/home-question";
 import { signInAgain } from "../lib/live-workers/saved-hosts";
 import { answerAddPrompt, type AddPrompt } from "../lib/add-question";
@@ -364,7 +365,10 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       {push && device && device !== "on" && (
         <p className={noticeLine}>{device === "off" ? "Allow also turns notifications on for this device; your browser asks next." : push.DEVICE_PUSH_TEXT[device]}</p>
       )}
-      <p className={noticeLine}>You can change this in Settings.</p>
+      <p className={`${noticeLine} [&_a]:text-inherit [&_a]:whitespace-nowrap`}>
+        You can change this in Settings.
+        {ai && !gateway && <> <a href={AI_BILLING_DOCS} target="_blank" rel="noopener">How AI billing works</a></>}
+      </p>
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answer("denied")}>
           Don't allow
