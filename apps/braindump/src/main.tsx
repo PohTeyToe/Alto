@@ -428,6 +428,24 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   /** The last result Format made and couldn't keep: Format again with the same text and shape keeps it, no new AI call. */
   const unkept = useRef<{ kind: Kind; text: string; made: Awaited<ReturnType<typeof format>> }>(undefined);
 
+  /**
+   * Puts `next` in the box: all that isn't typed there goes in through this. `move` takes an offset in the box to the new
+   * text, for the selection. At once, not when React draws: a key pressed before that would send the box as it was, and
+   * take out what just came, or bring back what just went.
+   */
+  const fill = useCallback((next: string, move = (offset: number) => Math.min(offset, next.length)) => {
+    const el = box.current;
+    if (el && el.value !== next) {
+      const { selectionStart: start, selectionEnd: end, value } = el;
+      const [from, to] = [move(start), move(end)];
+      el.value = next;
+      // Words picked that changed are picked no more: typing would take out what isn't seen yet.
+      if (document.activeElement === el) el.setSelectionRange(next.slice(from, to) === value.slice(start, end) ? from : to, to);
+    }
+    latest.current = next;
+    setText(next);
+  }, []);
+
   /** The file's text, first or as somebody else changed it: what was changed here and isn't saved is laid over it (lay). */
   const hear = useCallback((theirs: string, rev: number | undefined) => {
     if (composing.current) return void (held.current = { text: theirs, rev });
@@ -440,21 +458,10 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     const both = lay(from, latest.current, theirs);
     base.current = { text: theirs, rev };
     if (both.text !== latest.current) {
-      const el = box.current;
-      if (el) {
-        const { selectionStart: start, selectionEnd: end } = el;
-        const [from, to] = [both.move(start), both.move(end)];
-        // Words picked that somebody changed are picked no more: typing would take out what isn't seen yet.
-        const picked = both.text.slice(from, to) === latest.current.slice(start, end);
-        // At once, not when React draws: a key pressed before that would send the box without their words, as if they were taken out here.
-        el.value = both.text;
-        if (document.activeElement === el) el.setSelectionRange(picked ? from : to, to);
-      }
-      latest.current = both.text;
-      setText(both.text);
+      fill(both.text, both.move);
     }
     if (both.text !== theirs) soon.current();
-  }, []);
+  }, [fill]);
   const hearNewest = useCallback(() => {
     const now = newest.current;
     if (now && !saving.current) hear(now.text, now.rev);
@@ -504,13 +511,19 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     return () => removeEventListener("pagehide", leave);
   }, []);
 
-  const change = useCallback((next: string) => {
-    latest.current = next;
-    setText(next);
+  /** The box was changed here: saved a moment after the last change. */
+  const changed = useCallback(() => {
     clearTimeout(timer.current);
     timer.current = undefined;
     soon.current();
   }, []);
+
+  /** What is typed: the box has it already. */
+  const change = (next: string) => {
+    latest.current = next;
+    setText(next);
+    changed();
+  };
 
   /** A finished phrase from the microphone, added to the end of the dump. */
   const heard = useCallback(
@@ -518,11 +531,12 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
       const said = phrase.trim();
       if (!said) return;
       const before = latest.current;
-      change(
-        before && !/\s$/.test(before) ? `${before} ${said}` : before + said,
-      );
+      const next = before && !/\s$/.test(before) ? `${before} ${said}` : before + said;
+      // Who writes at the end goes on after it.
+      fill(next, (offset) => (offset < before.length ? offset : next.length));
+      changed();
     },
-    [change],
+    [fill, changed],
   );
 
   function listenInBrowser() {
@@ -586,7 +600,8 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   function demo(text: string) {
     setDemos(false);
     stopVoice.current?.();
-    change(text);
+    fill(text);
+    changed();
     void run();
   }
 
@@ -613,8 +628,7 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   /** Start over: an empty box and no result. */
   async function clear() {
     stopVoice.current?.();
-    latest.current = "";
-    setText("");
+    fill("");
     setPartial("");
     setNote(undefined);
     await save();
