@@ -650,13 +650,16 @@ export class AppRunner extends DurableObject<Env> {
     if (call.signed) return this.#signedRequest(request, call);
     const { target, user } = call;
     let meta = this.#meta();
+    // A share link's two calls, what it gives and joining by it, come before everything that says whether there is a file:
+    // where there is none for this person (never made, still being forked, in Trash), they hear what a wrong key does
+    // (noLink). Someone on a file in Trash hears that it was deleted, as from any other call.
+    if ((target.call === "_invitation" || target.call === "_join") && call.shell && !call.agent && !call.from && !call.session && !call.beside) {
+      const there = meta && !meta.forking && meta.app === call.app && meta.className === target.className ? meta : undefined;
+      if (!there || (there.deleted !== undefined && !rolesOf(this.#grants(), user).length)) return this.#invitation(request, undefined, user);
+      if (target.call === "_invitation" && there.deleted === undefined) return this.#invitation(request, there, user);
+    }
     // A fork still being copied is no file yet.
     if (meta?.forking) return fail("no-actor", "This live file does not exist.", 404);
-    // What a share link gives, asked before joining: ahead of everything that says whether there is a file (#invitation).
-    if (target.call === "_invitation" && !call.agent && !call.from && !call.session && !call.beside) {
-      if (!call.shell) return fail("shell-only", "Only Alto itself asks what a share link gives.", 403);
-      return this.#invitation(request, meta?.app === call.app && meta.className === target.className && meta.deleted === undefined ? meta : undefined, user);
-    }
     // An agent's file token reaches a LiveWorker that exists, and only its fetch(): anything else is the edge's 401.
     if (call.agent && (!meta || meta.app !== call.app || meta.className !== target.className || target.call !== undefined)) return agentRefused();
     if (call.from) {
@@ -3321,7 +3324,7 @@ export class AppRunner extends DurableObject<Env> {
    * POST { key }: what the link gives this person, for the shell to say before they join (ShareOpen): the role they would
    * have, the file's name, and its owner's handle and picture. The same link lets them in to see all of it. It joins no one
    * and notes nothing. A member the link gives no more hears that they are one. A key that opens nothing, whatever became
-   * of its link or the file, is answered as for a file that never was (NO_LINK). The owner is their handle, as in an invite
+   * of its link or the file, is answered as for a file that never was (noLink). The owner is their handle, as in an invite
    * (#sendInvite), never a name they chose.
    */
   async #invitation(request: Request, meta: Meta | undefined, user: string): Promise<Response> {
