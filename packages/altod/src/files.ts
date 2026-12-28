@@ -350,8 +350,15 @@ export async function armSchedules(
       settleBuild(db, o, file);
     } catch (e) {
       if (isRetryableScheduleReadError(e)) throw e;
-      if (!(e instanceof FileError)) o.restores.set(id, "unread");
-      o.onLog?.(id, `Could not note which build its data is from; its next call tries again: ${messageOf(e)}`);
+      if (e instanceof FileError) {
+        o.onLog?.(id, e.message);
+      } else {
+        o.restores.set(id, "unread");
+        o.onLog?.(
+          id,
+          `Could not note which build its data is from; its next call tries again: ${messageOf(e)}`,
+        );
+      }
     }
     // A note can fail while its alarm is readable. Retrying just the note mustn't repeat a wake in progress.
     if (o.unarmed.has(id)) await schedulesIn(db, id, o).arm();
