@@ -51,6 +51,16 @@ export function keep(key: string, value: unknown, now?: "now") {
   });
 }
 
+/** Drops all that is kept under a key that `is` says, at once. */
+export function forget(is: (key: string) => boolean) {
+  for (const key of [...due.keys()]) if (is(key)) keep(key, undefined);
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX) && is(key.slice(PREFIX.length))) localStorage.removeItem(key);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 function flush() {
   for (const [key, { value, timer }] of due) {
     clearTimeout(timer);

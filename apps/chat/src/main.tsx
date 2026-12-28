@@ -13,6 +13,7 @@ import { AppName } from "alto-ui/app-name";
 import { commitFirst, composing } from "alto-ui/keys";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
+import { ownKept, type Own } from "alto-ui/own-kept";
 import { AppName as TagName, type AnyIcon, byTags, Confirm, Icon, IconButton, Item, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
@@ -90,10 +91,12 @@ interface Held {
   rev: number;
   failed?: string;
 }
+/** What is written and not sent, and what it links to: the person's own, as others may use this browser too. Here before the page is drawn (start). */
+let mine!: Own;
 /** A message the account hasn't said it has: the box it was sent from, where it goes, and its words, with what they link to, while they aren't back in that box. */
 type Unsent = { id: string; box: string; chat: string; text?: string; links?: Named[] };
-const unsent = () => kept<Unsent[]>("unsent") ?? [];
-const note = (id: string, now?: Unsent) => keep("unsent", [...unsent().filter((m) => m.id !== id), ...(now ? [now] : [])], "now");
+const unsent = () => mine.kept<Unsent[]>("unsent") ?? [];
+const note = (id: string, now?: Unsent) => mine.keep("unsent", [...unsent().filter((m) => m.id !== id), ...(now ? [now] : [])], "now");
 /** An answer being written, by this page or another here. */
 interface Run {
   stop(): void;
@@ -335,7 +338,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       }
       if (chat !== open) {
         // Its conversation is none after all: what was written there meanwhile goes to the new one's box too.
-        putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? [], kept(`links:${chat}`) ?? []);
+        putBack("new", mine.kept(`text:${chat}`) ?? "", attached.get(chat) ?? [], mine.kept(`links:${chat}`) ?? []);
         go(undefined);
       }
       putBack(box, text, own);
@@ -497,7 +500,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
         const there = messages.find((m) => m.id === id);
         if (!current || there?.from !== "person") return;
         const out = takeOut(box, there);
-        const left = kept(`text:${box}`) || attached.get(box)?.length;
+        const left = mine.kept(`text:${box}`) || attached.get(box)?.length;
         // Written otherwise by now, that takes its place, unless the conversation went on from it.
         if (!out && left && there === messages.at(-1)) return;
         note(id);
@@ -619,7 +622,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               />
             </>
           ) : fresh ? (
-            <Hello canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={go} onPick={(idea) => (isIdea(kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
+            <Hello canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={go} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {linked && !old?.moving ? (
                 <Notice icon={Clock01Icon} title="This link is for a conversation from Alto's earlier chat">
                   <p>It is only in this browser. You can read it here, and move it to your account.</p>
@@ -1158,12 +1161,12 @@ function inFront(front: AssistantContext | null): string | undefined {
 const attached = new Map<string, Attached[]>();
 /** The words of a box, and what is linked in them, in place of those it had. The box shows them once it starts again. */
 function putIn(chat: string, text: string, links: Named[]) {
-  keep(`text:${chat}`, text || undefined);
-  keep(`links:${chat}`, links.length ? links : undefined);
+  mine.keep(`text:${chat}`, text || undefined);
+  mine.keep(`links:${chat}`, links.length ? links : undefined);
 }
 /** Puts words and files back in a box, before what is in it by now. The box shows them once it starts again. */
 function putBack(chat: string, text: string, files: Attached[], links = files.flatMap(({ name, link }): Named[] => (link ? [{ name, link }] : []))) {
-  const all = joined({ text, links }, { text: kept<string>(`text:${chat}`) ?? "", links: kept<Named[]>(`links:${chat}`) ?? [] });
+  const all = joined({ text, links }, { text: mine.kept<string>(`text:${chat}`) ?? "", links: mine.kept<Named[]>(`links:${chat}`) ?? [] });
   putIn(chat, all.text, all.links);
   const own = files.filter((f) => !f.link);
   if (own.length) attached.set(chat, [...own, ...(attached.get(chat) ?? [])]);
@@ -1174,12 +1177,12 @@ function takeOut(chat: string, { text, files }: Extract<Message, { from: "person
   // None where the page started again since: it keeps no files.
   const has = attached.get(chat);
   const left = has?.filter((h) => !files?.some((f) => f.name === h.name && f.data === h.data));
-  const parts = `\n\n${kept<string>(`text:${chat}`) ?? ""}\n\n`.split(`\n\n${text}\n\n`);
+  const parts = `\n\n${mine.kept<string>(`text:${chat}`) ?? ""}\n\n`.split(`\n\n${text}\n\n`);
   if (text ? parts.length < 2 : has && left?.length === has.length) return false;
   if (text) {
     // What only its own words linked goes with them.
     const rest = parts.join("\n\n").trim();
-    const links = kept<Named[]>(`links:${chat}`) ?? [];
+    const links = mine.kept<Named[]>(`links:${chat}`) ?? [];
     const named = byTags(rest, links);
     putIn(chat, rest, links.filter((n) => named.includes(n)));
   }
@@ -1223,11 +1226,11 @@ function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode
   read: (chat: string) => Promise<Message[]>;
 }) {
   // Words not sent yet come back with the conversation, after a restart of the page too.
-  const [text, setText] = useState(() => kept<string>(`text:${chat}`) ?? "");
-  const type = (next: string) => (setText(next), keep(`text:${chat}`, next || undefined));
+  const [text, setText] = useState(() => mine.kept<string>(`text:${chat}`) ?? "");
+  const type = (next: string) => (setText(next), mine.keep(`text:${chat}`, next || undefined));
   // The same box in another tab.
   useEffect(() => {
-    const changed = () => (setText(kept<string>(`text:${chat}`) ?? ""), setNamed(kept(`links:${chat}`) ?? []));
+    const changed = () => (setText(mine.kept<string>(`text:${chat}`) ?? ""), setNamed(mine.kept(`links:${chat}`) ?? []));
     addEventListener("storage", changed);
     return () => removeEventListener("storage", changed);
   }, [chat]);
@@ -1264,8 +1267,8 @@ function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode
     if (query !== undefined && !links.any && !links.waiting) sign.close();
   });
   /** All that was linked in this box, one of a name, also what the words name no more: an undo brings that back. */
-  const [named, setNamed] = useState<Named[]>(() => kept(`links:${chat}`) ?? []);
-  const name = (next: Named[]) => (setNamed(next), keep(`links:${chat}`, next.length ? next : undefined));
+  const [named, setNamed] = useState<Named[]>(() => mine.kept(`links:${chat}`) ?? []);
+  const name = (next: Named[]) => (setNamed(next), mine.keep(`links:${chat}`, next.length ? next : undefined));
   const link = ({ label, link }: LinkRow) => {
     if (!link) return links.ask();
     const own = nameFor(label, link, sign.rest, named);
@@ -1383,6 +1386,7 @@ async function start(): Promise<{ worker?: LiveWorker; first?: First; problem?: 
     const first = chat ? { chat, got: readChat(new LiveWorker(id), chat) } : undefined;
     // One that fails is read again once the list is here, which says why.
     first?.got.catch(() => {});
+    mine = await ownKept();
     return { worker: await opens, first };
   } catch (e) {
     return { problem: e instanceof CloudError && e.code === "signed-out" ? "Sign in to chat: your conversations are kept in your account." : errorText(e) };

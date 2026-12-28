@@ -14,6 +14,7 @@ import {
   guestOf,
   loadAccount,
   onAccount,
+  onSigningOut,
   resolvePath,
   signInPage,
 } from "./cloud";
@@ -1390,6 +1391,8 @@ export function launch(
     if (problem === "signed-out" && unread()) onRestart?.();
     else if (problem === "signed-out" || problem === "sign-in-required") found(null);
   });
+  // The app forgets what it keeps here of the person alone (alto-ui/own-kept), in no SDK type.
+  const offSigningOut = onSigningOut(() => iframe.contentWindow?.postMessage({ type: "alto:signing-out" }, origin));
   // The person's role in each LiveWorker this frame's calls reached, as the last answer said (null: not on it). The
   // first role heard is no change; a role after none (granted) is, and so is none after anything.
   const roles = new Map<string, Role | null>();
@@ -2501,6 +2504,7 @@ export function launch(
   return () => {
     disposed = true;
     offAccount();
+    offSigningOut();
     unseen(new CloudError("closed", "The app closed before it showed."));
     mine.delete(iframe);
     if (!mine.size && appFrames.get(app.id) === mine) appFrames.delete(app.id);

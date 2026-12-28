@@ -27,7 +27,7 @@ const assistants = new Map<string, PageAssistant>();
 /** A page's assistant: one for as long as the app's page lives, whichever of the person's pages it shows. */
 export function assistantOf(file: string): PageAssistant {
   let assistant = assistants.get(file);
-  if (!assistant) assistants.set(file, (assistant = new PageAssistant(`pages.chat.${file}`)));
+  if (!assistant) assistants.set(file, (assistant = new PageAssistant(file)));
   return assistant;
 }
 const SYSTEM = `You are the assistant in Pages, a document editor. The person you talk with has a page open beside this chat.

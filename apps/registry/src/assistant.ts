@@ -39,7 +39,7 @@ const assistants = new Map<string, RegistryAssistant>();
 /** A file's assistant, or with no file the start page's: one for as long as the app's page lives. */
 export function assistantOf(file = ""): RegistryAssistant {
   let assistant = assistants.get(file);
-  if (!assistant) assistants.set(file, (assistant = new RegistryAssistant(`registry.chat.${file}`)));
+  if (!assistant) assistants.set(file, (assistant = new RegistryAssistant(file)));
   return assistant;
 }
 

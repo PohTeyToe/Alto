@@ -39,7 +39,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
   const people = useHere(worker, state?.here, setContext);
   const names = useProfiles(worker, (state?.notes ?? []).flatMap((note) => note.by?.user ?? []));
   const me = people.find((person) => person.me)?.id;
-  const [assistant] = useState(() => new NotesAssistant(`baseline.chat.${worker.id}`));
+  const [assistant] = useState(() => new NotesAssistant(worker.id));
   assistant.desk = { notes: state?.notes ?? [], commands: canEdit ? commands : undefined };
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [removing, setRemoving] = useState<Note>();
