@@ -378,6 +378,8 @@ interface GuestAccount {
   rows?: number;
   /** One command needed more than that: what it holds for the next, today. */
   more?: number;
+  /** How often its facet ended today with a page connected and nobody said why. */
+  lost?: number;
   /** When it was last told there is nothing more for it: what reading it may cost is counted since the first time. */
   no?: number;
 }
@@ -1235,15 +1237,37 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The facet is gone, and not by this runner. It may have been idle, which is nothing; or it ended itself in the middle of
    * a command that needed more than the draft held (runtime.ts). The next one says so as it is attached, unless its isolate
-   * went too: then a call that failed with it does (`sure`), or that it had only just started.
+   * went too: then a call that failed with it does (`sure`), or that it had only just started. Else, were a page still
+   * connected to it, it wasn't idle, and what it wrote last isn't known (#guestUnsaid).
    */
   #guestLost(sure = false) {
     if (!isGuest(this.#meta()?.owner ?? "")) return;
     // Once for each: what else failed with it says so later.
     this.#ended++;
     if (sure || Date.now() - this.#attachedAt < GUEST_YOUNG_MS) this.#guestCut = true;
+    else if (this.#guestSockets) this.#guestSilent = true;
   }
   #guestCut = false;
+  #guestSilent = false;
+  /** The sockets pages have open on the facet, as it says (runtime.ts #tellOpen). */
+  #guestSockets = 0;
+  async platformGuestOpen(sockets: unknown, nth: unknown): Promise<void> {
+    if (typeof sockets === "number" && nth === this.#guestNth) this.#guestSockets = sockets;
+  }
+  /**
+   * What the draft held may all have been used, so none of it is given back: the day has it counted. The first
+   * GUEST_COST.losses times it isn't the draft's own spending: something of ours may have gone wrong. It holds no more for it.
+   */
+  async #guestUnsaid(): Promise<void> {
+    const a = this.#guestAccount();
+    if (!a || a.state !== "open" || !isGuest(this.#meta()?.owner ?? "")) return;
+    const held = Math.max(0, a.left);
+    const lost = (a.lost ?? 0) + 1;
+    this.#guestKeep({ ...a, spent: a.spent + (lost > GUEST_COST.losses ? held : 0), left: a.left - held, lost });
+    log("guest-lost", { app: this.#meta()?.app, lost, dollars: held / 1e6 });
+    await this.#guestAsking;
+    await this.#guestAsk();
+  }
   #attachedAt = 0;
   /**
    * A command needed more than the draft held, and nothing of it is kept: what it was billed counts as spent (`rows`; not
@@ -1270,8 +1294,9 @@ export class AppRunner extends DurableObject<Env> {
         const a = this.#guestAccount();
         if (!a || !isGuest(this.#meta()?.owner ?? "")) return void (this.#guestTimer = undefined);
         this.#guestSpend(((Date.now() - since) / 1000) * GUEST_COST.second);
-        const open = this.#open.size > 0 || (this.#attached && (await this.#withFacet((facet) => facet.__altoOpen()).catch(() => false)) === true);
+        // First: it finds out whether the facet is gone, and why, before anything is given back.
         if (this.#attached) await this.#guestCounted().catch(() => {});
+        const open = this.#open.size > 0 || (this.#attached && (await this.#withFacet((facet) => facet.__altoOpen()).catch(() => false)) === true);
         this.#guestTimer = undefined;
         if (open) return this.#guestClock();
         const meta = this.#meta();
@@ -1375,6 +1400,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#guestTold = { writes: 0, heard: 0, billed: 0 };
     // Higher than any this object gave before it was itself started again.
     this.#guestNth = Math.max(Date.now(), this.#guestNth + 1);
+    this.#guestSockets = 0;
     const [may, need] = this.#guestMay(this.#guestAccount());
     return { most: this.#kv.get<number>("guest-most") ?? GUEST.bytes, may, need, nth: this.#guestNth };
   }
@@ -2714,10 +2740,12 @@ export class AppRunner extends DurableObject<Env> {
         this.#attachedAt = Date.now();
         this.#budget.reset();
         const cut = this.#guestCut;
-        this.#guestCut = false;
+        const silent = this.#guestSilent;
+        this.#guestCut = this.#guestSilent = false;
         // Before the page sends the command again.
         if (typeof answer === "object") await this.#guestLarge(Math.max(0, answer.overran - told));
         else if (cut) await this.#guestLarge();
+        else if (silent) await this.#guestUnsaid();
       })();
       const done = () => {
         if (this.#attaching === run) this.#attaching = undefined;

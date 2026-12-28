@@ -1498,8 +1498,25 @@ function wrap(Base, name) {
       const accepted = acceptedSockets();
       for (let i = 0; i < accepted.length; i++) {
         const inAccept = own(accepted[i], 1);
-        if (inAccept(current) === store) apply(WS_LISTEN, own(accepted[i], 0), ["message", () => this.#wrote()]);
+        if (inAccept(current) !== store) continue;
+        const ws = own(accepted[i], 0);
+        apply(WS_LISTEN, ws, ["message", () => this.#wrote()]);
+        apply(WS_LISTEN, ws, ["close", () => this.#tellOpen()]);
+        apply(WS_LISTEN, ws, ["error", () => this.#tellOpen()]);
       }
+      this.#tellOpen();
+    }
+    /** Tells the supervisor of a guest's draft how many sockets the app has open that it accepted itself. They keep this facet awake: one that ends with any open wasn't idle (app-runner.ts #guestLost). */
+    #tellOpen() {
+      const state = this.#state;
+      const p = state.platform;
+      if (state.most === undefined || !p || typeof p.open !== "function") return;
+      const accepted = acceptedSockets();
+      let n = 0;
+      for (let i = 0; i < accepted.length; i++) if (apply(WS_STATE, own(accepted[i], 0), []) === 1) n++;
+      if (n === (state.openTold ?? 0)) return;
+      state.openTold = n;
+      p.open(n, state.nth).catch(() => {});
     }
     // A hibernated WebSocket's events run as the person who opened it, never as nobody's default (the owner).
     async webSocketMessage(ws, message) {
@@ -1709,6 +1726,7 @@ function wrap(Base, name) {
     }
     // The same in a guest's draft, and the rows Cloudflare bills for them (workers/cloud/guest-id.ts GUEST_COST).
     __altoBilled() {
+      if (this.#unattached()) return UNATTACHED_ANSWER;
       return [this.__altoWrites(), this.#state.billed ?? 0, this.#state.nth];
     }
     // Whether nothing was ever put in this file, and no WebSocket is open on it. Every table is empty, and so is the KV
