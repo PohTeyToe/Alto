@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { lstatSync, mkdirSync, statSync } from "node:fs";
+import { on } from "node:events";
+import { lstatSync, mkdirSync, statSync, watch } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { listenFetch } from "@assistant-ui/pinboard/node";
@@ -94,6 +95,27 @@ const defaultData = () => {
 };
 /** The data folder's name before the rename to altod (Dec 2026). */
 const OLD_DATA_NAME = "apposd";
+
+// Another init can have created altod.sqlite (one byte on exFAT) without writing its first page yet.
+// Give it the same second openStore gives a writer, then check the file as an existing database.
+async function waitForCreation(db: string) {
+  if (basename(db) !== "altod.sqlite") return;
+  const starting = () => {
+    const size = lstatSync(db, { throwIfNoEntry: false })?.size;
+    return size === 0 || size === 1;
+  };
+  if (!starting()) return;
+  checkPlace(db);
+  const watcher = watch(db, { signal: AbortSignal.timeout(1_000) });
+  try {
+    const changes = on(watcher, "change", { close: ["close"] });
+    while (starting()) {
+      if ((await changes.next()).done) break;
+    }
+  } finally {
+    watcher.close();
+  }
+}
 
 async function main(argv: string[]): Promise<number> {
   const command = argv[0];
@@ -186,6 +208,7 @@ async function main(argv: string[]): Promise<number> {
       throw new Usage("Pass --name with at least one visible character for init --password-stdin.");
 
     // Check for an owner before asking for input. Even an empty new database would hide an older host.
+    if (command === "init" && hasDatabase) await waitForCreation(db);
     let store = hasDatabase ? openStore(db, noOwner) : undefined;
     try {
       const existing = store?.owner();
@@ -198,8 +221,16 @@ async function main(argv: string[]): Promise<number> {
         if (!name) throw new Usage(`Give a name: ${altodCommand('init --name "Your Name"', values.data)}`);
       }
       if (!store) {
-        mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-        store = openStore(storePath(dataDir));
+        // An older host may have come back while we waited for input.
+        const setupDir = values.data ?? defaultData();
+        const setupDb = storePath(setupDir);
+        if (databaseExists(setupDb)) {
+          await waitForCreation(setupDb);
+          store = openStore(setupDb, noOwner);
+        } else {
+          mkdirSync(setupDir, { recursive: true, mode: 0o700 });
+          store = openStore(setupDb);
+        }
       }
       if (command === "init") {
         const created = store.createOwner({
