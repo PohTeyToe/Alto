@@ -20,7 +20,7 @@ export function TabTools({ file, name }: { file: TabFile; name: string }) {
     <HoverPreview label={`${name}'s tools`} pressShows className={`${previewPanel} w-90 max-w-[calc(100vw_-_32px)] p-1 [&_p]:m-0 [&_p]:py-1.5 [&_p]:px-2`} content={<Tools file={file} />}>
       <button
         type="button"
-        className="app-tab-tools relative flex-none w-5 h-5 mr-0.5 p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent text-(color:--kit-ink-2) leading-none font-normal outline-none [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1),color_150ms_cubic-bezier(0.215,0.61,0.355,1)] after:content-[''] after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:[translate:-50%_-50%] [&:is(:hover,:focus-visible,[aria-describedby])]:bg-hover [&:is(:hover,:focus-visible,[aria-describedby])]:text-ink"
+        className="app-tab-tools relative flex-none w-5 h-5 mr-0.5 p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent text-(color:--kit-ink-2) leading-none font-normal outline-none [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1),color_150ms_cubic-bezier(0.215,0.61,0.355,1)] after:content-[''] after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:[translate:-50%_-50%] [&:is(:hover,:focus-visible,[aria-describedby])]:bg-kit-press [&:is(:hover,:focus-visible,[aria-describedby])]:text-ink"
         aria-label={`${name}'s tools`}
         title=""
         onPointerDown={(e) => e.stopPropagation()}

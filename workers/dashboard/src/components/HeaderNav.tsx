@@ -1,4 +1,4 @@
-// Where the shell's pages are named. Home, which is Alto, is the first tab, always there (Layout.tsx HomeTab). The
+// Where the shell's pages are named. Home is the first tab, always there (Layout.tsx HomeTab). The
 // other, Explore, opens as a tab (tabs/tab-ids.ts PAGE_TABS), so the strip is where it shows while it is open; it is
 // picked in the sidebar, under New, from a phone's menu (both NavSidebar.tsx), and from a new tab's page
 // (start/NewTabPane.tsx). Two more open in a tab and are not listed here: Chat, which the assistant's face has, and

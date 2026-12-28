@@ -29,7 +29,6 @@ import { ConfirmDialog } from "../components/HomeSheets";
 import { BesidePage } from "../components/PagePanels";
 import { NARROW } from "../components/Panels";
 import { useKept } from "../lib/use-kept";
-import { STORE_PATH } from "../tabs/tab-ids";
 import { shown } from "../lib/timing-watch";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 import { useCloudSignIn } from "../lib/accounts";
@@ -94,7 +93,7 @@ export function Explore() {
           <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
         </PlacesHere>
       </div>
-      <BesidePage name="explore-app" title="Info" label={info?.app?.name ?? "App"} open={opened} onClose={close} onOpen={() => info && show(info)} customize={path === STORE_PATH}>
+      <BesidePage name="explore-app" title="Info" label={info?.app?.name ?? "App"} open={opened} onClose={close} onOpen={() => info && show(info)}>
         {info && (
           <ErrorBoundary resetOn={info.did} fallback={() => <p className="m-0 py-1 px-4 text-ui leading-ui text-kit-ink-2">Couldn't open this app's info. Reload to try again.</p>}>
             <Suspense>

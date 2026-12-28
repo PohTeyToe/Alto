@@ -3,7 +3,7 @@ import docs from "virtual:docs";
 import { FreshDocLink } from "./FreshDocLink";
 import legal from "virtual:legal";
 import storeApps from "virtual:store-apps";
-import { Button, Footer, Icon, IconButton, IconSwap, NavBar, SearchDialog } from "./ds";
+import { Button, Footer, Icon, IconSwap, NavBar } from "./ds";
 import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
@@ -122,8 +122,6 @@ export function Explore({ shell }: { shell?: InShell }) {
   const adding = (app: App) => shell?.store?.adding(app) === true;
   const [ownDark, setDark] = useState(() => !shell && theme() === "dark");
   const dark = shell ? shell.dark : ownDark;
-  // The shell's page has no bar: its search opens from a button beside its title.
-  const [finding, setFinding] = useState(false);
   // Which of the page's own pages this is (pages.ts), and which page of the docs.
   // A search can take the reader to a new section of the same article. pushState doesn't fire
   // hashchange, so keep the whole address for links that follow the current section.
@@ -225,9 +223,8 @@ export function Explore({ shell }: { shell?: InShell }) {
   const Main = shell ? "div" : "main";
   return (
     <>
-      {shell ? (
-        <SearchDialog {...search} open={finding} onClose={() => setFinding(false)} />
-      ) : (
+      {/* The shell has its own bar, with its own search. */}
+      {!shell && (
       <NavBar
         brand={
           <>
@@ -252,7 +249,7 @@ export function Explore({ shell }: { shell?: InShell }) {
       )}
       <Main className="ex-main">
         {page === "explore" ? (
-          <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} catalog={shell?.store?.catalog} link={linkTo} />
+          <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} catalog={shell?.store?.catalog} link={linkTo} />
         ) : page === "docs" ? (
           <ErrorBoundary
             resetOn={path}

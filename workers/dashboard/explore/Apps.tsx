@@ -13,7 +13,7 @@ import { STORE_NAME } from "../src/name";
 type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added: (app: App) => boolean; /** An app is being added: its button waits. */ adding: (app: App) => boolean; /** An app's details open beside the page, and not over it: whose are, by its DID. */ beside?: { open?: string } };
 
 /**
- * `apps`: what is listed. `end`: a button at the end of the title's row (the shell's page has its search there).
+ * `apps`: what is listed. `end`: a button at the end of the title's row (the Explore app has its search there).
  * `catalog`: where the list itself is, as data, linked under the apps, for whoever may read it.
  * `link`: a link to one of Alto's pages: the cards', and the docs', a row under Help.
  */

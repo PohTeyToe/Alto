@@ -3,9 +3,10 @@
 // last, over Home's wallpaper. Each is a tile: its picture over its name, as Home has its icons. A name typed in the field is searched for
 // here, in the page, as Search finds it (components/QuickOpen.tsx useFound).
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
-// (StartPane.tsx). At its top right are Customize and Apps, as on Home (components/PagePanels.tsx); Customize also says
+// (StartPane.tsx). At its top right is Apps, as on Home (components/PagePanels.tsx), and Customize, in More (components/MorePanel.tsx), also says
 // which of its parts the page has. Among the shell's pages is Create, as a widget (components/CreateWidget.tsx).
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
@@ -17,12 +18,13 @@ import { AccountButton } from "../components/HeaderMenus";
 import { usePages } from "../components/HeaderNav";
 import { Icon } from "../components/Icon";
 import { NavOpen } from "../components/NavSidebar";
-import { PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
+import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
 import { Wallpaper } from "../components/Wallpaper";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
 import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";
 import { mine } from "../lib/brought";
+import { openMore } from "../lib/more";
 import { openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { isAppItself } from "../lib/live-files";
 import { forkRefusal } from "../fork/fork";
@@ -95,7 +97,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
    */
   const go = (to: Where | undefined) => {
     if (!to) return;
-    if ("customize" in to) return panels.show("customize");
+    if ("customize" in to) return openMore("customize");
     if ("settings" in to) return goTo(to, navigate);
     if ("path" in to) {
       // An app that is the store has a tab of its own, which Explore's address opens (Layout.tsx).
@@ -111,6 +113,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const navOpen = useContext(NavOpen);
   const pane = useRef<HTMLDivElement>(null);
   const panels = usePagePanels("new-tab", pane);
+  const customize = useContext(CustomizeSlot);
   const tell = useContext(TellPanePanels);
   const sheet = panels.phone && !!panels.open;
   useLayoutEffect(() => {
@@ -274,14 +277,18 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
             return tab ? { tab } : undefined;
           })
         }
-      >
-        <section aria-labelledby="new-tab-parts">
-          <h3 id="new-tab-parts" className="m-0 text-ui leading-ui font-normal text-kit-ink-2">On this page</h3>
-          {parts.map((p) => (
-            <SwitchRow key={p.label} {...p} />
-          ))}
-        </section>
-      </PagePanels>
+      />
+      {active &&
+        customize &&
+        createPortal(
+          <section aria-labelledby="new-tab-parts">
+            <h3 id="new-tab-parts" className="m-0 text-ui leading-ui font-normal text-kit-ink-2">On this page</h3>
+            {parts.map((p) => (
+              <SwitchRow key={p.label} {...p} />
+            ))}
+          </section>,
+          customize,
+        )}
     </div>
   );
 }

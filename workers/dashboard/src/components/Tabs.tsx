@@ -12,7 +12,7 @@ const reducedMotion =
   typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : undefined;
 
 /** The reflection follows the pointer while the label and controls stay put. */
-export function lightTab(e: PointerEvent<HTMLElement>) {
+function lightTab(e: PointerEvent<HTMLElement>) {
   if (e.pointerType !== "mouse" || e.buttons || reducedMotion?.matches) return;
   const tab = e.currentTarget;
   tab.style.setProperty("--light-x", `${e.clientX - tab.getBoundingClientRect().left}px`);

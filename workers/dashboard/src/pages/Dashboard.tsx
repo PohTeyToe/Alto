@@ -11,7 +11,7 @@ import {
   useLongPress,
   type AppsItem,
 } from "../components/HomeSheets";
-import { useHomePanels } from "../components/PagePanels";
+import { openMore } from "../lib/more";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { WelcomeCard } from "../components/WelcomeCard";
@@ -151,7 +151,6 @@ export function Dashboard() {
   /** Home's layout as last saved (`saved`, below, names its icons as they are now), and, while an icon is dragged, as the drag has it. */
   const [keptHere, setSaved] = useState<SavedHome>({ order: [] });
   const view = useHomeView();
-  const panels = useHomePanels();
   const [dragged, setDragged] = useState<string[] | null>(null);
   /** The store's catalog, for the icons of its apps that aren't here (SLOTS). */
   const [catalog, setCatalog] = useState<CatalogApp[]>();
@@ -395,7 +394,7 @@ export function Dashboard() {
     void earlierHome().then((e) => {
       if (!e?.untold) return;
       void toldEarlier();
-      setAlert({ id: Date.now(), text: "Home is now the same on all your devices", detail: "This device's earlier Home is in Customize for 30 days", action: { label: "Customize", run: () => panels?.show("customize", true) } });
+      setAlert({ id: Date.now(), text: "Home is now the same on all your devices", detail: "This device's earlier Home is in Customize for 30 days", action: { label: "Customize", run: () => openMore("customize", true) } });
     }, () => {});
     void tellFull().then((full) => full && setAlert({ id: Date.now(), text: "Home is full", detail: "What you added last is on this device alone. Take something off Home to make room" }), () => {});
   }, [kept]);
@@ -945,7 +944,7 @@ export function Dashboard() {
           <MenuItem icon="cursor-02" disabled={!pickable.current.length} onClick={() => setPicked(pickable.current)}>Select all</MenuItem>
           {selected.length > 0 && <MenuItem icon="cancel-01" onClick={() => setPicked([])}>Deselect</MenuItem>}
           <MenuSeparator />
-          <MenuItem icon="magic-wand-01" onClick={() => panels?.show("customize")}>Customize</MenuItem>
+          <MenuItem icon="magic-wand-01" onClick={() => openMore("customize")}>Customize</MenuItem>
         </Menu>
       )}
       {/* On one of several picked icons: what the bar beside them does, for them all. */}

@@ -98,8 +98,8 @@ function OwnStart({ id, app }: { id: string; app: InstalledApp }) {
   );
 }
 
-/** The room Alto's own buttons take at the bar's end, in px: Search, Customize and Apps, and 6 before them. */
-const BAR_ROOM = 98;
+/** The room Alto's own buttons take at the bar's end, in px: Apps, and 6 before it. */
+const BAR_ROOM = 38;
 
 /** A button with words in the page's toolbar: as tall as its icon buttons, and lit as they are. */
 const barWord = "h-7 flex items-center gap-1.5 py-0 pr-2 border-0 rounded-full bg-transparent text-kit-ink text-ui leading-ui font-normal whitespace-nowrap outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'],[aria-pressed='true']):not(:disabled)]:bg-(color:--bar-hover) disabled:opacity-60 [&>svg]:flex-none [&>svg]:text-(color:--bar-icon)";
@@ -113,7 +113,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * A file-based app's start page: what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing. It is over Home's wallpaper, as a new tab's page
  * is, and has a bar over it: at its start the app, whose menu has what can be done with it, and at its end Pin, Download and
- * Fork, New, and Home's Search, Customize and Apps. App info, Updates, Tools and New open in panels beside the page (components/PagePanels.tsx).
+ * Fork, New, and Home's Apps. App info, Updates, Tools and New open in panels beside the page (components/PagePanels.tsx).
  * Under it is every file of the app on every host and here as a grid of cards: its home file,
  * the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
  * tab into the file, in its place. Under the pointer a card has Pin and More: Select, Share, Rename, Move to
@@ -487,7 +487,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     </>
   );
 
-  /** The app's own panels, beside Alto's two. */
+  /** The app's own panels, beside Alto's one. */
   const appPanels: PanelItem[] = !app
     ? []
     : [

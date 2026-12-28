@@ -1,4 +1,4 @@
-// Search, which ⌘K or Ctrl+K and the button beside Customize open (PagePanels.tsx): over the whole window under the tabs, as a phone's menu is
+// Search, which ⌘K or Ctrl+K and the button beside All tabs open (Layout.tsx): over the whole window under the tabs, as a phone's menu is
 // (NavSidebar.tsx NavMenu), a field across the top, and under it two parts: at the left everything that was found, by kind (apps, those not added yet too, drafts in Dev, Alto's places, guides, agent sessions, folders, and files on this device or any host),
 // at the right the one the pointer or the keyboard is on, large (FoundPreview.tsx), which a phone has no room for. Found by name
 // (alto-ui/find, as the Files app's search), never by what's in a file, and opened as Home and Alto's menus open it.
@@ -23,6 +23,7 @@ import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "
 import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
 import { useLiveSessions } from "../lib/file-agents";
 import { browseAt, openBrowse } from "../lib/open-browse";
+import { openMore } from "../lib/more";
 import { openAt, type OpenAt } from "../lib/opening";
 import { useOthers } from "../lib/use-others";
 import { hostsThat, useFiles } from "../files/use-files";
@@ -41,14 +42,14 @@ const SIDEBAR = "Sidebar";
 
 /**
  * Alto's own places: Settings itself (no pane's name says "settings"), its panes and what is in them as its own field
- * finds them (settings/panes.ts), Customize and what is in that (components/PagePanels.tsx), and Chat. What is in a
+ * finds them (settings/panes.ts), Customize and what is in that (components/MorePanel.tsx), and Chat. What is in a
  * pane is listed only for a name typed, as in Settings.
  */
 const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph: IconName } & Where)[] = [
   { key: "settings", name: "Settings", settings: "ai", meta: `${PRODUCT_NAME}'s settings.`, glyph: "settings-01" },
   ...SETTINGS_FINDS.map((f) => ({ key: f.key, name: f.name, within: f.within, settings: f.pane, setting: f.within && f.name, meta: f.within ? `In Settings, under ${f.within}.` : "A part of Settings.", glyph: f.icon })),
   { key: "customize", name: "Customize", customize: true, meta: "How Alto looks.", glyph: "magic-wand-01" },
-  ...["Theme", "Background", "Motion", SIDEBAR].map((name) => ({ key: `customize:${name}`, name, within: "Customize", customize: true as const, meta: "In Customize, on Home and new tabs.", glyph: "magic-wand-01" as const })),
+  ...["Theme", "Background", "Motion", SIDEBAR].map((name) => ({ key: `customize:${name}`, name, within: "Customize", customize: true as const, meta: "In Customize.", glyph: "magic-wand-01" as const })),
   { key: "chat", name: "Chat", path: "/chat", meta: "A conversation with the assistant, which makes apps.", glyph: "message-01" },
 ];
 
@@ -266,13 +267,13 @@ function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSea
 
 const sides = "pr-[max(16px,var(--safe-right))] pl-[max(16px,var(--safe-left))]";
 
-/** What it covers is inert, and going anywhere puts it away (both Layout.tsx). `onOver`: it is there, or has left. `onCustomize`: shows Customize, which is a panel of the page's. */
-export function QuickOpen({ onOver, onClose, onCustomize }: { onOver: (on: boolean) => void; onClose: () => void; onCustomize: () => void }) {
+/** What it covers is inert, and going anywhere puts it away (both Layout.tsx). `onOver`: it is there, or has left. */
+export function QuickOpen({ onOver, onClose }: { onOver: (on: boolean) => void; onClose: () => void }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const search = useSearch(query, (to) => {
     onClose();
-    if ("customize" in to) onCustomize();
+    if ("customize" in to) openMore("customize");
     else goTo(to, navigate);
   });
   const { shown, pick, on, notes } = search;

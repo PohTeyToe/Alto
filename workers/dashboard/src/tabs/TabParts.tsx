@@ -1,9 +1,8 @@
-// What a tab is drawn and closed with, wherever it is drawn: in the strip (Layout.tsx) and in all tabs (AllTabs.tsx).
+// What a tab is drawn and closed with, wherever it is drawn: in the strip (Layout.tsx), in all tabs (AllTabs.tsx) and in More (components/MorePanel.tsx).
 import { useNavigate } from "react-router";
 import { abandon } from "../lib/opening";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "./tab-ids";
 import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "./tabs";
-import { AltoFace } from "../components/AltoFace";
 import { AppIcon } from "../components/AppIcon";
 import { FileGlyph } from "../components/Glyph";
 import { Icon, type IconName } from "../components/Icon";
@@ -13,8 +12,7 @@ const PAGE_ICONS: Record<string, IconName> = { "page-agents": "robot-01", "page-
 
 /** A tab's picture: its app's icon, or for a file of the app the icon of its kind, as the sidebar and Search draw a file (Glyph.tsx). */
 export function TabIcon({ info, name, id, size }: { info: ReturnType<typeof useTabInfo>; name: string; id: string; size: number }) {
-  // Home is Alto.
-  if (id === HOME_TAB_ID) return <AltoFace size={size} />;
+  if (id === HOME_TAB_ID) return <Icon name="home-01" size={size} />;
   // A new tab's is a plus, as Base's TabStrip has it, and a page of the shell's its own icon.
   if (id === NEW_TAB_ID) return <Icon name="add-01" size={size} />;
   if (isPageTabId(id)) return <Icon name={PAGE_ICONS[id]!} size={size} />;
