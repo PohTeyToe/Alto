@@ -85,7 +85,7 @@ export function createSignIn(options: SignInOptions) {
   const clients = new Map<string, { client: Client; at: number }>();
   let fetching = 0;
   const codes = new Map<string, Code>();
-  const everyone = lockout(now);
+  const everyone = lockout();
   const known = new Map<string, ReturnType<typeof lockout>>();
   const lastUsed = new Map<string, number>();
   const requestKey = randomBytes(32);
@@ -102,7 +102,7 @@ export function createSignIn(options: SignInOptions) {
     const want = knownMac(id ?? "");
     if (!id || got.length !== want.length || !timingSafeEqual(got, want)) return everyone;
     let own = known.get(id);
-    if (!own) known.set(id, (own = lockout(now)));
+    if (!own) known.set(id, (own = lockout()));
     return own;
   };
 

@@ -38,7 +38,7 @@ export async function checkPassword(password: string, stored: string): Promise<b
  * (signin.ts guardOf). One check runs at a time: guesses sent together would all pass a check of the count made before any of them finished.
  * The rest wait their turn, so a double click's second try, the one the browser shows, is answered by the password too.
  */
-export function lockout(now: () => number = Date.now) {
+export function lockout(now: () => number = () => performance.now()) {
   let wrong = 0;
   let until = 0;
   let checking = false;
