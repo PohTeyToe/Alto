@@ -17,6 +17,7 @@
 // the person had there from before waits until the page has dropped its own, and then comes back.
 import { backend, CloudError } from "@alto-os/sdk";
 import { forget, keep, kept } from "./kept";
+import { NOBODY, OWN } from "./kept-names";
 
 export type Own = {
   /** What is kept under a key, for the page to show: once read, the page shows no other, so the next `keep` writes over it, as whoever it is now. */
@@ -38,9 +39,6 @@ export type Follow = {
   known(before: <T>(key: string) => T | undefined, now: ReadonlyMap<string, unknown>): void;
 };
 
-const OWN = "own ";
-/** Whose it is while nobody is signed in: somebody of their own. */
-const NOBODY = `${OWN}nobody `;
 /** Before the key, in a person's place: what waits until the page has dropped what it has under that key, as a list. */
 const LATER = "later ";
 /** From before it was kept by person: nobody knows whose it is, so nobody gets it. None is left after January 27, 2027 (kept.ts KEEP_DAYS). */

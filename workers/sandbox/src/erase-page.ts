@@ -12,6 +12,7 @@
 //   page   -> parent  alto:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
+import { BEGUN_CHANNEL, KEPT, NOBODY, OWN, unsentKey } from "../../../packages/ui/src/kept-names";
 import { SALT_RE } from "../../dashboard/src/lib/swbn/identity";
 import { originLabel } from "./config";
 import { copyOf, eraseCopy } from "./erase-copy";
@@ -52,18 +53,17 @@ addEventListener("message", (event) => {
 function eraseUnsent(file: unknown) {
   if (typeof file !== "string" || !file) throw new Error("Which file?");
   // The pages first: one that goes now would keep it again.
-  const pages = new BroadcastChannel("alto-begun");
+  const pages = new BroadcastChannel(BEGUN_CHANNEL);
   pages.postMessage({ file, over: true });
   pages.close();
-  for (const key of Object.keys(localStorage)) if (key.startsWith(`unsent:${file}:`)) localStorage.removeItem(key);
+  for (const key of Object.keys(localStorage)) if (key.startsWith(unsentKey(file))) localStorage.removeItem(key);
 }
 
-/** Under what each person's is kept, and nobody's, which stays (packages/ui/src/kept.ts, own-kept.ts). */
-const OWN = "appos-kept:own ";
+/** Each person's goes, and nobody's stays. */
 function eraseOwn(before: unknown) {
   if (typeof before !== "number") throw new Error("Until when?");
   for (const key of Object.keys(localStorage)) {
-    if (!key.startsWith(OWN) || key.startsWith(`${OWN}nobody `)) continue;
+    if (!key.startsWith(KEPT + OWN) || key.startsWith(KEPT + NOBODY)) continue;
     let at: unknown;
     try {
       at = (JSON.parse(localStorage.getItem(key)!) as { at?: unknown }).at;

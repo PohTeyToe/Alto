@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { brokeOver, carriedOut, errorText, refusedAs } from "./error-text";
 import type { Connection, Toast } from "./kit/toasts";
 import { since, type Thing, type Things } from "./since";
+import { BEGUN_CHANNEL, UNSENT, unsentKey } from "./kept-names";
 
 type Unmade = { unmade?: true | "account" };
 /** Whether Alto says that this file isn't made yet and starts in the page. In no SDK type. */
@@ -55,7 +56,6 @@ interface Left {
  * two may go. What would make all that was on a draft whose line was lost, as it may have been deleted, stays in the tab
  * alone, for the way to a sign-in and back.
  */
-const UNSENT = "unsent:";
 const allKey = (file: string) => `left:${file}`;
 /** As long as a draft made without an account is kept that nobody opens. */
 const KEPT_MS = 24 * 3600_000;
@@ -85,7 +85,7 @@ const unsentKeys = (file: string): string[] => {
   try {
     const all = Object.keys(localStorage).filter((key) => key.startsWith(UNSENT));
     for (const key of all) if (!leftIn(device, key)) localStorage.removeItem(key);
-    return all.filter((key) => key.startsWith(`${UNSENT}${file}:`));
+    return all.filter((key) => key.startsWith(unsentKey(file)));
   } catch {
     return [];
   }
@@ -164,7 +164,7 @@ export function beginning(file: LiveFile, name: string): Begun {
   let making: Promise<void> | undefined;
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((fn) => fn());
-  const others = typeof BroadcastChannel === "function" ? new BroadcastChannel("alto-begun") : undefined;
+  const others = typeof BroadcastChannel === "function" ? new BroadcastChannel(BEGUN_CHANNEL) : undefined;
   const is = (id: string) => {
     if (made) return;
     made = true;
@@ -281,7 +281,7 @@ class Queue<S> {
     for (const sent of this.sent) this.of.apply(draft, sent);
   };
   private get key() {
-    return `${UNSENT}${this.file}:${this.page}`;
+    return `${unsentKey(this.file)}${this.page}`;
   }
   /** Keeps what waits for the page after this one. */
   keep() {
@@ -538,7 +538,7 @@ export function useBegun<S, C>({ begun, queue: { queue, refused }, connection, c
     addEventListener("pageshow", back);
     document.addEventListener("visibilitychange", hidden);
     // Alto's erase page says so (workers/sandbox/src/erase-page.ts).
-    const told = typeof BroadcastChannel === "function" ? new BroadcastChannel("alto-begun") : undefined;
+    const told = typeof BroadcastChannel === "function" ? new BroadcastChannel(BEGUN_CHANNEL) : undefined;
     told?.addEventListener("message", (e: MessageEvent<{ file?: unknown; over?: unknown }>) => {
       if (e.data?.file !== queue.file || !e.data.over) return;
       back();
