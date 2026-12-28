@@ -136,13 +136,20 @@ interface First {
 }
 
 /**
+ * Whether what was sent before the connection stopped goes out once it is connected again (cloudTransport's
+ * keepCommandsOnStop). Off until an item's text merges (AUI-1349): it is sent whole, over what somebody else
+ * wrote there meanwhile.
+ */
+const KEEPS_OVER_STOP = false;
+
+/**
  * The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it (moveOf).
  * `file`: its id here, for a draft made without an account. `begun`: the file isn't made before the first change to it, and starts as `first`, which goes into it before that change.
  */
 function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: First }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options));
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, { ...begun?.options, keepCommandsOnStop: KEEPS_OVER_STOP }));
   const { state, getState, commands, invoke, outbox, connection: line, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold, ...(first && { initialState: first.state }) });
-  const sendMove = useMoveSend({ invoke, outbox });
+  const sendMove = useMoveSend({ invoke, outbox, connection: line });
   const canEdit = useCanWrite(worker);
   const [tab] = useState(() => newId());
   const profiles = useProfiles(worker, (state?.peers ?? []).map((p) => p.user));

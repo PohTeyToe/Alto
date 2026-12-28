@@ -83,7 +83,7 @@ function moveOf(id: string, to: string, file: () => Library, edit: (change: Edit
 export function useHosted(id: string, worker: LiveWorker, moveIn: boolean) {
   const [transport] = useState(() => cloudTransport<Library, Commands>(worker));
   const { state, getState, commands, invoke, outbox, connection } = useStatewire<Library | undefined, Commands>({ transport, optimistic });
-  const sendMove = useMoveSend({ invoke, outbox });
+  const sendMove = useMoveSend({ invoke, outbox, connection });
   const moved = useMoveIn(!!state && moveIn, () => [moveOf(id, worker.id, getState as () => Library, (change) => sendMove("edit", change))], MOVE_WORDS);
   // Shown once what is here went in or the person is asked: a change made before that would count as the file's own.
   const [shown, setShown] = useState(!moveIn);

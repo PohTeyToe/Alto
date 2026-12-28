@@ -27,7 +27,7 @@ import { CraftPanel } from "./craft";
 import { EMPTY, Files } from "./files";
 import { ago } from "alto-ui/ago";
 import { errorText } from "alto-ui/error-text";
-import { useCanWrite, Waiting } from "alto-ui/live";
+import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { ownKept, type Own } from "alto-ui/own-kept";
 import { useOnce } from "alto-ui/once";
 import { baseLink, baseName, baseOfText, baseText, hostOf, makerOf, plural, size, titleOf, took } from "./words";
@@ -769,6 +769,7 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
         </Bar>
       )}
       <main className="mx-auto max-w-6xl px-gutter pb-10">
+        {runs && <Offline connection={client.connection} unsaved={canEdit} className="my-3" />}
         {!runs ? (
           <Waiting connection={client.connection} worker={worker} loading="Loading the runs…" failed="The runs didn't load." />
         ) : place.run === undefined ? (

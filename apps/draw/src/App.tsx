@@ -156,7 +156,7 @@ function Pen({ color, size, onColor, onSize }: { color: string; size: number; on
 function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   const [transport] = useState(() => cloudTransport<BoardState, BoardCommands>(board));
   const { state, getState, commands, invoke, outbox, connection } = useStatewire<BoardState | undefined, BoardCommands>({ transport });
-  const sendMove = useMoveSend({ invoke, outbox });
+  const sendMove = useMoveSend({ invoke, outbox, connection });
   // The board kept for this file moves into it, into the person's own file only (move.ts).
   const moved = useMoveIn(!!state && !!kept && board.roles.includes("owner"), () => [moveOf(kept!, board.id, () => getState()!.strokes, (strokes) => sendMove("takeIn", strokes))], MOVE_WORDS);
   const [color, setColor] = useState(COLORS[0]);

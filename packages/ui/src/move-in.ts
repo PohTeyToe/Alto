@@ -64,42 +64,48 @@ export interface MoveIn {
  */
 export const MOVING = "move-in";
 
-/** useStatewire's `invoke` and `outbox`, the part used here: this package has no Statewire of its own. */
+/** useStatewire's `invoke`, `outbox` and `connection`, the part used here: this package has no Statewire of its own. */
 interface Wire {
   invoke(protocol: string, method: string, params: readonly unknown[], options: { localMeta: unknown }): Promise<unknown>;
   outbox: { entries: readonly { id: string; localMeta: unknown }[]; remove(id: string): void };
+  connection: { status: string };
 }
 
+/** What Statewire says of a command nobody knows the end of, for one it still holds. */
+const unanswered = () => Object.assign(new Error("The connection stopped."), { name: "StatewireSendError", failure: { fate: "lost" } });
+
 /**
- * Sends a move's commands, marked (MOVING). One that never left waits in Statewire's outbox and would go once connected
- * again, when another tab may have done the move and somebody changed or deleted what it brings: it is taken back, and
- * the move is what tries again.
+ * Sends a move's commands, marked (MOVING). Once the connection has stopped for good the move gives up, and tries again
+ * when it's asked to: meanwhile another tab may do it. Statewire would hold its commands until the page is connected
+ * again, when somebody may have changed or deleted what they bring: one that never left is taken back.
  */
-export function useMoveSend({ invoke, outbox }: Wire): (method: string, ...params: unknown[]) => Promise<unknown> {
-  const failed = useRef(false);
-  // As soon as the outbox lists it.
+export function useMoveSend({ invoke, outbox, connection }: Wire): (method: string, ...params: unknown[]) => Promise<unknown> {
+  const waiting = useRef(new Set<(e: Error) => void>()).current;
+  const stopped = connection.status === "stopped";
   useEffect(() => {
-    if (!failed.current) return;
+    if (!stopped) return;
     for (const entry of outbox.entries) {
       if (entry.localMeta !== MOVING) continue;
       try {
         outbox.remove(entry.id);
       } catch {
-        // On its way after all.
+        // It left: whether it arrived, the file says once connected again.
       }
     }
-  });
-  const [, again] = useState(0);
-  return (method, ...params) => {
-    failed.current = false;
-    return invoke("default", method, params, { localMeta: MOVING }).catch((e: unknown) => {
-      if (carriedOut(e) === "no") {
-        failed.current = true;
-        again((n) => n + 1);
-      }
-      throw e;
+    // After what was taken back has said so itself.
+    const rest = setTimeout(() => {
+      for (const give of waiting) give(unanswered());
+      waiting.clear();
     });
-  };
+    return () => clearTimeout(rest);
+  });
+  return (method, ...params) =>
+    new Promise((resolve, reject) => {
+      waiting.add(reject);
+      void invoke("default", method, params, { localMeta: MOVING })
+        .then(resolve, reject)
+        .finally(() => waiting.delete(reject));
+    });
 }
 
 /** A move under way: where to, a mark of each part as it went, those the file hasn't said yes to, a mark of the whole's own, and who could open the file when it was let go in. */

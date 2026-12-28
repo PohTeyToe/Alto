@@ -38,3 +38,6 @@ minimumReleaseAgeExclude:
 # file's real end. Its JavaScript only, not the kernel, whose source is kept as it's published (apps/code/linux/source.ts).
 patchedDependencies:
   unkernel: patches/unkernel.patch
+  # statewire: keepCommandsOnStop, which cloudTransport turns on (https://github.com/assistant-ui/harness-sdk/pull/1114).
+  # Goes once 0.38.4, which has it, is in.
+  statewire@0.38.3: patches/statewire@0.38.3.patch

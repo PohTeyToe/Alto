@@ -2,6 +2,8 @@
    here is the page around it: the editor fills the frame. */
 @import "@ui-sdk/core/layer.css";
 @import "./base/base.css";
+@import "alto-ui/kit/shared.css";
+@import "alto-ui/kit/toasts.css";
 
 html, body, #root, .docs { height: 100%; }
 body { margin: 0; background: var(--os-surface); }

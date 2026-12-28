@@ -6,6 +6,7 @@
 import "./styles.css";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
+import { Toasts } from "alto-ui/kit/toasts";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -39,9 +40,16 @@ const useWide = () =>
     () => wide.matches,
   );
 
+/**
+ * Whether what was sent before the connection stopped goes out once it is connected again (cloudTransport's
+ * keepCommandsOnStop). Off until a block's text merges (AUI-1349): it is sent whole, over what somebody else
+ * wrote there meanwhile.
+ */
+const KEEPS_OVER_STOP = false;
+
 function Doc({ worker }: { worker: LiveWorker }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, { keepCommandsOnStop: KEEPS_OVER_STOP }));
+  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = worker.roles.includes("owner") || worker.roles.includes("editor");
   const [saving, setSaving] = useState(0);
   const [problem, setProblem] = useState<string>();
@@ -144,6 +152,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
   );
   return (
     <div className="os-root docs" onPaste={paste} onKeyDown={undoPaste}>
+      <Toasts connection={connection} canEdit={canEdit} toasts={[]} onClose={() => {}} />
       {editor}
     </div>
   );

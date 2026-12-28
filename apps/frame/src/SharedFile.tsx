@@ -106,12 +106,19 @@ function Notice() {
   );
 }
 
+/**
+ * Whether what was sent before the connection stopped goes out once it is connected again (cloudTransport's
+ * keepCommandsOnStop). Off until a layer's text merges (AUI-1349): it is sent whole, over what somebody else
+ * wrote there meanwhile.
+ */
+const KEEPS_OVER_STOP = false;
+
 export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; viewport: Storage; kept?: KeptDesign }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, { keepCommandsOnStop: KEEPS_OVER_STOP }));
   const { state, getState, commands, invoke, outbox, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const saved = useSavedViewport(viewport);
 
-  const sendMove = useMoveSend({ invoke, outbox });
+  const sendMove = useMoveSend({ invoke, outbox, connection });
   // This device's design goes into the file (move.ts); the copy here goes once all of it is in.
   const moved = useMoveIn(
     state !== undefined && !!kept,

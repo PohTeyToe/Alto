@@ -286,7 +286,7 @@ type Source = {
 function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, getState, commands, invoke, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
-  const sendMove = useMoveSend({ invoke, outbox });
+  const sendMove = useMoveSend({ invoke, outbox, connection });
   const canEdit = useCanWrite(worker);
   const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, (...dump) => sendMove("takeIn", ...dump))), MOVE_WORDS);
   if (!state) return <Waiting connection={connection} worker={worker} loading="Loading the dump…" failed="The dump didn't load." />;

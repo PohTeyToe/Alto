@@ -50,14 +50,21 @@ function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { 
 }
 
 /**
+ * Whether what was sent before the connection stopped goes out once it is connected again (cloudTransport's
+ * keepCommandsOnStop). Off until a note's text merges (AUI-1349): it is sent whole, over what somebody else
+ * wrote there meanwhile.
+ */
+const KEEPS_OVER_STOP = false;
+
+/**
  * The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it
  * (movesOf). `begun`: the file isn't made before the first change to it (alto-ui/begun); `first`: the stickies a page before
  * this one in the tab put up and couldn't save.
  */
 function LiveBoard({ worker, file, moveIn, begun, first }: { worker: LiveWorker; file?: string; moveIn: string[]; begun?: Begun; first?: State }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, begun?.options));
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, { ...begun?.options, keepCommandsOnStop: KEEPS_OVER_STOP }));
   const { state, getState, commands, invoke, outbox, connection: line } = useStatewire<State | undefined, Commands>({ transport, optimistic, ...(first && { initialState: first }) });
-  const sendMove = useMoveSend({ invoke, outbox });
+  const sendMove = useMoveSend({ invoke, outbox, connection: line });
   const sent = useRef(false);
   const send = useRef<Send>(commands);
   send.current = begun ? noting(commands, sent) : commands;

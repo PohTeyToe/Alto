@@ -11,6 +11,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - Install `statewire` 0.38.3 beside it: before 0.38.2, sorting, reversing or moving objects in a host's state list could
   leave one there twice and lose another. An element of a list that has moved or gone can't be written to any more: read
   it again after changing the list. Pages and hosts on 0.38.1 and 0.38.3 work with each other.
+- `cloudTransport`: what was sent before the connection stopped ("Disconnected") isn't given up any more. It goes out once
+  connected again, each command once, and its promise stays open until then, so say on the page that it is disconnected.
+  Turn it off with `keepCommandsOnStop: false` where a command sets a whole text that somebody else may have changed
+  meanwhile. It needs statewire 0.38.4: with an earlier one such a command fails with "lost", as before.
 
 ## 0.0.12
 

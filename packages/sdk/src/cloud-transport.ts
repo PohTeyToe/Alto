@@ -22,6 +22,8 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
   let deleted = false;
   return StatewireHttp<TState, TCommands>({
     refusalGraceMs: REFUSAL_GRACE_MS,
+    // "Disconnected" loses nothing: once connected again they go under their own numbers, each once.
+    keepCommandsOnStop: true,
     ...options,
     // A backend path, not a URL: only the LiveWorker understands it. The one it had here: a file that is still to be made
     // when its page starts (alto-ui/begun) has another by the time the page connects.

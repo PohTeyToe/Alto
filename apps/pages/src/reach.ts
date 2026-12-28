@@ -6,9 +6,14 @@ import type { Commands, State } from "../backend/src/host";
 import { toText } from "./clip";
 
 export async function reach<T>(actor: string, act: (state: State, commands: StatewireClient<State | undefined, Commands>["commands"]) => T | Promise<T>): Promise<T> {
-  const client = new StatewireClient<State | undefined, Commands>({ transport: cloudTransport<State, Commands>(await alto.liveWorkers.open(actor)) });
+  const worker = await alto.liveWorkers.open(actor);
+  // Nobody presses Try again on this connection: when it stops (the page is gone, or closed to the person), what was sent fails.
+  const client = new StatewireClient<State | undefined, Commands>({ transport: cloudTransport<State, Commands>(worker, { keepCommandsOnStop: false }) });
   try {
-    return await act(await client.until(), client.commands);
+    const state = await client.until().catch(() => {
+      throw new Error("That page can't be reached. It may be gone, or closed to you.");
+    });
+    return await act(state, client.commands);
   } finally {
     client.dispose();
   }
