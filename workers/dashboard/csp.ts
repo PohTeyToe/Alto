@@ -19,7 +19,7 @@ const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(scriptHash))).join(
  * issuer's origin is listed; nothing else is, but on the sign-in page that posts to Alto Desktop (`formTo`: a port of
  * this computer's, handoff.ts).
  *
- * `script`: the hash of one more inline script the build made (worker.ts loadFirstPage).
+ * `scripts`: the hashes of more inline scripts the build made (worker.ts loadFirstPage).
  *
  * `broker`: this host's DBAT broker (dbat.ts, /dbat/frame), the one page of its own the shell frames.
  *
@@ -31,7 +31,7 @@ const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(scriptHash))).join(
  */
 const REMOTE_BROKERS = [`https://*${REMOTE_BROKER_PATH}`, `http://localhost:*${REMOTE_BROKER_PATH}`, `http://127.0.0.1:*${REMOTE_BROKER_PATH}`].join(" ");
 
-export function csp(apps: string, issuer?: string, broker?: string, formTo?: string, script?: string): string {
+export function csp(apps: string, issuer?: string, broker?: string, formTo?: string, scripts?: string): string {
   let accounts = "";
   try {
     if (issuer) accounts = ` ${new URL(issuer).origin}`;
@@ -40,7 +40,7 @@ export function csp(apps: string, issuer?: string, broker?: string, formTo?: str
   }
   return [
     "default-src 'self'",
-    `script-src 'self' ${inline}${script ? ` ${script}` : ""}`,
+    `script-src 'self' ${inline}${scripts ? ` ${scripts}` : ""}`,
     "style-src 'self' 'unsafe-inline'",
     // data: Welcome's font, in the page of a first visit (scripts/first-home.ts).
     "font-src 'self' data:",

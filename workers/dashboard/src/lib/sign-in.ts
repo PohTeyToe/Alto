@@ -74,8 +74,8 @@ export function backTo(failed: boolean): string | undefined {
   return kept && kept.path + (kept.hash ?? "");
 }
 
-/** In this tab: when the person pressed Alto's own Sign in here. */
-const PRESSED = "alto:sign-in-pressed";
+/** In this tab: when the person pressed Alto's own Sign in here. Welcome in the page of a first visit sets it too (welcome-page.ts). */
+export const PRESSED = "alto:sign-in-pressed";
 const PRESSED_MS = 10 * 60_000;
 /**
  * Whether the sign-in that is read now is one that was begun here, by a press of Alto's own Sign in: asked once, by the next

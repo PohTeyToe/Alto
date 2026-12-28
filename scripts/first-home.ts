@@ -2,7 +2,8 @@
 // components draw it (workers/dashboard/src/first-home.tsx); the Worker answers a browser with it that has no sign-in
 // (workers/dashboard/worker.ts firstHome). Every build draws it, so nobody keeps a copy of anything: Home in each look,
 // the rules it uses of the shell's own stylesheet, and its icons. The whole stylesheet comes after it, so on a slow line
-// Home shows some seconds before the shell's scripts and styles are here.
+// Home shows some seconds before the shell's scripts and styles are here. In front of it is Welcome
+// (workers/dashboard/src/components/Welcome.tsx), the first thing in the page, so it shows while the rest still comes.
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +20,7 @@ const LOOKS = [
   { name: "desk light", width: 1440, scheme: "light" },
   { name: "desk dark", width: 1440, scheme: "dark" },
 ];
-type Drawn = { html: string; script: string; font: { name: string; file: string }; icons: string[] };
+type Drawn = { html: string; script: string; welcome: string; welcomeScript: string; font: { name: string; file: string }; icons: string[] };
 
 /** The shell's modules for Node: what a store gives a component is what it gives the server, and an open popup is nowhere. */
 const forNode: Plugin = {
@@ -95,7 +96,9 @@ export function rulesFor(css: string, html: string): string {
 
 /** A press shows on what was pressed until the shell opens it; the shell itself stays out of the way until it takes over. */
 const OWN_CSS = `#first{position:fixed;inset:0;z-index:1}#first [aria-busy]{opacity:.5}#first~#root{visibility:hidden}`;
-/** Welcome's font comes after the picture, in the page too, and its words wait for it: in another they would stand elsewhere. The link to the stylesheet comes last, so it says that the whole font is there. */
+/** Welcome where no script runs: its words and Sign in, which are plain HTML. */
+const NO_SCRIPT = `<noscript><style>#welcome{display:flex!important}#welcome [data-guest]{display:none}</style></noscript>`;
+/** The Welcome board's font comes after the picture, in the page too, and its words wait for it: in another they would stand elsewhere. The link to the stylesheet comes last, so it says that the whole font is there. */
 const FONT_CSS = `#first:not(:has(~link)) [data-welcome] *{color:transparent!important}`;
 
 export function firstHome(): Plugin {
@@ -133,7 +136,7 @@ export function firstHome(): Plugin {
             return JSON.parse(stdout) as Drawn;
           };
           const drawn = await Promise.all(LOOKS.map(draw));
-          const { script, font, icons } = drawn[0]!;
+          const { script, welcome, welcomeScript, font, icons } = drawn[0]!;
           const files = appIcons(publicDir);
           const inPage = (html: string) =>
             icons.reduce((all, icon) => {
@@ -147,10 +150,10 @@ export function firstHome(): Plugin {
           const face = `@font-face{font-family:"${font.name}";src:url("data:font/woff2;base64,${Buffer.from(file.source).toString("base64")}");font-weight:100 900;font-display:block}`;
           // What a part that loads later leaves in its place is for a server that goes on: nothing here does.
           const pages = drawn.map((d) => inPage(d.html).replace(/<template\b[^>]*><\/template>|<!--.*?-->/g, ""));
-          const rules = rulesFor(css, pages.join("")) + OWN_CSS + FONT_CSS;
+          const rules = rulesFor(css, welcome + pages.join("")) + OWN_CSS + FONT_CSS;
           const page = index
             .replace(link[0], () => `<style>${rules}</style>`)
-            .replace('<div id="root"></div>', () => `${pages.map((html, i) => `<template data-first="${LOOKS[i]!.name}">${html}</template>`).join("")}<div id="root"></div><script data-first-home>${script}</script><style data-first-font>${face}</style>${link[0]}`);
+            .replace('<div id="root"></div>', () => `${welcome}${NO_SCRIPT}<script data-first-home>${welcomeScript}</script>${pages.map((html, i) => `<template data-first="${LOOKS[i]!.name}">${html}</template>`).join("")}<div id="root"></div><script data-first-home>${script}</script><style data-first-font>${face}</style>${link[0]}`);
           if (!page.includes("data-first-home")) throw new Error("first-home: index.html has no root");
           this.emitFile({ type: "asset", fileName: "first-home.html", source: page });
           // The Worker answers with it compressed: our pages say no-transform, so Cloudflare compresses none of them.

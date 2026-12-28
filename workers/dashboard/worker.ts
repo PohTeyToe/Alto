@@ -502,19 +502,19 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
   }
 }
 
-/** Home in the page itself, as the build drew it (scripts/first-home.ts), and the hash of the script that shows it, for the page's policy. */
-let firstPage: (CachedAsset & { script: string }) | undefined;
+/** Home in the page itself, as the build drew it (scripts/first-home.ts), and the hashes of its scripts, which show it and Welcome in front of it, for the page's policy. */
+let firstPage: (CachedAsset & { scripts: string }) | undefined;
 async function loadFirstPage(env: Env, url: string) {
   if (firstPage) return firstPage;
   // Without its ".html", which Workers static assets redirect.
   const [r, small] = await Promise.all(["/first-home", "/first-home.html.br"].map((path) => env.ASSETS.fetch(new Request(new URL(path, url))).catch(() => undefined)));
   const html = (await r?.text()) ?? "";
   const body = small?.ok && !(small.headers.get("Content-Type") ?? "").startsWith("text/html") ? await small.arrayBuffer() : undefined;
-  const script = /<script data-first-home>([\s\S]*?)<\/script>/.exec(html)?.[1];
+  const scripts = [...html.matchAll(/<script data-first-home>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
   // A build without it answers with the shell's page.
-  if (!r?.ok || !body || !script) return undefined;
+  if (!r?.ok || !body || !scripts.length) return undefined;
   const link = extractShellLinks(html);
-  return (firstPage = { body, contentType: "text/html; charset=utf-8", etag: r.headers.get("ETag") ?? undefined, headers: link ? { Link: link } : undefined, script: await scriptHash(script) });
+  return (firstPage = { body, contentType: "text/html; charset=utf-8", etag: r.headers.get("ETag") ?? undefined, headers: link ? { Link: link } : undefined, scripts: (await Promise.all(scripts.map(scriptHash))).join(" ") });
 }
 
 /** That page, compressed as the build has it: it is ten times as large without, and Cloudflare compresses none of our pages (no-transform). */
@@ -1633,7 +1633,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
     h.set("Content-Security-Policy", "sandbox; default-src 'none'");
   } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env, request), `${requestUrl.origin}/dbat/frame`, formTo ?? undefined, pathname === "/" ? firstPage?.script : undefined));
+    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env, request), `${requestUrl.origin}/dbat/frame`, formTo ?? undefined, pathname === "/" ? firstPage?.scripts : undefined));
     // No other site's window keeps a handle on the shell's; the popups it opens itself (a connection's sign-in) keep theirs.
     h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     // no-transform: no proxy rewrites the page, Cloudflare's own included (it put its analytics beacon into alto-os.com's

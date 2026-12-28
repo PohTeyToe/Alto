@@ -1,0 +1,59 @@
+/** What this browser answered to Welcome (components/Welcome.tsx): "asked" while it waits for an answer, then "done". */
+export const WELCOME_KEY = "alto:welcome";
+
+/**
+ * Shows Welcome in front of Home, or takes it out of the page, before the page is first painted. The page has this
+ * function in it as it is written here (scripts/first-home.ts), so it uses nothing but what it is handed. The Worker
+ * sends it only to Home itself and a browser without a sign-in (worker.ts mayBeFirst). Of those it is for whoever has
+ * nothing of Alto's here yet, or saw it and hasn't answered. Not for an installed Alto or Alto for Mac: they had it
+ * from somewhere. Where storage is blocked nothing is known, and it shows each time.
+ */
+export function showWelcome(key: string, pressed: string): void {
+  const page = document.getElementById("welcome") as HTMLDialogElement;
+  let known = "altoDesktop" in window || matchMedia("(display-mode: standalone)").matches || !!(navigator as Navigator & { standalone?: boolean }).standalone;
+  try {
+    const was = localStorage.getItem(key);
+    known ||= was ? was !== "asked" : Object.keys(localStorage).some((k) => /^alto[:-]/.test(k));
+    if (!known) localStorage.setItem(key, "asked");
+  } catch {
+    /* blocked */
+  }
+  if (known) return page.remove();
+  const answered = () => {
+    try {
+      localStorage.setItem(key, "done");
+    } catch {
+      /* blocked */
+    }
+  };
+  // As a guest, with the button or Escape: Home is under it.
+  page.addEventListener("close", () => {
+    answered();
+    page.remove();
+  });
+  page.querySelector("[data-guest]")!.addEventListener("click", () => page.close());
+  // A file dragged in is for Home, which opens it.
+  addEventListener("dragenter", (e) => e.dataTransfer?.types.includes("Files") && page.open && page.close(), true);
+  // One sign-in for a double tap (lib/sign-in.ts leave), until the page comes back.
+  const signIn = page.querySelector<HTMLElement>("[data-sign-in]")!;
+  signIn.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (signIn.ariaBusy) return e.preventDefault();
+    signIn.ariaBusy = "true";
+    answered();
+    try {
+      sessionStorage.setItem(pressed, String(Date.now()));
+    } catch {
+      /* blocked */
+    }
+  });
+  addEventListener("pageshow", (e) => e.persisted && signIn.removeAttribute("aria-busy"));
+  const video = page.querySelector<HTMLElement>("[data-video]");
+  video?.addEventListener("click", () => {
+    const player = Object.assign(document.createElement("video"), { src: video.dataset.video, controls: true, autoplay: true, playsInline: true, className: video.className });
+    player.setAttribute("aria-label", "The video about Alto");
+    video.replaceWith(player);
+    player.focus();
+  });
+  page.showModal();
+}
