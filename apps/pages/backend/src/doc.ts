@@ -525,9 +525,59 @@ export function readEdit(input: unknown, page: Page): Edit {
   return edit;
 }
 
-/** The marks in a block's inline Markdown, or (1) a character written plainly, which is none. */
-const MARKS = /(\\[\s\S])|\*+|~~|==|`|<\/?(?:u|color|bg)(?: \w+)?>|\[|\]\([^)]*\)/g;
-const unmarked = (text: string) => text.replace(MARKS, (_, plain?: string) => plain ?? "");
+/** The most characters a link's address has. */
+export const MAX_LINK = 2000;
+/** What ends an address that has had a ")" already: a space, or what begins a mark or an escape. */
+const OVER = /[\s[<\\*`]|~~|==/y;
+/**
+ * Where the link whose address starts at `start` ends: its ")", or -1. An address can hold pairs of parentheses, as
+ * agents and other apps write them. Pages wrote a "(" as it is and its ")" as "%29" until Dec 2026, also a "(" with no
+ * ")" at all: such a link ends at the first ")". The page reads and writes links with this (src/inline.ts), and two
+ * people's changes are laid together with it (below).
+ */
+export function linkEnd(text: string, start: number): number {
+  let depth = 0;
+  let first = -1;
+  // Three times as long: each parenthesis can be written as three characters.
+  for (let i = start; i < text.length && i - start <= 3 * MAX_LINK; i++) {
+    const ch = text[i]!;
+    OVER.lastIndex = i;
+    if (ch === ")") {
+      if (!depth) return i;
+      if (first < 0) first = i;
+      depth--;
+    } else if (ch === "(") depth++;
+    else if (depth && text.startsWith("%29", i)) depth--;
+    else if (/\s/.test(ch) || (first >= 0 && OVER.test(text))) break;
+  }
+  return first < 0 ? text.indexOf(")", start) : first;
+}
+
+/** What marks a block's inline Markdown, or (1) a character written plainly, which is none. A link's end is as far as its "](". */
+const MARKS = /(\\[\s\S])|\*+|~~|==|`|<\/?(?:u|color|bg)(?: \w+)?>|\[|\]\(/g;
+/** The marks in a block's inline Markdown, a link's end with its address, and where each starts. */
+function marksIn(text: string): { index: number; mark: string; plain?: string }[] {
+  const out: { index: number; mark: string; plain?: string }[] = [];
+  let to = 0;
+  for (const { 0: mark, 1: plain, index } of text.matchAll(MARKS)) {
+    // Inside a link's address.
+    if (index < to) continue;
+    const end = mark === "](" ? linkEnd(text, index + 2) : index + mark.length - 1;
+    if (end < 0) continue;
+    to = end + 1;
+    out.push({ index, mark: text.slice(index, to), ...(plain && { plain }) });
+  }
+  return out;
+}
+function unmarked(text: string): string {
+  let out = "";
+  let at = 0;
+  for (const { index, mark, plain } of marksIn(text)) {
+    out += text.slice(at, index) + (plain ?? "");
+    at = index + mark.length;
+  }
+  return out + text.slice(at);
+}
 /** The marks of `marked` on `words`, which somebody changed meanwhile. Undefined where the words they were on are gone. */
 function remarked(marked: string, words: string): string | undefined {
   const d = stretch(unmarked(marked), words);
@@ -536,12 +586,12 @@ function remarked(marked: string, words: string): string | undefined {
   let written = 0;
   let at = 0;
   let last = 0;
-  for (const mark of marked.matchAll(MARKS)) {
-    if (mark[1]) continue;
-    at += mark.index - last;
-    last = mark.index + mark[0].length;
+  for (const { index, mark, plain } of marksIn(marked)) {
+    if (plain) continue;
+    at += index - last;
+    last = index + mark.length;
     const to = at <= d.from ? at : at >= d.to ? at + d.toB - d.to : d.toB;
-    out += words.slice(written, to) + mark[0];
+    out += words.slice(written, to) + mark;
     written = to;
   }
   return out + words.slice(written);
