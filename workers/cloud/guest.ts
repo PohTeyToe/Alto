@@ -8,7 +8,7 @@
 // All that changes the list runs one after the other (#one). Each step may be cut off by a restart, and is then done
 // again by the alarm: a draft leaves the list last.
 import { DurableObject } from "cloudflare:workers";
-import { GUEST, GUEST_APPS, GUEST_COST, GUEST_NO_MS, askAgainAt, guestCookie, guestOf, isGuest, newGuest, nextDay } from "./guest-id";
+import { GUEST, GUEST_APPS, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, guestCookie, guestOf, isGuest, newGuest, nextDay } from "./guest-id";
 import { appRunner, appStore, keptDid, didBatch, storageDid, type StorageDid } from "./did-alias";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../dashboard/src/lib/cloud-headers";
@@ -398,8 +398,8 @@ export class Guest extends DurableObject<Env> {
 
 /** How far two machines' clocks may be apart. */
 const CLOCKS_MS = 60_000;
-/** What there has to be for a new draft: its making, its first start and what it then holds, or it would be read-only as it is made. */
-const FIRST_USE = GUEST_COST.make + GUEST_COST.start + GUEST_COST.hold + GUEST_COST.command + 2 * GUEST_COST.batch;
+/** What there has to be for a new draft: its making, its first start, what it then holds and the time its first page pays for (app-runner.ts #guestPays), or it would be read-only as it is made. */
+const FIRST_USE = GUEST_COST.make + GUEST_COST.start + GUEST_COST.hold + GUEST_COST.command + 2 * GUEST_COST.batch + (GUEST_SLICE_MS / 1000) * GUEST_COST.second;
 
 /** What the day (UTC) cost so far, as GUEST_COST counts. Drafts give back what they don't use: whether it is spent is seen from this each time. */
 interface Day {

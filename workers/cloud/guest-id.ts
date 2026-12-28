@@ -77,17 +77,23 @@ export const GUEST_COST = {
   make: 100,
   /** The first use of a draft on a day starts its Dynamic Worker. */
   start: 2_000,
-  /** A second awake: 128 MB at $12.50 per million GB-s. */
-  second: 1.6,
+  /**
+   * A second awake: 128 MB at $12.50 per million GB-s, twice, for the runner and the app inside it, which are billed each for
+   * itself. While a page is only open the runner sleeps, and it is half of this (measured Dec 28, 2026). Counted in full
+   * until an hour of drawing is held against Cloudflare's numbers.
+   */
+  second: 3.2,
   /** A row written, as Cloudflare counts them (its cursor says so), and its part of the platform's own. */
   row: 1.1,
-  /** A request: two Workers' and up to four objects' ($1.20 a million), and 90 ms of CPU. */
-  request: 3,
+  /** A request: two Workers' and up to four objects' ($1.20 a million), 90 ms of CPU, and the row that keeps this account. */
+  request: 4,
   /** A WebSocket message: a twentieth of an object's request, and half a ms of CPU. */
   message: 0.02,
 } as const;
 
 /** One that may only be read, or not even that, asks again after this, when somebody comes: others give back what they don't use. */
+/** An open draft's time awake is paid for so far ahead, again and again (app-runner.ts #guestPays). */
+export const GUEST_SLICE_MS = 5 * 60_000;
 export const GUEST_NO_MS = 5 * 60_000;
 /** When the day is over that a draft or the whole ran out of (UTC). */
 export const nextDay = (now = Date.now()): number => (Math.floor(now / 86_400_000) + 1) * 86_400_000;

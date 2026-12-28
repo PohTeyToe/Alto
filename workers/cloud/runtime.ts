@@ -1511,7 +1511,7 @@ function wrap(Base, name) {
       }
       this.#tellOpen();
     }
-    /** Tells the supervisor of a guest's draft how many sockets the app has open that it accepted itself. They keep this facet awake: one that ends with any open wasn't idle (app-runner.ts #guestLost). */
+    /** Tells the supervisor of a guest's draft how many sockets the app has open that it accepted itself. They keep this facet awake: one that ends with any open wasn't idle (app-runner.ts #guestAttached). */
     #tellOpen() {
       const state = this.#state;
       const p = state.platform;
@@ -1581,14 +1581,17 @@ function wrap(Base, name) {
       this.#state.info = info;
       this.#state.full = own(info, "full");
       this.#state.most = own(info, "most");
-      this.#state.may = own(info, "may");
-      this.#state.need = own(info, "need");
-      this.#state.nth = own(info, "nth");
+      // A supervisor that slept attaches this same facet again: it goes on counting, and with what it was told it may write.
+      if (this.#state.nth === undefined) {
+        this.#state.may = own(info, "may");
+        this.#state.need = own(info, "need");
+        this.#state.nth = own(info, "nth");
+      }
       this.#state.asked = DATE_NOW();
       this.#state.attached?.();
       const rows = overran;
       overran = undefined;
-      return rows === undefined ? true : { overran: rows };
+      return this.#state.most === undefined ? true : { counts: this.#counts(), overran: rows };
     }
     // Why the file may not grow past SMALL_BYTES now (its owner's storage is full), or undefined once it may again.
     __altoFull(why) {
@@ -1732,7 +1735,10 @@ function wrap(Base, name) {
     // The same in a guest's draft, and the rows Cloudflare bills for them (workers/cloud/guest-id.ts GUEST_COST).
     __altoBilled() {
       if (this.#unattached()) return UNATTACHED_ANSWER;
-      return [this.__altoWrites(), this.#state.billed ?? 0, this.#state.nth];
+      return this.#counts();
+    }
+    #counts() {
+      return [this.#state.nth, this.__altoWrites(), this.#state.heard ?? 0, this.#state.billed ?? 0];
     }
     // Whether nothing was ever put in this file, and no WebSocket is open on it. Every table is empty, and so is the KV
     // store, but for what @alto-os/sdk/statewire writes as a page attaches: its client's row, whose lanes stay {} until

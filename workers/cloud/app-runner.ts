@@ -24,7 +24,7 @@ import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeL
 import { loggedAlarm } from "./alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, GUEST_SPARE_ROWS, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "./schedules";
-import { GUEST, GUEST_COST, GUEST_NO_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
+import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
 import { DAY_OVER } from "../dashboard/src/lib/guest-calls";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
 import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, no, stoppedNotice, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type No } from "./hand-over";
@@ -382,12 +382,37 @@ interface GuestAccount {
   lost?: number;
   /** When it was last told there is nothing more for it: what reading it may cost is counted since the first time. */
   no?: number;
+  /** Until when its time awake is paid for (epoch ms): then it is paid on, or its facet ended (#guestDue). */
+  paid?: number;
+  /** The facet that is counted, and what it had counted when last heard. None: the runner ended the last one itself. */
+  facet?: GuestFacet;
 }
+/** All of it is kept: the runner sleeps while a page is open, and forgets what it only remembered. */
+interface GuestFacet {
+  nth: number;
+  at: number;
+  writes: number;
+  heard: number;
+  billed: number;
+  /** The sockets pages have open on it, as it says (runtime.ts #tellOpen). */
+  sockets: number;
+  /** A call into it failed as if it had ended itself ("cut"), or with another error: it may have gone with it. */
+  gone?: "cut" | "failed";
+  /** The runner's isolate then: another one means a deploy or Cloudflare ended them both. */
+  isolate: string;
+}
+/** This isolate's name, given at its first use: none can be made as a Worker starts. */
+let isolateName: string | undefined;
+const isolate = () => (isolateName ??= randomId(6));
 const GUEST_FAST = "This draft changes too fast. Try again in a moment.";
 /** The rows pages write as they come to read a draft (one each, once a day), and a viewer's refused commands. */
 const GUEST_READING_ROWS = 500;
-/** How often an awake draft counts its time. */
-const GUEST_CLOCK_MS = 30_000;
+/** The time a call pays for that leaves nothing open. */
+const GUEST_CALL_MS = 30_000;
+/** The rows that keep it: the account, "sockets-until" and the alarm. */
+const GUEST_PAY_ROWS = 3;
+/** How long a draft's facet has for saying what it counted, or whether it is open, before it is ended. */
+const GUEST_ANSWER_MS = 5_000;
 /** What its guest's other drafts hold is asked again after this, when it didn't grow itself. */
 const GUEST_ROOM_MS = 5_000;
 /** A facet found gone sooner than this after its start didn't go for being idle: Cloudflare ends those after some 15 s. */
@@ -1046,7 +1071,12 @@ export class AppRunner extends DurableObject<Env> {
     // A guest's page writes a few rows as it comes to read, too.
     if (write || isGuest(user)) this.#noteChange();
     // Hibernatable WebSockets it opened end with its token by a wake (#closeExpired).
-    if (res.status === 101 && exp) await this.#closeExpired();
+    if (isGuest(user)) {
+      if (isLongLived(res) && !(await this.#guestPays(Date.now() + GUEST_SLICE_MS))) {
+        drop(res);
+        return fail("try-again", "Alto was interrupted. Try again.", 503);
+      }
+    } else if (res.status === 101 && exp) await this.#closeExpired();
     // An agent's event stream ends when its token does. All it has open ends when the grant is revoked (#agentGone) or
     // the person's access changes (#closeConnections).
     if (isGuest(user) && isLongLived(res)) this.#guestUsed(meta, false);
@@ -1175,6 +1205,13 @@ export class AppRunner extends DurableObject<Env> {
       const now = others();
       if (now) return now;
     }
+    let paid = false;
+    if (this.#guestAccount()?.state !== "closed") {
+      this.#guestSpend(GUEST_COST.request);
+      paid = await this.#guestPays(Date.now() + GUEST_CALL_MS);
+      const now = others();
+      if (now) return now;
+    }
     const account = this.#guestAccount();
     if (account?.day !== today()) return fail("try-again", "Alto was interrupted. Try again.", 503);
     if (account.state !== "open") call.cap = "viewer";
@@ -1186,9 +1223,7 @@ export class AppRunner extends DurableObject<Env> {
     if (account.state === "open" && account.left < this.#guestNeed(account) && (call.target.call === "_rpc" || (call.target.path === "/mcp" && call.target.call === undefined))) {
       return fail("guest-fast", GUEST_FAST, 429);
     }
-    this.#guestClock();
-    this.#guestSpend(GUEST_COST.request);
-    return undefined;
+    return paid ? undefined : fail("try-again", "Alto was interrupted. Try again.", 503);
   }
 
   /** Today's account of the draft, or an earlier day's: kept each time it is given more, and as the draft goes to rest. */
@@ -1200,7 +1235,7 @@ export class AppRunner extends DurableObject<Env> {
   #guestKeep(a: GuestAccount) {
     this.#guestAccountNow = a;
     this.#kv.put("guest-account", a);
-    if (this.#attached) void this.#withFacet((facet) => facet.__altoMay(...this.#guestMay(a))).catch(() => {});
+    if (a.facet) void this.#withFacet((facet) => facet.__altoMay(...this.#guestMay(a))).catch(() => {});
   }
   /** What the largest command on this board writes, and what the draft holds so that one can always begin. */
   #guestNeed = (a: GuestAccount): number => Math.max(GUEST_COST.command, Math.min(a.items, GUEST_COST.items) * GUEST_COST.perItem + 100, a.more ?? 0);
@@ -1211,8 +1246,9 @@ export class AppRunner extends DurableObject<Env> {
   #guestOver = (a: GuestAccount): boolean => GUEST_COST.draft - a.spent - Math.max(0, a.left) < this.#guestLeast(a);
   /** The rows the facet may have written in all since it started, and how many of them have to be left for a command. */
   #guestMay(a: GuestAccount | undefined): [number, number] {
-    if (!a || a.state !== "open") return [this.#guestTold.billed + (a?.state === "reading" ? GUEST_READING_ROWS : 0), 1];
-    return [this.#guestTold.billed + Math.max(0, Math.floor(a.left / GUEST_COST.row) - GUEST_SPARE_ROWS), Math.ceil(this.#guestNeed(a) / GUEST_COST.row)];
+    const billed = a?.facet?.billed ?? 0;
+    if (!a || a.state !== "open") return [billed + (a?.state === "reading" ? GUEST_READING_ROWS : 0), 1];
+    return [billed + Math.max(0, Math.floor(a.left / GUEST_COST.row) - GUEST_SPARE_ROWS), Math.ceil(this.#guestNeed(a) / GUEST_COST.row)];
   }
 
   /** The draft costs `cost`. Before what it was given runs out it asks for more; with none to have, it is only read, and then closed. */
@@ -1221,18 +1257,19 @@ export class AppRunner extends DurableObject<Env> {
     if (!a || !isGuest(this.#meta()?.owner ?? "")) return;
     a.spent += cost;
     a.left -= cost;
+    this.#kv.put("guest-account", a);
     if (a.day !== today()) return void this.#guestAsk();
     if (a.state === "reading" && a.left <= 0) {
-      this.#guestKeep({ ...a, state: "closed" });
       this.#endFacet(FACET_RESTARTED);
+      this.#guestKeep({ ...this.#guestAccount()!, state: "closed", paid: undefined });
     } else if (a.state === "open" && a.left < this.#guestHold(a) && this.#guestAgain === undefined) void this.#guestAsk();
   }
   /** Only read from now on, until there is more for it (GUEST_NO_MS) or the day is over. Its connections end, and come back as a viewer's. */
   #guestRead(a: GuestAccount) {
     if (a.state !== "open") return this.#guestKeep({ ...a, no: Date.now() });
-    this.#guestKeep({ ...a, state: "reading", left: a.left + (a.no ? 0 : GUEST_COST.read), no: Date.now() });
-    log("guest-read-only", { app: this.#meta()?.app, dollars: a.spent / 1e6 });
     this.#endFacet(FACET_RESTARTED);
+    this.#guestKeep({ ...a, facet: undefined, state: "reading", left: a.left + (a.no ? 0 : GUEST_COST.read), no: Date.now() });
+    log("guest-read-only", { app: this.#meta()?.app, dollars: a.spent / 1e6 });
   }
 
   #guestAsking?: Promise<void>;
@@ -1241,16 +1278,18 @@ export class AppRunner extends DurableObject<Env> {
   #guestTries = 0;
   /**
    * Asks for what brings it over what it holds, and as much again as it used since it last asked. Not answered, it goes on
-   * with what it has: then it writes nothing, says so (runtime.ts GUEST_FAST), and asks again soon.
+   * with what it has: then it writes nothing, says so (runtime.ts GUEST_FAST), and asks again soon. `extra`: on top of that.
    */
-  #guestAsk(): Promise<void> {
+  #guestAsk(extra = 0): Promise<void> {
     return (this.#guestAsking ??= (async () => {
       const meta = this.#meta()!;
       const was = this.#guestAccount();
       const day = today();
-      const a: GuestAccount = was?.day === day ? was : { day, state: "open", spent: 0, left: 0, asked: 0, items: was?.items ?? 0 };
+      // A new day begins with nothing spent; what is awake, and until when it is paid for, goes on.
+      const fresh = (of: GuestAccount | undefined): GuestAccount => (of?.day === day ? of : { day, state: "open", spent: 0, left: 0, asked: 0, items: of?.items ?? 0, paid: of?.paid, facet: of?.facet });
+      const a = fresh(was);
       const start = was?.day === day ? 0 : GUEST_COST.start;
-      const want = Math.ceil(Math.max(GUEST_COST.batch, this.#guestHold(a) - a.left + Math.min(20_000, 2 * (a.spent - a.asked)) + GUEST_COST.batch));
+      const want = Math.ceil(Math.max(GUEST_COST.batch, this.#guestHold(a) - a.left + extra + Math.min(20_000, 2 * (a.spent - a.asked)) + GUEST_COST.batch));
       // Its own part of the day has an end too: past it nothing is enough, and what reading it costs still counts for all.
       const mine = GUEST_COST.draft - a.spent - Math.max(0, a.left);
       const answer: { day: number; given: number } | undefined = await this.ctx.exports.GuestCount.getByName("all").spend(this.#id(meta), start + Math.min(want, mine), this.#guestOver(a) ? Infinity : start + this.#guestLeast(a), day, a.no !== undefined).catch(() => undefined);
@@ -1260,57 +1299,160 @@ export class AppRunner extends DurableObject<Env> {
         this.#guestTries++;
         this.#guestAgain ??= setTimeout(() => {
           this.#guestAgain = undefined;
-          if (this.#guestTimer !== undefined) void this.#guestAsk();
+          if (this.#guestAccount()?.facet) void this.#guestAsk();
         }, answer ? 100 : Math.min(5_000, 250 * 2 ** this.#guestTries));
         return;
       }
       this.#guestTries = 0;
       // As it is now: it went on meanwhile.
-      const now = this.#guestAccount()?.day === day ? this.#guestAccount()! : a;
+      const again = () => fresh(this.#guestAccount());
+      let now = again();
       if (answer.given) {
-        this.#guestKeep({ ...now, state: "open", spent: now.spent + start, left: now.left + answer.given - start, asked: now.spent + start });
         // Who reads it, today or since yesterday, may write again: they come back as its owner.
-        if (now.state !== "open" || (was && was.state !== "open")) this.#endFacet(FACET_RESTARTED);
+        if (now.state !== "open" || (was && was.state !== "open")) {
+          this.#endFacet(FACET_RESTARTED);
+          now = again();
+        }
+        this.#guestKeep({ ...now, state: "open", spent: now.spent + start, left: now.left + answer.given - start, asked: now.spent + start });
       } else this.#guestRead({ ...now, spent: now.spent + start });
     })().finally(() => (this.#guestAsking = undefined)));
   }
-  /** What it was given and doesn't need: the draft goes to rest, or is an account's. */
-  async #guestBack(meta: Meta): Promise<void> {
+  /** The runtime: what the draft may write is used up, by `billed` rows. */
+  async platformGuestShort(billed: unknown, nth?: unknown): Promise<void> {
+    if (typeof billed !== "number" || !isGuest(this.#meta()?.owner ?? "") || !this.#guestWrote(nth, undefined, undefined, billed)) return;
+    if (this.#guestAccount()?.state === "open") await this.#guestAsk();
+  }
+
+  /**
+   * Pays for the draft to be awake until `until`: by this runner's own clock, never by what the app says, and before it is.
+   * What was paid already isn't paid again, however often a page connects; time that went by unpaid is, the first. Never
+   * more than it was given: then for less long. False: not even for a moment. The alarm goes on from there (#guestDue), so
+   * that this runner sleeps meanwhile: awake, it would cost as much as the facet does.
+   */
+  async #guestPays(until: number): Promise<boolean> {
+    const guest = () => isGuest(this.#meta()?.owner ?? "");
+    if (guest() && this.#guestAccount()?.day !== today()) await this.#guestAsk();
+    const from = () => {
+      const a = this.#guestAccount();
+      return a?.facet ? (a.paid ?? Date.now()) : Math.max(Date.now(), a?.paid ?? 0);
+    };
+    const costs = () => ((until - from()) / 1000) * GUEST_COST.second;
+    // For a command to begin there has to be enough left after it.
+    const short = () => {
+      const a = this.#guestAccount();
+      return a?.state === "open" && a.left - costs() < this.#guestHold(a);
+    };
+    if (costs() > 0 && guest() && short()) {
+      // One it asked before this was for less.
+      await this.#guestAsking;
+      if (guest() && short()) await this.#guestAsk(costs());
+    }
     const a = this.#guestAccount();
-    if (!a || a.state !== "open" || a.left <= 0 || a.day !== today()) return;
-    const back = a.left;
-    this.#guestKeep({ ...a, left: 0 });
+    if (!a || !guest()) return false;
+    const keeps = GUEST_PAY_ROWS * GUEST_COST.row;
+    // Something is left over: with nothing left, one that is read would be closed before its time is over.
+    const cost = Math.min(costs(), a.left - 2 * keeps);
+    if (cost > 0) {
+      a.paid = from() + (cost / GUEST_COST.second) * 1000;
+      this.#guestSpend(cost + keeps);
+      await this.#guestAlarm();
+    }
+    return (this.#guestAccount()?.paid ?? 0) > Date.now();
+  }
+  /** Wakes the draft when its paid time is over ("sockets-until"), and at midnight one that is only read. */
+  async #guestAlarm(): Promise<void> {
+    const a = this.#guestAccount();
+    if (a?.paid === undefined) return;
+    this.#kv.put("sockets-until", a.state === "open" ? a.paid : Math.min(a.paid, askAgainAt(nextDay())));
+    await this.#wakeForSockets();
+  }
+  /**
+   * That alarm. While a page is connected, or a call runs, its time is paid for again. Else, or with nothing to pay it
+   * with, the facet is ended here, whatever it says of itself, and what the draft was given and doesn't need goes back.
+   */
+  async #guestDue(): Promise<void> {
+    const had = this.#guestAccount();
+    if (!had) return void this.#kv.delete("sockets-until");
+    // A new day: who reads it since yesterday may write again.
+    if (had.state !== "open" && had.day !== today()) await this.#guestAsk();
+    let open = false;
+    if ((this.#guestAccount()?.paid ?? 0) <= Date.now() && this.#guestAccount()?.facet) {
+      try {
+        // First whether it is still there: one that is gone may have used what would go back.
+        await within(GUEST_ANSWER_MS, this.#guestCounted());
+        open = this.#busy > 0 || this.#open.size > 0 || (await within(GUEST_ANSWER_MS, this.#withFacet((facet) => facet.__altoOpen()))) === true;
+      } catch {
+        // It doesn't answer: ended.
+      }
+    }
+    const meta = this.#meta();
+    if (!meta || !isGuest(meta.owner)) return;
+    if ((this.#guestAccount()?.paid ?? 0) > Date.now()) return this.#guestAlarm();
+    if (open && (await this.#guestPays(Date.now() + GUEST_SLICE_MS))) return;
+    this.#kv.delete("sockets-until");
+    const last = this.#guestAccount();
+    if (last?.facet) {
+      // The time it was waited for just now, too.
+      const cost = (Math.max(0, Date.now() - (last.paid ?? Date.now())) / 1000) * GUEST_COST.second;
+      last.spent += cost;
+      last.left -= cost;
+      this.#endFacet(FACET_RESTARTED);
+    }
+    // What it asked for just now goes back too. Whoever comes meanwhile pays, and has an alarm again.
+    await this.#guestAsking;
+    const a = this.#guestAccount();
+    if (!a || !isGuest(this.#meta()?.owner ?? "") || (a.paid ?? 0) > Date.now()) return;
+    const back = a.state === "open" && a.day === today() ? Math.max(0, a.left) : 0;
+    a.paid = undefined;
+    a.left -= back;
+    this.#kv.put("guest-account", a);
+    if (!back) return;
     log("guest-rest", { app: meta.app, object: this.ctx.id.toString(), dollars: a.spent / 1e6, rows: a.rows ?? 0 });
     await this.ctx.exports.GuestCount.getByName("all").back(this.#id(meta), back, a.day).catch(() => {});
   }
-  /** The runtime: what the draft may write is used up, by `billed` rows. */
-  async platformGuestShort(billed: unknown, nth?: unknown): Promise<void> {
-    if (typeof billed !== "number" || nth !== this.#guestNth || !isGuest(this.#meta()?.owner ?? "")) return;
-    this.#guestWrote(nth, undefined, undefined, billed);
-    if (this.#guestAccount()?.state === "open") await this.#guestAsk();
+
+  async platformGuestOpen(sockets: unknown, nth: unknown): Promise<void> {
+    const a = this.#guestAccount();
+    if (typeof sockets !== "number" || !a?.facet || nth !== a.facet.nth) return;
+    a.facet.sockets = sockets;
+    this.#kv.put("guest-account", a);
   }
   /**
-   * The facet is gone, and not by this runner. It may have been idle, which is nothing; or it ended itself in the middle of
-   * a command that needed more than the draft held (runtime.ts). The next one says so as it is attached, unless its isolate
-   * went too: then a call that failed with it does (`sure`), or that it had only just started. Else, were a page still
-   * connected to it, or did a call fail as it went, it wasn't idle, and what it wrote last isn't known (#guestUnsaid).
+   * The facet answered as it was attached. Another one than before, which this runner didn't end: that one may have been idle,
+   * which is nothing, or it ended itself in the middle of a command that needed more than the draft held (runtime.ts). The
+   * new one says so (`overran`), unless its isolate went too: then a call that failed with it does, or that it had only just
+   * started. Else, were a page still connected to it, or did a call fail as it went, it wasn't idle, and what it wrote last
+   * isn't known (#guestUnsaid).
    */
-  #guestLost(sure = false) {
-    if (!isGuest(this.#meta()?.owner ?? "")) return;
-    // Once for each: what else failed with it says so later.
-    this.#ended++;
-    if (sure || Date.now() - this.#attachedAt < GUEST_YOUNG_MS) this.#guestCut = true;
-    else if (this.#guestSockets || this.#guestFailed) this.#guestSilent = true;
+  async #guestAttached({ counts, overran }: { counts: [number, number, number, number]; overran?: number }): Promise<void> {
+    const [nth, writes, heard, billed] = counts;
+    // Just made, it has no account yet, and its first rows are the making's (GUEST_COST.make).
+    const a = (this.#guestAccountNow ??= this.#guestAccount() ?? { day: 0, state: "open", spent: 0, left: 0, asked: 0, items: writes });
+    const was = a.facet;
+    if (was?.nth !== nth) {
+      a.facet = { nth, at: Date.now(), writes: 0, heard: 0, billed: 0, sockets: 0, isolate: isolate() };
+      if (!a.day) Object.assign(a.facet, { writes, heard, billed });
+      // Time nobody paid for counts from now. One started without a page's call has as long as a call's.
+      if ((a.paid ?? 0) <= Date.now()) {
+        a.paid = Date.now();
+        this.#kv.put("sockets-until", a.paid + GUEST_CALL_MS);
+        await this.#wakeForSockets();
+      }
+      this.#guestWrote(nth, writes, heard, billed);
+      if (overran !== undefined) await this.#guestLarge(Math.max(0, overran - (was?.billed ?? 0)));
+      else if (was && was.isolate !== isolate()) log("guest-restarted", { app: this.#meta()?.app });
+      else if (was && (was.gone === "cut" || Date.now() - was.at < GUEST_YOUNG_MS)) await this.#guestLarge();
+      else if (was && (was.sockets || was.gone)) await this.#guestUnsaid();
+    } else this.#guestWrote(nth, writes, heard, billed);
+    this.#kv.put("guest-account", this.#guestAccount()!);
   }
-  #guestCut = false;
-  #guestSilent = false;
-  /** The last call into the facet when one failed with an error not ours: the app's own, or the facet went with it. A later one that is answered says it is still there. */
-  #guestFailed = 0;
-  #guestCalls = 0;
-  /** The sockets pages have open on the facet, as it says (runtime.ts #tellOpen). */
-  #guestSockets = 0;
-  async platformGuestOpen(sockets: unknown, nth: unknown): Promise<void> {
-    if (typeof sockets === "number" && nth === this.#guestNth) this.#guestSockets = sockets;
+  /** A call into the facet failed: "cut", with the error it ends itself with. Another may be the app's own: whether it is still there is asked at once. */
+  #guestFailed(gone: "cut" | "failed") {
+    const a = this.#guestAccount();
+    if (!a?.facet || a.facet.gone || !isGuest(this.#meta()?.owner ?? "")) return;
+    a.facet.gone = gone;
+    this.#kv.put("guest-account", a);
+    if (gone === "failed") void this.#guestCounted().catch(() => {});
   }
   /**
    * What the draft held may all have been used, so none of it is given back: the day has it counted. The first
@@ -1321,14 +1463,13 @@ export class AppRunner extends DurableObject<Env> {
     if (!a || a.state !== "open" || !isGuest(this.#meta()?.owner ?? "")) return;
     const held = Math.max(0, a.left);
     const lost = (a.lost ?? 0) + 1;
-    this.#guestKeep({ ...a, spent: a.spent + (lost > GUEST_COST.losses ? held : 0), left: a.left - held, lost });
+    this.#guestAccountNow = { ...a, spent: a.spent + (lost > GUEST_COST.losses ? held : 0), left: a.left - held, lost };
     log("guest-lost", { app: this.#meta()?.app, lost, dollars: held / 1e6 });
     // Once a day for each draft; its name makes it a case of nomOS's, one for all.
     if (lost === GUEST_COST.losses + 1) log("guest-lost-error", { message: `Drafts of people without an account lose their inner object more than ${GUEST_COST.losses} times a day with a page connected and no word why: somebody means to, or something of ours ends it` });
     await this.#guestAsking;
     await this.#guestAsk();
   }
-  #attachedAt = 0;
   /**
    * A command needed more than the draft held, and nothing of it is kept: what it was billed counts as spent (`rows`; not
    * known, all the draft held), and the draft holds far more for the page's next try.
@@ -1337,32 +1478,11 @@ export class AppRunner extends DurableObject<Env> {
     const a = this.#guestAccount();
     if (!a || a.state !== "open" || !isGuest(this.#meta()?.owner ?? "")) return;
     const cost = rows === undefined ? Math.max(0, a.left) : rows * GUEST_COST.row;
-    this.#guestKeep({ ...a, spent: a.spent + cost, left: a.left - cost, more: a.more ? GUEST_COST.holdMost : GUEST_COST.holdMore });
+    this.#guestAccountNow = { ...a, spent: a.spent + cost, left: a.left - cost, more: a.more ? GUEST_COST.holdMost : GUEST_COST.holdMore };
     log("guest-command-large", { app: this.#meta()?.app, rows });
     // One it asked before this was for less.
     await this.#guestAsking;
     await this.#guestAsk();
-  }
-
-  /** While the draft is awake its time counts: until nothing is open on it, when it goes to sleep. */
-  #guestTimer?: ReturnType<typeof setTimeout>;
-  #guestClock() {
-    if (this.#guestTimer !== undefined) return;
-    const since = Date.now();
-    this.#guestTimer = setTimeout(() => {
-      void (async () => {
-        const a = this.#guestAccount();
-        if (!a || !isGuest(this.#meta()?.owner ?? "")) return void (this.#guestTimer = undefined);
-        this.#guestSpend(((Date.now() - since) / 1000) * GUEST_COST.second);
-        // First: it finds out whether the facet is gone, and why, before anything is given back.
-        if (this.#attached) await this.#guestCounted().catch(() => {});
-        const open = this.#open.size > 0 || (this.#attached && (await this.#withFacet((facet) => facet.__altoOpen()).catch(() => false)) === true);
-        this.#guestTimer = undefined;
-        if (open) return this.#guestClock();
-        const meta = this.#meta();
-        if (meta && isGuest(meta.owner)) await this.#guestBack(meta);
-      })();
-    }, GUEST_CLOCK_MS);
   }
 
   /** The draft is in use: changed (`anew`), or a page has it open, which counts for GUEST.tabMs since then. No other call does. */
@@ -1376,34 +1496,39 @@ export class AppRunner extends DurableObject<Env> {
     this.ctx.waitUntil(this.ctx.exports.Guest.getByName(meta.owner).seen(this.#id(meta), now).catch(() => {}));
   }
 
-  /** What the facet `nth` counted since it started: the rows it changed, the messages it heard, and the rows Cloudflare bills. It says so on more than one way: one that comes late adds nothing, nor does one of a facet before. */
-  #guestWrote(nth: unknown, writes = 0, heard = 0, billed = 0) {
+  /** What the facet `nth` counted since it started: the rows it changed, the messages it heard, and the rows Cloudflare bills. It says so on more than one way: one that comes late adds nothing, nor does one of a facet before. Whether it is the one that is counted. */
+  #guestWrote(nth: unknown, writes = 0, heard = 0, billed = 0): boolean {
     const meta = this.#meta();
-    if (!meta || !isGuest(meta.owner) || nth !== this.#guestNth) return;
-    const told = this.#guestTold;
+    const a = this.#guestAccount();
+    if (!meta || !isGuest(meta.owner) || !a?.facet || nth !== a.facet.nth) return false;
+    const f = a.facet;
     const since = (now: number, was: number) => Math.max(0, now - was);
-    const rows = since(writes, told.writes);
-    const more = since(billed, told.billed);
-    const cost = more * GUEST_COST.row + since(heard, told.heard) * GUEST_COST.message;
-    this.#guestTold = { writes: Math.max(writes, told.writes), heard: Math.max(heard, told.heard), billed: Math.max(billed, told.billed) };
+    const rows = since(writes, f.writes);
+    const more = since(billed, f.billed);
+    const cost = more * GUEST_COST.row + since(heard, f.heard) * GUEST_COST.message;
+    f.writes += rows;
+    f.heard += since(heard, f.heard);
+    f.billed += more;
     // One row is no change: a page that comes back says so once a day (@alto-os/sdk's statewire-serve.ts). A command writes two.
     if (rows > 1) this.#guestUsed(meta, true);
     // Each thing on a board was a row it wrote once.
-    const a = this.#guestAccount();
-    if (a) {
-      a.items += rows;
-      a.rows = (a.rows ?? 0) + more;
-    }
-    if (cost) this.#guestSpend(cost);
+    a.items += rows;
+    a.rows = (a.rows ?? 0) + more;
+    // And the row that keeps this.
+    if (cost) this.#guestSpend(cost + GUEST_COST.row);
+    return true;
   }
-  #guestTold = { writes: 0, heard: 0, billed: 0 };
-  /** The number of the facet that counts are taken from (#guestInfo). */
-  #guestNth = 0;
   /** Counts what requests wrote, which no message tells of: after each, since a facet that ends takes its count with it. How many rows the facet changed. */
   async #guestCounted(): Promise<number> {
-    const [writes, billed, nth]: [number, number, number] = await this.#withFacet((facet) => facet.__altoBilled());
-    this.#guestWrote(nth, writes, undefined, billed);
-    return writes;
+    const counts: [number, number, number, number] = await this.#withFacet((facet) => facet.__altoBilled());
+    // It answers, so it is still there.
+    const a = this.#guestAccount();
+    if (a?.facet?.gone === "failed") {
+      delete a.facet.gone;
+      this.#kv.put("guest-account", a);
+    }
+    this.#guestWrote(...counts);
+    return counts[1];
   }
   /** When it last asked what the guest's other drafts leave it. */
   #guestMeasured = 0;
@@ -1419,7 +1544,8 @@ export class AppRunner extends DurableObject<Env> {
     const meta = this.#meta();
     if (!meta || meta.purging || !isGuest(meta.owner)) return null;
     const forgotten = Date.now() - (this.#kv.get<number>("guest-anew") ?? 0) > GUEST.tabMs;
-    const open = !forgotten && (this.#open.size > 0 || (this.#attached && (await this.#withFacet((facet) => facet.__altoOpen())) === true));
+    const a = this.#guestAccount();
+    const open = !forgotten && (this.#open.size > 0 || (!!a?.facet?.sockets && (a.paid ?? 0) > Date.now()));
     return { opened: this.#kv.get<number>("guest-opened") ?? 0, open };
   }
 
@@ -1443,9 +1569,9 @@ export class AppRunner extends DurableObject<Env> {
         // What the draft didn't use of the day.
         const a = this.#guestAccount();
         if (a?.state === "open" && a.left > 0) this.ctx.waitUntil(this.ctx.exports.GuestCount.getByName("all").back(this.#id(meta), a.left, a.day).catch(() => {}));
-        for (const key of ["guest-anew", "guest-opened", "guest-account", "guest-most"]) this.#kv.delete(key);
-        this.#guestAccountNow = undefined;
         this.#endFacet(FACET_RESTARTED);
+        for (const key of ["guest-anew", "guest-opened", "guest-account", "guest-most", "sockets-until"]) this.#kv.delete(key);
+        this.#guestAccountNow = undefined;
         log("guest-claimed", { app: meta.app });
       }
     }
@@ -1455,14 +1581,9 @@ export class AppRunner extends DurableObject<Env> {
     return true;
   }
 
-  /** What a guest's draft may hold and write, as its facet starts: one that counts from nothing. */
+  /** What a guest's draft may hold, as its facet is attached. A new one may write nothing before it is counted (#guestAttached), and has this number. */
   #guestInfo() {
-    this.#guestTold = { writes: 0, heard: 0, billed: 0 };
-    // Higher than any this object gave before it was itself started again.
-    this.#guestNth = Math.max(Date.now(), this.#guestNth + 1);
-    this.#guestSockets = this.#guestFailed = 0;
-    const [may, need] = this.#guestMay(this.#guestAccount());
-    return { most: this.#kv.get<number>("guest-most") ?? GUEST.bytes, may, need, nth: this.#guestNth };
+    return { most: this.#kv.get<number>("guest-most") ?? GUEST.bytes, may: 0, need: 1, nth: Math.max(Date.now(), (this.#guestAccount()?.facet?.nth ?? 0) + 1) };
   }
 
   /** Its owner's file tree (drive.ts), which names and places it. */
@@ -1914,6 +2035,12 @@ export class AppRunner extends DurableObject<Env> {
     // An attach still under way is the ended one's: the next facet gets its own.
     this.#attaching = undefined;
     this.#cutStreams();
+    // A guest's that this runner ended itself isn't missed (#guestAttached).
+    const a = isGuest(this.#meta()?.owner ?? "") ? this.#guestAccount() : undefined;
+    if (a?.facet) {
+      a.facet = undefined;
+      this.#kv.put("guest-account", a);
+    }
   }
 
   /** How often this runner ended its facet: a call sees whether another one did meanwhile (#withFacet). */
@@ -2774,7 +2901,6 @@ export class AppRunner extends DurableObject<Env> {
     const facet = this.ctx.facets.get("app", async () => {
       // The runtime starts the facet: on its own too, under a supervisor that attached the one before. This one has
       // nothing attached yet. (It can also start again without asking here: runtime.ts FACET_UNATTACHED.)
-      if (this.#attached) this.#guestLost();
       this.#attached = false;
       const ended = this.#ended;
       // One isolate per file: two files of one build never share one, so nothing one keeps in memory reaches another
@@ -2863,7 +2989,6 @@ export class AppRunner extends DurableObject<Env> {
         const owner = await this.#idOf(meta.owner);
         // The app's newest DID (did-alias.ts): its files stay under the one they were made under.
         const app = await publicDid(this.ctx.exports, meta.app);
-        const told = this.#guestTold.billed;
         const info = {
           app,
           owner,
@@ -2878,7 +3003,7 @@ export class AppRunner extends DurableObject<Env> {
           full: this.#kv.get<string>("stored-full"),
           ...(isGuest(meta.owner) ? this.#guestInfo() : {}),
         };
-        let answer: true | { overran: number };
+        let answer: true | { counts: [number, number, number, number]; overran?: number };
         try {
           answer = await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), info);
         } catch (e) {
@@ -2888,21 +3013,16 @@ export class AppRunner extends DurableObject<Env> {
           if (this.#updateDue(running) && !isRestart(e) && !isUnread(e)) await this.#measureUpdate(undefined, true);
           throw e;
         }
-        if (this.#ended !== ended) {
-          // Said once: the next one is told by this.
-          if (typeof answer === "object") this.#guestCut = true;
-          return;
+        if (this.#ended !== ended) return;
+        // Before the page sends a command again that was too large, and with what it may write from now on.
+        if (typeof answer === "object") {
+          await this.#guestAttached(answer);
+          if (this.#ended !== ended) return;
+          await facet.__altoMay(...this.#guestMay(this.#guestAccount()));
+          if (this.#ended !== ended) return;
         }
         this.#attached = true;
-        this.#attachedAt = Date.now();
         this.#budget.reset();
-        const cut = this.#guestCut;
-        const silent = this.#guestSilent;
-        this.#guestCut = this.#guestSilent = false;
-        // Before the page sends the command again.
-        if (typeof answer === "object") await this.#guestLarge(Math.max(0, answer.overran - told));
-        else if (cut) await this.#guestLarge();
-        else if (silent) await this.#guestUnsaid();
       })();
       const done = () => {
         if (this.#attaching === run) this.#attaching = undefined;
@@ -3061,7 +3181,6 @@ export class AppRunner extends DurableObject<Env> {
       } while (this.#mayRun().running.bundleHash !== running.bundleHash);
       const which = this.#budget.facet;
       const ended = this.#ended;
-      const call = ++this.#guestCalls;
       this.#busy++;
       try {
         await this.#upgraded(facet, running);
@@ -3070,22 +3189,15 @@ export class AppRunner extends DurableObject<Env> {
           this.#endWait();
         }
         const answer = await fn(facet);
-        if (!isUnattached(answer)) {
-          if (call > this.#guestFailed) this.#guestFailed = 0;
-          return answer;
-        }
+        if (!isUnattached(answer)) return answer;
         if (answer instanceof Response) await answer.body?.cancel().catch(() => {});
       } catch (e) {
         if (!(e instanceof FacetUnattached)) {
           this.#budget.failed(e, which);
           if (this.#ended === ended && e instanceof Error && e.message.includes(FACET_RESTARTED)) {
             this.#attached = false;
-            this.#guestLost(true);
-          } else if (this.#ended === ended && !this.#guestFailed && isGuest(this.#meta()?.owner ?? "")) {
-            this.#guestFailed = this.#guestCalls;
-            // Whether it is still there.
-            void this.#guestCounted().catch(() => {});
-          }
+            this.#guestFailed("cut");
+          } else if (this.#ended === ended) this.#guestFailed("failed");
           throw e;
         }
       } finally {
@@ -3093,12 +3205,10 @@ export class AppRunner extends DurableObject<Env> {
       }
       // A facet the runtime started again under this supervisor answers before any app code runs (runtime.ts
       // FACET_UNATTACHED): it is attached, and the call made once more. Its streams went with the facet before it.
-      const first = this.#ended === ended;
-      if (this.#attached && first) this.#guestLost();
       this.#attached = false;
       this.#cutStreams();
       const app = this.#meta()!.app;
-      if (turn === 1 && first) {
+      if (turn === 1 && this.#ended === ended) {
         // One call ends it for all that found it so: the others go on to the one it starts.
         this.#sayStuck("facet-lost-error", app, "A facet answered unattached right after it was attached: it is ended, for a new one.");
         this.#endFacet(FACET_RESTARTED);
@@ -4400,6 +4510,7 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #closeExpired() {
     const meta = this.#deliverable();
+    if (meta && isGuest(meta.owner)) return this.#guestDue();
     let next: unknown = null;
     try {
       if (meta) next = await this.#withFacet((facet) => facet.__altoCloseExpired());
@@ -5721,9 +5832,12 @@ export class AppRunner extends DurableObject<Env> {
         this.#running() && live()
           ? async (id, data, info) => {
               await this.#scheduleRuns();
+              // A guest's pays for its time as a call does, and has no longer: this wake is also what ends what isn't paid.
+              const guest = isGuest(this.#meta()?.owner ?? "");
+              if (guest && !(await this.#guestPays(Date.now() + GUEST_CALL_MS))) return new NotReached(new Error("Nothing is left of this draft's day."));
               let reached = false;
               try {
-                await this.#orEnd(
+                const run = this.#orEnd(
                   this.#withFacet(async (facet) => {
                     reached = true;
                     const answer: unknown = await facet.__altoScheduled(id, data, info);
@@ -5731,6 +5845,14 @@ export class AppRunner extends DurableObject<Env> {
                     return answer;
                   }),
                 );
+                if (guest) {
+                  let done = false;
+                  await within(GUEST_CALL_MS, run.finally(() => (done = true))).catch((e) => {
+                    // It would run on, and keep the draft awake.
+                    if (!done) this.#endFacet(FACET_RESTARTED);
+                    throw e;
+                  });
+                } else await run;
               } catch (e) {
                 if (reached) throw e;
                 return new NotReached(e);
