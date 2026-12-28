@@ -24,7 +24,6 @@ import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
 import { asSeen } from "alto-ui/as-seen";
-import { beganTwice } from "alto-ui/lay";
 import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, written, type Color, type Note, type State } from "./board";
 
 export type { State };
@@ -143,11 +142,10 @@ const StickiesHost = resource((file: StickiesFile) => {
       const note = find(id);
       const kept = written(note, words(text), from);
       if (kept === undefined) throw new StatewireReject("There is no room on that sticky for what each of you wrote.", { code: "no-room" });
-      if (kept === note.text) return { id };
-      const below = typeof from === "string" && beganTwice(from, text, note.text);
-      file.notes.write(id, kept);
-      note.text = kept;
-      return { id, ...(below && { below }) };
+      if (kept.text === note.text) return { id };
+      file.notes.write(id, kept.text);
+      note.text = kept.text;
+      return { id, ...(kept.below && { below: true }) };
     },
     paint(id: string, color: Color) {
       if (!canWrite(this)) throw new StatewireReject("Only the board's owner and editors color stickies.", { code: "forbidden" });

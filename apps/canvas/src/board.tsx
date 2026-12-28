@@ -7,7 +7,7 @@ import { useAppName } from "alto-ui/app-name";
 import { carriedOut, errorText } from "alto-ui/error-text";
 import { commitFirst, composing } from "alto-ui/keys";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
-import { beganTwice, lay } from "alto-ui/lay";
+import { lay } from "alto-ui/lay";
 import { rebase } from "alto-ui/rebase";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
@@ -809,7 +809,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       now.text = !before || before.lost ? item.text : before.text;
     }
     if (item.h !== now.set?.h) now.h = item.h;
-    const text = typed === undefined ? item.text : lay(from, typed, item.text).text;
+    const laid = typed === undefined ? { text: item.text, below: undefined } : lay(from, typed, item.text);
+    const { text } = laid;
     if (item.kind === "text" && !text.trim()) {
       if (now.step) steps.current = steps.current.filter((step) => step !== now.step);
       return run({ remove: [id] }, !!now.text, new Map(real).set(id, { ...item, text: now.text, h: now.h }));
@@ -828,7 +829,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     const op = { change: [{ id, ...(text !== item.text ? { text } : {}), ...(h !== item.h ? { h } : {}) }], was: { [id]: item.text } };
     now.set = { text, h };
     // The first words here, and somebody else's stand above them already: on this page, or as the file says.
-    let below = typed !== undefined && beganTwice(from, typed, item.text);
+    let below = !!laid.below;
     const changed: Changed = (ids, under) => {
       if (under?.includes(id)) below = true;
       if (typed !== undefined && text !== item.text && ids && !ids.includes(id)) void keepWords(id, typed, from);

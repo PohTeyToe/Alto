@@ -3,8 +3,7 @@
 // transform pans and zooms them all. Colors are the board's inks (styles.css), so each has its dark sheet.
 import { Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { escapes } from "alto-ui/keys";
-import { Base, lay, type Save } from "alto-ui/lay";
-import type { Kept } from "alto-ui/shared-draft";
+import { Base, lay, type Kept, type Save } from "alto-ui/lay";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Color, Dash, Fill, Font, Item, LineItem, NoteItem, PenItem, ShapeItem, TextItem } from "../backend/src/board";
 import { arrowPath, linePath, shapePath, strokePath, type Pt } from "./geometry";
@@ -83,7 +82,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
   /** The height the item needs to hold its words: a text is as tall as they are, a note has its margins around them. */
   const need = () => (item.kind === "text" ? node.current!.parentElement!.offsetHeight : node.current!.offsetHeight + 32);
   /** `given`: the words as the board last got them from here, or had them; undefined when it didn't take them. `typed`: something was, since the caret came. */
-  const [at] = useState(() => ({ board: item.text, text: item.text, base: new Base(item.text), failed: [] as Save[], waits: undefined as Given | undefined, begins: false, below: false, given: undefined as string | undefined, caret: 0, typed: false, composing: false, open: false }));
+  const [at] = useState(() => ({ board: item.text, text: item.text, base: new Base(item.text), failed: [] as Save[], waits: undefined as Given | undefined, given: undefined as string | undefined, caret: 0, typed: false, composing: false, open: false }));
   at.board = item.text;
   const [, drawAgain] = useState(0);
   useLayoutEffect(() => {
@@ -97,10 +96,10 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
   /** Lays what somebody else wrote since together with what is here. */
   const hear = () => {
     const el = node.current;
-    if (!el || !at.open || at.composing || at.begins || at.board === at.base.from) return;
+    if (!el || !at.open || at.composing || at.base.begins || at.board === at.base.from) return;
     const mine = written();
-    const both = lay(at.base.heard(at.board), mine, at.board, false, at.below);
-    at.below = false;
+    const { from, later } = at.base.heard(at.board);
+    const both = lay(from, mine, at.board, false, later);
     at.given = at.board;
     at.text = both.text;
     if (both.text === mine) return;
@@ -118,7 +117,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
       const again = lay(sent.from, sent.text, written());
       if (again.text !== at.text) setWords(node.current, (at.text = again.text), [again.text.length, again.text.length]);
     }
-    if (at.begins) return;
+    if (at.base.begins) return;
     // What came while the first words were on their way.
     hear();
     const how = at.waits;
@@ -131,9 +130,8 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     clearTimeout(pause.current);
     const el = node.current;
     if (!at.open) return;
-    if (at.failed.length || at.begins) {
-      // Until the next draw nobody knows what these words are changed from, nor, until the first words in an empty text
-      // are answered, whether somebody else's stand above them. As they go from the page nothing waits.
+    if (at.failed.length || at.base.begins) {
+      // Until the next draw nobody knows what these words are changed from. As they go from the page nothing waits.
       if (how !== "left" && how !== "hidden") return void (at.waits = how);
       settle();
     }
@@ -145,13 +143,10 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     if (how !== "left" && (!typed || (item.kind === "text" && !text.trim()))) return;
     at.given = text;
     const sent = base.sent(text);
-    const begins = !sent.from.trim() && !!text.trim();
-    if (begins) at.begins = true;
+    const { begins } = base;
     // Without the least height the item keeps meanwhile: the words' own, and the margins around them (styles.css).
     void onText(typed ? text : undefined, el ? el.offsetHeight + (item.kind === "text" ? 8 : 32) : 0, how, sent.from, at.caret).then((took) => {
-      if (begins) at.begins = false;
-      if (took === "below") at.below = true;
-      if (took) base.kept(sent);
+      if (took) base.kept(sent, took);
       else if (at.open) {
         at.failed.push(sent);
         at.given = undefined;

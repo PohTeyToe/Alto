@@ -48,12 +48,13 @@ const HERE: Connection = { reconnect: () => {}, degraded: false };
 /**
  * What a command makes of a board, as its host would (board.ts): this page's changes the file hasn't answered yet, laid
  * over the board as the file has it, so nothing done here waits; and every change to a board kept in this browser.
- * Not what a move sends (`sent`, alto-ui/move-in MOVING): that is on the board once the file says so.
+ * Not what a move sends (`sent`, alto-ui/move-in MOVING): that is on the board once the file says so. `again`: the board
+ * may have the change already, as one kept in this browser does (alto-ui/shared-kept).
  */
-function fold(draft: State, command: Statewire.Command<Commands>, sent?: { localMeta: unknown }) {
+function fold(draft: State, command: Statewire.Command<Commands>, sent?: { localMeta: unknown }, again = false) {
   if (sent?.localMeta === MOVING) return;
   if (command.method === "add") addItems(draft, command.params[0].flatMap((raw) => (typeof itemOf(raw) === "string" ? [] : [itemOf(raw) as Item])));
-  else if (command.method === "change") changeItems(draft, command.params[0], command.params[1]);
+  else if (command.method === "change") changeItems(draft, command.params[0], command.params[1], again);
   else if (command.method === "remove") removeItems(draft, command.params[0], command.params[1]);
   else if (command.method === "settings") {
     const next = settingsOf(command.params[0]);
@@ -133,7 +134,7 @@ function useHere(): boolean {
 const inChunks = <T,>(all: readonly T[]) => Array.from({ length: Math.ceil(all.length / PARTS) }, (_, i) => all.slice(i * PARTS, (i + 1) * PARTS));
 const SETTINGS = "settings";
 const QUEUE = {
-  apply: (draft: State, sent: Sent) => fold(draft, sent as unknown as Statewire.Command<Commands>),
+  apply: (draft: State, sent: Sent) => fold(draft, sent as unknown as Statewire.Command<Commands>, undefined, true),
   parts: ({ method, params: [first, ...rest] }: Sent): Sent[] => (Array.isArray(first) && first.length > PARTS ? inChunks(first).map((some) => ({ method, params: [some, ...rest] })) : [{ method, params: [first, ...rest] }]),
   fewer: (sent: Sent[]): Sent[] => {
     // Not words: what they were changed from goes with each.
@@ -464,7 +465,7 @@ function LocalBoard({ storage, first }: { storage: string; first?: () => State }
         // A change is made in copies of the items it names, so the rest are the same ones and aren't drawn again.
         const named = new Set(command.method === "change" ? command.params[0].map((p) => p.id) : []);
         const next = { items: s.items.map((item) => (named.has(item.id) ? { ...item } : item)), settings: { ...s.settings } };
-        fold(next, command);
+        fold(next, command, undefined, true);
         return (made = next);
       });
       // Gone: what was just put here for a picture goes too, back into this page.

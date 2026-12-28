@@ -35,8 +35,8 @@ type Connection = Parameters<typeof Toasts>[0]["connection"];
 /** A board in this browser has no connection to lose. */
 const HERE: Connection = { reconnect: () => {}, degraded: false };
 
-/** This page's changes the file hasn't answered yet, made in the board as the file has it: a sticky shows as it is put up, and stays where it is let go. */
-function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { localMeta: unknown }) {
+/** This page's changes the file hasn't answered yet, made in the board as the file has it: a sticky shows as it is put up, and stays where it is let go. `again`: the board may have the change already, as with a draft's queue. */
+function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { localMeta: unknown }, again = false) {
   if (sent.localMeta === MOVING) return;
   const [id] = command.params;
   if (command.method === "add") {
@@ -47,14 +47,14 @@ function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { 
   if (command.method === "remove") return void (draft.notes = draft.notes.filter((n) => n.id !== id || !asSeen(n.text, command.params[1])));
   const note = draft.notes.find((n) => n.id === id);
   if (!note) return;
-  if (command.method === "write") note.text = written(note, command.params[1], command.params[2]) ?? note.text;
+  if (command.method === "write") note.text = written(note, command.params[1], command.params[2], again)?.text ?? note.text;
   if (command.method === "paint") note.color = command.params[1];
   if (command.method === "move") Object.assign(note, place(command.params[1], command.params[2]));
 }
 
 /** How a draft's page sends (alto-ui/begun useQueue): each command is of one sticky, and one moved on needn't have been where it was before. */
 const QUEUE = {
-  apply: (draft: State, sent: Sent) => optimistic(draft, sent as unknown as Statewire.Command<Commands>, { localMeta: undefined }),
+  apply: (draft: State, sent: Sent) => optimistic(draft, sent as unknown as Statewire.Command<Commands>, { localMeta: undefined }, true),
   parts: (sent: Sent): Sent[] => [sent],
   fewer: (sent: Sent[]): Sent[] => sent.filter(({ method, params: [id] }, i) => !(method === "move" && sent[i + 1]?.method === "move" && sent[i + 1]!.params[0] === id)),
   things: ({ notes }: State): Thing[] => notes.map(({ id, color, text, x, y }) => ({ id, color, text, x, y })),
@@ -182,7 +182,7 @@ function LocalBoard({ storage }: { storage: string }) {
     const edit = (id: string, to: Partial<Note>) => change((notes) => notes.map((n) => (n.id === id ? { ...n, ...to } : n)));
     return {
       add: async (id, color, x, y, text = "") => change((notes) => (notes.some((n) => n.id === id) ? notes : [...notes, { id, color, text, ...place(x, y), at: Date.now() }])),
-      write: async (id, text, from) => change((notes) => notes.map((n) => (n.id === id ? { ...n, text: written(n, text, from) ?? n.text } : n))),
+      write: async (id, text, from) => change((notes) => notes.map((n) => (n.id === id ? { ...n, text: written(n, text, from, true)?.text ?? n.text } : n))),
       paint: async (id, color) => edit(id, { color }),
       move: async (id, x, y) => edit(id, place(x, y)),
       remove: async (id, saw) => change((notes) => notes.filter((n) => n.id !== id || !asSeen(n.text, saw))),

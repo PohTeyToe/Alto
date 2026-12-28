@@ -2,7 +2,7 @@
 // only where the file is as it was before it, or as the page's own changes left it. Where somebody else changed the same,
 // theirs stays, and words written here are put beside it.
 import type { Sent } from "./begun";
-import { lay } from "./lay";
+import { layAgain } from "./lay";
 
 /** One thing in a file, by its id: only what a person changes of it. */
 export type Thing = { id: string } & Record<string, unknown>;
@@ -66,7 +66,7 @@ export function since<S>(of: Things<S>, sent: readonly Sent[], before: ReadonlyM
       for (const field of new Set([...Object.keys(mine), ...Object.keys(first ?? {})])) {
         if (same(mine[field], theirs[field]) || all.every((step) => same(step?.[field], mine[field]))) continue;
         if (all.some((step) => step && same(step[field], theirs[field]))) patch[field] = mine[field];
-        else if (field === of.words && wrote) beside = lay(String(first?.[field] ?? ""), String(mine[field]), String(theirs[field] ?? "")).text !== theirs[field];
+        else if (field === of.words && wrote) beside = layAgain(String(first?.[field] ?? ""), String(mine[field]), String(theirs[field] ?? "")) !== theirs[field];
         // One put up here that the file has already: how it is there is somebody's who came after.
         else lost ||= !!first && !same(mine[field], first[field]);
       }

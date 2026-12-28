@@ -7,12 +7,11 @@ import { holds, rebase, stretch } from "./rebase";
  * the same words theirs stay, and the lines written in `mine` go below, so nobody's words go. `move` takes an offset
  * in `mine` to the new text, for the caret. `line`: a text of one line (a table's cell): what two wrote in an empty one
  * stands side by side, `mine` first, as the file has it (lay-blocks' bothCells). `later`: of two alike, `mine` is the one
- * that came to the file later, and stands below (above, in one line): its page knows, while the file hasn't answered the first words from there.
+ * that came to the file later, and stands below (above, in one line): its page knows, once the file has answered the first
+ * words from there. That answer is `below`: `mine` were the first words of their writer, and somebody else's stood there.
  */
-export function lay(base: string, mine: string, theirs: string, line = false, later = line): { text: string; move: (offset: number) => number } {
-  // A change laid twice comes to the same (shared-kept lays one again and again, over a text that has it already).
-  if (!line && !base.trim() && mine.trim() && has(theirs, mine)) return { text: theirs, move: (i) => Math.max(0, standsAt(mine.trim(), theirs)) + i };
-  if (beganTwice(base, mine, theirs, line)) return line ? { text: `${mine} ${theirs}`, move: (i) => i } : { text: `${theirs.trimEnd()}\n\n${mine}`, move: (i) => theirs.trimEnd().length + 2 + i };
+export function lay(base: string, mine: string, theirs: string, line = false, later = line): { text: string; move: (offset: number) => number; below?: true } {
+  if (beganTwice(base, mine, theirs, line)) return line ? { text: `${mine} ${theirs}`, move: (i) => i } : { text: `${theirs.trimEnd()}\n\n${mine}`, move: (i) => theirs.trimEnd().length + 2 + i, below: true };
   const [there, here] = mine === theirs ? [-1, -1] : [standsAt(base, theirs, line, !later), standsAt(base, mine, line, !line)];
   if (there >= 0) {
     const [above, after] = [theirs.slice(0, there), theirs.slice(there + base.length)];
@@ -34,6 +33,13 @@ export function lay(base: string, mine: string, theirs: string, line = false, la
   const text = below(theirs, mine.slice(start, end));
   return { text, move: (i) => (text === theirs ? Math.min(i, text.length) : text.length - Math.min(end - start, Math.max(0, end - i))) };
 }
+
+/**
+ * The same where a change may be laid over a text that has it already: a board kept in one browser lays its last ones again
+ * (shared-kept), so does a draft's queue (begun, since), and an Undo pressed by two brings one text back. There, words begun in an empty text and found in this one
+ * are the same words, not somebody else's like them.
+ */
+export const layAgain = (base: string, mine: string, theirs: string): string => (!base.trim() && has(theirs, mine) ? theirs : lay(base, mine, theirs).text);
 
 /**
  * Whether two who had nothing there both wrote something: two texts, not one, also where they are alike so far ("no" and
@@ -80,6 +86,8 @@ const linesOf = (text: string) => `\n${text.split("\n").map((line) => line.trimE
 /** Whether `own` has `text` already, as lines of its own: "no" isn't in "I know". */
 const has = (own: string, text: string) => linesOf(own).includes(linesOf(text));
 
+/** Whether the file has a save. "below": they were the first words of their writer in an empty text, and somebody else's stood there by then, above them (lay). */
+export type Kept = boolean | "below";
 /** A save on its way: the words sent, and the file's they were changed from. */
 export type Save = { from: string; text: string; n: number; before: Save[] };
 /**
@@ -96,13 +104,18 @@ const lastIn = (saves: readonly Save[], file: string) => saves.filter((save) => 
 
 /**
  * What the words in a field were changed from, while its saves go out and are answered, fail, or are never answered: a
- * save that failed may have reached the file all the same, which only shows in the file's next words. One field, one Base.
+ * save that failed may have reached the file all the same, which only shows in the file's next words. All there is to know
+ * of a save on its way is here. One field, one Base.
  */
 export class Base {
   #from: string;
   /** The saves that failed since the file was heard, and that it didn't have then: one may still show in its next words. */
   #unsure: Save[] = [];
   #n = 0;
+  /** The first words in an empty text, while the file hasn't answered them. */
+  #first?: Save;
+  /** The file put them below somebody else's, which the field hasn't heard yet. */
+  #below = false;
 
   constructor(file: string) {
     this.#from = file;
@@ -113,12 +126,23 @@ export class Base {
     return this.#from;
   }
 
-  /** The file says `file`: answers what the field's words were changed from, to lay the two together. */
-  heard(file: string): string {
-    const was = lastIn(this.#unsure, file)?.text ?? this.#from;
-    this.#unsure = [];
+  /**
+   * Whether the first words here aren't answered: until then nobody knows if somebody else's stand above them, maybe alike,
+   * so nothing is heard and no other save goes.
+   */
+  get begins(): boolean {
+    return !!this.#first;
+  }
+
+  /** The file says `file`: answers what the field's words were changed from, to lay the two together, and lay's `later`. */
+  heard(file: string): { from: string; later: boolean } {
+    const there = lastIn(this.#unsure, file);
+    const heard = { from: there?.text ?? this.#from, later: this.#below };
+    // One that isn't there may still show, with what somebody else wrote since around it.
+    this.#unsure = there ? [] : this.#unsure.map((save) => ({ ...save, from: file, text: lay(save.from, save.text, file).text }));
+    this.#below = false;
     this.#from = file;
-    return was;
+    return heard;
   }
 
   /** The field's words go out. */
@@ -127,16 +151,20 @@ export class Base {
     const save = { from: this.#from, text, n: ++this.#n, before: this.#unsure };
     this.#unsure = [];
     this.#from = text;
+    if (!save.from.trim() && text.trim()) this.#first = save;
     return save;
   }
 
   /** The file has the save, and with it whatever failed before it. */
-  kept(save: Save): void {
+  kept(save: Save, how: Kept = true): void {
+    if (this.#first === save) this.#first = undefined;
+    if (how === "below") this.#below = true;
     this.#unsure = this.#unsure.filter((other) => other.n > save.n);
   }
 
   /** The save failed, and the file says `file` now. Answers whether its words are to be laid into the field again: the file's were heard without them meanwhile. */
   failed(save: Save, file: string): boolean {
+    if (this.#first === save) this.#first = undefined;
     const { from, text, before } = save;
     const there = lastIn([...before, save], file);
     if (this.#from === text) {

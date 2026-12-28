@@ -2,7 +2,7 @@
 // and how a command changes it. Plain, so the page takes it without the host's code, and the host, the page's own
 // guess at a command it hasn't heard back about, and a board kept in this browser all change a board the same way.
 
-import { lay } from "alto-ui/lay";
+import { lay, layAgain } from "alto-ui/lay";
 
 /** The inks: a line, a pen, words. `ink` is the page's own, dark on a light board and light on a dark one. */
 export const COLORS = ["ink", "gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
@@ -269,9 +269,12 @@ export function addItems(state: State, items: Item[]): Item[] {
  * Makes each patch in the item it names, in place and only in the fields it names, so a stroke that moves keeps its
  * points as they are. One for an item that is gone changes nothing. `was`: the words of an item, by its id, that its new
  * ones were changed from: what somebody else wrote since stays (alto-ui/lay), and where there is no room for both nothing
- * of that item changes. Answers the items changed, or what is wrong with the first patch that can't be made, and then none is.
+ * of that item changes. `again`: these changes may be on the board already (a board in one browser, alto-ui/shared-kept).
+ * Answers the items changed, and in `below` those whose new words were the first of their writer and went below somebody
+ * else's (lay); or what is wrong with the first patch that can't be made, and then none is.
  */
-export function changeItems(state: State, patches: Patch[], was: Record<string, string> = {}): Item[] | string {
+export function changeItems(state: State, patches: Patch[], was: Record<string, string> = {}, again = false): { items: Item[]; below: string[] } | string {
+  const below: string[] = [];
   const byId = new Map(state.items.map((item) => [item.id, item]));
   const made = new Map<Item, { next: Item; keys: Set<string> }>();
   for (const patch of patches) {
@@ -279,10 +282,11 @@ export function changeItems(state: State, patches: Patch[], was: Record<string, 
     if (!item) continue;
     const before = made.get(item);
     const now = before?.next ?? item;
-    const both = typeof patch.text === "string" && "text" in now && typeof was?.[item.id] === "string" ? lay(was[item.id]!, patch.text, now.text).text : undefined;
-    if (both !== undefined && both.length > MAX_CHARS && (patch.text as string).length <= MAX_CHARS) continue;
-    const next = patched(now, both === undefined ? patch : { ...patch, text: both });
+    const both = typeof patch.text === "string" && "text" in now && typeof was?.[item.id] === "string" ? (again ? { text: layAgain(was[item.id]!, patch.text, now.text) } : lay(was[item.id]!, patch.text, now.text)) : undefined;
+    if (both && both.text.length > MAX_CHARS && (patch.text as string).length <= MAX_CHARS) continue;
+    const next = patched(now, both ? { ...patch, text: both.text } : patch);
     if (typeof next === "string") return next;
+    if (both && "below" in both && both.below) below.push(item.id);
     made.set(item, { next, keys: new Set([...(before?.keys ?? []), ...Object.keys(patch)]) });
   }
   for (const [item, { next, keys }] of made) {
@@ -295,7 +299,7 @@ export function changeItems(state: State, patches: Patch[], was: Record<string, 
     }
   }
   pile(state);
-  return [...made.keys()];
+  return { items: [...made.keys()], below };
 }
 
 /**

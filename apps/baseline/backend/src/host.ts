@@ -21,7 +21,7 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { Here, type OpenIn } from "alto-ui/here-host";
 import { BACKGROUNDS } from "alto-ui/kit/bg-colors";
-import { beganTwice, lay } from "alto-ui/lay";
+import { lay } from "alto-ui/lay";
 import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -181,11 +181,11 @@ const BaselineHost = resource((file: BaselineFile) => {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change notes.", { code: "forbidden" });
       const note = state.notes.find((n) => n.id === id);
       if (!note) throw new StatewireReject("This note was removed.", { code: "not-found" });
-      const text = words(typeof from === "string" ? lay(from, words(sent, !!note.picture), note.text).text : sent, !!note.picture);
-      const below = typeof from === "string" && beganTwice(from, sent, note.text);
+      const both = typeof from === "string" ? lay(from, words(sent, !!note.picture), note.text) : { text: sent, below: undefined };
+      const text = words(both.text, !!note.picture);
       file.notes.change(id, text);
       note.text = text;
-      return { id, ...(below && { below }) };
+      return { id, ...(both.below && { below: true }) };
     },
     picture(id: number, data: string | null, saw?: Partial<Saw>) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change notes.", { code: "forbidden" });

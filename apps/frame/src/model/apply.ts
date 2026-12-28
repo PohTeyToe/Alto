@@ -1,5 +1,5 @@
 import { asSeen, markOf } from "alto-ui/as-seen";
-import { lay } from "alto-ui/lay";
+import { lay, layAgain } from "alto-ui/lay";
 import { MAX_TEXT } from "./serialize";
 import { estimateTextWidth, textHeight } from "./text";
 import type { Doc, NodeProps, Op, SceneNode } from "./types";
@@ -80,7 +80,8 @@ export function apply(doc: Doc, ops: readonly Op[]): ApplyResult {
     const props = { ...op.props } as Record<string, unknown>;
     // Too long together: the writer's own stand, as without `was`.
     if (op.was !== undefined && typeof props.content === "string" && "content" in prev) {
-      const both = lay(op.was, props.content, prev.content).text;
+      // Words that go back in by an Undo may be back already, by another one's.
+      const both = layAgain(op.was, props.content, prev.content);
       if (both.length <= MAX_TEXT && both !== props.content) {
         props.content = both;
         // The op's box was measured for the writer's own words: with somebody else's too it is as high as they are, and about as wide.

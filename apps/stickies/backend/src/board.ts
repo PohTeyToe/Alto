@@ -1,6 +1,6 @@
 // What a board is, for its host (host.ts) and its page (../../src/main.tsx) alike. Plain, so the page takes it without
 // the host's code.
-import { lay } from "alto-ui/lay";
+import { lay, layAgain } from "alto-ui/lay";
 
 /** A sticky's paper, in the order the page offers them. */
 export const COLORS = ["yellow", "pink", "blue", "green", "purple", "gray"] as const;
@@ -14,10 +14,10 @@ export type State = { notes: Note[] };
 export const MAX_CHARS = 2000;
 export const MAX_NOTES = 200;
 
-/** A sticky's words once `text`, changed from `from`, is written on it: what somebody else wrote since stays (alto-ui/lay). Undefined where there is no room for both. Without `from` it replaces them. */
-export function written(note: Pick<Note, "text">, text: string, from?: string): string | undefined {
-  const both = typeof from === "string" ? lay(from, text, note.text).text : text;
-  return [...both].length > MAX_CHARS ? undefined : both;
+/** A sticky's words once `text`, changed from `from`, is written on it: what somebody else wrote since stays (alto-ui/lay, and its `below`). Undefined where there is no room for both. Without `from` it replaces them. `again`: they may be there already (a board in one browser, alto-ui/shared-kept). */
+export function written(note: Pick<Note, "text">, text: string, from?: string, again = false): { text: string; below?: true } | undefined {
+  const both = typeof from !== "string" ? { text } : again ? { text: layAgain(from, text, note.text) } : lay(from, text, note.text);
+  return [...both.text].length > MAX_CHARS ? undefined : both;
 }
 
 /** A sticky's width, and its height at least; the board's top, under the bar, which no sticky is above; and how far one goes. */
