@@ -1778,7 +1778,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
     const url = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: imageType(p) }));
     body = (
       <div className="grid place-items-center bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-6">
-        <img className="max-h-[70vh] max-w-full" src={url} alt={showMarks(p)} onLoad={() => URL.revokeObjectURL(url)} />
+        <img className="max-h-[70vh] max-w-full" src={url} alt={showMarks(p)} onLoad={() => URL.revokeObjectURL(url)} onError={() => URL.revokeObjectURL(url)} />
       </div>
     );
   } else body = <p className={cn(BOX_BODY, "text-muted-foreground")}>{text === undefined ? "A binary file." : "Too large to show here."}</p>;
@@ -2018,13 +2018,28 @@ function FileDiff({ f, oid }: { f: FileChange; oid: string }) {
   return body ?? hint("Loading…");
 }
 
+/** Who made a commit, and when. */
+function By({ c }: { c: Commit }) {
+  const a = c.commit.author;
+  return (
+    <>
+      <Avatar name={a.name} email={a.email} />
+      <span className="font-medium text-foreground" title={showMarks(a.email)}>
+        {showMarks(a.name)}
+      </span>
+      <span>
+        committed <When ms={a.timestamp * 1000} />
+      </span>
+    </>
+  );
+}
+
 async function commitView(oid: string): Promise<ReactNode> {
   const c = await repo.readCommit(oid);
   const files = await repo.changesIn(oid);
   const open = openAtFirst(files);
   const [subject, ...rest] = c.commit.message.trim().split("\n");
   const body = rest.join("\n").trim();
-  const a = c.commit.author;
   const parents = c.commit.parent;
   return (
     <section aria-label="Commit" className={PAGE}>
@@ -2036,17 +2051,13 @@ async function commitView(oid: string): Promise<ReactNode> {
       </div>
       <Box>
         <div className="grid gap-2 px-4 py-4">
-          <h2 className="text-title">{showMarks(subject!) || "(no message)"}</h2>
-          {body && <pre className="font-sans text-body whitespace-pre-wrap text-muted-foreground">{showMarks(body)}</pre>}
+          <h2 className="text-title [overflow-wrap:anywhere]">{showMarks(subject!) || "(no message)"}</h2>
+          {body && <pre className="font-sans text-body [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground">{showMarks(body)}</pre>}
         </div>
         <div className={cn(META, "border-t border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5")}>
-          <Avatar name={a.name} email={a.email} />
-          <span className="font-medium text-foreground" title={showMarks(a.email)}>
-            {showMarks(a.name)}
-          </span>
-          <span>
-            committed <When ms={a.timestamp * 1000} />
-          </span>
+          <Boundary of={c} instead={<span>Its author couldn't be shown.</span>}>
+            <By c={c} />
+          </Boundary>
           <Grow />
           <span className="flex items-center gap-1">
             {parents.length ? `${plural(parents.length, "parent")} ` : "No parent"}

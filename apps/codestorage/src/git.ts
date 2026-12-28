@@ -22,6 +22,7 @@ interface GitFs {
 }
 
 import { GITDIR, RefClash, validRef } from "./refs";
+import { readTree, treeBytes, unsafeName } from "./tree";
 export { GITDIR, RefClash, StoreFull, TooManyRefs } from "./refs";
 export const DEFAULT_BRANCH = "main";
 
@@ -474,7 +475,7 @@ export class Repo<F extends GitFs = GitFs> {
       const bytes = new Map<string, number>();
       let files = 0;
       const visit = async (tree: string, prefix: string): Promise<void> => {
-        for (const e of (await git.readTree({ ...this.o, oid: tree })).tree) {
+        for (const e of (await this.tree(tree)).tree) {
           const path = prefix + e.path;
           if (e.type === "tree") {
             if (!isVendored(path)) await visit(e.oid, `${path}/`);
@@ -565,9 +566,8 @@ export class Repo<F extends GitFs = GitFs> {
     return (commit) => {
       let got = seen.get(commit);
       if (!got) {
-        got = git
-          .readTree({ ...this.o, oid: commit, ...(dir ? { filepath: dir } : {}) })
-          .then(({ oid, tree }) => ({ oid, entries: new Map(tree.map((e) => [e.path, `${e.mode} ${e.oid}`])) }))
+        got = this.folder(commit, dir)
+          .then((at) => at && { oid: at.oid, entries: new Map(at.tree.map((e) => [e.path, `${e.mode} ${e.oid}`])) })
           .catch((e: unknown) => unlessFatal(e, undefined));
         seen.set(commit, got);
       }
@@ -622,23 +622,43 @@ export class Repo<F extends GitFs = GitFs> {
     return git.readCommit({ ...this.o, oid });
   }
 
-  /** A folder of a commit's tree ("" is the root), folders first. */
-  async list(commit: string, dir = ""): Promise<Entry[]> {
-    try {
-      const { tree } = await git.readTree({ ...this.o, oid: commit, ...(dir ? { filepath: dir } : {}) });
-      return tree.map((e) => ({ name: e.path, path: dir ? `${dir}/${e.path}` : e.path, type: e.type, oid: e.oid, mode: e.mode })).sort(byKind);
-    } catch (e) {
-      return unlessFatal(e, []);
+  /** The tree `oid` is, or the one of the commit it is: its id and entries (tree.ts). */
+  private async tree(oid: string): Promise<{ oid: string; tree: TreeEntry[] }> {
+    const { type, bytes } = await this.readObject(oid);
+    // Its first line: "tree " and the id.
+    if (type === "commit") return this.tree(new TextDecoder().decode(bytes.subarray(5, 45)));
+    if (type !== "tree") throw new Error(`${oid} is a ${type}, not a folder.`);
+    return { oid, tree: readTree(bytes) };
+  }
+
+  /** What `path` is in the tree or commit `from`: undefined when nothing is there. */
+  private async entryAt(from: string, path: string): Promise<TreeEntry | undefined> {
+    let at: TreeEntry | undefined;
+    for (const name of path.split("/")) {
+      if (at && at.type !== "tree") return undefined;
+      at = (await this.tree(at?.oid ?? from)).tree.find((e) => e.path === name);
+      if (!at) return undefined;
     }
+    return at;
+  }
+
+  /** The folder `dir` ("" is the root) of a tree or commit; undefined when it has none there. */
+  private async folder(from: string, dir: string): Promise<{ oid: string; tree: TreeEntry[] } | undefined> {
+    if (!dir) return this.tree(from);
+    const at = await this.entryAt(from, dir);
+    return at?.type === "tree" ? this.tree(at.oid) : undefined;
+  }
+
+  /** A folder of a commit's tree ("" is the root), folders first; empty when there is none. One that can't be read throws: it isn't empty. */
+  async list(commit: string, dir = ""): Promise<Entry[]> {
+    const { tree } = (await this.folder(commit, dir)) ?? { tree: [] };
+    return tree.map((e) => ({ name: e.path, path: dir ? `${dir}/${e.path}` : e.path, type: e.type, oid: e.oid, mode: e.mode })).sort(byKind);
   }
 
   /** A file of a commit; undefined when the commit has none at `path`. */
   async read(commit: string, path: string): Promise<Uint8Array | undefined> {
-    try {
-      return (await git.readBlob({ ...this.o, oid: commit, filepath: path })).blob;
-    } catch (e) {
-      return unlessFatal(e, undefined);
-    }
+    const at = await this.entryAt(commit, path);
+    return at?.type === "blob" ? this.readBlob(at.oid) : undefined;
   }
 
   /** A blob by its id (`_commit`, the one whose changes it's of, is the server's to check: src/server.ts). */
@@ -658,11 +678,12 @@ export class Repo<F extends GitFs = GitFs> {
     const base = parent ? (await this.readCommit(parent)).commit.tree : undefined;
     const split: [string[], Uint8Array | BlobRef | null][] = [];
     for (const [path, data] of changes) {
-      const clean = cleanPath(path);
+      // One that is there with a name cleanPath would change (`a\b.txt`) is meant itself, not a/b.txt.
+      const clean = path.includes("\\") && base && (await this.entryAt(base, path)) ? path : cleanPath(path);
       if (!clean) throw new Error(`"${path}" can't be a file name in git.`);
       split.push([clean.split("/"), data]);
     }
-    const tree = (await this.writeTree(base, split, "")) ?? (await git.writeTree({ fs: this.fs, gitdir: GITDIR, tree: [] }));
+    const tree = (await this.writeTree(base, split, "")) ?? (await this.putTree([]));
     const now = Date.now();
     const who = { name: author.name, email: author.email, timestamp: Math.floor(now / 1000), timezoneOffset: new Date(now).getTimezoneOffset() };
     const oid = await git.writeCommit({
@@ -709,7 +730,8 @@ export class Repo<F extends GitFs = GitFs> {
    */
   private async writeTree(base: string | undefined, changes: [string[], Uint8Array | BlobRef | null][], prefix: string): Promise<string | undefined> {
     const entries = new Map<string, TreeEntry>();
-    if (base) for (const e of (await git.readTree({ ...this.o, oid: base })).tree) entries.set(e.path, e);
+    if (base) for (const e of (await this.tree(base)).tree) entries.set(e.path, e);
+    for (const [[name], data] of changes) if (data !== null && !entries.has(name) && unsafeName(name)) throw new Error(`"${prefix}${name}" can't be a file name in git.`);
     // isomorphic-git reads a name that isn't UTF-8 with U+FFFD in it, and would write it back so: renamed, or two made one.
     const lossy = [...entries.keys()].find((n) => n.includes("\uFFFD"));
     if (lossy !== undefined) throw new Error(`${prefix}${lossy} has a name that isn't UTF-8, so a commit here would rename it. Commit to ${prefix || "this folder"} with git instead.`);
@@ -739,7 +761,11 @@ export class Repo<F extends GitFs = GitFs> {
       entries.set(name, { mode: had?.type === "blob" ? had.mode : "100644", path: name, oid, type: "blob" });
     }
     if (!entries.size) return undefined;
-    return git.writeTree({ fs: this.fs, gitdir: GITDIR, tree: [...entries.values()] });
+    return this.putTree([...entries.values()]);
+  }
+
+  private putTree(entries: TreeEntry[]): Promise<string> {
+    return git.writeObject({ fs: this.fs, gitdir: GITDIR, type: "tree", object: treeBytes(entries), format: "content" });
   }
 
   /** What a commit changed against its first parent: each file, with its lines added and removed when it's text. */
@@ -800,7 +826,7 @@ export class Repo<F extends GitFs = GitFs> {
 
   private async diffTrees(a: string | undefined, b: string | undefined, prefix: string): Promise<FileChange[]> {
     if (a === b) return [];
-    const read = async (oid?: string) => new Map(oid ? (await git.readTree({ ...this.o, oid })).tree.map((e) => [e.path, e]) : []);
+    const read = async (oid?: string) => new Map(oid ? (await this.tree(oid)).tree.map((e) => [e.path, e]) : []);
     const [ea, eb] = await Promise.all([read(a), read(b)]);
     const out: FileChange[] = [];
     for (const name of [...new Set([...ea.keys(), ...eb.keys()])].sort()) {

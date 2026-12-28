@@ -212,7 +212,8 @@ function image(img: HTMLImageElement, hooks: MarkdownHooks) {
   if (!path) return void img.replaceWith(img.alt);
   void hooks.image(path).then((url) => {
     if (!url) return img.replaceWith(img.alt);
-    if (url.startsWith("blob:")) img.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
+    // Broken too: opened by itself, an SVG that is no picture is a page of Forge's own origin.
+    if (url.startsWith("blob:")) for (const end of ["load", "error"]) img.addEventListener(end, () => URL.revokeObjectURL(url), { once: true });
     img.src = url;
   });
 }
