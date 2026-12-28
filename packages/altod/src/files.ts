@@ -218,14 +218,17 @@ function makeSealKey(dataDir: string, id: string) {
 
 /** A file's schedules, by the shared rules, in its host SQLite. */
 const schedulesIn = (
-  db: DatabaseSync,
+  getDb: () => DatabaseSync,
   id: string,
   o: Pick<FilesOptions, "now" | "setWake" | "unarmed">,
   log?: ScheduleRuntime["log"],
 ) =>
   new Schedules({
-    exec: (q, ...a) => db.prepare(q).all(...a),
-    atomic: (fn) => transaction(db, fn),
+    exec: (q, ...a) =>
+      getDb()
+        .prepare(q)
+        .all(...a),
+    atomic: (fn) => transaction(getDb(), fn),
     setAlarm: (at) => {
       o.setWake(id, at);
       // An overdue wake can check this file again before arm() resolves.
@@ -246,6 +249,17 @@ function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
   } catch (e) {
     db.close();
     throw e;
+  }
+}
+
+function setDeleteJournal(db: DatabaseSync) {
+  // No WAL, as it had until Dec 24, 2026: its log stays beside the database when that is removed while it is open or
+  // altod is killed, and SQLite would write it into a copy restored there. So too, a write to a removed one is refused.
+  try {
+    db.exec("PRAGMA journal_mode = DELETE");
+  } catch (e) {
+    // Something else has an old one open: it leaves WAL when it is next opened.
+    if ((e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
   }
 }
 
@@ -368,7 +382,7 @@ export async function armSchedules(
       }
     }
     // A note can fail while its alarm is readable. Retrying just the note mustn't repeat a wake in progress.
-    if (o.unarmed.has(id)) await schedulesIn(db, id, o).arm();
+    if (o.unarmed.has(id)) await schedulesIn(() => db, id, o).arm();
   } finally {
     db.close();
   }
@@ -415,15 +429,19 @@ export class FileError extends Error {
  * first part as <key>/staged until it was copied to <key>/0, keeping what was left to do in blob_cleanup; that becomes
  * Blobs' own record once (a staged part not yet copied is the blob's first part, the rest is trash).
  */
-function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): Blobs {
-  const atomic = (fn: () => void) => transaction(db, fn);
+function fileBlobs(getDb: () => DatabaseSync, dir: string, log: (line: string) => void): Blobs {
+  const atomic = (fn: () => void) => transaction(getDb(), fn);
   // Without `most`, Blobs caps even a stored grant at the base room. That lets _info report it without starting this instance.
   const blobs = new Blobs({
-    exec: (q, ...a) => db.prepare(q).all(...a),
+    exec: (q, ...a) =>
+      getDb()
+        .prepare(q)
+        .all(...a),
     objects: fileBlobObjects(dir),
     atomic,
     log: (_, { objects, error }) => log(`Could not delete ${objects} attachment part(s) no longer used (${error}). Will retry on the next write to that attachment or when the file reopens.`),
   });
+  const db = getDb();
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'blob_cleanup'").get()) {
     atomic(() => {
       db.exec(`INSERT OR REPLACE INTO blob_first (key, name, at) SELECT c.key, c.name, b.at FROM blob_cleanup c JOIN blobs b ON b.key = c.key WHERE c.promote = 1`);
@@ -554,24 +572,20 @@ function openFile(o: FilesOptions) {
     const sealPath = join(own, SEAL_KEY);
     if (!opened.ran) makeSealKey(o.dataDir, id);
     checkData(o, opened);
-    const db = openHostDb(join(own, HOST_DATABASE));
+    const hostDb = join(own, HOST_DATABASE);
+    let db = openHostDb(hostDb);
+    // Schedules and Blobs keep their state when a wake replaces a read-only connection.
+    const getDb = () => db;
     const closeDb = () => {
       if (db.isOpen) db.close();
     };
     // Pinboard runs stop handlers in reverse order, including when setup fails during a migration.
     ctx.onStop(closeDb);
-    // No WAL, as it had until Dec 24, 2026: its log stays beside the database when that is removed while it is open or
-    // altod is killed, and SQLite would write it into a copy restored there. So too, a write to a removed one is refused.
-    try {
-      db.exec("PRAGMA journal_mode = DELETE");
-    } catch (e) {
-      // Something else has an old one open: it leaves WAL when it is next opened.
-      if ((e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
-    }
+    setDeleteJournal(db);
     db.exec("CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL)");
     /** The databases open here, by dataAt: the box's once it has started one. */
-    const inUse: DatabaseIdentities = { host: dataAt(join(own, HOST_DATABASE)) };
-    const blobs = fileBlobs(db, join(own, "blobs"), (line) => o.onLog?.(id, line));
+    const inUse: DatabaseIdentities = { host: dataAt(hostDb) };
+    const blobs = fileBlobs(getDb, join(own, "blobs"), (line) => o.onLog?.(id, line));
     // A put or a delete that went through changes the file.
     async function blobWrite<T>(operation: Promise<T>) {
       const result = await operation;
@@ -593,7 +607,7 @@ function openFile(o: FilesOptions) {
       }
       o.store.touch(id, editedAt);
     };
-    const schedules = schedulesIn(db, id, o, (_, { attempt, attempts, retryInMs, message }) => {
+    const schedules = schedulesIn(getDb, id, o, (_, { attempt, attempts, retryInMs, message }) => {
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
     });
     const arm = async () => {
@@ -939,6 +953,30 @@ function openFile(o: FilesOptions) {
         sawCommits();
       }
     });
+    const checkScheduleWrite = () => {
+      // BEGIN IMMEDIATE can succeed on a read-only connection. This write ends before the handler runs.
+      const probe = "DELETE FROM schedules WHERE 0";
+      try {
+        return db.exec(probe);
+      } catch (e) {
+        if ((e as { errcode?: number }).errcode !== SQLITE_READONLY) throw e;
+      }
+      // A connection opened read-only stays that way after permissions change. Keep it for the
+      // page until a new connection to the same database can acknowledge this schedule.
+      const row = file();
+      checkData(o, row, inUse);
+      const next = openHostDb(hostDb);
+      try {
+        checkData(o, row, inUse);
+        setDeleteJournal(next);
+        next.exec(probe);
+        db.close();
+        db = next;
+      } catch (e) {
+        next.close();
+        throw e;
+      }
+    };
     app.post("/control/wake", async () => {
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
@@ -950,8 +988,7 @@ function openFile(o: FilesOptions) {
             let admitted = false;
             try {
               const answer = await withWorker((worker) => {
-                // BEGIN IMMEDIATE can succeed on a read-only connection. This write ends before the handler runs.
-                db.exec("DELETE FROM schedules WHERE 0");
+                checkScheduleWrite();
                 admitted = true;
                 return worker.scheduled(...due);
               });
@@ -972,8 +1009,6 @@ function openFile(o: FilesOptions) {
         o.onWoke(id, wokeAt);
         return new Response(null, { status: 204 });
       } catch (e) {
-        // A read-only connection stays that way after permissions change. Only that file needs to reopen.
-        if (e instanceof Error && "errcode" in e && e.errcode === SQLITE_READONLY) ctx.abort();
         // wakes.ts wakes the file again on its own: a schedule or a cancel until then sets the wake whatever it was.
         schedules.forget();
         return answer(e, "wake-failed", 500);
