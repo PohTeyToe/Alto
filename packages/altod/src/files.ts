@@ -622,15 +622,20 @@ function openFile(o: FilesOptions) {
     const boxDb = join(boxDir(o.dataDir, id), BOX_DATABASE);
     inUse.box = dataAt(boxDb);
     let seenCommits = commitsOf(boxDb);
-    const sawCommits = () => {
-      const commits = commitsOf(boxDb);
-      let editedAt: number | undefined;
-      // Its loss isn't a change, nor another in its place (checkData).
-      if (dataAt(boxDb) === inUse.box) {
-        if (hasNewCommit(seenCommits, commits)) editedAt = o.now();
-        seenCommits = commits;
+    // An edit check mustn't replace the app's answer or error, retry a schedule or interrupt cleanup.
+    const sawCommits = (when: string) => {
+      try {
+        const commits = commitsOf(boxDb);
+        let editedAt: number | undefined;
+        // Its loss isn't a change, nor another in its place (checkData).
+        if (dataAt(boxDb) === inUse.box) {
+          if (hasNewCommit(seenCommits, commits)) editedAt = o.now();
+          seenCommits = commits;
+        }
+        o.store.touch(id, editedAt);
+      } catch (error) {
+        o.onLog?.(id, `Could not check for edits ${when}: ${messageOf(error)}`);
       }
-      o.store.touch(id, editedAt);
     };
     const schedules = schedulesIn(getDb, id, o, (_, { attempt, attempts, retryInMs, message }) => {
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
@@ -826,10 +831,8 @@ function openFile(o: FilesOptions) {
         void wakeDetail.exit(() =>
           box.stopped.then((e) => {
             // A stream can write until the box exits. Intentional stops already check for those commits.
-            try {
-              if (current === live && !stopped && e.code !== "stopped") sawCommits();
-            } catch (error) {
-              o.onLog?.(id, `Could not check for edits when the box stopped: ${messageOf(error)}`);
+            if (current === live && !stopped && e.code !== "stopped") {
+              sawCommits("when the box stopped");
             }
             onStop(e);
           }),
@@ -871,7 +874,7 @@ function openFile(o: FilesOptions) {
       await current?.box.stop();
       current = undefined;
       // A new box rebuilds the index. Count writes from onUpgrade or after a response before that resets iChange.
-      sawCommits();
+      sawCommits("before restarting the box");
     };
 
     // Admit calls in turn but run them together. A build switch holds the turn until the old calls answer
@@ -955,7 +958,7 @@ function openFile(o: FilesOptions) {
       return inTurn(async () => {
         await current?.box.stop();
         await blobs.idle();
-        sawCommits();
+        sawCommits("when the file stopped");
         current = undefined;
       });
     };
@@ -980,7 +983,7 @@ function openFile(o: FilesOptions) {
       } catch (e) {
         return answer(e, "rpc-error", 400);
       } finally {
-        sawCommits();
+        sawCommits("after an RPC");
       }
     });
     app.all("/app/*", async (c) => {
@@ -1008,11 +1011,7 @@ function openFile(o: FilesOptions) {
           const live = current;
           finished(response.body, () => {
             if (stopped || current !== live) return;
-            try {
-              sawCommits();
-            } catch (error) {
-              o.onLog?.(id, `Could not check for edits when the stream ended: ${messageOf(error)}`);
-            }
+            sawCommits("when the stream ended");
           });
         }
         return response;
@@ -1020,7 +1019,7 @@ function openFile(o: FilesOptions) {
         return answer(e, "fetch-error", 500);
       } finally {
         // Check at the headers too. Writes after a stream ends, fails or is cancelled may wait for the next call or stop.
-        sawCommits();
+        sawCommits("after fetch()");
       }
     });
     const checkScheduleWrite = (scheduleId: string) => {
@@ -1060,14 +1059,7 @@ function openFile(o: FilesOptions) {
         throw e;
       }
     }
-    // An edit check mustn't cause a retry or hide the handler's own error.
-    const checkWakeEdits = () => {
-      try {
-        sawCommits();
-      } catch (error) {
-        o.onLog?.(id, `Could not check for edits during a wake: ${messageOf(error)}`);
-      }
-    };
+    const checkWakeEdits = () => sawCommits("during a wake");
     app.post("/control/wake", async () => {
       let wakeToReport: number | undefined;
       try {
