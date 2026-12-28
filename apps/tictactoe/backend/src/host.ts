@@ -27,9 +27,10 @@ import { again, drawn, fresh, play, type Mark, type State } from "./game";
 
 export type { State };
 export type Commands = {
-  play(cell: number): State;
+  /** `seen`, here and in reset: the cells the page showed when it was pressed; a board that changed since stays. */
+  play(cell: number, seen?: (Mark | null)[]): State;
   move(cell: number): State;
-  /** A new game. `seen`: the cells the page showed when it was pressed; a board that changed since stays. */
+  /** A new game. */
   reset(seen?: (Mark | null)[]): State;
 };
 
@@ -94,9 +95,9 @@ const GameHost = resource((file: GameFile) => {
     Object.assign(state, next);
     return next;
   };
-  const take = (ctx: StatewireHost.Ctx, mark: Mark, cell: number) => {
+  const take = (ctx: StatewireHost.Ctx, mark: Mark, cell: number, seen?: unknown) => {
     if (!canWrite(ctx)) throw new StatewireReject("Only the game's owner and editors play.", { code: "forbidden" });
-    const next = play(state, mark, cell);
+    const next = play(state, mark, cell, seen);
     if ("refused" in next) throw new StatewireReject(next.refused, { code: next.code });
     keep(next);
     file.events.emit("moved", { player: mark, cell, cells: next.cells, board: drawn(next.cells), turn: next.turn, winner: next.winner }, ctx.caller);
@@ -104,8 +105,8 @@ const GameHost = resource((file: GameFile) => {
   };
 
   const commands = useStatewireCommands({
-    play(cell: number) {
-      return take(this, "X", cell);
+    play(cell: number, seen?: (Mark | null)[]) {
+      return take(this, "X", cell, seen);
     },
     move(cell: number) {
       return take(this, "O", cell);

@@ -1,7 +1,8 @@
 // A design made on this device, moved into its file's LiveWorker once Alto moved the file to the person's host
 // (main.tsx). This origin's IndexedDB is only a cache (Safari wipes it at every quit), so the
 // design goes to the file and then leaves here.
-import { markOf, type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
+import { markOf } from "alto-ui/as-seen";
+import { type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { localMatrix, parseDoc, transformPoint } from "./model";
 import type { Op, SceneNode, Vec, Viewport } from "./model/types";
 

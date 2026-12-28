@@ -1,6 +1,7 @@
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { errorText as message } from "alto-ui/error-text";
-import { markOf, MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { markOf } from "alto-ui/as-seen";
+import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useRef, useState } from "react";
 import { useStatewire, type Statewire } from "statewire";

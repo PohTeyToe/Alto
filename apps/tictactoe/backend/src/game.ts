@@ -31,11 +31,14 @@ const LINES = [
 
 export const fresh = (score: State["score"] = { X: 0, O: 0, draw: 0 }): State => ({ cells: Array(9).fill(null), turn: "X", winner: null, line: null, score });
 
-/** A new game after this one; undefined where the cells aren't the ones somebody `saw` any more, so it goes on. */
-export const again = (state: State, saw?: unknown): State | undefined => (Array.isArray(saw) && !asSeen(markOf(state.cells), markOf(saw)) ? undefined : fresh(state.score));
+const isAs = (state: State, saw: unknown) => !Array.isArray(saw) || asSeen(markOf(state.cells), markOf(saw));
 
-/** The game after `mark` takes `cell`, or why it can't. */
-export function play(state: State, mark: Mark, cell: unknown): State | { refused: string; code: string } {
+/** A new game after this one; undefined where the cells aren't the ones somebody `saw` any more, so it goes on. */
+export const again = (state: State, saw?: unknown): State | undefined => (isAs(state, saw) ? fresh(state.score) : undefined);
+
+/** The game after `mark` takes `cell`, or why it can't. `saw`: the cells as they were for whoever takes it (again). */
+export function play(state: State, mark: Mark, cell: unknown, saw?: unknown): State | { refused: string; code: string } {
+  if (!isAs(state, saw)) return { refused: "Someone has made a move since, so yours isn't made.", code: "changed" };
   if (state.winner) return { refused: "The game is over. Start a new one.", code: "over" };
   if (state.turn !== mark) return { refused: `It's ${state.turn}'s move.`, code: "not-your-turn" };
   if (typeof cell !== "number" || !Number.isInteger(cell) || cell < 0 || cell > 8) return { refused: "A cell is 0 to 8, row by row from the top left.", code: "bad-cell" };

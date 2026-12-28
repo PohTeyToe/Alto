@@ -8,7 +8,6 @@ import { ArrowReloadHorizontalIcon, TicTacToeIcon } from "@hugeicons/core-free-i
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
-import { sawOf } from "alto-ui/as-seen";
 import { errorText } from "alto-ui/error-text";
 import { Icon, IconButton, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
@@ -21,7 +20,7 @@ import type { Commands } from "../backend/src/host";
 
 /** The person's X shows as it is played, and a new game at once; the file answers with the agent's O. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
-  const next = command.method === "play" ? play(draft, "X", command.params[0]) : command.method === "reset" ? again(draft, command.params[0]) : undefined;
+  const next = command.method === "play" ? play(draft, "X", ...command.params) : command.method === "reset" ? again(draft, command.params[0]) : undefined;
   if (next && !("refused" in next)) Object.assign(draft, next);
 }
 
@@ -60,7 +59,7 @@ function Game({ worker }: { worker: LiveWorker }) {
                 data-mark={mark ?? undefined}
                 aria-label={mark ? `Cell ${i + 1}: ${mark}` : `Cell ${i + 1}: free`}
                 disabled={!canPlay || !!mark || state.turn !== "X"}
-                onClick={() => run(commands.play(i))}
+                onClick={() => run(commands.play(i, getState()?.cells))}
               >
                 {mark}
               </button>
@@ -72,7 +71,7 @@ function Game({ worker }: { worker: LiveWorker }) {
           {!started && <p className="quiet">You are X and move first. Bring your agent in from Alto's top bar: tap an agent pinned there, and it plays O.</p>}
         </div>
       </main>
-      <Bar status={status(state)} viewOnly={!canPlay} onNew={canPlay && (started || state.winner) ? () => run(commands.reset(sawOf({ getState }, optimistic)((now) => now.cells))) : undefined} />
+      <Bar status={status(state)} viewOnly={!canPlay} onNew={canPlay && (started || state.winner) ? () => run(commands.reset(getState()?.cells)) : undefined} />
       <Toasts connection={connection} canEdit={canPlay} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
