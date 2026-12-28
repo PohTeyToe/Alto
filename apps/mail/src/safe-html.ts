@@ -31,7 +31,8 @@ export interface SafeMail {
   blocked: number;
 }
 
-export function safeMailHtml(raw: string): SafeMail {
+/** Undefined for one with no body of its own (frames): there is nothing of it to show. */
+export function safeMailHtml(raw: string): SafeMail | undefined {
   const frag = DOMPurify.sanitize(raw, {
     FORCE_BODY: true,
     WHOLE_DOCUMENT: false,
@@ -40,7 +41,8 @@ export function safeMailHtml(raw: string): SafeMail {
     FORBID_ATTR,
     ALLOW_UNKNOWN_PROTOCOLS: false,
     ADD_TAGS: ["style"],
-  }) as DocumentFragment;
+  }) as DocumentFragment | null;
+  if (!frag) return undefined;
   let blocked = 0;
   for (const img of [...frag.querySelectorAll("img")]) {
     const src = img.getAttribute("src") ?? "";

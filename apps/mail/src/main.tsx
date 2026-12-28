@@ -12,6 +12,7 @@ import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
 import { gmail } from "../../shared/google/clients";
 import { callDirect, problemOf, type Problem } from "../../shared/direct";
 import { ago } from "alto-ui/ago";
+import { Boundary } from "alto-ui/boundary";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import type { Kept, MailFolder, MailList, MailMessage, MailSummary, Status } from "../backend/src/index";
@@ -41,16 +42,22 @@ const LABEL_NAMES: Record<string, string> = { IMPORTANT: "Important", STARRED: "
 
 // ---- A message's body
 
-/** The email's HTML in a shadow root: its styles stay inside, and nothing in it can load or run (safe-html.ts). */
-function MailHtml({ html }: { html: string }) {
+/** An email as the text that came with it. */
+const Words = ({ text }: { text?: string }) => <pre className="whitespace-pre-wrap font-sans text-body [overflow-wrap:anywhere]">{text || "(No text)"}</pre>;
+
+/** The email's HTML in a shadow root: its styles stay inside, and nothing in it can load or run (safe-html.ts). Its text, where the HTML shows nothing. */
+function MailHtml({ html, text }: { html: string; text?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [blocked, setBlocked] = useState(0);
+  const [empty, setEmpty] = useState(false);
   useLayoutEffect(() => {
     const host = ref.current;
     if (!host) return;
     const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
     const safe = safeMailHtml(html);
-    setBlocked(safe.blocked);
+    setEmpty(!safe);
+    setBlocked(safe?.blocked ?? 0);
+    if (!safe) return root.replaceChildren();
     const style = document.createElement("style");
     style.textContent = ":host{display:block;color:#111;background:#fff;font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}.mail-body{padding:16px;overflow-x:auto}img{max-width:100%;height:auto}table{max-width:100%}";
     const body = document.createElement("div");
@@ -61,9 +68,10 @@ function MailHtml({ html }: { html: string }) {
   return (
     <>
       {blocked > 0 && <p className="px-1 pb-2 text-meta text-muted-foreground">{blocked === 1 ? "1 image or style wasn't loaded" : `${blocked} images or styles weren't loaded`}, so the sender can't see you opened it.</p>}
+      {empty && <Words text={text} />}
       {/* contain:paint keeps the email's position:fixed boxes inside. On a light-DOM wrapper: the email's own CSS can
           restyle the host (:host, !important) but never its ancestors. */}
-      <div className="[contain:paint]">
+      <div className="[contain:paint]" hidden={empty}>
         <div ref={ref} className="overflow-hidden rounded-lg border" />
       </div>
     </>
@@ -81,7 +89,7 @@ function MessageBody({ message }: { message: MailMessage }) {
           </Button>
         </div>
       )}
-      {asText || !message.html ? <pre className="whitespace-pre-wrap font-sans text-body [overflow-wrap:anywhere]">{message.text || "(No text)"}</pre> : <MailHtml html={message.html} />}
+      {asText || !message.html ? <Words text={message.text} /> : <MailHtml html={message.html} text={message.text} />}
       {message.attachments.length > 0 && (
         <ul className="pt-3 text-meta text-muted-foreground">
           {message.attachments.map((a, i) => (
@@ -152,7 +160,9 @@ function Reader({ worker, id, onOpen, onBack }: { worker: LiveWorker; id: string
             </p>
             {shown.stale && <p className="text-destructive">Last updated {ago(shown.at)}. {shown.stale}</p>}
           </div>
-          <MessageBody key={m.id} message={m} />
+          <Boundary key={m.id} of={m} instead={<Words text={m.text} />}>
+            <MessageBody message={m} />
+          </Boundary>
           {m.thread.length > 1 && (
             <section className="pt-6">
               <h3 className="pb-1 text-meta font-medium text-muted-foreground">This thread ({m.thread.length})</h3>
