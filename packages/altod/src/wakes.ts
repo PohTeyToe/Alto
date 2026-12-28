@@ -7,8 +7,7 @@ import { SCHEDULE_LIMITS } from "./kit.ts";
 const CHECK_MS = 10_000;
 /** How soon a file that found every box slot in use is tried again. */
 const BUSY_MS = 5_000;
-// The kit exports this limit but omits it from its declaration.
-const { wakeGapMs } = SCHEDULE_LIMITS as typeof SCHEDULE_LIMITS & { wakeGapMs: number };
+const { wakeGapMs } = SCHEDULE_LIMITS;
 
 type Next = number | "read";
 

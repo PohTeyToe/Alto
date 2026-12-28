@@ -511,7 +511,7 @@ export declare class NotReached {
 }
 /** Resolves when onSchedule resolved, throws when it threw, and answers NotReached when it was never called: that is no try of the schedule's. */
 export type Deliver = (id: string, data: unknown, info: { attempt: number }) => Promise<void | NotReached>;
-export declare const SCHEDULE_LIMITS: { readonly pending: number; readonly dataBytes: number; readonly aheadMs: number; readonly attempts: number; readonly retryMs: number; readonly retryMaxMs: number; readonly batch: number; readonly keyChars: number };
+export declare const SCHEDULE_LIMITS: { readonly pending: number; readonly dataBytes: number; readonly aheadMs: number; readonly attempts: number; readonly retryMs: number; readonly retryMaxMs: number; readonly batch: number; readonly wakeGapMs: number; readonly keyChars: number };
 export interface ScheduleOptions {
   /** Replaces any pending schedule of this actor with the same key. */
   key?: string;

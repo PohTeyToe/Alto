@@ -253,6 +253,7 @@ export type _KitTypesMatch = [
   Holds<false extends AnswersMatch ? false : true>,
   Holds<Same<keyof Declared, keyof Kit>>,
   Holds<false extends ValuesSatisfy ? false : true>,
+  Holds<Same<keyof Declared["SCHEDULE_LIMITS"], keyof Kit["SCHEDULE_LIMITS"]>>,
   Holds<AllSame<import("./alto-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerEntry>>,
   Holds<AllSame<import("./alto-host-kit").AppRef, import("../../workers/dashboard/src/lib/live-workers/hosts").AppRef>>,
   Holds<AllSame<import("./alto-host-kit").HostedApp, import("../../workers/dashboard/src/lib/live-workers/hosts").HostedApp>>,
