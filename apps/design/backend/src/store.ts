@@ -146,7 +146,7 @@ export class Store {
       if (additions.length) for (const other of pages) other.slot = this.write(apply(this.page(other), additions));
       const shared = this.page(page);
       const fonts = Object.fromEntries(Object.entries(shared.fonts).map(([family, weights]) => [family,
-        Object.fromEntries(Object.entries(weights).map(([weight, ref]) => [weight, shared.assets[ref]]))]));
+        Object.fromEntries(Object.entries(weights).map(([weight, ref]) => [weight, doc.fonts[family]?.[weight] ?? shared.assets[ref]]))]));
       const slot = this.write(readDesign({ ...doc, tokens: shared.tokens, fonts }));
       const next = { id: uid(), name: name.parse(changes.name), slot };
       pages.splice(index + 1, 0, next);
