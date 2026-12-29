@@ -76,6 +76,9 @@ const Wait = () => (
   </div>
 );
 
+/** That nobody answers on `host`, though it is online: Chat goes on trying, and the person can ask at once. */
+export const Silent = ({ host }: { host: Host }) => <Notice tone="warning" title={`${host.name} can't be read right now`} action={{ label: "Try again", run: askRefusedAgain }}>It is online, but doesn't answer Chat.</Notice>;
+
 /** The newest conversation on `host`, from its end, which stays in view as it grows until the person scrolls away. */
 export const Watch = ({ host, thread, ...rest }: { host: Host; /** One of its conversations; the newest without. */ thread?: string } & Elsewhere & { onProblem: Told }) => <Watched host={host} now={useThread(host.id, thread)} {...rest} />;
 
@@ -200,19 +203,23 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
     known.current = new Set(all.map((m) => m.id));
     if (had && all.slice(all.findLastIndex((m) => had.has(m.id)) + 1).some((m) => m.own)) foot.toFoot();
   }, [data?.messages, data?.queued]);
-  // What was at the top stays where it was on the screen as earlier messages come in above it. Its place is measured in
-  // the list: what offsetTop counts from changes as the loading animation ends.
-  const top = useRef<{ el: HTMLElement; at: number }>(undefined);
-  const placeOf = (el: HTMLElement) => el.offsetTop - el.parentElement!.offsetTop;
+  // What is at the top of the view stays there as earlier messages come in above it, wherever in the list they were missing.
+  // A row's place is measured in the list: what offsetTop counts from changes as the loading animation ends.
+  const places = useRef<{ el: HTMLElement; at: number }[]>([]);
   useLayoutEffect(() => {
-    const was = top.current;
-    if (was?.el.isConnected && box.current) box.current.scrollTop += placeOf(was.el) - was.at;
-    const el = box.current?.querySelector<HTMLElement>("ol > li:not(.chat-earlier)");
-    top.current = el ? { el, at: placeOf(el) } : undefined;
+    const list = box.current?.querySelector<HTMLElement>("ol.chat-messages");
+    if (!box.current || !list) return void (places.current = []);
+    /** How far into the list the view begins, with the rows as they were before this draw. */
+    const into = box.current.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    const here = places.current.filter(({ el }) => el.parentElement === list);
+    const held = here.findLast(({ at }) => at <= into) ?? here[0];
+    if (held) box.current.scrollTop += held.el.offsetTop - list.offsetTop - held.at;
+    places.current = [...list.querySelectorAll<HTMLElement>(":scope > li:not(.chat-earlier)")].map((el) => ({ el, at: el.offsetTop - list.offsetTop }));
   });
   // Every hook is above: what follows leaves early, and may not be so on the next draw.
   if (status === "ended") return <div className="chat-scroll"><div className="chat-messages">{now.reason === "no-conversation" ? <Notice title="This conversation isn't there any more">{`${host.name} no longer has it.`}</Notice> : <Notice title={`Chat can't read the agents on ${host.name}`}>{now.message}</Notice>}</div></div>;
   if (!host.online && !data) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="warning" title={`${host.name} is offline`}>Open Alto on that host to read its agents' conversations here.</Notice></div></div>;
+  if (status === "loading" && now.silent) return <div className="chat-scroll"><div className="chat-messages"><Silent host={host} /></div></div>;
   if (data && data.messages.length > 0 && !data.tree) return <div className="chat-scroll"><div className="chat-messages"><Notice title={`Update Alto's program on ${host.name}`}>It is too old to show its agents' conversations here.</Notice></div></div>;
   if (undrawn) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="problem" title="This conversation couldn't be shown">Reload the page to try again.</Notice></div></div>;
   return (

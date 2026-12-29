@@ -18,6 +18,8 @@ const AGAIN_MS = 30_000;
 /** A computer's refusals that end as the person changes something there: it is asked again, so that what they did shows by itself. */
 const FIXED_THERE = new Set(["not-paired", "not-allowed", "needs-update"]);
 const FIXED_MS = 10_000;
+/** An answer takes a second or two, and some more while a computer connects anew. */
+const SILENT_MS = 12_000;
 const READ_ONLY: Pick<Thread, "can" | "mode" | "queued"> = { can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [] };
 const EMPTY: Thread = { id: "", title: "", harness: "", status: "idle", messages: [], ...READ_ONLY };
 
@@ -51,16 +53,20 @@ function ask<Data>(host: string, name: string, tell: (now: Answer<Data>) => void
       const client = new StatewireQueryClient<any>({ transport: StatewireWebsocket({ url: "https://host.invalid/", webSocket: hosts.webSocket(host) }) });
       const query = client.query(name, params);
       let done = false;
+      // It goes on trying by itself, but the person hears that nobody answers.
+      let silent = false;
+      const quiet = setTimeout(() => ((silent = true), tell({ status: "loading", silent: true })), SILENT_MS);
       const look = () => {
         const now = query.getSnapshot() as Answer<Data>;
-        if (done || (refused && now.status === "loading")) return;
+        if (done || ((refused || silent) && now.status === "loading")) return;
+        if (now.status !== "loading") clearTimeout(quiet);
         const again = now.status === "ended" && FIXED_THERE.has(now.reason);
         if (again) timer = setTimeout(() => (stop(), (stop = () => {}), begin(true)), FIXED_MS);
         done = again;
         tell(now);
       };
       const off = query.subscribe(look);
-      stop = () => (off(), client.dispose());
+      stop = () => (clearTimeout(quiet), off(), client.dispose());
       look();
     };
     begin();

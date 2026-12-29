@@ -40,7 +40,7 @@ import { ACCEPT, attach } from "alto-ui/attach";
 import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "./linking";
 import { useHistory } from "./panel";
 import { onSaid } from "./said";
-import { BROWSER, MODES as AGENT_MODES, placesOf, providersOf, starIcon, Watch, type NewPlace, type Stars } from "./watch";
+import { BROWSER, MODES as AGENT_MODES, placesOf, providersOf, Silent, starIcon, Watch, type NewPlace, type Stars } from "./watch";
 import { Picker, settle, type Picked } from "./pick";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
@@ -1645,7 +1645,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
     atEnd(box.current!);
   }, [reading]);
   // An agent on a computer: what can start there, and what is picked of it.
-  const { all, refused: refusedWhy } = useAgents(host);
+  const { all, refused: refusedWhy, silent } = useAgents(host);
   const [hostPick, setHostPick] = useState<Picked>();
   const providers = host && all ? providersOf(all, host) : undefined;
   const on = host ? settle(providers ?? [], hostPick?.place === host.id ? hostPick : { place: host.id }) : undefined;
@@ -1760,6 +1760,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
         }
       />
       {host && files.length > 0 && <Notice title={`${files.length === 1 ? "The attached file stays" : `The ${files.length} attached files stay`} in this browser`}>An agent on a host gets your words alone for now. Pick This browser to send {files.length === 1 ? "it" : "them"}.</Notice>}
+      {host && silent && <Silent host={host} />}
       {host && refusedWhy !== undefined && <Notice tone="warning" title={`Chat can't start an agent on ${host.name}`}>{refusedWhy}</Notice>}
       {host && (starting ? <span role="status"><ShimmerText>Alto asks you before it starts</ShimmerText></span> : all && !agent && refusedWhy === undefined && <Notice tone="warning" title={`No agent can start on ${host.name} now`}>Sign in to one on that host, then start here.</Notice>)}
     </>

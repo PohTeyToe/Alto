@@ -70,7 +70,7 @@ export interface Older {
  * ended: Chat may read it no more, and `data` is gone; `message` says why in Alto's own words (somebody else signed in,
  * another app is the assistant now, the computer sent more than Alto passes on), which is what the person is told.
  */
-export type Answer<Data> = { status: "loading"; data?: undefined; message?: undefined } | { status: "live" | "offline"; data: Data; message?: undefined } | { status: "ended"; data?: undefined; reason: string; message?: string };
+export type Answer<Data> = { status: "loading"; data?: undefined; message?: undefined; /** It was asked a while ago, and nobody answers there. */ silent?: true } | { status: "live" | "offline"; data: Data; message?: undefined } | { status: "ended"; data?: undefined; reason: string; message?: string };
 export type Watched = Answer<Thread>;
 
 /** What the person wrote, under an id of Chat's own, which the message keeps on the computer: so what stands at once is replaced in its place. Only their words: nothing of Chat's own goes along. */
@@ -110,13 +110,22 @@ const source: Promise<Source> | undefined =
 /** A query of the source, as it is now. */
 function useAnswer<Data>(ask: (source: Source, tell: (now: Answer<Data>) => void) => () => void, key: string): Answer<Data> {
   const [now, setNow] = useState<Answer<Data>>({ status: "loading" });
+  /** Asked anew as the person looks again (askRefusedAgain), where nobody answered. */
+  const [again, setAgain] = useState(0);
+  const silent = now.status === "loading" && now.silent;
+  useEffect(() => {
+    if (!silent) return;
+    const hear = () => setAgain((n) => n + 1);
+    againHeard.add(hear);
+    return () => void againHeard.delete(hear);
+  }, [silent]);
   useEffect(() => {
     let end: (() => void) | undefined;
     let gone = false;
     setNow({ status: "loading" });
     void source?.then((s) => !gone && (end = ask(s, setNow)));
     return () => ((gone = true), end?.());
-  }, [key]);
+  }, [key, again]);
   return now;
 }
 
@@ -132,7 +141,7 @@ export function useHosts(): Host[] {
   return hosts;
 }
 /** What can be started on a computer: as it answers, until then as Alto kept it, else as it answered last time in this browser. None while neither is there, or, with Alto's words for it, where Chat may not ask. */
-export function useAgents(on?: Host): { all?: Agent[]; refused?: string } {
+export function useAgents(on?: Host): { all?: Agent[]; refused?: string; /** Nobody answers there: what is known of it is from before. */ silent?: true } {
   const host = on?.id;
   const now = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => (host ? s.agents(host, tell) : () => {}), host ?? "");
   const { data, status, message } = now;
@@ -142,7 +151,7 @@ export function useAgents(on?: Host): { all?: Agent[]; refused?: string } {
   useEffect(() => void (host && (code !== undefined ? refuse(host, { code, message: message ?? "" }) : data && refuse(host))), [code, !!data, message, host]);
   // Without a computer there is nothing to ask.
   if (!host) return {};
-  return status === "ended" ? { refused: message ?? "" } : { all: known ?? on?.agents ?? kept<Agent[]>(`agents:${host}`) };
+  return status === "ended" ? { refused: message ?? "" } : { ...(now.status === "loading" && now.silent && { silent: true as const }), all: known ?? on?.agents ?? kept<Agent[]>(`agents:${host}`) };
 }
 /** Who reads a conversation now, by its computer and id: the list and the open one share one line to the computer. */
 interface Reading {
@@ -197,9 +206,9 @@ let onlineNow = new Set<string>();
 const asking = new Set<string>();
 /** Who else looks again when the person does: the list, for its own lines that ended. */
 const againHeard = new Set<() => void>();
-// A conversation whose reading ended for good is read again then, for the open page and the list alike: what ended it
-// may be put right since.
-againHeard.add(() => reading.forEach((all) => all.now?.status === "ended" && all.again()));
+// A conversation whose reading ended for good, or that nobody answers for, is read again then, for the open page and the
+// list alike: what was wrong may be put right since.
+againHeard.add(() => reading.forEach((all) => (all.now?.status === "ended" || (all.now?.status === "loading" && all.now.silent)) && all.again()));
 /** How long an ask may go without an answer before it is let go: a computer that doesn't answer is dialed again and again. */
 const ASK_MS = 15_000;
 /**
