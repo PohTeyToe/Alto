@@ -1,8 +1,8 @@
 // The shell's look: its theme, Light, Dark, or System (the default), Home's background and whether it moves,
-// whether the sidebar is flat or floats, whether the top bar hides, and what is of glass, all kept per browser and picked in Customize (shell/panels/more-panel.tsx). startup.ts applies the kept theme before the first paint as
-// <html data-theme="light|dark">, which tailwind.css keys its dark set and dark: on; this keeps it current when a choice changes
-// (here or in another tab) and, on System, when the system's does. Home's wallpaper is shell/home/wallpaper.tsx. The
-// shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing @alto-os/shell
+// whether the sidebar is flat or floats, whether the top bar hides, and what is of glass, all kept per browser and picked in Customize. The page's startup script applies the kept theme before the first paint as
+// <html data-theme="light|dark">, which the shell's styles key their dark set and dark: on; this keeps it current when a choice changes
+// (here or in another tab) and, on System, when the system's does. The
+// shell's frames follow the theme. Shell only: importing it sets the page's theme, so nothing @alto-os/shell
 // ships may import it.
 import { BACKGROUND_KEY, THEME_KEY } from "../../startup";
 import type { IconName } from "../components/icon";
@@ -20,7 +20,7 @@ export const THEMES: { value: Theme; label: string; icon: IconName }[] = [
 /**
  * Home's backgrounds: the kit's wallpapers by their names (alto-ui/kit/bg-colors), colour that flows slowly, and none.
  * In the order Customize has them, three in sight at first: the default, a blue one and none; then the others, the muted
- * ones last. shell/home/wallpaper.tsx draws the one picked.
+ * ones last. Home's wallpaper draws the one picked.
  */
 export const BACKGROUNDS = [
   { value: "graphite", label: "Graphite" },
@@ -121,7 +121,7 @@ export function panelsFloat(): boolean {
   return current.panelsFloat;
 }
 
-/** Whether the top bar is out of sight until the pointer is at the window's top, where it can be (shell/header/top-bar.ts). */
+/** Whether the top bar is out of sight until the pointer is at the window's top, where it can be. */
 export function topBarHides(): boolean {
   return current.barHides;
 }
@@ -150,7 +150,7 @@ function keep(key: string, value: string | null) {
 }
 
 /**
- * Shows a change of look: the page fades from the one to the other (tailwind.css ::view-transition), where the browser
+ * Shows a change of look: the page fades from the one to the other (::view-transition), where the browser
  * can and motion isn't reduced; else at once. The fade starts once the page has drawn the change.
  */
 function shift(change: () => void): void {

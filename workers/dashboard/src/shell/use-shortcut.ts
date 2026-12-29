@@ -1,4 +1,4 @@
-// A key press that does what one of the shell's buttons does, in the form its tip shows it (components/tooltip.tsx
+// A key press that does what one of the shell's buttons does, in the form its tip shows it (the tooltip's
 // `shortcut`): "mod+[" is ⌘[ on a Mac and Ctrl+[ elsewhere, and of several with a space between, any. Not over a dialog. Only keys
 // the shell's own page gets: one pressed in an app's frame is the app's.
 import { useEffect } from "react";

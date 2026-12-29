@@ -52,7 +52,7 @@ import { backInTab } from "./account/back";
 // The dev server's shell says so in the browser's tab.
 if (import.meta.env.DEV) document.title += " dev";
 
-/** DBCR's way back (src/runtime/dbat/dbcr.ts): the window the sign-in's state names, reopened once (StrictMode renders twice). */
+/** DBCR's way back: the window the sign-in's state names, reopened once (StrictMode renders twice). */
 const dbcrTargets = new Map<string, string>();
 function DbcrCallback() {
   const search = window.location.search;
@@ -104,19 +104,19 @@ const ROUTES: Record<PageName, { bare: Paths; layout?: Paths } | { bare?: Paths;
   f: { layout: { ":id": <FileOpen /> } },
   apps: {
     layout: {
-      // Every app there is (src/pages/apps.tsx).
+      // Every app there is.
       "": <Apps />,
       // The App Store's tab, until Dec 24, 2026.
       store: <Navigate to={STORE_PATH} replace />,
-      // An open file, then the page its app is on (src/shell/tabs/navigation/location.ts).
+      // An open file, then the page its app is on.
       ":id/*": <AppRoute />,
     },
   },
-  // Agents: agent sessions (src/pages/agents.tsx).
+  // Agents: agent sessions.
   agents: { layout: { "": <Agents />, ":id": <Agents />, "hosts/:host": <Agents /> } },
   library: {
     layout: {
-      // Where Library was: Browse has all of it (src/pages/browse-open.tsx). Reserved still, for the links there are.
+      // Where Library was: Browse has all of it. Reserved still, for the links there are.
       "at/:host/:folder?": <BrowseOpen />,
       // The unpublished apps are in the store, for who may see them.
       unpublished: <Navigate to={STORE_PATH} replace />,
@@ -125,17 +125,17 @@ const ROUTES: Record<PageName, { bare: Paths; layout?: Paths } | { bare?: Paths;
       ":tab?": <BrowseOpen />,
     },
   },
-  // The files the person deleted (src/pages/trash.tsx).
+  // The files the person deleted.
   trash: { layout: { "": <Trash /> } },
-  // What there is for Alto, for everyone, the docs, Alto for Mac, and the privacy policy and the terms (src/pages/explore.tsx).
+  // What there is for Alto, for everyone, the docs, Alto for Mac, and the privacy policy and the terms.
   explore: { layout: { "": <StoreOpen /> } },
   privacy: { layout: { "": <Explore /> } },
   terms: { layout: { "": <Explore /> } },
   docs: { layout: { ":slug?": <Explore /> } },
   mac: { layout: { "": <Explore /> } },
-  // What changed in Alto, day by day, for everyone (src/pages/whats-new.tsx).
+  // What changed in Alto, day by day, for everyone.
   "whats-new": { layout: { "": <WhatsNew /> } },
-  // Chat: the person's assistant in a tab, and /chat/<thread> one conversation of it (src/pages/chat-open.tsx).
+  // Chat: the person's assistant in a tab, and /chat/<thread> one conversation of it.
   chat: { layout: { ":thread?": <ChatOpen /> } },
   dev: {
     layout: {
@@ -144,14 +144,14 @@ const ROUTES: Record<PageName, { bare: Paths; layout?: Paths } | { bare?: Paths;
       "chat/:thread?": <ChatMoved />,
       // The assistant's skills were a page of Developer.
       connectors: <Navigate to="/" replace />,
-      // An app alto dev serves on this computer, from the link it prints (src/pages/dev-run.tsx).
+      // An app alto dev serves on this computer, from the link it prints.
       run: <DevRun />,
       // An app open to work on: a draft, or an installed app to look at.
       ":id": <Dev />,
     },
   },
   settings: {
-    // Where a custom connection's server sends its sign-in window back (src/account/connections/connections-account.ts): no shell around it.
+    // Where a custom connection's server sends its sign-in window back: no shell around it.
     bare: { connections: <ConnectionSignIn /> },
     // Settings' addresses: Home, with the dialog open over it (Layout's paneAt). Sign-ins come back to them.
     layout: { "": <Dashboard />, github: <Dashboard />, atproto: <Dashboard /> },
@@ -159,7 +159,7 @@ const ROUTES: Record<PageName, { bare: Paths; layout?: Paths } | { bare?: Paths;
   accounts: { layout: { "": <Dashboard /> } },
   // Alto's consent page for agents: no shell around it either.
   oauth: { bare: { authorize: <Authorize />, device: <Authorize device /> } },
-  // Where a host's DBCR sends the tab back after an app's sign-in (src/runtime/dbat/dbcr.ts).
+  // Where a host's DBCR sends the tab back after an app's sign-in.
   dbcr: { bare: { callback: <DbcrCallback /> } },
   // An Alto admin confirms a change of who somebody's file or key is shared with, and makes the passkey they do it with.
   admin: { bare: { "share/:id": <AdminShare />, passkey: <AdminPasskey /> } },
@@ -220,7 +220,7 @@ function Stays({ failure }: { failure: Failure }): null {
     if (performance.now() - triedAt > AGAIN_MS) tries = 0;
     else if (tried) tries++;
     tried = false;
-    // A file that didn't load is filed by stale-chunks.ts.
+    // A file that didn't load is filed apart, as a stale chunk.
     if (!tries && !isStaleChunk(failure.error)) gotOver ??= setTimeout(() => ((gotOver = undefined), fileShellError("recovered", reportMessage(failure.error))), BACK_MS + 1000);
   }
   if (answers.length === came) {
@@ -305,12 +305,12 @@ function stop(error: unknown): void {
   );
 }
 
-// The page a key is typed on (pages/key.tsx) is alone: nothing of the shell starts beside it, and no app.
+// The page a key is typed on is alone: nothing of the shell starts beside it, and no app.
 if (location.pathname.startsWith(KEY_PATH)) {
   window.altoStarted = true;
   void import("./pages/key").then(({ KeyPage }) => createRoot(document.getElementById("root")!).render(<KeyPage />));
 }
-// Not in the page of an app by itself (mini/main.tsx): what that loads later may share a file with this one.
+// Not in the page of an app by itself: what that loads later may share a file with this one.
 else if (!ownPage()) start();
 
 function start() {
@@ -329,7 +329,7 @@ function start() {
   void keepDecisions();
   tellUnsaved();
   void db().catch(() => {});
-  // The browser keeps nothing for Alto: it opens all the same (startup.ts has the stand-in for localStorage), and says so.
+  // The browser keeps nothing for Alto: it opens all the same (the page's startup script has the stand-in for localStorage), and says so.
   void storageBlocked.then((name) => {
     notice("This browser's storage is blocked or failing, so nothing you do in Alto is kept.");
     fileShellError("storage-blocked", name);
@@ -355,13 +355,13 @@ function start() {
           <Suspense fallback={null}>
             <Routes>
               {routesOf("bare")}
-              {/* An app by itself has a page of its own (src/mini/main.tsx): a way back that leads there from here loads it. */}
+              {/* An app by itself has a page of its own: a way back that leads there from here loads it. */}
               <Route path="app/*" element={<OwnPage />} />
               <Route element={<Layout />}>
                 {/* Home. */}
                 <Route index element={<Dashboard />} />
                 {routesOf("layout")}
-                {/* A person's page, /<handle> (src/pages/person.tsx), and a file's address: /<owner's handle>/<folders>/<name> (src/pages/path-open.tsx). Handles never name a route above. */}
+                {/* A person's page, /<handle>, and a file's address: /<owner's handle>/<folders>/<name>. Handles never name a route above. */}
                 <Route path=":handle/*" element={<PathOpen />} />
                 {/* Only a path that :handle/* doesn't take (one starting //) lands here; PathOpen says of any other non-address that nothing is there. */}
                 <Route path="*" element={<Navigate to="/" replace />} />

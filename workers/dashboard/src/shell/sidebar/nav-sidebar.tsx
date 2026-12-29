@@ -122,7 +122,7 @@ export function useNavSidebar(phone: boolean, away = false) {
 }
 
 /**
- * The sidebar's toggle, first in its top row, and in the window's while it is shut, before Back and Forward (history-buttons.tsx): its icon and its name say whether the panel is open, with no tint; shut, the panel floats in while the pointer rests on it. On a phone it is the
+ * The sidebar's toggle, first in its top row, and in the window's while it is shut, before Back and Forward: its icon and its name say whether the panel is open, with no tint; shut, the panel floats in while the pointer rests on it. On a phone it is the
  * header's menu button, first in that row, as Base's NavBar has one while it is collapsed: three lines, which a cross takes
  * the place of while the menu is open.
  */
@@ -165,10 +165,10 @@ const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui 
 export const NavOpen = createContext(false);
 
 /**
- * The sidebar, a flat column along the window's start, from its top to its foot, or a card as Customize says and while it peeks in, of glass unless Customize says not (panels.tsx UnderPanel). Its top row is level with the tabs: its toggle, where it is while the sidebar is shut too, so it is under the pointer as the sidebar peeks in, Alto's name, small, which goes Home, and at the end `search`: Search and the notifications. On a
+ * The sidebar, a flat column along the window's start, from its top to its foot, or a card as Customize says and while it peeks in, of glass unless Customize says not (UnderPanel). Its top row is level with the tabs: its toggle, where it is while the sidebar is shut too, so it is under the pointer as the sidebar peeks in, Alto's name, small, which goes Home, and at the end `search`: Search and the notifications. On a
  * phone, the header's menu.
  */
-/** `onNew`: goes to the new tab, the one that is open or one it opens; `onPage`: to one of the shell's pages, by its address (both layout.tsx). */
+/** `onNew`: goes to the new tab, the one that is open or one it opens; `onPage`: to one of the shell's pages, by its address (both the layout's). */
 export function NavPanel({ nav, search, onHome, onNew, onPage }: { nav: ReturnType<typeof useNavSidebar>; search: ReactNode; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const { phone, open, setOpen, peek, width, limits, setWidth, sheet, setSheet } = nav;
   const glass = useSyncExternalStore(onThemeChanged, glassParts).sidebar;
@@ -212,7 +212,7 @@ const menuLink =
  * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: Home and the shell's
  * other pages, each a row over a hairline; Pinned, Files, Apps and Recents, each a row that folds its own open under it (MenuFold); Docs and Trash;
  * and at its foot New, a new tab, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
- * It has the focus as it opens, what it covers is inert (layout.tsx), and the button has the focus again as it closes.
+ * It has the focus as it opens, what it covers is inert, and the button has the focus again as it closes.
  */
 function NavMenu({ onHome, onClose, onNew, onPage }: { onHome: boolean; onClose: () => void; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
@@ -246,7 +246,7 @@ function NavMenu({ onHome, onClose, onNew, onPage }: { onHome: boolean; onClose:
     },
   });
   return (
-    // A dialog, as what is drawn over the page is known by that (pages/agents.tsx OVER).
+    // A dialog, as what is drawn over the page is known by that (OVER).
     <div ref={menu} id="nav-menu" role="dialog" aria-label="Menu" tabIndex={-1} className="nav-menu outline-none absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
       <nav className="flex-1 min-h-0 overflow-auto pt-2 pr-[max(16px,var(--safe-right))] pb-4 pl-[max(16px,var(--safe-left))]" aria-label="Main menu">
         <a className={menuLink} aria-current={onHome ? "page" : undefined} {...to("/", () => onPage("/"))}>
@@ -257,7 +257,7 @@ function NavMenu({ onHome, onClose, onNew, onPage }: { onHome: boolean; onClose:
             {p.name}
           </a>
         ))}
-        {/* What a fold has is the kit's sidebar rows (sidebar.css), at the size Base's menu has what is under a row: 40px, 16px words, 10px corners; a row that is a button is plain here as in the sidebar, whose own rule for that this isn't in. A pick of one puts the menu away; a button that opens a menu, or folds rows, isn't one, nor is Show more, which keeps its press to itself. */}
+        {/* What a fold has is the kit's sidebar rows, at the size Base's menu has what is under a row: 40px, 16px words, 10px corners; a row that is a button is plain here as in the sidebar, whose own rule for that this isn't in. A pick of one puts the menu away; a button that opens a menu, or folds rows, isn't one, nor is Show more, which keeps its press to itself. */}
         <div
           className={`${navLook} text-[length:16px]! leading-[22px]! [&_.sidebar-item>:is(a,button)]:h-10! [&_.sidebar-item>:is(a,button)]:rounded-[10px]! [--sidebar-pad:16px] [&_.sidebar-item>button]:border-0 [&_.sidebar-item>button]:bg-transparent [&_.sidebar-item>button]:[font:inherit] [&_.sidebar-item>.sidebar-end]:top-1.5! [&_.sidebar-end]:opacity-100!`}
           onClick={(e) => (e.target as Element).closest(".sidebar-item > :is(a, button):not([aria-expanded])") && onClose()}
@@ -303,7 +303,7 @@ function MenuFold({ label, end, children }: { label: string; end?: ReactNode; ch
   );
 }
 
-// A row's picture, on the card beside the sidebar (row-picture.tsx).
+// A row's picture, on the card beside the sidebar.
 const pageOf = (at: "/" | DrawnAt, icon: ReactNode): RowPreview => (on) => <PagePicture at={at} icon={icon} on={on} />;
 const fileOf = (file: HomeFile): RowPreview => (on) => <FilePicture file={file} on={on} />;
 const appOf = (app: AppSummary, file?: HomeFile): RowPreview => (on) => <AppPicture app={app} file={file} on={on} />;
@@ -311,8 +311,8 @@ const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () =
 const rowPicture = (p: { drawn?: DrawnAt; media: ReactNode }) => (p.drawn ? pageOf(p.drawn, p.media) : iconOf(undefined, p.media));
 
 /**
- * What is in the panel, laid out as Agentbase's, under its top row (NavPanel): Home; New, a new tab, and under it the shell's other pages
- * (header-nav.tsx), each lit while that is where the person is; then Pinned, Files, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
+ * What is in the panel, laid out as Agentbase's, under its top row (NavPanel): Home; New, a new tab, and under it the shell's other pages,
+ * each lit while that is where the person is; then Pinned, Files, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
  */
 function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
@@ -369,7 +369,7 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
 /** A button as wide as the menu and 44px high: its foot's New and Sign in. */
 const wide = "w-full h-11! text-body! font-medium!";
 
-/** The person: the first signed-in account's face and name, or for a guest Sign in, as the page's corner has it while the sidebar is away (header-menus.tsx AccountButton). A press opens Alto's menu over it, as wide as it, with Help as rows beside it. */
+/** The person: the first signed-in account's face and name, or for a guest Sign in, as the page's corner has it while the sidebar is away (AccountButton). A press opens Alto's menu over it, as wide as it, with Help as rows beside it. */
 function Person({ onHome }: { onHome: boolean }) {
   const { accounts, cloud } = useAccounts();
   const first = accounts[0];
@@ -399,7 +399,7 @@ function Person({ onHome }: { onHome: boolean }) {
   );
 }
 
-/** Alto for Mac's page (platform/desktop/mac-app.ts), on a Mac, once a build is out; not in the app itself. */
+/** Alto for Mac's page, on a Mac, once a build is out; not in the app itself. */
 function GetMac() {
   const navigate = useNavigate();
   const mac = useMacApp();
@@ -492,9 +492,9 @@ const dayOf = (at: number, now: number) => {
 
 /**
  * The sidebar's sections, each folded by its name and kept so, Pinned, Files and Apps only while there is something for them. Pinned: what the person pinned. Files: their folders
- * and files as a tree (file-tree.tsx), what is pinned too, as that is where it is. Apps: the ones they added, in Home's order and also while hidden from it, each, while Files is off,
+ * and files as a tree, what is pinned too, as that is where it is. Apps: the ones they added, in Home's order and also while hidden from it, each, while Files is off,
  * with its files folded under it. Recents, off until it is picked, as its files are in Files: the files and the apps being made (drafts) they had open or worked on last, the last changed
- * first, each with its app's icon, as in Library, and an app only opened, not added (apps/records/brought.ts). Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
+ * first, each with its app's icon, as in Library, and an app only opened, not added. Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
  * Under the pointer all but Pinned have Filter and sort, which also says which sections show, and each row More. `Section`: what a section is drawn as, the sidebar's or a fold of the phone's menu.
  */
 function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; keepAs?: string; children: ReactNode }) => ReactNode }) {
@@ -511,7 +511,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   }, []);
   // One put on Home is that app there, not a draft.
   const [installed, setInstalled] = useState(() => idsOf(lastApps()));
-  // The apps here, and when each was opened as an app (apps/records/opened-apps.ts). Not one being removed, which is off Home already.
+  // The apps here, and when each was opened as an app. Not one being removed, which is off Home already.
   const [listed, setApps] = useState<AppSummary[]>(() => lastApps() ?? []);
   const { removing } = useRemovals();
   const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);
@@ -548,10 +548,10 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const [menu, setMenu] = useState<{ of: "files" | "apps" | "recents"; at: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<DevAppSummary>();
   const tab = activeAppId(pathname);
-  // What the person pinned (shell/sidebar/pinned.ts), the newest pin first, and not in Apps or Recents too.
+  // What the person pinned, the newest pin first, and not in Apps or Recents too.
   const pins = usePinned();
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
-  // Which of them are an app itself, not a file of it (files/livefile/names.ts), or its home file as its host says.
+  // Which of them are an app itself, not a file of it, or its home file as its host says.
   const isApp = useMemo(() => {
     const here = files.flatMap((f) => f.liveFile ?? []);
     const apps = new Set(files.filter((f) => f.home || (f.liveFile && isAppItself(f.app, f.liveFile, here))));
@@ -633,7 +633,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   /** The ones its filter leaves. */
   const own = useMemo(() => {
     const left = all.filter((a) => (appsView.which === "files" ? a.files.length > 0 : appsView.which === "added" ? !!added[a.app.id] : true));
-    // They come in Home's order (apps/records/store.ts listApps).
+    // They come in Home's order (listApps).
     return appsView.sort === "home" ? left : left.sort((a, b) => (appsView.sort === "used" && b.used - a.used) || a.app.name.localeCompare(b.app.name));
   }, [all, added, appsView]);
   const ownShown = appsView.all ? own : own.slice(0, APPS);
@@ -666,7 +666,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     },
   });
   const openFile = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
-  // What a file's menu does to it, as its card on a start page does (apps/start/start-pane.tsx): Rename for who may (their
+  // What a file's menu does to it, as its card on a start page does: Rename for who may (their
   // own file), Share, and Delete, which asks first.
   const [renaming, setRenaming] = useState<HomeFile>();
   const [trashing, setTrashing] = useState<HomeFile>();
@@ -696,7 +696,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />,
     // Its start page, or the home file it opens on.
     selected: !!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`)),
-    // Its home file, else the one opened last, as opening it does (files/opening/open-app.ts).
+    // Its home file, else the one opened last, as opening it does.
     preview: appOf(app, files.find((f) => f.app.id === app.id && f.home) ?? files.find((f) => f.app.id === app.id)),
     onClick: () => openOf(app),
     end: <More name={app.name}>{acts.items(app)}</More>,

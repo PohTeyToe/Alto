@@ -1,4 +1,4 @@
-// Which addresses of the shell name something, for the shell (src/pages/path-open.tsx) and the worker that answers the
+// Which addresses of the shell name something, for the shell and the worker that answers the
 // others with a 404 (the Worker's shellFile). Pure.
 import { cleanHandle } from "../lib/handles.ts";
 import { miniAt } from "../mini/apps.ts";
@@ -19,7 +19,7 @@ export function isAddress(pathname: string): boolean {
   }
 }
 
-/** The handle a path is alone, which is its person's page (src/pages/person.tsx); undefined for any other path. */
+/** The handle a path is alone, which is its person's page; undefined for any other path. */
 export function handleAt(pathname: string): string | undefined {
   const [handle, ...rest] = pathname.split("/").filter(Boolean);
   if (rest.length) return undefined;
@@ -44,7 +44,7 @@ export function linkedPage(value: unknown): string | undefined {
 /** Whether nothing can be at a path: none of the shell's pages (which the router finds in any case), no person's, and no file's address. */
 export function isNowhere(pathname: string): boolean {
   const first = pathname.split("/").find(Boolean);
-  // An app by itself has a page of its own there (mini/main.tsx), not the shell's.
+  // An app by itself has a page of its own there, not the shell's.
   if (miniAt(pathname)) return false;
   return first !== undefined && !PAGE_NAMES.includes(first.toLowerCase()) && !isAddress(pathname) && handleAt(pathname) === undefined;
 }

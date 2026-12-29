@@ -28,7 +28,7 @@ export function takeOpenStart() {
 
 /** How long an open waits for its app to paint before its tab shows with the loading state. */
 const SLOW_MS = 1000;
-/** How long a press's frame waits for its click. Canvas counts on it, and on AppView's LINGER_MS (apps/canvas/src/main.tsx useHere). */
+/** How long a press's frame waits for its click. Canvas counts on it, and on AppView's LINGER_MS (Canvas's useHere). */
 const DROP_MS = 2000;
 
 interface Opening {
@@ -87,7 +87,7 @@ export function cancelPreload(id: string) {
   drop(id);
 }
 
-/** Keeps the frame a hover or a press started for `id` past its time, while something shows it (shell/tabs/tab-preview.tsx). Answers what to call once nothing does. */
+/** Keeps the frame a hover or a press started for `id` past its time, while something shows it. Answers what to call once nothing does. */
 export function keepOpening(id: string): () => void {
   const o = openings.get(id);
   if (!o || o.go) return () => {};

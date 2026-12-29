@@ -1,7 +1,7 @@
-// Where the shell's pages are named. Explore, Apps and Agents are pages with no tab (shell/tabs/tab-ids.ts PAGE_PATHS), as Home is,
-// and Chat and Library are apps, which open in tabs of their own (pages/chat-open.tsx, pages/browse-open.tsx); they are picked in the sidebar, under New (`first`) and under its lists (`last`),
-// from a phone's menu (both nav-sidebar.tsx), and Explore from a new tab's page too (shell/tabs/new-tab-pane.tsx). Two are not
-// listed here: Agents, which is in Settings (shell/settings/settings.tsx AgentsSection), so that it isn't that visible (Simon, Dec 28, 2026), and Apps, which Search has (shell/search/results.tsx).
+// Where the shell's pages are named. Explore, Apps and Agents are pages with no tab (PAGE_PATHS), as Home is,
+// and Chat and Library are apps, which open in tabs of their own; they are picked in the sidebar, under New (`first`) and under its lists (`last`),
+// from a phone's menu, and Explore from a new tab's page too. Two are not
+// listed here: Agents, which is in Settings (AgentsSection), so that it isn't that visible (Simon, Dec 28, 2026), and Apps, which Search has.
 import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import { AgentDots } from "../../agents/sessions/agent-dots";
@@ -16,7 +16,7 @@ import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/app-icon";
 import { Icon } from "../../components/icon";
 
-/** `drawn`: it has a picture (shell/tabs/live-tab.tsx); an app's page has none, and shows its icon. */
+/** `drawn`: it has a picture; an app's page has none, and shows its icon. */
 type Page = { href: string; name: string; media: ReactNode; selected: boolean; drawn?: DrawnAt };
 
 /** The shell's pages, in their order. */

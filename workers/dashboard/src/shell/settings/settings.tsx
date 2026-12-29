@@ -67,13 +67,13 @@ const settingsFieldHint = "settings-hint [.settings-head>&]:col-span-full [.sett
 
 const settingsRowHint = "settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]";
 
-/** All but Accounts, which has a dialog of its own (account/identity/accounts.tsx). */
+/** All but Accounts, which has a dialog of its own. */
 const FINDS = SETTINGS_FINDS.filter((f) => f.pane !== "accounts");
 const byName = (typed: string) => (typed ? findByName(FINDS, typed, (f) => f.name) : FINDS.filter((f) => !f.within));
 
 /**
  * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how Alto looks, roles, connections, what each app
- * may use, and the way to Agents. Layout opens it at a pane, and Search at a setting in one (openSettings, src/shell/settings/open.ts).
+ * may use, and the way to Agents. Layout opens it at a pane, and Search at a setting in one (openSettings).
  * Laid out in two parts: a field across the top, which finds a pane or a setting by name, over the panes'
  * names and the pane that shows, with a handle between them to drag. On a phone the names run across, over the pane.
  */
@@ -155,7 +155,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
               }
             }}
             onKeyDown={(e) => {
-              // While an input method is choosing a word, its keys are its own (quick-open.tsx).
+              // While an input method is choosing a word, its keys are its own.
               if (e.key === "Escape" && !escapes(e)) e.preventDefault();
               if (composing(e) || !found.length) return;
               if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -211,7 +211,7 @@ function SignedOut({ children }: { children: ReactNode }) {
   );
 }
 
-/** Agents: the way to its page (pages/agents.tsx), which the shell lists nowhere else. The page has the way back here. */
+/** Agents: the way to its page, which the shell lists nowhere else. The page has the way back here. */
 function AgentsSection({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   return (
@@ -290,7 +290,7 @@ function Choice<T extends string>({ label, value, choices, disabled, onPick }: {
 }
 
 /**
- * Notifications (src/runtime/capabilities/push.ts): this device's part, turned on here, and every device it's on for, each stopped here.
+ * Notifications: this device's part, turned on here, and every device it's on for, each stopped here.
  * That signs none out, so for a lost one it says where that is done (LostDevice). Which apps may send them is each app's
  * grant, under App permissions; the account holds both.
  */
@@ -380,12 +380,12 @@ const SIGNED_IN_NOW = "https://accounts.assistant-ui.com/account#sessions";
 /**
  * What to do about a lost device: its sign-in to Alto Cloud ends at accounts (from then on it can't renew its access, ten
  * minutes at most, and an app's token it still holds lasts an hour). The rest a browser can hold is in the guide, for
- * everyone, since nothing here knows what that device held (apps/examples/gallery/docs/01-start-here/04-devices.md):
+ * everyone, since nothing here knows what that device held ("Use Alto on another device"):
  * whoever adds a kind adds it there.
  *   - A passkey of the account's: it can sign in anew.
- *   - The person's own hosts (saved-hosts.ts): each keeps its token until that host ends it.
- *   - The key it starts agents with (device-key.ts): on each computer's own list.
- *   - AI and voice keys saved on it (capabilities/settings.ts).
+ *   - The person's own hosts: each keeps its token until that host ends it.
+ *   - The key it starts agents with: on each computer's own list.
+ *   - AI and voice keys saved on it.
  *   - Notifications: the list above.
  */
 function LostDevice() {
@@ -438,7 +438,7 @@ function AiSection() {
 const AI_GATEWAY_INSTALL = "/?install=/apps/aigateway/aigateway.wbn";
 
 /**
- * Roles (packages/app-bundle/src/app-roles.ts): for each OS role, the app that holds it for this person, changed here and nowhere else.
+ * Roles: for each OS role, the app that holds it for this person, changed here and nowhere else.
  * The list offers installed apps that declare the role and may hold it (canHoldRole). Signed in only: the account keeps
  * the choice, and the cloud sends each AI call to the gateway's holder. An assistant and a store are asked about once more,
  * with what each will see.
@@ -816,7 +816,7 @@ function KeyField({
   help,
 }: {
   label: string;
-  /** What a key added here is for (account/key-ask.ts); none for a row that only shows one. */
+  /** What a key added here is for; none for a row that only shows one. */
   then?: KeyThen;
   value: string | undefined;
   /** What to show for a saved value held elsewhere (the account's hint). */
@@ -928,7 +928,7 @@ function AppPermissions() {
       if (named.length) setPushNames((had) => ({ ...had, ...Object.fromEntries(named) }));
     });
   }, [grants]);
-  // An app that moved to another DID (src/apps/moves/did-moves.ts) has its account grants under both: one app, listed once.
+  // An app that moved to another DID has its account grants under both: one app, listed once.
   const here = new Set([EARLIER_CHAT, ...apps.flatMap((a) => [a.bundleId, ...movedFromOf(a), ...(a.moving ? [a.moving.to] : [])])]);
   // An app removed from this device (or never on it) keeps its grants: the account's still serve it (its pushes, its
   // AI), so they're listed by DID, under the name its notifications were allowed with when there is one.

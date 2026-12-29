@@ -1,11 +1,11 @@
-// The shell's own pages, by the first segment of their address: every route of src/main.tsx's, in lower case. Pure, and imports nothing.
+// The shell's own pages, by the first segment of their address: every route of the shell's, in lower case. Pure, and imports nothing.
 
 type Page = {
   /** It shows someone signed out what is on the device: its boards (apps), the assistant, Settings and the lists. */
   guest: boolean;
   /**
    * A link anyone wrote may open it. The iPhone apps' rule is made of these and the handles nobody can have
-   * (scripts/link-rule.mjs), and Alto for Mac's of a copy of what that prints: never a page that does something
+   * (the link rule's script), and Alto for Mac's of a copy of what that prints: never a page that does something
    * by its address alone (Settings, accounts, consent, a sign-in's way back, a dev build).
    */
   linked: boolean;

@@ -1,6 +1,6 @@
-// The files, folders and apps the person pinned: they stand in the sidebar's Pinned, over Recents (shell/sidebar/nav-sidebar.tsx),
-// on a new tab and in Library, and a start page's card says a file is (apps/start/start-pane.tsx). Kept on this device, as how Recents shows is: each file
-// by its key (files/listing/entries.ts HomeFile.key), each app by appPin, each folder by folderPin, the newest pin last.
+// The files, folders and apps the person pinned: they stand in the sidebar's Pinned, over Recents,
+// on a new tab and in Library, and a start page's card says a file is. Kept on this device, as how Recents shows is: each file
+// by its key (HomeFile.key), each app by appPin, each folder by folderPin, the newest pin last.
 import type { AppSummary } from "../../apps/records/model";
 import { deviceStore } from "../../platform/storage/device-store";
 import type { HomeFile, HostFolder } from "../../files/listing/entries";
@@ -37,5 +37,5 @@ export const setPinned = (key: string, on: boolean) => pins.change((was) => (on 
 /** Pins these under the ones there, as pinned before them. `kept`: called once they are stored (deviceStore). */
 export const pinBefore = (keys: string[], kept: () => void) => pins.change((was) => [...new Set(keys)].filter((k) => !was.includes(k)).concat(was), kept);
 
-/** A file's key changed, as it moved to a host (files/livefile/hosts.ts moveLiveFileTo): its pin is that key's now, in its place. */
+/** A file's key changed, as it moved to a host (moveLiveFileTo): its pin is that key's now, in its place. */
 export const movePin = (from: string, to: string) => pins.change((was) => (was.includes(from) ? was.map((k) => (k === from ? to : k)) : was));

@@ -1,7 +1,7 @@
-// Alto as an installed app: the dashboard's service worker (workers/dashboard/src/sw.js,
-// production builds only), its updates (applied once every tab agrees: at once when nothing is in use or running,
-// else when the page is hidden and its work done). Alto doesn't offer to be installed so: it offers Alto for Mac
-// (mac-app.ts), and what a browser offers by itself is the browser's.
+// Alto as an installed app: the dashboard's service worker
+// (production builds only), its updates (applied once every tab agrees: at once when nothing is in use or running,
+// else when the page is hidden and its work done). Alto doesn't offer to be installed so: it offers Alto for Mac,
+// and what a browser offers by itself is the browser's.
 import { useSyncExternalStore } from "react";
 import { serviceWorkers } from "../../../sandbox/src/service-worker";
 import { fileShellError } from "../platform/telemetry/error-filing";
@@ -12,7 +12,7 @@ import { onActivity, workInFlight } from "./tabs/work";
 interface PwaState {
   /** A new version is installed and waiting for a reload. */
   updateReady: boolean;
-  /** The person put its toast away (apps/updates/update.tsx): until a newer one. Alto Desktop's own update has the same apart, until the page loads again: it says that a copy is ready, not which. */
+  /** The person put its toast away: until a newer one. Alto Desktop's own update has the same apart, until the page loads again: it says that a copy is ready, not which. */
   updateDismissed: boolean;
   desktopDismissed: boolean;
   /** They saw it among their notifications (shell/notices): it is new there until then, or a newer one (Alto Desktop's: until the page loads again). */
@@ -125,7 +125,7 @@ async function register() {
       if (runs) return current(sw);
       pending(sw);
       // A tab left open keeps no old Alto: the update applies at once when nothing is in use, else when the page is
-      // next hidden, with its toast (apps/updates/update.tsx) meanwhile. Open apps come back (tabs are kept) and relaunch.
+      // next hidden, with its toast meanwhile. Open apps come back (tabs are kept) and relaunch.
       applyWhenQuiet();
     };
     void check();
@@ -154,7 +154,7 @@ let watchingVisibility = false;
 
 /** A reload now would land on someone mid-action: an app open or opening, or a click or key press just now. */
 const inUse = () => !!opening || appsInUse() || Date.now() - lastInput < INPUT_QUIET_MS;
-/** A reload now would cut off work still running: an app's AI call, voice or dialog, or a bundle upload (work.ts). */
+/** A reload now would cut off work still running: an app's AI call, voice or dialog, or a bundle upload. */
 const working = workInFlight;
 
 /**
@@ -173,7 +173,7 @@ function watchQuiet() {
   if (watchingVisibility) return;
   watchingVisibility = true;
   document.addEventListener("visibilitychange", () => (document.visibilityState === "visible" ? withdraw() : whenIdle()));
-  // Activity after this tab agreed (an app frame waking or opening, work starting: work.ts) takes the agreement back;
+  // Activity after this tab agreed (an app frame waking or opening, work starting) takes the agreement back;
   // hidden, it agrees again once its work is done.
   onActivity(() => {
     withdraw();
@@ -280,7 +280,7 @@ function withdraw() {
 
 /**
  * Whether `sw` runs this page's version: every built file the page has loaded (index.html's links, and the lazy chunks
- * and styles added since) is one of its build's (sw.js RUNS_ON). A worker that doesn't answer counts as another
+ * and styles added since) is one of its build's (the service worker's RUNS_ON). A worker that doesn't answer counts as another
  * version.
  */
 function runsThisPage(sw: ServiceWorker): Promise<boolean> {

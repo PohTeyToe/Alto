@@ -1,4 +1,4 @@
-// What's new, day by day, as the page (pages/whats-new.tsx) and Alto's menu (shell/header/header-menus.tsx) read it. It
+// What's new, day by day, as the page and Alto's menu read it. It
 // changes without a release of Alto: files in a bucket, which the worker hands to anyone (the Worker's whatsNewFile).
 // index.json names the days, newest first; <day>.json is one of them; feed.xml is for feed readers.
 

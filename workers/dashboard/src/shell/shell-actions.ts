@@ -67,7 +67,7 @@ export function mayAct(appId: string, now = Date.now()): boolean {
 }
 
 /**
- * An app's way to a sheet of the shell's, for a request that only sometimes asks (sandbox.ts makes it): `seen` settles
+ * An app's way to a sheet of the shell's, for a request that only sometimes asks (the sandbox makes it): `seen` settles
  * once its person sees the frame; `count` counts the sheet as it opens, and throws when the app is over its limit.
  */
 export interface SheetGate {
