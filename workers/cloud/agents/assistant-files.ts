@@ -45,7 +45,7 @@ export interface Chat {
   went: Record<string, string[]>;
   /** How often files it can't name any more were added to what it read: each time is news to whoever was allowed to go on before. */
   unnamed?: number;
-  /** The conversations whose words it has, as copies or linked in it, by their names: how often each had added unnamed files when it was told last. */
+  /** The conversations whose words it has, as copies or linked in it, by their names: how often each had added unnamed files when it was told last, -1 for one that had no record then. */
   told?: Record<string, number>;
   at: number;
 }
@@ -105,6 +105,7 @@ function fold(talk: Chat) {
     more(talk);
   }
 }
+const NO_RECORD = -1;
 /** How many conversations one remembers being told of: of an older one it is told as if for the first time. */
 const TOLD_MAX = 200;
 /**
@@ -115,8 +116,9 @@ const TOLD_MAX = 200;
 export function merge(talk: Chat, of: string, from: Chat) {
   for (const [id, read] of Object.entries(from.reads)) if (id !== MORE) talk.reads[id] = { name: talk.reads[id]?.name ?? read.name, alone: read.alone && (talk.reads[id]?.alone ?? true) };
   const told = (talk.told ??= {});
-  const unnamed = from.unnamed ?? 0;
-  if (from.reads[MORE] && (told[of] === undefined || unnamed > told[of])) more(talk);
+  // One without a record is its own state: a count that begins again after a record was lost never passes for an old one.
+  const unnamed = from.at ? (from.unnamed ?? 0) : NO_RECORD;
+  if (from.reads[MORE] && told[of] !== unnamed) more(talk);
   delete told[of];
   told[of] = unnamed;
   for (const old of Object.keys(told).slice(0, -TOLD_MAX)) delete told[old];
