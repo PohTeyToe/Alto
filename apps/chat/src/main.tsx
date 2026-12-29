@@ -1686,15 +1686,15 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
     setSending(false);
   }
   const onKey = (e: KeyboardEvent) => {
-    if (query !== undefined && links.any && menuKey(e, { rows: links.rows, at, onAt: setRow, onPick: link, onTab: links.next, onClose: sign.close })) return e.preventDefault();
+    if (!host && query !== undefined && links.any && menuKey(e, { rows: links.rows, at, onAt: setRow, onPick: link, onTab: links.next, onClose: sign.close })) return e.preventDefault();
     if (e.key === "Enter" && !e.shiftKey && !composing(e) && !commitFirst(e)) (e.preventDefault(), void submit());
   };
   const asked = chatModel(model);
   const hint = host ? (agent ? `Say what ${agent.name} should do` : "Say what to do") : about ? `Ask about ${about}, or for a change` : empty ? "Ask anything" : "Write a message";
-  const shown = [...files.map((f, i) => ({ id: String(i), name: f.name, image: f.type === "image" ? ownPicture(f.data) : undefined })), ...(quote ? [{ id: "quote", name: `${quote.label} in ${quote.app.name}` }] : [])];
+  const shown = [...files.map((f, i) => ({ id: String(i), name: f.name, image: f.type === "image" ? ownPicture(f.data) : undefined })), ...(quote && !host ? [{ id: "quote", name: `${quote.label} in ${quote.app.name}` }] : [])];
   return (
     <>
-      <Float show={query !== undefined && links.any}>
+      <Float show={!host && query !== undefined && links.any}>
         {() => {
           const { left, top, width } = form.current!.getBoundingClientRect();
           return <LinkMenu links={links} at={at} onAt={setRow} onPick={link} style={{ left, width, bottom: innerHeight - top + 6, maxHeight: Math.min(400, top - 14) }} />;
@@ -1708,17 +1708,18 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
         docked={!empty}
         text={text}
         hints={host ? [hint] : [hint, "Type @ to link a file, app or chat"]}
-        field={<TagField box={box} label="Message" value={text} tags={named.map(tagOf)} onChange={sign.typed} onSelect={sign.selected} onKeyDown={onKey} />}
+        field={<TagField box={box} label="Message" value={text} tags={host ? NO_TAGS : named.map(tagOf)} onChange={sign.typed} onSelect={sign.selected} onKeyDown={onKey} />}
         files={shown}
         held={!ready}
         listening={listening && { seconds: heard }}
         onSend={() => void submit()}
         onStop={running && onStop}
-        onFiles={(list) => void add(list)}
+        // An agent on a computer takes the words alone: nothing else is offered for it, and what is selected in front isn't shown as going along.
+        onFiles={host ? undefined : (list) => void add(list)}
         onRemoveFile={(id) => (id === "quote" ? onQuoted(true) : change(files.filter((_, i) => String(i) !== id)))}
         onDictate={canDictate ? () => (listening ? listening.stop() : speak()) : undefined}
         add={
-          <Menu label="Add" side="top" width={260} trigger={<IconButton icon={Add01Icon} label="Files and links" data-plus />}>
+          !host && <Menu label="Add" side="top" width={260} trigger={<IconButton icon={Add01Icon} label="Files and links" data-plus />}>
             <Item icon={Attachment01Icon} onSelect={() => picker.current!.click()}>Attach files</Item>
             <Item icon={AtIcon} shortcut="@" onSelect={sign.toggle}>Link a file, app or chat</Item>
           </Menu>
@@ -1751,6 +1752,8 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
     </>
   );
 }
+
+const NO_TAGS: ReturnType<typeof tagOf>[] = [];
 
 /** The person's conversations, their home file; signed out there is none. */
 async function start(): Promise<{ worker?: LiveWorker; first?: First; problem?: string }> {

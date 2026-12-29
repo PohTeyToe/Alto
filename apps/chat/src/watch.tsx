@@ -9,7 +9,7 @@ import { type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal, 
 import { AntigravityLogo, ClaudeCodeLogo, CodexLogo } from "alto-ui/kit/logos";
 import { useFoot } from "alto-ui/use-foot";
 import { useLayoutEffect, useRef, useState } from "react";
-import { agents, askRefusedAgain, failed, useAgents, useRefused, useThread, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now } from "./agents";
+import { agents, askRefusedAgain, failed, useAgents, useRefused, useThread, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now, type Refusal } from "./agents";
 import { Picker, type Place, type Provider } from "./pick";
 
 /** A tool as a line of the trace: while it runs, once it ran, when it couldn't; and what of its input says which. */
@@ -94,10 +94,10 @@ const markOf = (harness: string) => MARKS[harness] ?? ComputerTerminal01Icon;
 
 /** This browser among the places, first: `browser` is its id. */
 export const BROWSER: Place = { id: "browser", name: "This browser", icon: BrowserIcon };
-/** Why a computer refused, in the two or three words its row has room for; Alto's own sentence is said where it is picked. */
-const refusedAs = (why: string) => (/update|too old/i.test(why) ? "Needs an update" : /set up|its list|paired/i.test(why) ? "Not set up here" : /allow|let/i.test(why) ? "Not allowed there" : "Can't be used");
+/** Why a computer refused, by Alto's code for it, in the two or three words its row has room for; Alto's own sentence is said where it is picked. One without words of its own here "can't be used". */
+const REFUSED: Record<string, string> = { "needs-update": "Needs an update", "not-paired": "Not set up here", "not-allowed": "Not allowed there" };
 /** `refused`: the computers known to refuse, with why (agents.ts useRefused). */
-export const placesOf = (hosts: Host[], refused: Record<string, string> = {}): Place[] => [BROWSER, ...hosts.map((h) => ({ id: h.id, name: h.name, icon: ComputerIcon, off: !h.online ? "Offline" : refused[h.id] !== undefined ? refusedAs(refused[h.id]!) : undefined }))];
+export const placesOf = (hosts: Host[], refused: Record<string, Refusal> = {}): Place[] => [BROWSER, ...hosts.map((h) => ({ id: h.id, name: h.name, icon: ComputerIcon, off: !h.online ? "Offline" : refused[h.id] ? (REFUSED[refused[h.id]!.code] ?? "Can't be used") : undefined }))];
 const LEVELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
 /** A model's levels by name. Where the agent names none it takes by itself, "Default" comes first, which asks for none. */
 const levelsOf = (m: Model) => (m.efforts.length ? [...(m.effort ? [] : [{ id: "", name: "Default", default: true as const }]), ...m.efforts.map((id) => ({ id, name: LEVELS[id] ?? id, ...(id === m.effort && { default: true as const }) }))] : undefined);

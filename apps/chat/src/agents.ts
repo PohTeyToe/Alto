@@ -175,10 +175,12 @@ export function useStartHosts(hosts: Host[]): Host[] {
 const NONE: Host[] = [];
 /** What can be started on `host`: as it answers, and until then as it answered last time, in this browser. None while neither is there, or, with Alto's words for it, where Chat may not ask. */
 export function useAgents(host?: string): { all?: Agent[]; refused?: string } {
-  const { data, status, message } = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => (host ? s.agents(host, tell) : () => {}), host ?? "");
+  const now = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => (host ? s.agents(host, tell) : () => {}), host ?? "");
+  const { data, status, message } = now;
+  const code = now.status === "ended" ? now.reason : undefined;
   const known = data && !(data.asking && !data.agents.length) ? data.agents : undefined;
   useEffect(() => void (host && known && keep(`agents:${host}`, known)), [known, host]);
-  useEffect(() => void (host && (status === "ended" ? refuse(host, message ?? "") : data && refuse(host))), [status, !!data, message, host]);
+  useEffect(() => void (host && (code !== undefined ? refuse(host, { code, message: message ?? "" }) : data && refuse(host))), [code, !!data, message, host]);
   // Without a computer there is nothing to ask.
   if (!host) return {};
   return status === "ended" ? { refused: message ?? "" } : { all: known ?? kept<Agent[]>(`agents:${host}`) };
@@ -188,6 +190,8 @@ interface Reading {
   hear: Set<(now: Watched) => void>;
   now?: Watched;
   end: () => void;
+  /** Ends its line and asks anew, for everybody who hears it. */
+  again: () => void;
 }
 const reading = new Map<string, Reading>();
 function readThread(s: Source, host: string, id: string | undefined, hear: (now: Watched) => void): () => void {
@@ -195,9 +199,10 @@ function readThread(s: Source, host: string, id: string | undefined, hear: (now:
   const key = `${host} ${s.threads ? (id ?? "") : ""}`;
   let all = reading.get(key);
   if (!all) {
-    const made: Reading = { hear: new Set(), end: () => {} };
+    const ask = () => (made.end = s.thread(host, (now) => ((made.now = now), made.hear.forEach((h) => h(now))), id));
+    const made: Reading = { hear: new Set(), end: () => {}, again: () => (made.end(), (made.now = undefined), ask()) };
     reading.set(key, (all = made));
-    made.end = s.thread(host, (now) => ((made.now = now), made.hear.forEach((h) => h(now))), id);
+    ask();
   }
   const mine = all;
   mine.hear.add(hear);
@@ -212,22 +217,31 @@ function readThread(s: Source, host: string, id: string | undefined, hear: (now:
  * each with Alto's words for why: kept in this browser, so one known to refuse is grey in the menu before it is picked
  * again. One that answers since is taken off.
  */
-let refusals: Record<string, string> = kept<Record<string, string>>("refused") ?? {};
+/** Why one refused: Alto's code for it, which says what kind it is, and its sentence for people. */
+export interface Refusal {
+  code: string;
+  message: string;
+}
+// One kept before the code was, as a sentence alone, is asked anew.
+let refusals: Record<string, Refusal> = Object.fromEntries(Object.entries(kept<Record<string, Refusal | string>>("refused") ?? {}).flatMap(([host, why]) => (typeof why === "object" && why ? [[host, why]] : [])));
 const refusedHeard = new Set<() => void>();
-function refuse(host: string, why?: string) {
-  if (refusals[host] === why) return;
+function refuse(host: string, why?: Refusal) {
+  if (refusals[host]?.code === why?.code && refusals[host]?.message === why?.message) return;
   const { [host]: _, ...rest } = refusals;
   refusals = why === undefined ? rest : { ...rest, [host]: why };
   keep("refused", refusals);
   refusedHeard.forEach((hear) => hear());
 }
-export const useRefused = (): Record<string, string> => useSyncExternalStore((hear) => (refusedHeard.add(hear), () => void refusedHeard.delete(hear)), () => refusals);
+export const useRefused = (): Record<string, Refusal> => useSyncExternalStore((hear) => (refusedHeard.add(hear), () => void refusedHeard.delete(hear)), () => refusals);
 /** The computers that are online now, as the list of them said last: only those are asked again. */
 let onlineNow = new Set<string>();
 /** Those being asked again: one ask at a time for each. */
 const asking = new Set<string>();
-/** Who else looks again when the person does: the list, for a conversation whose line ended. */
+/** Who else looks again when the person does: the list, for its own lines that ended. */
 const againHeard = new Set<() => void>();
+// A conversation whose reading ended for good is read again then, for the open page and the list alike: what ended it
+// may be put right since.
+againHeard.add(() => reading.forEach((all) => all.now?.status === "ended" && all.again()));
 /** How long an ask may go without an answer before it is let go: a computer that doesn't answer is dialed again and again. */
 const ASK_MS = 15_000;
 /**
@@ -253,7 +267,7 @@ export function askRefusedAgain() {
       const late = setTimeout(() => done || over(), ASK_MS);
       end = s.agents(host, (now) => {
         if (now.status === "loading" || done) return;
-        refuse(host, now.status === "ended" ? (now.message ?? "") : undefined);
+        refuse(host, now.status === "ended" ? { code: now.reason, message: now.message ?? "" } : undefined);
         over();
       });
     }
@@ -281,7 +295,7 @@ export interface Remote {
 export function useRemote(hosts: Host[]): Remote[] {
   const [all, setAll] = useState<Record<string, Omit<Remote, "host">[]>>({});
   const lines = useRef(new Map<string, () => void>()).current;
-  /** Those whose line ended for good: read again when the person looks again (askRefusedAgain), so one that can be read since comes back by itself. */
+  /** Those whose list ended for good: read again when the person looks again (askRefusedAgain), so one that can be read since comes back by itself. A single conversation's reader does that itself (readThread). */
   const ended = useRef(new Set<string>()).current;
   const online = hosts.filter((h) => h.online).map((h) => h.id).join(" ");
   const [again, setAgain] = useState(0);
@@ -322,7 +336,6 @@ export function useRemote(hosts: Host[]): Remote[] {
             readThread(s, id, undefined, (now) => {
               const { data } = now;
               if (now.status === "loading") return;
-              over(now);
               if (!data?.id) return put([]);
               // Its time is its newest message's, where the computer says one: never the moment this page saw it.
               put([{ newest: true, thread: { id: data.id, title: data.title, harness: data.harness, status: data.status, at: data.messages.findLast((m) => m.at)?.at } }]);

@@ -125,6 +125,8 @@ export const madeUp: Source = {
     if (host !== "made-up-1") return (hear({ status: "loading" }), () => {});
     const old = earlier.find((t) => t.id === id);
     if (old) return (hear({ status: "live", data: old }), () => {});
+    // Asked anew after reading ended, it can be read: as when the person put right what ended it.
+    if (ended?.status === "ended" && hearing.size === 0) ended = undefined;
     hearing.add(hear);
     hear(now());
     return () => void hearing.delete(hear);
