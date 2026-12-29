@@ -1,0 +1,110 @@
+import { FileUploadIcon, Note01Icon } from "@hugeicons/core-free-icons";
+import { Confirm, Icon, Notice, Switch, useDraft, type Toast } from "alto-ui/kit";
+import { errorText as message } from "alto-ui/error-text";
+import { useRef, useState } from "react";
+import { MAX_INPUT } from "../shared/model";
+import type { Change, Editor } from "./parameters";
+
+export function tooLong(text: string) {
+  return text.length > MAX_INPUT ? (
+    <Notice tone="problem" title="Shorten the note to 20,000 characters.">
+      Remove {(text.length - MAX_INPUT).toLocaleString("en-US")} more before running.
+    </Notice>
+  ) : null;
+}
+
+export function Source({ shortcut, change, editable, report, typing }: Editor & { report: (toast: Toast) => void }) {
+  // The kit schedules the save. Run and export need the exact, untrimmed words before it fires.
+  const draft = useDraft(shortcut.input, (_, leaving) => typing.save(leaving));
+  const picker = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
+  const [remove, setRemove] = useState<Change>();
+  async function load(file: File) {
+    setReading(true);
+    try {
+      if (!/\.(txt|md|markdown)$/i.test(file.name)) throw new Error("Choose a .txt or .md file.");
+      if (file.size > 4 * MAX_INPUT) throw new Error("Choose a note up to 20,000 characters.");
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      if (text.length > MAX_INPUT || text.includes("\0")) throw new Error("Choose plain text up to 20,000 characters.");
+      change({ input: text });
+    } catch (e) {
+      report({ id: Date.now(), text: e instanceof TypeError ? "Save the note as UTF-8 text and try again." : message(e), problem: true });
+    } finally {
+      setReading(false);
+    }
+  }
+  return (
+    <section className="card block" aria-label="Input">
+      <div className="row">
+        <Icon name={Note01Icon} />
+        <h2>Note</h2>
+        {editable && !shortcut.ask && (
+          <>
+            <input
+              ref={picker}
+              type="file"
+              hidden
+              accept=".txt,.md,.markdown"
+              aria-label="Import note"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void load(file);
+              }}
+            />
+            <button type="button" className="tb" disabled={reading} onClick={() => picker.current?.click()}>
+              <Icon name={FileUploadIcon} />
+              {reading ? "Reading…" : "Import"}
+            </button>
+          </>
+        )}
+      </div>
+      {!shortcut.ask && (
+        <div className="field">
+          <textarea
+            id="note"
+            aria-label="Saved note"
+            aria-describedby="note-privacy"
+            aria-invalid={shortcut.input.length > MAX_INPUT || undefined}
+            readOnly={!editable || reading}
+            value={shortcut.input}
+            onBlur={draft.onBlur}
+            onChange={(e) => {
+              typing.type({ input: e.target.value });
+              draft.onChange(e);
+            }}
+            placeholder="Type or paste a note…"
+          />
+        </div>
+      )}
+      {tooLong(shortcut.input)}
+      <div className="privacy">
+        <p id="note-privacy" className="hint">
+          {shortcut.ask ? "The note you give at each run isn’t saved." : "Anyone on this file can read the note."}
+        </p>
+        {editable && (
+          <label className="panel-switch">
+            Ask each run
+            <Switch
+              label="Ask each run"
+              on={!!shortcut.ask}
+              onChange={(ask) => {
+                if (ask && shortcut.input) setRemove(() => change);
+                else change({ ask });
+              }}
+            />
+          </label>
+        )}
+      </div>
+      <Confirm
+        open={!!remove}
+        onOpenChange={(open) => !open && setRemove(undefined)}
+        title="Stop saving the note?"
+        action="Remove note"
+        onAction={() => remove?.({ ask: true, input: "" })}
+      >
+        The saved note will be removed for everyone. Shortcuts will ask for a note each time it runs.
+      </Confirm>
+    </section>
+  );
+}

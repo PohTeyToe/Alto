@@ -2,7 +2,7 @@ import { ArrowDown01Icon, ArrowUp01Icon, CodeIcon, Copy01Icon, FileDownloadIcon,
 import { copyText } from "alto-ui/clipboard";
 import { Fold, Icon, IconSwap, Notice, Segments, TextSwap } from "alto-ui/kit";
 import { useEffect, useRef, useState } from "react";
-import { actions } from "./flow";
+import { actions } from "./actions";
 import { download } from "./library";
 import type { Shortcut } from "../shared/model";
 import { render, type Output } from "./run";
