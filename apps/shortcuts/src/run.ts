@@ -157,7 +157,10 @@ function splitCommas(text: string) {
  */
 const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
 const localPhone = String.raw`\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*|(?<![\p{L}\p{N}_.,])0\d{2,4} \d{3,}(?:[ -]\d{2,})*`;
-const internationalPhone = String.raw`(?<!\d)\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d)`;
+// A plus right after a number (its last digit, %, ‰, currency symbol or closing bracket) adds two numbers (“3%+4%”,
+// “5€+3€”, “(2)+3”): it begins neither a signed number nor a phone number.
+const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\d\))`;
+const internationalPhone = String.raw`${notAdding}\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d)`;
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
 const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
 const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
@@ -175,8 +178,8 @@ const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?[–-](?:${groups
 const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
 // In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
 const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
-// A plus right after +, %, ‰, ) or a currency symbol adds two numbers (“C++11”, “3%+4%”, “5€+3€”): it is no sign.
-const amountSign = String.raw`(?:(?<![\p{L}\p{N}_])[−-]|(?<![\p{L}\p{N}_+%‰)\p{Sc}])\+)?`;
+// A sign doesn't follow a word. A plus is none either after another plus or a bracket (“C++11”), or where it adds (notAdding).
+const amountSign = String.raw`(?:(?<![\p{L}\p{N}_])[−-]|(?<![\p{L}\p{N}_+)])${notAdding}\+)?`;
 // A trailing currency makes “+1 234 567 €” a price. Otherwise keep “+44 20 7946 0958” together.
 const price = String.raw`${amountSign}(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix})`;
 const amount = String.raw`(?:${internationalPhone}${numberEnd}|${amountSign}(?:${prefixed}|${plain}))(?:[ \u00a0\u202f]?[%‰](?!\d))?`;
