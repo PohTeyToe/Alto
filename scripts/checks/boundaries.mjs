@@ -59,10 +59,11 @@ function* dependencies(file, source, staticOnly = false) {
 
 const files = filesAt(ref, ["apps", protocol, kit, cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk", "packages/shell"], 8 << 20);
 // Source files other repositories copy by name (the Board, a personal host): a listed one that moved fails here, so its line moves with it.
-for (const list of ["packages/sdk/copied.json", "packages/shell/copied.json"]) {
-  const [[, json]] = readSources(files, [list]);
+const copied = filesAt(ref, ["packages/sdk", "packages/shell", "packages/app-bundle", "packages/protocol"], 8 << 20);
+for (const list of ["sdk", "shell", "app-bundle", "protocol"].map((name) => `packages/${name}/copied.json`)) {
+  const [[, json]] = readSources(copied, [list]);
   for (const [name, path] of Object.entries(JSON.parse(json))) {
-    if (files.has(join(dirname(list), path))) continue;
+    if (copied.has(join(dirname(list), path))) continue;
     console.error(`${list} names "${name}" at ${path}, which is not there. Others copy it by that name: give its new path.`);
     process.exit(1);
   }
