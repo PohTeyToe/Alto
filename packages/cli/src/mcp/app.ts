@@ -257,7 +257,8 @@ async function writeFiles(result: Result, from: McpFile, args: Record<string, un
       } else {
         const link = new URL(c.uri!);
         if (link.origin !== new URL(from.endpoint).origin) throw new ToolError(`${from.command} linked a file elsewhere (${link.origin}): not fetched.`, "execution_failed");
-        const res = await fetch(link);
+        const res = await fetch(link, { redirect: "manual" });
+        if (res.status >= 300 && res.status < 400) throw new ToolError(`${from.command} linked a file that is elsewhere: not fetched.`, "execution_failed");
         if (!res.ok || !res.body) throw new ToolError(`The file's link answered ${res.status}: ask for it again.`, "execution_failed");
         const counted = new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, into) {
