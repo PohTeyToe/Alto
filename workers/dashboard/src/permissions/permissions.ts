@@ -12,7 +12,7 @@
 // as an app that lists it in alto.apis opens, or from its notice in the avatar's menu, and only signed in: the
 // account holds the grant, and the cloud pushes only for the apps the person allowed (src/lib/push.ts).
 // "agents" is asked by alto.agents' first call alone (sandbox.ts), never through alto.permissions, and kept on this
-// device: each start still takes the person's pick in Alto's own sheet (src/lib/agent-start.ts).
+// device: each start still takes the person's pick in Alto's own sheet (src/agents/sessions/agent-start.ts).
 // "names" is asked by alto.files.links() alone (sandbox.ts), the same way.
 //
 // Some grants also go into the app's frame (frameAllowFor): the browser keys

@@ -87,7 +87,7 @@ export interface AgentSessionView {
    * events. One alias as a string from a host whose kit is from before lists.
    */
   channel?: string[] | string;
-  /** The file an app started it from (alto.agents.start, src/lib/agent-start.ts): its app and LiveWorker. */
+  /** The file an app started it from (alto.agents.start, src/agents/sessions/agent-start.ts): its app and LiveWorker. */
   startedBy?: { app: string; lw: string };
   /** The session on another server that goes with this one, as this one says: it counts when that one says the same (session-pair.ts). */
   pair?: SessionPair;
@@ -403,7 +403,7 @@ export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
 
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.
- * `open`: an app's start (src/lib/agent-start.ts): that file opens in it first, and its agent hears that file.
+ * `open`: an app's start (src/agents/sessions/agent-start.ts): that file opens in it first, and its agent hears that file.
  *
  * A host that starts agents only for devices trusted there (its hello's `devices`) gets the start signed by this
  * browser's key, under a session id made here. One that asks the person about a browser it doesn't know (`asksNew`) gets

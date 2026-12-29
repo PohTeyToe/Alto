@@ -1,4 +1,4 @@
-import { useTabFile } from "../lib/file-agents";
+import { useTabFile } from "../agents/sessions/file-agents";
 import { Button } from "../components/Button";
 import { saveTab, useIsDraft } from "./drafts";
 

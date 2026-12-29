@@ -27,17 +27,17 @@
 // The file is the one the frame runs, or in a frame that runs none (alto dev's), the one the page names (`file`: the
 // LiveWorker it opened): then only a file of this app counts, and the cloud opens one only where the person has a
 // role on it in this app's store (agent-sessions-routes.ts fileToOpen).
-import { movedFromOf, type InstalledApp } from "./apps";
-import { authorLine } from "./publisher";
-import { CloudError } from "./cloud";
-import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "../agents/sessions/session-client";
-import { findLiveWorkerLiveFile, liveFileTitle } from "./live-files";
-import { closeFile, tellLeft } from "../agents/sessions/session-pair";
-import { promptQueue } from "./prompt-queue";
-import { firstPartyDids } from "../../app-moves";
-import { shownName } from "./shown-name";
-import type { Asker } from "./delete-question";
-import { isChoice, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
+import { movedFromOf, type InstalledApp } from "../../lib/apps";
+import { authorLine } from "../../lib/publisher";
+import { CloudError } from "../../lib/cloud";
+import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./session-client";
+import { findLiveWorkerLiveFile, liveFileTitle } from "../../lib/live-files";
+import { closeFile, tellLeft } from "./session-pair";
+import { promptQueue } from "../../lib/prompt-queue";
+import { firstPartyDids } from "../../../app-moves";
+import { shownName } from "../../lib/shown-name";
+import type { Asker } from "../../lib/delete-question";
+import { isChoice, PROVIDER_NAMES, sessionIdIn } from "../../../../cloud/agent-sessions";
 
 /** A session as an app sees it (@alto-os/sdk's AgentSession). */
 export interface AppAgentSession {

@@ -14,7 +14,7 @@ import { barButton, barWords, headerBar } from "../../components/looks";
 import { useAccount } from "../../lib/cloud";
 import { activeAppId } from "../../tabs/navigation/addresses";
 import { useTabInfo } from "../../tabs/tabs";
-import { addToSession, inCloud, pin, removeFromSession, usePinnedAgents, useTabFile, type PinnedAgent, type TabFile } from "../../lib/file-agents";
+import { addToSession, inCloud, pin, removeFromSession, usePinnedAgents, useTabFile, type PinnedAgent, type TabFile } from "./file-agents";
 
 /** What went wrong, said once the menu is gone (as the tab's menu says it). */
 const run = (work: Promise<unknown>, what: string) => work.catch((e: unknown) => window.alert(`${what}: ${e instanceof Error ? e.message : String(e)}`));

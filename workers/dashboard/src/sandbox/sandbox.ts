@@ -46,7 +46,7 @@ import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
 import { startWork } from "../lib/work";
 import { assistantNow, closeChat, toggleChat, type Front } from "../lib/assistant";
 import { requestStorage } from "../lib/storage";
-import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "../lib/agent-start";
+import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "../agents/sessions/agent-start";
 import { listDevApps } from "../lib/dev-store";
 import { modelAnswers } from "../drafts/draft-writes";
 import { OPEN_DRAFT, type DraftShown } from "../lib/shell-actions";
@@ -450,7 +450,7 @@ async function cloudRequest(
     case "alto:agents-watch":
     case "alto:agents-unwatch":
     case "alto:agents-show": {
-      // alto.agents: the person's agent sessions with this frame's file open (src/lib/agent-start.ts), once they
+      // alto.agents: the person's agent sessions with this frame's file open (src/agents/sessions/agent-start.ts), once they
       // allowed the app (asked at its first call). A frame that runs no file (alto dev's) names the one its page
       // opened (`file`): only this app's own counts (agent-start.ts AgentsFile).
       const named = !liveFile && typeof msg.file === "string" ? msg.file : undefined;

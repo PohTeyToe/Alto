@@ -13,7 +13,7 @@ import { isExploreApp } from "../lib/public-apps";
 import { useStorePlace } from "../lib/store-role";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
-import { useLiveSessions } from "../lib/file-agents";
+import { useLiveSessions } from "../agents/sessions/file-agents";
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { openAt, type OpenAt } from "../lib/opening";
 import { useOthers } from "../lib/use-others";

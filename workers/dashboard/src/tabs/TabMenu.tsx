@@ -4,11 +4,11 @@ import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { AgentDots } from "../components/AgentDots";
 import { appsOn } from "../../../cloud/agent-sessions";
 import { useSetUpWords } from "../lib/mac-app";
-import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../lib/file-agents";
+import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../agents/sessions/file-agents";
 import { NotConfirmed } from "../lib/device-key";
 import type { AppSummary } from "../lib/apps";
 import { addBrought, broughtFrom } from "../lib/brought";
-import { OPEN_AGENT_SESSION, type AppAgentSession } from "../lib/agent-start";
+import { OPEN_AGENT_SESSION, type AppAgentSession } from "../agents/sessions/agent-start";
 
 /** Where a session runs, under its name: "Claude Code on Mac mini". */
 const where = (s: AppAgentSession) => (s.provider && s.host ? `${s.provider} on ${s.host}` : undefined);

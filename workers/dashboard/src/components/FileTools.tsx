@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Skeleton, SkeletonWait } from "./SkeletonReveal";
-import type { TabFile } from "../lib/file-agents";
+import type { TabFile } from "../agents/sessions/file-agents";
 import { backendApp, mcpListing, mcpToolsChanged } from "../lib/backend";
 import type { McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { errorLine } from "./looks";

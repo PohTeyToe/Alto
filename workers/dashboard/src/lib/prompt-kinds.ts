@@ -13,7 +13,7 @@ import { currentLeavePrompt, onLeavePrompts } from "./dbcr";
 import { currentConnectPrompt, onConnectPrompts } from "./dbat";
 import { currentNetworkPrompt, onNetworkPrompts } from "./network-question";
 import { currentPressPrompt, onPressPrompts } from "./press-question";
-import { currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "./agent-start";
+import { currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../agents/sessions/agent-start";
 
 /** In the order they show. */
 export const PROMPT_KINDS = [

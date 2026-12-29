@@ -35,7 +35,7 @@ import { answerLeavePrompt, type LeavePrompt } from "../lib/dbcr";
 import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
 import type { DevicePush } from "../lib/push";
 import { errorLine, noticeLine } from "../components/looks";
-import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
+import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../agents/sessions/agent-start";
 import { NotConfirmed } from "../lib/device-key";
 import { useSetUpWords } from "../lib/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
@@ -845,7 +845,7 @@ const CHOICES: Record<string, Record<"agent-models" | "agent-efforts", string[]>
 };
 
 /**
- * "Inbox wants to start an agent": an app's alto.agents.start (src/lib/agent-start.ts). The person picks the agent
+ * "Inbox wants to start an agent": an app's alto.agents.start (src/agents/sessions/agent-start.ts). The person picks the agent
  * (the app's provider first), one of their online hosts, a folder there (the last ones picked come first), and the model
  * and effort (what the app asked for; empty is the agent's own choice), and sees the session's name and the agent's first words, the app's brief. Start makes the session with the app's file open in it; what goes wrong (a host gone
  * offline) shows here, to try again. Escape or Cancel: the app's call answers null.
@@ -1022,7 +1022,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
 const SESSION_STATE: Record<AgentAttachPrompt["sessions"][number]["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", offline: "Offline", ended: "Ended", error: "Stopped" };
 
 /**
- * "Inbox wants to join an agent session": an app's alto.agents.attach (src/lib/agent-start.ts). The person picks one
+ * "Inbox wants to join an agent session": an app's alto.agents.attach (src/agents/sessions/agent-start.ts). The person picks one
  * of their live sessions, which the app never sees until it is picked (the one it named, picked first); Join opens
  * the app's file in it and its agent hears that file too. What goes wrong shows here, to try again. Escape or Cancel:
  * the app's call answers null.

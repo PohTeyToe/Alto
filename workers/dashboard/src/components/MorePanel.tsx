@@ -9,7 +9,7 @@ import { pickedApp, useAssistant } from "../lib/assistant";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { MORE_VIEWS, type MoreView } from "../lib/more";
-import type { TabFile } from "../lib/file-agents";
+import type { TabFile } from "../agents/sessions/file-agents";
 import { failed } from "../lib/say";
 import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, panelsFloat, setBackgroundMotion, setGlass, setPanelsFloat, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../lib/theme";
 import { useTopBarCanHide } from "../lib/top-bar";

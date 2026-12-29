@@ -78,7 +78,7 @@ import { sawOf } from "../agents/sessions/agent-said";
 import { forgetKept, useKept } from "../lib/use-kept";
 import { maySetUp } from "../lib/passkey";
 import { deviceCode, makePasskey, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
-import { pin } from "../lib/file-agents";
+import { pin } from "../agents/sessions/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint, pageGrows } from "../components/looks";
 import { useCloudSignIn } from "../lib/accounts";
 

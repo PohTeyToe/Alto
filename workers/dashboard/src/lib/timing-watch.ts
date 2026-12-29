@@ -5,7 +5,7 @@
 // A time counts only if its clock was the person's wait: not one that overlaps a time the page was hidden, frozen or
 // under a native dialog (slow-spots.ts wasAway), nor one the computer slept through (waited).
 import { composing } from "alto-ui/keys";
-import { OPEN_AGENT_SESSION } from "./agent-start";
+import { OPEN_AGENT_SESSION } from "../agents/sessions/agent-start";
 import { tabAt } from "../tabs/navigation/addresses";
 import { OPEN_LIVE_FILE } from "../sandbox/sandbox";
 import { OPEN_DRAFT } from "./shell-actions";

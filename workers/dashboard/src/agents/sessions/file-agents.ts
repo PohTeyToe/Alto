@@ -4,13 +4,13 @@
 // menu. A session started or joined here has the file open as editor and its agent hears it (its channel), as
 // alto.agents.start and attach do.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { getApp, onAppsChanged, type InstalledApp } from "./apps";
-import { guestOf, useAccount } from "./cloud";
-import { getLiveFile, liveFileTitle, onLiveFilesChanged } from "./live-files";
-import { parseLiveWorkerId } from "./live-workers/model";
-import { isBuiltinId } from "../tabs/tab-ids";
-import { attachPicked, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "../agents/sessions/session-client";
-import { closeFile, tellLeft } from "../agents/sessions/session-pair";
+import { getApp, onAppsChanged, type InstalledApp } from "../../lib/apps";
+import { guestOf, useAccount } from "../../lib/cloud";
+import { getLiveFile, liveFileTitle, onLiveFilesChanged } from "../../lib/live-files";
+import { parseLiveWorkerId } from "../../lib/live-workers/model";
+import { isBuiltinId } from "../../tabs/tab-ids";
+import { attachPicked, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./session-client";
+import { closeFile, tellLeft } from "./session-pair";
 import { isFile, lastPick, seen, type AgentsFile, type AppAgentSession } from "./agent-start";
 
 /** A tab's file that runs as a LiveWorker (on any host): its app and its LiveWorker. Sessions open only the cloud's (inCloud). */
