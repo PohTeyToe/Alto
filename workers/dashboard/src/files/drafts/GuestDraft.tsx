@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { guestOf, useAccount } from "../../lib/cloud";
+import { guestOf, useAccount } from "../../account/session";
 import { KEEP } from "./drafts";
 import { DRAFT_GONE, DRAFT_LASTS, GUEST_REFUSED, type Refused } from "../../lib/guest";
 import { liveFileTitle, type LiveFile } from "../../lib/live-files";

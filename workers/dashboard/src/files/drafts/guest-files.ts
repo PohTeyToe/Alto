@@ -1,7 +1,8 @@
 import { signIn } from "../../account/sign-in/sign-in";
 import { listApps, type InstalledApp } from "../../lib/apps";
 import { guestDraftsOn, isGuestApp } from "../../lib/guest";
-import { accountNow, CloudError, guestOf, loadAccount, makeGuestDraft } from "../../lib/cloud";
+import { accountNow, guestOf, loadAccount, makeGuestDraft } from "../../account/session";
+import { CloudError } from "../../platform/cloud/request";
 import { allLiveFiles, beginAgain, createLiveFile, findLiveWorkerLiveFile, getLiveFile, keepGuestDrafts } from "../../lib/live-files";
 import { firstClass } from "../picker/picker";
 import { getTabs } from "../../shell/tabs/tabs";

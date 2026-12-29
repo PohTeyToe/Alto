@@ -1,7 +1,7 @@
 import type { HostFile } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../lib/live-workers/model";
 import { type CloudFolder, type CloudTrashed, currentTree, type Enough, FOLDERS, waitForTree, cloudFile, cloudTree } from "./cloud-tree";
-import { loadAccount } from "../../lib/cloud";
+import { loadAccount } from "../../account/session";
 
 async function ownListing<T>(load: (user: string) => Promise<T>) {
   const acct = await loadAccount().catch(() => ({ status: "unavailable" as const, unreachable: true }));

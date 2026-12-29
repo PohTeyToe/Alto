@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { getApp, type InstalledApp } from "../../lib/apps";
 import { backendApp, isBlank } from "../../lib/backend";
-import { accountNow, guestOf, loadAccount } from "../../lib/cloud";
+import { accountNow, guestOf, loadAccount } from "../../account/session";
 import type { TabFile } from "../../agents/sessions/file-agents";
 import { followEntry } from "../browser/drive-entry";
 import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "../../lib/live-files";

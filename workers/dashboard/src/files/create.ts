@@ -1,7 +1,8 @@
 import { CLOUD } from "../lib/live-workers/model";
 import type { InstalledApp } from "../lib/apps";
 import { backendApp, newLiveWorker } from "../lib/backend";
-import { CloudError, dropCloudTreeCache } from "../lib/cloud";
+import { CloudError } from "../platform/cloud/request";
+import { dropCloudTreeCache } from "./listing/cloud-tree";
 import { newLiveFile, updateLiveFile } from "../lib/live-files";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace, firstClass } from "./picker/picker";
 import { noteDraft, startsAsDraft, takeBlank } from "./drafts/drafts";

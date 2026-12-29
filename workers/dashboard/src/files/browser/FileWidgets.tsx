@@ -6,7 +6,7 @@
 // one takes a press: the widget under it opens the file, and a drag moves it. While icons are in hand the frames are
 // out of the way, and each is back over its card once they have settled.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { accountNow, onAccount } from "../../lib/cloud";
+import { accountNow, onAccount } from "../../account/session";
 import type { LiveFile } from "../../lib/live-files";
 import { NOT_DRAWN } from "../../runtime/sandbox/picture";
 import { showFileIn } from "../../runtime/sandbox/sandbox";

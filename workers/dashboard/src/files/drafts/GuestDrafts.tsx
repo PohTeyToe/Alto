@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { leaveDrafts, leftDrafts, LEFT_DRAFTS } from "./drafts-left";
 import { listApps } from "../../lib/apps";
 import { allLiveFiles, liveFileTitle, onLiveFilesChanged } from "../../lib/live-files";
