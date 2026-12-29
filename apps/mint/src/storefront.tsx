@@ -3,10 +3,10 @@
 import { Skeleton } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { AppTile, huesOf } from "./app-tile";
-import { offered, type App, type Store } from "./store";
+import type { App, Store } from "./store";
 
 export function Storefront({ store, apps }: { store: Store; apps: App[] }) {
-  const live = apps.filter(offered);
+  const live = apps.flatMap((app) => app.shown ?? []);
   const hues = huesOf(apps);
   return (
     <div className="front">

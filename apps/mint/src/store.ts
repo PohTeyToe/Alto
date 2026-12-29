@@ -19,6 +19,3 @@ export const askOf =
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 export const day = (ms: number) => DAY.format(ms);
-
-/** Whether visitors of the store see it (MintStore, `shown`). */
-export const offered = (app: App) => !!app.production && !app.unlisted;

@@ -8,7 +8,7 @@ import { errorText } from "alto-ui/error-text";
 import { Badge, Confirm, Fold, Icon, IconButton, Item, Menu, Notice, Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppTile, huesOf } from "./app-tile";
-import { day, offered, type App, type Ask, type Deployment, type Detail } from "./store";
+import { day, type App, type Ask, type Deployment, type Detail } from "./store";
 
 type Question = { title: string; text: string; action: string; danger?: boolean; run: () => Promise<void> };
 export type Say = (toast: { text: string; detail?: string; good?: boolean; problem?: boolean }) => void;
@@ -146,7 +146,7 @@ function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app
           </strong>
           <span>{app.unlisted ? "Unlisted" : app.production ? `${app.production.version} is live` : "Not live yet"}</span>
         </span>
-        {offered(app) && (
+        {app.production && !app.unlisted && (
           <Menu label={`More for ${name}`} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
             <Item icon={ViewOffSlashIcon} danger onSelect={unlist}>
               Unlist

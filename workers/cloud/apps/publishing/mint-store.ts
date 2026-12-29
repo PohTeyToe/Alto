@@ -391,14 +391,13 @@ export class MintStore extends DurableObject<MintEnv> {
     if (!s) return null;
     if (file === "catalog.json") {
       if (this.#isDown()) return null;
-      const apps = this.#appRows().filter((r) => !r.unlisted && !r.down).map((r) => this.#listed(r)).filter((a) => a.production);
+      const apps = this.#appRows().map((r) => this.#listed(r)).filter((a) => a.shown);
       return {
         name: s.slug,
-        // Production's own name and description, as the bundle it links says: a newer deploy not yet promoted isn't listed.
-        apps: apps.map((a) => ({ a, own: this.#listing(a.production!.id) })).map(({ a, own }) => ({
+        apps: apps.map((a) => ({
           id: a.did,
-          name: own?.name ?? a.name,
-          description: (own ? own.description : a.description) ?? "",
+          name: a.shown!.name,
+          description: a.shown!.description ?? "",
           publisher: s.slug,
           feed: a.feed,
           bundle: a.production!.links.bundle,
@@ -412,13 +411,16 @@ export class MintStore extends DurableObject<MintEnv> {
   /** The apps this person's store offers on alto.town, or `app` alone when it is one of them. */
   shown(app: string | null): ShownApp[] {
     const rows = app ? [this.#appRow(app)].filter((r) => r !== undefined) : this.#appRows();
-    return rows.flatMap((row) => {
-      const current = row.town && !row.unlisted && !this.#isDown(row) ? this.#promotions(row.slug)[0] : undefined;
-      const d = current && this.#deployment(current.deployment);
-      if (!d) return [];
-      const own = this.#listing(d.id);
-      return [{ slug: row.slug, did: this.#urls(row).did, name: own?.name ?? row.name, ...(own?.description ? { description: own.description } : {}), version: d.version, updated: current!.at }];
-    });
+    return rows.flatMap((row) => (row.town && this.#shown(row)) || []);
+  }
+
+  /** `row` as anyone sees it, in production's own words: a newer deploy not yet promoted isn't there. Undefined while it isn't offered. */
+  #shown(row: AppRow): ShownApp | undefined {
+    const current = !row.unlisted && !this.#isDown(row) ? this.#promotions(row.slug)[0] : undefined;
+    const d = current && this.#deployment(current.deployment);
+    if (!d) return undefined;
+    const own = this.#listing(d.id) ?? row;
+    return { slug: row.slug, did: this.#urls(row).did, name: own.name, ...(own.description ? { description: own.description } : {}), version: d.version, updated: current.at };
   }
 
   /** `app`'s file on <name>.alto.town (town.ts townFile), null for none: only under the name in its DID. */
@@ -1121,6 +1123,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const current = this.#promotions(row.slug)[0];
     const d = current && this.#deployment(current.deployment);
     const n = this.ctx.storage.sql.exec(`SELECT count(*) AS n FROM deployments WHERE app = ?`, row.slug).one().n as number;
+    const shown = this.#shown(row);
     return {
       slug: row.slug,
       name: row.name,
@@ -1131,6 +1134,7 @@ export class MintStore extends DurableObject<MintEnv> {
       production: d ? { ...d, promoted: current.at, links: this.#links(row.slug, d.hash) } : null,
       deployments: n,
       ...(row.unlisted ? { unlisted: row.unlisted } : {}),
+      ...(shown ? { shown } : {}),
     };
   }
 
