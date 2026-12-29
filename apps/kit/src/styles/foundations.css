@@ -1,0 +1,92 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 10px;
+}
+.row > code {
+  flex: 1;
+  min-width: 0;
+}
+.row-end {
+  padding-right: 6px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.row > .ib {
+  color: var(--ink-3);
+}
+.token {
+  display: block;
+  flex: none;
+  padding: 4px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.token > span {
+  display: block;
+  width: 24px;
+  height: 16px;
+  border-radius: 4px;
+}
+/* Every bar in a slot as wide as the widest, so the words line up. */
+.gap {
+  flex: none;
+  width: 32px;
+}
+.gap > span {
+  display: block;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--navy);
+}
+.row:has(> .gap) {
+  gap: 12px;
+}
+.track {
+  flex: none;
+  width: 64px;
+  height: 16px;
+  margin-right: 4px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.track > span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--solid);
+  transition: translate var(--ease);
+}
+.is-motion:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.is-motion:is(:hover, :focus-visible) .track > span {
+  translate: 48px 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 20px 12px;
+}
+.tiles > li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.tiles small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.tile {
+  width: 72px;
+  height: 56px;
+  margin-bottom: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}

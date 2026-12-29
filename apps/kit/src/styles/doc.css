@@ -1,0 +1,58 @@
+/* A page of the skill, for reading. */
+.doc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.doc {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.doc :is(p, ul, ol, pre, table) {
+  margin: 0 0 12px;
+}
+.doc :is(h2, h3) {
+  margin: 32px 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.doc :is(strong, th) {
+  font-weight: 500;
+}
+.doc ul {
+  padding-left: 18px;
+  list-style: disc;
+}
+.doc li {
+  margin-bottom: 4px;
+}
+.doc li:has(> input) {
+  margin-left: -18px;
+  list-style: none;
+}
+.doc li > input {
+  margin-right: 6px;
+}
+.doc a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.doc :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--track);
+}
+.doc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 18px;
+}
+.doc :is(th, td) {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}

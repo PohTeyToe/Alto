@@ -1,0 +1,47 @@
+/* The icons: a field to find one, how many there are, then all of them in a grid of the page's hairlines. */
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px;
+}
+.field.find {
+  flex: 0 1 480px;
+  gap: 8px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+}
+.find > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.find-bar + .about {
+  margin: 12px 16px;
+}
+.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  border-top: 1px solid var(--line);
+  clip-path: inset(0 1px 0 0);
+}
+.icons > li {
+  aspect-ratio: 1;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+}
+.icons button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.icons button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.icons-wait {
+  display: grid;
+  place-items: center;
+  height: 160px;
+}
