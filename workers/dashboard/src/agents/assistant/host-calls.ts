@@ -11,7 +11,7 @@
 // rest at the press on Start, and the computer refuses it if the conversation ended at another.
 import type { InstalledApp } from "../../apps/records/model";
 import { deviceCode } from "../../account/identity/device-key";
-import { authorLine } from "../../lib/publisher";
+import { authorLine } from "../../apps/catalog/publisher";
 import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { say } from "../../lib/say";

@@ -3,7 +3,7 @@
 // whatever was pressed (old-chats.ts). Its own dialog, in its own words: of the app, its name alone shows.
 import { getApp } from "../../apps/records/store";
 import type { InstalledApp } from "../../apps/records/model";
-import { authorLine } from "../../lib/publisher";
+import { authorLine } from "../../apps/catalog/publisher";
 import { promptQueue } from "./prompt-queue";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 

@@ -23,7 +23,7 @@ import { PageSkeleton, Skeleton, SkeletonReveal } from "./skeleton-reveal";
 import { ago } from "alto-ui/ago";
 import { bundleless, movedFromOf, sourceLabel, type AppSummary, type InstalledApp } from "../apps/records/model";
 import { getApp, setPinned } from "../apps/records/store";
-import { publisherLabel } from "../lib/publisher";
+import { publisherLabel } from "../apps/catalog/publisher";
 import { pinnableKey, pinOf } from "../apps/install/app-source";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { stillComing, unlisted, type FileTree } from "../files/listing/tree";

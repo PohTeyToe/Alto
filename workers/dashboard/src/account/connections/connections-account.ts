@@ -8,7 +8,7 @@
 //   and the app's LiveWorkers follow it.
 // - Custom connections: a server the person chose, added in Alto's own dialog (ConnectionDialog) when an app asks
 //   (alto.connections.add), removed in Settings.
-import { authorLine, type PublisherOf } from "../../lib/publisher";
+import { authorLine, type PublisherOf } from "../../apps/catalog/publisher";
 import { fileName as shownFile, shownName } from "../../../../../packages/protocol/src/shown-name";
 import { accountResource, decisionPut, type Clicked, signedIn } from "../account-resource";
 import { limited } from "../../platform/cloud/answer-limit";

@@ -1,4 +1,4 @@
-import { authorLine } from "../../lib/publisher";
+import { authorLine } from "../catalog/publisher";
 import { getApp, updateApp } from "../records/store";
 import { hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
 import { askNetworkUpdate } from "../../lib/network-question";

@@ -1,11 +1,11 @@
 // Who an app is by, as Alto checked it: never a name the app gives itself. App info, Home and the tab say it; so do
 // Alto's dialogs that ask the person something for an app (PermissionPrompts), under the app's name.
 
-import type { AppSummary, InstalledApp } from "../apps/records/model";
-import { canOpenCached, isPlatformHost, parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
-import { hostedBy } from "../../../../packages/protocol/src/remote-app-url.ts";
-import { readMintDid } from "../../../cloud/apps/publishing/mint-did.ts";
-import { readTownDid, TOWN } from "../../../cloud/town-did.ts";
+import type { AppSummary, InstalledApp } from "../records/model";
+import { canOpenCached, isPlatformHost, parseDid } from "../../../../../packages/app-bundle/src/swbn/identity.ts";
+import { hostedBy } from "../../../../../packages/protocol/src/remote-app-url.ts";
+import { readMintDid } from "../../../../cloud/apps/publishing/mint-did.ts";
+import { readTownDid, TOWN } from "../../../../cloud/town-did.ts";
 
 /** What publisherLabel reads: the app's record, as installed (InstalledApp has every field). */
 export type PublisherOf = Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox" | "provenance" | "trust"> & Pick<InstalledApp, "changedBy"> & { verifiedId?: string; remote?: unknown };

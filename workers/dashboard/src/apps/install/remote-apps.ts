@@ -7,23 +7,23 @@
 // (packages/app-bundle/src/swbn/range.ts): streamed by one GET when cold, then read by
 // range for the gaps, never kept whole, and trusted for its signature, not
 // its host.
-import { addApp, getApp, notifyAppsChanged } from "../apps/records/store";
-import type { InstalledApp } from "../apps/records/model";
-import { committed, store } from "../platform/storage/db";
-import { removalLock } from "./remove-app";
-import { createLiveFile } from "../files/livefile/create";
-import { liveFilesOf, type LiveFile } from "../files/livefile/records";
-import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "../../../../packages/protocol/src/remote-app-url";
-import { openingTags } from "../../../../packages/app-bundle/src/swbn/boot-manifest";
-import { checkUpdateUrl } from "../../../../packages/app-bundle/src/swbn/updates";
-import { labelForUrl, labelIn } from "../../../../packages/app-bundle/src/swbn/identity";
-import { saveHosted } from "../apps/install/install-hosted";
-import { MAX_ICON_BYTES, iconDataUrl } from "./bundle-meta";
-import { cleanText } from "../../../../packages/protocol/src/shown-name";
-import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch";
-import { DEV_ORIGINS } from "../apps/updates/dev-origins";
-import { appToInstallOver } from "../apps/install/install-bundle";
-import { readHosted } from "../apps/bundles/hosted";
+import { addApp, getApp, notifyAppsChanged } from "../records/store";
+import type { InstalledApp } from "../records/model";
+import { committed, store } from "../../platform/storage/db";
+import { removalLock } from "../../lib/remove-app";
+import { createLiveFile } from "../../files/livefile/create";
+import { liveFilesOf, type LiveFile } from "../../files/livefile/records";
+import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "../../../../../packages/protocol/src/remote-app-url";
+import { openingTags } from "../../../../../packages/app-bundle/src/swbn/boot-manifest";
+import { checkUpdateUrl } from "../../../../../packages/app-bundle/src/swbn/updates";
+import { labelForUrl, labelIn } from "../../../../../packages/app-bundle/src/swbn/identity";
+import { saveHosted } from "./install-hosted";
+import { MAX_ICON_BYTES, iconDataUrl } from "../../lib/bundle-meta";
+import { cleanText } from "../../../../../packages/protocol/src/shown-name";
+import { readCapped } from "../../../../../packages/app-bundle/src/swbn/did-fetch";
+import { DEV_ORIGINS } from "../updates/dev-origins";
+import { appToInstallOver } from "./install-bundle";
+import { readHosted } from "../bundles/hosted";
 
 /** A URL whose path ends in .wbn: a signed bundle to read by ranges, not a server. */
 function isBundleUrl(raw: string): boolean {

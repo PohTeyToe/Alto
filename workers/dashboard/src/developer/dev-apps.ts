@@ -2,7 +2,7 @@ import { committed, done, req } from "../platform/storage/db";
 import { forkedManifest, forkWbn, type ForkedFrom } from "../apps/fork/fork-bundle";
 import { normalizePath, packedFiles, packFiles } from "../../../../packages/app-bundle/src/pack";
 import { reactSource } from "../lib/react-runtime";
-import { createSigningKey, deleteKey, signBuild } from "../lib/signing";
+import { createSigningKey, deleteKey, signBuild } from "../apps/install/signing";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";

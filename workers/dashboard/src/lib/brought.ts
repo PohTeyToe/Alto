@@ -12,7 +12,7 @@ import { addedByPerson } from "../runtime/permissions/first-open";
 import { getLiveFile, listLiveFiles, liveFilesOf } from "../files/livefile/records";
 import { isAppItself } from "../files/livefile/names";
 import { removeAppsConfirm } from "../files/livefile/remove";
-import { authorLine } from "./publisher";
+import { authorLine } from "../apps/catalog/publisher";
 import { removeApps } from "./remove-app";
 import { say } from "./say";
 import { shownName } from "../../../../packages/protocol/src/shown-name";

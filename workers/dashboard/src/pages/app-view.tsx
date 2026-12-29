@@ -3,7 +3,7 @@ import { activeAppId, fileAddress, setFileAddress } from "../shell/tabs/navigati
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../platform/telemetry/error-filing";
 import { removeApps } from "../lib/remove-app";
 import { reportMessage } from "../../../../packages/protocol/src/error-reports";
-import { publisherLabel } from "../lib/publisher";
+import { publisherLabel } from "../apps/catalog/publisher";
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { asQueued, isDevBuild, sourceLabel, type AppSummary, type InstalledApp, type VerifiedSummary } from "../apps/records/model";

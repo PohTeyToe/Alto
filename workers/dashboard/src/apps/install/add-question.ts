@@ -13,7 +13,7 @@ import { addedByPerson } from "../../runtime/permissions/first-open";
 import { installFrom } from "./install-hosted";
 import { offered } from "./offered";
 import { FOR_EVERYONE } from "../../lib/public-apps";
-import { authorLine, publisherLabel, type PublisherOf } from "../../lib/publisher";
+import { authorLine, publisherLabel, type PublisherOf } from "../catalog/publisher";
 import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { looksLike, shownName } from "../../../../../packages/protocol/src/shown-name";
 import { isSigned } from "../../../../../packages/app-bundle/src/swbn/integrity";

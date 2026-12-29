@@ -11,7 +11,7 @@ import { accountNow } from "../../account/session";
 import { CloudError } from "../../platform/cloud/request";
 import { addedByPerson } from "../../runtime/permissions/first-open";
 import { readBuild } from "../bundles/hosted";
-import { publisherLabel } from "../../lib/publisher";
+import { publisherLabel } from "./publisher";
 import { parseDid, PublisherUnavailableError } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { BundleRangeError, outage } from "../../../../../packages/app-bundle/src/swbn/range";
 import { hostedListing } from "../bundles/contents";

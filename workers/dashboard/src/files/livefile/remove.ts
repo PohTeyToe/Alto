@@ -6,7 +6,7 @@ import { accountNow } from "../../account/session";
 import { LIVE_FILES, META, HOME_HIDDEN, committed, req, store } from "../../platform/storage/db";
 import { setPinned } from "../../lib/pinned";
 import { CHAT_ENTRY, mayListFiles } from "../../lib/public-apps";
-import { canPublish } from "../../lib/publisher";
+import { canPublish } from "../../apps/catalog/publisher";
 import { publishing } from "../../developer/publishing";
 import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, allLiveFiles, listLiveFiles, getLiveFile, liveFilesOf } from "./records";
 import { noteRemoved } from "./removal-log";

@@ -78,7 +78,7 @@ export function useNewApp() {
             <AddAppSheet
               onClose={close}
               onSubmit={async (url) => {
-                const { openRemoteApp } = await import("../lib/remote-apps");
+                const { openRemoteApp } = await import("./install/remote-apps");
                 const { id } = await openRemoteApp(url);
                 openAt({ id }, navigate);
               }}

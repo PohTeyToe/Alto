@@ -45,7 +45,7 @@ import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type S
 import { loadRoles } from "../account/roles-account";
 import { loadCloudConnections } from "../account/connections/connections-account";
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../apps/catalog/other-apps";
-import { publisherLabel } from "../lib/publisher";
+import { publisherLabel } from "../apps/catalog/publisher";
 import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { say, sayWhile } from "../lib/say";
 import { fileName } from "../../../../packages/protocol/src/shown-name";

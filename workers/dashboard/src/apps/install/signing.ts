@@ -2,11 +2,11 @@
 // key, generated with WebCrypto and stored non-extractable in IndexedDB. The
 // app's identity is that key's did:key, so re-signing with the same key
 // keeps its origin and its data.
-import { KEYS, committed, req, store } from "../platform/storage/db";
-import { didKeyFor } from "../../../../packages/app-bundle/src/swbn/identity";
-import { signBundle, webCryptoSigner, type Signer } from "../../../../packages/app-bundle/src/swbn/integrity";
-import { compressP384 } from "../../../../packages/app-bundle/src/swbn/keys";
-import { MAX_BUILD } from "../../../../packages/app-bundle/src/swbn/release";
+import { KEYS, committed, req, store } from "../../platform/storage/db";
+import { didKeyFor } from "../../../../../packages/app-bundle/src/swbn/identity";
+import { signBundle, webCryptoSigner, type Signer } from "../../../../../packages/app-bundle/src/swbn/integrity";
+import { compressP384 } from "../../../../../packages/app-bundle/src/swbn/keys";
+import { MAX_BUILD } from "../../../../../packages/app-bundle/src/swbn/release";
 
 export interface StoredKey {
   did: string;
@@ -76,7 +76,7 @@ async function nextBuild(did: string, own: number | undefined): Promise<number> 
  * this can't rewrite (no manifest, or not packed by Alto's packer) is signed as it is.
  */
 export async function signBuild(bytes: Uint8Array, did: string): Promise<Uint8Array> {
-  const { buildRewriter, ownBuild } = await import("../../../../packages/app-bundle/src/pack");
+  const { buildRewriter, ownBuild } = await import("../../../../../packages/app-bundle/src/pack");
   const rewrite = buildRewriter(bytes);
   if (!rewrite) return signWithKey(bytes, did);
   return signWithKey(rewrite(await nextBuild(did, ownBuild(bytes))), did);

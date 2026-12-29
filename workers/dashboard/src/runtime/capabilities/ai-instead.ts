@@ -11,7 +11,7 @@ import { loadAccount } from "../../account/session";
 import { appNamed, committedMoves } from "../../apps/updates/identities";
 import { grantsOf, insteadNotNow } from "../permissions/permissions";
 import { promptQueue } from "../permissions/prompt-queue";
-import { authorLine } from "../../lib/publisher";
+import { authorLine } from "../../apps/catalog/publisher";
 import { loadRoles } from "../../account/roles-account";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { notice } from "../../platform/browser/stale-chunks";

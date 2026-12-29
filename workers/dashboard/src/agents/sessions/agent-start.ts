@@ -28,7 +28,7 @@
 // LiveWorker it opened): then only a file of this app counts, and the cloud opens one only where the person has a
 // role on it in this app's store (workers/cloud/agents/sessions/open-file.ts fileToOpen).
 import { movedFromOf, type InstalledApp } from "../../apps/records/model";
-import { authorLine } from "../../lib/publisher";
+import { authorLine } from "../../apps/catalog/publisher";
 import { CloudError } from "../../platform/cloud/request";
 import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./session-client";
 import { findLiveWorkerLiveFile } from "../../files/livefile/records";

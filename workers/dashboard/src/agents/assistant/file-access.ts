@@ -8,7 +8,7 @@ import { getLiveFile } from "../../files/livefile/records";
 import { liveFileTitle } from "../../files/livefile/names";
 import { plainly } from "../../lib/plainly";
 import { promptQueue } from "../../runtime/permissions/prompt-queue";
-import { authorLine } from "../../lib/publisher";
+import { authorLine } from "../../apps/catalog/publisher";
 import { plainName, shownName } from "../../../../../packages/protocol/src/shown-name";
 import type { AppOffer, Said, Turn } from "./offers";
 

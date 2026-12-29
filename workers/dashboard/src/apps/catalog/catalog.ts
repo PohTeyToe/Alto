@@ -221,7 +221,7 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
     if (listed) return storeApp(listed, opened);
     // From a URL, it opens from there.
     if (c.away.url) {
-      const { openRemoteApp } = await import("../../lib/remote-apps");
+      const { openRemoteApp } = await import("../install/remote-apps");
       return (await getApp((await openRemoteApp(c.away.url)).app))!;
     }
   }

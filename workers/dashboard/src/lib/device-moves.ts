@@ -31,7 +31,7 @@ import { allLiveFiles } from "../files/livefile/records";
 import { bootTarget, newPlacement, onLegacyLabel } from "../runtime/sandbox/origins";
 import { removalOf } from "./remove-app";
 import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
-import { deleteKey, getSigner, hasKey, newSigningKey, signBuild, signerOf } from "./signing";
+import { deleteKey, getSigner, hasKey, newSigningKey, signBuild, signerOf } from "../apps/install/signing";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { parseDid, signMoveOp, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
 import { namedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";

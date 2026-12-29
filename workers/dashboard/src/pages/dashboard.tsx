@@ -35,7 +35,7 @@ import { getApp, listApps, onAppsChanged } from "../apps/records/store";
 import type { AppSummary } from "../apps/records/model";
 import { forkRefusal } from "../apps/fork/fork";
 import { personHere } from "../lib/person-here";
-import { canPublish } from "../lib/publisher";
+import { canPublish } from "../apps/catalog/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAsked, useStoreAccess, type CatalogApp } from "../apps/catalog/catalog";
 import { BROWSE_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, isOurPlace, mayListFiles, slotKeys, standInKeys } from "../lib/public-apps";
 import { mine } from "../lib/brought";

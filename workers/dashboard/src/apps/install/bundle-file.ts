@@ -3,7 +3,7 @@ import { createLiveFile } from "../../files/livefile/create";
 import { liveFilesOf } from "../../files/livefile/records";
 import { appBytes } from "../bundles/bytes";
 import { offered } from "./offered";
-import { canPublish } from "../../lib/publisher";
+import { canPublish } from "../catalog/publisher";
 import { say } from "../../lib/say";
 import { type AppSource, type AppSummary, summarize } from "../records/model";
 import { getApp } from "../records/store";

@@ -1,7 +1,7 @@
 import { quietAnswer } from "../picture";
 import { getApp } from "../../../apps/records/store";
 import type { InstalledApp } from "../../../apps/records/model";
-import { authorLine } from "../../../lib/publisher";
+import { authorLine } from "../../../apps/catalog/publisher";
 import { backendApp } from "../../backend/app";
 import { uploadedBuild } from "../../backend/builds";
 import { accountNow, loadAccount } from "../../../account/session";
