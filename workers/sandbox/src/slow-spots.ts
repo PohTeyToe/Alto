@@ -226,8 +226,9 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   // The browser goes on until a press in this page. One in a frame of it (an app's, in the shell) is the person's too, and
   // what it brings here (a tab's name) isn't the load's: only the activation, which a frame gives its parents, tells of it.
   const pressed = () => lcpDone || !!(navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
+  // What is drawn after a minute isn't the load's either: a page left open that draws something large.
   // Its start is when it was on the screen, which can be after the path changed: it belongs to where it was drawn.
-  watch("largest-contentful-paint", {}, (e) => void (!pressed() && e.startTime < firstHidden && (lcp = { ms: e.startTime, target: shape(e.element), route: pathAt(e.paintTime || e.startTime) })));
+  watch("largest-contentful-paint", {}, (e) => void (!pressed() && e.startTime < firstHidden && e.startTime <= 60_000 && (lcp = { ms: e.startTime, target: shape(e.element), route: pathAt(e.paintTime || e.startTime) })));
   // An interaction is several events (pointerdown, pointerup, click) with one id: its longest event names it and is its
   // time. The events that ran before the same paint (a pointerup's frame also runs the click) say how that time split.
   type Input = { ms: number; route: string; target?: string; start: number; handlersFrom: number; handlersTo: number; react?: unknown };
