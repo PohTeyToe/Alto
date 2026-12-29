@@ -12,7 +12,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { copyText } from "alto-ui/clipboard";
 import { errorText, refusedAs } from "alto-ui/error-text";
 import { shownInside } from "alto-ui/here";
-import { Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Toasts, Waiting, type Connection, type Toast } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { Panels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
@@ -40,7 +40,6 @@ import { useMentions } from "./use-mentions";
 import { useSend } from "./use-send";
 
 export type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
-type Connection = Parameters<typeof Toasts>[0]["connection"];
 
 function LiveCommunity({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
