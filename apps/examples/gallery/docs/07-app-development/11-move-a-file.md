@@ -43,7 +43,7 @@ Opening a new file tests a different path. For a second run, start with a new te
 
 ## Decide which copy to keep
 
-Meeting Place lets the owner set a single permanent note. Each **local edit** gets a new random ID. A **retry** uses the ID already saved with the note.
+Meeting Place lets the owner set a single permanent note. Each **local edit** gets a new random ID. A **retry** uses the ID already saved with the note. A note typed in an empty hosted file is saved on the device first, for the same reason.
 
 | On opening the file | What the app does |
 | --- | --- |
@@ -209,7 +209,7 @@ async function start() {
     return true;
   });
 
-  const pending = JSON.parse(before);
+  let pending = JSON.parse(before);
   const changed = "The device copy changed. Reopen this file to check it.";
   function edit(label, save) {
     find("label").hidden = false;
@@ -274,6 +274,15 @@ async function start() {
   say(audience + "Check access in Alto before saving. Everyone with access " +
     "can read this note. Once saved, it can’t be changed in this app.");
   async function send(card) {
+    // Keep a new note here first, so a retry sends the same one.
+    if (card !== pending) {
+      if (!(await change(JSON.stringify(card)))) return say(changed);
+      pending = card;
+      dirty = false;
+      find("label").hidden = true;
+      find("#device").textContent = "On this device: " + card.text;
+      offer("Move into this file", () => send(card));
+    }
     if (localStorage.getItem(key) !== before) return say(changed);
     await check(card, await worker.call("keep", card));
   }
