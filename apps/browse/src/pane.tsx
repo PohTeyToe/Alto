@@ -63,7 +63,7 @@ import { Avatar, AvatarGroup, Checkbox, cx, Icon, IconButton, Item, LikeButton, 
 import { drivePicture, folderPicture } from "alto-ui/folder";
 import { chooses, useMarquee } from "alto-ui/marquee";
 import { usePanels } from "alto-ui/kit/panels";
-import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject, type WheelEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { radioKeys } from "alto-ui/keys";
 import { nameParts, shownExtension } from "alto-ui/file-kinds";
@@ -2622,6 +2622,10 @@ export function Pane() {
                 onContextMenuCapture={(e) => pick(e.target)}
                 onKeyDown={onKeyDown}
                 onPointerDown={onPointerDown}
+                // The table scrolls in its own column: a wheel over the room beside it is the table's too.
+                onWheel={(e: WheelEvent<HTMLElement>) => {
+                  if (b.view === "table" && !(e.target as Element).closest(".rows")) e.currentTarget.querySelector(".pane-scroll")?.scrollBy(0, e.deltaY * (e.deltaMode ? 16 : 1));
+                }}
                 // A press between the things selects none.
                 onClick={(e: MouseEvent) => void ((e.target as Element).closest("[data-id], button, a") || b.select(""))}
                 {...(here && b.view !== "columns" ? b.dropOn("pane", here.host, here.folder) : {})}
