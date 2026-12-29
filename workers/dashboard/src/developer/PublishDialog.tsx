@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Publishing } from "../../../cloud/apps/publishing/mint";
 import { TOWN } from "../../../cloud/town-did.ts";
 import { getApp, updateApp, type AppSummary } from "../lib/apps";
-import { publishApp, publishing, unpublishApp, useAccount } from "../lib/cloud";
+import { useAccount } from "../lib/cloud";
 import { appBytes } from "../lib/hosted";
 import { signIn } from "../account/sign-in/sign-in";
 import { publicHeritage } from "../apps/install/heritage";
@@ -17,6 +17,7 @@ import { Skeleton } from "../components/SkeletonReveal";
 import { appFieldError, sheetLook } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
+import { publishApp, publishing, unpublishApp } from "./publishing";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
