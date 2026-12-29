@@ -9,6 +9,7 @@
 // with the files' text and their diagrams and icons. Plain: no import.meta.glob, so Node runs it too.
 import { Marked } from "marked";
 import { PAGE_FILE, breakableCode, docTitle, headingId } from "./doc-names.ts";
+import { tourName, tourViews } from "./tour-data.ts";
 
 /** Assets come from the build that displays the page, either the gallery or the website. */
 export interface DocAssets {
@@ -86,19 +87,12 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
         const screen = assets.screen(name);
         if (!screen) throw new Error(`docs: ${file} has no screenshot ${name}`);
         const size = screen.width && screen.height ? ` width="${screen.width}" height="${screen.height}"` : "";
-        const tour = /^(home|library|route|chat|desk|walk|skill)\.png$/.exec(name)?.[1];
+        const tour = tourName(name);
         let guide = "";
         if (tour) {
           // Resolve at build time. The same pictures have different URLs in the bundled gallery.
-          const extra: Record<string, string[]> = {
-            route: ["new-file", "rename", "library"],
-            library: ["location"],
-            skill: ["skill-save"],
-            walk: ["walk-folder", "walk-files", "walk-invite"],
-          };
-          const views = [tour, ...(extra[tour] ?? [])];
           guide = ` data-tour="${tour}"`;
-          for (const view of views) {
+          for (const view of tourViews(tour)) {
             const desktop = view === tour ? screen : assets.screen(`${view}.png`);
             const phone = assets.screen(`${view}-phone.png`);
             if (!desktop || !phone) throw new Error(`docs: missing screenshot for ${view}`);
