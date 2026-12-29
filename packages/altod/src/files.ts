@@ -314,7 +314,20 @@ function settleBuild(
     restores.delete(row.id);
     return undefined;
   }
-  if (left || note?.build !== ran) note = noteData(db, store, ran);
+  // A legacy receipt has only the hash. An older altod may have copied it into a note
+  // with ("", 0). Neither tells us which builds are newer or where the next upgrade starts.
+  if (left || note?.build !== ran || (note.number === 0 && note.version === "")) {
+    if (store.build(ran)?.did !== row.did) {
+      const error = new FileError(
+        "build-gone",
+        "This file's data is from a build this host doesn't have. Open it from an Alto that runs that build to send it again.",
+        409,
+      );
+      restores.set(row.id, () => error);
+      throw error;
+    }
+    note = noteData(db, store, ran);
+  }
   if (row.ran !== ran || row.ranMark !== note.mark) {
     store.setRan(row.id, ran, note.mark);
     row.ran = ran;
