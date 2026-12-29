@@ -266,7 +266,7 @@ const WORDS: Record<string, string> = {
 
 /** A page for the person when there is no shell to send them back to. */
 export function callbackPage(outcome: string): Response {
-  const text = WORDS[outcome] ?? "The sign-in didn't finish. Try again in the app.";
+  const text = (Object.hasOwn(WORDS, outcome) && WORDS[outcome]) || "The sign-in didn't finish. Try again in the app.";
   const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign-in</title><style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}p{max-width:28em;text-align:center}</style><p id="outcome" data-outcome="${outcome.replace(/[^a-z_-]/g, "")}">${text}</p>`;
   return new Response(html, {
     status: outcome === "done" ? 200 : 400,

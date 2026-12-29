@@ -445,7 +445,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
   const revoke = (id: string) =>
     serial(async () => {
       const all = await kept();
-      if (!all[id]) return false;
+      if (!Object.hasOwn(all, id)) return false;
       delete all[id];
       await store.put("auth:logins", all);
       return true;

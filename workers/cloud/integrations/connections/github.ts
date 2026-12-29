@@ -337,8 +337,10 @@ function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession |
     },
     async finish(query) {
       const states = await pending();
-      const s = states[query.get("state") ?? ""];
-      delete states[query.get("state") ?? ""];
+      const state = query.get("state") ?? "";
+      // One this account began, never a name every object has.
+      const s = Object.hasOwn(states, state) ? states[state] : undefined;
+      delete states[state];
       await store.put("states", JSON.stringify(states));
       if (!s) throw new Refusal("bad-request", `That GitHub sign-in expired or isn't this account's. Connect again.`);
       const tokens = await exchangeCode(app, query.get("code") ?? "", s.redirectUri);

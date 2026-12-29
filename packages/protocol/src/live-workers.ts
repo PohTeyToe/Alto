@@ -83,7 +83,7 @@ export function grantsFrom(owner: string, stored: Record<string, GrantRole> | un
 /** The roles of `user`, or [] when they hold none. */
 export function rolesOf(g: Grants, user: string): Role[] {
   if (user === g.owner) return ["owner"];
-  const r = g.grants[user];
+  const r = Object.hasOwn(g.grants, user) ? g.grants[user] : undefined;
   return r ? [r] : [];
 }
 

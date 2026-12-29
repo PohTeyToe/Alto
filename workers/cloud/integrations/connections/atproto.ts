@@ -119,7 +119,10 @@ function session(store: SessionStore, egress: typeof fetch): ProviderSession {
           clear() {},
         },
         states: {
-          get: async (id) => (await pending())[id]?.state,
+          async get(id) {
+            const all = await pending();
+            return Object.hasOwn(all, id) ? all[id]!.state : undefined;
+          },
           async set(id, state) {
             await store.put("states", JSON.stringify({ ...(await pending()), [id]: { origin, state: { ...state, expiresAt: Math.min(state.expiresAt, Date.now() + CONNECT_TTL_MS) } } satisfies Pending }));
           },
@@ -151,7 +154,9 @@ function session(store: SessionStore, egress: typeof fetch): ProviderSession {
       }
     },
     async finish(query) {
-      const p = (await pending())[query.get("state") ?? ""];
+      const all = await pending();
+      const state = query.get("state") ?? "";
+      const p = Object.hasOwn(all, state) ? all[state] : undefined;
       if (!p) throw refusal("bad-request", "That Atmosphere sign-in expired or isn't this account's. Connect again.");
       try {
         const { session: s } = await client(p.origin).callback(query);

@@ -194,7 +194,7 @@ export function channelFeed(
   channel: string | undefined,
 ): string | undefined {
   if (!channel || channel === DEFAULT_CHANNEL) return app.updateUrl;
-  return app.channels?.[channel];
+  return app.channels && Object.hasOwn(app.channels, channel) ? app.channels[channel] : undefined;
 }
 
 /** Per-app update setting. */
