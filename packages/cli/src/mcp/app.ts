@@ -104,9 +104,9 @@ const cacheFile = (endpoint: string) => join(configDir(), "mcp-tools", `${create
 type Listed = { tools: Tool[]; instructions?: string };
 
 /** A file's tools, and what its server says of itself (its MCP `instructions`), as last listed within TOOLS_KEPT_MS, else listed now (and kept). */
-async function toolsOf(file: McpFile, o: SpanOptions, fresh = false): Promise<Listed> {
+async function toolsOf(file: McpFile, o: SpanOptions): Promise<Listed> {
   const kept = readJson<{ at?: number; tools?: Tool[]; instructions?: string }>(cacheFile(file.endpoint), {});
-  if (!fresh && kept.tools && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS) return { tools: kept.tools, ...(typeof kept.instructions === "string" && { instructions: kept.instructions }) };
+  if (kept.tools && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS) return { tools: kept.tools, ...(typeof kept.instructions === "string" && { instructions: kept.instructions }) };
   const client = await connect(file, o.caller, o.headers?.(file) ?? {});
   try {
     const tools: Tool[] = [];
