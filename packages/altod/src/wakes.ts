@@ -127,7 +127,9 @@ export function createWakes(o: {
       return;
     }
     const before = retries.get(id);
-    const tries = before?.tries ?? 0;
+    // A lock can clear long before the next permission check, and calls can't retry it.
+    const tries =
+      at === "read" && before?.retryOnCall && !failed.retryOnCall ? 0 : (before?.tries ?? 0);
     const { boxDetail, ...retry } = failed;
     const boxChanged = boxDetail?.key !== before?.boxKey;
     const whyChanged =
@@ -162,15 +164,14 @@ export function createWakes(o: {
     },
     /**
      * At startup or when a file opens, retries failures to open the database, settle the build
-     * or read the next alarm. A call can change the reason or end the retry without delaying it.
+     * or read the next alarm. A call that still lacks permission keeps the scheduled retry.
      */
     retryRead(id: string, failed: NotWoken | undefined) {
       const pending = reads.get(id);
       if (pending && !pending.retryOnCall) return;
-      if (pending && failed) {
+      if (pending && failed?.retryOnCall) {
         if (pending.why !== failed.why) o.log(`${id}: ${failed.why}`);
         pending.why = failed.why;
-        pending.retryOnCall = failed.retryOnCall ?? false;
         return;
       }
       if ((!pending && !failed) || waking.get(id)?.asked === "gone") return;
