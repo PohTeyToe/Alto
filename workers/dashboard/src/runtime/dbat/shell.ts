@@ -2,16 +2,11 @@
 // each app asks it for its own token, window to window, and the shell never holds one. The shell names itself to the
 // broker first (its own client_id): the broker serves apps only in a shell that did. Each app learns where the broker
 // is from its hello (sandbox.ts): its frame name and this origin, the only origin it accepts an answer from.
-//
-// A file on another host (one the shell is signed in to, host-client.ts) has its own host's broker: framed here the
-// first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (@alto-os/host's unstable_dbatBroker:
-// the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { useEffect, useRef, useState, createElement } from "react";
 import { guestOf, loadAccount, useAccount } from "../../account/session";
 import { wasSignedIn } from "../../lib/last-opened";
 
-/** The broker's frame name (dbat.ts BROKER_NAME). */
-export const BROKER_NAME = "dbat";
+const BROKER_NAME = "dbat";
 
 let mounted = false;
 /** Asks that wait for the broker of somebody signed in (shellBroker). */

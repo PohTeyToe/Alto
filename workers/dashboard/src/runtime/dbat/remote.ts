@@ -1,11 +1,16 @@
+// A file on another host (one the shell is signed in to, host-client.ts) has its own host's broker: framed here the
+// first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (@alto-os/host's unstable_dbatBroker:
+// the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../../packages/host/src/dbat";
 import { fileHost, onShellHost } from "../../../../../packages/sdk/src/dbat";
 import { clientMetadata } from "../../../client-metadata";
 import { REMOTE_BROKER_PATH } from "../../lib/broker-path";
+import { wordAfterSignIn } from "../../account/connections/connect-wait";
 import { shellBroker } from "./shell";
 
 /** The brokers of other hosts framed here, by the host's origin. */
-export const remote = new Map<string, HostBroker>();
+const remote = new Map<string, HostBroker>();
+export const remoteBroker = (host: string) => remote.get(host);
 
 /**
  * Where an app finds the broker of the host its file is on (`actor`, the LiveWorker it opened): this host's for a
@@ -18,7 +23,7 @@ export async function brokerHelloFor(actor: string | undefined, quiet = false): 
   const host = fileHost(actor, location.origin);
   if (!host || missedLately(host) || (retryAfter.get(host) ?? 0) > Date.now()) return {};
   if (quiet && remoteWord.get(host) !== "ready") return {};
-  const broker = remote.get(host) ?? frameRemote(host);
+  const broker = frameRemote(host);
   if (!broker) return {};
   const hello = await hostBrokerHello(broker);
   if (remote.get(host) !== broker) return {};
@@ -40,14 +45,23 @@ export async function brokerHelloFor(actor: string | undefined, quiet = false): 
 }
 
 /** What each remote broker last said: ready, or that the person must sign in there or let this shell in first. */
-export type BrokerWord = "ready" | "login_required" | "consent_required";
-export const remoteWord = new Map<string, BrokerWord>();
+type BrokerWord = "ready" | "login_required" | "consent_required";
+const remoteWord = new Map<string, BrokerWord>();
+export const brokerStatus = (host: string) => remoteWord.get(host);
+
 /** Waiting for a broker framed again (reachHost) to say how it went. */
-export const wordWaiters = new Map<string, (word: BrokerWord) => void>();
+const wordWaiters = new Map<string, (word: BrokerWord) => void>();
 
 /** A host whose broker waits for its Allow tap (storage access): AllowSheet shows it. */
-export let allowing: { host: string } | undefined;
-export const allowListeners = new Set<() => void>();
+let allowing: { host: string } | undefined;
+const allowListeners = new Set<() => void>();
+export const currentAllow = () => allowing;
+
+export function onAllow(f: () => void): () => void {
+  allowListeners.add(f);
+  return () => void allowListeners.delete(f);
+}
+
 export function allowNeeded(host: string, on: boolean): void {
   if (on) allowing = { host };
   else if (allowing?.host === host) allowing = undefined;
@@ -57,6 +71,8 @@ export function allowNeeded(host: string, on: boolean): void {
 
 /** Frames the broker of `host` here, keeping what it says (connectHost reads it). */
 export function frameRemote(host: string): HostBroker | undefined {
+  const current = remoteBroker(host);
+  if (current) return current;
   const me = clientMetadata(location.origin);
   const said = (word: BrokerWord) => {
     remoteWord.set(host, word);
@@ -78,7 +94,7 @@ const framedAt = new WeakMap<HostBroker, number>();
 const STALE_MS = 30_000;
 
 /** A host that gave no answer to go by (offline, 5xx) is looked up again after RETRY_MS, in this window. */
-export const retryAfter = new Map<string, number>();
+const retryAfter = new Map<string, number>();
 const RETRY_MS = 60_000;
 
 /** How long a host found without a broker isn't looked up again. */
@@ -100,4 +116,28 @@ function noteMiss(host: string): void {
   } catch {
     // Storage blocked: looked up again on the next app that needs it.
   }
+}
+
+export function restartBroker(host: string): boolean {
+  remote.get(host)?.destroy();
+  remote.delete(host);
+  retryAfter.delete(host);
+  return !!frameRemote(host);
+}
+
+/** How long a broker framed again (reachHost) has to say how it went. */
+const CONNECT_WAIT_MS = 20_000;
+
+export async function waitForBroker(host: string, reached: Promise<boolean>): Promise<boolean> {
+  const said = await wordAfterSignIn<BrokerWord>(
+    reached,
+    (done) => {
+      remoteWord.delete(host);
+      wordWaiters.set(host, done);
+    },
+    CONNECT_WAIT_MS,
+  );
+  const spoke = said !== "closed" && said !== "timeout";
+  if (!spoke) wordWaiters.delete(host);
+  return spoke;
 }

@@ -1,12 +1,10 @@
 import { fileHost, onShellHost } from "../../../../../packages/sdk/src/dbat";
 import { clientMetadata } from "../../../client-metadata";
-import { dbatSignInUrl, hostFrom, returnFrom, returnNote, stillHere, wordAfterSignIn } from "../../account/connections/connect-wait";
-import { remote, type BrokerWord, remoteWord, wordWaiters, frameRemote, retryAfter, missedLately } from "./remote";
+import { dbatSignInUrl, hostFrom, returnFrom, returnNote, stillHere } from "../../account/connections/connect-wait";
+import { remoteBroker, brokerStatus, frameRemote, restartBroker, waitForBroker, missedLately } from "./remote";
 import { connectPrompts } from "./prompts";
 
 const connecting = new Map<string, Promise<boolean>>();
-/** How long a broker framed again (reachHost) has to say how it went. */
-const CONNECT_WAIT_MS = 20_000;
 
 /** The page to come back to after a host's sign-in (connectHost), kept for this tab while it is away. */
 const RETURN_KEY = "alto:connect-return";
@@ -24,7 +22,7 @@ export function takeConnectReturn(): string | undefined {
     const raw = sessionStorage.getItem(RETURN_KEY);
     sessionStorage.removeItem(RETURN_KEY);
     const host = hostFrom(raw);
-    if (host && !new URLSearchParams(location.search).has("error") && !remote.has(host)) frameRemote(host);
+    if (host && !new URLSearchParams(location.search).has("error")) frameRemote(host);
     return returnFrom(raw);
   } catch {
     return undefined;
@@ -75,7 +73,7 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
   const host = fileHost(actor, location.origin);
   // A host found to have no broker at all: nothing the person can connect.
   if (!host || missedLately(host)) return Promise.resolve(false);
-  const word = remoteWord.get(host);
+  const word = brokerStatus(host);
   if (word === "ready") return Promise.resolve(true);
   let pending = connecting.get(host);
   if (!pending && !word) {
@@ -84,7 +82,7 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
   }
   if (!pending) {
     pending = (async () => {
-      const broker = remote.get(host);
+      const broker = remoteBroker(host);
       if (!broker) return false;
       const [went] = await connectPrompts.ask({
         host: new URL(host).host,
@@ -167,32 +165,18 @@ async function reachHost(host: string): Promise<"reached" | "declined" | "offlin
           (r) => r.ok,
           () => false,
         );
-        if (!answered) return false;
-        remote.get(host)?.destroy();
-        remote.delete(host);
-        retryAfter.delete(host);
-        return !!frameRemote(host);
+        return answered && restartBroker(host);
       })();
     },
   });
   if (!went || !reached) return "declined";
-  const said = await wordAfterSignIn<BrokerWord>(
-    reached,
-    (done) => {
-      remoteWord.delete(host);
-      wordWaiters.set(host, done);
-    },
-    CONNECT_WAIT_MS,
-  );
-  const spoke = said !== "closed" && said !== "timeout";
-  if (!spoke) wordWaiters.delete(host);
-  return spoke ? "reached" : "declined";
+  return (await waitForBroker(host, reached)) ? "reached" : "declined";
 }
 
 /** Whether a host the app's file is on is out of reach for no reason the person can fix here (offline, slow). */
 export async function hostOffline(actor: string | undefined): Promise<boolean> {
   if (onShellHost(actor)) return false;
   const host = fileHost(actor, location.origin);
-  if (!host || remoteWord.has(host) || missedLately(host)) return false;
+  if (!host || brokerStatus(host) || missedLately(host)) return false;
   return !localNetworkKeptOut(await localNetworkState());
 }

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore, createElement } from "react";
-import { remote, allowing, allowListeners, allowNeeded } from "./remote";
+import { remoteBroker, currentAllow, onAllow, allowNeeded } from "./remote";
 
 /** Whether a host's broker waits for its Allow tap: Layout steps Settings aside meanwhile, as a modal keeps the tap out. */
 export function useAllowWanted(): boolean {
@@ -7,13 +7,8 @@ export function useAllowWanted(): boolean {
 }
 /** The host whose broker waits for its Allow tap, if any. */
 function useAllowing(): { host: string } | undefined {
-  return useSyncExternalStore(onAllow, () => allowing);
+  return useSyncExternalStore(onAllow, currentAllow);
 }
-function onAllow(f: () => void): () => void {
-  allowListeners.add(f);
-  return () => void allowListeners.delete(f);
-}
-
 const FRAME_HIDDEN = "position:fixed;width:0;height:0;border:0;visibility:hidden";
 const browserName = () => (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Android/.test(navigator.userAgent) ? "Safari" : "Your browser");
 
@@ -28,7 +23,7 @@ const browserName = () => (/Safari\//.test(navigator.userAgent) && !/Chrome|Chro
 export function AllowSheet() {
   const want = useAllowing();
   useLayoutEffect(() => {
-    const frame = want && remote.get(want.host)?.frame;
+    const frame = want && remoteBroker(want.host)?.frame;
     if (!frame) return;
     frame.style.cssText = `position:fixed;left:0;right:0;bottom:0;width:100%;height:${ALLOW_FRAME_PX}px;border:0;z-index:2147483647;background:Canvas;color-scheme:light dark`;
     return () => void (frame.style.cssText = FRAME_HIDDEN);
