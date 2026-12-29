@@ -1,7 +1,7 @@
 // Home's apps, as a grid and as a list, and Home's sheets. Shared dialogs live in dialog.tsx.
 import { useRef, useState } from "react";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { FileName, Marked, type Names } from "./file-name";
+import { FileName } from "./file-name";
 import { IconButton, ghostButton } from "./button";
 import { Dialog, dialogActions } from "./dialog";
 import { AppIcon } from "./app-icon";
@@ -359,7 +359,6 @@ function openHandlers(a: AppsItem, longPress: ReturnType<typeof useLongPress>) {
 export function ConfirmDialog({
   title,
   text,
-  names,
   action,
   busy,
   harmless,
@@ -369,8 +368,6 @@ export function ConfirmDialog({
 }: {
   title: string;
   text: string | readonly string[];
-  /** What in them is called something: a file, an app. */
-  names?: Names;
   action: string;
   busy?: string;
   harmless?: boolean;
@@ -386,9 +383,8 @@ export function ConfirmDialog({
       dismissOnBackdrop={!running}
       onCancel={(e) => running && e.preventDefault()}
       onClose={onClose}
-      names={names}
       heading={title}
-      description={typeof text === "string" ? <p><Marked names={names}>{text}</Marked></p> : <ul className="m-0 pl-4 flex flex-col gap-1.5 list-disc">{text.map((point) => <li key={point}>{point}</li>)}</ul>}
+      description={typeof text === "string" ? <p>{text}</p> : <ul className="m-0 pl-4 flex flex-col gap-1.5 list-disc">{text.map((point) => <li key={point}>{point}</li>)}</ul>}
       actions={
         <>
           <button className={ghostButton} autoFocus disabled={running}>

@@ -980,7 +980,6 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
         <ConfirmDialog
           key={deleting.id}
           title={`Delete ${deleting.name}?`}
-          names={[deleting.name]}
           text={deleteDraftText(deleting)}
           action="Delete"
           onClose={() => setDeleting(undefined)}

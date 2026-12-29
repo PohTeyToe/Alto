@@ -10,7 +10,6 @@ import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import type { AdminChangeView, AdminRole } from "../../../cloud/identity/accounts/admin-changes";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { ShellError } from "../lib/shell-error";
-import { Name, Marked } from "../components/file-name";
 
 // /admin/share/<id>: an admin of Alto confirms, with their passkey, a change of who somebody's file or an app's key is
 // shared with. An agent of theirs may have prepared it and handed them this link (scripts/admin-share.mjs), so the page
@@ -143,7 +142,7 @@ export function AdminShare() {
   const thing = address ? "file" : "key";
   return (
     <ConsentCard>
-      <h1><Marked names={[`@${person}`]}>{role === null ? `Take @${person} off this ${thing}?` : was ? `Change @${person}'s role in this file?` : `Share this ${thing} with @${person}?`}</Marked></h1>
+      <h1>{role === null ? `Take @${person} off this ${thing}?` : was ? `Change @${person}'s role in this file?` : `Share this ${thing} with @${person}?`}</h1>
       <ul className={consentFacts}>
         {address && (
           <li>
@@ -161,7 +160,7 @@ export function AdminShare() {
           <span>
             {appName && (
               <>
-                <strong><Name>{appName}</Name></strong>
+                <strong>{appName}</strong>
                 <br />
               </>
             )}
@@ -174,7 +173,7 @@ export function AdminShare() {
         </li>
         <li>
           <span>Person</span>
-          <strong><Name>@{person}</Name></strong>
+          <strong>@{person}</strong>
         </li>
         {was && (
           <li>
