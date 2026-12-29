@@ -1,6 +1,7 @@
 // How two versions of a text differ, line by line: a unified diff with three lines of context (lineDiff), a git patch
 // read back into the same rows (patchLines), side-by-side pairing (splitRows), and line counts (tally).
 import { structuredPatch } from "diff";
+import { useState } from "react";
 import { tooLargeToDiff } from "./diff-counts";
 
 export interface DiffLine {
@@ -131,9 +132,27 @@ export function tally(lines: readonly DiffLine[]): { add: number; del: number } 
 }
 
 /**
- * How many rows DiffRows draws at first, and more each time it's asked: drawing is the cost past the diff itself (in
- * Chromium, all 30,000 rows of a diff took 0.9 s and 131,000 took 16 s), and a page may draw several diffs at once. A
- * row is a line or a hunk's header, and the button counts rows both times. A page drawing its own rows (the Board's
- * diff viewer, side by side and highlighted) draws as many at a time.
+ * How many rows DiffRows and DiffView draw at first, and more each time they're asked: drawing is the cost past the
+ * diff itself (in Chromium, all 30,000 rows of a diff took 0.9 s and 131,000 took 16 s), and a page may draw several
+ * diffs at once. A row is a line or a hunk's header (or gap), and the button counts rows both times. A page drawing
+ * its own rows (the Board's diff viewer, side by side and highlighted) draws as many at a time.
  */
 export const DIFF_ROWS = 2000;
+
+/** How many of `rows` to draw so far, and the button's words and press when more remain; starts over at the first chunk for another diff. */
+export function useDiffChunks(rows: readonly unknown[] | undefined): { shown: number; more?: string; showMore: () => void } {
+  const [chunks, setChunks] = useState(1);
+  const [forRows, setForRows] = useState(rows);
+  if (forRows !== rows) {
+    setForRows(rows);
+    setChunks(1);
+  }
+  const total = rows?.length ?? 0;
+  const shown = Math.min(total, chunks * DIFF_ROWS);
+  const left = total - shown;
+  return {
+    shown,
+    more: left > 0 ? (left > DIFF_ROWS ? `Show ${DIFF_ROWS.toLocaleString("en")} more (${left.toLocaleString("en")} left)` : `Show the last ${left.toLocaleString("en")}`) : undefined,
+    showMore: () => setChunks((n) => n + 1),
+  };
+}

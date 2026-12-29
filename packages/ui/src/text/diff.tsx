@@ -4,10 +4,10 @@
 // the Board's pull requests: a patch GitHub made, patchLines, side by side too, splitRows). The `diff` package does the
 // diffing. What a page knows of a change before it diffs it is alto-ui/diff-counts'.
 import { diffWordsWithSpace } from "diff";
-import { memo, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useMemo, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../controls/cn";
 import { hasMarks, MARKS_NOTE, showMarks } from "./hidden-marks";
-import { DIFF_ROWS, lineDiff, patchLines, runAt, splitRows, tally, type DiffLine } from "./line-diff";
+import { DIFF_ROWS, lineDiff, patchLines, runAt, splitRows, tally, useDiffChunks, type DiffLine } from "./line-diff";
 
 export { DIFF_ROWS, lineDiff, patchLines, splitRows, tally, type DiffLine };
 
@@ -111,13 +111,7 @@ const INK = { add: "text-emerald-800 dark:text-emerald-200", del: "text-rose-800
 export function DiffRows({ lines: given }: { lines: readonly DiffLine[] }) {
   const marked = useMemo(() => given.some((l) => hasMarks(l.text)), [given]);
   const lines = useMemo(() => (marked ? given.map((l) => ({ ...l, text: showMarks(l.text) })) : given), [given, marked]);
-  const [chunks, setChunks] = useState(1);
-  // Another diff opens at its first chunk again.
-  const [shownLines, setShownLines] = useState(lines);
-  if (shownLines !== lines) {
-    setShownLines(lines);
-    setChunks(1);
-  }
+  const { shown, more, showMore } = useDiffChunks(lines);
   // Both number columns as wide as the largest number.
   const width = useMemo(() => {
     let most = 0;
@@ -125,17 +119,15 @@ export function DiffRows({ lines: given }: { lines: readonly DiffLine[] }) {
     return `${Math.max(2, String(most).length)}ch`;
   }, [lines]);
   if (!lines.length) return <p className="px-3 py-2 text-meta text-muted-foreground">No line changes.</p>;
-  const shown = Math.min(lines.length, chunks * DIFF_ROWS);
-  const left = lines.length - shown;
   return (
     <div className="font-mono text-meta leading-5" style={{ "--diff-num": width } as CSSProperties}>
       {marked && <p className="border-b px-3 py-2 font-sans text-muted-foreground">{MARKS_NOTE}</p>}
       {Array.from({ length: Math.ceil(shown / DIFF_ROWS) }, (_, c) => (
         <Rows key={c} lines={lines} from={c * DIFF_ROWS} />
       ))}
-      {shown < lines.length && (
-        <button type="button" className="w-full border-t px-3 py-2 text-left font-sans text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground" onClick={() => setChunks((n) => n + 1)}>
-          {left > DIFF_ROWS ? `Show ${DIFF_ROWS.toLocaleString("en")} more (${left.toLocaleString("en")} left)` : `Show the last ${left.toLocaleString("en")}`}
+      {more && (
+        <button type="button" className="w-full border-t px-3 py-2 text-left font-sans text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground" onClick={showMore}>
+          {more}
         </button>
       )}
     </div>

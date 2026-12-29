@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { hasMarks, MARKS_NOTE, showMarks } from "../text/hidden-marks";
-import { DIFF_ROWS, lineDiff, tally } from "../text/line-diff";
+import { lineDiff, tally, useDiffChunks } from "../text/line-diff";
 import "./diff-view.css";
 
 type Row = { kind: "gap" } | { kind: "same" | "cut" | "new"; n: number; text: string };
@@ -26,16 +26,9 @@ export function DiffView({ file, before, after, from = 1, branch, project }: { f
     }
     return out;
   }, [raw, from]);
-  const [chunks, setChunks] = useState(1);
-  const [shownRows, setShownRows] = useState(rows);
-  if (shownRows !== rows) {
-    setShownRows(rows);
-    setChunks(1);
-  }
+  const { shown, more, showMore } = useDiffChunks(rows);
   const counts = useMemo(() => raw && tally(raw), [raw]);
   const shownFile = showMarks(file);
-  const shown = rows ? Math.min(rows.length, chunks * DIFF_ROWS) : 0;
-  const left = rows ? rows.length - shown : 0;
   return (
     <figure className="diff">
       <figcaption>
@@ -77,9 +70,9 @@ export function DiffView({ file, before, after, from = 1, branch, project }: { f
               )}
             </tbody>
           </table>
-          {left > 0 && (
-            <button type="button" className="diff-more" onClick={() => setChunks((n) => n + 1)}>
-              {left > DIFF_ROWS ? `Show ${DIFF_ROWS.toLocaleString("en")} more (${left.toLocaleString("en")} left)` : `Show the last ${left.toLocaleString("en")}`}
+          {more && (
+            <button type="button" className="diff-more" onClick={showMore}>
+              {more}
             </button>
           )}
         </div>
