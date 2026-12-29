@@ -79,7 +79,7 @@ export interface InstalledApp {
   build?: number;
   /** The signed manifest's alto.update: where newer builds are listed (the "stable" channel). */
   updateUrl?: string;
-  /** The signed manifest's alto.home: the app opens on its home file (src/lib/files.ts). */
+  /** The signed manifest's alto.home: the app opens on its home file (src/files/opening/open-app.ts). */
   home?: true;
   /** The signed manifest's alto.permissions: what its frame is delegated (swbn/manifest.ts). */
   permissions?: FramePermission[];
@@ -611,7 +611,7 @@ export interface HomePin {
   /** Its icon's key on Home (pinKey). */
   key: string;
   kind: "file" | "folder";
-  /** A file: its key among the person's files (files.ts HomeFile), or its live file's id here. A folder: its id on `host`. */
+  /** A file: its key among the person's files (files/listing/entries.ts HomeFile), or its live file's id here. A folder: its id on `host`. */
   id: string;
   /** A folder's host. */
   host?: string;

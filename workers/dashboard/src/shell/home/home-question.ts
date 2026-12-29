@@ -1,5 +1,5 @@
-// Alto's own words where an app opens and a host that may have its file doesn't answer (files.ts goWithout): the person
-// tries again, or goes on without it. And once that host is back with a file of the app after all (files.ts sayOther):
+// Alto's own words where an app opens and a host that may have its file doesn't answer (files/opening/hosts.ts goWithout): the person
+// tries again, or goes on without it. And once that host is back with a file of the app after all (files/opening/hosts.ts sayOther):
 // which one the app opens, and the way to the other. PermissionPrompts shows both.
 import type { AppSummary } from "../../lib/apps";
 import { promptQueue } from "../../lib/prompt-queue";

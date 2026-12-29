@@ -537,7 +537,7 @@ export function Dashboard() {
     if (!f) throw new Error(`${pinName(pin)} is gone. Its menu takes it off Home.`);
     return f;
   }
-  /** What a file runs as when Home shows it itself, as a widget (files/browser/FileWidgets.tsx; lib/files.ts fileShown). */
+  /** What a file runs as when Home shows it itself, as a widget (files/browser/FileWidgets.tsx; files/opening/open-file.ts fileShown). */
   async function pinShown(pin: HomePin): Promise<{ appId: string; liveFile: LiveFile }> {
     const f = await pinnedFile(pin);
     if (f.install) throw new Error(`${pinName(pin)}'s app isn't here.`);

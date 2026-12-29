@@ -159,7 +159,7 @@ function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<t
     source: sourceLabel(a),
     ...fromOf(a),
     added: a.addedAt,
-    // A file-based one opens on its start page, any other on its file or itself (files.ts whereAppOpens).
+    // A file-based one opens on its start page, any other on its file or itself (files/opening/open-app.ts whereAppOpens).
     startPage: !!a.extension,
     ...(on(a) ? { onHome: true as const } : tucked(a) ? { tucked: true as const } : {}),
     drop: "remove" as const,

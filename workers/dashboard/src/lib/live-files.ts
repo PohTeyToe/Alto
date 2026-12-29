@@ -1,7 +1,7 @@
 // Live files: the user's files on this device. A live file is one
 // instance of an app: a file on this device, or a LiveWorker on one of the
 // user's hosts that this device has opened. It references the app's code
-// (the signed bundle in `apps`). The Files app lists every file (src/lib/files.ts):
+// (the signed bundle in `apps`). The Files app lists every file (src/files/listing/tree.ts):
 // these, and the LiveWorkers every host lists.
 //
 // Every live file of an app runs on the app's one origin (label(DID)), so local
@@ -61,7 +61,7 @@ export interface LiveFile {
   primary?: boolean;
   /** The app's home file (alto.home) on its host, as that host last listed it: known here while the host doesn't answer. */
   home?: true;
-  /** The hosts that didn't answer when the app went on with this file, and may have one too (files.ts sayOther). */
+  /** The hosts that didn't answer when the app went on with this file, and may have one too (files/opening/hosts.ts sayOther). */
   without?: string[];
   createdAt: number;
   openedAt?: number;
@@ -469,7 +469,7 @@ export async function beginAgain(id: string): Promise<void> {
   notifyLiveFilesChanged();
 }
 
-/** A new file on this device. New (on Home, or alto.newLiveFile()) makes a LiveWorker instead when the app has them (src/lib/files.ts). */
+/** A new file on this device. New (on Home, or alto.newLiveFile()) makes a LiveWorker instead when the app has them (src/files/create.ts). */
 export function newLiveFile(app: Pick<InstalledApp, "id" | "bundleId" | "name">, unmade = false) {
   return createLiveFile(app, { from: "new", ...(unmade && { unmade }) });
 }

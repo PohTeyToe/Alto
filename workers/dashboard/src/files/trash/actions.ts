@@ -11,8 +11,6 @@ import { type HomeFile, savedName } from "../listing/entries";
 import { fileApp } from "../file-app";
 import { type TrashFile, noteRestored } from "./entries";
 
-// --- Delete
-
 /** What Delete does to a file: "trash" (the cloud), "delete" (for good: another host, this device), or "remove" (only from Files here). */
 export function deleteKind(f: HomeFile): "trash" | "delete" | "remove" {
   if (!f.liveWorker || f.workspace) return "delete";
@@ -23,7 +21,7 @@ export function deleteKind(f: HomeFile): "trash" | "delete" | "remove" {
 }
 
 /** Whether the shell is signed in to a file's host. */
-export async function signedInTo(host: FileHost): Promise<boolean> {
+async function signedInTo(host: FileHost): Promise<boolean> {
   if (host === DEVICE) return true;
   if (host === CLOUD) return (await loadAccount()).status === "signed-in";
   return liveWorkerHosts().some((h) => h.id === host);

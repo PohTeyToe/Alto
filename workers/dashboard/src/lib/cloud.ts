@@ -795,7 +795,7 @@ interface TreeRead {
 }
 let treeRead: TreeRead | undefined;
 
-/** Counts the drops below: a listing kept from before the last one is no longer how things are (files.ts currentRound). */
+/** Counts the drops below: a listing kept from before the last one is no longer how things are (files/listing/hosts.ts currentRound). */
 let treeDrops = 0;
 export const cloudTreeDrops = () => treeDrops;
 
