@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NothingHere } from "../components/NothingHere";
 import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate } from "react-router";
-import { appToken, CloudError, resolvePath, useAccount } from "../lib/cloud";
+import { appToken, CloudError, useAccount } from "../lib/cloud";
 import { committedMoves } from "../apps/updates/identities";
 import { noteOpened, startAsLast } from "../lib/last-opened";
 import { signIn } from "../account/sign-in/sign-in";
@@ -14,6 +14,7 @@ import { Person } from "./Person";
 import { pageWait, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
+import { resolvePath } from "../files/listing/cloud-tree";
 
 /** `path` with each segment decoded once; undefined when one isn't valid percent-encoding. */
 function decodedOnce(path: string): string | undefined {

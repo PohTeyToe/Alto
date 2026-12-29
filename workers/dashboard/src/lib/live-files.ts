@@ -9,7 +9,7 @@
 // app's first live file (`primary`) owns what the origin held before live files.
 import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { ROLE_WORD, assistantNow } from "../agents/assistant/assistant";
-import { WHOLE, accountNow, cloudTree, driveChange, loadAccount, publishing } from "./cloud";
+import { WHOLE, accountNow, driveChange, loadAccount, publishing } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { onPersonHere, onlyPersonHere, personHere, personKnown } from "./person-here";
@@ -20,6 +20,7 @@ import { fileName } from "./shown-name";
 import { say } from "./say";
 import { signingIn } from "../account/sign-in/sign-in";
 import { tabMemo } from "../shell/tabs/tab-memo";
+import { cloudTree } from "../files/listing/cloud-tree";
 
 export interface LiveFile {
   id: string;

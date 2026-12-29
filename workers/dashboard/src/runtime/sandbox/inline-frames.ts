@@ -1,6 +1,6 @@
 import { drawn, NOT_DRAWN, PICTURE_ALLOW } from "./picture";
 import { noteShown, type InstalledApp } from "../../lib/apps";
-import { CloudError, resolvePath } from "../../lib/cloud";
+import { CloudError } from "../../lib/cloud";
 import { cleanText } from "../../lib/shown-name";
 import { getLiveFile, liveFilesOf, liveFileTitle, type LiveFile } from "../../lib/live-files";
 import { openApp } from "../../files/opening/open-app";
@@ -25,6 +25,7 @@ import { told } from "./messages/sdk-handler";
 import type { LaunchHandlers, AccessProblem, LaunchOptions } from "./sandbox";
 import { fileShown } from "../../files/opening/open-file";
 import { findFile } from "../../files/listing/tree";
+import { resolvePath } from "../../files/listing/cloud-tree";
 
 export function inlineFrames(launch: typeof import("./sandbox").launch) {
   /**

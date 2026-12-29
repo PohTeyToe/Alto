@@ -1,6 +1,7 @@
 // What the cloud's listing says of a tab's file: its name, its address, whether it is a draft.
-import { DRIVE_CHANGED, ownCloudFile } from "../../lib/cloud";
+import { ownCloudFile } from "../../lib/cloud";
 import type { HostFile } from "../../runtime/live-workers/hosts";
+import { DRIVE_CHANGED } from "../listing/cloud-tree";
 
 /** How soon it is asked again while the cloud can't be read. */
 const AGAIN_MS = 5_000;

@@ -3,7 +3,7 @@ import type { AppSummary } from "../../lib/apps";
 import type { TrashEntry } from "../../lib/backend";
 import type { EndedWhy } from "../../../../cloud/agents/sessions/protocol";
 import { SESSION_APP } from "../../agents/sessions/session-client";
-import type { CloudTrashed, TrashedSession } from "../../lib/cloud";
+import type { CloudTrashed, TrashedSession } from "../listing/cloud-tree";
 import { titled } from "../listing/entries";
 
 /** A file in the cloud's Trash, or an agent session (`session`). */
