@@ -10,22 +10,22 @@
 // deletes it: its agent's log first, itself last, so whatever fails is tried again.
 // Its agents' sign-ins and refreshes are the token endpoint's (oauth-routes.ts runnerOf names this object for a
 // session's grants), and its MCP server is AppEntry's to reach, only with a token it checked (x-alto-session-call).
-import { appRunner, keptDid } from "./did-alias";
+import { appRunner, keptDid } from "../../did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import type { AgentView } from "./agents";
-import type { ClientKind, Via } from "./oauth";
-import { textAnswer } from "./connections";
-import { toRunner } from "./runner-reset";
-import { ROOT } from "./drive";
-import { addressPath } from "../dashboard/src/lib/address";
-import { parseLiveWorkerId, purgeAt, trashExpired, type Role } from "../dashboard/src/lib/live-workers/model";
-import { loggedAlarm } from "./alarm-error";
-import { log } from "./platform/log";
-import type { Call } from "./runtime/requests";
-import type { Env } from "./platform/config";
-import { HOST_ID, errorKind, twice } from "./agentbase";
-import { fileToOpen } from "./agents/sessions/open-file";
-import { SESSION_APP, sessionIdIn, type EndedWhy } from "./agent-sessions";
+import type { AgentView } from "../../agents";
+import type { ClientKind, Via } from "../../oauth";
+import { textAnswer } from "../../connections";
+import { toRunner } from "../../runner-reset";
+import { ROOT } from "../../drive";
+import { addressPath } from "../../../dashboard/src/lib/address";
+import { parseLiveWorkerId, purgeAt, trashExpired, type Role } from "../../../dashboard/src/lib/live-workers/model";
+import { loggedAlarm } from "../../alarm-error";
+import { log } from "../../platform/log";
+import type { Call } from "../../runtime/requests";
+import type { Env } from "../../platform/config";
+import { HOST_ID, errorKind, twice } from "../../agentbase";
+import { fileToOpen } from "./open-file";
+import { SESSION_APP, sessionIdIn, type EndedWhy } from "../../agent-sessions";
 import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPair, type SessionPlace, type SwitchesInput, type Turn } from "./session-core";
 
 export type { CallRow, OpenFile } from "./session-core";

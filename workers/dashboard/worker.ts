@@ -1573,7 +1573,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // Before files' addresses: "mint" is a reserved handle (src/lib/handles.ts), so no file is at these paths.
     res = await mintFile(request, env);
   } else if (sessionOfPath(pathname) && !isPageLoad(request)) {
-    // An agent session's MCP server (workers/cloud/agent-session.ts): as a file's address, for programs with a token.
+    // An agent session's MCP server (workers/cloud/agents/sessions/agent-session.ts): as a file's address, for programs with a token.
     res = appAnswer(await sessionMcp(request, env));
     addressed = true;
   } else if (parseGitAddress(pathname) || (parseResourcePath(pathname, "") && !isPageLoad(request))) {

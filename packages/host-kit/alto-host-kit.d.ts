@@ -926,7 +926,7 @@ export declare function cookieOf(header: string | null, name: string): string | 
 /** A page for the person when there is no shell to send them back to. */
 export declare function callbackPage(outcome: string): Response;
 
-// --- Agent sessions (workers/cloud/session-core.ts, agents.ts, custom-connections.ts). Kit 33.
+// --- Agent sessions (workers/cloud/agents/sessions/session-core.ts, agents.ts, custom-connections.ts). Kit 33.
 /** The `app` a session's OAuth codes, refresh tokens and access tokens name (never a DID). */
 export declare const SESSION_APP: "agent-session";
 /** A session's id: "as_" and 16 random bytes. */

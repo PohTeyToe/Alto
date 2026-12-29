@@ -55,17 +55,17 @@
 // A session on a host starts with agents opening files off. Starting one, every change to one (ending it, messages,
 // files, grants) and removing a host take the person's browser session: a CLI's device login (/cli/agents), which any
 // agent on any of their machines can use, only reads them.
-import { randomId } from "./b64";
-import { fail, json } from "./answers";
-import { jsonBody } from "./runtime/requests";
-import { log } from "./platform/log";
-import { formatSecret } from "./oauth";
-import { DESKTOP_APP } from "../../packages/protocol/src/cloud-headers";
-import { cleanText } from "../dashboard/src/lib/shown-name";
-import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
-import { fileToOpen, type FileAsk } from "./agents/sessions/open-file";
+import { randomId } from "../../b64";
+import { fail, json } from "../../answers";
+import { jsonBody } from "../../runtime/requests";
+import { log } from "../../platform/log";
+import { formatSecret } from "../../oauth";
+import { DESKTOP_APP } from "../../../../packages/protocol/src/cloud-headers";
+import { cleanText } from "../../../dashboard/src/lib/shown-name";
+import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "../../agent-sessions";
+import { fileToOpen, type FileAsk } from "./open-file";
 import { askBeside } from "./agent-session";
-import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
+import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "../../agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);

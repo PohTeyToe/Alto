@@ -188,12 +188,12 @@ export {
   type KeptClient,
   type OAuthDefinition,
 } from "../../workers/cloud/oauth-signin";
-// Agent sessions (kit 33): the session itself (workers/cloud/session-core.ts SessionCore), as Alto Cloud runs it in a
+// Agent sessions (kit 33): the session itself (workers/cloud/agents/sessions/session-core.ts SessionCore), as Alto Cloud runs it in a
 // Durable Object, over a SessionPlace a host gives it (its own database, alarm, log and connections' egress); its
 // agents' sign-ins (workers/cloud/agents.ts AgentGrants); and the person's custom connections with their MCP sign-in
 // (workers/cloud/custom-connections.ts), over a CustomPlace (rows, seal, egress). A host's session opens connections
 // only unless its place has files. Kit 40: a connection's events/poll nextPollMs paces its polls (at least 1 s).
-export { SessionCore, UpstreamError as SessionUpstreamError, type CallRow, type FileToOpen, type OpenFile, type SessionCaller, type SessionConnectionRequest, type SessionPlace, type SessionSql } from "../../workers/cloud/session-core";
+export { SessionCore, UpstreamError as SessionUpstreamError, type CallRow, type FileToOpen, type OpenFile, type SessionCaller, type SessionConnectionRequest, type SessionPlace, type SessionSql } from "../../workers/cloud/agents/sessions/session-core";
 export { SESSION_APP, SESSION_ID, STATIC_SUFFIX as SESSION_STATIC_SUFFIX, aliasFrom, filesBeside, pairOf, type BesideFile } from "../../workers/cloud/agent-sessions";
 export { AgentGrants, type AgentGrant, type AgentView, type Kv } from "../../workers/cloud/agents";
 export { CustomConnections, type CustomCaller, type CustomInput, type CustomPlace, type Sealed } from "../../workers/cloud/custom-connections";
@@ -271,9 +271,9 @@ export type _KitTypesMatch = [
   Holds<AllSame<import("./alto-host-kit").BoxCaller, import("./box").BoxCaller>>,
   Holds<AllSame<import("./alto-host-kit").BoxedLiveWorker, import("./box").BoxedLiveWorker>>,
   Holds<AllSame<import("./alto-host-kit").BoxPlatform, import("./box").BoxPlatform>>,
-  Holds<AllSame<import("./alto-host-kit").SessionPlace, import("../../workers/cloud/session-core").SessionPlace>>,
-  Holds<AllSame<import("./alto-host-kit").OpenFile, import("../../workers/cloud/session-core").OpenFile>>,
-  Holds<AllSame<import("./alto-host-kit").CallRow, import("../../workers/cloud/session-core").CallRow>>,
+  Holds<AllSame<import("./alto-host-kit").SessionPlace, import("../../workers/cloud/agents/sessions/session-core").SessionPlace>>,
+  Holds<AllSame<import("./alto-host-kit").OpenFile, import("../../workers/cloud/agents/sessions/session-core").OpenFile>>,
+  Holds<AllSame<import("./alto-host-kit").CallRow, import("../../workers/cloud/agents/sessions/session-core").CallRow>>,
   Holds<AllSame<import("./alto-host-kit").AgentGrant, import("../../workers/cloud/agents").AgentGrant>>,
   Holds<AllSame<import("./alto-host-kit").CustomPlace, import("../../workers/cloud/custom-connections").CustomPlace>>,
   Holds<AllSame<import("./alto-host-kit").CustomSummary, import("../../workers/cloud/connections").CustomSummary>>,

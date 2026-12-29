@@ -73,7 +73,7 @@ import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
 import { OAUTH } from "./oauth";
 import { HOSTS_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "./agent-sessions";
 import { DISCORD_REQUIRED } from "./discord";
-import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
+import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./agents/sessions/session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import { UNCONFIRMED_OWNER } from "./auth";
 import type { MembershipNow } from "./oauth-routes";

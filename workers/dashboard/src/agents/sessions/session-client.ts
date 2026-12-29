@@ -1,9 +1,9 @@
-// The Agents page's calls to the cloud (workers/cloud/agent-sessions-routes.ts), or to a host that runs agent sessions
+// The Agents page's calls to the cloud (workers/cloud/agents/sessions/routes.ts), or to a host that runs agent sessions
 // (host-client.ts, alto_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
 // to each. And their Agentbase hosts (workers/cloud/agentbase.ts): machines that run an agent for a session, whose
 // log comes back here (readTrace).
 import type { BesideFile } from "../../../../cloud/agent-sessions";
-import type { SessionPair } from "../../../../cloud/session-core";
+import type { SessionPair } from "../../../../cloud/agents/sessions/session-core";
 import { readRefusal } from "../../lib/cloud-refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { limited, type Asked } from "../../lib/answer-limit";

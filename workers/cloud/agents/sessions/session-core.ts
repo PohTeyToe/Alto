@@ -28,12 +28,12 @@
 // the file lists, opened here with the cursor kept here, so a restart resumes; an alarm every 30 s reopens any that
 // ended while a file is open. A connection's events are polled (events/poll) every 15 s, or as soon as its answer's
 // nextPollMs says (at least 1 s; the alarm comes that soon), its pages read on while it says hasMore.
-import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Kv } from "./agents";
-import { sha256B64, newSecret, type ClientKind, type Via } from "./oauth";
-import type { Role } from "../dashboard/src/lib/live-workers/model";
-import type { ConnectionAnswer } from "./connections";
-import { AGENT_REFUSED } from "./names";
-import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, PAIR_MARK, closesWith, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, type EndedWhy, type LaneRow } from "./agent-sessions";
+import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Kv } from "../../agents";
+import { sha256B64, newSecret, type ClientKind, type Via } from "../../oauth";
+import type { Role } from "../../../dashboard/src/lib/live-workers/model";
+import type { ConnectionAnswer } from "../../connections";
+import { AGENT_REFUSED } from "../../names";
+import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, PAIR_MARK, closesWith, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, type EndedWhy, type LaneRow } from "../../agent-sessions";
 
 /** A Durable Object's SQLite as the session uses it (ctx.storage.sql; on Node, the host kit's durable-sql.ts). */
 export interface SessionSql {

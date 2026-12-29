@@ -81,7 +81,7 @@ export function useTabFile(id: string): TabFile | null {
   return useSyncExternalStore(subscribe, get, get);
 }
 
-/** Only a file in the Alto cloud opens in a session (workers/cloud/agent-sessions-routes.ts). */
+/** Only a file in the Alto cloud opens in a session (workers/cloud/agents/sessions/routes.ts). */
 export const inCloud = (file: TabFile | null): file is TabFile => !!file && parseLiveWorkerId(file.lw)?.host === "cloud";
 
 /** The person's sessions and hosts, as last read: one read for every tab, again as a host says they changed. */

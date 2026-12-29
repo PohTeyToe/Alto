@@ -6,7 +6,7 @@
 //           first, Claude Code when none), one of their online hosts, a folder there, and the model and effort (the app's
 //           first), and sees the session's name and its brief, the agent's first words. A provider no host runs yet (not in PROVIDER_NAMES) is refused before the
 //           sheet ("unsupported"), so the app can do without. Start is POST /agents
-//           with the file to open (workers/cloud/agent-sessions-routes.ts): it opens as editor at most, the agent hears
+//           with the file to open (workers/cloud/agents/sessions/routes.ts): it opens as editor at most, the agent hears
 //           that file (its channel), and the session is the file's (startedBy). Cancel answers null.
 //   attach  the file open in one of the person's live sessions (as editor at most), its agent hearing that file as well
 //           as what it heard (its channel, a list). A session that has the file open already joins at once; any other

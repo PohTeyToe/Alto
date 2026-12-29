@@ -71,7 +71,7 @@ export { AppRunner } from "./app-runner";
 export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 export { DbatStore } from "./dbat";
 export { Guest, GuestCount } from "./guest";
-export { AgentSession } from "./agent-session";
+export { AgentSession } from "./agents/sessions/agent-session";
 export { AgentbaseHost, AgentTrace } from "./agentbase";
 export { DidMoves } from "./did-moves";
 export { RecoveryLog } from "./recovery-log";

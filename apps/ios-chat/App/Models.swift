@@ -1,6 +1,6 @@
 import Foundation
 
-// What Alto's agent routes answer (workers/cloud/agent-sessions-routes.ts). Only the fields this app shows: Alto may
+// What Alto's agent routes answer (workers/cloud/agents/sessions/routes.ts). Only the fields this app shows: Alto may
 // add others.
 
 nonisolated struct Person: Decodable, Equatable, Sendable {

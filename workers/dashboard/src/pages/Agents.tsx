@@ -1,4 +1,4 @@
-// Agents (/agents, /agents/<id>): the person's agent sessions (workers/cloud/agent-session.ts). A session is one
+// Agents (/agents, /agents/<id>): the person's agent sessions (workers/cloud/agents/sessions/agent-session.ts). A session is one
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
 // agent's tools and events. Or a session whose agent runs on one of their hosts (workers/cloud/agentbase.ts):
 // the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
@@ -1765,7 +1765,7 @@ function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose
     if (!f.kind) void (f.own ? sessionIdIn(f.app, session) : Promise.resolve(session)).then((id) => !dead && setKnown(id));
     return () => void (dead = true);
   }, [f.kind, f.own, f.app, session]);
-  // As the session relays them (workers/cloud/session-core.ts visible).
+  // As the session relays them (workers/cloud/agents/sessions/session-core.ts visible).
   const reads = f.readOnly || f.viewing === true;
   const on = f.tools.filter((t) => !f.off.includes(t) && (!reads || f.readOnlyTools.includes(t))).length;
   const name = f.kind ? f.name : (app?.name ?? f.name);

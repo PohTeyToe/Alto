@@ -24,7 +24,7 @@ interface Checked {
   device?: string;
   /** The file asked for. `under`: the path inside it the agent is limited to. */
   file: { name: string; app: string; path: string; under?: string; agentsOpen?: boolean };
-  /** An agent session's MCP server (workers/cloud/agent-session.ts), not a file: `file` names the session. */
+  /** An agent session's MCP server (workers/cloud/agents/sessions/agent-session.ts), not a file: `file` names the session. */
   session?: true;
   role: "owner" | "editor" | "viewer";
   via: "mcp" | "cli" | "git";
