@@ -36,6 +36,7 @@ import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
 import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "./linking";
 import { MODES, modeOf, type Mode } from "./modes";
+import { onSaid } from "./said";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
 
@@ -69,20 +70,6 @@ const START_MS = 10_000;
 
 /** The conversation the address names (/c/<id>), so a link to one opens it. */
 const named = () => /^\/c\/([A-Za-z0-9_-]+)$/.exec(location.pathname)?.[1];
-/**
- * What was said to it elsewhere in Alto (/#say=…: a new tab's field), taken from the address into a new conversation's
- * box, after what is there. It is for the person to send: a link may say anything.
- */
-function told(): { mode?: Mode } | undefined {
-  const what = new URLSearchParams(location.hash.slice(1));
-  const say = what.get("say");
-  if (!say) return undefined;
-  history.replaceState(null, "", "/");
-  mine.keep("text:new", [mine.kept<string>("text:new"), say].filter(Boolean).join("\n\n"));
-  const mode = MODES.find((m) => m.id === what.get("mode"))?.id;
-  if (mode) keep("mode", mode);
-  return { mode };
-}
 /** The conversation that just made an app, for the panel Alto opens beside it, whose page may only start then. */
 const justMade = () => {
   const made = kept<{ chat: string; at: number }>("made");
@@ -154,7 +141,7 @@ const readAll = async (worker: LiveWorker, chat: string) => (await readChat(work
 type First = { chat: string; got: ReturnType<typeof readChat> };
 
 function Chats({ state, loading, commands, outbox, connection, canEdit, worker, first }: { state: State; /** The list isn't here yet, so nothing is known to be missing from it. */ loading: boolean; commands: Send; outbox: StatewireClient.Outbox; connection: Parameters<typeof Waiting>[0]["connection"]; canEdit: boolean; worker: LiveWorker; first?: First }) {
-  const [open, setOpen] = useState(() => (told() ? undefined : (named() ?? justMade())));
+  const [open, setOpen] = useState(() => named() ?? justMade());
   const [held, setHeld] = useState<Record<string, Held>>({});
   const [runs, setRuns] = useState<Record<string, Run>>({});
   /** Answers other pages here are writing. */
@@ -550,10 +537,6 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // A link pressed while Chat is open already: Alto changes this page's address and says so, as Back does, which may be to a new one.
   useEffect(() => {
     const moved = () => {
-      const said = told();
-      if (said?.mode) setMode(said.mode);
-      // The box may be there already, with what it had.
-      if (said) setBoxes((n) => n + 1);
       const id = named();
       setReading(undefined);
       setOpen(id);
@@ -603,6 +586,31 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
           setBoxes((n) => n + 1);
         });
   }, [known]);
+  // What the person said to Chat elsewhere in Alto is in a new conversation's box, after what is there, once it is known
+  // whose box it is: only then is it kept.
+  useEffect(
+    () =>
+      onSaid(({ id, text, mode }) => {
+        const who = mine.who();
+        if (!who || who === "nobody") return false;
+        const had = mine.kept<string[]>("said") ?? [];
+        if (!had.includes(id)) {
+          const all = [mine.kept<string>("text:new"), text].filter(Boolean).join("\n\n");
+          mine.keep("text:new", all, "now");
+          // The browser's storage is full, or off.
+          if (mine.kept("text:new") !== all) return false;
+          mine.keep("said", [...had, id].slice(-20), "now");
+        }
+        const picked = MODES.find((m) => m.id === mode)?.id;
+        if (picked) pickMode(picked);
+        setReading(undefined);
+        setLink(undefined);
+        go(undefined);
+        setBoxes((n) => n + 1);
+        return true;
+      }),
+    [known, go],
+  );
   following.left = () => (attached.clear(), setBoxes((n) => n + 1));
   // What they had written before is in the boxes again, over what they wrote since.
   following.known = (before, now) => {
