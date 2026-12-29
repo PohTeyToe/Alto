@@ -80,6 +80,9 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
       }
     }
   }
+  function wrongParent(e: MessageEvent): boolean {
+    return e.source !== window.parent || e.origin !== target;
+  }
   if (!target) {
     window.parent.postMessage({ type: "alto:empty", reason: "parent" } satisfies EmptyMessage, "*");
     window.stop();
@@ -110,7 +113,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
         resolve(undefined);
       }, 5000);
       const onHello = (e: MessageEvent) => {
-        if (e.source !== window.parent || e.origin !== target) return;
+        if (wrongParent(e)) return;
         const d = e.data as { type?: unknown; id?: unknown } | null;
         if (d?.type !== "alto:hello:reply" || d.id !== bootHelloId) return;
         clearTimeout(timer);
@@ -343,7 +346,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   for (const type of ["click", "auxclick"] as const) window.addEventListener(type, clicked, true);
   // One the shell didn't open says why in the app's log.
   window.addEventListener("message", (e) => {
-    if (e.source !== window.parent || e.origin !== target) return;
+    if (wrongParent(e)) return;
     const d = e.data as { type?: unknown; id?: unknown; error?: unknown; message?: unknown } | null;
     if (d?.type === "alto:open-external:reply" && d.id === LINK && d.error) send("warn", [`A link wasn't opened: ${d.message}`]);
   });
@@ -463,7 +466,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     else requestAnimationFrame(put);
   };
   window.addEventListener("message", (e) => {
-    if (e.source !== window.parent || e.origin !== target) return;
+    if (wrongParent(e)) return;
     const d = e.data as { type?: unknown; own?: unknown; pages?: unknown; scroll?: unknown; ask?: unknown } | null;
     if (!d || d.type !== "alto:own-history" || typeof d.own !== "boolean") return;
     shellPages = d.pages === true;
@@ -573,7 +576,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   // there, so an app that handles the message itself with the same meaning
   // moves once. `load`: the step is on another page of the app's than this one, which is loaded.
   window.addEventListener("message", (e) => {
-    if (e.source !== window.parent || e.origin !== target) return;
+    if (wrongParent(e)) return;
     const d = e.data as { type?: unknown; path?: unknown; state?: unknown; load?: unknown; scroll?: unknown; own?: unknown } | null;
     if (!d || d.type !== "alto:navigate") return;
     // A page the browser itself put back for the step may not have heard yet.
@@ -623,7 +626,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   const inUse = use(() => paintSent);
   const onRestart = () => (window as unknown as Record<string, unknown>)["alto:on-restart"];
   window.addEventListener("message", (e) => {
-    if (e.source !== window.parent || e.origin !== target) return;
+    if (wrongParent(e)) return;
     const d = e.data as { type?: unknown; id?: unknown; keys?: unknown } | null;
     const holds = d?.type === "alto:use" && typeof d.keys === "number";
     if (holds) wordsTill = performance.now() + Math.min(d.keys as number, 10_000);
@@ -640,7 +643,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   // A pinch over this frame that the browser gave the shell instead (forwardFramePinch):
   // the app gets it as the ctrl+wheel it would have had, at the same point.
   window.addEventListener("message", (e) => {
-    if (e.source !== window.parent || e.origin !== target) return;
+    if (wrongParent(e)) return;
     const d = e.data as { type?: unknown; x?: unknown; y?: unknown; deltaY?: unknown; deltaMode?: unknown } | null;
     if (d && d.type === "alto:pinch-in") {
       const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
