@@ -1,6 +1,6 @@
 // The Vite config every app whose vite.config.ts calls staticApp() shares: a static bundle whose
-// manifest.webmanifest is the app's manifest.json with the version and build that scripts/app-publish.mjs sets in
-// ALTO_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
+// manifest.webmanifest is the app's manifest.json with the version and build that `pnpm app publish` sets in
+// ALTO_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (Code's README sets it by hand). <APP> is
 // the app's folder name. `backend`: the app's LiveWorker, built after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an Alto
 // LiveWorker module must be (only cloudflare:* and node:* imports stay out). `startup`: modules the page imports
@@ -8,7 +8,7 @@
 // Every app builds with React and Tailwind v4, so one that imports alto-ui (its
 // components, and alto-ui/styles.css from its own CSS) looks like nomOS and the
 // Board; an app that uses neither builds as it would without them.
-// Either an entry file, or a package folder (its own package.json and src/, as apps/harvest/backend),
+// Either an entry file, or a package folder (its own package.json and src/, as Harvest's backend),
 // whose src/index.ts is bundled with "react" read as tap's react-shim (backendReactShim), the rule tap's own packages
 // are built with.
 import { readFileSync, statSync } from "node:fs";
@@ -27,7 +27,7 @@ import { reactRuntime } from "../scripts/build/react-runtime.ts";
 import { mcpListingPath } from "../packages/app-bundle/src/swbn/mcp-listing.ts";
 
 /**
- * For a package backend's src/ (its build here, and scripts/app-stub.mjs): "react" there reads as tap's react-shim, so
+ * For a package backend's src/ (its build here, and `pnpm app:stub`): "react" there reads as tap's react-shim, so
  * a hook inside a tap resource runs as tap's. A resolver rather than an alias: the shim itself imports react.
  */
 const BACKEND_SRC = /\/apps\/[^/]+\/backend\/src\//;
@@ -53,7 +53,7 @@ type Csp = Record<string, string | undefined>;
 /**
  * Every app page's Content-Security-Policy, a <meta> at the top of the built page: scripts only from the bundle, so
  * whatever slips past a page's sanitizing (an email, a scene source, a shared doc) can't run. The sandbox's agent comes
- * before it (workers/sandbox/src/frame-policy.md). Not on Vite's dev server, whose React refresh is an inline script.
+ * before it (the sandbox's frame policy). Not on Vite's dev server, whose React refresh is an inline script.
  */
 const PAGE_CSP: Csp = { "script-src": "'self'", "object-src": "'none'", "base-uri": "'none'" };
 
@@ -96,7 +96,7 @@ export function staticApp(root: string, port: number, { backend, startup = [], c
   function backendModule(backend: string): Plugin {
     const fileName = "backend.js";
     return afterBuild(`${name}-${fileName}`, async () => {
-      // The one way Alto builds a backend (backend-build.ts), as alto() builds an app's LiveWorkers.
+      // The one way Alto builds a backend, as alto() builds an app's LiveWorkers.
       const path = resolve(root, backend);
       await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer), plugins: [dependencies.plugin()] });
       const uses = new ApiUses(root, uncommented);
@@ -106,7 +106,7 @@ export function staticApp(root: string, port: number, { backend, startup = [], c
   }
 
   /**
-   * The file alto.mcpListing names, written from the app's own MCP server (scripts/mcp-listing.mjs), never by hand: the
+   * The file alto.mcpListing names, written from the app's own MCP server, never by hand: the
    * listing App info shows for an app with no file is what the server answers. A malformed path is left to the pack,
    * which refuses it.
    */
