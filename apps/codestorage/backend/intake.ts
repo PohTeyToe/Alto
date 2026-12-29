@@ -1,5 +1,5 @@
 // A pack as it streams in (a push's), taken straight into the repository's SQLite: a part at a time (sqlfs.ts PART),
-// its SHA-1 worked out as it comes, then indexed from there a part at a time (src/pack.ts, a PackSource). So what a
+// its SHA-1 worked out as it comes, then indexed from there a part at a time (shared/pack.ts, a PackSource). So what a
 // push holds is one part and what indexing holds, never its pack: a pack of 100 MB takes as little memory as one of
 // 1 MB. Its parts are a file only once it's indexed and known good (SqlFs.commitSync); before that, nothing reads
 // them, and a pack refused, or whose push stopped, is dropped.
@@ -9,9 +9,9 @@
 // mid-body) is dropped by the next request of any kind past UNFINISHED_MS (index.ts, SqlFs.sweepSync): a file over its
 // storage quota gets only GETs, and those sweep too.
 import { BLOB_MAX, GITDIR, OBJECT_MAX } from "../src/git";
-import { indexPack, PackError, type PackSource } from "../src/pack";
+import { indexPack, PackError, type PackSource } from "../shared/pack";
 import type { PackObjects } from "./objects";
-import { Sha1 } from "./sha1";
+import { Sha1 } from "../shared/sha1";
 import { PART, type SqlFs } from "./sqlfs";
 
 const PACKS = `${GITDIR}/objects/pack`;

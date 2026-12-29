@@ -26,11 +26,11 @@
 // every repository the isolate runs; one whose turn doesn't come soon is told
 // the server is busy. Packed objects are read through the object store
 // (objects.ts), never a pack whole, and what a request reads is counted.
-import "../src/buffer";
+import "../shared/buffer";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite } from "@alto-os/sdk/statewire";
 import { leanCommit, MovedError, OBJECT_MAX, OID, RefClash, Repo as GitRepo, StoreFull, type Author, type Changes } from "../src/git";
-import { unframeFiles } from "../src/batch";
+import { unframeFiles } from "../shared/batch";
 import { sqlAnswers } from "./answers";
 import { BadGzip, BodyTooLarge, BodyTooSlow, GIT_PUSH_MAX, NoPlaceForBody, perSecond, readBody, readHead, type Deadline } from "./body";
 import { BUSY, HEAVY, heavy, inTurn, negotiations, NoTurn, pushes, sending, type Place } from "./gate";
@@ -46,7 +46,7 @@ const PACK_BATCH = 2_000;
 const PACK_BATCH_BYTES = 16 * 1024 * 1024;
 import { DraftRefused, Drafts, readChange, readPart, readPath } from "./drafts";
 import { PackIntake, UNFINISHED_MS } from "./intake";
-import { bundleHead, parseBundleHead } from "../src/bundle";
+import { bundleHead, parseBundleHead } from "../shared/bundle";
 
 type Role = "owner" | "editor" | "viewer";
 interface Caller {

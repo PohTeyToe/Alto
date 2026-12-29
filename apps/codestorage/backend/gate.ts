@@ -1,5 +1,5 @@
 // Heavy work one at a time, across every repository this isolate runs. A Worker has 128 MB, and one isolate runs many
-// LiveWorkers: indexing a push's pack holds objects of up to 16 MB and what it makes of them (src/pack.ts; the pack
+// LiveWorkers: indexing a push's pack holds objects of up to 16 MB and what it makes of them (shared/pack.ts; the pack
 // itself is stored as it came, intake.ts), so a few at once, to one repository or to several, pass it. So that work
 // waits its turn at this module's gate (every repository in the isolate shares it); a request that would wait too long, or
 // behind too many, is answered at once that the server is busy, to try again, instead of piling up.

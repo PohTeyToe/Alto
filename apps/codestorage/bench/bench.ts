@@ -10,7 +10,7 @@
 //
 // The history goes up in --pushes parts (a push brings at most GIT_PUSH_MAX,
 // backend/body.ts), then its tags, as `git push --tags` sends them.
-import "../src/buffer";
+import "../shared/buffer";
 import { execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { durableSql } from "../../../packages/host-kit/durable-sql";
@@ -19,7 +19,7 @@ import { FLUSH, PushBody, advertise, concat, pkt, receivePack } from "../backend
 import { SqlFs, type Sql } from "../backend/sqlfs";
 import { sqlAnswers } from "../backend/answers";
 import { PackObjects } from "../backend/objects";
-import { runs } from "../src/batch";
+import { runs } from "../shared/batch";
 import { leanCommit, Repo, ZERO_OID } from "../src/git";
 
 const MB = 1024 * 1024;
@@ -213,7 +213,7 @@ async function main(argv: string[]) {
       blobs.set(picked[i].path, new Uint8Array(all.subarray(nl + 1, nl + 1 + size)));
       at = nl + 1 + size + 1;
     }
-    // As the app sends them: small files many to a request (src/batch.ts).
+    // As the app sends them: small files many to a request (shared/batch.ts).
     const requests = runs([...blobs.values()], 900 * 1024).length;
     const oids = new Map<string, string>();
     await timed(`upload: ${fmt(picked.length)} files (${mb(bytes)}) in ${fmt(requests)} requests`, async () => {

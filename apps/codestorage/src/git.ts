@@ -7,11 +7,11 @@
 // null to delete), so stock git clones it.
 import { isGenerated, lineCounts, tooLargeToDiff } from "alto-ui/diff-counts";
 import git, { type CommitObject, type ReadCommitResult, type TreeEntry } from "isomorphic-git";
-import { buildBundle, parseBundle } from "./bundle";
+import { buildBundle, parseBundle } from "../shared/bundle";
 import { asText } from "./content";
 import type { RepoFs } from "../shared/fs";
 import { isVendored, languageFor } from "./languages";
-import { indexPack, OBJECT_COST, type ObjectType, type PackEntries } from "./pack";
+import { indexPack, OBJECT_COST, type ObjectType, type PackEntries } from "../shared/pack";
 
 export type { ObjectType };
 

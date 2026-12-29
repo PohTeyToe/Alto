@@ -40,7 +40,7 @@
 // It writes nothing: the caller keeps the pack and stores this index once both
 // are known good.
 import { ZStream, Z_BLOCK, Z_BUF_ERROR, Z_OK, Z_STREAM_END, zlibInflate, zlibInflateInit2, zlibInflateReset } from "pako";
-import { Sha1 } from "../backend/sha1";
+import { Sha1 } from "./sha1";
 
 /** A pack git or a person sent that can't be taken in; the message says why, for git's "unpack" line. */
 export class PackError extends Error {}
