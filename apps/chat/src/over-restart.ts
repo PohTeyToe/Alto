@@ -6,9 +6,8 @@ export interface Place {
   /** The computer a new conversation is to run on, and what was picked there. */
   host?: string;
   pick?: Picked;
-  /** The conversation of an agent that is open, and what stands in its box. */
+  /** The conversation of an agent that is open. What stands in its box is kept apart (drafts.ts). */
   watched?: { host: string; thread: string };
-  words?: string;
 }
 const KEY = "over-restart";
 

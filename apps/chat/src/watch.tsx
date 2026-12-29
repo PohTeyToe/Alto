@@ -9,7 +9,7 @@ import { Boundary } from "alto-ui/boundary";
 import { type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { AntigravityLogo, ClaudeCodeLogo, ClaudeLogo, CodexLogo, OpenaiLogo } from "alto-ui/kit/logos";
 import { fromTable } from "alto-ui/from-table";
-import { keptOver } from "./over-restart";
+import { draftOf, keepDraft } from "./drafts";
 import { useDictation } from "./dictation";
 import type { Favorite } from "../shared/chat";
 import { useFoot } from "alto-ui/use-foot";
@@ -124,9 +124,10 @@ export const MODES = { "acts on its own": "Full access", "asks first": "Asks fir
 
 /** The words in the box under an agent's conversation, typed or said, and what the kit's Composer takes for the second. */
 function useBox({ host, thread, ...asking }: { host: Host; thread: Thread } & Asking) {
-  const [text, setText] = useState(() => keptOver("words") ?? "");
+  const [text, setText] = useState(() => draftOf(host.id, thread.id));
+  useEffect(() => keepDraft(host.id, thread.id, text), [host.id, thread.id, text]);
   const ref = useRef<HTMLFormElement>(null);
-  const dictation = useDictation({ into: () => ref.current!.querySelector("textarea")!, write: setText, at: () => ({ watched: { host: host.id, thread: thread.id }, words: text }), ...asking });
+  const dictation = useDictation({ into: () => ref.current!.querySelector("textarea")!, write: setText, at: () => ({ watched: { host: host.id, thread: thread.id } }), ...asking });
   return { text, setText, ref, ...dictation };
 }
 
@@ -144,8 +145,12 @@ function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, of
     const words = text.trim();
     drop();
     setText("");
-    // Not sent, it is back in the box, unless the person wrote on meanwhile.
-    agents.send(host.id, thread.id, { id: crypto.randomUUID(), text: words }).catch((e: unknown) => (setText((now) => now || words), tell(e)));
+    // Not sent, it is back in the box, unless the person wrote on meanwhile: in its draft, where the box is gone by then.
+    agents.send(host.id, thread.id, { id: crypto.randomUUID(), text: words }).catch((e: unknown) => {
+      if (!draftOf(host.id, thread.id)) keepDraft(host.id, thread.id, words);
+      setText((now) => now || words);
+      tell(e);
+    });
   };
   return (
     <Composer
