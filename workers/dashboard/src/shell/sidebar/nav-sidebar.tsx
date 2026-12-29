@@ -527,13 +527,24 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const assistant = holder === undefined ? CHAT_ENTRY.id : holder?.did;
   const store = useStorePlace().did;
   useEffect(() => {
-    const read = () =>
+    let turn = 0;
+    const read = () => {
+      const mine = ++turn;
       void listApps().then(
-        (apps) => (setApps(apps), setInstalled(idsOf(apps))),
-        () => setInstalled(new Set()),
+        (apps) => {
+          if (turn !== mine) return;
+          setApps(apps);
+          setInstalled(idsOf(apps));
+        },
+        () => turn === mine && setInstalled(new Set()),
       );
+    };
+    const off = onAppsChanged(read);
     read();
-    return onAppsChanged(read);
+    return () => {
+      turn++;
+      off();
+    };
   }, []);
   const [view, setView] = useKept<RecentsView>("alto:recents", { hide: [], since: "any", group: "none", sort: "recent" });
   const [appsView, setAppsView] = useKept<AppsView>("alto:sidebar-apps", { which: "all", sort: "home", all: false });

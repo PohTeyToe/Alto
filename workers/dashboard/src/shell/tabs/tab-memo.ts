@@ -27,7 +27,10 @@ export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
         });
         cached = promise;
       }
-      return (last = await cached).slice();
+      const reading = cached;
+      const items = await reading;
+      if (cached === reading) last = items;
+      return items.slice();
     },
     /** The list as last read, for what shows at once and reads it again. */
     last: (): T[] | undefined => last,
