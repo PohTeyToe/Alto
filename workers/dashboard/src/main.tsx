@@ -145,33 +145,33 @@ function start() {
                 <Route path="a/:did/:id" element={<ShareOpen />} />
                 <Route path="a/:did" element={<ShareOpen />} />
                 <Route path="f/:id" element={<FileOpen />} />
-                {/* Agents: agent sessions (src/pages/Agents.tsx). "agents" is a reserved handle. */}
+                {/* Agents: agent sessions (src/pages/agents.tsx). "agents" is a reserved handle. */}
                 <Route path="agents" element={<Agents />} />
                 <Route path="agents/:id" element={<Agents />} />
                 <Route path="agents/hosts/:host" element={<Agents />} />
-                {/* Where Library was: Browse has all of it (src/pages/BrowseOpen.tsx). Reserved still, for the links there are. */}
+                {/* Where Library was: Browse has all of it (src/pages/browse-open.tsx). Reserved still, for the links there are. */}
                 <Route path="library/at/:host/:folder?" element={<BrowseOpen />} />
                 {/* The unpublished apps are in the store, for who may see them. */}
                 <Route path="library/unpublished" element={<Navigate to={STORE_PATH} replace />} />
                 {/* The repository's apps, which run on the dev server. */}
                 <Route path="library/repository" element={<Navigate to="/dev/run" replace />} />
                 <Route path="library/:tab?" element={<BrowseOpen />} />
-                {/* The files the person deleted (src/pages/Trash.tsx). Reserved too. */}
+                {/* The files the person deleted (src/pages/trash.tsx). Reserved too. */}
                 <Route path="trash" element={<Trash />} />
-                {/* What there is for Alto, for everyone, the docs, Alto for Mac, and the privacy policy and the terms (src/pages/Explore.tsx). Reserved handles, as "agents" is. */}
+                {/* What there is for Alto, for everyone, the docs, Alto for Mac, and the privacy policy and the terms (src/pages/explore.tsx). Reserved handles, as "agents" is. */}
                 <Route path="explore" element={<StoreOpen />} />
                 <Route path="mac" element={<Explore />} />
                 <Route path="privacy" element={<Explore />} />
                 <Route path="terms" element={<Explore />} />
                 <Route path="docs/:slug?" element={<Explore />} />
-                {/* Chat: the person's assistant in a tab, and /chat/<thread> one conversation of it (src/pages/ChatOpen.tsx). Reserved, as "agents" is. */}
+                {/* Chat: the person's assistant in a tab, and /chat/<thread> one conversation of it (src/pages/chat-open.tsx). Reserved, as "agents" is. */}
                 <Route path="chat/:thread?" element={<ChatOpen />} />
                 {/* Where Chat was: Developer's home, and /dev/chat. The drafts Developer listed are in Browse, the unpublished apps in Explore. */}
                 <Route path="dev" element={<Navigate to="/chat" replace />} />
                 <Route path="dev/chat/:thread?" element={<ChatMoved />} />
                 {/* The assistant's skills were a page of Developer. */}
                 <Route path="dev/connectors" element={<Navigate to="/" replace />} />
-                {/* An app alto dev serves on this computer, from the link it prints (src/pages/DevRun.tsx). */}
+                {/* An app alto dev serves on this computer, from the link it prints (src/pages/dev-run.tsx). */}
                 <Route path="dev/run" element={<DevRun />} />
                 {/* An app open to work on: a draft, or an installed app to look at. */}
                 <Route path="dev/:id" element={<Dev />} />
@@ -180,7 +180,7 @@ function start() {
                 <Route path="settings/github" element={<Dashboard />} />
                 <Route path="settings/atproto" element={<Dashboard />} />
                 <Route path="accounts" element={<Dashboard />} />
-                {/* A person's page, /<handle> (src/pages/Person.tsx), and a file's address: /<owner's handle>/<folders>/<name> (src/pages/PathOpen.tsx). Handles never name a route above. */}
+                {/* A person's page, /<handle> (src/pages/person.tsx), and a file's address: /<owner's handle>/<folders>/<name> (src/pages/path-open.tsx). Handles never name a route above. */}
                 <Route path=":handle/*" element={<PathOpen />} />
                 {/* Only a path that :handle/* doesn't take (one starting //) lands here; PathOpen says of any other non-address that nothing is there. */}
                 <Route path="*" element={<Navigate to="/" replace />} />

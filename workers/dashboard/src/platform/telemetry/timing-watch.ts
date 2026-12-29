@@ -1,6 +1,6 @@
 // The page's side of timings.ts: how long the shell takes to load, to answer a press, a key or a scroll, and to open an app, a
 // file or a page, every time. Presses and keys are told by the browser (Event Timing), so nothing of this waits on a
-// frame or reads the layout while someone presses; opens are told by the route (Layout.tsx) and the app's pane (AppView.tsx).
+// frame or reads the layout while someone presses; opens are told by the route (layout.tsx) and the app's pane (app-view.tsx).
 //
 // A time counts only if its clock was the person's wait: not one that overlaps a time the page was hidden, frozen or
 // under a native dialog (slow-spots.ts wasAway), nor one the computer slept through (waited).
@@ -152,9 +152,9 @@ export function shown(where: string, app?: { did: string; ready: number }): void
   );
 }
 
-/** Pages that go on to an app by themselves (pages/BrowseOpen.tsx, ChatOpen.tsx, StoreOpen.tsx): what they show meanwhile isn't it. */
+/** Pages that go on to an app by themselves (pages/browse-open.tsx, chat-open.tsx, store-open.tsx): what they show meanwhile isn't it. */
 const GO_ON = ["library", "chat", "explore"];
-/** The route's page `where` is drawn (Layout.tsx). Explore, where it is the page itself, says so (pages/Explore.tsx). */
+/** The route's page `where` is drawn (layout.tsx). Explore, where it is the page itself, says so (pages/explore.tsx). */
 export function pageShown(where: string): void {
   if (where.startsWith("/") && GO_ON.includes(placeOf(where))) going(where);
   else shown(where);

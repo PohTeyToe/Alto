@@ -119,7 +119,7 @@ function useWindowOf(px: number) {
   return useSyncExternalStore(watch, () => query.matches);
 }
 
-/** The draft whose page the route is (pages/Dev.tsx), if any: what is in front there. */
+/** The draft whose page the route is (pages/dev.tsx), if any: what is in front there. */
 const draftAt = (pathname: string) => /^\/dev\/(dev-[^/]+)/.exec(pathname)?.[1];
 
 export function Layout() {
@@ -127,7 +127,7 @@ export function Layout() {
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
-  // Alto Desktop's own part is over this tab (pages/Agents.tsx), the corner Alto's face is in too: it is in the header there.
+  // Alto Desktop's own part is over this tab (pages/agents.tsx), the corner Alto's face is in too: it is in the header there.
   const thisMac = onThisMac(location.pathname);
   // Home is the page, or behind Settings at one of its addresses: its wallpaper is behind the page.
   const onHome = location.pathname.replace(/\/+$/, "") === "" || paneAt(location.pathname) !== undefined;
@@ -144,7 +144,7 @@ export function Layout() {
   phoneNow.current = sidebar.phone;
   const dockNow = useRef(sidebar.dock);
   dockNow.current = sidebar.dock;
-  // Alto's own sidebar, in a panel under the header at the window's start: where to go (NavSidebar.tsx).
+  // Alto's own sidebar, in a panel under the header at the window's start: where to go (nav-sidebar.tsx).
   const nav = useNavSidebar(sidebar.phone, NATIVE_BAR);
   /** The assistant's button in the corner, whoever it is. */
   const face = { className: "p-0 border-0 outline-none", "aria-expanded": sidebar.popup, onClick: sidebar.toggle };
@@ -157,7 +157,7 @@ export function Layout() {
   }, []);
   const kept = sideId(windows);
   const side = wide && active && kept && kept !== active && tabs.includes(kept) ? kept : undefined;
-  // A draft the assistant made, beside the assistant's own tab and no other (pages/DraftBeside.tsx), on any screen.
+  // A draft the assistant made, beside the assistant's own tab and no other (pages/draft-beside.tsx), on any screen.
   const activeDid = useTabInfo(active ?? "")?.app?.did;
   const draftBeside = active && kept && isDraftId(kept) && assistant && activeDid === assistant.did ? kept : undefined;
   /** On a narrow screen, whether it is over the conversation, which shows first, also after a reload. */
@@ -343,7 +343,7 @@ export function Layout() {
   const prompting = useSyncExternalStore(onAnyPrompt, anyPrompt, anyPrompt);
   const [voiceShown, setVoiceShown] = useState(false);
   const [bridgeReady, setBridgeReady] = useState(false);
-  // The menus' code and Search's, once the shell is up and idle, so the first opens at once (components/Menu.tsx, QuickOpen.tsx).
+  // The menus' code and Search's, once the shell is up and idle, so the first opens at once (components/menu.tsx, quick-open.tsx).
   useEffect(() => {
     const load = () => {
       void loadMenus().catch(() => {});
@@ -359,7 +359,7 @@ export function Layout() {
     window.addEventListener("alto:voice-notice", show, { once: true });
     return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
-  // All tabs (shell/tabs/AllTabs.tsx): put away as another tab or page comes to the front, but not as one takes the place of a tab closed there.
+  // All tabs (shell/tabs/all-tabs.tsx): put away as another tab or page comes to the front, but not as one takes the place of a tab closed there.
   const [allTabs, setAllTabs] = useState(false);
   const zoom = useRef<AllTabsHandle>(null);
   const staying = useRef(false);
@@ -384,7 +384,7 @@ export function Layout() {
   const barH = NATIVE_BAR ? "0px" : titleBar ? "40px" : "calc(43px + var(--safe-top))";
   const headerGlass = clear.header;
   const sidebarFloating = useSyncExternalStore(onThemeChanged, sidebarFloats);
-  // More's panel (shell/panels/MorePanel.tsx), before the docked chat, which its menu opens: it is there again after a reload, but on a phone, where it is a sheet, it never comes up by itself.
+  // More's panel (shell/panels/more-panel.tsx), before the docked chat, which its menu opens: it is there again after a reload, but on a phone, where it is a sheet, it never comes up by itself.
   const [more, setMore] = useKept<{ open: boolean; view: MoreView }>("alto:more", { open: false, view: "tabs" });
   const [moreWidth, setMoreWidth] = useKept("alto:more-width", 296);
   const [moreSheet, setMoreSheet] = useState(false);
@@ -413,13 +413,13 @@ export function Layout() {
   const panelsAreCards = useSyncExternalStore(onThemeChanged, panelsFloat);
   const moreTakes = more.open && !sidebar.phone && moreFits ? roomOf(moreWidth, panelsAreCards) : 0;
   const beside = { marginLeft: besideNav, marginRight: besideChat + moreTakes };
-  // Home's Apps (shell/panels/PagePanels.tsx). In all tabs what is open is put away, and comes back.
+  // Home's Apps (shell/panels/page-panels.tsx). In all tabs what is open is put away, and comes back.
   const homePanels = usePagePanels("home", main, onHome && !allTabs);
   /** A sheet of Home's is up, on a phone: it has the foot of the page, so its corners are out of sight. */
   const homeSheet = homePanels.phone && !!homePanels.open;
   // A new tab's page and an app's start page have the assistant in their corner too, but not with an app beside them, which has that corner. Their panels are their own.
   const [panePanels, setPanePanels] = useState<PanePanels>({ taken: 0, sheet: false });
-  // A panel of the shell's own page in front (Explore's, shell/panels/PagePanels.tsx BesidePage): where it goes, and the room it takes.
+  // A panel of the shell's own page in front (Explore's, shell/panels/page-panels.tsx BesidePage): where it goes, and the room it takes.
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const [pageBeside, setPageBeside] = useState<PanePanels>({ taken: 0, sheet: false });
   const besidePage = useMemo(() => (place && !allTabs ? { place, tell: setPageBeside } : undefined), [place, allTabs]);
@@ -541,13 +541,13 @@ export function Layout() {
           </header>
         )}
         {/* A page that fills it to the edges (its root has `fills`), as an open app does, scrolls inside itself, so .main keeps no room for a scrollbar. */}
-        {/* On a phone, Home pulls down to load again, drawn by Home itself (components/usePullToRefresh.ts), so it
+        {/* On a phone, Home pulls down to load again, drawn by Home itself (components/use-pull-to-refresh.ts), so it
            works where the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces
            anywhere. .main doesn't bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard,
-           pages/Dashboard.tsx), not every .home: an agent's session (pages/Agents.tsx) is a .home too, and a pull
+           pages/dashboard.tsx), not every .home: an agent's session (pages/agents.tsx) is a .home too, and a pull
            there is its own. */}
         {/* Beside an open panel it keeps to the room that is left (`beside`), so the card covers none of it: it gives way as the card comes in, and keeps up with a drag of the card's edge with no easing between. */}
-        {/* Under all tabs it is inert, and lets the cards behind it be pressed: what is open lies over them (AllTabs.tsx). */}
+        {/* Under all tabs it is inert, and lets the cards behind it be pressed: what is open lies over them (all-tabs.tsx). */}
         <main ref={main} style={{ ...beside, marginRight: beside.marginRight + pageBeside.taken }} inert={allTabs || nav.sheet} data-all-tabs={allTabs || undefined} className={`main group/main data-all-tabs:overflow-hidden motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
           <ErrorBoundary
@@ -626,7 +626,7 @@ export function Layout() {
         <div className="contents" inert={nav.sheet}>
           <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? page} />
         </div>
-      {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's eyes or the app's icon, as high as the person's pill, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
+      {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's eyes or the app's icon, as high as the person's pill, which opens the app in its small panel over it (sidebar.tsx). Not over an open app, nor while the panel is docked. */}
       {(!inApp || onPane) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !(sidebar.phone && moreSheet) && !pageBeside.sheet && !(onPane && panePanels.sheet) && (
         <div className="chat-face fixed flex right-[calc(16px_+_var(--beside)_+_var(--more))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(18px_+_var(--safe-bottom))] z-30" inert={nav.sheet}>
           {/* Beside it: over it is the panel. */}

@@ -25,7 +25,7 @@ export interface DevApp {
   assets?: Record<string, Uint8Array>;
   /** The app that made it (alto.drafts, app-drafts.ts), by its DID then, and may change it. None: made in Alto itself. */
   madeBy?: string;
-  /** The other apps the person let change it (the assistant's Let in, agents/assistant/AssistantPanel.tsx), by their DIDs. */
+  /** The other apps the person let change it (the assistant's Let in, agents/assistant/assistant-panel.tsx), by their DIDs. */
   letIn?: string[];
   /** The installed app this dev app was last promoted to. */
   promotedAppId?: string;
@@ -40,7 +40,7 @@ export type DevAppSummary = Omit<DevApp, "files" | "assets"> & { fileCount: numb
 export const deleteDraftText = ({ releaseKey }: Pick<DevApp, "releaseKey">): string =>
   `This permanently deletes the draft and all its files.${releaseKey ? " After this, you can't update the app any more for anyone who has it." : ""}`;
 
-/** Where an app's code panel is kept as it was left (useKept's key; DevWorkspace.tsx DevCode): forgotten with a dev app. */
+/** Where an app's code panel is kept as it was left (useKept's key; dev-workspace.tsx DevCode): forgotten with a dev app. */
 export const codeKey = (id: string) => `alto:dev-code:${id}`;
 
 /** A new dev app's id. Create app makes it first, so the letter it previews has the colour the app will have. */

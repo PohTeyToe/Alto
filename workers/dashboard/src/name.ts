@@ -7,7 +7,7 @@ export const STORE_NAME = "Explore";
 /** The examples gallery, the store's "Alto examples" (Mint store assistant-ui), opened by its DID; its Docs are
  * Alto's docs, a page at #/<slug>. */
 export const EXAMPLES_APP = "/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples";
-/** Alto's docs, readable signed out (explore/Docs.tsx); agents read them from /llms.txt. */
+/** Alto's docs, readable signed out (explore/docs.tsx); agents read them from /llms.txt. */
 export const DOCS = "/docs";
 export const DOCS_NAME = "Docs";
 /** Alto's source: under Help, over the docs and at the foot of Explore. */

@@ -1,5 +1,5 @@
 // Dev mode: an app `alto dev` serves on this computer, opened only from the link it prints,
-// /dev/run#<port>.<key> (pages/DevRun.tsx), and only while it runs.
+// /dev/run#<port>.<key> (pages/dev-run.tsx), and only while it runs.
 //
 // The page connects to alto dev itself (dev-server.ts). Where the browser blocks that (Safari), it offers the one
 // fallback, dev-safari-bridge.ts, loaded only then, which needs a click. Either way each build must be signed, by a
