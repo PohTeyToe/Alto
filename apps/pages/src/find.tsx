@@ -21,21 +21,29 @@ function inBlock(row: HTMLElement, words: RegExp, fields = row): { place: Place;
   const look = (text: string, place: (from: number, to: number) => Place) => {
     for (const { 0: match, index } of text.matchAll(words)) found.push({ place: place(index, index + match.length), before: text.slice(Math.max(0, index - AROUND), index), match, after: text.slice(index + match.length, index + match.length + AROUND) });
   };
-  const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-    // A button's words are the app's, not the page's.
-    if (node.parentElement?.closest("button, textarea, [aria-hidden='true']")) continue;
-    parts.push({ node, from: text.length });
-    text += node.textContent;
-  }
-  look(text, (from, to) => {
+  const rangeAt = (from: number, to: number) => {
     const range = document.createRange();
     const start = parts.findLast((p) => p.from <= from)!;
     const end = parts.findLast((p) => p.from < to)!;
     range.setStart(start.node, from - start.from);
     range.setEnd(end.node, to - end.from);
     return range;
-  });
+  };
+  const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    if (node.nodeType !== Node.TEXT_NODE && node.nodeName !== "BR") continue;
+    // A button's words are the app's, not the page's.
+    if (node.parentElement?.closest("button, textarea, [aria-hidden='true']")) continue;
+    if (node.nodeName === "BR") {
+      look(text, rangeAt);
+      text = "";
+      parts.length = 0;
+    } else {
+      parts.push({ node, from: text.length });
+      text += node.textContent;
+    }
+  }
+  look(text, rangeAt);
   for (const field of fields.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type]), input[type='text'], textarea")) look(field.value, () => field);
   return found;
 }
