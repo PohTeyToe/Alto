@@ -93,7 +93,7 @@ const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").
 
 /**
  * Removes an app (Apps → Remove): its files on this device, their data and its code. LiveWorkers stay on their hosts.
- * `asked`: the install it was asked for; the app installed again since, at any moment of this, stays (apps.ts replaced).
+ * `asked`: the install it was asked for; the app installed again since, at any moment of this, stays (apps/records/model.ts replaced).
  * `confirmed`: the files on this device the confirm counted (removeAppConfirm's `local`); when there are others now
  * (a file made in another window), nothing is removed, so the person is asked again. Fewer is no reason to stop: a
  * removal that was cut short and goes on finds the ones it deleted gone. `begunBefore`: an earlier try, cut short, may have

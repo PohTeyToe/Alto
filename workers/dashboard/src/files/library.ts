@@ -869,7 +869,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     return r.folder ? { folder: { ...r.folder, host: CLOUD } } : {};
   }
   if (op === "home") {
-    // Add to Home: an icon there for a file (by its key) or a folder (by its host and id), which opens it (apps.ts
+    // Add to Home: an icon there for a file (by its key) or a folder (by its host and id), which opens it (shell/home/layout.ts
     // HomePin). Home keeps its name and where it is, nothing of what is in it. `added`: false when it was there already.
     if (typeof msg.id === "string") {
       const host = str(msg.host) ?? CLOUD;

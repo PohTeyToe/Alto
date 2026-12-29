@@ -348,7 +348,7 @@ async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuf
 
 /**
  * A late feed answer must never undo a channel change, manual install, or newer queued build. `meta`: the queued
- * build's name and icon, which the app's lists show until it applies (apps.ts asQueued).
+ * build's name and icon, which the app's lists show until it applies (apps/records/model.ts asQueued).
  */
 async function queueUpdate(app: InstalledApp, build: NonNullable<UpdateState["pending"]>, meta: { name?: string; icon?: string }, pendingBundle?: InstalledApp["pendingBundle"]): Promise<CheckResult> {
   const pending = { ...build, name: meta.name ?? app.name, icon: meta.icon };

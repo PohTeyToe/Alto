@@ -18,7 +18,7 @@ export interface ForkApp {
   /** The did:key this device signed it with, when it did. */
   signedHere?: string;
   heritage?: Heritage[];
-  /** What it ran as before (apps.ts movedFromOf reads both): a fork made then names one of those DIDs. */
+  /** What it ran as before (apps/records/model.ts movedFromOf reads both): a fork made then names one of those DIDs. */
   movedFrom?: InstalledApp["movedFrom"];
   formerOrigins?: InstalledApp["formerOrigins"];
 }

@@ -81,7 +81,7 @@ export const FOR_EVERYONE = [...FOR_GUESTS, CHAT_ENTRY];
 /**
  * The store's apps Home has an icon for before they are here, by that icon's key, which stays the app's once it is here:
  * so its place, and its removal, are kept whether it is installed, updated or moved to another DID. Browse and Alto
- * examples start at Home's end, Files in Browse alone (apps.ts LAST, TUCKED below).
+ * examples start at Home's end, Files in Browse alone (shell/home/layout.ts LAST, TUCKED below).
  */
 export const SLOTS: Record<string, string> = {
   browse: BROWSE_ENTRY.id,
@@ -103,7 +103,7 @@ export const STARTER = "starter:";
 /** That key for the app `did`: by the oldest DID it had, so where it was put, and that it was taken off, outlast its move. */
 export const starterKey = (did: string) => STARTER + firstPartyDids(did).at(-1);
 
-/** The keys of the icons that stand for the app `did` while it isn't here: none for most. Removing the app takes them off Home too (apps.ts removeApp), and adding it, however it is added, puts them back (addApp). */
+/** The keys of the icons that stand for the app `did` while it isn't here: none for most. Removing the app takes them off Home too (apps/records/remove.ts removeApp), and adding it, however it is added, puts them back (addApp). */
 export function standInKeys(did: string): string[] {
   const dids = firstPartyDids(did);
   return [...Object.keys(SLOTS).filter((key) => dids.includes(SLOTS[key]!)), ...STARTERS.filter((e) => dids.includes(e.id)).map((e) => starterKey(e.id))];
