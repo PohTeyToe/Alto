@@ -1,5 +1,5 @@
 // Refuses a landing with a piece the registry can't serve, or that a server can't render (scripts/pre-push.sh). The deploy
-// only warns of one (serve.ts).
+// warns of one it can't serve (serve.ts), and doesn't ask whether a server renders them.
 import { problems } from "./serve.ts";
 
 const found = await problems();

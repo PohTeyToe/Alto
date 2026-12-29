@@ -3,8 +3,8 @@
 // apart from Alto. And the budget: how much script such a page may start with. It is all about being quick, so a build
 // that makes it load more fails, and says what is in it.
 import { join } from "node:path";
-import { brotliCompressSync, constants } from "node:zlib";
 import type { Plugin, Rolldown } from "vite";
+import { squeezed } from "./brotli.ts";
 import { MINI_APPS, miniAt, miniRoot, type MiniApp } from "../../workers/dashboard/src/mini/apps.ts";
 
 const PAGE = "app/index.html";
@@ -40,8 +40,14 @@ export function startsWith(entry: string) {
 }
 
 export function mini(): Plugin {
+  /** The budget's answer, awaited once the build has written its output (as scripts/build/after-build.ts says why). */
+  let budget: Promise<void> | undefined;
+  let written = false;
   return {
     name: "alto-mini",
+    buildStart: () => void ((budget = undefined), (written = false)),
+    writeBundle: () => void (written = true),
+    closeBundle: async () => void (written && (await budget)),
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? "/", "http://localhost");
@@ -70,7 +76,9 @@ export function mini(): Plugin {
         if (page?.type !== "asset") throw new Error(`alto-mini: the build has no ${PAGE}.`);
         const html = typeof page.source === "string" ? page.source : new TextDecoder().decode(page.source);
         delete bundle[PAGE];
-        withinBudget(html, bundle);
+        // Its sizes are the compressed files', which take over a second to make new (brotli.ts): the build goes on meanwhile.
+        budget = withinBudget(html, bundle);
+        budget.catch(() => {});
         for (const app of MINI_APPS) {
           this.emitFile({ type: "asset", fileName: `app/${app.path}/index.html`, source: named(html, app) });
           this.emitFile({ type: "asset", fileName: `app/${app.path}/manifest.webmanifest`, source: JSON.stringify(manifest(app)) });
@@ -80,13 +88,14 @@ export function mini(): Plugin {
   };
 }
 
-function withinBudget(html: string, bundle: Rolldown.OutputBundle): void {
-  const small = (data: string | Uint8Array) => brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY } }).length;
-  const files = [...new Set([...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]!))].map((name) => {
+async function withinBudget(html: string, bundle: Rolldown.OutputBundle): Promise<void> {
+  // Each file as it is now: the bundle may change after this.
+  const made = [...new Set([...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]!))].map((name) => {
     const file = bundle[name];
     if (!file) throw new Error(`alto-mini: ${name} isn't in the build.`);
-    return { name, bytes: small(file.type === "chunk" ? file.code : file.source), modules: file.type === "chunk" ? file.modules : {} };
+    return { name, small: squeezed(Buffer.from(file.type === "chunk" ? file.code : file.source)), modules: file.type === "chunk" ? { ...file.modules } : {} };
   });
+  const files = await Promise.all(made.map(async ({ small, ...f }) => ({ ...f, bytes: (await small).length })));
   const total = files.reduce((sum, f) => sum + f.bytes, 0);
   const kb = (bytes: number) => `${(bytes / 1000).toFixed(1)} KB`;
   console.log(`  An app by itself starts with ${kb(total)} (at most ${kb(BUDGET)})`);

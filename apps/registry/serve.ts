@@ -14,7 +14,7 @@ async function unrendered(): Promise<string[]> {
   return module.failed;
 }
 
-/** What is wrong with the pieces, for who lands them (check.ts). */
+/** What is wrong with the pieces, for who lands them (check.ts). Not asked at a build: rendering them all takes most of a second of every deploy, and only a landing can do something about it. */
 export const problems = async (): Promise<string[]> => [...(await registry()).left, ...(await unrendered())];
 
 /** Loud, and no more: a piece must never hold back a deploy, which has everybody's fixes in it. */
@@ -32,7 +32,6 @@ export function altoRegistry(): Plugin {
     async writeBundle() {
       try {
         await write();
-        warn("these pieces are served, but a server (Next.js) can't render them:", await unrendered());
       } catch (e) {
         warn("not all of it is served:", [String(e)]);
       }
