@@ -15,7 +15,7 @@
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
 import type { InstalledApp } from "./apps";
 import { isGuestApp } from "./guest";
-import { CloudError, dropCloudTreeCache, guestOf, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
+import { CloudError, dropCloudTreeCache, guestOf, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { noAnswer, readRefusal } from "./cloud-refusal";
 import { unpressed } from "./first-open";
 import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
@@ -32,6 +32,7 @@ import { controlCall } from "../../../../packages/sdk/src/dbat";
 import { readManifest } from "../../../../packages/app-bundle/src/swbn/manifest";
 import type { McpEvent, McpListing, McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { withoutTryFiles } from "./try-list";
+import { liveWorkerLink } from "../files/sharing/links";
 
 /** What the bridge needs to know about the app on the other end. */
 export interface BackendApp {

@@ -14,7 +14,7 @@ import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
 import { typedSegments } from "../../lib/address";
 import { getApp, type AppSummary } from "../../lib/apps";
 import { shareCall, type FileApp } from "../../lib/backend";
-import { CloudError, personByHandle, shareLink, useAccount } from "../../lib/cloud";
+import { CloudError, personByHandle, useAccount } from "../../lib/cloud";
 import { leaveAsk } from "../trash/delete-question";
 import { fileApp } from "../file-app";
 import { handOverOf, handOvers, takeBackHandOver, wouldTakeOver, type Declined, type HandOverLook } from "./hand-over";
@@ -34,6 +34,7 @@ import { Icon } from "../../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { pageSkeletonLines, pageSkeletonRow } from "../../components/looks";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
+import { shareLink } from "./links";
 
 const sharingStatus = "sharing-status flex-1 min-w-0 m-0 text-ui text-muted-foreground";
 

@@ -2,14 +2,7 @@ import { useEffect, useState } from "react";
 import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { getApp, listApps, openedHere, type AppSummary } from "../lib/apps";
-import {
-  CloudError,
-  cloudBundleInfo,
-  fetchCloudBundle,
-  latestCloudBundle,
-  loadAccount,
-  liveWorkerStartPath,
-} from "../lib/cloud";
+import { CloudError, cloudBundleInfo, fetchCloudBundle, latestCloudBundle, loadAccount } from "../lib/cloud";
 import { findOrCreateLiveFile } from "../lib/live-files";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { loadHosts } from "../runtime/live-workers/saved-hosts";
@@ -37,6 +30,7 @@ import { appUrl, cleanAppPath } from "../shell/tabs/navigation/location";
 import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { pageWait, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
+import { liveWorkerStartPath } from "../files/sharing/links";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 //
