@@ -1,5 +1,5 @@
 import { done, META, HOME_HIDDEN, req, transaction } from "../../lib/db";
-import { CHAT_ENTRY, SLOTS, TUCKED, slotKeys } from "../../lib/public-apps";
+import { neverOnHome, SLOTS, TUCKED, slotKeys } from "../../lib/public-apps";
 import { STORE_ID } from "../tabs/tab-ids";
 import { notifyAppsChanged, listApps } from "../../apps/records/store";
 import { sortApps, iconNames, placed, renamed, ORDER_KEY, DOCK_KEY, getHomeLayout, standInsOf, putHidden, type HomePin, PINS_KEY, pinKey, WELCOME_FILE, pinsOf, getHomePins } from "./layout";
@@ -51,7 +51,7 @@ export async function setAppsOrder(ids: readonly string[], store: boolean): Prom
   /** The ones in that list: it has no Chat, or whichever app is the assistant. */
   const inList = apps.filter((a) => listedIds.has(a.id));
   const before = new Set([...saved.order, ...(saved.dock ?? [])]);
-  const none = new Set([...(saved.hidden ?? []), ...TUCKED, ...apps.filter((a) => a.bundleId === CHAT_ENTRY.id).map((a) => a.id)]);
+  const none = new Set([...(saved.hidden ?? []), ...TUCKED, ...apps.filter(neverOnHome).map((a) => keyOf(a.id))]);
   const moved = ids.map(keyOf);
   const on = moved.filter((k) => !none.has(k));
   // Every icon Home may have, as it adds them: which of them it shows now is the page's to say.

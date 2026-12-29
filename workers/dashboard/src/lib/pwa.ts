@@ -12,10 +12,10 @@ import { onActivity, workInFlight } from "./work";
 interface PwaState {
   /** A new version is installed and waiting for a reload. */
   updateReady: boolean;
-  /** The person put its toast away (apps/updates/update.tsx): until a newer one. Alto Desktop's own update has the same apart. */
+  /** The person put its toast away (apps/updates/update.tsx): until a newer one. Alto Desktop's own update has the same apart, until the page loads again: it says that a copy is ready, not which. */
   updateDismissed: boolean;
   desktopDismissed: boolean;
-  /** They saw it among their notifications (shell/notices): it is new there until then, or a newer one. */
+  /** They saw it among their notifications (shell/notices): it is new there until then, or a newer one (Alto Desktop's: until the page loads again). */
   updateSeen: boolean;
   desktopSeen: boolean;
 }
@@ -353,7 +353,7 @@ export function applyUpdate() {
   setTimeout(() => activating || location.reload(), RELOAD_WAIT_MS);
 }
 
-/** Puts the update's toast away until a newer version. This one still applies as it would: hidden, or at the next load. */
+/** Puts the update's toast away until a newer version (Alto Desktop's: until the page loads again). This one still applies as it would: hidden, or at the next load. */
 export const dismissUpdate = (desktop: boolean) => set(desktop ? { desktopDismissed: true } : { updateDismissed: true });
 /** They look at it among their notifications: its toast goes too. */
 export const sawUpdate = (desktop: boolean) => set(desktop ? { desktopDismissed: true, desktopSeen: true } : { updateDismissed: true, updateSeen: true });
