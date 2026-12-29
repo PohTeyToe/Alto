@@ -148,6 +148,44 @@ export interface CommunityFile {
   atomic: <T>(fn: () => T) => T;
 }
 
+/** Shared host helpers and state passed into Community's command modules. */
+export interface CommunityDeps {
+  file: CommunityFile;
+  state: State;
+  mounted: Set<string>;
+  open: Map<string, Map<string, StatewireHost.Attach | undefined>>;
+  reject: (message: string, code: string) => never;
+  wait: (s: number) => string;
+  rankOf: (ctx: StatewireHost.Ctx) => Rank;
+  isAdmin: (ctx: StatewireHost.Ctx) => boolean;
+  admin: (ctx: StatewireHost.Ctx, what: string) => void;
+  within: (caller: StatewireHost.Caller, channel: string, thread?: string) => void;
+  writer: (ctx: StatewireHost.Ctx, what: string) => { id: string; kind: "person" | "agent" };
+  note: (saw: Saw | undefined, ...what: string[]) => void;
+  unchanged: (saw: Saw | undefined, what: string, why: string) => void;
+  unchangedParts: <P extends string>(saw: Saw | undefined, what: string, parts: P[], names: Record<P, string>, one: (part: P) => string) => void;
+  isLate: (ctx: StatewireHost.Ctx, saw: Saw | undefined) => saw is Saw;
+  checkId: (id: unknown, what: string) => string;
+  channelOf: (ref: unknown) => Channel;
+  threadOf: (id: unknown) => Thread;
+  streamOf: (ref: unknown) => { id: string; channel: string; thread?: Thread };
+  tagsOf: (raw: unknown, from?: string[]) => string[];
+  text: (raw: unknown, max: number, what: string, required?: boolean) => string;
+  remount: (id: string) => void;
+  unmount: (id: string) => void;
+  mark: (user: string, stream: string, id: string, n: number) => void;
+  unreadAgain: (user: string) => void;
+  unreadGone: () => void;
+  live: () => Agent[];
+  endAgent: (a: Agent, gone?: boolean) => void;
+  freshStream: (id: string) => void;
+  relast: (c: Channel) => void;
+  siblings: (category: string | null) => Channel[];
+  refresh: () => Promise<unknown>;
+  line: (user: string, what: "joined" | "left" | "removed", at: number) => void;
+  orderOf: (id: unknown, stream: string, what: string) => number;
+}
+
 const reject = (message: string, code: string): never => {
   throw new StatewireReject(message, { code });
 };
@@ -319,7 +357,7 @@ const CommunityHost = resource((file: CommunityFile) => {
   };
   const siblings = (category: string | null) => inOrder(state.channels, category);
   /** Who is or was on the file, as Alto has them now, with the file's word on each. */
-  const refresh = () =>
+  const refresh = (): Promise<unknown> =>
     file.people().then(
       (people) => commands.as(commands.self).people(people),
       () => {},
@@ -339,7 +377,7 @@ const CommunityHost = resource((file: CommunityFile) => {
     return m && (m.thread ?? m.channel) === stream ? m.n : reject(`${what} names a message of this channel or thread.`, "not-found");
   };
 
-  const deps = { file, state, mounted, open, reject, wait, rankOf, isAdmin, admin, within, writer, note, unchanged, unchangedParts, isLate, checkId, channelOf, threadOf, streamOf, tagsOf, text, remount, unmount, mark, unreadAgain, unreadGone, live, endAgent, freshStream, relast, siblings, refresh, line, orderOf };
+  const deps: CommunityDeps = { file, state, mounted, open, reject, wait, rankOf, isAdmin, admin, within, writer, note, unchanged, unchangedParts, isLate, checkId, channelOf, threadOf, streamOf, tagsOf, text, remount, unmount, mark, unreadAgain, unreadGone, live, endAgent, freshStream, relast, siblings, refresh, line, orderOf };
 
   const commands = useStatewireCommands({
     /** The caller's own id, which the page reads its markers and name by, and the file's clock (Saw's `at`). One the member list doesn't have yet is looked up. */

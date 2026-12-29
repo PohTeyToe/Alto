@@ -1,40 +1,10 @@
 import type { StatewireHost } from "statewire/host";
-import { LIMITS, STREAM_SIZE, suggestedTitle, type Agent, type Channel, type Mention, type Message, type Pin, type Saw, type State, type Thread } from "../../shared/community";
+import { LIMITS, STREAM_SIZE, suggestedTitle, type Channel, type Mention, type Message, type Pin, type Saw, type Thread } from "../../shared/community";
 import { EVERYONE, EVERYONE_NAME, mentionsIn } from "../../shared/mentions";
-import type { Commands, CommunityFile } from "./host";
+import type { Commands, CommunityDeps } from "./host";
 
 /** One emoji, whole: a flag, a family or a skin tone is one too. */
 export const EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
-
-export interface MessageCommandDeps {
-  file: CommunityFile;
-  state: State;
-  reject: (message: string, code: string) => never;
-  wait: (s: number) => string;
-  isAdmin: (ctx: StatewireHost.Ctx) => boolean;
-  admin: (ctx: StatewireHost.Ctx, what: string) => void;
-  within: (caller: StatewireHost.Caller, channel: string, thread?: string) => void;
-  writer: (ctx: StatewireHost.Ctx, what: string) => { id: string; kind: "person" | "agent" };
-  note: (saw: Saw | undefined, ...what: string[]) => void;
-  unchanged: (saw: Saw | undefined, what: string, why: string) => void;
-  unchangedParts: <P extends string>(saw: Saw | undefined, what: string, parts: P[], names: Record<P, string>, one: (part: P) => string) => void;
-  isLate: (ctx: StatewireHost.Ctx, saw: Saw | undefined) => saw is Saw;
-  checkId: (id: unknown, what: string) => string;
-  channelOf: (ref: unknown) => Channel;
-  threadOf: (id: unknown) => Thread;
-  streamOf: (ref: unknown) => { id: string; channel: string; thread?: Thread };
-  tagsOf: (raw: unknown, from?: string[]) => string[];
-  text: (raw: unknown, max: number, what: string, required?: boolean) => string;
-  remount: (id: string) => void;
-  unmount: (id: string) => void;
-  mark: (user: string, stream: string, id: string, n: number) => void;
-  unreadAgain: (user: string) => void;
-  unreadGone: () => void;
-  live: () => Agent[];
-  freshStream: (id: string) => void;
-  relast: (c: Channel) => void;
-  orderOf: (id: unknown, stream: string, what: string) => number;
-}
 
 type MessageCommands = Pick<Commands, "history" | "message" | "send" | "discard" | "edit" | "delete" | "threadNew" | "postNew" | "threadEdit" | "react" | "pin" | "pinned">;
 
@@ -66,7 +36,7 @@ export function messageCommands({
   freshStream,
   relast,
   orderOf,
-}: MessageCommandDeps): MessageCommands {
+}: CommunityDeps): MessageCommands {
   /** Refuses someone who may not write in `c`, whoever's turn it is. */
   const mayPost = (ctx: StatewireHost.Ctx, c: Channel) => {
     if (c.adminsOnly && !isAdmin(ctx)) reject(`Only the owner and admins post in #${c.name}.`, "admins-only");

@@ -1,26 +1,6 @@
 import type { StatewireHost } from "statewire/host";
-import { channelName, LIMITS, moveChannel, place, SLOW, type Category, type Channel, type Saw, type State } from "../../shared/community";
-import type { ChannelSettings, Commands, CommunityFile } from "./host";
-
-export interface ChannelCommandDeps {
-  file: CommunityFile;
-  state: State;
-  reject: (message: string, code: string) => never;
-  wait: (s: number) => string;
-  admin: (ctx: StatewireHost.Ctx, what: string) => void;
-  note: (saw: Saw | undefined, ...what: string[]) => void;
-  unchanged: (saw: Saw | undefined, what: string, why: string) => void;
-  unchangedParts: <P extends string>(saw: Saw | undefined, what: string, parts: P[], names: Record<P, string>, one: (part: P) => string) => void;
-  isLate: (ctx: StatewireHost.Ctx, saw: Saw | undefined) => saw is Saw;
-  checkId: (id: unknown, what: string) => string;
-  channelOf: (ref: unknown) => Channel;
-  tagsOf: (raw: unknown, from?: string[]) => string[];
-  text: (raw: unknown, max: number, what: string, required?: boolean) => string;
-  unmount: (id: string) => void;
-  unreadGone: () => void;
-  freshStream: (id: string) => void;
-  siblings: (category: string | null) => Channel[];
-}
+import { channelName, LIMITS, moveChannel, place, SLOW, type Category, type Channel, type Saw } from "../../shared/community";
+import type { ChannelSettings, Commands, CommunityDeps } from "./host";
 
 type ChannelCommands = Pick<Commands, "channelNew" | "channelEdit" | "channelMove" | "channelDelete" | "categoryNew" | "categoryRename" | "categoryMove" | "categoryDelete">;
 
@@ -42,7 +22,7 @@ export function channelCommands({
   unreadGone,
   freshStream,
   siblings,
-}: ChannelCommandDeps): ChannelCommands {
+}: CommunityDeps): ChannelCommands {
   const categoryOf = (id: unknown): Category => state.categories.find((c) => c.id === id) ?? reject("No such category here.", "not-found");
   /** A channel's name as it is kept, checked: not empty, not too long, not another channel's. */
   const nameFor = (raw: unknown, self?: string): string => {

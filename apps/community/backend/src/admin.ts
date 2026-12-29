@@ -1,31 +1,9 @@
 import type { StatewireHost } from "statewire/host";
-import { AGENT_ID, AGENT_RULES, agentName, LIMITS, type Agent, type Saw, type State } from "../../shared/community";
+import { AGENT_ID, AGENT_RULES, agentName, LIMITS, type Agent, type Saw } from "../../shared/community";
 import { PARTS_CHARS, type CopyPart } from "../../shared/copy-format";
 import { EVERYONE_NAME } from "../../shared/mentions";
 import { BadCopy, Import } from "./copy";
-import type { Commands, CommunityFile, Rank } from "./host";
-
-export interface AdminCommandDeps {
-  file: CommunityFile;
-  state: State;
-  mounted: Set<string>;
-  open: Map<string, Map<string, StatewireHost.Attach | undefined>>;
-  reject: (message: string, code: string) => never;
-  rankOf: (ctx: StatewireHost.Ctx) => Rank;
-  admin: (ctx: StatewireHost.Ctx, what: string) => void;
-  writer: (ctx: StatewireHost.Ctx, what: string) => { id: string; kind: "person" | "agent" };
-  note: (saw: Saw | undefined, ...what: string[]) => void;
-  unchanged: (saw: Saw | undefined, what: string, why: string) => void;
-  unchangedParts: <P extends string>(saw: Saw | undefined, what: string, parts: P[], names: Record<P, string>, one: (part: P) => string) => void;
-  checkId: (id: unknown, what: string) => string;
-  text: (raw: unknown, max: number, what: string, required?: boolean) => string;
-  remount: (id: string) => void;
-  unmount: (id: string) => void;
-  live: () => Agent[];
-  endAgent: (a: Agent, gone?: boolean) => void;
-  refresh: () => Promise<unknown>;
-  line: (user: string, what: "joined" | "left" | "removed", at: number) => void;
-}
+import type { Commands, CommunityDeps } from "./host";
 
 type AdminCommands = Pick<Commands, "communityEdit" | "importPart" | "importDone" | "agentAdd" | "agentEdit" | "agentRemove" | "agentsGone" | "setAdmin" | "kick" | "unkick">;
 
@@ -49,7 +27,7 @@ export function adminCommands({
   endAgent,
   refresh,
   line,
-}: AdminCommandDeps): AdminCommands {
+}: CommunityDeps): AdminCommands {
   /** Tells an agent where it is and what it may do there. */
   const sayBound = (a: Agent) =>
     file.events.emit("bound", { session: state.sessions[a.by]![a.id]!, name: a.name, channels: a.channels.flatMap((id) => state.channels.filter((c) => c.id === id).map((c) => ({ id, name: c.name }))), hears: a.mode, rules: AGENT_RULES, at: a.at });
