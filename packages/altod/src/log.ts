@@ -62,5 +62,11 @@ export function printableError(e: unknown): string {
     result += "\ncaused by ";
     e = cause;
   }
-  return result + printable(String(e));
+  let value: string;
+  try {
+    value = String(e);
+  } catch {
+    return result + "[unprintable value]";
+  }
+  return result + printable(value);
 }
