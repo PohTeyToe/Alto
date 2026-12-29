@@ -21,11 +21,12 @@ import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from ".
 import { canRename, changeFile } from "../../files/change-file";
 import { useAccount } from "../../account/session";
 import { openApp } from "../../files/opening/open-app";
-import { appOnHome, isOnHome, removeListed } from "../../files/library";
+import { removeListed } from "../../files/library";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/select-bar";
+import { useHomeItem } from "../../components/home-item";
 import { PinButton } from "../../components/pin-button";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { noteAppOpened } from "../../lib/opened-apps";
@@ -245,11 +246,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const pin = app ? appPin(app.id) : "";
   /** Whether it has tools for agents, from its build. */
   const serves = useMemo(() => !!app && servesMcp(app), [app]);
-  /** Whether its icon is on Home, read as its menu opens. */
-  const [onHome, setOnHome] = useState<boolean>();
-  useEffect(() => {
-    if (appMenu && pin) void isOnHome(pin).then(setOnHome, () => {});
-  }, [appMenu, pin]);
+  const homeItem = useHomeItem();
   /** Remove, as Home has it: its question first, then the app goes and its page with it. */
   const [removing, setRemoving] = useState<{ title: string; text: string; action: string; answer: (yes: boolean) => void } | null>(null);
   const remove = async () => {
@@ -610,11 +607,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                   Open…
                 </MenuItem>
               )}
-              {onHome !== undefined && (
-                <MenuItem icon={onHome ? "view-off" : "home-01"} onClick={() => void appOnHome(pin, !onHome).catch((e: unknown) => setFailed(why(e)))}>
-                  {onHome ? "Hide from Home" : "Show on Home"}
-                </MenuItem>
-              )}
+              {homeItem(app)}
               <MenuSeparator />
               <MenuItem icon="delete-02" danger onClick={() => void remove()}>
                 Remove

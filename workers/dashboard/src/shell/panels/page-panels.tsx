@@ -325,7 +325,7 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
     },
   });
   const openMine = (app: AppSummary) => open(() => openApp(app.id));
-  const acts = useAppActs(apps ?? [], { openApp: openMine, open, removes: true, fail: failed });
+  const acts = useAppActs(apps ?? [], { openApp: openMine, open, fail: failed });
   const at = (of: string) => (e: MouseEvent) => {
     e.preventDefault();
     setMenu({ of, x: e.clientX, y: e.clientY });

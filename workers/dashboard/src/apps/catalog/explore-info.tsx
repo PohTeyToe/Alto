@@ -20,7 +20,7 @@ import { onAppsChanged } from "../records/store";
 import { CloudError } from "../../platform/cloud/request";
 import { useAccount } from "../../account/session";
 import { stillComing, type FileTree } from "../../files/listing/tree";
-import { appOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../../files/library";
+import { listedOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../../files/library";
 import { openOther, OTHER } from "./other-apps";
 import { usePinned } from "../../lib/pinned";
 import { tryApp } from "../../runtime/sandbox/sandbox";
@@ -257,7 +257,7 @@ export function ExploreInfo({ shown: { did, app: listed }, add, adding, onShow }
               }
               open={!app.away ? () => void launch(app.key.slice("app:".length)) : said ? () => void openOther(app.key).then(goFromHere(), failed) : undefined}
               pin={app.away ? undefined : { on: pinned.includes(app.key), set: (on) => void pinListed(app.key, on).catch(failed) }}
-              home={(!app.away || app.otherDevice) && !app.tucked ? { on: !!app.onHome, set: (on) => change({ onHome: on || undefined }, appOnHome(app.key, on)) } : undefined}
+              home={(!app.away || app.otherDevice) && !app.tucked ? { on: !!app.onHome, set: (on) => change({ onHome: on || undefined }, listedOnHome(app.key, on)) } : undefined}
               add={app.away && !app.soon && listed && (said || !signedIn) ? () => add(listed) : undefined}
               adding={!!listed && adding(listed)}
               fork={app.forkable && (() => void forkListed(app.key, (forked) => new Promise((answer) => window.dispatchEvent(new CustomEvent<ForkAsk>(OPEN_FORK, { detail: { app: forked, answer } })))).catch(failed))}

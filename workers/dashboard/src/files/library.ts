@@ -8,7 +8,7 @@
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
 import { drawn } from "../runtime/sandbox/picture";
-import { addHomePin, forgetFavorites, hideFromHome, oldFavorites, removeHomePins, showOnHome } from "../shell/home/actions";
+import { addHomePin, appOnHome, forgetFavorites, oldFavorites, removeHomePins } from "../shell/home/actions";
 import { getApp, listApps } from "../apps/records/store";
 import { getHomeLayout, getHomePins, PIN, pinKey, type HomePin, type SavedHome } from "../shell/home/layout";
 import { sourceLabel, type AppSummary, type InstalledApp } from "../apps/records/model";
@@ -347,21 +347,12 @@ function sizeAgain(id: string): Pick<HomePin, "view"> {
 /** What Browse's Add to Home and Remove from Home open for an app, before its key. `appsHome` in alto.files.all() says this shell has them. */
 export const APP_ON_HOME = "app-on-home:";
 export const APP_OFF_HOME = "app-off-home:";
-/** Puts an app's icon on Home, or takes it off: by its slot's key where it is one of Home's own (lib/public-apps.ts SLOTS), else by its id. */
-export async function appOnHome(key: string, on: boolean): Promise<void> {
+/** Puts the icon of an app that Library lists on Home, or takes it off. */
+export async function listedOnHome(key: string, on: boolean): Promise<void> {
   if (key.startsWith(OTHER)) return otherOnHome(key, on);
-  const apps = await listApps();
-  const app = apps.find((a) => APP + a.id === key);
+  const app = (await listApps()).find((a) => APP + a.id === key);
   if (!app) throw new CloudError("no-app", "That app is gone.");
-  const slot = slotKeys(apps).get(app.id);
-  await (on ? showOnHome([app.id, ...(slot ? [slot] : [])]) : hideFromHome([slot ?? app.id]));
-}
-
-/** Whether an app's icon is on Home. */
-export async function isOnHome(key: string): Promise<boolean> {
-  const [apps, { hidden }] = await Promise.all([listApps(), getHomeLayout()]);
-  const id = key.slice(APP.length);
-  return ![id, slotKeys(apps).get(id)].some((k) => k && hidden?.includes(k));
+  await appOnHome(app.id, on);
 }
 
 /** What Library's Pin and Unpin open, before the thing's id there. `favorites` in alto.files.all(), as pins were called there first, says this shell has them. */

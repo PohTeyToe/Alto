@@ -698,7 +698,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
   /** An app's row: a file-based app's start page, where its files are, whatever of its is open; any other app as Home opens it. */
   const openOf = (app: AppSummary) => (app.extension ? goFromHere()(startId(app.id)) : void launch(app.id));
   // An app's menu, as Home's has it for one, and its App info.
-  const acts = useAppActs(apps, { openApp: openOf, open: (what) => void what().then(goFromHere(), failed), removes: true, fail: failed });
+  const acts = useAppActs(apps, { openApp: openOf, open: (what) => void what().then(goFromHere(), failed), fail: failed });
   const appParts = (app: AppSummary) => ({
     media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />,
     // Its start page, or the home file it opens on.

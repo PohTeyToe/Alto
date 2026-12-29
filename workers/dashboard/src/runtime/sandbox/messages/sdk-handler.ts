@@ -17,7 +17,7 @@ import { liveFileTitle } from "../../../files/livefile/names";
 import { loadTrash } from "../../../files/listing/tree";
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../../../files/app-scope";
 import { accountNeeded, createFile, pickFiles, saveFile } from "../../../files/picker/picker";
-import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, appSays } from "../../../files/library";
+import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, listedOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, appSays } from "../../../files/library";
 import { ADD, addOthers, openOther, OTHER } from "../../../apps/catalog/other-apps";
 import { isBrowseApp, mayListFiles } from "../../../lib/public-apps";
 import { showFor } from "../../../lib/store-shown";
@@ -340,7 +340,7 @@ export async function cloudRequest(
       }
       if (typeof msg.key === "string" && (msg.key.startsWith(APP_ON_HOME) || msg.key.startsWith(APP_OFF_HOME))) {
         const on = msg.key.startsWith(APP_ON_HOME);
-        await appOnHome(msg.key.slice((on ? APP_ON_HOME : APP_OFF_HOME).length), on);
+        await listedOnHome(msg.key.slice((on ? APP_ON_HOME : APP_OFF_HOME).length), on);
         return {};
       }
       if (typeof msg.key === "string" && msg.key.startsWith(DRAFT)) {
