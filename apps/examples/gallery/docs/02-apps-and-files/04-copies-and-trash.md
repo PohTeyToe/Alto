@@ -60,6 +60,15 @@ In **Library**, open the menu for a file you own and choose **Delete…**. Check
 
 To take an app off Home, [hide or remove the app](01-apps.md#hide-or-remove-an-app).
 
+## Delete a folder
+
+Open the folder’s menu in **Library** or under **Files** in the sidebar and choose **Delete**. An empty folder goes at once. If there are files in it, or in folders inside it, Alto lists them with a tick beside each.
+
+1. Leave the tick on files that should go to Trash. Clear it to keep a file: it moves to where the folder was.
+2. Choose **Delete folder**.
+
+Changed your mind? [Put a file back from Trash](#restore-from-trash) and its folder comes back with it.
+
 ## Restore from Trash
 
 Alto cloud keeps deleted files for **30 days**. You can put a file back even when [file storage is full](../01-start-here/05-accounts.md#free-up-file-storage). It already counts toward your limit.

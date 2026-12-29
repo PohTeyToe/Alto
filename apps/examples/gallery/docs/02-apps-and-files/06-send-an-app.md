@@ -16,7 +16,7 @@ Both downloads contain code your friend can read and pass on. Check for private 
 
 1. In your draft, choose **More → Add to home screen**. If you already added the app, choose **Update home screen app**. Open the Home copy and test it.
 2. On **Home**, right-click the app or touch and hold it. Choose **Download**. Send the `.wbn` file directly to your friend.
-3. They open **New**, choose **+ → Create** beside the search field, then **Open an app file → Choose a file**, and pick the `.wbn`. On a computer they can also drop it onto Home. Alto adds the app to Home and opens it.
+3. On Home, they right-click an empty part, or touch and hold it on a phone, choose **App file… → Choose a file** and pick the `.wbn`. On a computer they can also drop it onto Home. Alto adds the app to Home and opens it.
 
 ## Send a later change
 

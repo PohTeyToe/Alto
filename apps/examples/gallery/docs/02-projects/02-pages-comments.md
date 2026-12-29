@@ -22,7 +22,7 @@ Once you’ve agreed on an entrance, update the sentence. Choose **Resolve** in 
 
 ## Ask Alto to edit the page
 
-Choose the **face at the bottom right** of Pages. If you own the page or can edit it, try *Change the title to Saturday walk in the rain.* This assistant can make the change straight away. Coauthors see the new title. Viewers can ask questions but can’t make edits.
+Choose the **eyes at the bottom right** of Pages. If you own the page or can edit it, try *Change the title to Saturday walk in the rain.* This assistant can make the change straight away. Coauthors see the new title. Viewers can ask questions but can’t make edits.
 
 **Before you send**, check the comments too. Even if you select just one line, your [AI provider](../03-ai-and-agents/03-ai-and-voice.md) can receive the whole page, including code files and other people’s comments and replies. Resolving a thread leaves it available to the assistant.
 
@@ -57,4 +57,4 @@ Send `SKILL.md` to a teammate who uses an assistant that supports skills. The fi
 
 **The download is a copy.** If someone changes a rule, send a fresh copy. To work from the current page instead, [connect an agent to the file](../03-ai-and-agents/06-connect-an-agent.md) and ask it to read and use the skill.
 
-To [change the plan itself](#ask-alto-to-edit-the-page), open that page and use the face at the bottom right.
+To [change the plan itself](#ask-alto-to-edit-the-page), open that page and use the eyes at the bottom right.

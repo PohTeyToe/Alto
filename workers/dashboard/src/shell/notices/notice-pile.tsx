@@ -124,7 +124,7 @@ function useItems(notes: Note[] | undefined, update: Update, close: () => void) 
 
 const NONE = "No notifications.";
 
-/** The notifications in the page's corner, one on top of the rest (the kit's Suggestions): a press on one brings up the next, its arrow opens what it is about, and it is answered where it has a question, or put away for good. The last one put away, the corner is empty again. */
+/** The notifications under the bell, one on top of the rest (the kit's Suggestions): a press on one brings up the next, its arrow opens what it is about, and it is answered where it has a question, or put away for good. The last one put away, the corner is empty again. */
 export function NoticePile({ notes, update, close }: { notes?: Note[]; update: Update; close: () => void }) {
   const { items, open, dismiss } = useItems(notes, update, close);
   const pile = useRef<HTMLDivElement>(null);

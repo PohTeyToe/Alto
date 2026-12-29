@@ -22,7 +22,7 @@ const route: Place[] = [
   { label: "Sticky note", description: "Choose Sticky note or press N, then tap the board where you want a note.", desktop: [747, 512, 36, 36], phone: [255, 522, 36, 36] },
   { label: "Arrow", description: "Choose Arrow or press A, then drag from inside Station to inside Lake.", desktop: [687, 512, 36, 36], phone: [195, 522, 36, 36] },
   { label: "Select", description: "Choose Select or press V, then drag Lake. Look for the arrow to move with it.", desktop: [497, 512, 36, 36], phone: [35, 522, 36, 36] },
-  { label: "Rename", picture: "rename", description: "In Recents, open … beside the board. Choose Rename and enter Saturday route.", desktop: [258, 265, 172, 33], phone: [206, 295, 172, 33] },
+  { label: "Rename", picture: "rename", description: "In the sidebar, open … beside the board. Choose Rename and enter Saturday route.", desktop: [258, 265, 172, 33], phone: [206, 295, 172, 33] },
   { ...library[0], label: "Reopen", picture: "library", description: "In Library, double-click Saturday route.canvas under Files, or tap it on a phone. Check for both stops." },
   { label: "Share", description: "To invite someone, choose Share and enter their handle. Signed out, sign in there first.", desktop: [960, 47, 91, 38], phone: [348, 48, 36, 36] },
 ];
@@ -53,7 +53,7 @@ const skill: Place[] = [
   { label: "When to use", description: "Tell an assistant when to use these instructions. This line becomes the description in SKILL.md.", desktop: [120, 300, 303, 30], phone: [15, 277, 300, 31] },
   { label: "Page menu", description: "Open the title at the top left. On a narrow screen you might see only the first few letters.", desktop: [44, 48, 135, 36], phone: [45, 48, 105, 36] },
   { label: "Download", picture: "skill-save", description: "Choose Download, then Skill to save SKILL.md. Copy as Markdown puts the same instructions on your clipboard.", desktop: [270, 310, 186, 34], phone: [70, 311, 191, 33] },
-  { label: "Ask in Pages", description: "Owners and editors can ask the face at the bottom right to change this page. On a phone, the face beside + at the top opens Alto’s main assistant.", desktop: [912, 551, 48, 47], phone: [334, 504, 44, 44] },
+  { label: "Ask in Pages", description: "Owners and editors can ask the eyes at the bottom right to change this page. On a phone, the face beside + at the top opens Alto’s main assistant.", desktop: [912, 551, 48, 47], phone: [334, 504, 44, 44] },
 ];
 
 const tours = {

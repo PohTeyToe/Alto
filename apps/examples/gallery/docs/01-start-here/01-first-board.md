@@ -23,8 +23,8 @@ A blank board opens. Its tab says **Canvas.canvas** until you name it.
 
 ## Name it and find it again
 
-1. Open **Recents** in the sidebar. On a phone, open the top-left menu and expand **Recents**.
-2. Look for **…** beside your board. On a computer, point at the board’s name to see it. Choose **… → Rename**. Enter *Saturday route* and choose **Rename**. If your tab has a **Save** button, use that to name the board instead.
+1. Look under **Files** in the sidebar. On a phone, open the top-left menu and expand **Files**.
+2. Look for **…** beside your board. On a computer, point at the board’s name to see it. Choose **… → Rename**. Enter *Saturday route* and choose **Rename**. If a bar over the board has a **Save** button, use that to name the board instead.
 3. Close the board’s tab in Alto. Open **Library** in the sidebar or the phone menu, choose the **Files** tab and find **Saturday route.canvas**.
 4. Double-click it on a computer or tap it on a phone. If the board opens beside Library, choose **Open here** to give it the full window. Check for both notes and the arrow.
 

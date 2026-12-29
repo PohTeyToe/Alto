@@ -5,17 +5,25 @@ A file is one thing you can open again, such as a Canvas board or a Pages docume
 ## Create and name a file
 
 1. On Home, open the menu for an app such as **Canvas** with a right-click or a long press. Choose **New file**. If Canvas isn’t there, [add it from Explore](01-apps.md#pick-an-app).
-2. Make a change. For a draft, choose **Save** on its tab or beside its name on a phone. You can also press **⌘S** or **Ctrl+S**. Enter *Saturday route*, choose a folder and save.
-3. If the file already has a name and there’s no **Save** button, find it in **Recents**, choose **… → Rename** and call it *Saturday route*.
+2. Make a change. A draft has a bar over it that says it isn’t in a folder yet: choose **Save** there. You can also press **⌘S** or **Ctrl+S**. Enter *Saturday route*, choose a folder and save.
+3. If the file already has a name and there’s no **Save** button, find it under **Files** in the sidebar, choose **… → Rename** and call it *Saturday route*.
 4. Open **Library**, choose **Search** and type *Saturday route*. Double-click the result or tap it on a phone. If it opens beside Library, choose **Open here** for the full window.
 
 ![In Library, Canvas is an app. Saturday route.canvas is a board made with it. This device and Alto cloud are separate locations.](../screens/library.png)
 
 Some apps ask for a name up front. Others, like Stickies, take you back to one board. Those don’t need the draft step.
 
+## Use an app’s own page
+
+Open an app that keeps files, such as **Canvas** or **Pages**, from Home or **Apps** in the sidebar. Its page has your files made with it, and **New** makes another.
+
+- **Search** in the bar at the top finds a file by name. **Filter** narrows the page to one place, to drafts, to shared files or to one folder, when you have some.
+- Some apps have **templates** in a row over your files, such as the project and travel plans in Pages. Choose one to start a file from it.
+- The app’s name at the top left opens a panel with **Info**, **Permissions** and, for some apps, **Updates** and **Tools**.
+
 ## Find an unnamed draft
 
-In Alto cloud, a new document can already be keeping changes before you choose a name and folder. Look in **Recents** or **Library** for the app’s name or *Untitled*. A draft is marked **Draft**. Open it and use **Save**, or choose **Move to…** in its menu and pick a folder. Sharing a draft also asks you to save it.
+In Alto cloud, a new document can already be keeping changes before you choose a name and folder. Look under **Files** in the sidebar or in **Library** for the app’s name or *Untitled*. A draft is marked **Draft**. Open it and use **Save**, or choose **Move to…** in its menu and pick a folder. Sharing a draft also asks you to save it.
 
 **App drafts** in Library are **apps you’re building**. To see only those, choose the **Drafts** tab. Your document drafts are among your files.
 
@@ -39,7 +47,7 @@ If a location is offline or hasn’t responded, its files may be missing from th
 
 ## Organize the files you own
 
-In **Library → Alto cloud**, choose **New → Folder**. Use a file’s menu to **Rename…** or **Move to…** another folder. For a board on **This device**, [bring it into your account](../01-start-here/02-sign-in.md#bring-a-board-with-you) first.
+In **Library → Alto cloud**, choose **New → Folder**. Use a file’s menu to **Rename…** or **Move to…** another folder. A folder’s own menu has **Edit…** for its name, color and icon, and [**Delete**](04-copies-and-trash.md#delete-a-folder). For a board on **This device**, [bring it into your account](../01-start-here/02-sign-in.md#bring-a-board-with-you) first.
 
 Choose **Add to Home** on a file or folder for a shortcut. [Keep a board, PDF and checklist in one folder](07-project-folder.md) and share just the list.
 

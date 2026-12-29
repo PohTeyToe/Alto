@@ -36,7 +36,7 @@ Open your **Alto Cloud** account and check **Storage**. During the developer pre
 1. In **Manage accounts**, choose **Add account → Custom…**. Enter the address the host gave you, such as `home.example.com` or `you@home.example.com`.
 2. Choose **Continue**. Check the site, sign in there and approve Alto. If Alto couldn’t reach the host before you allowed it, choose **Continue** again.
 3. Back in **Manage accounts**, open the new account and choose **Make default** to put new files there. Existing files stay where they are. You can change the default back at any time.
-4. Open **Canvas** and choose **New**. Check that the host is ticked under **Keep it on**, or named after **Kept on** if it’s your only one. Then choose **Create**. Add a note and close the tab.
+4. Open **Canvas** and choose **New**. Check that **Keep it on** names the host, or pick it there. Then choose **Create**. Add a note and close the tab.
 5. In **Library**, open the host. Reopen the board and look for your note. If it opens beside Library, choose **Open here** for the full window.
 
 **Sign out** in an account’s settings disconnects this device from that host. Signing out of Alto Cloud leaves other hosts connected. If you [lose a device](04-devices.md#if-you-lose-a-device), end its sign-in on each host.

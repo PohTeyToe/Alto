@@ -204,7 +204,7 @@ const menuLink =
 /**
  * A phone's menu, which the header's first button opens: Base's NavBar as it is while collapsed (base-omega-six.vercel.app/NavBar,
  * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: the shell's
- * pages, each a row over a hairline; Pinned, Apps and Recents, each a row that folds its own open under it (MenuFold); Docs and Trash;
+ * pages, each a row over a hairline; Pinned, Files, Apps and Recents, each a row that folds its own open under it (MenuFold); Docs and Trash;
  * and at its foot New, a new tab, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
  * It has the focus as it opens, what it covers is inert (layout.tsx), and the button has the focus again as it closes.
  */

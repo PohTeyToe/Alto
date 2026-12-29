@@ -534,7 +534,7 @@ function useColumns(b: Browse, table: RefObject<HTMLElement | null>) {
 /** The same in one line, where there are no columns: in the list, a table with little room, and the gallery. */
 const lineOf = (b: Browse, entry: Entry): string => [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry), entry.kind === "trashed" && `${daysLeft(entry.file.purgeAt)} left`].filter(Boolean).join(" · ");
 
-// --- The menus. The bar has each of them, and a right press on the page all of them; a right press on a thing, and the
+// --- The menus. The bar has New and one Filter menu, of the look, the order and the filter; a right press on the page all of them; a right press on a thing, and the
 // "…" at the end of its row, have what can be done with it.
 
 /** The views there is room for. */

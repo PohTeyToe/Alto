@@ -24,9 +24,9 @@ An app can read what you give it and may send data to other services. Check **Ap
 
 ## Open an app from somewhere else
 
-For an [app page or `.wbn` download](08-open-a-link.md), use **Open in Alto** on the page, or open a new tab and choose **+ → Create**, then **Open an app file**. On a computer you can also drop a `.wbn` onto Home.
+For an [app page or `.wbn` download](08-open-a-link.md), use **Open in Alto** on the page, or right-click an empty part of Home, or touch and hold it on a phone, and choose **App file…**. On a computer you can also drop a `.wbn` onto Home.
 
-For a web app you visit at its own address, choose **+ → Create** in a new tab, then **Open by URL**. This follows what the publisher serves there. Some websites don’t support it.
+For a web app you visit at its own address, open the same menu on Home and choose **Open by URL…**. This follows what the publisher serves there. Some websites don’t support it.
 
 If Alto says **It came from a link**, check the app’s name. Choose **Open** to pick a file or make one. Some apps ask you to **Sign in** first.
 

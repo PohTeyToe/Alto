@@ -4,7 +4,7 @@ Add a map to [your first board](../01-start-here/01-first-board.md) and mark the
 
 ## Add a map
 
-1. Open **Saturday route** from **Recents** or **Library**. Leave room beside the two stops. On a computer, choose **Move the board** or hold Space and drag. On a phone, drag a blank part of the board.
+1. Open **Saturday route** from **Files** in the sidebar or from **Library**. Leave room beside the two stops. On a computer, choose **Move the board** or hold Space and drag. On a phone, drag a blank part of the board.
 2. Choose **Picture** in the bottom toolbar and pick an image. On a computer you can also drop a picture onto the board.
 3. Choose **Select**, then drag a corner to resize the image. If it covers your stops, choose **Arrange → Send to back**.
 4. Keep the map in place with **Arrange → Lock**. To move it again, select it and choose **Unlock**.

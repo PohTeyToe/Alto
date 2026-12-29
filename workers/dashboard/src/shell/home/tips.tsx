@@ -188,7 +188,7 @@ function tips(touch: boolean): Tip[] {
     },
     {
       title: "Ask Alto",
-      text: "Alto's eyes, in the corner, opens a chat with the assistant.",
+      text: "Alto's eyes, in the corner, open a chat with the assistant.",
       art: (
         // Ask Alto: its eyes, and what it asks.
         <span className={`${tipArt} tip-alto gap-2`}>

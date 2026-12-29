@@ -4,16 +4,17 @@ Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file
 
 ## Get back to something
 
-- **Home** brings back your desktop. The house at the start of the tabs does the same thing. On a phone, the menu at the top left has **Home**, **Explore**, **Library**, **Agents**, **Recents**, **Docs** and **Trash**, and **Pinned** and **Apps** once you have some.
+- **Home** brings back your desktop. On a computer it’s the name **Alto** at the top of the sidebar; on a phone, the house at the start of the tabs. The phone’s menu at the top left has **Explore**, **Library**, **Apps**, **Agents**, **Docs** and **Trash**, and **Pinned**, **Files** and your apps once you have some.
 - **All tabs** shows what’s still open. Closing an Alto tab leaves the file in place. If an app says it’s saving or offline, keep its tab open until it catches up.
-- **Apps** in the sidebar has the apps you added, also those you hide from Home. The arrow beside an app’s name shows its files.
-- **Recents** in the sidebar takes you straight to things you’ve opened here. For an older file, open **Library**, under **Explore**.
+- **Files** in the sidebar takes you straight to your files and folders. **Library**, under **Explore**, has every file.
+- **Apps**, in the list under **Files**, has the apps you added, also those you hide from Home.
+- For what you opened last, turn on **Recents**: choose **Filter and sort** beside **Files**, then **Show sections → Recents**.
 
 ## Which plus button?
 
 ![Library on a phone. The plus in the top bar is Alto’s. New is Library’s own, with its menu open.](../screens/upload.png)
 
-- The **+** in the **top bar** opens a new Alto tab. Type part of a name to find an app, file or setting. To [open a `.wbn`](../02-apps-and-files/08-open-a-link.md#i-got-a-download), choose **+ → Create** beside the search field, then **Open an app file**. On a computer, **New** in the sidebar opens the same tab.
+- The **+** in the **top bar** opens a new Alto tab. Type part of a name to find an app, file or setting. To [open a `.wbn`](../02-apps-and-files/08-open-a-link.md#i-got-a-download), go to Home instead: right-click an empty part of Home, or touch and hold it on a phone, and choose **App file…**. On a computer, **New** in the sidebar opens the same tab.
 - **Inside Library**, use **New** to make a folder or [upload a photo or PDF](../02-apps-and-files/05-upload.md). Check the folder name at the top before you upload.
 
 ## Make a file easy to reach

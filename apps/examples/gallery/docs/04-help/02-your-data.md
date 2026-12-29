@@ -29,7 +29,7 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 In [Stickies](../02-projects/00-stickies.md), new guest notes can move into the next person’s empty private board. If you chose **Keep them here**, the notes stay in this browser until someone agrees to move them. Anyone using the same profile can make that choice.
 
-A private cloud file still needs your account to open it. When you sign out, its name leaves the tabs, Recents, search and Home. This browser keeps it for when you sign in again.
+A private cloud file still needs your account to open it. When you sign out, its name leaves the tabs, the sidebar, search and Home. This browser keeps it for when you sign in again.
 
 1. [Move your boards](../01-start-here/02-sign-in.md#bring-a-board-with-you) and check your latest changes in **Library → Alto cloud** or on another device. For anything still under **This device**, use the app’s own download option if it has one, or copy out the content you need.
 2. If you made an app, open it in **Library**. Choose **Show code → Download zip**. [Try the ZIP on your own computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). It gives you the code for a new app. Only the original draft can update the app you already published.

@@ -8,7 +8,7 @@ You and your friend each need an [Alto account](../01-start-here/02-sign-in.md).
 
 1. Open **Library → Alto cloud**. In Library’s toolbar, choose **New → Folder**. Name it *Saturday walk*, pick the **Travel** icon and choose **Create**. The folder name can appear in a shared file’s address.
 2. Right-click the folder, or touch and hold it on a phone. Choose **Add to Home**. **Pin** adds it to the sidebar.
-3. Open the menu for *Saturday route.canvas*. Choose **Move to…**, open the **Alto cloud** menu, pick *Saturday walk* and choose **Move**. Library takes you into the folder.
+3. Open the menu for *Saturday route.canvas*. Choose **Move to…**, pick *Saturday walk* under **Move to** and choose **Move**. Library takes you into the folder.
 
 ## Add the timetable and checklist
 

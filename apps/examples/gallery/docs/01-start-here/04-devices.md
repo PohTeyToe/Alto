@@ -56,7 +56,7 @@ Choose **Sign in**. Your browser opens and brings you back to the app. Check the
 
 1. Sign in on the device where you want alerts. Open **Settings → Notifications**. On iPhone and iPad, use the Home Screen icon.
 2. Next to **This device**, choose **Turn on**. Allow notifications in the browser or device prompt too.
-3. Check **Settings → App permissions** for the individual app. Recent notices also appear in Alto: choose the bell beside your name.
+3. Check **Settings → App permissions** for the individual app. Recent notices also appear in Alto: choose the bell beside **Search**.
 
 Notifications may show on the lock screen. Choose **Turn off** to stop them here.
 
