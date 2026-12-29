@@ -34,7 +34,9 @@ export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bun
       if (app.bundleHash && (await bytesHash(new Uint8Array(bytes))) !== app.bundleHash) throw new Error(`${app.bundleUrl} isn't the build this app runs.`);
       return bytes;
     })();
-    pending.catch(() => fetched.delete(key));
+    pending.catch(() => {
+      if (fetched.get(key) === pending) fetched.delete(key);
+    });
     // A few at most: one per app whose backend needed it this session.
     if (fetched.size > 8) fetched.delete(fetched.keys().next().value!);
     fetched.set(key, pending);
