@@ -108,7 +108,10 @@ const listed = new Set<string>();
  * A draft made without an account (`guest`) is everybody's while nobody is signed in, and nobody's who is: theirs once they took it.
  *
  * As it is known now: read the files after it, never before, or one the list has just given its owner is taken for another's.
- * Only "ours" is listed. Only "others", once it is known who is signed in, is put away or refused (shownHere, AppHost).
+ * One somebody signed in began that isn't made yet (`unmade` with `of`) is theirs alone: "others" for anybody else and for nobody.
+ *
+ * Only "ours" is listed. Only "others", once it is known who is signed in, is put away or refused (shownHere, AppHost);
+ * such an unmade file also before that is known.
  */
 export async function whose(): Promise<(g: LiveFile) => "ours" | "others" | "unsure"> {
   const user = personHere();
@@ -196,7 +199,11 @@ export async function putLiveFile(g: LiveFile) {
 export async function getLiveFile(id: string): Promise<LiveFile | undefined> {
   return shownHere((await req((await store("readonly", LIVE_FILES)).get(id))) as LiveFile | undefined);
 }
-/** `g`, asked for by its id, unless it is another account's. That has to be known: whatever can't be read refuses nobody. */
+/**
+ * `g`, asked for by its id, unless it is another account's. That has to be known: whatever can't be read refuses nobody.
+ * But for a file somebody began that isn't made yet (`unmade` with `of`): refused to anybody else also while it can't be
+ * read who is signed in. Its owner may be refused so for a moment; the files are told as changed once they are known.
+ */
 export async function shownHere(g: LiveFile | undefined): Promise<LiveFile | undefined> {
   if (!g || (await whose())(g) === "ours") return g;
   if (!personKnown()) await loadAccount();
@@ -206,8 +213,7 @@ export async function shownHere(g: LiveFile | undefined): Promise<LiveFile | und
     is = await whose();
   }
   g = ((await req((await store("readonly", LIVE_FILES)).get(g.id))) as LiveFile | undefined) ?? g;
-  // One somebody began that isn't made yet (`unmade` with `of`) is on this device alone, where nothing else refuses it:
-  // shown to them only, also while it can't be read who is signed in and they were here last.
+  // It is on this device alone, where nothing else refuses it.
   if (g.unmade && g.of && is(g) === "others") return undefined;
   return personKnown() && is(g) === "others" ? undefined : g;
 }

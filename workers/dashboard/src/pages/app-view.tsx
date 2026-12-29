@@ -533,9 +533,12 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     let opened = false;
     let changed = false;
     const reread = () => void (appId && getApp(appId).then((a) => !cancelled && keep(a)));
-    void readPaneRecord(id)
+    /** No file of this id was here for the person as it was read: it may be theirs once it is read who is signed in (records.ts shownHere). */
+    let none = false;
+    const read = () => void readPaneRecord(id)
       .then(async ({ liveFile: g, installed: raw, grants: initialGrants }) => {
         if (cancelled) return;
+        none = !g;
         if (!g) return keep(undefined);
         appId = g.app;
         // A host's file of an app with no update feed: the build the host names first (appForHostFile).
@@ -568,6 +571,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         if (!appId) return shell();
         getApp(appId).then((a) => (a ? reportOpenRefusal(a, (e as { code?: unknown }).code, e.message, id) : shell()), shell);
       });
+    read();
     const woke = () => document.visibilityState === "visible" && opened && reread();
     document.addEventListener("visibilitychange", woke);
     // An update, push or promote can replace the bundle while the app is open.
@@ -575,8 +579,13 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       if (opened) reread();
       else changed = true;
     });
-    // A renamed live file shows its new title.
-    const offLiveFiles = onLiveFilesChanged(() => void getLiveFile(id).then((g) => !cancelled && g && setLiveFile(g)));
+    // A renamed live file shows its new title. One that wasn't here for the person before opens now.
+    const offLiveFiles = onLiveFilesChanged(() => void getLiveFile(id).then((g) => {
+      if (cancelled || !g) return;
+      if (!none) return setLiveFile(g);
+      none = false;
+      read();
+    }));
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", woke);
