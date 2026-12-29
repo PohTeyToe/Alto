@@ -56,10 +56,6 @@ export const QUEUE = {
 /** The commands that make a board. */
 export const wholeOf = ({ notes }: State): Sent[] => notes.map(({ id, color, x, y, text }) => ({ method: "add", params: [id, color, x, y, text] }));
 
-/** Where this browser keeps a board: the one made signed out, or a file's while it is on this device. */
-export const LOCAL_KEY = "stickies";
-export const localKey = (file?: string) => (file ? `${LOCAL_KEY}:${file}` : LOCAL_KEY);
-
 /** The stickies in a kept text, with those that are as they were in `was` the same ones; undefined when it holds none. */
 export function boardIn(text: string, was?: State): State | undefined {
   try {

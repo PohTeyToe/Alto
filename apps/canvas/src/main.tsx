@@ -25,7 +25,7 @@ import { DEFAULTS, type AgentNames, type Item, type Presence, type State } from 
 import type { Commands } from "../backend/src/host";
 import { Board, HERE, type Send } from "./board";
 import { LinkBoard } from "./link-board";
-import { dropKept, kept, LOCAL_KEY, LocalBoard, localKey, MOVE_WORDS, moveOf, unset } from "./local-board";
+import { dropKept, kept, LocalBoard, MOVE_WORDS, moveOf, unset } from "./local-board";
 import { batches, newId } from "./ops";
 import { fold, QUEUE } from "./queue";
 import { templateItems } from "./templates";
@@ -259,17 +259,13 @@ async function start(): Promise<Shown> {
   const template = await templateOnCard(templateItems);
   if (template) return { template };
   return (await openBoard("Canvas", {
-    localKey,
-    hasKept(id) {
-      const key = localKey(id);
+    storageKey: "canvas",
+    hasKept(key, id) {
       const had = kept(key);
       if (!had) return false;
       if (id !== WELCOME_FILE || !isWelcome(had)) return true;
       dropKept(key);
       return false;
-    },
-    moveIn(id) {
-      return [...(id ? [localKey(id)] : []), LOCAL_KEY].filter((key) => localStorage.getItem(key));
     },
   })) ?? { problem: "Open a board from Alto's Home." };
 }

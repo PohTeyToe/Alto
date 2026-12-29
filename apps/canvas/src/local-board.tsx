@@ -13,9 +13,7 @@ import { LINK_IMAGE_CHARS } from "./link";
 import { batches, remapCopiedItems } from "./ops";
 import { fold } from "./queue";
 
-/** Where this browser keeps a board: the one made signed out, or a file's while it is on this device. Its pictures are beside it, each under its name. */
-export const LOCAL_KEY = "canvas";
-export const localKey = (file?: string) => (file ? `${LOCAL_KEY}:${file}` : LOCAL_KEY);
+/** A browser-kept board's pictures sit beside it under its storage key, each under its name. */
 const pictureKey = (board: string, id: string) => `${board}/image/${id}`;
 
 /** The board in a kept text, with the items that are as they were in `was` the same ones; undefined when it holds none. */

@@ -22,7 +22,7 @@ import { createRoot } from "react-dom/client";
 import { MAX_NOTES, SIZE, freeSpot, place, type Color, type Note, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
 import { Sticky } from "./sticky";
-import { BLANK, LOCAL_KEY, MOVE_WORDS, QUEUE, boardIn, kept, localKey, localSend, movesOf, optimistic, wholeOf, type Send } from "./sync";
+import { BLANK, MOVE_WORDS, QUEUE, boardIn, kept, localSend, movesOf, optimistic, wholeOf, type Send } from "./sync";
 
 type Connection = Parameters<typeof Toasts>[0]["connection"];
 /** A board in this browser has no connection to lose. */
@@ -233,9 +233,9 @@ function Page(shown: BoardFile) {
 
 async function start(): Promise<BoardFile> {
   return (await openBoard("Stickies", {
-    localKey,
-    hasKept: (id) => !!kept(localKey(id)),
-    moveIn: () => Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)),
+    storageKey: "stickies",
+    hasKept: (key) => !!kept(key),
+    moveIn: (prefix) => Object.keys(localStorage).filter((key) => key === prefix || key.startsWith(`${prefix}:`)),
   })) ?? { problem: "Open Stickies from Alto's Home." };
 }
 
