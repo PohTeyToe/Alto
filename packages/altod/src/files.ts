@@ -675,9 +675,14 @@ function openFile(o: FilesOptions) {
         o.onLog?.(id, `Could not check for edits ${when}: ${messageOf(error)}`);
       }
     };
-    const schedules = schedulesIn(getDb, id, o, (_, { attempt, attempts, retryInMs, message }) => {
+    // run() makes the kit round later alarms up to the wake gap. Between wakes, use a separate
+    // instance on the same rows so wakes.ts can adjust the gap without losing the actual due time.
+    const pending = schedulesIn(getDb, id, o);
+    let schedules = pending;
+    let delivery: Schedules | undefined;
+    const logSchedule: ScheduleRuntime["log"] = (_, { attempt, attempts, retryInMs, message }) => {
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
-    });
+    };
     const arm = async () => {
       try {
         await schedules.arm();
@@ -1069,9 +1074,12 @@ function openFile(o: FilesOptions) {
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
         await withWorker(async () => {});
+        // Writes during delivery must see which schedule is running so a key can't replace it.
+        delivery ??= schedulesIn(getDb, id, o, logSchedule);
+        schedules = delivery;
         o.onWoke(id, o.now());
         // A build switch between deliveries can fail before the next handler is called.
-        const end = await schedules.run(
+        const end = await delivery.run(
           async (...due) => {
             let admitted = false;
             try {
@@ -1093,12 +1101,14 @@ function openFile(o: FilesOptions) {
         // This instance ended under a handler, and altod may go on without it: a wake that failed is tried again (wakes.ts).
         if (end === "waiting") throw boxStopped();
         if (end instanceof NotReached) throw end.why;
-        // Settling the file as its box started can have set the wake that run() takes as spent.
+        // Replace any wake set during startup or delivery, even if pending last saw the same time.
+        schedules = pending;
         schedules.forget();
         await schedules.arm();
         return new Response(null, { status: 204 });
       } catch (e) {
         // wakes.ts wakes the file again on its own: a schedule or a cancel until then sets the wake whatever it was.
+        schedules = pending;
         schedules.forget();
         return answer(e, "wake-failed", 500);
       } finally {
