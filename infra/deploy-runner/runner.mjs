@@ -951,7 +951,9 @@ const server = createServer((req, res) => {
   }
   if (req.method === "POST" && req.url === "/github") {
     const chunks = [];
-    req.on("data", (c) => chunks.push(c));
+    let size = 0;
+    // GitHub's push payloads are a few KB; the relay takes as much.
+    req.on("data", (c) => ((size += c.length) > 1 << 20 ? req.destroy() : chunks.push(c)));
     req.on("end", () => {
       const h = req.headers;
       try {
