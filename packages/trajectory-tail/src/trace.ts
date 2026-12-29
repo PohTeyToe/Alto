@@ -7,9 +7,9 @@
 //   <project>/<session>/subagents/**/agent-<id>.meta.json
 //   <project>/<session>/tool-results/<name>.txt        a tool's whole output, which the log refers to
 //
-// Antigravity's transcript with its steps' outputs, and Codex's rollout, the same way (agents.ts).
+// Antigravity's transcript with its steps' outputs, and Codex's rollout, the same way.
 //
-// A log is held as its fold (ingest.ts): no bytes of it stay. A tool output and a meta file are held whole, as text,
+// A log is held as its fold: no bytes of it stay. A tool output and a meta file are held whole, as text,
 // once the tailer says it sent all of it (`complete`).
 import { claudeCodeSubagentOf, type LogFold } from "@assistant-ui/trajectory/convert";
 import type { TrajectoryDocument } from "@assistant-ui/trajectory";
@@ -28,7 +28,7 @@ export interface Trace {
   readonly session: string | undefined;
   /** The logs: the session's own first, then sub-agents' in the order they came. */
   logs(): TraceLog[];
-  /** A chunk of a file (the tailer's POST): see ingest.ts for the answers. */
+  /** A chunk of a file (the tailer's POST): see Answer for the answers. */
   accept(path: string, offset: number, bytes: Uint8Array, options?: { digest?: string; complete?: boolean; restart?: boolean }): Answer;
   /** The next byte the tailer should send, including during a replay. */
   acked(path: string): number;

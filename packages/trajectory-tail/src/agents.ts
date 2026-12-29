@@ -1,6 +1,6 @@
 // The coding agents whose sessions trajectory-tail reads. Each one's log is
 // append-only JSONL that @assistant-ui/trajectory's converters fold a line at a time (LogFold), so they all go the same way: the tailer
-// (tailer.ts) sends the log's new bytes and the files beside it, and the trace (trace.ts) folds them.
+// sends the log's new bytes and the files beside it, and the trace folds them.
 import { dirname, join } from "node:path";
 import { antigravity, antigravityFold, antigravitySessionDocument, claudeCode, claudeCodeFold, claudeCodeSessionDocument, codex, codexFold, codexSessionDocument, type FileRole, type LogFold } from "@assistant-ui/trajectory/convert";
 import type { TrajectoryDocument, TrajectoryWithSteps } from "@assistant-ui/trajectory";

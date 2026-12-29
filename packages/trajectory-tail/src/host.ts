@@ -1,4 +1,4 @@
-// The trace host: one session's trace (trace.ts) served over Statewire on this machine, for the viewer and any other
+// The trace host: one session's trace served over Statewire on this machine, for the viewer and any other
 // Statewire client, with the tailer's ingest beside it. It converts the session's own trajectory to the transcript tree
 // here (@assistant-ui/trajectory/tree, its code highlighted), a step at a time, so a page only draws. It listens on
 // 127.0.0.1 only and answers only requests that name it as 127.0.0.1 or localhost, from no page but its own.
@@ -10,7 +10,7 @@
 //                    GET  /blobs/<digest>        a tool output in full, where a step shows its first 16K characters
 //                    GET  /, /assets/<file>      the viewer (viewer/dist), and /__alto/fonts/<file> its fonts: the
 //                                                viewer's one root-absolute URL (alto-ui's fonts.css), so under a
-//                                                path (serve.ts) the server's root answers it
+//                                                path the server's root answers it
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -105,7 +105,7 @@ export interface TraceHandler {
   close(): Promise<void>;
 }
 
-/** `trace`'s Statewire host as a fetch handler, for a server of one trace (`listen`) or of many (serve.ts). */
+/** `trace`'s Statewire host as a fetch handler, for a server of one trace (`listen`) or of many. */
 export function traceHandler(trace: Trace, { viewer, fonts, allowedOrigins }: { viewer: string; fonts: string; allowedOrigins: string[] }): TraceHandler {
   const token = randomBytes(24).toString("hex");
   const handler = serveHost(TraceHost({ trace, token, viewer, fonts, blobs: new Map(), mounted: new Set() }), { allowedOrigins });
