@@ -1,57 +1,50 @@
 import { frameVisibility } from "./frame-visibility";
-import { drawn, drawsWith, leavesKeyboard, NOT_DRAWN, NOT_IN_PICTURE, PICTURE_ALLOW, PICTURE_FLAGS } from "./picture";
+import { drawsWith, leavesKeyboard, NOT_IN_PICTURE, PICTURE_FLAGS } from "./picture";
 import { openSettings } from "../../shell/settings/open";
-import { getApp, noteShown, onAppsChanged, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
+import { getApp, onAppsChanged, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
 import { authorLine } from "../../lib/publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "../../lib/backend";
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../../lib/hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
-import { accountNow, CloudError, loadAccount, onAccount, onSignIn, resolvePath, signInPage } from "../../lib/cloud";
+import { accountNow, CloudError, loadAccount, onAccount, onSignIn, signInPage } from "../../lib/cloud";
 import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
-import { cleanText } from "../../lib/shown-name";
 import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
 import { cloudWord, liveWorkerHost } from "../live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
-import { getLiveFile, liveFilesOf, liveFileTitle, type LiveFile } from "../../lib/live-files";
-import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, makeBegun, moveToHost } from "../../lib/files";
+import { getLiveFile, type LiveFile } from "../../lib/live-files";
+import { beginsInPage, DEVICE, hostLabel, keepsFilesOnHosts, makeBegun, moveToHost } from "../../lib/files";
 import { findOwnFile } from "../../files/app-scope";
 import { saveTab } from "../../files/drafts/drafts";
-import { noHosts, sandboxed, sandboxFile } from "../../files/picker/picker";
-import { liveFileToOpen, listedApp, PERMISSIONS } from "../../files/library";
-import { ADD, openedOther, OTHER } from "../../apps/catalog/other-apps";
-import { CHAT_ENTRY, isBrowseApp, isExploreApp } from "../../lib/public-apps";
+import { noHosts } from "../../files/picker/picker";
+import { PERMISSIONS } from "../../files/library";
+import { ADD, OTHER } from "../../apps/catalog/other-apps";
+import { CHAT_ENTRY, isExploreApp } from "../../lib/public-apps";
 import { watchAiGateway } from "../../account/roles-account";
 import { giveTold } from "../../agents/assistant/told";
 import { onStoreShown, toldTo } from "../../lib/store-shown";
 import { watchInstalled } from "../../apps/install/app-install";
-import { openApp } from "../../lib/files";
 import { tellRefused } from "../../lib/guest";
 import { DAY_OVER } from "../../../../../packages/protocol/src/guest-calls";
-import { startWork } from "../../lib/work";
 import { assistantNow, closeChat, toggleChat, type Front } from "../../agents/assistant/assistant";
 import { appDids, watchAgents, type AgentsWatch } from "../../agents/sessions/agent-start";
 import { modelAnswers } from "../../apps/drafts/draft-writes";
 import { liveFileUrl } from "../../files/livefile/protocol";
 import { serveLiveFile } from "../../files/livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "../../lib/logs";
-import { appForLaunch, noteOpen, updateNow } from "../../apps/updates/updates";
+import { noteOpen, updateNow } from "../../apps/updates/updates";
 import { whenQuiet } from "../../apps/updates/build-moves";
 import { externalUrl, openPage } from "../../lib/external-link";
 import { linkedPage } from "../../shell/shell-paths";
 import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../../lib/first-open";
-import { keepOnBuild } from "./frame-build";
 import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../../lib/press-question";
 import { say } from "../../lib/say";
-import { newTryFile, triedInCloud } from "../../lib/try-files";
-import { alreadyOffered } from "../../apps/install/offered";
-import { PRODUCT_NAME } from "../../name";
 import { appVisible } from "../../lib/pwa";
 import { PROVIDER_REFUSALS } from "../../../../cloud/integrations/connections/connections";
 import { UNREACHABLE } from "../../lib/ai-budget";
 import { whose } from "../permissions/grant-outbox";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "../permissions/permissions";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "../permissions/permissions";
 import { declares, notDeclared, type Api } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { CapabilityError } from "../capabilities/errors";
 import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, isShellAction } from "../../shell/shell-actions";
@@ -67,9 +60,7 @@ import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/ke
 import { bootTarget, runsOn } from "../../lib/origins";
 import { SDK_REQUESTS, mustDeclare, READ_ONLY } from "./sdk-requests";
 import { Signs, signWords } from "./sign-words";
-import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "./embeds";
-import { placeGoneIn } from "../../apps/updates/place-gone";
-import { fileToEmbed } from "./embed-file";
+import { serveEmbeds, type EmbeddedSelection, type EmbedOf } from "./embeds";
 import { addShellPart, askToLeave } from "../../lib/dbcr";
 import { hostSignIn } from "./sign-in-start";
 import { CHUNK_FAILED, waited } from "../../lib/stale-chunks";
@@ -78,6 +69,7 @@ import { sandboxOrigin, NO_APP_HOST } from "./origin";
 import { trackFrame } from "./erase";
 import { openShare } from "../../files/sharing/open-share";
 import { ownFile, told, cloudRequest } from "./sdk-handler";
+import { inlineFrames } from "./inline-frames";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
@@ -141,7 +133,7 @@ export interface OpenTiming {
 
 export type LocationHandler = (path: string, step: { push: boolean; state: unknown; owned?: boolean; leaving: boolean; from?: [number, number]; by?: number }) => boolean | void;
 
-interface LaunchHandlers {
+export interface LaunchHandlers {
   onError: (message: string, code?: string) => void;
   /** The app's own document has loaded; safe to show the frame. */
   onAppLoaded: (timing: OpenTiming) => void;
@@ -201,7 +193,7 @@ const SHUT = new Set<AccessProblem | null>(["signed-out", "not-member", "missing
 /** What an app asks for a file with: alto.files.open() and create(), and alto.newLiveFile(). */
 const WANTS_FILE = new Set(["alto:files-open", "alto:files-new", "alto:new-grain"]);
 
-interface LaunchOptions {
+export interface LaunchOptions {
   /**
    * The frame is covered while it loads, not hidden, so it paints (AppView's panes): it shows once its page has painted
    * and released its holds (alto.delayShow()). Otherwise at its page's load, as a hidden frame doesn't paint.
@@ -242,288 +234,14 @@ interface LaunchOptions {
 /** Grace window after iframe removal so cross-process `pagehide` writes (`alto:backend`, `alto:live-file`) finish before ports close. */
 const PAGEHIDE_FLUSH_MS = 1500;
 
-/**
- * How a frame outside a tab's pane is doing: shown or not, or not opening and why. `placeGone`: it went with the caret or
- * the menu the person had in it, and a page of the app `name` comes next (the table in frame-focus.ts).
- */
-type InBox = { loaded(on: boolean): void; fail(why: string): void; placeGone?(name: string): void };
+const { embedShell, showAssistant, tryApp, showFileIn } = inlineFrames(launch);
+export { showAssistant, tryApp, showFileIn };
 
-/**
- * `app` in a frame of its own in `box`, with its grants, kept on its build: a page another app shows (`embed`), or with
- * none a file to use, which a permission it is given starts again (`restart`).
- */
-function frameIn(
-  box: HTMLElement,
-  app: InstalledApp,
-  embed: EmbedOf | undefined,
-  on: InBox & { restart?(): void; key?(): void },
-  { hold, ...opts }: Pick<LaunchOptions, "startPath" | "liveFile" | "hold" | "front" | "persist" | "picture" | "untouched">,
-) {
-  const { picture } = opts;
-  const onAccess = picture || opts.front ? (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.") : undefined;
-  const handlers: LaunchHandlers = {
-    onError: on.fail,
-    onAppLoaded: () => on.loaded(true),
-    onHide: () => on.loaded(false),
-    onRestart: on.restart,
-    onAssistantKey: on.key,
-    onAccess,
-  };
-  return keepOnBuild(app, (target, grants, counted) => {
-    const frame = document.createElement("iframe");
-    frame.referrerPolicy = "no-referrer";
-    frame.title = picture && opts.liveFile ? liveFileTitle(opts.liveFile, target) : target.name;
-    if (picture) frame.tabIndex = -1;
-    frame.allow = picture ? PICTURE_ALLOW : frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
-    box.append(frame);
-    const liveFile = opts.liveFile && { ...opts.liveFile, did: target.bundleId };
-    try {
-      return { frame, stop: launch(frame, target, handlers, { ...opts, liveFile, embed, hold: picture ? undefined : counted }) };
-    } catch (error) {
-      frame.remove();
-      throw error;
-    }
-  }, { hold, gone: handlers.onHide, placeGone: on.placeGone, shows: !!picture, failed: (error) => on.fail(told(error).message) });
-}
+/** How often an app's badge changes on its tab at most (alto.setBadge). */
+const BADGE_MS = 250;
 
-/** The live file `find` names, opened in `box` as its tab runs it, with the person's role: Browse's file to use or app to try, and the assistant's home file. */
-async function openToUse(box: HTMLElement, find: () => Promise<LiveFile | undefined>, on: InBox & { key?(): void }, opts: Pick<LaunchOptions, "hold" | "front">): Promise<() => void> {
-  let ended = false;
-  let stop = () => {};
-  const run = async () => {
-    const liveFile = await find();
-    const target = liveFile && (await appForLaunch(liveFile.app));
-    if (!target) throw new CloudError("no-file", "That file is gone.");
-    const restart = () => {
-      stop();
-      on.loaded(false);
-      run().catch((e: unknown) => on.fail(told(e).message));
-    };
-    const end = await frameIn(box, target, undefined, { ...on, restart }, { ...opts, liveFile });
-    if (ended) end();
-    else stop = end;
-  };
-  await run();
-  return () => {
-    ended = true;
-    stop();
-  };
-}
-
-/** The assistant's panel (agents/assistant/AssistantPanel.tsx): the app's home file in `box`, found or made as opening the app does, hearing `front`. `on.file`: its live file; `on.key`: the assistant's key was pressed in it. Answers what takes it away. */
-export async function showAssistant(box: HTMLElement, appId: string, front: Front, on: InBox & { file(id: string): void; key(): void }): Promise<() => void> {
-  const id = await openApp(appId);
-  if (!id) throw new CloudError("cancelled", "Nothing was opened.");
-  on.file(id);
-  return openToUse(box, () => getLiveFile(id), on, { hold: startWork, front });
-}
-
-/** A copy of the app `key` names (listedApp), here or not yet added (openedOther), to try, in `box`, on a file that is nobody's (picker.ts sandboxFile, try-files.ts): in Library, and in the panel beside Explore (apps/catalog/ExploreInfo.tsx). Answers what takes it away. */
-export async function tryApp(box: HTMLElement, key: string, on: InBox, hold: LaunchOptions["hold"]): Promise<() => void> {
-  const tried = key.startsWith(OTHER) ? await openedOther(key) : await listedApp(key);
-  if (sandboxed(tried)) return openToUse(box, async () => sandboxFile(tried), on, { hold });
-  if (!triedInCloud(tried)) throw new CloudError("unsupported", `${tried.name} has no copy to try.`);
-  // They pressed Try a copy: as good as a press in it.
-  await pressedInAlto(tried.id);
-  const { file, end } = await newTryFile(tried);
-  try {
-    const stop = await openToUse(box, async () => file, on, { hold });
-    return () => {
-      stop();
-      end();
-    };
-  } catch (e) {
-    end();
-    throw e;
-  }
-}
-
-/** What Browse puts before a file's key, in place of an address, for the file to use and not only see. `opensHere` in alto.files.all() says this shell has it. */
-const USE = "use:";
-/** And before a file's key, for the file only to see, whatever its app says of other apps showing its files. `previews` in alto.files.all() says this shell has it. */
-const SEE = "see:";
-/** And before a file's key, for the file as SEE has it but as a picture of itself, for one of many small ones: a page drawn small, which no press reaches. `pictures` in alto.files.all() says this shell has it. */
-const PICTURE = "pic:";
-/** How many of those Browse shows at once beside its other pages, and how wide each one's page is before it is drawn as wide as its slot (px). */
-const PICTURES = 24;
-const PICTURE_WIDTH = 480;
-/** How many of them start at once: each is an app starting, and the page under them stays quick. */
-const PICTURES_STARTING = 4;
-/** And before an app's key, for a copy of the app to try, on a file that is nobody's (picker.ts sandboxFile, try-files.ts). `sandbox` on an app in alto.files.all() says this shell has it. */
-const TRY = "try:";
-
-/**
- * How Alto shows another app's page in `app`'s frame (embeds.ts): an app installed here, launched in a frame of its
- * own with its grants, on the app's file the person opened last here (none: the page runs without one; never a new
- * one). A file (alto.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
- * that opens it, as opening the address gets that app (ShareOpen's appForLink); it runs on this device's live file for
- * it, else on one made for this frame alone, kept nowhere: shown in another app, it isn't opened, so it isn't in Recent.
- * Browse alone opens one to use (USE), the file as its own tab runs it, with the person's role, to see (SEE), as Home shows one, small (PICTURE), or an app to try (TRY). Browse is Alto's own, by
- * its DID, as Home is, so it asks the file's app nothing and can't be the app whose trick a click is (embeds.ts).
- * A page that didn't show goes to `app`'s log.
- */
-function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<InstalledApp> {
-  /** What `show` starts in `box`, which says it when the person's place in it is gone (place-gone.ts). */
-  const shownIn = async <On extends Omit<InBox, "placeGone">>(box: HTMLElement, show: (on: On & InBox) => Promise<() => void>, on: On) => {
-    const place = placeGoneIn(box);
-    const stop = await show({ ...on, placeGone: place.gone });
-    return () => {
-      place.end();
-      stop();
-    };
-  };
-  return {
-    ...(isBrowseApp(app.bundleId) && { most: 4 + PICTURES }),
-    async find(did) {
-      // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
-      const listed = (await (await import("../../lib/did-moves")).movedApp(did)).app;
-      return (listed && (await appForLaunch(listed.id))) ?? null;
-    },
-    async mount(box, target, path, embed, on) {
-      void noteShown(app.id, target.bundleId).catch(() => {});
-      return shownIn(box, async (on) => frameIn(box, target, embed, on, { startPath: path, liveFile: (await liveFilesOf(target.id))[0], hold }), on);
-    },
-    async openFile(box, address, embed, on) {
-      if (isBrowseApp(app.bundleId) && address.startsWith(USE)) {
-        const id = await liveFileToOpen(address.slice(USE.length));
-        return shownIn(box, (on) => openToUse(box, async () => (id === undefined ? undefined : getLiveFile(id)), on, { hold }), on);
-      }
-      if (isBrowseApp(app.bundleId) && address.startsWith(SEE)) {
-        const f = await findFile(address.slice(SEE.length));
-        if (!f) throw new CloudError("no-file", "That file is gone.");
-        const { appId, liveFile } = fileShown(f);
-        // Its app's icon stays, which Browse has under it.
-        if (!drawn(f.app.bundleId)) return () => {};
-        // The cloud holds a file of its own to reading. One on this device alone is its app's to write, so a press never reaches it.
-        box.inert = !liveFile.actor;
-        return showFileIn(box, appId, liveFile, on, true);
-      }
-      if (isBrowseApp(app.bundleId) && address.startsWith(PICTURE)) return pictureIn(box, address.slice(PICTURE.length), on);
-      if (isBrowseApp(app.bundleId) && address.startsWith(TRY)) {
-        return shownIn(box, (on) => tryApp(box, address.slice(TRY.length), on, hold), on);
-      }
-      const file = await fileToEmbed(address, {
-        origin: location.origin,
-        resolve: resolvePath,
-        app: async (at) => {
-          const { appForLink } = await import("../../pages/ShareOpen");
-          const got = await appForLink(at.app, at.hash, address, alreadyOffered(at), true);
-          return (await appForLaunch(got.id)) ?? null;
-        },
-      });
-      if ("refused" in file) {
-        on.refuse(file.refused);
-        return () => {};
-      }
-      const target = file.app;
-      void noteShown(app.id, target.bundleId).catch(() => {});
-      const kept = (await liveFilesOf(target.id)).find((g) => g.actor === file.actor);
-      const liveFile: LiveFile = kept ?? { id: crypto.randomUUID(), app: target.id, did: target.bundleId, kind: "cloud", actor: file.actor, from: "file", createdAt: Date.now() };
-      return shownIn(box, (on) => frameIn(box, target, embed, on, { liveFile, hold }), on);
-    },
-    cleanText,
-    report: (text) => pushLog(app.id, { level: "error", text, time: Date.now() }),
-  };
-}
-
-let starting = 0;
-const toStart: (() => void)[] = [];
-const startNext = () => {
-  while (starting < PICTURES_STARTING && toStart.length) toStart.shift()!();
-};
-/** Runs `start` in its turn, after this. `done`, once it has started or isn't wanted any more, lets the next one start. */
-function inTurn(start: () => void): { done(): void } {
-  let state: "waiting" | "starting" | "done" = "waiting";
-  const go = () => {
-    state = "starting";
-    starting++;
-    start();
-  };
-  toStart.push(go);
-  queueMicrotask(startNext);
-  return {
-    done() {
-      if (state === "starting") starting--;
-      else if (state === "waiting") toStart.splice(toStart.indexOf(go), 1);
-      state = "done";
-      startNext();
-    },
-  };
-}
-
-/** The file with this key in `box`, small, as Home draws one as a widget. One that can't be shown leaves the slot as it is, with what Browse has there. */
-function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): void }): () => void {
-  const page = document.createElement("div");
-  Object.assign(page.style, { width: `${PICTURE_WIDTH}px`, transformOrigin: "0 0", opacity: "0", transition: "opacity 300ms ease" });
-  Object.assign(box.style, { overflow: "hidden", pointerEvents: "none", borderRadius: "10px 10px 0 0" });
-  box.inert = true;
-  box.append(page);
-  const fit = () => {
-    const k = box.clientWidth / PICTURE_WIDTH || 1;
-    Object.assign(page.style, { height: `${box.clientHeight / k}px`, transform: `scale(${k})` });
-  };
-  const sizes = new ResizeObserver(fit);
-  sizes.observe(box);
-  fit();
-  let failed = false;
-  let gone = false;
-  let stop: (() => void) | undefined;
-  const say = (shown: boolean) => {
-    if (gone) return;
-    if (shown) turn.done();
-    // One that failed can still draw its page, which says why in the app's place.
-    on.loaded(shown && !failed);
-    page.style.opacity = shown && !failed ? "1" : "0";
-  };
-  const fail = () => ((failed = true), turn.done(), say(false));
-  const start = async () => {
-    const f = await findFile(key);
-    if (gone) return;
-    if (!f) return fail();
-    const { appId, liveFile } = fileShown(f);
-    const off = await showFileIn(page, appId, liveFile, { loaded: say, fail });
-    if (gone) off();
-    else stop = off;
-  };
-  // One that says nothing for long doesn't hold up the rest.
-  let late: ReturnType<typeof setTimeout> | undefined;
-  const turn = inTurn(() => {
-    late = setTimeout(() => turn.done(), 8000);
-    void start().catch(fail);
-  });
-  return () => {
-    gone = true;
-    clearTimeout(late);
-    turn.done();
-    sizes.disconnect();
-    stop?.();
-  };
-}
-
-/**
- * A file on Home, itself (a file shown as a widget, files/browser/FileWidgets.tsx), or in Browse to see: the file in its own app, in a frame of
- * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
- * to a host, and without the clipboard. Both are Alto's own pages, so it asks the file's app nothing: alto.embeddableFiles
- * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame
- * alone, kept nowhere, so showing a file doesn't open it. It only draws (picture.ts). `reads`: the person may press and
- * scroll in it (Info), so `box` is as its caller sets it. Answers what takes the frame away.
- */
-export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void }, reads = false): Promise<() => void> {
-  const app = await appForLaunch(appId);
-  if (!app) {
-    on.fail("Its app is gone.");
-    return () => {};
-  }
-  if (!drawn(app.bundleId)) {
-    on.fail(NOT_DRAWN);
-    return () => {};
-  }
-  const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
-  if (reads) return frameIn(box, app, embed, on, { liveFile, persist: false, picture: true });
-  // No press is meant for it, nor a key.
-  box.inert = true;
-  return frameIn(box, app, embed, on, { liveFile, persist: false, picture: true, untouched: true });
-}
+/** The moves to a gone build's newest going on now (launch's moveOn), by app and build. */
+const movesGoing = new Map<string, Promise<boolean>>();
 
 /**
  * Opens the app in `iframe`.
@@ -535,12 +253,6 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
  * at its first paint after DOMContentLoaded (with `paints`, a pane), else once
  * its document has loaded. Returns a cleanup function.
  */
-/** How often an app's badge changes on its tab at most (alto.setBadge). */
-const BADGE_MS = 250;
-
-/** The moves to a gone build's newest going on now (launch's moveOn), by app and build. */
-const movesGoing = new Map<string, Promise<boolean>>();
-
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,

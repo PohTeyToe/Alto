@@ -1,4 +1,4 @@
-// A file Alto shows as a picture of itself (sandbox.ts showFileIn: a card in Library, a widget on Home, a preview beside
+// A file Alto shows as a picture of itself (inline-frames.ts showFileIn: a card in Library, a widget on Home, a preview beside
 // the sidebar, in Search, on a start page or in Info): its app runs, and only draws. Its frame gets what drawing takes
 // and nothing else, whichever app it is and whatever the person allowed it before. The rest answers "unavailable",
 // here only: nobody is asked, nothing is said to the person, and nothing is kept as a no.

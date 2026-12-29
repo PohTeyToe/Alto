@@ -1352,7 +1352,7 @@ export async function findFile(named: unknown): Promise<HomeFile | undefined> {
 }
 
 /**
- * What a file runs as where Alto shows it itself, on Home or in Browse (sandbox.ts showFileIn): its app here, and this
+ * What a file runs as where Alto shows it itself, on Home or in Browse (inline-frames.ts showFileIn): its app here, and this
  * device's live file for it. One never opened here runs on a live file of the frame's own, kept nowhere, so showing a
  * file doesn't open it (it isn't in Recents). And it adds no app: a file whose app isn't here can't be shown until it is
  * opened.

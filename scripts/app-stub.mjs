@@ -484,13 +484,13 @@ const embeds = serveEmbeds(frame, by, post, {
       const f = frame(url);
       return () => f.remove();
     }
-    // One to see runs as a viewer, whatever its app says of other apps showing its files (sandbox.ts SEE).
+    // One to see runs as a viewer, whatever its app says of other apps showing its files (inline-frames.ts SEE).
     const see = /^(see|pic):/.test(address);
     let origin = location.origin;
     try {
       origin = new URL(address).origin;
     } catch {}
-    // As Alto's shell finds it (sandbox.ts embedShell): the cloud's file at the address, then the app that opens it.
+    // As Alto's shell finds it (inline-frames.ts embedShell): the cloud's file at the address, then the app that opens it.
     const file = see ? (url ? { role: "viewer" } : { refused: "The stub was given no file for it." }) : await fileToEmbed(address, {
       origin,
       resolve: async () => {
