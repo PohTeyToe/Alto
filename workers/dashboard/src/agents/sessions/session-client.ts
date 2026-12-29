@@ -11,9 +11,9 @@ import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
 import { HOST_ID } from "../../../../cloud/agents/sessions/protocol";
 import { isConversation } from "../../../../cloud/agents/sessions/hidden";
-import { signHide, signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
+import { signHide, signResume, signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
 import type { AddedDevice } from "../../../../cloud/agents/sessions/agentbase";
-import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../../cloud/agents/sessions/protocol";
+import { appOn, resumeAsSent, startAsSent, type EndedWhy, type HostResume, type HostStart } from "../../../../cloud/agents/sessions/protocol";
 import { ShellError } from "../../lib/shell-error";
 
 export interface SessionFile {
@@ -315,7 +315,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; platform?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; added?: AddedDevice[]; approvers?: string[]; asksNew?: true; signs?: true; choices?: true; ids?: true; /** It takes an ended conversation out of what a chat app reads (hidden.ts). */ hides?: true; runs?: string[] };
+  hello?: { version?: string; platform?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; added?: AddedDevice[]; approvers?: string[]; asksNew?: true; signs?: true; choices?: true; ids?: true; /** It takes an ended conversation out of what a chat app reads (hidden.ts). */ hides?: true; /** An agent can go on in a conversation that ended there. */ resumes?: true; runs?: string[] };
   sessions: HostSessionView[];
   at: number;
 }
@@ -464,6 +464,28 @@ export async function startOnHost({ host, name, open, known, asksThere, provider
   } catch {
     // Storage off: until the page is loaded again.
   }
+  return made;
+}
+/** What Alto noted of the session that last ended in `conversation` on `host`; undefined: it knows none an agent may go on in. */
+export const endedOn = async (host: string, conversation: string): Promise<{ session: string; provider: string; folder?: string } | undefined> => {
+  try {
+    return await call<{ session: string; provider: string; folder?: string }>(undefined, `/hosts/${encodeURIComponent(host)}/ended/${encodeURIComponent(conversation)}`);
+  } catch (e) {
+    if (e instanceof SessionError && e.code === "no-conversation") return undefined;
+    throw e;
+  }
+};
+/**
+ * A new session whose agent goes on in a conversation that ended on `known`, a host whose list this browser is on, with
+ * `prompt` as its next message. Signed here, at the person's press, and confirmed as a start is (startOnHost).
+ */
+export async function resumeOnHost({ known: h, name, asksThere, ...asked }: { known: AgentbaseHostView; name?: string; asksThere?: boolean } & HostResume): Promise<AgentSessionView> {
+  const resume = resumeAsSent(asked);
+  const signed = await signResume(h.id, resume, !asksThere && confirmsOn(h.hello, await thisDevice()));
+  if (h.hello?.signs) await noteStart(signed.id, signed.signature);
+  const { conversation, ended, ...words } = resume;
+  const made = (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { host: h.id, resume: { conversation, ended }, ...words, ...(name ? { name } : {}), ...signed } })).session;
+  startedHere.add(made.id);
   return made;
 }
 /** The last sessions this browser started, so that a start's page can say whose code its computer asks with. */

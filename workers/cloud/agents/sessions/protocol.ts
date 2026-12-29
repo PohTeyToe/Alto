@@ -45,6 +45,30 @@ export interface HostStart {
   model?: string;
   effort?: string;
 }
+/**
+ * What a host gets when an agent is to go on in a conversation that ended there: which one, when it ended as its host said
+ * it (so one that ended again since is refused there), and the person's next words. Where it works and which agent it is
+ * the host knows itself. The page signs this (dashboard sessions/session-client.ts) and the cloud passes on this.
+ */
+export interface HostResume {
+  conversation: string;
+  ended: string;
+  prompt: string;
+  promptId?: string;
+  model?: string;
+  effort?: string;
+}
+export const resumeAsSent = ({ conversation, ended, prompt, promptId, model, effort }: HostResume): HostResume => ({
+  conversation,
+  ended,
+  prompt,
+  ...(promptId ? { promptId } : {}),
+  ...(model?.trim() ? { model: model.trim() } : {}),
+  ...(effort?.trim() ? { effort: effort.trim() } : {}),
+});
+/** When a conversation ended, as a host says it in its list: ISO 8601, to the millisecond. */
+export const ENDED_AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
+
 /** An id a page gives a person's words, as hosts take it (harness-launcher's commands.ts). */
 export const WORDS_ID = /^[A-Za-z0-9_-]{8,64}$/;
 

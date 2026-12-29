@@ -5,7 +5,7 @@
 //   { ask: {} }                    { hosts } now and as they change
 //   { ask: { connect, client } }   { open }, then { data } both ways: Statewire frames, on one connection to that computer;
 //                                  { read } is how many characters of them the page has read since it last said so
-//   { ask: { on, do, … } }         { done }: a start, words or a stop for the agent on computer `on` (host-calls.ts), signed here
+//   { ask: { on, do, … } }         { done }: a start, a going-on, words or a stop for the agent on computer `on` (host-calls.ts), signed here
 //                                  and never on a line: a line only reads. One for each of the person's presses in the page
 //   { close }                      ends it, and { closed, ended? } says that Alto did, and why
 //
@@ -149,7 +149,7 @@ function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: Liv
     if (!holds) return end(holds === undefined ? NO_ANSWER : NOT_ASSISTANT);
     if (isCall(asked) && did !== OWN_ASSISTANT) return end(OWN_CHAT_ONLY);
     const as = user;
-    const known = async (h: Host) => ({ id: (await sessionIdIn(did, h.id)).replace(/^as_/, "h_"), name: h.name, online: h.online, ...(h.agents && { agents: h.agents }), ...(h.hidden && { hidden: h.hidden }) });
+    const known = async (h: Host) => ({ id: (await sessionIdIn(did, h.id)).replace(/^as_/, "h_"), name: h.name, online: h.online, ...(h.agents && { agents: h.agents }), ...(h.resumes && { resumes: true as const }), ...(h.hidden && { hidden: h.hidden }) });
     if (asked.connect === undefined && !isCall(asked)) {
       let last = "";
       const read = async () => {

@@ -16,6 +16,8 @@ export interface ExperimentalHost {
    * at once: what it answers to the query "agents" is newer, and it checks a start itself.
    */
   agents?: HostAgent[];
+  /** An agent can go on in a conversation that ended there (`resume`). */
+  resumes?: true;
   /** The conversations the person removed from their chat app (`hide`), which the host may still list: not to be shown while they are ended. One that runs again is. */
   hidden?: string[];
 }
@@ -51,7 +53,7 @@ export type ToHosts = { ask: { connect?: string; client?: string } } | { ask: { 
 
 /** What the person wrote: `id`, the app's own for it (a UUID), stays the message's in the conversation. */
 export type HostWords = { id: string; text: string };
-type HostCall = { do: "start"; how: { harness: string; model?: string; effort?: string; message: HostWords } } | { do: "send"; thread: string; message: HostWords } | { do: "interrupt"; thread: string } | { do: "hide"; thread: string };
+type HostCall = { do: "start"; how: { harness: string; model?: string; effort?: string; message: HostWords } } | { do: "resume"; thread: string; ended: string; how: { model?: string; effort?: string; message: HostWords } } | { do: "send"; thread: string; message: HostWords } | { do: "interrupt"; thread: string } | { do: "hide"; thread: string };
 
 /** One ask to Alto, over the window alone, where Alto sees which page speaks: a port could be handed on. `hear` gets its answers until `stop`. */
 export type AskHosts = (hear: (m: FromHosts) => void) => { say(m: ToHosts): void; stop(): void };
@@ -149,6 +151,11 @@ export const experimentalHosts = (ask: AskHosts, refused: (e: Refusal) => Error)
      * conversation. This and the two below only right at the person's press, one for each. Reject with a CloudError.
      */
     start: async (on: string, how: { harness: string; model?: string; effort?: string; message: HostWords }): Promise<{ thread: string }> => ({ thread: (await call(on, { do: "start", how })).thread! }),
+    /**
+     * Has an agent go on in conversation `thread`, which ended at `ended` (its `at` in the host's list, as it is), with the
+     * person's next words, once they said yes in Alto's own window: the conversation it goes on in.
+     */
+    resume: async (on: string, thread: string, ended: string, how: { model?: string; effort?: string; message: HostWords }): Promise<{ thread: string }> => ({ thread: (await call(on, { do: "resume", thread, ended, how })).thread! }),
     /** The person's words to the agent of a conversation: done once the host has them. */
     send: async (on: string, thread: string, message: HostWords): Promise<void> => void (await call(on, { do: "send", thread, message })),
     /** Stops the turn that runs there. */

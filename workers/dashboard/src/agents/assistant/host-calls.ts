@@ -4,16 +4,21 @@
 //
 // An agent acts on its own there, so each is worth a command on that computer. A start is confirmed in Alto's own sheet
 // (start-sheet.tsx), which names the computer and the folder. Words and a stop go at once, one for each press.
+//
+// Going on in a conversation that ended ("resume") is a start too, with the same sheet: a new agent reads all of that
+// conversation. Which one it is Alto says from its own note of the session that ended in it (the cloud's, never the
+// app's word), with the moment it ended as the app read it on the computer: that moment is shown, signed with the
+// rest at the press on Start, and the computer refuses it if the conversation ended at another.
 import type { InstalledApp } from "../../apps/records/model";
 import { deviceCode } from "../../account/identity/device-key";
 import { authorLine } from "../../lib/publisher";
 import { promptQueue } from "../../lib/prompt-queue";
 import { shownName } from "../../lib/shown-name";
 import { say } from "../../lib/say";
-import { cantStart, isChoice, MESSAGE_MAX, WORDS_ID } from "../../../../cloud/agents/sessions/protocol";
+import { cantStart, ENDED_AT, isChoice, MESSAGE_MAX, WORDS_ID } from "../../../../cloud/agents/sessions/protocol";
 import { commandsNow, isOver, sendCommand, type Own, type Sent } from "../sessions/agent-commands";
 import { isConversation } from "../../../../cloud/agents/sessions/hidden";
-import { endSession, hideConversation, listHosts, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type HostSessionView } from "../sessions/session-client";
+import { endedOn, endSession, getSession, hideConversation, listHosts, onSessionsChanged, resumeOnHost, SessionError, startOnHost, type AgentbaseHostView, type HostSessionView } from "../sessions/session-client";
 import type { Asker } from "../../files/trash/delete-question";
 
 export class CallError extends Error {
@@ -27,8 +32,8 @@ export class CallError extends Error {
 const bad = (message: string) => new CallError("bad-request", message);
 
 /** What the app may ask, by `do`. `thread`: a conversation's id, as the computer names it. */
-export type Call = { do: "start"; how: { harness?: unknown; model?: unknown; effort?: unknown; message?: unknown } } | { do: "send"; thread: unknown; message: unknown } | { do: "interrupt"; thread: unknown } | { do: "hide"; thread: unknown };
-export const isCall = (v: unknown): v is Call => typeof v === "object" && v !== null && ["start", "send", "interrupt", "hide"].includes(String((v as { do?: unknown }).do));
+export type Call = { do: "start"; how: { harness?: unknown; model?: unknown; effort?: unknown; message?: unknown } } | { do: "resume"; thread: unknown; ended: unknown; how: { model?: unknown; effort?: unknown; message?: unknown } } | { do: "send"; thread: unknown; message: unknown } | { do: "interrupt"; thread: unknown } | { do: "hide"; thread: unknown };
+export const isCall = (v: unknown): v is Call => typeof v === "object" && v !== null && ["start", "resume", "send", "interrupt", "hide"].includes(String((v as { do?: unknown }).do));
 
 /** The agents as a conversation names them, and as a computer starts them. */
 const PROVIDERS: Readonly<Record<string, string>> = { "claude-code": "claude", codex: "codex" };
@@ -43,6 +48,8 @@ export interface StartSheet extends Asker {
   model?: string;
   effort?: string;
   text: string;
+  /** It goes on in a conversation that ended: the name of the session that ended in it and where that worked, as Alto noted them, and when it ended, as the computer said it (ISO 8601). */
+  goesOn?: { name: string; folder?: string; ended: string };
   /** Starts it in `folder`; `waits` is told while the computer asks its person too. Resolves with the conversation's id, or throws what went wrong. */
   start(how: { folder?: string; asksThere?: boolean; waits: () => void; gone: AbortSignal }): Promise<string>;
   answer: (thread: string | null) => void;
@@ -137,6 +144,49 @@ async function start(app: InstalledApp, host: string, { harness, model, effort, 
   return { thread };
 }
 
+/** Has an agent go on in conversation `thread` of `host`, which ended at `ended`, with the person's next words, once they said yes in Alto's sheet. */
+async function resume(app: InstalledApp, host: string, { thread, ended, how }: Extract<Call, { do: "resume" }>, over: AbortSignal, may: () => Promise<boolean>): Promise<{ thread: string }> {
+  const { model, effort, message } = how ?? {};
+  const { id: promptId, text } = wordsOf(message);
+  if (!isConversation(thread)) throw bad("thread is a conversation's id.");
+  if (typeof ended !== "string" || !ENDED_AT.test(ended)) throw bad("ended is when the conversation ended, as its host's list says it.");
+  for (const word of [model, effort]) if (word !== undefined && (typeof word !== "string" || !isChoice(word))) throw bad("model and effort are the agent's own names for them.");
+  const choice = { ...(model !== undefined && { model: model as string }), ...(effort !== undefined && { effort: effort as string }) };
+  const h = await writable(host);
+  if (!h.hello?.resumes) throw new CallError("needs-update", `${h.name} can't go on in a conversation that ended yet. Update Alto's program on it.`);
+  if (h.sessions.some((s) => s.conversation === thread)) throw new CallError("not-ended", "An agent is in this conversation already.");
+  if (!h.hello.devices?.includes((await deviceCode()).kid)) throw NOT_PAIRED(h);
+  const was = await endedOn(host, thread);
+  if (!was) throw new CallError("no-conversation", `Alto doesn't know this conversation any more, so it can't go on from here. Start a new one on ${h.name}.`);
+  // What it was called is Alto's word on which one it is: without it nothing is asked, and nothing signed.
+  const named = await getSession(undefined, was.session).then((s) => s.name, () => undefined);
+  if (!named) throw new CallError("try-again", "Alto can't check which conversation this is right now. Try again in a moment.");
+  const name = shownName(app.name, app.bundleId);
+  if (over.aborted) throw new CallError("cancelled", "It was asked for no more.");
+  const asked = sheets.ask({
+    ...{ appName: name, app: name, icon: app.icon, appKey: app.key, publisher: authorLine(app) },
+    ...{ host: h, provider: was.provider, text, ...choice },
+    goesOn: { ended, name: named, ...(was.folder && { folder: was.folder }) },
+    async start({ asksThere, waits, gone }) {
+      if (!(await may())) throw new CallError("no-access", `${name} isn't your assistant any more, or Alto can't check that now.`);
+      if (gone.aborted) throw cancelled();
+      const made = await resumeOnHost({ known: h, asksThere, conversation: thread, ended, prompt: text, promptId, ...choice, name: named });
+      try {
+        return await threadOf(host, made.id, waits, gone);
+      } catch (e) {
+        if (gone.aborted || (e instanceof CallError && e.code === "late")) await endSession(undefined, made.id).catch(() => say(`Alto couldn't stop the agent it was starting on ${h.name}, so it may run there. End it in Settings, under Agents.`, true));
+        throw e;
+      }
+    },
+  });
+  const sheet = sheets.queued().at(-1);
+  const away = () => sheet && answerStartSheet(sheet.id, null);
+  over.addEventListener("abort", away);
+  const [conversation] = await asked.finally(() => over.removeEventListener("abort", away));
+  if (!conversation) throw cancelled();
+  return { thread: conversation };
+}
+
 /** Why the computer didn't take a command, as the app hears it. */
 const REFUSED: Readonly<Record<string, string>> = { late: "late", unlisted: "not-paired", "before-added": "not-paired", "too-many-wait": "too-many-wait", "wrong-place": "ended" };
 
@@ -192,6 +242,7 @@ async function hide(host: string, thread: unknown, over: AbortSignal): Promise<v
 export async function onHost(app: InstalledApp, host: string, call: Call, over: AbortSignal, may: () => Promise<boolean>): Promise<{ thread?: string }> {
   try {
     if (call.do === "start") return await start(app, host, call.how ?? {}, over, may);
+    if (call.do === "resume") return await resume(app, host, call, over, may);
     if (call.do === "hide") return await hide(host, call.thread, over), {};
     if (call.do === "send") await command(host, call.thread, { event: "message", ...wordsOf(call.message) }, over);
     else await command(host, call.thread, { event: "interrupt" }, over);

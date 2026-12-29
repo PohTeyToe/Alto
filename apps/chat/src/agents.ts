@@ -96,6 +96,8 @@ export interface Source {
   send(host: string, thread: string, message: Sent): Promise<void>;
   /** Stops the turn that runs: the answer it cut says so. */
   interrupt(host: string, thread: string): Promise<void>;
+  /** Alto asks the person in its own window, then an agent goes on in a conversation that ended at `ended` (its `at` in the list), with their next message: the conversation's id. A source without it can't. */
+  resume?(host: string, thread: string, ended: string, how: { message: Sent }): Promise<{ thread: string }>;
   /** Takes an ended conversation out of Chat, on all devices: it stays on the computer. A source without it can't. */
   hide?(host: string, thread: string): Promise<void>;
   /** Another model or effort for a conversation that runs, from its next turn on. */
@@ -180,6 +182,30 @@ function readThread(s: Source, host: string, id: string, hear: (now: Watched) =>
     mine.hear.delete(hear);
     if (!mine.hear.size) (mine.end(), reading.delete(key));
   };
+}
+/** The same for a host's list: Chat's list and an ended conversation that is open, which goes on from the moment the list says it ended. */
+const listing = new Map<string, { hear: Set<(now: Answer<{ threads: ThreadHead[] }>) => void>; now?: Answer<{ threads: ThreadHead[] }>; end: () => void }>();
+function readThreads(s: Source, host: string, hear: (now: Answer<{ threads: ThreadHead[] }>) => void): () => void {
+  const mine = listing.get(host) ?? { hear: new Set(), end: () => {} };
+  // One that ended for good is asked anew by whoever comes next: what made it end may be put right since.
+  if (!listing.has(host) || mine.now?.status === "ended") {
+    mine.end();
+    mine.now = undefined;
+    listing.set(host, mine);
+    mine.end = s.threads(host, (now) => ((mine.now = now), mine.hear.forEach((h) => h(now))));
+  }
+  mine.hear.add(hear);
+  if (mine.now) hear(mine.now);
+  return () => {
+    mine.hear.delete(hear);
+    if (!mine.hear.size) (mine.end(), listing.delete(host));
+  };
+}
+/** When conversation `id` on `host` ended, as the host's list says it; none while that isn't known, or it hasn't. */
+export function useEnded(host: string, id: string | undefined): string | undefined {
+  const now = useAnswer<{ threads: ThreadHead[] }>((s, tell) => (id ? readThreads(s, host, tell) : () => {}), `${host} ${id ?? ""}`);
+  const head = now.data?.threads.find((t) => t.id === id);
+  return head?.status === "ended" ? head.at : undefined;
 }
 /**
  * The computers that refused to be asked what they can start (their program is too old, reading isn't allowed there),
@@ -290,7 +316,7 @@ export function useRemote(hosts: Host[]): Remote[] {
         if (lines.has(id)) continue;
         lines.set(
           id,
-          s.threads(id, (now) => {
+          readThreads(s, id, (now) => {
             // While it is asked, again too, the rows stay as they were.
             if (now.status === "loading") return;
             // It ended for good. That is this list's: whether the computer can start an agent is not said by it.
@@ -307,8 +333,9 @@ export function useRemote(hosts: Host[]): Remote[] {
 }
 
 /** The calls, each from the person's own press. */
-export const agents: Pick<Source, "start" | "send" | "interrupt" | "set"> & Required<Pick<Source, "hide">> = {
+export const agents: Pick<Source, "start" | "send" | "interrupt" | "set"> & Required<Pick<Source, "hide" | "resume">> = {
   hide: async (...how) => (await source!).hide!(...how),
+  resume: async (...how) => (await source!).resume!(...how),
   set: async (...how) => (await source!).set(...how),
   start: async (...how) => (await source!).start(...how),
   send: async (...how) => (await source!).send(...how),

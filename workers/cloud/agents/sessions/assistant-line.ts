@@ -51,7 +51,7 @@ export async function lineRoute(request: Request, path: string, user: string, de
     const hosts = (await hostViews(exports, user)).map(async ({ id, name, online, hello }) => {
       const agents: HostAgent[] | undefined = hello?.assistant && (await exports.AgentbaseHost.getByName(id).offers(user));
       const hidden: string[] = await exports.AgentbaseHost.getByName(id).hidden(user);
-      return { id, name, online, ...(hello?.assistant ? {} : { old: true }), ...(agents && { agents }), ...(hidden.length && { hidden }) };
+      return { id, name, online, ...(hello?.assistant ? {} : { old: true }), ...(agents && { agents }), ...(hello?.resumes && { resumes: true }), ...(hidden.length && { hidden }) };
     });
     return json({ hosts: await Promise.all(hosts) });
   }

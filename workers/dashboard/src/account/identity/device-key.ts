@@ -15,7 +15,7 @@
 // person writes to it in an app that doesn't have their words signed. A start with no first message is signed as such, and that agent hears everything it is told that way.
 import { limited } from "../../lib/answer-limit";
 import { formatCode, pairingCode, sign, signedBytes } from "@statewire/signature";
-import type { HostStart } from "../../../../cloud/agents/sessions/protocol";
+import type { HostResume, HostStart } from "../../../../cloud/agents/sessions/protocol";
 import { randomId } from "../../../../cloud/b64";
 import { loadAccount } from "../session";
 import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "../../platform/storage/kept";
@@ -113,6 +113,17 @@ export async function signStart(host: string, start: HostStart, confirmed: boole
   // `aud` is a name the host writes the same (devices.ts), whichever address Alto is open at: nothing is fetched there.
   const data = { id, ...start };
   const signature = await sign(await deviceKey(), { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: "session.start", to: { host }, data });
+  return { id, signature, ...(confirmed ? { confirmation: await confirmStart(signature.key, signedBytes(signature, data)) } : {}) };
+}
+
+/**
+ * The same for an agent that goes on in a conversation that ended on `host`: what the person wrote and picked, in which
+ * conversation, and when that ended as they were shown it. Signed as they press for it in Alto's own sheet.
+ */
+export async function signResume(host: string, resume: HostResume, confirmed: boolean): Promise<{ id: string; signature: unknown; confirmation?: unknown }> {
+  const id = `as_${randomId(16)}`;
+  const data = { id, ...resume };
+  const signature = await sign(await deviceKey(), { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: "session.resume", to: { host }, data });
   return { id, signature, ...(confirmed ? { confirmation: await confirmStart(signature.key, signedBytes(signature, data)) } : {}) };
 }
 

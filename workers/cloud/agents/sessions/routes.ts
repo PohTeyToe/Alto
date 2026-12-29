@@ -11,6 +11,8 @@
 //                                           while after it ended; {} when there is none
 //   POST   /agents/hosts/<id>/hide { conversation, signature? } { there }   leaves one out of the person's chat app
 //                                           (hidden.ts); there: "taken", "waits", "alto", or why its host didn't
+//   GET    /agents/hosts/<id>/ended/<conversation>   { session, provider, folder? }: the session that last ended in it there,
+//                                           if an agent may go on in it (POST /agents with `resume`); 404 when Alto knows none
 //   DELETE /agents/<id>?deleted=<ms> { hide? }  deletes one in Trash for good, now, if it is there since then, as the person
 //                                           saw it (the person, in Alto: never a CLI)
 //   PATCH  /agents/<id> { pair: { host, id, as? } | null }    the session on another server that goes with it (the person, in
@@ -55,6 +57,9 @@
 //                                           open { app, lw, role? }: an app's start (alto.agents.start, through the
 //                                           shell): that file opens in it first (role at most the person's), its
 //                                           channel is that file's, and the session is the file's (startedBy)
+//   POST   /agents { host, resume: { conversation, ended }, prompt, promptId?, model?, effort?, name?, id, signature, confirmation? }
+//                                           a new session whose agent goes on in a conversation that ended on the host, in
+//                                           the folder and as the agent of the session that ended in it. Always signed
 //   GET    /agents/<id>/trace?after=<seq>   { rows, more }: its agent's log, the chunks after `after`, to fold here
 //   POST   /agents/<id>/end                 also stops its agent on its host
 //   POST   /agents/<id>/messages { text }   the person's words to its agent: session.message, which its channel carries
@@ -74,7 +79,7 @@ import { fileToOpen, type FileAsk } from "./open-file";
 import { askBeside } from "./agent-session";
 import { lineRoute } from "./assistant-line";
 import { isConversation, isSignature } from "./hidden";
-import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
+import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostResumeOf, hostStartOf, hostViews, NO_CONVERSATION, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["access", "readOnly", "off", "was", "refresh"]);
@@ -137,6 +142,15 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const there: string | null = await exports.AgentbaseHost.getByName(hide[1]).hide(user, body.conversation, body.signature);
     return there ? json({ there }) : fail("no-host", "No such host.", 404);
   }
+  const endedIn = /^\/agents\/hosts\/([^/]+)\/ended\/([^/]+)$/.exec(path);
+  if (endedIn) {
+    if (cli) return browserOnly();
+    if (request.method !== "GET") return fail("method", "GET.", 405);
+    if (!HOST_ID.test(endedIn[1]!) || !isConversation(endedIn[2])) return fail("no-conversation", NO_CONVERSATION, 404);
+    const session: string | null = await exports.AgentbaseHost.getByName(endedIn[1]).endedIn(user, endedIn[2]);
+    const was: { host: string; provider: string; folder?: string } | null = session === null ? null : await exports.AgentTrace.getByName(session).placement(user);
+    return session !== null && was?.host === endedIn[1] ? json({ session, provider: was.provider, ...(was.folder ? { folder: was.folder } : {}) }) : fail("no-conversation", NO_CONVERSATION, 404);
+  }
   const approvals = /^\/agents\/hosts\/([^/]+)\/approvals$/.exec(path);
   if (approvals) {
     if (cli) return browserOnly();
@@ -166,7 +180,10 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       const body = (await jsonBody(request)) as Record<string, unknown> | null;
       const name = cleanText(body?.name, 80) ?? defaultName();
       // On one of their Agentbase hosts: checked, and the host online, before the session is made.
-      const placed = body?.host === undefined ? undefined : hostStartOf(body);
+      // Or it goes on in a conversation that ended there (`resume`).
+      const goesOn = body?.host === undefined || body.resume === undefined ? undefined : hostResumeOf(body);
+      if (typeof goesOn === "string") return fail("bad-request", goesOn, 400);
+      const placed = body?.host === undefined ? undefined : goesOn ? { ...goesOn, provider: "", folder: undefined } : hostStartOf(body);
       if (typeof placed === "string") return fail("bad-request", placed, 400);
       const opens = body?.open !== undefined;
       if ((placed || opens) && cli) return browserOnly();
@@ -178,6 +195,14 @@ export async function agentsRoute(request: Request, path: string, user: string, 
         const v: { online: boolean; name: string; hello?: { confirms?: true; asksNew?: true; asks?: "terminal" | "agentbase" } } | null = await onHost.view(user);
         if (!v) return fail("no-host", "No such host.", 404);
         if (!v.online) return fail("host-offline", `${v.name} is offline: open ${appsOn(v)} on it.`, 409);
+      }
+      // The agent and the folder of the session that ended in it, as Alto noted them: one it knows nothing of doesn't go on from here.
+      let from: { session: string; provider: string; folder?: string } | undefined;
+      if (goesOn) {
+        const session: string | null = await onHost.endedIn(user, goesOn.conversation);
+        const was: { host: string; provider: string; folder?: string } | null = session === null ? null : await exports.AgentTrace.getByName(session).placement(user);
+        if (session === null || was?.host !== goesOn.host) return fail("no-conversation", NO_CONVERSATION, 409);
+        from = { session, provider: was.provider, ...(was.folder ? { folder: was.folder } : {}) };
       }
       const id = placed?.id ?? `as_${randomId(16)}`;
       // Full: ended ones still noted give their places back, else the person ends one. (Undefined from a Workspace on the build before the refusal: noted.)
@@ -201,13 +226,14 @@ export async function agentsRoute(request: Request, path: string, user: string, 
         }
       }
       if (placed) {
-        await exports.AgentTrace.getByName(id).place({ owner: user, host: placed.host, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}) });
-        const started: { ok: true } | { error: string; message: string; status: number } = await onHost.start(user, { id, ...startAsSent(placed), ...proofOf(placed) });
+        const { provider, folder } = from ?? placed;
+        await exports.AgentTrace.getByName(id).place({ owner: user, host: placed.host, provider, ...(folder ? { folder } : {}) });
+        const started: { ok: true } | { error: string; message: string; status: number } = goesOn && from ? await onHost.resume(user, { ...goesOn, from: from.session, provider, ...(folder ? { folder } : {}) }) : await onHost.start(user, { id, ...startAsSent(placed), ...proofOf(placed) });
         if ("error" in started) {
           await unstarted();
           return fail(started.error, started.message, started.status);
         }
-        log("agentbase-session-start", { provider: placed.provider });
+        log("agentbase-session-start", { provider, ...(goesOn && { resumed: true }) });
       }
       const made = await session(id).view(user);
       await keepSession(exports, user, made);

@@ -108,6 +108,7 @@ export const fromAlto: Source = {
   send: hosts.send,
   interrupt: hosts.interrupt,
   hide: hosts.hide,
+  resume: hosts.resume,
   // Not before the computer can change it between two turns.
   set: () => Promise.reject(Object.assign(new Error("Alto can't change the model of a conversation that runs yet."), { code: "no-access" })),
 };

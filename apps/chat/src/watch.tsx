@@ -11,7 +11,7 @@ import { AntigravityLogo, ClaudeCodeLogo, ClaudeLogo, CodexLogo, OpenaiLogo } fr
 import type { Favorite } from "../shared/chat";
 import { useFoot } from "alto-ui/use-foot";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { agents, askRefusedAgain, failed, useAgents, useRefused, useThread, type Agent, type Host, type Message, type Older, type Model, type Thread, type Watched as Now, type Refusal } from "./agents";
+import { agents, askRefusedAgain, failed, useAgents, useEnded, useRefused, useThread, type Agent, type Host, type Message, type Older, type Model, type Thread, type Watched as Now, type Refusal } from "./agents";
 import { Picker, type Picked, type Place, type Provider } from "./pick";
 
 const size = (bytes: number) => (bytes < 1000 ? `${bytes} B` : bytes < 1_000_000 ? `${Math.round(bytes / 1000)} kB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
@@ -163,6 +163,29 @@ function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, of
   );
 }
 
+/** The box under a conversation that ended: the person's next words, with which a new agent goes on in it once they said yes in Alto's own window. `ended`: when it ended, as its host's list says it. */
+function GoOn({ host, thread, ended, onProblem }: { host: Host; thread: Thread; ended: string; onProblem: Told }) {
+  const [text, setText] = useState("");
+  const [asking, setAsking] = useState(false);
+  const send = () => {
+    const words = text.trim();
+    if (!words || asking) return;
+    setAsking(true);
+    agents
+      .resume(host.id, thread.id, ended, { message: { id: crypto.randomUUID(), text: words } })
+      .then(
+        // Its words stand in the conversation now.
+        () => setText((now) => (now.trim() === words ? "" : now)),
+        (e: unknown) => {
+          const why = failed(e, host);
+          if (why) onProblem(why);
+        },
+      )
+      .finally(() => setAsking(false));
+  };
+  return <Composer className="chat-composer" docked text={text} onText={setText} held={asking} hints={["Write to go on in this conversation"]} onSend={send} />;
+}
+
 /** Messages that are still on the computer: they come as the person nears them, or at a press. */
 function Earlier({ older, root }: { older: Older; root: React.RefObject<HTMLDivElement | null> }) {
   const row = useRef<HTMLLIElement>(null);
@@ -192,6 +215,8 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
   const { drawing, failed: undrawn } = useDrawing();
   const foot = useFoot(box, 60, { holds: true });
   const there = !!data && !!drawing;
+  // An ended one goes on from the moment its host's list says it ended, on a host that can.
+  const ended = useEnded(host.id, host.resumes && data?.status === "ended" && data.id ? data.id : undefined);
   useLayoutEffect(() => {
     if (there) foot.toFoot();
   }, [there]);
@@ -241,7 +266,7 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
             {data.messages.flatMap((m) => [...(data.older ?? []).filter((o) => o.before === m.id).map((o) => <Earlier key={`before ${m.id}`} older={o} root={box} />), <Said key={m.id} message={m} drawing={drawing} />])}
             {data.queued.map((w) => <li key={w.id} className="chat-asked"><p>{w.text}</p>{data.status === "running" && <small>The agent reads it after this turn</small>}</li>)}
             {data.interrupting && <li role="status"><ShimmerText>Stopping</ShimmerText></li>}
-            {data.status === "ended" && !!data.id && <li><Notice title="This conversation has ended">{`Its agent on ${host.name} runs no more, so nothing can be sent to it. Start a new conversation to go on.`}</Notice></li>}
+            {data.status === "ended" && !!data.id && <li><Notice title="This conversation has ended">{ended && status === "live" ? `Its agent on ${host.name} runs no more. Write below to have a new one go on here: it will remember everything it read in this conversation.` : `Its agent on ${host.name} runs no more, so nothing can be sent to it. Start a new conversation to go on.`}</Notice></li>}
             {!data.messages.length && <li><Notice title="No conversation to show yet">Chat shows the conversations of agents you started from Alto on this host, not ones started in a terminal there.</Notice></li>}
             {status === "offline" && <li><Notice tone="warning" title={`Not connected to ${host.name}`}>This is what Chat read last. The rest comes by itself once the connection is back.</Notice></li>}
           </ol>
@@ -250,6 +275,7 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
       </SkeletonReveal>
     </div>
     {data && status === "live" && data.can.send && <Box host={host} thread={data} onProblem={onProblem} {...elsewhere} />}
+    {data && status === "live" && data.status === "ended" && ended && <GoOn host={host} thread={data} ended={ended} onProblem={onProblem} />}
     </>
   );
 }
