@@ -20,6 +20,7 @@
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
 import { parseSync } from "vite";
+import { filesAt, readSources } from "./checks/commit-files.mjs";
 
 /** The file of approved names, next to each published package's package.json. */
 const APPROVED = "public-exports.json";
@@ -139,17 +140,13 @@ function pendingNames({ pending = {} }) {
   return Object.entries(pending).flatMap(([key, names]) => Object.entries(names).map(([n, why]) => `${key} ${n} (${why})`));
 }
 
-/** A reader of the files at `commit` in the repo at `cwd`. */
-function gitReader(cwd, commit) {
-  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 << 20 });
-  const files = new Set(git("ls-tree", "-r", "--name-only", `${commit}^{commit}`).split("\n"));
-  const sources = new Map();
+/** A reader of the files at `commit`: the .ts, .tsx and .json files under packages/, read once. */
+function gitReader(commit) {
+  const files = filesAt(commit, ["packages"], 64 << 20);
+  const sources = new Map(readSources(files, [...files.keys()].filter((f) => /\.(?:tsx?|json)$/.test(f)), 256 << 20));
   return {
-    read(path) {
-      if (files.has(path) && !sources.has(path)) sources.set(path, git("show", `${commit}:${path}`));
-      return sources.get(path);
-    },
-    packageDirs: [...files].flatMap((f) => /^(packages\/[^/]+)\/package\.json$/.exec(f)?.[1] ?? []),
+    read: (path) => sources.get(path),
+    packageDirs: [...sources.keys()].flatMap((f) => /^(packages\/[^/]+)\/package\.json$/.exec(f)?.[1] ?? []),
   };
 }
 
@@ -158,8 +155,8 @@ function gitReader(cwd, commit) {
  * published package's dir, that package's pending names fail too, and a dir that is none fails. Returns the lines to
  * print and whether it failed.
  */
-function check(cwd, commit, { publish } = {}) {
-  const at = gitReader(cwd, commit);
+function check(commit, { publish } = {}) {
+  const at = gitReader(commit);
   const lines = [];
   let failed = false;
   const packages = publishedExports(at.read, at.packageDirs);
@@ -203,7 +200,7 @@ const flag = args.find((a) => a.startsWith("--publish"));
 if (flag && !flag.startsWith("--publish=")) throw new Error("--publish takes the package's dir: --publish=packages/<name>.");
 const publish = flag?.slice("--publish=".length).replace(/\/$/, "");
 const commit = args.find((a) => !a.startsWith("--publish")) ?? "HEAD";
-const { lines, failed } = check(process.cwd(), commit, { publish });
+const { lines, failed } = check(commit, { publish });
 // It reads the commit, not the working tree: a change not committed yet isn't what it checked.
 if (commit === "HEAD" && execFileSync("git", ["status", "--porcelain", "--", "packages"], { encoding: "utf8" }).trim())
   lines.push("check-exports: packages/ has changes not committed: this checked HEAD without them (commit, then run it again).");
