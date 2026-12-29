@@ -37,6 +37,58 @@ async function unsentGone(gone: readonly LiveFile[]): Promise<void> {
   );
 }
 
+/** The files of `user` here whose pages may keep on this device what the file doesn't have: drafts they took, and files that began in their page. */
+const keeping = (user: string) => (g: LiveFile) => g.of === user && (!!g.drafted || !!g.unmade);
+
+/**
+ * The files of `user` that have such things kept here now, by their page closed with something unsent: asked of each app's
+ * erase page. For what a person is told as they sign out. One whose page is open in this window says so itself. Only what
+ * a page would still read is named (the erase page's unsentOf: a day); older words go unnamed, as nothing shows them any more.
+ */
+export async function unsentOf(user: string): Promise<LiveFile[]> {
+  const open = (id: string) => !!document.querySelector(`.app-pane[data-app-id="${CSS.escape(id)}"] iframe`);
+  const theirs = (await allLiveFiles()).filter((g) => keeping(user)(g) && !open(g.id));
+  if (!theirs.length) return [];
+  const [{ unsentKept }, apps] = await Promise.all([import("../../runtime/sandbox/erase"), listApps()]);
+  const kept = await Promise.all(
+    [...new Set(theirs.map((g) => g.app))].map(async (id) => {
+      const app = apps.find((a) => a.id === id);
+      return app ? unsentKept(app, theirs.flatMap((g) => (g.app === id ? [g.id] : []))).catch(() => []) : [];
+    }),
+  );
+  const ids = kept.flat();
+  return theirs.filter((g) => ids.includes(g.id));
+}
+
+/**
+ * `user` signed out at `before`: what the pages of their files kept here goes. The ids of the apps where it couldn't be
+ * reached: tried again. A file that never was made goes with what was kept of it: nobody else may make it. One that came
+ * here after the sign-out is left alone: it is of a later sign-in of theirs.
+ */
+export async function unsentOfLeaverGone(user: string, before: number): Promise<string[]> {
+  const theirs = (await allLiveFiles()).filter((g) => keeping(user)(g) && g.createdAt <= before);
+  if (!theirs.length) return [];
+  const [{ eraseUnsent }, apps] = await Promise.all([import("../../runtime/sandbox/erase"), listApps()]);
+  const missed = new Set<string>();
+  const gone: string[] = [];
+  await Promise.all(
+    theirs.map(async (g) => {
+      const app = apps.find((a) => a.id === g.app);
+      if (!app) return void gone.push(g.id);
+      await eraseUnsent(app, g.id).then(() => gone.push(g.id), () => missed.add(g.app));
+    }),
+  );
+  const files = await store("readwrite", LIVE_FILES);
+  for (const g of (await req(files.getAll())) as LiveFile[]) {
+    if (!gone.includes(g.id) || !keeping(user)(g)) continue;
+    if (g.unmade) files.delete(g.id);
+    else files.put({ ...g, drafted: undefined });
+  }
+  await done(files.transaction);
+  notifyLiveFilesChanged();
+  return [...missed];
+}
+
 /** `user` signed in: what was kept here of drafts that somebody before them took to their own account goes. */
 export async function draftsOfOthersGone(user: string): Promise<void> {
   const files = await store("readonly", LIVE_FILES);

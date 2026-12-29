@@ -55,7 +55,7 @@ export function signOut() {
   const left = import("../../shell/home/home-sync").then((m) => m.leaveHome()).catch(() => {});
   // And what was written to agents.
   try {
-    localStorage.setItem(LEFT, JSON.stringify({ at: Date.now(), tries: 0 } satisfies Left));
+    localStorage.setItem(LEFT, JSON.stringify({ at: Date.now(), tries: 0, ...(user && { user }) } satisfies Left));
   } catch {
     // Storage off: then there are no drafts either.
   }
@@ -112,6 +112,8 @@ interface Left {
   at: number;
   tries: number;
   apps?: string[];
+  /** Who signed out: what the pages of their files kept on this device goes with it (left-in-apps.ts forgetInApps). */
+  user?: string;
 }
 /** An app that never answers (gone, or its sandbox from before it could) is asked this often, and this long. Its own next page clears it still. */
 const LEFT_TRIES = 10;
@@ -127,12 +129,20 @@ const forgetLeft = async (written?: Promise<void>) => {
   // What was written to agents, once (`apps`: a pass has ended), and never that of who is here now: they may have written
   // it since. The page of the sign-out itself clears everybody's.
   const words = written ?? (left.apps ? undefined : forgetWritten(personNow() ?? undefined));
-  const [, apps] = await Promise.all([words, import("./left-in-apps").then((m) => m.forgetInApps(left.at, left.apps))]);
+  // What the pages of their files kept is theirs to lose on the page of the sign-out itself, and after it once somebody else, or
+  // nobody, is read to be here. Signed in again, it is theirs to keep. Not read yet (a page just loaded, no network) is neither:
+  // that part waits for the next page.
+  const here = written ? null : personNow();
+  const waits = left.user !== undefined && here === undefined;
+  const user = here === undefined || here === left.user ? undefined : left.user;
+  const [, apps] = await Promise.all([words, import("./left-in-apps").then((m) => m.forgetInApps(left.at, left.apps, user))]);
   // Another sign-out since has a note of its own.
   if (readLeft()?.at !== left.at) return;
   // The network went meanwhile: no try either.
   const tries = left.tries + (navigator.onLine ? 1 : 0);
-  if (apps.length && tries < LEFT_TRIES && Date.now() - left.at < LEFT_MS) localStorage.setItem(LEFT, JSON.stringify({ at: left.at, tries, apps } satisfies Left));
+  // Who it was stays in the note while their part is still to do: not for one who is signed in again.
+  const theirs = left.user && here !== left.user ? { user: left.user } : {};
+  if ((apps.length || waits) && tries < LEFT_TRIES && Date.now() - left.at < LEFT_MS) localStorage.setItem(LEFT, JSON.stringify({ at: left.at, tries: waits ? left.tries : tries, apps, ...theirs } satisfies Left));
   else localStorage.removeItem(LEFT);
 };
 /** Signs out, as the person pressed: what open apps still save goes first. */

@@ -96,6 +96,9 @@ export async function lastWord(frames: HTMLIFrameElement[]): Promise<void> {
   await Promise.all(frames.map(async (f) => (await askUse(f))?.asks && askApp(f, LAST_WORD_MS)));
 }
 
+/** Whether an app in `frames` that has a say (alto.onRestart) says that not all is saved: what it holds back itself, which no request shows (a file's page that waits for the line). */
+export const saysUnsaved = async (frames: HTMLIFrameElement[]): Promise<boolean> => (await Promise.all(frames.map(async (f) => ((await askUse(f))?.asks ? askApp(f, LAST_WORD_MS) : undefined)))).some((saved) => saved === false);
+
 /** Whether a page in `frames` sent something of theirs that no host has taken yet. One that doesn't say has nothing to wait for. */
 export const unsentIn = async (frames: HTMLIFrameElement[]): Promise<boolean> => (await Promise.all(frames.map(askUse))).some((use) => use?.owes === "unsent" || use?.waiting === "unsent");
 

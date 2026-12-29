@@ -77,6 +77,18 @@ async function eraseSome(app: Parameters<typeof eraseTarget>[0], what: { type: `
 /** Erases what pages of the live file `file` of `app` keep on this device that its file doesn't have (alto-ui/begun). */
 export const eraseUnsent = (app: Parameters<typeof eraseTarget>[0], file: string): Promise<void> => eraseSome(app, { type: "alto:erase-unsent", file });
 
+/**
+ * Which of the live files `files` of `app` have something kept on this device by a page that their file doesn't have
+ * (alto-ui/begun): asked of the app's erase page, with no app opened and nothing removed. None where it doesn't answer
+ * (a sandbox from before it could, or no network).
+ */
+export async function unsentKept(app: Parameters<typeof eraseTarget>[0], files: readonly string[]): Promise<string[]> {
+  if (!files.length) return [];
+  const { url, key } = await eraseTarget(app, ERASE_PATH);
+  const said = await hiddenBootFrame(url, (post) => post({ type: "alto:unsent", id: app.bundleId, files: [...files], ...(key ? { key } : {}) }), ["alto:unsent-kept"], { timeoutMs: 3_000 }).done.catch(() => undefined);
+  return Array.isArray(said?.files) ? said.files.filter((f): f is string => typeof f === "string" && files.includes(f)) : [];
+}
+
 /** Erases what pages of `app` kept on this device for a person alone (alto-ui/own-kept), up to `before`, when they signed out. */
 export const eraseOwn = (app: Parameters<typeof eraseTarget>[0], before: number): Promise<void> => eraseSome(app, { type: "alto:erase-own", before });
 
