@@ -1,5 +1,5 @@
-// The shell an app is in may draw a mark of its own over the start of the app's top row (alto.markSpace(): an app that is
-// open by itself has Alto's menu there). The kit's top rows keep clear of it by --mark-space: the bar (kit.css) and the
+// The shell an app is in may draw a mark of its own over the start of the app's top row, and says how wide (alto.markSpace()).
+// No shell of Alto's does yet: the page of an app open by itself (workers/dashboard/src/mini) is to have its menu there. The kit's top rows keep clear of it by --mark-space: the bar (kit.css) and the
 // first head of Panels (panels.css). Read once, as the page starts; without a shell, or in Alto's window, it is nothing.
 import { alto } from "@alto-os/sdk";
 
