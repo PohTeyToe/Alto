@@ -198,9 +198,11 @@ button.onclick = () => shop.call("openOrder", { id: orders[0].id })
   .catch(error => { status.textContent = error.message; });
 ```
 
+This app imports the SDK by its package name, so a plain folder won’t do. Build it with Vite and [`alto()`](#/build-tools/vite-plugin), for example `alto({ out: "../public/orders.wbn" })`.
+
 `await shop.tools()` lists what the site offers. In Alto, or on a site that offers nothing, the list is empty and a call fails with the code `not-offered`.
 
-- **On your site:** when somebody else signs in or out, end the embed with `destroy()` and embed the app again.
+- **On your site:** when somebody else signs in or out, end the embed with `destroy()` and embed the app again. An app can pass on what you give it, so offer data only to one you trust. In an app of your own, `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">` stops its requests to other servers. Links still open.
 - **In the app:** what you send goes to whoever embeds the app, and what comes back is their word. Send nothing the person wouldn’t tell that website.
 
 ## Serve a signed bundle
