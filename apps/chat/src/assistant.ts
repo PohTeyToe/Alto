@@ -278,8 +278,10 @@ function toWire(messages: readonly Message[], here?: string): LoopMessage[] {
       }
       const call = { toolCallId: `${m.id}-${i}`, toolName: p.name };
       said.push({ type: "tool-call", ...call, input: p.input });
+      // What it came to is worked out first, and the mark for another file goes on in one place after: on a refusal as on an answer.
+      const plain = p.error !== undefined ? { type: "error-text", value: p.error } : p.output === undefined ? { type: "error-text", value: NOT_RUN } : typeof p.output === "string" ? { type: "text", value: p.output } : { type: "json", value: p.output };
       const from = elsewhere(knownFile(p.of));
-      const output = p.error !== undefined ? { type: "error-text", value: p.error } : p.output === undefined ? { type: "error-text", value: NOT_RUN } : from ? { type: "text", value: from + (typeof p.output === "string" ? p.output : JSON.stringify(p.output)) } : typeof p.output === "string" ? { type: "text", value: p.output } : { type: "json", value: p.output };
+      const output = !from ? plain : { type: plain.type === "error-text" ? "error-text" : "text", value: from + (typeof plain.value === "string" ? plain.value : JSON.stringify(plain.value)) };
       results.push({ type: "tool-result", ...call, output });
     });
     end();
