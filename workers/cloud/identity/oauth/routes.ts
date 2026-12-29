@@ -89,7 +89,7 @@ interface OAuthDeps {
 }
 
 /**
- * The header the dashboard's public OAuth route (workers/dashboard/worker.ts oauth()) sets on what it forwards, after its rate
+ * The header the dashboard's public OAuth route (the dashboard Worker's oauth) sets on what it forwards, after its rate
  * limit. Its /api/cloud proxy builds every request's headers itself and never sets it, so registration, tokens and
  * revocation are served only through that route.
  */

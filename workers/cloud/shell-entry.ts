@@ -1113,7 +1113,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const latest =/^\/bundles\/([^/]+)\/latest$/.exec(path);
     if (latest && request.method === "GET") {
       // The newest build anyone ran with this cloud. Public, but the dashboard keeps the hash of a store-only app's for
-      // members (workers/dashboard/worker.ts storeOnlyLatest): the hash is what opens a build.
+      // members (the dashboard Worker's storeOnlyLatest): the hash is what opens a build.
       const did = didIn(latest[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const r: Deployed | null = await (await this.#storeToRead(did)).latest();
