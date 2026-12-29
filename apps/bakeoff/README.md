@@ -15,7 +15,7 @@ own trace read as a trajectory, or for a run without one, its log made into one.
 
 - **The file** (`backend/`): the runs live in its SQLite; the page's state is every run's row, and a run's output,
   files, commits and trace are a keyed Statewire document the page asks for when it opens the run (`open(id)`). Runners
-  and agents use its MCP tools (`backend/src/host.ts` lists them): `list`, `get`, `start`, `craft`, `play`, `answer`,
+  and agents use its MCP tools (`bakeoffMcpTools` lists them): `list`, `get`, `start`, `craft`, `play`, `answer`,
   `cancel` and `remove`, and a runner's `claim`, `log`, `add_files`, `add_trace`, `add_app`, `progress`, `add_image` and `finish`,
   and the owner's `copy`. Only the person whose claim took a run reports on it. Each person has at most 10 runs queued
   at once, and a file 100 queued or running. A runner wakes on `queued` over the file's event stream (statewire's events/stream).

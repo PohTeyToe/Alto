@@ -10,7 +10,7 @@
 //                                                    a file to another host
 //
 // It is an agent on the file like any other: signed in as the Alto CLI is on this machine (packages/cli's
-// sign-in, the owner's), it calls the file's MCP tools (backend/src/host.ts). It waits for `queued` on the file's event
+// sign-in, the owner's), it calls the file's MCP tools (bakeoffMcpTools). It waits for `queued` on the file's event
 // stream (statewire's events/stream), claims the oldest queued run, and for each run:
 //
 //   1. makes an empty folder for it, and runs the sandbox (Dockerfile, firewall.sh, sandbox.sh) on it: a container
