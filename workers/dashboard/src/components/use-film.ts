@@ -24,8 +24,8 @@ function outlive(video: HTMLVideoElement) {
 }
 
 /**
- * How Alto's own video player works, for whoever draws one: Help's dialog (AltoVideo.tsx), and Explore's first card
- * and Welcome (../../explore/Film.tsx). It plays as it is drawn: the press that opened it lets it play with its sound. Playing, it has a
+ * How Alto's own video player works, for whoever draws one: Help's dialog (alto-video.tsx), and Explore's first card
+ * and Welcome (../../explore/film.tsx). It plays as it is drawn: the press that opened it lets it play with its sound. Playing, it has a
  * bar, there while the pointer moved a moment ago (not `resting`) or the keyboard is in it. Paused,
  * one round Play is in the middle. What isn't there is to be inert.
  */

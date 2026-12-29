@@ -1,4 +1,4 @@
-// Home's apps, as a grid and as a list, and Home's sheets. Shared dialogs live in Dialog.tsx.
+// Home's apps, as a grid and as a list, and Home's sheets. Shared dialogs live in dialog.tsx.
 import { useRef, useState } from "react";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { FileName } from "./file-name";
@@ -43,7 +43,7 @@ export interface AppsItem {
   /** One of the person's apps: its id, which a shell icon's key isn't ("files" is the Files app's). */
   appId?: string;
   name: string;
-  /** A file's, shown after its name (FileName.tsx). */
+  /** A file's, shown after its name (file-name.tsx). */
   ext?: string;
   icon?: string;
   appKey: string;
@@ -75,7 +75,7 @@ export interface AppsItem {
   /**
    * A file or a folder shown as a widget (shell/home/layout.ts HomePin), as a phone's home screen has one: in Home's grid, a
    * card over several cells (`size`) with its name under it. A file's card is the file itself: its frame is laid over
-   * the card (files/browser/FileWidgets.tsx finds it by its key), and until that shows the card is its skeleton, or says
+   * the card (files/browser/file-widgets.tsx finds it by its key), and until that shows the card is its skeleton, or says
    * it can't be shown (`state`). A folder's card lists what it holds (`rows`, the first few). The list
    * shows it as any icon.
    */
@@ -129,7 +129,7 @@ export function useLongPress() {
  * app (src/files/opening/open-app.ts, openApp). With `drag` (useHomeDrag), a drag moves an icon, and a touch held still opens
  * its menu through it (its onLift) in place of the long press here. `listRef`: the list, which the drag measures.
  * `skeleton`: the same grid as its skeleton, each icon, widget card and name a placeholder where it is, while the page
- * loads again (pages/Dashboard.tsx): nothing in it can be pressed.
+ * loads again (pages/dashboard.tsx): nothing in it can be pressed.
  */
 export function AppGrid({ items, className = "", label = "Apps", drag: listDrag, listRef, skeleton }: {
   items: AppsItem[];
@@ -183,7 +183,7 @@ export function AppGrid({ items, className = "", label = "Apps", drag: listDrag,
                     <Skeleton width="100%" height="100%" radius={0} />
                   </span>
                 ) : (
-                  // Home's grid as its skeleton (HomeSheets.tsx AppGrid skeleton): an icon's tile its size,
+                  // Home's grid as its skeleton (home-sheets.tsx AppGrid skeleton): an icon's tile its size,
                   // a name's line under its middle.
                   <span className="icon-tile w-[var(--icon,72px)] place-items-center overflow-hidden relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover skeleton block flex-none bg-accent [animation:skeleton-pulse_900ms_ease-in-out_infinite_alternate] h-[var(--icon,72px)] rounded-[22.5%] motion-reduce:[animation:none]!" />
                 )}
