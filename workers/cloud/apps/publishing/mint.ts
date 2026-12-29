@@ -53,6 +53,7 @@ import {
 import { readMintDid } from "./mint-did";
 import { readTownDid, TOWN, townDid, townFeed, townPage } from "../../town-did";
 import { personStore } from "../../town";
+import type { Refused } from "../../identity/accounts/directory";
 import { FROM_MINT, newDid } from "../../../dashboard/app-moves";
 import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "../../ai-keys";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "../deployment/deploy";
@@ -409,6 +410,7 @@ const addChallenge = (did: string, at: number) => `appos-mint-key:${did}:${at}`;
  */
 const createChallenge = (did: string, user: string, nonce: string, expires: number) => ["appos-mint-create", did, user, nonce, String(expires)].join("\n");
 const notHeld = (did: string) => new MintError("not-held", `Mint holds no key for ${did} you may sign with.`, 404);
+const notOwner = (did: string) => new MintError("forbidden", `Only the key's owner manages Mint's key for ${did}.`, 403);
 
 /** How long a signing upload in parts stays open. */
 const SIGN_PARTS_MS = 60 * 60 * 1000;
@@ -478,7 +480,12 @@ async function heldCall(exports: any, user: string, op: string, i: Record<string
       } catch {
         throw new MintError("no-person", `Name the person by their handle (@name), not ${JSON.stringify(i.member)}.`, 400);
       }
-      const member: string | null = await exports.Directory.getByName("all").userOf(handle);
+      // Whose key it is comes first: nobody else hears whether somebody has the handle.
+      const key: { owner: boolean } | null = await held.heldOf(user);
+      if (!key) throw notHeld(did);
+      if (!key.owner) throw notOwner(did);
+      const member: string | null | Refused = await exports.Directory.getByName("all").userOf(handle, false, user);
+      if (member && typeof member === "object") throw new MintError(member.error.code, member.error.message, member.error.status);
       if (!member) throw new MintError("no-person", `No one has the handle @${handle}.`, 404);
       return unwrap(held.heldShare(user, did, member, op === "key-share"));
     }
@@ -1361,7 +1368,7 @@ export class MintStore extends DurableObject<MintEnv> {
 
   #owned(user: string, did: string): Held {
     const h = this.#held(user, did);
-    if (h.owner !== user) throw new MintError("forbidden", `Only the key's owner manages Mint's key for ${did}.`, 403);
+    if (h.owner !== user) throw notOwner(did);
     return h;
   }
 

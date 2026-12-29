@@ -49,6 +49,7 @@ import { DECIDED_AGE_MAX_MS, type By } from "./decided";
 import type { AppStore } from "./apps/store/app-store";
 import type { AppPerson } from "./identity/accounts/people";
 import type { Holder } from "./identity/accounts/handles";
+import type { Refused } from "./identity/accounts/directory";
 import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./identity/recovery/recovery-log-page";
 import { agentsRoute } from "./agents/sessions/routes";
@@ -1406,17 +1407,14 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const [files, builds] = await Promise.all([theirs.storage(user, "files"), theirs.storage(user, "builds").catch(() => undefined)]);
       return json({ ...files, builds });
     }
-    // Both say whether somebody has a handle.
-    const who = request.method === "GET" ? /^\/people\/([^/]+)$/.exec(path) : null;
-    const taking = path === "/me/handle" && request.method === "PUT";
-    if ((who || taking) && this.env.HANDLES_LIMIT && !(await this.env.HANDLES_LIMIT.limit({ key: user })).success) return fail("too-many", "Too many handles at once. Try again in a minute.", 429);
-    if (taking) {
+    if (path === "/me/handle" && request.method === "PUT") {
       const body = (await jsonBody(request)) as { handle?: unknown } | null;
       const r: { handle?: string; error?: { code: string; message: string; status: number } } = await this.ctx.exports.Directory.getByName("all").set(user, body?.handle);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json({ handle: r.handle });
     }
     if (path === "/publish") return this.#publish(request, user);
-    if (who) {
+    const who = /^\/people\/([^/]+)$/.exec(path);
+    if (who && request.method === "GET") {
       // Invite by handle: the person it names, with what Alto shows of them. Never an email. ?past, for a person's page
       // (workers/dashboard/src/pages/Person.tsx): one they had before too, answered with the one they have, if they made
       // that one public (handles.ts confirm) or ask themselves. To anyone else it is one nobody has.
@@ -1427,10 +1425,12 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         return fail("no-person", "No one has that handle.", 404);
       }
       const names = this.ctx.exports.Directory.getByName("all");
-      const holder: Holder | null = new URL(request.url).searchParams.has("past") ? await names.holder(handle) : null;
+      const now: string | null | Refused = await names.userOf(handle, false, user);
+      if (now && typeof now === "object") return fail(now.error.code, now.error.message, now.error.status);
+      const holder: Holder | null = !now && new URL(request.url).searchParams.has("past") ? await names.holder(handle) : null;
       // A deleted account's last handle stands for itself there, and is nobody's here.
       const past = holder && holder.current !== handle && (holder.confirmed || holder.user === user) ? holder : null;
-      const id: string | null = past?.user ?? (await names.userOf(handle));
+      const id = now ?? past?.user;
       if (!id) return fail("no-person", `No one has the handle @${handle}.`, 404);
       handle = past?.current ?? handle;
       const profile: Profile | null = await this.ctx.exports.Inbox.getByName(id).profile().catch(() => null);

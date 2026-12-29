@@ -16,7 +16,7 @@ export interface Env extends SealingEnv {
   TIMINGS_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** Share links asked about and joined by (app-entry.ts), per address. */
   LINKS_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  /** Handles looked up and tried to take (shell-entry.ts), per person. */
+  /** Handles looked up and tried to take (directory.ts), per person. */
   HANDLES_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** The accounts origin whose access tokens the shell presents. */
   AUI_ISSUER: string;

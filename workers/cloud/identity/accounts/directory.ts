@@ -9,6 +9,11 @@ import { firstSecret } from "../../ai-keys";
 import { AllStorage } from "../../files/storage/person-storage";
 import type { Env } from "../../platform/config";
 
+/** What userOf and set answer somebody who asks for too many handles. */
+export interface Refused {
+  error: { code: string; message: string; status: number };
+}
+
 export class Directory extends DurableObject<Env> {
   #dir = new HandleDirectory(this.ctx.storage.sql, this.env.ALTO_TEAM_NAMES, () => firstSecret(this.env));
   #discord = new DiscordLinks(this.ctx.storage.sql);
@@ -128,8 +133,19 @@ export class Directory extends DurableObject<Env> {
   handleOf(user: string): string | null {
     return this.#dir.handleOf(user);
   }
-  /** Who has `handle`; with `past`, who had it too: an old handle is never anyone else's, so its files' addresses go on. */
-  userOf(handle: string, past = false): string | null {
+  /** Refuses `asker` more handles than one person types: whether somebody has one is told here alone, in userOf and set. */
+  async #tooMany(asker: string): Promise<Refused | undefined> {
+    if (!this.env.HANDLES_LIMIT || (await this.env.HANDLES_LIMIT.limit({ key: asker })).success) return undefined;
+    return { error: { code: "too-many", message: "Too many handles at once. Try again in a minute.", status: 429 } };
+  }
+  /**
+   * Who has `handle`; with `past`, who had it too: an old handle is never anyone else's, so its files' addresses go on.
+   * `asker`: the person who typed it and hears whether somebody has it, who is limited (#tooMany). Left out only where the
+   * answer doesn't tell them: a file's address, or one of Alto's team asking.
+   */
+  async userOf(handle: string, past = false, asker?: string): Promise<string | null | Refused> {
+    const refused = asker === undefined ? undefined : await this.#tooMany(asker);
+    if (refused) return refused;
     return past ? (this.#dir.holder(handle)?.user ?? null) : this.#dir.userOf(handle);
   }
   holder(handle: string): Holder | null {
@@ -178,7 +194,9 @@ export class Directory extends DurableObject<Env> {
     }
     return out;
   }
-  set(user: string, handle: unknown): { handle?: string; error?: { code: string; message: string; status: number } } {
+  async set(user: string, handle: unknown): Promise<{ handle?: string; error?: Refused["error"] }> {
+    const refused = await this.#tooMany(user);
+    if (refused) return refused;
     try {
       return { handle: this.#dir.set(user, handle, Date.now()) };
     } catch (e) {

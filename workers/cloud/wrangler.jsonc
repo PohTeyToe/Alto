@@ -89,7 +89,7 @@
   "ratelimits": [
     { "name": "TIMINGS_LIMIT", "namespace_id": "4170205", "simple": { "limit": 30, "period": 60 } },
     { "name": "LINKS_LIMIT", "namespace_id": "4170206", "simple": { "limit": 120, "period": 60 } },
-    // Handles one person looks up or tries to take (shell-entry.ts): they answer who has one, so not a list of guesses.
+    // Handles one person looks up or tries to take (directory.ts): they answer who has one, so not a list of guesses.
     { "name": "HANDLES_LIMIT", "namespace_id": "4170210", "simple": { "limit": 60, "period": 60 } },
     // One guest's calls (guest.ts): at their drafts (a page without sockets sends its cursor as requests), and to the shell's routes.
     { "name": "GUEST_LIMIT", "namespace_id": "4170207", "simple": { "limit": 3000, "period": 60 } },
