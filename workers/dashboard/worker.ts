@@ -189,6 +189,16 @@ function fromBrowser(request: Request, cookie = true): boolean {
 /** App origins. */
 const APPS_SRC = "https://*.apps.auiusercontent.com";
 
+/** Runs a call to accounts, or for this origin's proof, and logs which one it was and how long it took: no address, person or token. */
+async function timed<T>(call: string, run: () => Promise<T>): Promise<T> {
+  const at = Date.now();
+  try {
+    return await run();
+  } finally {
+    console.log(JSON.stringify({ src: "alto", event: "accounts-call", call, ms: Date.now() - at }));
+  }
+}
+
 type Auth = { auth: ReturnType<typeof createAuth>; issuer: string; clientId: string };
 /** Each origin client's sign-in, made once per isolate. */
 const auths = new Map<string, Auth>();
@@ -200,7 +210,18 @@ function signInOf(env: Env, request: Request): Auth {
       AUI_ENV: env.AUI_ENV,
       AUI_ISSUER: env.AUI_ISSUER,
     });
-    a = { issuer: where.issuer, clientId: where.clientId, auth: createAuth({ ...where, oidcToken: env.ACCOUNTS_OIDC, errorPath: "/", afterLogoutPath: "/" }) };
+    const proof = env.ACCOUNTS_OIDC;
+    a = {
+      issuer: where.issuer,
+      clientId: where.clientId,
+      auth: createAuth({
+        ...where,
+        oidcToken: proof && { getToken: () => timed("proof", () => proof.getToken()) },
+        fetch: (input, init) => timed(new URL(input instanceof Request ? input.url : input).pathname.split("/").at(-1)!, () => fetch(input, init)),
+        errorPath: "/",
+        afterLogoutPath: "/",
+      }),
+    };
     auths.set(origin, a);
   }
   return a;
