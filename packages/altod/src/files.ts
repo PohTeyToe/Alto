@@ -46,6 +46,7 @@ import {
   isRetryableScheduleReadError,
   isWalDatabase,
   noRoomToOpen,
+  openingFailed,
   rollsBack,
   shortPageError,
   shortWithoutRecovery,
@@ -275,14 +276,15 @@ function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
   }
 }
 
-/** SQLite can read existing WAL files read-only. Even a read creates missing ones with the database's mode. */
-function checkWalAccess(path: string, code?: number) {
+/** Check WAL permissions and report whether even a read needs to create a sidecar. */
+function checkWalAccess(path: string, code?: number): boolean {
   const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
   const shm = lstatSync(`${path}-shm`, { throwIfNoEntry: false });
-  if ((wal && !wal.isFile()) || (shm && !shm.isFile())) return;
+  if ((wal && !wal.isFile()) || (shm && !shm.isFile())) return false;
+  const missing = !wal || !shm;
   if (code === undefined) {
     // A new -wal or -shm would stay read-only after write access to the database returns.
-    if (!wal || !shm) accessSync(path, constants.W_OK);
+    if (missing) accessSync(path, constants.W_OK);
   } else if (code === SQLITE_CANTOPEN && wal) {
     accessSync(`${path}-wal`, constants.R_OK);
     if (shm) accessSync(`${path}-shm`, constants.R_OK);
@@ -290,6 +292,7 @@ function checkWalAccess(path: string, code?: number) {
   } else if (code === SQLITE_READONLY_DIRECTORY && !wal) {
     accessSync(dirname(path), constants.W_OK);
   }
+  return missing;
 }
 
 /** SQLite gets the first read even with an empty journal. Only a denied operation merits a permission retry. */
@@ -299,7 +302,10 @@ function scheduleOpenError(path: string, error: unknown) {
   if (!mayBeWal && code !== SQLITE_READONLY_ROLLBACK && code !== SQLITE_IOERR_DELETE) return error;
   try {
     if (!rollsBack(path)) {
-      if (mayBeWal && isWalDatabase(path)) checkWalAccess(path, code);
+      if (mayBeWal && isWalDatabase(path)) {
+        const needsSidecar = checkWalAccess(path, code);
+        if (needsSidecar && code === SQLITE_CANTOPEN) return openingFailed(error, dirname(path));
+      }
       return error;
     }
     const journal = `${path}-journal`;

@@ -73,8 +73,11 @@ const SQLITE_CANTOPEN = 14;
 /** What opening a database again gives on a full disk: no room for its -shm. SQLite's own words are "disk I/O error". */
 const SQLITE_IOERR_SHMSIZE = 4874;
 
+class DiskFullOnOpen extends Error {}
+
 /** Whether a write failed for want of room on the disk, or in the user's quota there (Node has no code for that one). */
 export function diskFull(e: unknown): boolean {
+  if (e instanceof DiskFullOnOpen) return true;
   const { code, errno, errcode } = e as { code?: string; errno?: number; errcode?: number };
   return code === "ENOSPC" || errno === -constants.errno.EDQUOT || errcode === SQLITE_FULL || errcode === SQLITE_IOERR_SHMSIZE;
 }
@@ -107,8 +110,13 @@ export function noRoomToOpen(e: unknown, dataDir: string): boolean {
 }
 
 /** Why a database in `dir` didn't open: the disk is full, in words of altod's, or the error as it is. */
-const openingFailed = (e: unknown, dir: string) =>
-  noRoomToOpen(e, dir) ? new Error(`${(e as Error).message}: the disk with ${JSON.stringify(dir)} is full. Free some space there, then try again.`, { cause: e }) : e;
+export const openingFailed = (e: unknown, dir: string) =>
+  noRoomToOpen(e, dir)
+    ? new DiskFullOnOpen(
+        `${(e as Error).message}: the disk with ${JSON.stringify(dir)} is full. Free some space there, then try again.`,
+        { cause: e },
+      )
+    : e;
 
 export type Store = ReturnType<typeof openStore>;
 type FileLog = (id: string, line: string) => void;
