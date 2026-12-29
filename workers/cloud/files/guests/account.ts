@@ -1,6 +1,6 @@
-import { randomId } from "../b64";
-import { GUEST_COST } from "../guest-id";
-import { GUEST_SPARE_ROWS } from "../runtime";
+import { randomId } from "../../b64";
+import { GUEST_COST } from "./guest-id";
+import { GUEST_SPARE_ROWS } from "../../runtime";
 
 /** What a guest's draft cost on a day (UTC), and has left of what it was given (GUEST_COST). "reading": nobody writes to it now; "closed": nor reads it. */
 export interface GuestAccount {

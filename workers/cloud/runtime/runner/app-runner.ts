@@ -1,6 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
-import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestMay, guestRequest, guestUnheard, type GuestAccount } from "../../files/guest-account";
+import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestMay, guestRequest, guestUnheard, type GuestAccount } from "../../files/guests/account";
 import { pendingIndex, type Entry } from "../../files/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "../../identity/did/did-alias";
 import { SESSION_ID } from "../../agents/sessions/protocol";
@@ -25,7 +25,7 @@ import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeL
 import { loggedAlarm } from "../../alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, backendModules, configVersion, isUnattached, noMethod } from "../../runtime";
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "../schedules/schedules";
-import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "../../guest-id";
+import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "../../files/guests/guest-id";
 import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "../../storage-warning";
 import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, no, stoppedNotice, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type No } from "../../hand-over";

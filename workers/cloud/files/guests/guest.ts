@@ -9,24 +9,24 @@
 // again by the alarm: a draft leaves the list last.
 import { DurableObject } from "cloudflare:workers";
 import { GUEST, GUEST_APPS, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, guestCookie, guestOf, isGuest, newGuest, nextDay } from "./guest-id";
-import { appRunner, appStore, keptDid, didBatch, storageDid, type StorageDid } from "./identity/did/did-alias";
-import { ipBucket } from "../dashboard/src/files/livefile/protocol";
-import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../../packages/protocol/src/cloud-headers";
-import { DAY_OVER, type GuestClaim, type GuestClaimed, type GuestDelete, type GuestDeleted, type GuestDrafts, type GuestMade, type GuestMake, type GuestRefusal } from "../../packages/protocol/src/guest-calls";
-import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
-import { liveWorkerId } from "../dashboard/src/lib/live-workers/model";
-import { labelForId } from "../../packages/app-bundle/src/swbn/identity";
-import { fail, json } from "./answers";
-import { randomId, timingSafeEqual } from "./b64";
-import { sha256B64 } from "./identity/oauth/oauth";
-import { ROOT } from "./drive";
-import { TOKEN_LIFETIME_S, isJkt, mintAppToken, type SigningKey } from "./identity/auth/token";
-import { jsonBody } from "./runtime/requests";
-import { log } from "./platform/log";
-import { platformKeys } from "./identity/keys";
-import type { Env } from "./platform/config";
-import type { Deployed } from "./deploy";
-import type { Purged } from "./runtime/runner/app-runner";
+import { appRunner, appStore, keptDid, didBatch, storageDid, type StorageDid } from "../../identity/did/did-alias";
+import { ipBucket } from "../../../dashboard/src/files/livefile/protocol";
+import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../../../../packages/protocol/src/cloud-headers";
+import { DAY_OVER, type GuestClaim, type GuestClaimed, type GuestDelete, type GuestDeleted, type GuestDrafts, type GuestMade, type GuestMake, type GuestRefusal } from "../../../../packages/protocol/src/guest-calls";
+import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
+import { liveWorkerId } from "../../../dashboard/src/lib/live-workers/model";
+import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
+import { fail, json } from "../../answers";
+import { randomId, timingSafeEqual } from "../../b64";
+import { sha256B64 } from "../../identity/oauth/oauth";
+import { ROOT } from "../../drive";
+import { TOKEN_LIFETIME_S, isJkt, mintAppToken, type SigningKey } from "../../identity/auth/token";
+import { jsonBody } from "../../runtime/requests";
+import { log } from "../../platform/log";
+import { platformKeys } from "../../identity/keys";
+import type { Env } from "../../platform/config";
+import type { Deployed } from "../../deploy";
+import type { Purged } from "../../runtime/runner/app-runner";
 
 interface Draft {
   id: string;

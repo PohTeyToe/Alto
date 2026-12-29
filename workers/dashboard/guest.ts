@@ -1,5 +1,5 @@
 // The cookie of someone who makes drafts without an account (src/lib/guest.ts), the dashboard Worker's part: the page can't
-// read it, and the cloud (workers/cloud/guest.ts), which signs and checks its value, gets it from here alone. It comes with
+// read it, and the cloud (workers/cloud/files/guests/guest.ts), which signs and checks its value, gets it from here alone. It comes with
 // their first draft, never with a visit.
 //
 //   __Host-alto_guest   the cloud's signed value; renewed as it is used, ended once an account has the drafts

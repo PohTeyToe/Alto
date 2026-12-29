@@ -46,7 +46,7 @@ export function GuestDraft({ id, app, liveFile, shown }: { id: string; app: Inst
       window.removeEventListener(KEEP, onKeep);
     };
   }, [id]);
-  // A tab left open for long: its draft may have been deleted meanwhile (workers/cloud/guest.ts). Asked as it is looked at again.
+  // A tab left open for long: its draft may have been deleted meanwhile (workers/cloud/files/guests/guest.ts). Asked as it is looked at again.
   const [gone, setGone] = useState(false);
   const draft = !!liveFile.guest;
   useEffect(() => {

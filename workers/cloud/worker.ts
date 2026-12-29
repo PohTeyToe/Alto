@@ -70,7 +70,7 @@ export { ConnectionsAccount as GithubAccount };
 export { AppRunner } from "./runtime/runner/app-runner";
 export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 export { DbatStore } from "./identity/auth/dbat";
-export { Guest, GuestCount } from "./guest";
+export { Guest, GuestCount } from "./files/guests/guest";
 export { AgentSession } from "./agents/sessions/agent-session";
 export { AgentbaseHost, AgentTrace } from "./agents/sessions/agentbase";
 export { DidMoves } from "./identity/did/did-moves";

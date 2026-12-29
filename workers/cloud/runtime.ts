@@ -1322,7 +1322,7 @@ function wrap(Base, name) {
           const store = current();
           return (bytes) => sayFull(state, what, false, store, bytes);
         }, () => (state.room ? undefined : state.most), {
-          // A guest's draft writes only what it was given (workers/cloud/guest-id.ts GUEST_COST): may, the rows Cloudflare
+          // A guest's draft writes only what it was given (workers/cloud/files/guests/guest-id.ts GUEST_COST): may, the rows Cloudflare
           // bills since this facet started. A page's command begins by writing down its number (@alto-os/sdk's
           // statewire-serve.ts): there it is let in, if what the largest command on this board writes is left, or refused
           // whole. One that needs more than that all the same ends the facet with nothing of it kept: what a turn wrote is
@@ -1481,7 +1481,7 @@ function wrap(Base, name) {
       const state = this.#state;
       const n = this.__altoWrites();
       const guest = state.most !== undefined;
-      // A guest's messages cost their draft too (workers/cloud/guest-id.ts GUEST_COST), and many rows at once are told at once.
+      // A guest's messages cost their draft too (workers/cloud/files/guests/guest-id.ts GUEST_COST), and many rows at once are told at once.
       state.heard = (state.heard ?? 0) + 1;
       const burst = guest && ((state.billed ?? 0) - (state.toldBilled ?? 0) >= GUEST_BURST_ROWS || state.heard - (state.toldHeard ?? 0) >= GUEST_BURST_MESSAGES);
       if (n === state.writes && !burst) return;
@@ -1735,7 +1735,7 @@ function wrap(Base, name) {
       const cursor = call("exec", sql, "exec", ["SELECT total_changes() AS n"]);
       return own(call("one", cursor, "one", []), "n");
     }
-    // The same in a guest's draft, and the rows Cloudflare bills for them (workers/cloud/guest-id.ts GUEST_COST).
+    // The same in a guest's draft, and the rows Cloudflare bills for them (workers/cloud/files/guests/guest-id.ts GUEST_COST).
     __altoBilled() {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       return this.#counts();
