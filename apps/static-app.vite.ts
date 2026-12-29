@@ -22,7 +22,7 @@ import { apisGate, uncommented } from "../packages/sdk/src/apis-gate.ts";
 import { bundleBackend, reactShim } from "../packages/sdk/src/backend-build.ts";
 import { startupAssets } from "../packages/sdk/src/startup.ts";
 import { afterBuild } from "../scripts/after-build.ts";
-import { dependencyList } from "../scripts/dependency-list.ts";
+import { dependencyList } from "../scripts/apps/dependency-list.ts";
 import { reactRuntime } from "../scripts/react-runtime.ts";
 import { mcpListingPath } from "../packages/app-bundle/src/swbn/mcp-listing.ts";
 

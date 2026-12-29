@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
-const ROOT = resolve(import.meta.dirname, "..");
+const ROOT = resolve(import.meta.dirname, "../..");
 const KIT = join(ROOT, "packages/ui/src/kit/all.css");
 const PLAIN = join(ROOT, "packages/ui/src/kit/plain.css");
 const GUIDE = join(ROOT, "workers/dashboard/src/lib/skills/design.md");

@@ -1,4 +1,4 @@
-// The packages an app is built with, as its build lists them (scripts/dependency-list.ts writes it).
+// The packages an app is built with, as its build lists them (scripts/apps/dependency-list.ts writes it).
 /** Where the list is in the bundle. */
 export const DEPENDENCIES_PATH = "_alto/dependencies.json";
 export interface Dependency {

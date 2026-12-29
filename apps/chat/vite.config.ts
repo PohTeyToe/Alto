@@ -2,7 +2,7 @@
 // apps for them through alto.drafts. A static bundle with one LiveWorker (backend/, a package), signed into its feed by
 // scripts/app-publish.mjs.
 import { mergeConfig } from "vite";
-import { appKit } from "../../scripts/app-kit.ts";
+import { appKit } from "../../scripts/apps/app-kit.ts";
 import { staticApp } from "../static-app.vite.ts";
 
 // The kit's files, which every app it makes starts with.

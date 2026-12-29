@@ -1,5 +1,5 @@
 /*
- * What the kit's components do in code, for a page with none: the apps Chat makes (scripts/app-kit.ts puts this after the
+ * What the kit's components do in code, for a page with none: the apps Chat makes (scripts/apps/app-kit.ts puts this after the
  * kit's own rules in their /kit.css). A menu is a popover the browser opens beside its button, a question a <dialog>, a
  * tooltip an icon button's label. Its tokens are the kit's own names, as in kit.css.
  */

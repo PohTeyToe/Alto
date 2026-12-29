@@ -3,7 +3,7 @@
 // only the drafts Chat made. All of it is what any app may do.
 //
 // Its skills (how an app looks, how its icon is drawn) are in the shell's lib. A new draft starts with the kit's stylesheet
-// and icons (scripts/app-kit.ts), which the first of them says how to use.
+// and icons (scripts/apps/app-kit.ts), which the first of them says how to use.
 import KIT from "virtual:app-kit";
 import { aiCall, alto, CloudError, type StreamPart } from "@alto-os/sdk";
 import { NOT_RUN, runToolLoop, type LoopMessage, type LoopTool } from "../../../packages/sdk/src/tool-loop.ts";

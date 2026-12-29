@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { altoRegistry } from "../../apps/registry/serve.ts";
 import { altoAppIcons } from "../../scripts/apps/app-icons.ts";
-import { appKit } from "../../scripts/app-kit.ts";
+import { appKit } from "../../scripts/apps/app-kit.ts";
 import { altoPwa } from "../../scripts/pwa.ts";
 import { brotli } from "../../scripts/brotli.ts";
 import { firstHome } from "../../scripts/first-home.ts";

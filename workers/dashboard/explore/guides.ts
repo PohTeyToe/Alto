@@ -9,7 +9,7 @@ import { archive, exampleProject, type Project } from "./projects.ts";
 import { projectUrl, timetable as TIMETABLE } from "../../../apps/examples/gallery/published.ts";
 import { docTerms } from "./doc-terms.ts";
 import { escape, writeWords } from "./words.ts";
-import { makeAppKit } from "../../../scripts/app-kit.ts";
+import { makeAppKit } from "../../../scripts/apps/app-kit.ts";
 import { starterProjects } from "./starters.ts";
 
 const gallery = join(import.meta.dirname, "../../../apps/examples/gallery");
