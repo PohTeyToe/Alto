@@ -3,7 +3,7 @@
 import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestMay, guestRequest, guestUnheard, type GuestAccount } from "./files/guest-account";
 import { pendingIndex, type Entry } from "./files/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
-import { SESSION_ID } from "./agent-sessions";
+import { SESSION_ID } from "./agents/sessions/protocol";
 import { randomId, timingSafeEqual } from "./b64";
 import { firstSecret } from "./ai-keys";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";

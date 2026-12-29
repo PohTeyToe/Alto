@@ -1,6 +1,6 @@
 import { parseLiveWorkerId, type Role } from "../../../dashboard/src/lib/live-workers/model";
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
-import { aliasFrom } from "../../agent-sessions";
+import { aliasFrom } from "./protocol";
 import { appStore, storageDid } from "../../did-alias";
 import { fileAtAddress } from "../../drive";
 

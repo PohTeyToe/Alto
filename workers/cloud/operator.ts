@@ -34,7 +34,7 @@ import type { Invite } from "./files/sharing/inbox";
 import { notYet, type Closing } from "./closing";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { deleteSession, removeHost } from "./agents/sessions/agentbase";
-import { SESSION_APP } from "./agent-sessions";
+import { SESSION_APP } from "./agents/sessions/protocol";
 import { personStore } from "./town";
 import type { ConnectionsSummary } from "./connections";
 import type { Purged } from "./app-runner";

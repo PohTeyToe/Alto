@@ -10,7 +10,7 @@ import { cleanText } from "../../lib/shown-name";
 import { sign } from "@statewire/signature";
 import { randomId } from "../../../../cloud/b64";
 import type { CommandAnswer } from "../../../../cloud/agents/sessions/agentbase";
-import { MESSAGE_MAX } from "../../../../cloud/agent-sessions";
+import { MESSAGE_MAX } from "../../../../cloud/agents/sessions/protocol";
 import { limited, type Asked } from "../../lib/answer-limit";
 import { loadAccount } from "../../lib/cloud";
 import { connection } from "../../lib/db.ts";

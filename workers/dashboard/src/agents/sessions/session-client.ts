@@ -2,7 +2,7 @@
 // (host-client.ts, alto_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
 // to each. And their Agentbase hosts (workers/cloud/agents/sessions/agentbase.ts): machines that run an agent for a session, whose
 // log comes back here (readTrace).
-import type { BesideFile } from "../../../../cloud/agent-sessions";
+import type { BesideFile } from "../../../../cloud/agents/sessions/protocol";
 import type { SessionPair } from "../../../../cloud/agents/sessions/session-core";
 import { readRefusal } from "../../lib/cloud-refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
@@ -11,7 +11,7 @@ import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
 import { signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
 import type { AddedDevice } from "../../../../cloud/agents/sessions/agentbase";
-import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../../cloud/agent-sessions";
+import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../../cloud/agents/sessions/protocol";
 import { ShellError } from "../../lib/shell-error";
 
 export interface SessionFile {
@@ -34,7 +34,7 @@ export interface SessionFile {
   with?: string;
   /** It lists files of its app that belong with it (filesBeside). */
   lists?: true;
-  /** Its app knows the session by an id of its own (workers/cloud/agent-sessions.ts sessionIdIn). */
+  /** Its app knows the session by an id of its own (workers/cloud/agents/sessions/protocol.ts sessionIdIn). */
   own?: true;
   lw: string;
   role: "owner" | "editor" | "viewer";
@@ -116,7 +116,7 @@ export interface SessionCall {
   detail: string;
 }
 
-/** The app a connection for agent sessions is bound to (workers/cloud/agent-sessions.ts SESSION_APP). */
+/** The app a connection for agent sessions is bound to (workers/cloud/agents/sessions/protocol.ts SESSION_APP). */
 export const SESSION_APP = "agent-session";
 
 export class SessionError extends ShellError {
@@ -465,7 +465,7 @@ export const setChannel = async (id: string, channel: string[] | null) => (await
 /** The session's agent log after `after` (a row's seq); `more` when there is more to read now. */
 export const readTrace = (id: string, after: number) => call<{ rows: TraceRow[]; more: boolean }>(undefined, `/${id}/trace?after=${after}`, { asked: "log" });
 
-/** An alias from a file's name, as the cloud makes one (workers/cloud/agent-sessions.ts aliasFrom). */
+/** An alias from a file's name, as the cloud makes one (workers/cloud/agents/sessions/protocol.ts aliasFrom). */
 export function aliasFrom(name: string): string {
   const s = name
     .toLowerCase()

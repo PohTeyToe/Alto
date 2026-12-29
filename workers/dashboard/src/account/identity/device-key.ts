@@ -15,7 +15,7 @@
 // person writes to it in an app that doesn't have their words signed. A start with no first message is signed as such, and that agent hears everything it is told that way.
 import { limited } from "../../lib/answer-limit";
 import { formatCode, pairingCode, sign, signedBytes } from "@statewire/signature";
-import type { HostStart } from "../../../../cloud/agent-sessions";
+import type { HostStart } from "../../../../cloud/agents/sessions/protocol";
 import { randomId } from "../../../../cloud/b64";
 import { loadAccount } from "../../lib/cloud";
 import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "../../platform/storage/kept";

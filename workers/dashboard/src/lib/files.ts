@@ -20,7 +20,7 @@ import { getApp, listApps, type AppSummary, type InstalledApp, openedHere, type 
 import { pressedInAlto } from "./first-open";
 import { guestDraftsOn, isGuestApp, tellRefused } from "./guest";
 import { buildOf, liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type FileApp, type HostList, type TrashEntry } from "./backend";
-import type { EndedWhy } from "../../../cloud/agent-sessions";
+import type { EndedWhy } from "../../../cloud/agents/sessions/protocol";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "../agents/sessions/session-client";
 import { accountNow, appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, guestOf, guestDrafts, loadAccount, makeGuestDraft, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
 import { allLiveFiles, beginAgain, claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, keepGuestDrafts, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";

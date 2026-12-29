@@ -67,7 +67,7 @@ import { json } from "./answers";
 import { MEMBERS_ONLY, UNCONFIRMED_OWNER } from "./auth";
 import type { Standing } from "./handles";
 import { DISCORD_GATE, DISCORD_REQUIRED, type DiscordAccess } from "./discord";
-import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "./agent-sessions";
+import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "./agents/sessions/protocol";
 import { membershipFrom, type AccountsAnswer } from "./accounts-membership";
 
 interface OAuthDeps {

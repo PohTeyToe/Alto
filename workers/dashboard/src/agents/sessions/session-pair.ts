@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { closeInSession, endSession, getSession, listSessions, openInSession, purgeSession, setPair, startSession, tellClosed, tellOpened, type AgentSessionView, type SessionFile } from "./session-client";
-import { PAIR_MARK, closesWith } from "../../../../cloud/agent-sessions";
+import { PAIR_MARK, closesWith } from "../../../../cloud/agents/sessions/protocol";
 import { loadAccount } from "../../lib/cloud";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { sessionHosts } from "../../runtime/live-workers/saved-hosts";

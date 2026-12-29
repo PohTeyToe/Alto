@@ -30,7 +30,7 @@ import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTo
 import { NO_STORE, fail, json } from "./answers";
 import type { AppPerson } from "./people";
 import type { AppStore, KeysRefusal } from "./app-store";
-import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
+import { sessionOfPath, sessionPath, sessionTokenFits } from "./agents/sessions/protocol";
 import { AGENT_REFUSED } from "./names";
 import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id";
 import { DAY_OVER } from "../../packages/protocol/src/guest-calls";

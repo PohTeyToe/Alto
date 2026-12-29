@@ -7,7 +7,7 @@
 // Rows: "custom-row:<id>" (one per connection), "custom-states" (sign-ins in progress), "uses:<id>" and "former:<id>"
 // (who of a file's members called through one added for a file).
 import { randomId } from "./b64";
-import { SESSION_APP } from "./agent-sessions";
+import { SESSION_APP } from "./agents/sessions/protocol";
 import type { Kv } from "./agents";
 import {
   ANSWER_MS,

@@ -37,7 +37,7 @@ import { promptQueue } from "../../lib/prompt-queue";
 import { firstPartyDids } from "../../../app-moves";
 import { shownName } from "../../lib/shown-name";
 import type { Asker } from "../../lib/delete-question";
-import { isChoice, PROVIDER_NAMES, sessionIdIn } from "../../../../cloud/agent-sessions";
+import { isChoice, PROVIDER_NAMES, sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
 
 /** A session as an app sees it (@alto-os/sdk's AgentSession). */
 export interface AppAgentSession {

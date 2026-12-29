@@ -28,7 +28,7 @@ import { signIn } from "../account/sign-in/sign-in";
 import { type HostFile } from "../runtime/live-workers/hosts";
 import type { HostLogin } from "../runtime/live-workers/host-client";
 import { hostLogins, signInAgain } from "../runtime/live-workers/saved-hosts";
-import { HOSTS_CLOSED, MAX_FILES, PROVIDER_NAMES, appOn, appsOn, cantStart, sessionIdIn } from "../../../cloud/agent-sessions";
+import { HOSTS_CLOSED, MAX_FILES, PROVIDER_NAMES, appOn, appsOn, cantStart, sessionIdIn } from "../../../cloud/agents/sessions/protocol";
 import { type SessionConnection, addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../account/connections/connections-account";
 import {
   SESSION_APP,

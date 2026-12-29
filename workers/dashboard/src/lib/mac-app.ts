@@ -1,7 +1,7 @@
 // Alto for Mac, which runs a person's agents on it, as worker.ts macDownload hands it out: there once a build of it is
 // that Apple has notarized. Until then it is coming soon, and nothing else is offered in its place.
 import { useEffect, useSyncExternalStore } from "react";
-import { HOSTS_CLOSED } from "../../../cloud/agent-sessions";
+import { HOSTS_CLOSED } from "../../../cloud/agents/sessions/protocol";
 import { altoDesktop } from "./alto-desktop";
 
 export interface MacApp {

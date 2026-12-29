@@ -1,4 +1,4 @@
-import type { EndedWhy } from "../../agent-sessions";
+import type { EndedWhy } from "../../agents/sessions/protocol";
 import { DurableObject } from "cloudflare:workers";
 import type { KeptSession } from "../../agents/sessions/agentbase";
 import { RELAY_LIMITS } from "../../relay-client";

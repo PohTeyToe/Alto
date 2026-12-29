@@ -6,7 +6,7 @@
 // /api/auth/* (aui-auth, host-only cookies the page never reads) and
 // /api/cloud/* (forwarded to the cloud with the access token). The Vite dev
 // server passes both to that worker and a local cloud (scripts/dev-backend.ts).
-import type { EndedWhy } from "../../../cloud/agent-sessions";
+import type { EndedWhy } from "../../../cloud/agents/sessions/protocol";
 import { limited, takenBack } from "./answer-limit";
 import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
 import { uploadParts } from "../../../../packages/app-bundle/src/swbn/parts";

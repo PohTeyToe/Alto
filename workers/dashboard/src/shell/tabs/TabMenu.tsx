@@ -2,7 +2,7 @@
 // (Layout.tsx PhoneTabs) has the same agent rows for the tab shown.
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";
 import { AgentDots } from "../../agents/assistant/AgentDots";
-import { appsOn } from "../../../../cloud/agent-sessions";
+import { appsOn } from "../../../../cloud/agents/sessions/protocol";
 import { useSetUpWords } from "../../lib/mac-app";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../../agents/sessions/file-agents";
 import { NotConfirmed } from "../../account/identity/device-key";

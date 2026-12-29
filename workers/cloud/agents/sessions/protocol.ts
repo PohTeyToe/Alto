@@ -3,9 +3,9 @@
 // resource), and open their files in it: each open file's own MCP server (alto.mcp, its /mcp) is relayed, its tools as
 // <alias>.<tool> and its events into the session's one lane, so one cursor orders them all.
 
-import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
-import { cleanText } from "../dashboard/src/lib/shown-name";
-import { toBase64Url } from "../../packages/app-bundle/src/swbn/keys";
+import { parseLiveWorkerId } from "../../../dashboard/src/lib/live-workers/model";
+import { cleanText } from "../../../dashboard/src/lib/shown-name";
+import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 
 /** The `app` an OAuth code, refresh token or access token names for a session (oauth.ts formatSecret, the token's `app`): never a DID. */
 export const SESSION_APP = "agent-session";

@@ -45,7 +45,7 @@ import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type RenewalStore,
 import { signInUnread, signInUnsure } from "./sign-in-state";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
-import { sessionOfPath } from "../cloud/agent-sessions";
+import { sessionOfPath } from "../cloud/agents/sessions/protocol";
 import { OAUTH_FRONT } from "../cloud/oauth-routes";
 import { ipKey } from "../cloud/ip-key";
 import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "./src/platform/telemetry/error-reports";
