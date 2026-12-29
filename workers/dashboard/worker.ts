@@ -29,7 +29,8 @@ import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refu
 import { movedDoc, pageAt, wordsAt } from "./explore/pages";
 import { ALTO_VIDEO } from "./src/name";
 import { miniAt, miniRoot, type MiniApp } from "./src/mini/apps";
-import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/shell/shell-paths";
+import { PAGE_NAMES } from "./src/shell/pages";
+import { isGuestPage, isNowhere } from "./src/shell/shell-paths";
 import { parseMintPath } from "../cloud/apps/publishing/mint-core";
 import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
@@ -575,7 +576,7 @@ const mayBeFirst = (request: Request, env: Env): boolean =>
   [...new URL(request.url).searchParams.keys()].every((name) => CAMPAIGN.test(name)) && takesBrotli(request) && !hasTokenCookie(request, names(request, env)) && !guestIn(request) && !passed(request) && cookieOf(request.headers.get("cookie"), SIGNED_IN_COOKIE) === undefined;
 
 /** The shell's pages. Not apps nor explore, which files are under too: those have their own checks (appFile), and Apps' page is /apps alone. */
-const KNOWN_SPA_ROUTE = new RegExp(`^/(?:${SHELL_PAGES.filter((p) => p !== "apps" && p !== "explore").join("|")})(?:/|$)`, "i");
+const KNOWN_SPA_ROUTE = new RegExp(`^/(?:${PAGE_NAMES.filter((p) => p !== "apps" && p !== "explore").join("|")})(?:/|$)`, "i");
 const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/|$)/i;
 
 /** A file's address under /apps/ and Mint's /mint/, which no page of the shell has. */

@@ -2,9 +2,7 @@
 // others with a 404 (worker.ts shellFile). Pure.
 import { cleanHandle } from "../lib/handles.ts";
 import { miniAt } from "../mini/apps.ts";
-
-/** The first segments of the shell's own pages: every route of src/main.tsx's, in lower case. */
-export const SHELL_PAGES = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "whats-new", "chat", "dev", "settings", "accounts", "oauth", "dbcr", "admin"];
+import { PAGE_NAMES } from "./pages.ts";
 
 /** Those of them that show someone signed out what is on the device: its boards (apps), the assistant, Settings and the lists. */
 const GUEST_PAGES = ["apps", "agents", "library", "trash", "docs", "whats-new", "chat", "dev", "settings", "accounts"];
@@ -49,7 +47,7 @@ export function linkedPage(value: unknown): string | undefined {
   const first = url.pathname.split("/").find(Boolean)?.toLowerCase();
   // An encoded dot or backslash is no link's.
   if (/%(2e|5c)/i.test(url.pathname)) return undefined;
-  const may = first === undefined || (SHELL_PAGES.includes(first) ? LINKED.includes(first) : isAddress(url.pathname) || handleAt(url.pathname) !== undefined);
+  const may = first === undefined || (PAGE_NAMES.includes(first) ? LINKED.includes(first) : isAddress(url.pathname) || handleAt(url.pathname) !== undefined);
   return may ? url.href : undefined;
 }
 
@@ -58,5 +56,5 @@ export function isNowhere(pathname: string): boolean {
   const first = pathname.split("/").find(Boolean);
   // An app by itself has a page of its own there (mini/main.tsx), not the shell's.
   if (miniAt(pathname)) return false;
-  return first !== undefined && !SHELL_PAGES.includes(first.toLowerCase()) && !isAddress(pathname) && handleAt(pathname) === undefined;
+  return first !== undefined && !PAGE_NAMES.includes(first.toLowerCase()) && !isAddress(pathname) && handleAt(pathname) === undefined;
 }
