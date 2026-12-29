@@ -31,7 +31,7 @@ export type DevicePoll =
 /** A registration that never reached a consent page is dropped after this. */
 const UNUSED_REGISTRATION_MS = 24 * 3600_000;
 /** One no consent page has used for this long is dropped too (the client registers again: RFC 7591). */
-export const IDLE_REGISTRATION_MS = 90 * 24 * 3600_000;
+const IDLE_REGISTRATION_MS = 90 * 24 * 3600_000;
 
 export class OAuthClients extends DurableObject {
   constructor(ctx: DurableObjectState, env: unknown) {

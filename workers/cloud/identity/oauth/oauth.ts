@@ -151,7 +151,7 @@ export function underResource(granted: readonly string[], request: readonly stri
  * How `client` says it reaches files: only Alto's own clients (ALTO_CLIENTS) say. Another client's alto_via counts
  * for nothing, a record stored before clientFrom dropped it too: a stranger's client can't pose as Alto's CLI or git.
  */
-export function clientVia(client: Pick<ClientInfo, "client_id">): Via | undefined {
+function clientVia(client: Pick<ClientInfo, "client_id">): Via | undefined {
   return Object.hasOwn(ALTO_CLIENTS, client.client_id) ? ALTO_CLIENTS[client.client_id]!.alto_via : undefined;
 }
 
