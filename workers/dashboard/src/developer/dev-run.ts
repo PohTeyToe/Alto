@@ -9,7 +9,7 @@ import { DEV_RUN, isDevBuild, manifestFields, type InstalledApp } from "../apps/
 import { appWithBundleId } from "../apps/records/store";
 import { readBundleMeta } from "../lib/bundle-meta";
 import { connectDevServer, type DevEvent, type DevLink, type DevTransport } from "./dev-server";
-import { newPlacement } from "../lib/origins";
+import { newPlacement } from "../runtime/sandbox/origins";
 import { waited } from "../platform/browser/stale-chunks";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";

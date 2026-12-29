@@ -3,7 +3,7 @@
 // here only (each keeps its queue in its own module: prompt-queue.ts).
 import { answerPrompt, currentLimitNotice, currentPrompt, currentSetupNotice, dismissLimitNotice, dismissSetupNotice, onPrompts } from "../runtime/permissions/permissions";
 import { answerInsteadPrompt, currentInsteadPrompt, onInsteadPrompts } from "./ai-instead";
-import { answerOwnerPrompt, currentOwnerPrompt, onOwnerPrompts } from "./owner-prompts";
+import { answerOwnerPrompt, currentOwnerPrompt, onOwnerPrompts } from "../runtime/permissions/owner-prompts";
 import { answerDeletePrompt, currentDeletePrompt, onDeletePrompts } from "../files/trash/delete-question";
 import { answerHomePrompt, currentHomePrompt, onHomePrompts } from "../files/opening/host-question";
 import { answerAddPrompt, currentAddPrompt, onAddPrompts } from "../apps/install/add-question";
@@ -12,7 +12,7 @@ import { answerConnectionPrompt, currentConnectionPrompt, onConnectionPrompts } 
 import { answerLeavePrompt, currentLeavePrompt, onLeavePrompts } from "./dbcr";
 import { answerConnectPrompt, currentConnectPrompt, onConnectPrompts } from "../runtime/dbat/prompts";
 import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts } from "./network-question";
-import { answerPressPrompt, currentPressPrompt, onPressPrompts } from "./press-question";
+import { answerPressPrompt, currentPressPrompt, onPressPrompts } from "../runtime/permissions/press-question";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../agents/sessions/agent-start";
 import { answerFileQuestion, currentFileQuestion, onFileQuestions } from "../agents/assistant/file-access";
 import { answerStartSheet, currentStartSheet, onStartSheets } from "../agents/assistant/host-calls";

@@ -18,7 +18,7 @@ import { accountNow, loadAccount, onAccountChanged } from "../../account/session
 import { APPS, LIVE_FILES, META, done, req, transaction } from "../../platform/storage/db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
 import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type HomeApp, type LocalHome, type Records, type Shown } from "./home-records";
-import { unpressed } from "../../lib/first-open";
+import { unpressed } from "../../runtime/permissions/first-open";
 import { STARTER } from "../../lib/public-apps";
 import { say } from "../../lib/say";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";

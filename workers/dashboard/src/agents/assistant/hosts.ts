@@ -24,7 +24,7 @@ import { onSessionsChanged } from "../sessions/session-client";
 import { sign } from "@statewire/signature";
 import { randomId } from "../../../../cloud/b64";
 import { deviceKey } from "../../account/identity/device-key";
-import type { Press } from "../../lib/first-open";
+import type { Press } from "../../runtime/permissions/first-open";
 import { CallError, isCall, notPaired, onHost, type Call } from "./host-calls";
 import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { assistantRole } from "./assistant";

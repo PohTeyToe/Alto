@@ -1,5 +1,5 @@
 import type { InstalledApp } from "../../apps/records/model";
-import { unpressed } from "../../lib/first-open";
+import { unpressed } from "../permissions/first-open";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { innerBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { readManifest } from "../../../../../packages/app-bundle/src/swbn/manifest";

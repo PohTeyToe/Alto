@@ -14,7 +14,7 @@ import { startWork } from "../../lib/work";
 import type { Front } from "../../agents/assistant/assistant";
 import { pushLog } from "../../lib/logs";
 import { appForLaunch } from "../../apps/updates/open";
-import { pressedInAlto } from "../../lib/first-open";
+import { pressedInAlto } from "../permissions/first-open";
 import { keepOnBuild } from "./frame-build";
 import { newTryFile, triedInCloud } from "../../lib/try-files";
 import { alreadyOffered } from "../../apps/install/offered";

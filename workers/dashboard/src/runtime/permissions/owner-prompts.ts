@@ -3,8 +3,8 @@
 // a fork of its app (src/files/library.ts). The app only asks; the answer becomes a grant on the file's LiveWorker,
 // or the copy, never something the app holds.
 
-import { fileName, shownName } from "../../../../packages/protocol/src/shown-name";
-import { promptQueue } from "./prompt-queue";
+import { fileName, shownName } from "../../../../../packages/protocol/src/shown-name";
+import { promptQueue } from "../../lib/prompt-queue";
 
 export interface OwnerPrompt {
   id: number;

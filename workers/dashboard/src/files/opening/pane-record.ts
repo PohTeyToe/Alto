@@ -1,7 +1,7 @@
 // What an open file starts from on this device, for whoever shows it: a tab's pane (pages/app-view.tsx) and an app by itself
 // (mini/main.tsx).
 import { APPS, LIVE_FILES, META, transaction } from "../../platform/storage/db";
-import { primeSalt } from "../../lib/origins";
+import { primeSalt } from "../../runtime/sandbox/origins";
 import type { InstalledApp } from "../../apps/records/model";
 import { grantsOf, requestPermission, type Grants } from "../../runtime/permissions/permissions";
 import { getLiveFile, shownHere, updateLiveFile, type LiveFile } from "../livefile/records";

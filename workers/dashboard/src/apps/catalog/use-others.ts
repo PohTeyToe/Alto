@@ -7,7 +7,7 @@ import type { AppSummary } from "../records/model";
 import { useAssistant } from "../../agents/assistant/assistant";
 import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "./catalog";
 import { useAccount } from "../../account/session";
-import { addedByPerson } from "../../lib/first-open";
+import { addedByPerson } from "../../runtime/permissions/first-open";
 import type { OpenAt } from "../../lib/opening";
 import { addOther, openOther, otherLists, othersOf } from "./other-apps";
 import { STARTERS, isExploreApp } from "../../lib/public-apps";

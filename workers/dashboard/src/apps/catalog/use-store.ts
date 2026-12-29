@@ -7,7 +7,7 @@ import type { AppSummary } from "../records/model";
 import { mine as added } from "../../lib/brought";
 import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "./catalog";
 import { useAccount } from "../../account/session";
-import { addedByPerson } from "../../lib/first-open";
+import { addedByPerson } from "../../runtime/permissions/first-open";
 import { failed } from "../../lib/say";
 import { useRemovals } from "../../lib/remove-app";
 import { rowsBeside } from "./store-lists";

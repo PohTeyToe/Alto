@@ -3,7 +3,7 @@ import { type InstalledApp } from "../records/model";
 import { runningApps } from "../../lib/logs";
 import { backendApp } from "../../runtime/backend/app";
 import { runningBuild } from "../../runtime/live-workers/files";
-import { bootTarget } from "../../lib/origins";
+import { bootTarget } from "../../runtime/sandbox/origins";
 import { compareReleases } from "../../../../../packages/app-bundle/src/swbn/release";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { heldFor, releaseOf, takesUpdates, updateMode } from "./feed";

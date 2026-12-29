@@ -21,14 +21,14 @@
 //
 // Not salted: apps from a URL, on labelIn(their URL, Alto's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
-import { getApp, updateApp } from "../apps/records/store";
-import { movedFromOf, type InstalledApp } from "../apps/records/model";
-import { META, done, req, transaction } from "../platform/storage/db";
-import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
-import { copyKey, labelIn, labelInSalted, legacyCopyKey, legacyLabelInSalted, SALT_RE, takesSalt } from "../../../../packages/app-bundle/src/swbn/identity";
-import { sandboxOrigin } from "../runtime/sandbox/origin";
-import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
-import { BOOT_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
+import { getApp, updateApp } from "../../apps/records/store";
+import { movedFromOf, type InstalledApp } from "../../apps/records/model";
+import { META, done, req, transaction } from "../../platform/storage/db";
+import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
+import { copyKey, labelIn, labelInSalted, legacyCopyKey, legacyLabelInSalted, SALT_RE, takesSalt } from "../../../../../packages/app-bundle/src/swbn/identity";
+import { sandboxOrigin } from "./origin";
+import { hiddenBootFrame } from "./sandbox-frame";
+import { BOOT_PATH, KEEP_LABEL } from "../../../../sandbox/src/config";
 
 const SALT_KEY = "origin-salt";
 /** Set once the keep origin holds this salt, so it isn't framed again on every start. */

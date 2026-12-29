@@ -9,7 +9,7 @@ import type { AppSummary, InstalledApp } from "../records/model";
 import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
 import { accountNow } from "../../account/session";
 import { CloudError } from "../../platform/cloud/request";
-import { addedByPerson } from "../../lib/first-open";
+import { addedByPerson } from "../../runtime/permissions/first-open";
 import { readBuild } from "../bundles/hosted";
 import { publisherLabel } from "../../lib/publisher";
 import { parseDid, PublisherUnavailableError } from "../../../../../packages/app-bundle/src/swbn/identity";

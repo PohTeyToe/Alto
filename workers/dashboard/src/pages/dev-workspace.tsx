@@ -19,7 +19,7 @@ import { whenWritten } from "../apps/drafts/draft-writes";
 import { appBytes } from "../apps/bundles/bytes";
 import { clearLogs, getLogs, markRunning, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { changerNames, makerName } from "../apps/drafts/draft-changers";
-import { newPlacement } from "../lib/origins";
+import { newPlacement } from "../runtime/sandbox/origins";
 import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { launch } from "../runtime/sandbox/sandbox";
 import { say } from "../lib/say";

@@ -28,7 +28,7 @@ import { carryOver, finish, keptOnHost, moveLock } from "./did-moves";
 import { fileShellCount, fileShellError } from "../platform/telemetry/error-filing";
 import { freeEverywhere } from "../apps/updates/release-app-tabs";
 import { allLiveFiles } from "../files/livefile/records";
-import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
+import { bootTarget, newPlacement, onLegacyLabel } from "../runtime/sandbox/origins";
 import { removalOf } from "./remove-app";
 import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
 import { deleteKey, getSigner, hasKey, newSigningKey, signBuild, signerOf } from "./signing";

@@ -22,7 +22,7 @@ import { authorLine, type PublisherOf } from "../../lib/publisher";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { META, committed, done, req, store } from "../../platform/storage/db";
 import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "../../lib/ai-budget";
-import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "../../lib/decisions";
+import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "./decisions";
 import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "./grant-outbox";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../../packages/ai/src/limits";
 import { loadAccount } from "../../account/session";

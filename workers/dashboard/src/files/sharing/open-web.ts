@@ -11,7 +11,7 @@ import { backendApp } from "../../runtime/backend/app";
 import { shareCall } from "../../runtime/live-workers/sharing";
 import { CloudError } from "../../platform/cloud/request";
 import { appManifest } from "../../apps/bundles/manifest";
-import { askOwner } from "../../lib/owner-prompts";
+import { askOwner } from "../../runtime/permissions/owner-prompts";
 import { myHandle } from "../../account/identity/profile";
 
 /** Since when a file is open, and its address plus .git (none while it has no address). */

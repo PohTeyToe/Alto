@@ -14,7 +14,7 @@ import type { InstalledApp } from "../../apps/records/model";
 import type { LiveFile } from "../../files/livefile/records";
 import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { pushLog } from "../../lib/logs";
-import { takeForTurn, type Press, type TurnPress } from "../../lib/first-open";
+import { takeForTurn, type Press, type TurnPress } from "../../runtime/permissions/first-open";
 import { plainName } from "../../../../../packages/protocol/src/shown-name";
 import { plainly } from "../../lib/plainly";
 import { OWN_ASSISTANT, isAltoApp } from "../../../../../packages/app-bundle/src/app-roles";

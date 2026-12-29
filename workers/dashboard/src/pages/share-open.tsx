@@ -9,7 +9,7 @@ import { loadAccount } from "../account/session";
 import { findOrCreateLiveFile } from "../files/livefile/create";
 import { CLOUD, parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { loadHosts } from "../runtime/live-workers/saved-hosts";
-import { pressedInAlto } from "../lib/first-open";
+import { pressedInAlto } from "../runtime/permissions/first-open";
 import { launchLinks } from "../files/sharing/open-share";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fromDidFeeds } from "../apps/install/app-source";

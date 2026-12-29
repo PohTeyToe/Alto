@@ -6,7 +6,7 @@
 // Prices and formats: packages/ai/src/pricing.ts and packages/ai/src/limits.ts.
 import { META, committed, req, store } from "../platform/storage/db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../packages/ai/src/limits";
-import { decide } from "./decisions";
+import { decide } from "../runtime/permissions/decisions";
 import { accountView, onOutboxChanged, type Unread } from "../runtime/permissions/grant-outbox";
 
 export const LIMITS = "ai-limits";

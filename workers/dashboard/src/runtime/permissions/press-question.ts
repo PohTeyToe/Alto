@@ -1,11 +1,11 @@
 // What Alto asks where a press decides something and it can't tell that the person's was in the app (first-open.ts
 // framePresses: Safari and Firefox don't say), instead of going by a guess; and before Chat deletes old conversations,
 // whatever was pressed (old-chats.ts). Its own dialog, in its own words: of the app, its name alone shows.
-import { getApp } from "../apps/records/store";
-import type { InstalledApp } from "../apps/records/model";
-import { authorLine } from "./publisher";
-import { promptQueue } from "./prompt-queue";
-import { shownName } from "../../../../packages/protocol/src/shown-name";
+import { getApp } from "../../apps/records/store";
+import type { InstalledApp } from "../../apps/records/model";
+import { authorLine } from "../../lib/publisher";
+import { promptQueue } from "../../lib/prompt-queue";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 
 export interface PressPrompt {
   id: number;

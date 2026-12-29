@@ -2,7 +2,7 @@ import { getApp, updateApp } from "../../apps/records/store";
 import { replaced, sameInstall, type InstalledApp } from "../../apps/records/model";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { forgetKept } from "../../platform/storage/kept";
-import { eraseTarget, formerOriginsOf } from "../../lib/origins";
+import { eraseTarget, formerOriginsOf } from "./origins";
 import { ERASE_PATH } from "../../../../sandbox/src/config";
 import { sandboxOrigin } from "./origin";
 import { sendAway } from "./leave-frame";

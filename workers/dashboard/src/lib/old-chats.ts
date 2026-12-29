@@ -27,7 +27,7 @@ import { deleteChat, freeChats, getChat, listChats, sayWhose, type Chat } from "
 import { CloudError } from "../platform/cloud/request";
 import { loadAccount } from "../account/session";
 import { getDevApp, letIntoDraft } from "../developer/dev-apps";
-import { TELLS_PRESS, type FramePresses } from "./first-open";
+import { TELLS_PRESS, type FramePresses } from "../runtime/permissions/first-open";
 import { anyEarly, earlyHere } from "./person-here";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
 

@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { getApp, listApps, onAppsChanged, updateApp } from "../apps/records/store";
 import type { AppSummary } from "../apps/records/model";
-import { addedByPerson } from "./first-open";
+import { addedByPerson } from "../runtime/permissions/first-open";
 import { getLiveFile, listLiveFiles, liveFilesOf } from "../files/livefile/records";
 import { isAppItself } from "../files/livefile/names";
 import { removeAppsConfirm } from "../files/livefile/remove";

@@ -10,7 +10,7 @@ import { asQueued, isDevBuild, sourceLabel, type AppSummary, type InstalledApp, 
 import { getApp, listApps, onAppsChanged, updateApp } from "../apps/records/store";
 import { launch, type AccessProblem, type OpenTiming } from "../runtime/sandbox/sandbox";
 import { openSettings } from "../shell/settings/open";
-import { runsOn } from "../lib/origins";
+import { runsOn } from "../runtime/sandbox/origins";
 import { focusFrame, opening } from "../runtime/sandbox/frame-focus";
 import { LINGER_MS, leaveFrame } from "../runtime/sandbox/leave-frame";
 import { followEntry } from "../files/browser/drive-entry";

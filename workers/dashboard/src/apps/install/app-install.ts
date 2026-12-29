@@ -22,7 +22,7 @@ import { mine } from "../../lib/brought";
 import { loadCatalog, newestBuild } from "../catalog/catalog";
 import { appNamed } from "../updates/identities";
 import { openApp } from "../../files/opening/open-app";
-import type { Press } from "../../lib/first-open";
+import type { Press } from "../../runtime/permissions/first-open";
 import { installBuild } from "./install-hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "../../files/livefile/create";

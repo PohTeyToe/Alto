@@ -9,7 +9,7 @@ import { listApps } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
 import { mine } from "../../lib/brought";
 import { readBundleMeta } from "../../lib/bundle-meta";
-import { addedByPerson } from "../../lib/first-open";
+import { addedByPerson } from "../../runtime/permissions/first-open";
 import { installFrom } from "./install-hosted";
 import { offered } from "./offered";
 import { FOR_EVERYONE } from "../../lib/public-apps";

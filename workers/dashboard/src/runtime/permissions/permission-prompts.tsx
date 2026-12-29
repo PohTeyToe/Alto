@@ -20,7 +20,7 @@ import {
 } from "./permissions";
 import { openSettings } from "../../shell/settings/open";
 import { answerInsteadPrompt, type InsteadPrompt } from "../../lib/ai-instead";
-import { answerOwnerPrompt, type OwnerPrompt } from "../../lib/owner-prompts";
+import { answerOwnerPrompt, type OwnerPrompt } from "./owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../../files/trash/delete-question";
 import { hostInSentence } from "../../files/location";
 import { AI_BILLING_DOCS } from "../../name";
@@ -29,7 +29,7 @@ import { signInAgain } from "../live-workers/saved-hosts";
 import { answerAddPrompt, type AddPrompt } from "../../apps/install/add-question";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../../apps/install/install-question";
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../../lib/network-question";
-import { answerPressPrompt, type PressPrompt } from "../../lib/press-question";
+import { answerPressPrompt, type PressPrompt } from "./press-question";
 import { onAnyPrompt, refuse, shownPrompt, shownValue, type PromptKind } from "../../lib/prompt-kinds";
 import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../../account/connections/connections-account";
 import { gb } from "../../../../cloud/files/storage/blobs";

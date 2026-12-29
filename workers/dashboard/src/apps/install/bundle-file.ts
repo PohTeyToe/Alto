@@ -49,7 +49,7 @@ export async function installFromFile(file: File): Promise<{ app: AppSummary; ad
   const input = new Uint8Array(bytes);
   const moved = here && isSigned(input) && parseSignedBundle(input).did !== here.bundleId;
   // Brought by a link before, it is one they added now.
-  const theirs = async (id: string) => (await import("../../lib/first-open")).addedByPerson(id);
+  const theirs = async (id: string) => (await import("../../runtime/permissions/first-open")).addedByPerson(id);
   if (here && (moved || !here.problem)) {
     await theirs(here.id);
     return { app: summarize(here), added: false };

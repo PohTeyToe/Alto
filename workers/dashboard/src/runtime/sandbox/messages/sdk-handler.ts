@@ -19,7 +19,7 @@ import { accountNeeded, createFile, pickFiles, saveFile } from "../../../files/p
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, listedOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, appSays } from "../../../files/library";
 import { isBrowseApp, mayListFiles } from "../../../lib/public-apps";
 import { showFor } from "../../../lib/store-shown";
-import { askOwner } from "../../../lib/owner-prompts";
+import { askOwner } from "../../permissions/owner-prompts";
 import { askFolderGone, askGone } from "../../../files/trash/delete-question";
 import { requestOpenWeb } from "../../../files/sharing/open-web";
 import { addByDid, takeBundle } from "../../../apps/install/app-install";
@@ -30,7 +30,7 @@ import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_N
 import { NO_NEW_LINKS, liveFileUrl } from "../../../files/livefile/protocol";
 import { updateNow } from "../../../apps/updates/now";
 import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../upload-files";
-import { type Press, unpressed } from "../../../lib/first-open";
+import { type Press, unpressed } from "../../permissions/first-open";
 import { isTryFile } from "../../../lib/try-list";
 import { grantsOf, requestPermission } from "../../permissions/permissions";
 import { outage } from "../../../../../../packages/app-bundle/src/swbn/range";

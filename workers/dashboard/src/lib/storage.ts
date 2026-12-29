@@ -9,7 +9,7 @@ import { shareCall } from "../runtime/live-workers/sharing";
 import { CloudError } from "../platform/cloud/request";
 import { gb } from "../../../cloud/files/storage/blobs";
 import { appManifest } from "../apps/bundles/manifest";
-import { askOwner } from "./owner-prompts";
+import { askOwner } from "../runtime/permissions/owner-prompts";
 
 /** A file's room for blobs, as its host answers it in `_info`: what it may keep now, and the most the host gives one. */
 interface StorageRoom {

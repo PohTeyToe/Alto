@@ -92,7 +92,7 @@ export async function saveHosted(
       ...(prev?.bundleHash !== read.hash && { sandbox: undefined, problem: undefined }),
     };
     if (!prev) {
-      Object.assign(app, await (await import("../../lib/origins")).newPlacement(app));
+      Object.assign(app, await (await import("../../runtime/sandbox/origins")).newPlacement(app));
       // Another install of this DID got here first (a second open, another tab): this build moves that app instead.
       const same = await addApp(app);
       return same ? saveHosted(read, source, { followsUrl: asked, installing, opened }) : app;

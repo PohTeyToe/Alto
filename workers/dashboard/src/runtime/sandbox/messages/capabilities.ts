@@ -17,7 +17,7 @@ import { ConnectionError, connectionCall, connectionList, loadCloudProvider, rem
 import { askInstead } from "../../../lib/ai-instead";
 import { serveAi } from "../../capabilities/ai";
 import type { FramePost } from "../sandbox-frame";
-import type { Press } from "../../../lib/first-open";
+import type { Press } from "../../permissions/first-open";
 import { mustDeclare } from "./sdk-requests";
 import { CHUNK_FAILED, waited } from "../../../platform/browser/stale-chunks";
 import { told } from "./sdk-handler";

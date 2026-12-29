@@ -9,7 +9,7 @@ import { backendApp } from "../backend/app";
 import { liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../live-workers/files";
 import { loadCatalog, loadUnpublished, storeApp } from "../../apps/catalog/catalog";
 import { CloudError } from "../../platform/cloud/request";
-import { addedByPerson } from "../../lib/first-open";
+import { addedByPerson } from "../permissions/first-open";
 import { classesOf } from "../../files/picker/picker";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { driveChange, dropCloudTreeCache } from "../../files/listing/cloud-cache";

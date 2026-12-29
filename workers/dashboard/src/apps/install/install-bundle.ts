@@ -126,7 +126,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { ope
     install: crypto.randomUUID(),
     ...(opened ? broughtMarks(await getHomeLayout(), fields.bundleId, opened) : {}),
   };
-  Object.assign(app, await (await import("../../lib/origins")).newPlacement(app));
+  Object.assign(app, await (await import("../../runtime/sandbox/origins")).newPlacement(app));
   // Another install of this DID got here first (a second open, another tab): this build updates that app instead.
   const same = await addApp(app);
   if (same) return replaceBundle(same.id, bytes, source, { installing: true, opened });
@@ -240,7 +240,7 @@ export async function replaceBundle(
     followsUrl: undefined,
     manifest: undefined,
   });
-  const placement = fields.bundleId !== existing.bundleId ? await (await import("../../lib/origins")).newPlacement(of(existing)) : undefined;
+  const placement = fields.bundleId !== existing.bundleId ? await (await import("../../runtime/sandbox/origins")).newPlacement(of(existing)) : undefined;
   // Written over the record as it is now, in one transaction: one removed meanwhile stays removed, one another build
   // replaced meanwhile keeps that build, and a setting changed meanwhile (updates Off) stays.
   const write = async () => {

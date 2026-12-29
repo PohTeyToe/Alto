@@ -35,7 +35,7 @@ import { launch } from "../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { sandboxed, sandboxFile } from "../files/picker/picker";
 import { builtListing } from "../apps/bundles/contents";
-import { runsOn } from "../lib/origins";
+import { runsOn } from "../runtime/sandbox/origins";
 import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";
 import { holdsBack } from "../lib/did-moves";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";

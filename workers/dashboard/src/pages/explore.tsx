@@ -20,7 +20,7 @@ import type { App } from "../../explore/app-details";
 import { listApps } from "../apps/records/store";
 import { showOnHome } from "../shell/home/actions";
 import { useAccount } from "../account/session";
-import { addedByPerson } from "../lib/first-open";
+import { addedByPerson } from "../runtime/permissions/first-open";
 import { FOR_GUESTS } from "../lib/public-apps";
 import { signIn } from "../account/sign-in/sign-in";
 import { catalogEntry, storeApp } from "../apps/catalog/catalog";

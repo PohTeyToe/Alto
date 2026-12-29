@@ -1,6 +1,6 @@
 import type { AppSummary, InstalledApp } from "../../apps/records/model";
 import { openedHere } from "../../apps/install/opened";
-import { addedByPerson, pressedInAlto } from "../../lib/first-open";
+import { addedByPerson, pressedInAlto } from "../../runtime/permissions/first-open";
 import { findOrCreateLiveFile } from "../livefile/create";
 import type { LiveFile } from "../livefile/records";
 import { looksUp } from "../../platform/telemetry/timing-watch";

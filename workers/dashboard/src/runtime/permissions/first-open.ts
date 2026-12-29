@@ -12,13 +12,13 @@
 // Who the person is waits for more than a press: their name, picture and handle reach an app's backend only after
 // their yes for that app, which the cloud keeps (workers/cloud/identity/accounts/people.ts). Adding the app is one, told from here
 // (runtime/backend/cloud.ts tellAgreed).
-import { noteAppAdded } from "../apps/catalog/added-apps";
-import { getApp, onAppsChanged, updateApp } from "../apps/records/store";
-import { showOnHome } from "../shell/home/actions";
-import type { InstalledApp } from "../apps/records/model";
-import { CLOUD, parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
-import { mayListFiles } from "./public-apps";
-import { sdkRequest } from "../runtime/sandbox/messages/sdk-requests";
+import { noteAppAdded } from "../../apps/catalog/added-apps";
+import { getApp, onAppsChanged, updateApp } from "../../apps/records/store";
+import { showOnHome } from "../../shell/home/actions";
+import type { InstalledApp } from "../../apps/records/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
+import { mayListFiles } from "../../lib/public-apps";
+import { sdkRequest } from "../sandbox/messages/sdk-requests";
 
 export const unpressed = (app: Pick<InstalledApp, "fromLink"> | undefined): boolean => app?.fromLink === "new";
 

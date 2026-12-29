@@ -41,7 +41,7 @@ import { BROWSE_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, isOurP
 import { mine } from "../lib/brought";
 import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../shell/home/home-sync";
 import { browseAt, openBrowse } from "../files/browser/open-browse";
-import { pressedInAlto } from "../lib/first-open";
+import { pressedInAlto } from "../runtime/permissions/first-open";
 import { alreadyOffered } from "../apps/install/offered";
 import { useFiles } from "../files/listing/use-files";
 import { useOpenApp } from "../files/opening/use-open-app";

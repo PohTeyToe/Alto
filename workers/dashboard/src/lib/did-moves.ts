@@ -42,7 +42,7 @@ import { movedFromOf, type AppSummary, type InstalledApp } from "../apps/records
 import { pinOf } from "../apps/install/app-source";
 import { firstToday } from "../platform/storage/daily";
 import { fileShellCount } from "../platform/telemetry/error-filing";
-import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
+import { bootTarget, newPlacement, onLegacyLabel } from "../runtime/sandbox/origins";
 import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
 import { moveDeviceGrants } from "../runtime/permissions/permissions";
 import { freeEverywhere, letGo } from "../apps/updates/release-app-tabs";

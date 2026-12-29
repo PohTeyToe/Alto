@@ -21,7 +21,7 @@ import { isStaleChunk } from "./platform/browser/chunk-retry";
 import { notice } from "./platform/browser/stale-chunks";
 import { listApps } from "./apps/records/store";
 import { watchBrought } from "./lib/brought";
-import { keepDecisions } from "./lib/decisions";
+import { keepDecisions } from "./runtime/permissions/decisions";
 import { tellUnsaved } from "./runtime/permissions/unsaved";
 import { listLiveFiles } from "./files/livefile/records";
 import { startHomeSync } from "./shell/home/home-sync";
