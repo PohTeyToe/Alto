@@ -1,4 +1,4 @@
-// "Connect <host>" for a host the browser kept out (runtime/dbat/connect.ts reachHost): how long the shell waits for its broker after.
+// "Connect <host>" for a host the browser kept out (runtime/dbat/connect.ts connectHost): how long the shell waits for its broker after.
 // And the trip to a host's DBAT sign-in and back (runtime/dbat/connect.ts connectHost, connectAddedHost): what the tab keeps for it.
 import { webOrigin } from "../../../../../packages/protocol/src/web-origin.ts";
 
