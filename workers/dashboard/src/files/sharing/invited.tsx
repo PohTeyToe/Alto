@@ -11,6 +11,16 @@ const invitedError = "error text-danger mt-3 mx-0 mb-0 basis-full [.home-invited
 
 const AS = { editor: "an editor", viewer: "a viewer" } as const;
 
+/** Gives access, so it is armed only once the person can have seen it where it is, as a permission's yes is. */
+function Accept({ title, busy, onAccept }: { title: string; busy?: "answering" | "opening"; onAccept: () => void }) {
+  const armed = useArmed();
+  return (
+    <button type="button" disabled={!armed || !!busy} onClick={() => armed && onAccept()} aria-label={`Accept ${title}`}>
+      {busy === "opening" ? "Opening…" : "Accept"}
+    </button>
+  );
+}
+
 /**
  * Home's Invited: files someone with no link to this person yet shared with them (workers/cloud/worker.ts
  * #sendInvite), each with who invited them and as what. Nothing of the file opens until they accept; Decline ends it
@@ -25,8 +35,6 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
   const answeredHere = useRef(new Set<string>());
   // Another for each open of Home, the one from an invite's notice while Home shows too.
   const { key: visit } = useLocation();
-  // Accept gives access: armed only once the person can have seen it, as a permission's yes is.
-  const armed = useArmed();
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const keyOf = (i: Invite) => `${i.app} ${i.id}`;
   // Files somebody asks them to take over (hand-over.ts), above the invites.
@@ -112,7 +120,7 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
             </li>
           );
         })}
-        {list.map((i) => {
+        {list.map((i, at) => {
           const key = keyOf(i);
           const title = i.title ?? "A file";
           return (
@@ -127,9 +135,8 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
                 </span>
               </span>
               <span className="home-invited-actions flex items-center gap-1.5 pr-2">
-                <button type="button" disabled={!armed || !!busy[key]} onClick={() => armed && void answer(i, true)} aria-label={`Accept ${title}`}>
-                  {busy[key] === "opening" ? "Opening…" : "Accept"}
-                </button>
+                {/* A new one where the row moves: a second press may be meant for the one that was there. */}
+                <Accept key={`${i.at} ${asks.length + at}`} title={title} busy={busy[key]} onAccept={() => void answer(i, true)} />
                 <button type="button" className={ghostButton} disabled={!!busy[key]} onClick={() => void answer(i, false)} aria-label={`Decline ${title}`}>
                   Decline
                 </button>
