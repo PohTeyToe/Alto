@@ -71,7 +71,6 @@ import {
   pointAfter,
   rangeAfter,
   rangeText,
-  references,
   rowAfter,
   rowsMoved,
   sameCell,
@@ -152,14 +151,11 @@ function* each(g: Range): Generator<Pos> {
   for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) yield { r, c };
 }
 
-/** A saved formula's references follow row changes too. A sort doesn't tell us where the rows it sorted went. */
+/** Inserts and deletes move references. A sort leaves formulas outside the sorted rows alone. */
 function cellAfter(cell: Cell | null, since: RowMove[]) {
   if (!since.length || !cell || !isFormula(cell.input)) return cell;
   let input = cell.input;
-  for (const move of since) {
-    if ("count" in move) input = rowsMoved(input, move.at, move.count);
-    else if (references(input).some((g) => g.r1 <= move.to && g.r2 >= move.at)) return undefined;
-  }
+  for (const move of since) if ("count" in move) input = rowsMoved(input, move.at, move.count);
   return { ...cell, input };
 }
 
@@ -531,7 +527,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       if (!at) continue;
       const before = cellAfter(step.before[key], since);
       const after = cellAfter(step.after[key], since);
-      if (before === undefined || after === undefined || !sameCell(cells[at], back ? after : before)) continue;
+      if (!sameCell(cells[at], back ? after : before)) continue;
       changes[at] = asChange(back ? before : after);
       applied.before[at] = before;
       applied.after[at] = after;
