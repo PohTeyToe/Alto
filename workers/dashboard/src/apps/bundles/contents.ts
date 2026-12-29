@@ -28,11 +28,12 @@ export async function appFileText(app: Pick<InstalledApp, "bundle" | "bundleUrl"
     const head = await readHead(source);
     if (app.bundleHash && hex(head.list.hash) !== app.bundleHash) throw new Error(`${app.bundleUrl} isn't the build this app runs.`);
     await verifyHead(head);
-    const path = typeof at === "string" ? at : at(manifestInfo(await rangeManifest(new RangeBundle(source, head))));
+    const bundle = new RangeBundle(source, head);
+    const path = typeof at === "string" ? at : at(manifestInfo(await rangeManifest(bundle)));
     if (!path) return undefined;
     const entry = head.list.files.get(path);
     if (entry?.status !== 200) return undefined;
-    return new TextDecoder().decode(await new RangeBundle(source, head).file(entry));
+    return new TextDecoder().decode(await bundle.file(entry));
   } finally {
     http.stop();
   }
@@ -68,18 +69,23 @@ export async function builtFiles(app: Parameters<typeof appBytes>[0]): Promise<B
   });
 }
 
+function listingOf(path: string | undefined, text: string | undefined): McpListing | null {
+  const listing = path && text !== undefined ? parseMcpListing(text, path) : null;
+  return listing && !("error" in listing) ? listing : null;
+}
+
 /** The build's own listing (alto.mcpListing), or null when it has none or it can't be read: then a file's server answers. */
 export async function builtListing(app: InstalledApp): Promise<McpListing | null> {
   const path = appManifest(app).mcpListing;
-  const text = path && (await appFileText(app, `/${path}`));
-  const listing = path && text !== undefined ? parseMcpListing(text, path) : null;
-  return listing && !("error" in listing) ? listing : null;
+  return listingOf(path, path && (await appFileText(app, `/${path}`)));
 }
 
 /** The same for a build that isn't here (other-apps.ts), with its manifest: where its listing is, it says itself. */
 export async function hostedListing(app: Parameters<typeof appFileText>[0]): Promise<{ manifest?: ManifestInfo; listing: McpListing | null }> {
   let manifest: ManifestInfo | undefined;
-  const text = await appFileText(app, (m) => ((manifest = m), m.mcpListing && `/${m.mcpListing}`));
-  const listing = text !== undefined ? parseMcpListing(text, manifest!.mcpListing!) : null;
-  return { manifest, listing: listing && !("error" in listing) ? listing : null };
+  const text = await appFileText(app, (m) => {
+    manifest = m;
+    return m.mcpListing && `/${m.mcpListing}`;
+  });
+  return { manifest, listing: listingOf(manifest?.mcpListing, text) };
 }
