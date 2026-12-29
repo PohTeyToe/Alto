@@ -1,0 +1,305 @@
+// What a draft's page leaves in browser storage before its file has it, and the queue through which a draft's page sends.
+import { useState } from "react";
+import { brokeOver, carriedOut, refusedAs } from "../input/error-text";
+import { shownInside } from "../files/here";
+import { since, type Thing, type Things } from "../text/since";
+import { UNSENT, unsentKey } from "./kept-names";
+
+/** One command of a page's to its file. */
+export interface Sent {
+  method: string;
+  params: unknown[];
+}
+/** What a page left of a file as it went, and when. */
+interface Left {
+  at: number;
+  sent: Sent[];
+  /** The things they change, as they were before. Not there: null. */
+  before?: [string, Thing | null][];
+}
+/**
+ * Where a page keeps, as it goes, what its file doesn't have. The commands the file hasn't taken stay in this browser until
+ * somebody opens the file again, however the page went (a request it makes as it goes may be dropped): each page's own, since
+ * two may go. What would make all that was on a draft whose line was lost, as it may have been deleted, stays in the tab
+ * alone, for the way to a sign-in and back.
+ */
+export const allKey = (file: string) => `left:${file}`;
+/** As long as a draft made without an account is kept that nobody opens. */
+const KEPT_MS = 24 * 3600_000;
+const leftIn = (storage: () => Storage, key: string): Left | undefined => {
+  try {
+    const kept = JSON.parse(storage().getItem(key) ?? "null") as Left | null;
+    return kept && Array.isArray(kept.sent) && Date.now() - kept.at < KEPT_MS ? kept : undefined;
+  } catch {
+    return undefined;
+  }
+};
+/** False when it isn't kept: too much for the storage, or that is off. */
+export const leaveIn = (storage: () => Storage, key: string, sent: readonly Sent[], before: ReadonlyMap<string, Thing | undefined> = new Map()): boolean => {
+  try {
+    if (sent.length) storage().setItem(key, JSON.stringify({ at: Date.now(), sent: [...sent], before: [...before].map(([id, thing]) => [id, thing ?? null]) } satisfies Left));
+    else storage().removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+};
+// Reading either throws where storage is blocked.
+export const device = () => localStorage;
+export const tab = () => sessionStorage;
+/** The keys of what the pages of `file` left in this browser. What pages of other files left too long ago goes. */
+export const unsentKeys = (file: string): string[] => {
+  try {
+    const all = Object.keys(localStorage).filter((key) => key.startsWith(UNSENT));
+    for (const key of all) if (!leftIn(device, key)) localStorage.removeItem(key);
+    return all.filter((key) => key.startsWith(unsentKey(file)));
+  } catch {
+    return [];
+  }
+};
+const unsentOf = (file: string): Left[] =>
+  unsentKeys(file)
+    .flatMap((key) => leftIn(device, key) ?? [])
+    .sort((a, b) => a.at - b.at);
+// Whichever file this page is of.
+unsentKeys("");
+/** What a page before this one had of `file` that the file doesn't, the first to go first. `anew`: the file isn't made (again), so all that was on it counts. */
+export const leftOf = (file: string, anew = false): Sent[] => {
+  // Nothing is done on a page only shown inside another, so it neither sends nor takes what another left.
+  if (shownInside()) return [];
+  const unsent = unsentOf(file).flatMap((left) => left.sent);
+  return unsent.length || !anew ? unsent : (leftIn(tab, allKey(file))?.sent ?? []);
+};
+
+/** The most parts of one command that go at once: a draft made without an account takes only so many changes a second. */
+export const PARTS = 100;
+/** A command it can't take yet goes again after this; one it has no room for, or takes from its new owner alone, after that. */
+const AGAIN_MS = 1_500;
+const READ_ONLY_MS = 60_000;
+/** For the file's newest to be here, before what waits is held against it once more. */
+const HOLD_MS = 300;
+/** What a file refuses as somebody else was there first. */
+const CHANGED = new Set(["not-found", "no-room", "changed"]);
+/** Until this long the person isn't told: most waits are over sooner. */
+export const TELL_MS = 10_000;
+
+/** `apply`: as the page's optimistic fold does. It and the file take a command twice. */
+interface QueueOf<S> extends Things<S> {
+  /** A command in parts, each small enough to go at once (PARTS). */
+  parts: (sent: Sent) => Sent[];
+  /** The same changes in fewer commands, where that can be. */
+  fewer?: (sent: Sent[]) => Sent[];
+  /** Whether the file left some of a command undone, by its answer: words there was no room for, a thing somebody else wrote in since. */
+  undone?: (sent: Sent, answer: unknown) => boolean;
+  /** For a command that makes room, `before` as it is to be once this one went before it; undefined for any other command. */
+  past: (sent: Sent, before: Sent[]) => Sent[] | undefined;
+}
+
+/**
+ * What the page did to a draft made without an account that the file hasn't said yes to, in order: it is on the page all the
+ * while (useStatewire's `materialize`), and goes to the file one after the other, each once the one before it is there. One
+ * that the file can't take yet, or not while the draft is read-only for the day or full, or whose answer was lost, stays
+ * first, and goes again; what makes room goes past it. So nothing that was done is dropped without a word, or done out of turn. Any other file's page sends as it always did.
+ */
+export class Queue<S> {
+  sent: Sent[];
+  /** Counts the changes to it: useStatewire's `materializeKey`. */
+  turn = 0;
+  /** Since when the first one waits. */
+  waits?: number;
+  /** The draft has no room for the first one. */
+  full = false;
+  /** This browser has no room for what waits: it would go with the page. */
+  unkept = false;
+  /** The draft is another account's now, or was deleted by the person: nothing more of it is kept here. */
+  over = false;
+  /** Tells this page's part of what is kept from another's. */
+  readonly page = Math.random().toString(36).slice(2);
+  /** The page is going, or out of sight, where a phone may end it without a word: keeps what the queue has, again after each change to it (words that were still being typed, or a command the file took). */
+  leaves?: () => void;
+  private busy = false;
+  private paused?: ReturnType<typeof setTimeout>;
+  private ready = false;
+  /** The things that what waits changes: before it, and as the file has them now. */
+  private before = new Map<string, Thing | undefined>();
+  private now?: Map<string, Thing>;
+  /** Others may have changed the file since the first one was made: it was kept by a page before, the line was gone, or it had to wait. */
+  private gap = false;
+  /** Commands made in such a second comparison, which get no third. */
+  private held = new WeakSet<Sent>();
+  private heldNext = false;
+  private getState: () => S | undefined = () => undefined;
+  private askRole: () => void = () => {};
+  private invoke: (method: string, params: unknown[]) => Promise<unknown> = () => Promise.reject(new Error("The page isn't there yet."));
+  constructor(
+    readonly file: string,
+    readonly of: QueueOf<S>,
+    readonly changed: () => void,
+    readonly refused: (e: unknown) => void,
+  ) {
+    this.sent = [];
+    for (const { before } of unsentOf(file)) for (const [id, thing] of before ?? []) if (!this.before.has(id)) this.before.set(id, thing ?? undefined);
+    this.gap = this.before.size > 0;
+  }
+  readonly materialize = (draft: S) => {
+    if (this.before.size) this.now = new Map(this.of.things(draft).flatMap((thing) => (this.before.has(thing.id) ? [[thing.id, JSON.parse(JSON.stringify(thing)) as Thing]] : [])));
+    for (const sent of this.sent) this.of.apply(draft, sent);
+  };
+  private get key() {
+    return `${unsentKey(this.file)}${this.page}`;
+  }
+  /** Keeps what waits for the page after this one. */
+  keep() {
+    if (!this.over) this.unkept = !leaveIn(device, this.key, this.sent, this.before);
+  }
+  drop() {
+    leaveIn(device, this.key, []);
+  }
+  /** Tries now whether that will do, as nothing can be said once the page goes. While it is in sight the page has it itself. */
+  private keeps() {
+    if (this.leaves) return;
+    this.keep();
+    this.drop();
+  }
+  private tell() {
+    this.turn++;
+    this.leaves?.();
+    this.changed();
+  }
+  /** `ready`: the person may write to it, and its line isn't stopped. */
+  wire(invoke: Queue<S>["invoke"], ready: boolean, getState: () => S | undefined, askRole: () => void) {
+    this.invoke = invoke;
+    this.askRole = askRole;
+    this.getState = getState;
+    const again = ready && !this.ready;
+    this.ready = ready;
+    if (!again) return;
+    this.gap ||= this.sent.length > 0;
+    this.unpause();
+    void this.next();
+  }
+  private unpause() {
+    clearTimeout(this.paused);
+    this.paused = undefined;
+  }
+  private pause(ms: number) {
+    this.paused = setTimeout(() => {
+      this.paused = undefined;
+      void this.next();
+    }, ms);
+  }
+  /** Answers with the file's answer when the command goes at once; else that it is in the queue, which is on the page and kept. */
+  send(method: string, params: unknown[]): Promise<unknown> {
+    const parts = this.of.parts({ method, params });
+    const first = !this.sent.length;
+    const ids = parts.flatMap((part) => this.of.touches(part)).filter((id) => !this.before.has(id));
+    if (ids.length) {
+      const state = this.getState();
+      const there = new Map(state ? this.of.things(state).map((thing) => [thing.id, thing]) : []);
+      for (const id of ids) {
+        const thing = there.get(id);
+        this.before.set(id, thing);
+        // Nothing here waits for it, so that is how the file has it.
+        if (thing) this.now?.set(id, thing);
+      }
+    }
+    this.sent.push(...parts);
+    // Room may come of it, and what waits for room is tried again.
+    if (this.full && this.of.past(parts[0]!, [])) this.unpause();
+    this.tell();
+    // Whoever sent it alone hears of a refusal; of one from the queue the page says so.
+    return this.next(first && parts.length === 1) ?? Promise.resolve(undefined);
+  }
+  private next(direct = false): Promise<unknown> | undefined {
+    if (this.busy || this.paused || !this.ready || !this.sent.length) return undefined;
+    if (this.gap && this.now) {
+      this.gap = false;
+      const { sent, lost } = since(this.of, this.sent, this.before, this.now);
+      this.sent = sent.flatMap((one) => this.of.parts(one));
+      if (this.heldNext) for (const one of this.sent) this.held.add(one);
+      this.heldNext = false;
+      this.before = new Map(this.sent.flatMap((one) => this.of.touches(one)).map((id) => [id, this.now!.get(id)]));
+      this.tell();
+      if (lost) this.refused(new Error("Somebody else changed the same things since, so some of your last changes aren't there."));
+      if (!this.sent.length) return void (this.waits = undefined);
+    }
+    if (this.sent.length > 1 && this.of.fewer) this.sent = this.of.fewer(this.sent);
+    if (this.full) {
+      const at = this.sent.findIndex((sent) => this.of.past(sent, []));
+      if (at > 0) this.sent = [this.sent[at]!, ...this.of.past(this.sent[at]!, this.sent.slice(0, at))!, ...this.sent.slice(at + 1)];
+    }
+    const sent = this.sent[0]!;
+    this.busy = true;
+    return this.invoke(sent.method, sent.params).then(
+      (answer) => {
+        if (!direct && this.of.undone?.(sent, answer) && this.holdAgain(sent)) return undefined;
+        this.done();
+        return answer;
+      },
+      (e: unknown) => {
+        const why = refusedAs(e);
+        this.busy = false;
+        // Not now ("unavailable": the file can't write a command down yet), or its answer was lost: soon
+        // again. No room, or read-only for the rest of the day: once there is some or the person may write again (wire), and now
+        // and then, as this page may not have heard of it.
+        this.full = brokeOver(e);
+        // The line came back as a reader's, and carries no role: the file's answer does, to this page and to Alto.
+        if (why === "forbidden") this.askRole();
+        if (this.full || why === "forbidden") this.pause(READ_ONLY_MS);
+        else if (why === "unavailable" || why === "guest-fast" || carriedOut(e) !== undefined) this.pause(AGAIN_MS);
+        else if (!direct && CHANGED.has(why ?? "") && this.holdAgain(sent)) return undefined;
+        else {
+          this.done();
+          if (direct) throw e;
+          this.refused(e);
+          return undefined;
+        }
+        this.waits ??= Date.now();
+        this.gap = true;
+        this.keeps();
+        this.tell();
+        setTimeout(this.changed, TELL_MS);
+        return undefined;
+      },
+    );
+  }
+  /** Somebody else changed the same between the comparison and this command: held against the file once more, which keeps the words of both. */
+  private holdAgain(sent: Sent): boolean {
+    if (this.held.has(sent)) return false;
+    this.busy = false;
+    this.gap = true;
+    this.pause(HOLD_MS);
+    this.heldNext = true;
+    return true;
+  }
+  /** The file has this one: what waits after it starts from there. */
+  private went(one: Sent) {
+    const ids = this.of.touches(one);
+    const waits = new Set(this.sent.flatMap((sent) => this.of.touches(sent)));
+    const still = ids.filter((id) => waits.has(id));
+    if (still.length) {
+      const board = this.of.state(structuredClone(still.flatMap((id) => this.before.get(id) ?? [])));
+      this.of.apply(board, structuredClone(one));
+      const there = new Map(this.of.things(board).map((thing) => [thing.id, structuredClone(thing)]));
+      for (const id of still) this.before.set(id, there.get(id));
+    }
+    for (const id of ids) if (!waits.has(id)) this.before.delete(id);
+  }
+  private done() {
+    this.busy = false;
+    this.full = false;
+    const [went, ...rest] = this.sent;
+    this.sent = rest;
+    this.went(went!);
+    if (!this.sent.length) this.waits = undefined;
+    this.tell();
+    this.next();
+  }
+}
+/** The queue of a draft made without an account, for useStatewire's `materialize` and `materializeKey`; undefined for any other file. `file`: draftOf. */
+export function useQueue<S>(file: string | undefined, of: QueueOf<S>): { queue?: Queue<S>; refused?: unknown } {
+  const [, draw] = useState(0);
+  const [refused, setRefused] = useState<unknown>();
+  const [queue] = useState(() => (file && !shownInside() ? new Queue<S>(file, of, () => draw((n) => n + 1), setRefused) : undefined));
+  return { queue, refused };
+}
