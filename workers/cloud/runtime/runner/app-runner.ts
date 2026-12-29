@@ -1,6 +1,5 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
-import type { CloudExports } from "../../platform/rpc";
 import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestRows, guestRequest, guestUnheard, type GuestAccount } from "../../files/guests/account";
 import { pendingIndex, type Entry } from "../../files/drive/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "../../identity/did/did-alias";
@@ -9,7 +8,7 @@ import { randomId, timingSafeEqual } from "../../b64";
 import { firstSecret } from "../../ai-keys";
 import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
-import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError, updateFeedsFromDidDocument } from "../../../../packages/app-bundle/src/swbn/identity";
+import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError } from "../../../../packages/app-bundle/src/swbn/identity";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates";
 import { releaseLess, releaseOf, type Deployed, storedDeployed } from "../../apps/deployment/deploy";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
@@ -61,7 +60,7 @@ import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from 
 import type { KeysRefusal } from "../../apps/store/app-store";
 import type { AppPerson } from "../../identity/accounts/people";
 import { LIMITS, shellOrigins, type Env } from "../../platform/config";
-import { TooBig, getPublic, feedFailure, listedKey, logFeedFailure, readFeeds } from "../../apps/store/bundles";
+import { TooBig, getPublic, feedFailure, listedKey, logFeedFailure, readFeeds, trustedFeeds } from "../../apps/store/bundles";
 import {
   CALLER_TICKET_MS,
   FILE_CALLS,
@@ -106,29 +105,6 @@ const SECRETS_RECHECK_MS = 60_000;
 /** The longest wait between two tries at secrets that didn't open, while their revision stays the same (the wait doubles
  * from SECRETS_RECHECK_MS). */
 const SECRETS_RETRY_MAX_MS = 60 * 60_000;
-
-/**
- * The feeds a build follows: its DID document's AltoUpdates entries, the publisher's say now (identity.ts
- * followedFeed), else its own alto.update (a did:key app, or a document that names none). `strict`: a DID document
- * that can't be read throws (the caller tries again later) instead of counting as no feed. Once its app moved to another
- * DID (did-alias.ts), the new DID's feeds too: the old one's lists only the old DID's builds. A did:key has no document
- * to name its feed, so its alto.update stays beside them.
- */
-async function trustedFeeds(env: Env, exports: CloudExports, record: Deployed, strict = false): Promise<string[]> {
-  const named: string[] = [];
-  let own = false;
-  for (const id of new Set([record.did, await publicDid(exports, record.did)])) {
-    const did = parseDid(id);
-    if (!did || did.method === "key") {
-      own = true;
-      continue;
-    }
-    const res = await didFetcher(env, exports)(`/__alto/did?id=${encodeURIComponent(did.id)}`);
-    if (res.ok) named.push(...updateFeedsFromDidDocument(await res.json(), did.id));
-    else if (strict) throw new Error(`the DID document of ${did.id} answered ${res.status}`);
-  }
-  return record.update && (own || !named.length) ? [record.update, ...named] : named;
-}
 
 /** A feed's bundle that isn't what the feed says (unsigned, another build, another hash): not tried again. */
 class ListedBundleRefused extends Error {}

@@ -7,6 +7,10 @@ import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../../../../packag
 import { ownTownFile } from "../../town";
 import { log } from "../../platform/log";
 import { type Env, shellOrigins } from "../../platform/config";
+import { parseDid, updateFeedsFromDidDocument } from "../../../../packages/app-bundle/src/swbn/identity";
+import { publicDid } from "../../identity/did/did-alias";
+import { didFetcher } from "../../identity/did/documents";
+import type { Deployed } from "../deployment/deploy";
 
 /**
  * Where a bundle sent in parts is kept in the bucket. LiveWorkers' blobs sit under 64-hex prefixes (r2Objects), so
@@ -91,6 +95,29 @@ async function readKept(env: Env, key: string, url: URL, max: number): Promise<{
   const bytes = await readCapped(new Response(o.body, { headers: { "content-length": String(o.size) } }), max);
   if (!bytes) throw new TooBig(`${url.href} is too big`);
   return { bytes, cacheControl: BUNDLE_HTTP.cacheControl };
+}
+
+/**
+ * The feeds a build follows: its DID document's AltoUpdates entries, the publisher's say now
+ * (followedFeed), else its own alto.update (a did:key app, or a document that names none). `strict`: a DID document
+ * that can't be read throws (the caller tries again later) instead of counting as no feed. Once its app moved to another
+ * DID (publicDid), the new DID's feeds too: the old one's lists only the old DID's builds. A did:key has no document
+ * to name its feed, so its alto.update stays beside them.
+ */
+export async function trustedFeeds(env: Env, exports: CloudExports, record: Deployed, strict = false): Promise<string[]> {
+  const named: string[] = [];
+  let own = false;
+  for (const id of new Set([record.did, await publicDid(exports, record.did)])) {
+    const did = parseDid(id);
+    if (!did || did.method === "key") {
+      own = true;
+      continue;
+    }
+    const res = await didFetcher(env, exports)(`/__alto/did?id=${encodeURIComponent(did.id)}`);
+    if (res.ok) named.push(...updateFeedsFromDidDocument(await res.json(), did.id));
+    else if (strict) throw new Error(`the DID document of ${did.id} answered ${res.status}`);
+  }
+  return record.update && (own || !named.length) ? [record.update, ...named] : named;
 }
 
 async function readFeed(env: Env, exports: CloudExports, feed: string): Promise<UpdateEntry[]> {
