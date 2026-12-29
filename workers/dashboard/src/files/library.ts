@@ -7,6 +7,7 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
+import { drawn } from "../runtime/sandbox/picture";
 import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, oldFavorites, PIN, pinKey, removeHomePins, showOnHome, sourceLabel, type AppSummary, type HomePin, type InstalledApp, type SavedHome } from "../lib/apps";
 import { copyOf } from "../../app-moves";
 import { accountsOf } from "../account/identity/host-accounts";
@@ -208,7 +209,7 @@ export async function appSays(key: string, pressed: boolean): Promise<object | u
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; pictures: true; several: true; appless: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; otherApps?: OtherApp[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; pictures: true; notDrawn?: string[]; several: true; appless: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; otherApps?: OtherApp[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -241,6 +242,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   // A file has its app's icon, also while that isn't here.
   const icons = new Map(elsewhere?.map((a) => [a.did, a.icon]));
   const withIcon = (app: (typeof index.files)[number]["app"]) => (app.icon || !icons.get(app.did) ? app : { ...app, icon: icons.get(app.did) });
+  const still = [...new Set(index.files.map((f) => f.app.did))].filter((did) => !drawn(did));
   return {
     ...index,
     newApp: true,
@@ -258,6 +260,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     opensHere: true,
     previews: true,
     pictures: true,
+    // The apps, by DID, whose files have neither (picture.ts drawn).
+    ...(still.length ? { notDrawn: still } : {}),
     several: true,
     // The person's own files whose app isn't here can be renamed, moved, shared, copied and deleted (alto-ui/files ownsFile).
     appless: true,
