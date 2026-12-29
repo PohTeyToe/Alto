@@ -82,7 +82,15 @@ export function AssistantButton({ open, always }: { open: boolean; always?: bool
  * edge sizes it. Until then the chat floats over Alto's eyes on Home, in a panel whose header has the button
  * that docks it (not on a phone, which has no sidebar); Escape closes that. The chat is loaded when it first opens, and stays from then on.
  */
-export function ChatPanel({ sidebar, appUnder, tab }: { sidebar: ReturnType<typeof useSidebar>; /** An app is under the floating panel. */ appUnder: boolean; /** The tab in front, for the assistant. */ tab: string | undefined }) {
+export function ChatPanel(props: Parameters<typeof ChatPane>[0]) {
+  const { open, close } = props.sidebar;
+  return (
+    <LazyPart name="assistant" title="The assistant" again={{ label: "Open again", run: toggleChat }} resetOn={open} onFail={close}>
+      <ChatPane {...props} />
+    </LazyPart>
+  );
+}
+function ChatPane({ sidebar, appUnder, tab }: { sidebar: ReturnType<typeof useSidebar>; /** An app is under the floating panel. */ appUnder: boolean; /** The tab in front, for the assistant. */ tab: string | undefined }) {
   const { open, panel, setPanel, popup, phone, byPress, width, setWidth, close, dock } = sidebar;
   useEffect(() => {
     if (!open) byPress.current = false;

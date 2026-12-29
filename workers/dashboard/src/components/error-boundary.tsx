@@ -101,24 +101,25 @@ export function LazyPart({ background, loading = null, onFail, children, ...alon
   );
 }
 
-/** What a part that goes alone is filed as ("part/<name>") and called to the person, and what brings it back (`resetOn`, as the boundary's) where it is always mounted. */
+/** What a part that goes alone is filed as ("part/<name>") and called to the person, and what brings it back (`resetOn`, as the boundary's) where it is always mounted. `again`: what the notice's button does, where the shell can open it. */
 interface Alone {
   name: PartName;
   title: string;
   resetOn?: unknown;
+  again?: { label: string; run: () => void };
 }
 /**
  * A failure takes this part away and nothing else: the open apps stay as they are, a notice says that `title` closed, and `onFail`
  * is where a question gets its no. It isn't drawn again by itself, so it can't fail in a loop: only as it is mounted anew, or
  * `resetOn` changes. What the person typed in it isn't the app's under it, so the keyboard goes to nobody.
  */
-function PartAlone({ name, title, resetOn, onFail, children }: Alone & { onFail?: () => void; children: ReactNode }) {
+function PartAlone({ name, title, resetOn, again = { label: "OK", run: () => {} }, onFail, children }: Alone & { onFail?: () => void; children: ReactNode }) {
   const failed = (error: unknown) => {
     keepsFocus();
     onFail?.();
     if (isStaleChunk(error)) return void offerCurrent(error);
     fileShellError(`part/${name}`, reportMessage(error));
-    notice(`${title} closed because something went wrong.`, { label: "OK", run: () => {} });
+    notice(`${title} closed because something went wrong.`, again);
   };
   return (
     <ErrorBoundary resetOn={resetOn} fallback={() => null} onError={failed}>

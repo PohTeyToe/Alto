@@ -15,8 +15,8 @@ export const OPEN_CURRENT = "Open the current version";
 /** The same page in a new tab, which is the current version: what is open in this one stays. */
 export const openCurrent = () => void window.open(location.href, "_blank", "noopener");
 
-/** The words shown now: each notice once, however often it is asked for. */
-const shown = new Set<string>();
+/** What is shown now, by its words: each notice once, however often it is asked for, with the button it was asked for with last. */
+const shown = new Map<string, (action: { label: string; run: () => void }) => void>();
 let stack: HTMLElement | undefined;
 
 /**
@@ -25,8 +25,8 @@ let stack: HTMLElement | undefined;
  * didn't load (shell-styles.ts). It looks like the shell's other notices.
  */
 export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: () => location.reload() }) {
-  if (shown.has(words)) return;
-  shown.add(words);
+  const there = shown.get(words);
+  if (there) return there(action);
   if (!stack?.isConnected) {
     stack = document.createElement("div");
     stack.style.cssText =
@@ -44,12 +44,16 @@ export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: ()
   text.textContent = words;
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = action.label;
-  button.onclick = () => {
-    box.remove();
-    shown.delete(words);
-    action.run();
+  const acts = ({ label, run }: typeof action) => {
+    button.textContent = label;
+    button.onclick = () => {
+      box.remove();
+      shown.delete(words);
+      run();
+    };
   };
+  acts(action);
+  shown.set(words, acts);
   box.append(text, button);
   stack.append(box);
 }
