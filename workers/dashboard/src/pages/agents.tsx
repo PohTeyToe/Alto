@@ -1840,7 +1840,7 @@ function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose
     if (!f.kind) void (f.own ? sessionIdIn(f.app, session.id) : Promise.resolve(session.id)).then((id) => !dead && setKnown(id));
     return () => void (dead = true);
   }, [f.kind, f.own, f.app, session.id]);
-  // As the session relays them (the cloud's visible).
+  // As the session relays them (toolFilter).
   const reads = f.readOnly || f.viewing === true;
   const permits = toolFilter(f);
   const allowed = (t: string) => permits(t, f.readOnlyTools.includes(t));
