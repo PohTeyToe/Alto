@@ -2,7 +2,7 @@
 // (PagePanels.tsx), and in Explore (ExploreMenu.tsx). Open, Pin, App info, and Download and Fork for an app with a build to save. App info opens over the page.
 import { lazy, useState, type ReactNode } from "react";
 import { getApp, type AppSummary } from "../../lib/apps";
-import { newOf } from "../../lib/files";
+import { newOf } from "../../files/create";
 import { forkRefusal } from "../fork/fork";
 import type { OpenAt } from "../../lib/opening";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";

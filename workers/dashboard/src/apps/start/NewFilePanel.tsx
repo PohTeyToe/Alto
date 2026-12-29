@@ -8,7 +8,7 @@ import { Icon } from "../../components/Icon";
 import { Menu, MenuItem } from "../../components/Menu";
 import type { InstalledApp } from "../../lib/apps";
 import { startsAsDraft } from "../../files/drafts/drafts";
-import type { NewFileAt } from "../../lib/files";
+import type { NewFileAt } from "../../files/create";
 import { isServerHost } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../lib/live-workers/model";
 import { lastPlace } from "../../files/picker/picker";

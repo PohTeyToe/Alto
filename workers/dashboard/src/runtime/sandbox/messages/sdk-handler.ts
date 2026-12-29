@@ -8,7 +8,7 @@ import { CLOUD, parseLiveWorkerId } from "../../../lib/live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "../../live-workers/hosts";
 import { fileShellError } from "../../../lib/error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "../../../lib/live-files";
-import { loadTrash, newOf } from "../../../lib/files";
+import { loadTrash } from "../../../lib/files";
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../../../files/app-scope";
 import { accountNeeded, createFile, pickFiles, saveFile } from "../../../files/picker/picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, appSays } from "../../../files/library";
@@ -40,6 +40,7 @@ import { launchLinks, openShare } from "../../../files/sharing/open-share";
 import { openHomeFile } from "../../../files/opening/open-file";
 import { beginsInPage, signInFrom } from "../../../files/drafts/guest-files";
 import { moveToHost } from "../../../files/move-to-host";
+import { newOf } from "../../../files/create";
 
 /** Whether `liveWorker` is a file of this app's: the one it runs (`liveFile`), or another of its files the person has. */
 export const ownFile = async (appId: string, liveFile: LiveFile | undefined, liveWorker: string): Promise<boolean> =>

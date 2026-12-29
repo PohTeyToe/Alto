@@ -14,7 +14,7 @@ import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { liveWorkerHost } from "../live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
 import { getLiveFile, type LiveFile } from "../../lib/live-files";
-import { keepsFilesOnHosts } from "../../lib/files";
+import { keepsFilesOnHosts } from "../../files/create";
 import { saveTab } from "../../files/drafts/drafts";
 import { noHosts } from "../../files/picker/picker";
 import { PERMISSIONS } from "../../files/library";

@@ -11,7 +11,7 @@ import { getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } f
 import { loadCatalog, loadUnpublished, useStoreAccess, useUnpublishedAccess, type CatalogApp } from "../apps/catalog/catalog";
 import { setTabInfo } from "../shell/tabs/tabs";
 import { createDevApp, forkToDraft, zipToDraft } from "../developer/dev-apps";
-import { newFile } from "../lib/files";
+import { newFile } from "../files/create";
 import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
 import { openQuickOpen } from "../shell/shell-actions";

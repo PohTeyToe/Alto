@@ -93,7 +93,7 @@ import { useBrought } from "../lib/brought";
 import { appLoading, appMessage, activeLook, appFrame, appPane, frameNotice } from "../components/looks";
 import { GuestDraft } from "../files/drafts/GuestDraft";
 import { DRAFT_GONE } from "../lib/guest";
-import { newFile } from "../lib/files";
+import { newFile } from "../files/create";
 import { failed } from "../lib/say";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { sandboxOrigin } from "../runtime/sandbox/origin";
