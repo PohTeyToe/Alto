@@ -99,6 +99,7 @@
     "./kit/notice": "./src/kit/notice.tsx",
     "./kit/notice.css": "./src/kit/notice.css",
     "./kit/motion.css": "./src/kit/motion.css",
+    "./kit/suggestions.css": "./src/kit/suggestions.css",
     "./kit/toasts.css": "./src/kit/toasts.css",
     "./kit/shimmer-text": "./src/kit/shimmer-text.tsx",
     "./kit/shimmer-text.css": "./src/kit/shimmer-text.css",

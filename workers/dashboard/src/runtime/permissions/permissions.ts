@@ -92,12 +92,12 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
     ask: "wants to see the names of your files, apps and chats",
     detail: "It can see what your files, apps and conversations in Chat are called, those shared with you too, and link to them. It never sees what's in them.",
   },
-  // For an app that lists "notifications" in alto.apis, asked as it opens or from its notice in the avatar's menu.
+  // For an app that lists "notifications" in alto.apis, asked as it opens or from its notice in Notifications.
   notifications: {
     label: "Notifications",
     ask: "wants to send you notifications",
     detail:
-      "Its notices reach the devices where you turned notifications on, even with Alto closed, under its name. They can show on your lock screen. Recent notices also show in Alto, in the avatar's menu.",
+      "Its notices reach the devices where you turned notifications on, even with Alto closed, under its name. They can show on your lock screen. Recent notices also show in Alto, in Notifications beside your name.",
   },
 };
 

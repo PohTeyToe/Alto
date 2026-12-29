@@ -10,8 +10,11 @@ export const EXAMPLES_APP = "/a/did:web:appos.assistant-ui.workers.dev:mint:assi
 /** Alto's docs, readable signed out (explore/Docs.tsx); agents read them from /llms.txt. */
 export const DOCS = "/docs";
 export const DOCS_NAME = "Help & docs";
-/** Alto's source: in its menu, over the docs and at the foot of Explore. */
+/** Alto's source: under Help, over the docs and at the foot of Explore. */
 export const SOURCE = "https://github.com/assistant-ui/alto";
+/** Alto's Discord server, by the address the cloud sends on to it (workers/cloud/discord.ts), and assistant-ui on X: under Help. */
+export const DISCORD = "/discord";
+export const X = "https://x.com/assistantui";
 /** What Alto's daily AI limits hold, and what the provider bills. */
 export const AI_BILLING_DOCS = `${DOCS}/ai-and-voice#control-spending`;
 /** The guide opened from Build with agents in a new tab and in Developer. */

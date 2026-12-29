@@ -1168,15 +1168,17 @@ export interface CloudNotice {
   own?: true;
   /** What somebody typed, which stands apart from Alto's words. */
   said?: { label: string; text: string }[];
-  /** What an admin of Alto changed, first until the person says they saw it (sawNotice). */
+  /** What an admin of Alto changed, first until the person puts it away. */
   unseen?: true;
 }
 
-export async function notifications(): Promise<CloudNotice[]> {
-  return (await cloudJson<{ notifications: CloudNotice[] }>("/notifications")).notifications;
-}
-/** The person saw what an admin changed: its notice is one like the others from now on. */
-export const sawNotice = (key: string): Promise<unknown> => cloudJson("/notifications/seen", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) });
+export const notifications = async (): Promise<CloudNotice[]> => (await noticesNow()).notifications;
+/** With until when they were looked at: one after `read` is new. */
+export const noticesNow = (): Promise<{ notifications: CloudNotice[]; read?: number }> => cloudJson("/notifications");
+/** The person looked at their notices up to this one. */
+export const readNotices = (at: number): Promise<unknown> => cloudJson("/notifications/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ at }) });
+/** The person put it away: it goes from all their devices. */
+export const dropNotice = ({ app, at, key, held }: CloudNotice): Promise<unknown> => cloudJson("/notifications", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ app, at, key, held }) });
 
 /** A file someone shared with this person that waits on their answer (workers/cloud/worker.ts Invite). */
 export interface Invite {
@@ -1204,7 +1206,10 @@ export async function answerInvite(i: Pick<Invite, "app" | "id">, accept: boolea
   });
   // Accepted, the file is theirs now: the next /actors, Home's relist right after, must include it.
   dropCloudTreeCache();
+  window.dispatchEvent(new Event(INVITE_ANSWERED));
 }
+/** An invite was answered here, on Home or from its notice: the other goes too. */
+export const INVITE_ANSWERED = "alto:invite-answered";
 
 // --- Share links: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 

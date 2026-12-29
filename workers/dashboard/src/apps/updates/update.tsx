@@ -4,12 +4,12 @@ import { Icon } from "../../components/Icon";
 import { useAppUpdate } from "../../lib/alto-desktop";
 import { applyUpdate, dismissUpdate, usePwa } from "../../lib/pwa";
 
-/** What moves Alto to the new version that waits, if one does. Alto Desktop's own goes first: it brings the page's with it. `dismissed`: its toast was put away, and the sidebar has it (NavSidebar.tsx). */
-export function useUpdate(): { label: string; run: () => void; desktop: boolean; dismissed: boolean } | undefined {
-  const { updateReady, updateDismissed } = usePwa();
+/** What moves Alto to the new version that waits, if one does. Alto Desktop's own goes first: it brings the page's with it. `dismissed`: its toast was put away, and it waits among the notifications (shell/notices). `seen`: they saw it there. */
+export function useUpdate(): { label: string; run: () => void; desktop: boolean; dismissed: boolean; seen: boolean } | undefined {
+  const { updateReady, updateDismissed: dismissed, updateSeen: seen } = usePwa();
   const restart = useAppUpdate();
-  if (restart) return { label: "Restart to update", run: restart, desktop: true, dismissed: updateDismissed };
-  return updateReady ? { label: "Reload to update", run: applyUpdate, desktop: false, dismissed: updateDismissed } : undefined;
+  if (restart) return { label: "Restart to update", run: restart, desktop: true, dismissed, seen };
+  return updateReady ? { label: "Reload to update", run: applyUpdate, desktop: false, dismissed, seen } : undefined;
 }
 
 /** Its id among the shell's toasts, whose own count from 1 (shell/panels/Said.tsx). */

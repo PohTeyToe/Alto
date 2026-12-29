@@ -49,7 +49,7 @@ export function refusedNotice(file: { app: string; id: string; name?: string; pa
 export const allStorageKey = "storage all";
 /**
  * The person's one notice that their whole storage fills up, and in its place, that it is full: an app's own words when
- * a write is refused may not say so. It opens Settings, Accounts, where what they use shows. `app`: whose file filled it.
+ * a write is refused may not say so. It opens Accounts, where what they use shows. `app`: whose file filled it.
  */
 export function allStorageNotice(app: string, used: number, limit: number, full: boolean, at: number): Notice {
   return {

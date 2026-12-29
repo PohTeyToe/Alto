@@ -12,10 +12,12 @@ import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaul
 import { refusedSignIn, type HostLogin } from "../../runtime/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../../lib/dbat";
-import { ghostButton } from "../../components/Button";
+import { ghostButton, IconButton } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
 import { SharedFilesOwned } from "../../files/sharing/HandOver";
 import { LegalLinks } from "../../components/LegalLinks";
-import { settingsHead, settingsHint, settingsLead } from "../../components/looks";
+import { settingsDialog, settingsHint } from "../../components/looks";
+import { seekIn } from "../../shell/settings/seek";
 
 const hostChoiceIcon = "host-choice-icon w-8 h-8 flex-none rounded-sm";
 
@@ -38,16 +40,18 @@ const accountsError = "accounts-error mt-0 mx-0 mb-4 py-2.5 px-3 border border-[
 let answer: Promise<string | undefined> | undefined;
 
 /**
- * Settings' Accounts: every account this shell is signed in to, on the Alto
+ * Accounts, a dialog of its own (Manage accounts in Alto's menu, shell/header/HeaderMenus.tsx): every account this shell is signed in to, on the Alto
  * Cloud and on other hosts, and Add account. Apps and their files keep working
- * with the account on their own host; new files go to the default one.
+ * with the account on their own host; new files go to the default one. Layout opens it, and Search at a `setting` in it.
  */
-export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => void }) {
+export function AccountsDialog({ setting, onClose }: { setting?: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => dialog.current?.close();
   const { accounts, cloud, saved } = useAccounts();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string>();
   const navigate = useNavigate();
-  // A host's sign-in sends the tab back to /accounts (Layout opens Settings here): finished once, and the address left.
+  // A host's sign-in sends the tab back to /accounts (Layout opens this there): finished once, and the address left.
   useEffect(() => {
     if (location.pathname !== "/accounts") return;
     // An added host goes on to its DBAT sign-in first (connectAddedHost), and comes back here once more after.
@@ -59,7 +63,7 @@ export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => v
       .then(
         (then) => {
           navigate(then ?? "/", { replace: true });
-          if (then) onClose();
+          if (then) close();
         },
         (e: unknown) => {
           setError(e instanceof Error ? e.message : String(e));
@@ -69,18 +73,21 @@ export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => v
       .finally(() => (answer = undefined));
   }, []);
   const ready = saved !== null && cloud.status !== "loading";
+  useEffect(() => {
+    if (setting && dialog.current) return seekIn(dialog.current, setting);
+  }, [setting]);
   return (
-    <section aria-labelledby="accounts">
-      {/* A pane's head, after assistant-cloud's PageHeader: its title, what it's for, and its one action on the right. */}
-      <header className={settingsHead}>
-        <h2 id="accounts">Accounts</h2>
-        <p className={settingsLead}>Where your files are kept. Each file opens with its host's account; new files go to the default.</p>
-        {ready && !adding && (
-          <button className="accounts-add" onClick={() => (setError(undefined), setAdding(true))}>
-            Add account
-          </button>
-        )}
-      </header>
+    <Dialog
+      ref={dialog}
+      onClose={onClose}
+      dismissOnBackdrop
+      focusHeading
+      className="accounts-dialog [--dialog-width:560px]"
+      heading="Accounts"
+      description={<p>Where your files are kept. Each file opens with its host's account; new files go to the default.</p>}
+    >
+      <IconButton icon="cancel-01" label="Close" className="[&.icon-button]:absolute top-3 right-3" onClick={close} />
+      <div className={`${settingsDialog} settings-pane mt-5`}>
       {error && (
         <p className={accountsError} role="alert">
           {error}
@@ -100,10 +107,16 @@ export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => v
           </ul>
         ))}
       {ready && adding && <AddAccount cloudState={isUnread(cloud) ? "unread" : cloud.status} onCancel={() => setAdding(false)} onError={setError} />}
+      {ready && !adding && (
+        <button className="accounts-add mb-5" onClick={() => (setError(undefined), setAdding(true))}>
+          Add account
+        </button>
+      )}
       <p className={`${settingsHint} accounts-legal flex gap-3 [&_a]:text-inherit`}>
         <LegalLinks />
       </p>
-    </section>
+      </div>
+    </Dialog>
   );
 }
 

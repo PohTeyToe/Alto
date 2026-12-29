@@ -2231,7 +2231,7 @@ export function launch(
         const msg = event.data as { id?: unknown; cap?: unknown; request?: unknown };
         const reply = (body: Record<string, unknown>) =>
           post({ type: "alto:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
-        // Notifications are Alto's to ask about (as the app opens, or from its notice in the avatar's menu), and agent
+        // Notifications are Alto's to ask about (as the app opens, or from its notice in Notifications), and agent
         // sessions alto.agents' to, and names alto.files.links()'s (cloudRequest): the frame can neither ask for them here nor read them.
         if (!isCapability(msg.cap) || msg.cap === "notifications" || msg.cap === "agents" || msg.cap === "names") {
           reply({ error: "bad-request", message: "Unknown capability." });

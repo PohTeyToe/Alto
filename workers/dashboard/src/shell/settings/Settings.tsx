@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from "react-router";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { findByName } from "alto-ui/find";
 import { composing, escapes } from "alto-ui/keys";
-import { Accounts } from "../../account/identity/Accounts";
 import { Dialog } from "../../components/Dialog";
 import { Menu, MenuItem } from "../../components/Menu";
 import { useIsMobile } from "../../components/Panels";
@@ -41,7 +40,9 @@ import { CHAT_ENTRY, EXPLORE_ENTRY } from "../../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../../../../../packages/app-bundle/src/app-roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../../account/roles-account";
 import { shownName } from "../../lib/shown-name";
+import { NoticesHere } from "../notices/Notices";
 import { type SettingsPane, SETTINGS_FINDS, type SettingsFind } from "./panes";
+import { seekIn } from "./seek";
 import { AI_BILLING_DOCS } from "../../name";
 import { Icon } from "../../components/Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../../lib/push";
@@ -65,17 +66,13 @@ const settingsRowHint = "settings-hint [.settings-head>&]:col-span-full [.settin
 
 
 
-const byName = (typed: string) => (typed ? findByName(SETTINGS_FINDS, typed, (f) => f.name) : SETTINGS_FINDS.filter((f) => !f.within));
-
-/** The element in a pane that shows a setting: the first whose own text is its name. */
-function showing(pane: Element, name: string): Element | undefined {
-  const walk = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue?.trim() === name) return n.parentElement ?? undefined;
-}
+/** All but Accounts, which has a dialog of its own (account/identity/Accounts.tsx). */
+const FINDS = SETTINGS_FINDS.filter((f) => f.pane !== "accounts");
+const byName = (typed: string) => (typed ? findByName(FINDS, typed, (f) => f.name) : FINDS.filter((f) => !f.within));
 
 /**
- * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how Alto looks, roles, connections, what each app
- * may use, and the accounts Alto is signed in to. Layout opens it at a pane, and Search at a setting in one (openSettings, src/shell/settings/open.ts).
+ * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how Alto looks, roles, connections and what each app
+ * may use. Layout opens it at a pane, and Search at a setting in one (openSettings, src/shell/settings/open.ts).
  * Laid out in two parts: a field across the top, which finds a pane or a setting by name, over the panes'
  * names and the pane that shows, with a handle between them to drag. On a phone the names run across, over the pane.
  */
@@ -101,21 +98,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
     const shown = dialog.current?.querySelector(".settings-pane");
     shown?.scrollTo(0, 0);
     dialog.current?.querySelector(".settings-tabs [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    if (!shown || !seek) return;
-    const look = () => {
-      const at = showing(shown, seek);
-      at?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      return at;
-    };
-    if (look()) return;
-    // A pane may fill in after it shows (what the account holds): the setting is looked for as it does, for a few seconds.
-    const watch = new MutationObserver(() => look() && watch.disconnect());
-    watch.observe(shown, { childList: true, subtree: true, characterData: true });
-    const stop = setTimeout(() => watch.disconnect(), 3000);
-    return () => {
-      watch.disconnect();
-      clearTimeout(stop);
-    };
+    if (shown && seek) return seekIn(shown, seek);
   }, [pane, seek, narrow]);
 
   const names = (
@@ -137,9 +120,8 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
       {pane === "ai" && <AiSection />}
       {pane === "roles" && <RolesSection />}
       {pane === "connections" && <ConnectionsPane />}
-      {pane === "notifications" && PUSH_READY && <NotificationsSection />}
+      {pane === "notifications" && PUSH_READY && <NotificationsSection onClose={close} />}
       {pane === "permissions" && <AppPermissions />}
-      {pane === "accounts" && <Accounts onClose={close} />}
     </Fragment>
   );
   return (
@@ -282,7 +264,7 @@ function Choice<T extends string>({ label, value, choices, disabled, onPick }: {
  * That signs none out, so for a lost one it says where that is done (LostDevice). Which apps may send them is each app's
  * grant, under App permissions; the account holds both.
  */
-function NotificationsSection() {
+function NotificationsSection({ onClose }: { onClose: () => void }) {
   const account = useAccount();
   const signedIn = account.status === "signed-in";
   const device = useDevicePush();
@@ -312,12 +294,14 @@ function NotificationsSection() {
     <section aria-labelledby="notifications">
       <header className={settingsHead}>
         <h2 id="notifications">Notifications</h2>
-        <p className={settingsLead}>Apps you allow notify each device where this is on, even with Alto closed. They can show on your lock screen. Recent notices also show in the avatar menu.</p>
+        <p className={settingsLead}>Apps you allow notify each device where this is on, even with Alto closed. They can show on your lock screen. Recent ones are below, and at the bell beside your name.</p>
       </header>
       {!signedIn ? (
         <SignedOut>to get notifications.</SignedOut>
       ) : (
         <>
+          <NoticesHere close={onClose} />
+          <h3 id="push-here">On your devices</h3>
           <div className={settingsRow}>
             <span>
               This device <span className={settingsRowHint}>{state ? DEVICE_PUSH_TEXT[state] : "Checking…"}</span>

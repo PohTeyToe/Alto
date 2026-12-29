@@ -23,7 +23,6 @@ import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAp
 import { openHomeFile, type HomeFile } from "../../lib/files";
 import { MAC_PAGE, onMac, useMacApp } from "../../lib/mac-app";
 import { altoDesktop } from "../../lib/alto-desktop";
-import { useUpdate } from "../../apps/updates/update";
 import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
@@ -39,6 +38,7 @@ import { Avatar } from "../../components/Avatar";
 import { Button, IconButton } from "../../components/Button";
 import { AltoMenu, GuestFigure } from "../header/HeaderMenus";
 import { usePages } from "../header/HeaderNav";
+import { Notices } from "../notices/Notices";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { useAppActs } from "../../apps/catalog/AppActs";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "../../components/Menu";
@@ -330,10 +330,10 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
         </>
       }
       foot={
-        // The person (a guest's Sign in without the arrows a name has, as the page's corner has it), and beside them Update, while a new version waits whose toast was put away, and on a Mac Alto for Mac, except in it.
+        // The person (a guest's Sign in without the arrows a name has, as the page's corner has it), and beside them their notifications, and on a Mac Alto for Mac, except in it.
         <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0 [&>.sidebar-account:has(.guest-figure)>svg]:hidden">
           <Person onHome={onHome} />
-          <Update />
+          <Notices />
           <GetMac />
         </div>
       }
@@ -372,17 +372,6 @@ function Person({ onHome }: { onHome: boolean }) {
       {open && <AltoMenu anchor={button.current} side="top" align="start" onClose={() => setOpen(false)} help={help.actions} />}
       {help.video}
     </>
-  );
-}
-
-/** A new version of Alto, once its toast was put away (apps/updates/update.tsx): a press loads it. As quiet as the buttons beside it, but in blue. */
-function Update() {
-  const update = useUpdate();
-  if (!update?.dismissed) return null;
-  return (
-    <div className={`${flatBar} [&&]:[--bar-icon:var(--kit-tint-ink)] [&&_button:hover]:[--bar-icon:var(--kit-tint-ink)]`}>
-      <IconButton icon="refresh" label={update.label} tip={update.label} onClick={update.run} />
-    </div>
   );
 }
 

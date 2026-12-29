@@ -22,7 +22,7 @@ export async function wordAfterSignIn<W>(signedIn: Promise<boolean>, listen: (sa
 export const RETURN_MS = 15 * 60_000;
 
 /**
- * What a trip to a host's sign-in keeps for the return: the page to go back to (none: Settings' Accounts, where Add
+ * What a trip to a host's sign-in keeps for the return: the page to go back to (none: Accounts, where Add
  * account started), when, and the host (its origin), whose broker the shell frames as soon as it is back, so the
  * browser's OK for it (storage access) is asked then, not when an app first needs the host.
  */

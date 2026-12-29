@@ -1,4 +1,4 @@
-/* What an assistant offers, in a pile: each under the first is 8px lower and a little narrower, with nothing on it yet. */
+/* In the kit's tokens that Alto's shell has too (shared.css --kit-*): its notifications are one. What an assistant offers, in a pile: each under the first is 8px lower and a little narrower, with nothing on it yet. */
 .suggests {
   display: grid;
   width: 100%;
@@ -11,11 +11,11 @@
   grid-area: 1 / 1;
   min-width: 0;
   border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+  background: var(--kit-surface);
+  box-shadow: var(--shadow-card, var(--kit-shadow-pill));
   touch-action: pan-y;
   transform: translate(var(--x), calc(var(--i) * 8px)) scaleX(calc(1 - var(--i) * 0.05));
-  transition: transform 250ms var(--ease), opacity 200ms ease-out;
+  transition: transform 250ms var(--kit-ease), opacity 200ms ease-out;
 }
 .suggest.is-held {
   transition: none;
@@ -38,7 +38,7 @@
   opacity: 0;
 }
 .suggest-open:is(:hover, :focus-visible) {
-  background: var(--hover);
+  background: var(--kit-hover);
 }
 .suggest-open > span > * {
   display: block;
@@ -50,7 +50,31 @@
   font-weight: 500;
 }
 .suggest-open strong + span {
-  color: var(--ink-2);
+  color: var(--kit-ink-2);
+}
+.suggest.is-still > .suggest-open {
+  padding-right: 14px;
+}
+.suggest-more {
+  padding: 0 14px 14px 54px;
+}
+/* Its words in full. The one on top alone says how tall the pile is. */
+.is-whole > .suggest:not([data-first]) {
+  height: 0;
+  min-height: 100%;
+  overflow: hidden;
+}
+.is-whole .suggest-open {
+  align-items: start;
+}
+.is-whole .suggest-open > span > * {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  mask-image: none;
+}
+.is-whole .suggest-go {
+  top: 10px;
 }
 .suggest-close {
   position: absolute;
@@ -61,12 +85,12 @@
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--shadow-pill);
-  color: var(--ink-2);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+  color: var(--kit-ink-2);
   opacity: 0;
   scale: 0.8;
-  transition: opacity 120ms ease-out, scale 150ms var(--ease);
+  transition: opacity 120ms ease-out, scale 150ms var(--kit-ease);
 }
 .suggest-go {
   position: absolute;
@@ -79,20 +103,23 @@
   justify-content: center;
   gap: 5px;
   padding-top: 14px;
+  color: var(--kit-ink-2);
+  font-size: 12px;
+  line-height: 16px;
 }
 .suggest-dots > i {
   width: 5px;
   height: 5px;
   border-radius: 999px;
-  background: var(--ink-4);
-  transition: width 250ms var(--ease), background-color 250ms ease-out;
+  background: var(--kit-ink-4);
+  transition: width 250ms var(--kit-ease), background-color 250ms ease-out;
 }
 .suggest-dots > .is-on {
   width: 14px;
-  background: var(--ink);
+  background: var(--kit-ink);
 }
 .suggest-close:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--surface), var(--ink) 6%);
+  background: color-mix(in srgb, var(--kit-surface), var(--kit-ink) 6%);
 }
 .suggest[data-first] > .suggest-close:focus-visible {
   opacity: 1;

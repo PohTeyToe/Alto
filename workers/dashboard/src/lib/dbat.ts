@@ -185,7 +185,7 @@ export function takeConnectReturn(): string | undefined {
  * Add account's last step, right after the host's own sign-in (saved-hosts.ts finishAddHost): the tab goes on to the
  * host's DBAT sign-in, where the person is signed in already. That visit sets the host's broker cookie (it is set only
  * by the host's own pages) and asks once whether this Alto may use the account for apps' tokens; it comes back to
- * /accounts, which goes to `then` (stays in Settings' Accounts when none), and takeConnectReturn frames the broker. Without it, an app's first
+ * /accounts, which goes to `then` (stays in Accounts when none), and takeConnectReturn frames the broker. Without it, an app's first
  * file on the host met "Connect <host>" right after the person had connected it. True when the tab is leaving; false
  * for a host with no DBAT sign-in (or none found now), which has nothing more to connect.
  */

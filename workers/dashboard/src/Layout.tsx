@@ -37,6 +37,7 @@ import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./apps/NewApp";
 import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./runtime/sandbox/sandbox";
+import { NoticesCorner } from "./shell/notices/Notices";
 import { OPEN_SETTINGS } from "./shell/settings/open";
 import type { SettingsPane } from "./shell/settings/panes";
 import { OPEN_AGENT_SESSION } from "./agents/sessions/agent-start";
@@ -85,6 +86,7 @@ const loadQuickOpen = () => import("./shell/search/QuickOpen");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));
 const loadMore = () => import("./shell/panels/MorePanel");
 const MorePanel = lazy(() => loadMore().then((m) => ({ default: m.MorePanel })));
+const AccountsDialog = lazy(() => import("./account/identity/Accounts").then((m) => ({ default: m.AccountsDialog })));
 const SettingsDialog = lazy(() => import("./shell/settings/Settings").then((m) => ({ default: m.SettingsDialog })));
 
 /**
@@ -675,6 +677,7 @@ export function Layout() {
       {add.dialogs}
       <DropToInstall />
       <Said />
+      <NoticesCorner />
       <LazyPart background>
         <DraftsLeft />
       </LazyPart>
@@ -708,7 +711,12 @@ export function Layout() {
       )}
       {settings && !allowWanted && (
         <LazyPart>
-          <SettingsDialog pane={settings} setting={setting} onPane={setSettings} onClose={closeSettings} />
+          {/* Accounts is asked for as a pane of Settings, and is a dialog of its own. */}
+          {settings === "accounts" ? (
+            <AccountsDialog setting={setting} onClose={closeSettings} />
+          ) : (
+            <SettingsDialog pane={settings} setting={setting} onPane={setSettings} onClose={closeSettings} />
+          )}
         </LazyPart>
       )}
       {share && (

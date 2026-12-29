@@ -561,7 +561,7 @@ Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the comman
   revoke's `<device>`. They name altod and your `--data` folder by their full paths, quoted for a POSIX shell, as in
   `node '/Users/you/Alto/packages/altod/src/cli.ts' passwd --data '/Users/you/host data'`.
 
-`start` prints the address to add in Alto (Settings → Accounts → Add account → Custom). Add it by exactly that
+`start` prints the address to add in Alto (Manage accounts → Add account → Custom). Add it by exactly that
 address: Alto refuses a host whose sign-in names another one, so `127.0.0.1:8787` doesn't add a host that calls itself
 `localhost:8787`.
 

@@ -14,9 +14,11 @@ interface PwaState {
   updateReady: boolean;
   /** The person put its toast away (apps/updates/update.tsx): until a newer one. */
   updateDismissed: boolean;
+  /** They saw it among their notifications (shell/notices): it is new there until then, or a newer one. */
+  updateSeen: boolean;
 }
 
-let state: PwaState = { updateReady: false, updateDismissed: false };
+let state: PwaState = { updateReady: false, updateDismissed: false, updateSeen: false };
 const listeners = new Set<() => void>();
 function set(patch: Partial<PwaState>) {
   state = { ...state, ...patch };
@@ -327,7 +329,7 @@ function pending(sw: ServiceWorker | null) {
     clearTimeout(retry);
     releaseActivation();
     if (sw) holdShell();
-    set({ updateDismissed: false });
+    set({ updateDismissed: false, updateSeen: false });
   }
   waiting = sw;
   set({ updateReady: !!sw });
@@ -338,7 +340,7 @@ function activate() {
 }
 
 /**
- * Update, or the account menu's Reload to update: this tab agrees, and if another tab still runs the old version and keeps the new one
+ * Update, or Reload to update among the notifications: this tab agrees, and if another tab still runs the old version and keeps the new one
  * waiting, this one reloads anyway, into the newest page from the network, still under the old worker.
  */
 export function applyUpdate() {
@@ -351,6 +353,8 @@ export function applyUpdate() {
 
 /** Puts the update's toast away until a newer version. This one still applies as it would: hidden, or at the next load. */
 export const dismissUpdate = () => set({ updateDismissed: true });
+/** They look at it among their notifications: its toast goes too. */
+export const sawUpdate = () => set({ updateDismissed: true, updateSeen: true });
 
 /** Running as an installed app (Home Screen on iOS, or a desktop window). */
 export function isStandalone(): boolean {

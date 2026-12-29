@@ -505,7 +505,7 @@ export interface Notice {
   said?: { label: string; text: string }[];
   /** Whom an admin's change or a hand-over (hand-over.ts) is about, and how it reads once that account is deleted (Inbox forgetSender). Never sent to the shell. */
   person?: { id: string; gone: Pick<Notice, "title" | "body" | "said"> };
-  /** An admin's change (admin-changes.ts) the person hasn't said they saw: it stands first. As list() says, never kept. */
+  /** An admin's change (admin-changes.ts) the person hasn't put away: it stands first. As list() says, never kept. */
   unseen?: true;
   /** Alto's line in place of what the app sent, till the person allows it notifications (Inbox list). */
   held?: true;
@@ -674,20 +674,31 @@ export class Inbox extends DurableObject<Env> {
   }
   /**
    * What an admin of Alto changed for this person: kept apart, under no limit and before every other notice, until they
-   * say they saw it (seenAdminNotice), so that no number of invites and apps' notices hides it. The same one again changes nothing.
+   * put it away (dismissNotice), so that no number of invites and apps' notices hides it. The same one again changes nothing.
    */
   addAdminNotice(n: Notice): void {
     const kv = this.ctx.storage.kv;
     const unseen = kv.get<Notice[]>("admin-notices") ?? [];
     if (![...unseen, ...(kv.get<Notice[]>("list") ?? [])].some((x) => x.key === n.key)) kv.put("admin-notices", [n, ...unseen]);
   }
-  /** They saw it: it is a notice like the others from now on. */
-  seenAdminNotice(key: string): void {
-    const unseen = this.ctx.storage.kv.get<Notice[]>("admin-notices") ?? [];
-    const n = unseen.find((x) => x.key === key);
-    if (!n) return;
-    this.ctx.storage.kv.put("admin-notices", unseen.filter((x) => x !== n));
-    this.add(n);
+  /**
+   * They put this notice away: it goes from every device, an admin's change too. Named by its time as well, so a newer one
+   * that took its key's place meanwhile stays. `held`: Alto's line for an app they never answered goes, with what it stood for.
+   */
+  dismissNotice({ key, app, at, held }: { key?: string; app: string; at: number; held?: boolean }): void {
+    const kv = this.ctx.storage.kv;
+    for (const list of ["admin-notices", "list"]) {
+      const all = kv.get<Notice[]>(list) ?? [];
+      const rest = all.filter((x) => (held ? ownNotice(x) || x.app !== app || x.at > at : x.at !== at || x.key !== key || (key === undefined && x.app !== app)));
+      if (rest.length !== all.length) kv.put(list, rest);
+    }
+  }
+  /** Until when they have looked at their notices: one after it is new to them, on every device. */
+  noticesRead(at?: number): number {
+    const was = this.ctx.storage.kv.get<number>("notices-read") ?? 0;
+    if (at === undefined || at <= was) return was;
+    this.ctx.storage.kv.put("notices-read", at);
+    return at;
   }
   /** Takes out the notice with this key, once what it told of is over. */
   remove(key: string) {

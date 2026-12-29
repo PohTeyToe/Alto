@@ -1503,13 +1503,23 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/push" || path.startsWith("/push/")) return pushRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
-      return json({ notifications: await this.#newest((await this.ctx.exports.Inbox.getByName(user).list()) as { app: string; path?: string }[]) });
+      const inbox = this.ctx.exports.Inbox.getByName(user);
+      const [list, read] = await Promise.all([inbox.list() as Promise<{ app: string; path?: string }[]>, inbox.noticesRead()]);
+      return json({ notifications: await this.#newest(list), read });
     }
-    // They saw what an admin of Alto changed (Inbox addAdminNotice).
-    if (path === "/notifications/seen" && request.method === "POST") {
-      const key = ((await jsonBody(request)) as { key?: unknown } | null)?.key;
-      if (typeof key !== "string") return fail("bad-request", "Send { key }.", 400);
-      await this.ctx.exports.Inbox.getByName(user).seenAdminNotice(key);
+    // They looked at their notices: none up to `at` is new to them.
+    if (path === "/notifications/read" && request.method === "POST") {
+      const at = ((await jsonBody(request)) as { at?: unknown } | null)?.at;
+      if (typeof at !== "number" || !Number.isFinite(at)) return fail("bad-request", "Send { at }.", 400);
+      // Never past now, which would hide what is still to come.
+      return json({ read: await this.ctx.exports.Inbox.getByName(user).noticesRead(Math.min(at, Date.now())) });
+    }
+    // They put one away (Inbox dismissNotice).
+    if (path === "/notifications" && request.method === "DELETE") {
+      const n = (await jsonBody(request)) as { key?: unknown; app?: unknown; at?: unknown; held?: unknown } | null;
+      if (typeof n?.app !== "string" || typeof n.at !== "number" || (n.key !== undefined && typeof n.key !== "string")) return fail("bad-request", "Send { app, at, key, held }.", 400);
+      // Kept under the DID the app had then (did-alias.ts), listed by its newest.
+      await this.ctx.exports.Inbox.getByName(user).dismissNotice({ app: await storageDid(this.ctx.exports, n.app), at: n.at, key: n.key, held: n.held === true });
       return json({ ok: true });
     }
     if (path === "/hand-overs" || path.startsWith("/hand-overs/")) return handOverRoute(request, path, user, this.env, this.ctx.exports);

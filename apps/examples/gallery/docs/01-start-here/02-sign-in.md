@@ -39,7 +39,7 @@ Once you’ve checked the board, [open it on a phone or another computer](04-dev
 
 ## Check which account you’re using
 
-Open your account menu and choose **Manage accounts**. If you use more than one host, the checkmark in the account menu shows where new files go. Changing the default leaves existing files in place. [Manage your handle, storage and hosts](05-accounts.md).
+Open your account menu and choose **Manage accounts**. If you use more than one host, **Default** marks where new files go. Changing the default leaves existing files in place. [Manage your handle, storage and hosts](05-accounts.md).
 
 ## Sign in without your passkey
 
