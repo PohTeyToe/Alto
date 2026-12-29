@@ -369,11 +369,43 @@ const tableMarkdown = (rows: string[][]) => [rows[0]!, rows[0]!.map(() => "---")
 /** A single backslash already in the file must survive the block's number escape on import. */
 const protectNumber = (text: string) => text.replace(ESCAPED_NUMBER, "$1\\\\.");
 
+/** A selection can omit parents. Measure each row from its nearest remaining parent, so siblings stay level. */
+function listIndents(blocks: Loose[]): string[] {
+  const open: { depth: number; indent: string; numbered: boolean }[] = [];
+  let base = 0;
+  return blocks.map((b, i) => {
+    if (!LISTS.includes(b.kind)) {
+      open.length = 0;
+      return "";
+    }
+    const depth = b.indent ?? 0;
+    if (!open.length) {
+      base = depth;
+      for (let j = i + 1; base && j < blocks.length && LISTS.includes(blocks[j]!.kind); j++) {
+        base = Math.min(base, blocks[j]!.indent ?? 0);
+      }
+    }
+    while (open.length && open.at(-1)!.depth >= depth) open.pop();
+    const parent = open.at(-1);
+    // Four spaces past the left edge or the parent's text can start code.
+    let indent = depth === base ? "" : "  ";
+    if (parent) {
+      const gap = Math.min(depth - parent.depth, parent.numbered ? 3 : 2);
+      // Two spaces fall short of "1. ". A leading tab spans four columns but counts as one level on import.
+      indent =
+        parent.numbered && gap === 1 ? "\t" + parent.indent : parent.indent + "  ".repeat(gap);
+    }
+    open.push({ depth, indent, numbered: b.kind === "number" });
+    return indent;
+  });
+}
+
 /** Blocks as Markdown, with one blank line between blocks, two between grids and none between list items. */
 export function toText(blocks: Loose[]): string {
+  const indents = listIndents(blocks);
   return blocks
     .map((b, i) => {
-      const indent = "  ".repeat(b.indent ?? 0);
+      const indent = indents[i]!;
       let text = b.text;
       if (b.kind === "quote" || b.kind === "callout") {
         text = text.split("\n").map(protectNumber).join("\n> ");

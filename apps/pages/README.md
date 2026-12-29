@@ -35,9 +35,13 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   On import or paste, a quote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
   `[!WARNING]` or `[!CAUTION]` becomes a callout, in any letter case. Other
   labels, like `[!DRAFT]`, stay in the quoted text.
-- **List indentation.** When you copy or cut whole blocks, both Markdown and
-  HTML keep each row's indentation, even if the first row is nested or the list
-  skips a level. The same goes for Markdown and web page downloads.
+- **List indentation.** In Markdown copies, cuts and downloads, Pages removes
+  the indentation shared by each group of consecutive list rows. Copy two
+  sibling bullets without their parent and both start at the left edge.
+  If the list starts partway in or skips levels, Pages limits the gap so
+  Markdown readers keep the rows separate and out of code blocks. A direct
+  child of a numbered item gets a leading tab, which Pages reads as one level.
+  HTML on the clipboard and in web page downloads keeps each row's exact depth.
 - **Markdown tables.** When you import or paste plain text, Pages stops before
   changing the page if a table exceeds 200 rows (including the header) or 20
   columns. The alert gives the table's starting line so you can split it and try again.
