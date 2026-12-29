@@ -76,6 +76,9 @@ export const HOSTS_CLOSED = "Connecting a host isn't open yet. Everything else i
 /** Why a session ended, when nobody ended it: its computer restarted, and its agent with it. */
 export type EndedWhy = "restarted";
 
+/** An Agentbase host's id. */
+export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
+
 /** Whether `word` can name a model or an effort, as hosts check it (harness-launcher's isChoice): the agent knows which there are. */
 export const isChoice = (word: string) => word.length <= 64 && /^[\w.:/[\]][\w.:/[\]-]*$/.test(word);
 

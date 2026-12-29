@@ -658,6 +658,18 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const [place, setPlace] = useState<string>();
   const placed = hosts.find((h) => h.id === place && h.online);
   const told = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
+  /** Takes an agent's conversation that has ended out of Chat, on all devices. */
+  const hideFar = (host: Host, thread: string) =>
+    agents.hide(host.id, thread).then(
+      () => {
+        if (watched?.host === host.id && watched.thread === thread) setBeside(undefined);
+        setToasts([{ id: Date.now(), text: `Removed from Chat. It stays on ${host.name}.` }]);
+      },
+      (e: unknown) => {
+        const why = failed(e, host);
+        if (why) told(why);
+      },
+    );
   useEffect(() => void (open && setReading(undefined)), [open]);
   // What a page that closed was still sending is back in its box. The lock of one that is open is free once it is done.
   useEffect(() => {
@@ -833,7 +845,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       <Panels
         glassHeader
         headers={{ left: <span className="chat-name"><AppName /></span>, main: watching ? <span>{watching.name}</span> : <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} does={does} running={!!running} /> }}
-        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={watching ? undefined : open} hosts={hosts} watched={watched} onWatch={(id, thread) => (go(undefined), setWatched(id, thread))} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} />}
+        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={watching ? undefined : open} hosts={hosts} watched={watched} onWatch={(id, thread) => (go(undefined), setWatched(id, thread))} onHide={(host, thread) => void hideFar(host, thread)} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {watching ? (
@@ -1033,7 +1045,7 @@ const ListWait = ({ n }: { n: number }) =>
 type ListView = { group: "none" | "date"; sort: "recent" | "name"; only: "all" | "made" | "forks" | "archived"; off?: "pinned" | "recents" };
 const PLAIN: ListView = { group: "none", sort: "recent", only: "all" };
 
-function List({ old, chats, loading, open, hosts, watched, onWatch, running, onOpen, onNew, does }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; /** The person's computers, whose agents can be watched (agents.ts), and the one that is. */ hosts: Host[]; watched?: { host: string; thread?: string }; onWatch: (host: string, thread?: string) => void; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** None where they are only read. */ does?: Does }) {
+function List({ old, chats, loading, open, hosts, watched, onWatch, onHide, running, onOpen, onNew, does }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; /** The person's computers, whose agents can be watched (agents.ts), and the one that is. */ hosts: Host[]; watched?: { host: string; thread?: string }; onWatch: (host: string, thread?: string) => void; /** Takes one that has ended out of Chat. */ onHide?: (host: Host, thread: string) => void; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** None where they are only read. */ does?: Does }) {
   const { closeSheet } = usePanels();
   const [had] = useState(() => kept<number>("listed") ?? 3);
   useEffect(() => void (!loading && keep("listed", Math.min(chats.length, 12))), [loading, chats.length]);
@@ -1077,7 +1089,7 @@ function List({ old, chats, loading, open, hosts, watched, onWatch, running, onO
     // The newest of a computer is opened as that, and is the computer's one row.
     const one = newest ? undefined : thread.id;
     return (
-      <SidebarItem key={id} selected={watched?.host === host.id && watched.thread === one} note={thread.status === "running" ? "…" : thread.status === "waiting" && !thread.waitsUntil ? "Needs you" : host.name} onClick={() => (onWatch(host.id, one), closeSheet())}>
+      <SidebarItem key={id} selected={watched?.host === host.id && watched.thread === one} note={thread.status === "running" ? "…" : thread.status === "waiting" && !thread.waitsUntil ? "Needs you" : host.name} onClick={() => (onWatch(host.id, one), closeSheet())} end={thread.status === "ended" && onHide && !newest && <Menu label={thread.title || "Conversation"} align="end" width={200} trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}><Item icon={Delete02Icon} onSelect={() => onHide(host, thread.id)}>Remove from Chat</Item></Menu>}>
         {thread.title || "Conversation"}
       </SidebarItem>
     );

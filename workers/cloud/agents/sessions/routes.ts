@@ -7,7 +7,11 @@
 //   GET    /agents/<id>                     { session: view }
 //   POST   /agents/<id>/end                 ends it (again: its agent is told to stop again): it goes to Trash, and is deleted for good after 30 days
 //   POST   /agents/<id>/restore             back from Trash: { session: view }; its agents connect again
-//   DELETE /agents/<id>?deleted=<ms>        deletes one in Trash for good, now, if it is there since then, as the person
+//   GET    /agents/<id>/conversation        { host, conversation, hides }: what its agent's conversation is called there, also a
+//                                           while after it ended; {} when there is none
+//   POST   /agents/hosts/<id>/hide { conversation, signature? } { there }   leaves one out of the person's chat app
+//                                           (hidden.ts); there: "taken", "waits", "alto", or why its host didn't
+//   DELETE /agents/<id>?deleted=<ms> { hide? }  deletes one in Trash for good, now, if it is there since then, as the person
 //                                           saw it (the person, in Alto: never a CLI)
 //   PATCH  /agents/<id> { pair: { host, id, as? } | null }    the session on another server that goes with it (the person, in
 //                                           Alto: never a CLI)
@@ -67,6 +71,7 @@ import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, filesBeside, pairOf, s
 import { fileToOpen, type FileAsk } from "./open-file";
 import { askBeside } from "./agent-session";
 import { lineRoute } from "./assistant-line";
+import { isConversation, isSignature } from "./hidden";
 import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
@@ -119,6 +124,16 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     if (cli) return browserOnly();
     if (!HOST_ID.test(watch[1]!)) return fail("no-host", "No such host.", 404);
     return exports.AgentbaseHost.getByName(watch[1]).fetch(new Request(WATCH_URL, { headers: { upgrade: request.headers.get("upgrade") ?? "", [WATCH_OWNER]: user } }));
+  }
+  const hide = /^\/agents\/hosts\/([^/]+)\/hide$/.exec(path);
+  if (hide) {
+    if (cli) return browserOnly();
+    if (request.method !== "POST") return fail("method", "POST.", 405);
+    if (!HOST_ID.test(hide[1]!)) return fail("no-host", "No such host.", 404);
+    const body = (await jsonBody(request)) as { conversation?: unknown; signature?: unknown } | null;
+    if (!isConversation(body?.conversation) || (body.signature !== undefined && !isSignature(body.signature))) return fail("bad-request", "Send { conversation, signature? }.", 400);
+    const there: string | null = await exports.AgentbaseHost.getByName(hide[1]).hide(user, body.conversation, body.signature);
+    return there ? json({ there }) : fail("no-host", "No such host.", 404);
   }
   const approvals = /^\/agents\/hosts\/([^/]+)\/approvals$/.exec(path);
   if (approvals) {
@@ -216,10 +231,19 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const [v, placed]: [object | null, object | null] = await Promise.all([stub.view(user), exports.AgentTrace.getByName(id).placement(user)]);
     return v ? json({ session: { ...v, ...(placed ? { trace: true } : {}) } }) : fail("no-session", "No such session.", 404);
   }
+  // What its conversation is called on which computer: what the person signs as they delete it.
+  if (rest === "/conversation" && request.method === "GET") {
+    if (cli) return browserOnly();
+    const placed: { host: string } | null = await exports.AgentTrace.getByName(id).placement(user);
+    const its: { conversation: string; hides: boolean } | null = placed && HOST_ID.test(placed.host) ? await exports.AgentbaseHost.getByName(placed.host).conversationOf(user, id) : null;
+    return json(placed && its ? { host: placed.host, ...its } : {});
+  }
   if (rest === "" && request.method === "DELETE") {
     if (cli) return fail("shell-only", "Only Alto itself deletes a session for good. Trash keeps it 30 days, then deletes it.", 403);
     const deleted = new URL(request.url).searchParams.get("deleted");
-    const purged: boolean | "later" | "not-in-trash" | "trashed-again" = await stub.purge(user, { trashed: deleted === null ? undefined : Number(deleted) });
+    const hides = ((await jsonBody(request)) as { hide?: unknown } | null)?.hide;
+    if (hides !== undefined && !isSignature(hides)) return fail("bad-request", "hide is the person's signature.", 400);
+    const purged: boolean | "later" | "not-in-trash" | "trashed-again" = await stub.purge(user, { trashed: deleted === null ? undefined : Number(deleted) }, hides);
     if (purged === "not-in-trash") return fail("not-in-trash", "This session isn't in Trash, so it wasn't deleted.", 409);
     if (purged === "trashed-again") return fail("trashed-again", "This session went to Trash again since this page read it, so it wasn't deleted for good. Reload and try again.", 409);
     if (purged === "later") return fail("try-again", "Alto couldn't delete all of it just now. It keeps trying by itself, which can take some hours.", 503);

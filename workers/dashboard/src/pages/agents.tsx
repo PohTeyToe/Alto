@@ -945,7 +945,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   };
   const putBack = () => void act(async () => (await restoreSession(id), dropCloudTreeCache(), getSession(where, id)));
   const purge = () => {
-    if (confirm(`Delete "${s.name}" forever? Its transcript and its log are deleted for good. This can't be undone.`)) void act(async () => (await purgeSession(id, s.trashed), dropCloudTreeCache(), navigate("/agents")));
+    if (confirm(`Delete "${s.name}" forever? Its transcript and its log in Alto are deleted for good, and it leaves Chat. The agent's own log stays on its host. This can't be undone.`)) void act(async () => (await purgeSession(id, s.trashed, { pressed: true }), dropCloudTreeCache(), navigate("/agents")));
   };
   /** What is open in this session and the one that goes with it. */
   const inBoth = [...(mine ?? s).files, ...(other?.session.files ?? [])];

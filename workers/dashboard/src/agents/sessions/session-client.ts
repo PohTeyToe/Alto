@@ -9,7 +9,9 @@ import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/
 import { limited, type Asked } from "../../lib/answer-limit";
 import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
-import { signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
+import { HOST_ID } from "../../../../cloud/agents/sessions/protocol";
+import { isConversation } from "../../../../cloud/agents/sessions/hidden";
+import { signHide, signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
 import type { AddedDevice } from "../../../../cloud/agents/sessions/agentbase";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../../cloud/agents/sessions/protocol";
 import { ShellError } from "../../lib/shell-error";
@@ -216,7 +218,21 @@ export const endSession = async (where: Where, id: string, as?: string) => void 
 /** An ended session out of Trash: it goes on, with what was open in it. Its agents connect again. */
 export const restoreSession = async (id: string) => (await call<{ session: AgentSessionView }>(undefined, `/${id}/restore`, { method: "POST", body: {} })).session;
 /** Deletes a session in Trash for good. `trashed`: since when it was there as the person was asked; refused if it was put back since. */
-export const purgeSession = async (id: string, trashed?: number) => void (await call(undefined, `/${id}${trashed === undefined ? "" : `?deleted=${trashed}`}`, { method: "DELETE" }));
+export const purgeSession = async (id: string, trashed?: number, { pressed }: { pressed?: true } = {}) => {
+  // Its conversation leaves the person's chat app with it: on the computer too, where that takes their word for it. They
+  // sign it only as they press for it themselves (`pressed`). Without that, Alto alone leaves it out.
+  const its = pressed && (await call<{ host?: string; conversation?: string; hides?: boolean }>(undefined, `/${id}/conversation`).catch(() => undefined));
+  const hide = its && its.hides && its.host && HOST_ID.test(its.host) && isConversation(its.conversation) ? await signHide(its.host, its.conversation).catch(() => undefined) : undefined;
+  await call(undefined, `/${id}${trashed === undefined ? "" : `?deleted=${trashed}`}`, { method: "DELETE", ...(hide !== undefined && { body: { hide } }) });
+};
+/**
+ * Takes an ended conversation out of the person's chat app, at their press. "taken": the computer did too. "waits": it hears
+ * of it once it is there. "alto": Alto alone leaves it out. Else why the computer didn't (workers/cloud/agents/sessions/hidden.ts).
+ */
+export async function hideConversation(host: AgentbaseHostView, conversation: string): Promise<string> {
+  const signature = host.hello?.hides ? await signHide(host.id, conversation).catch(() => undefined) : undefined;
+  return (await call<{ there: string }>(undefined, `/hosts/${encodeURIComponent(host.id)}/hide`, { method: "POST", body: { conversation, ...(signature !== undefined && { signature }) } })).there;
+}
 /** The files one of the person's lists beside itself, as it says; none on a host from before it could be asked (it takes the path for a session's). Throws when it can't be read. */
 export const filesBeside = async (where: Where, f: { app: string; lw: string }): Promise<BesideFile[]> => {
   try {
@@ -292,7 +308,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; platform?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; added?: AddedDevice[]; approvers?: string[]; asksNew?: true; signs?: true; choices?: true; ids?: true; runs?: string[] };
+  hello?: { version?: string; platform?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; added?: AddedDevice[]; approvers?: string[]; asksNew?: true; signs?: true; choices?: true; ids?: true; /** It takes an ended conversation out of what a chat app reads (hidden.ts). */ hides?: true; runs?: string[] };
   sessions: HostSessionView[];
   at: number;
 }

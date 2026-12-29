@@ -232,14 +232,16 @@ export class AgentSession extends DurableObject<Env> {
   }
   /**
    * Deletes an ended session for good, now. `seen`: since when its person saw it in Trash; one put back and ended again
-   * since stays. "later": it couldn't, and tries again by itself.
+   * since stays. "later": it couldn't, and tries again by itself. `hide`: their word, signed, that its conversation leaves
+   * the list on its computer too (hidden.ts).
    */
-  purge(user: string, seen?: { trashed: number | undefined }): Promise<boolean | "later" | "not-in-trash" | "trashed-again"> {
+  purge(user: string, seen?: { trashed: number | undefined }, hide?: unknown): Promise<boolean | "later" | "not-in-trash" | "trashed-again"> {
     return this.#inTurn(async () => {
       const s = this.#core.ended();
       if (!s) return this.#core.view(user) ? "not-in-trash" : false;
       if (s.owner !== user) return false;
       if (seen && seen.trashed !== s.trashed) return "trashed-again";
+      if (hide !== undefined) this.ctx.storage.kv.put("hide", hide);
       return (await this.#purge()) || "later";
     });
   }
@@ -254,6 +256,10 @@ export class AgentSession extends DurableObject<Env> {
     let step = "stop";
     try {
       if (!(await this.#stop())) throw new Error("Its agent isn't stopped yet.");
+      step = "hide";
+      // Out of Trash by itself nobody signed: then Alto alone leaves it out of Chat.
+      const placed: { host: string } | null = await this.ctx.exports.AgentTrace.getByName(id).placement(owner);
+      if (placed && HOST_ID.test(placed.host)) await this.ctx.exports.AgentbaseHost.getByName(placed.host).hideSession(owner, id, this.ctx.storage.kv.get("hide"));
       step = "trace";
       await this.ctx.exports.AgentTrace.getByName(id).forget(owner);
       step = "list";
