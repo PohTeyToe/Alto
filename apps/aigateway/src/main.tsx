@@ -3,15 +3,14 @@
 // Becoming the person's AI gateway is Alto's choice, in its Settings under Roles: the page only says so. Drawn with
 // alto-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { Button, confirm, Input } from "alto-ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import type { SavedKey, Usage } from "../backend/src/index";
 import { PROVIDERS, standIn, type Provider } from "../shared/providers";
-
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** An app as the usage list names it: a did:web app by its last part, anything else shortened. */
 function appLabel(app: string): string {

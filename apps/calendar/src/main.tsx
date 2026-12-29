@@ -3,8 +3,9 @@
 // Sign in with Google is the host's (apps/shared/google/sign-in.tsx: liveWorker.oauth(googleCalendar)), as Mail's is. Read-only. Drawn with alto-ui:
 // quiet, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { Button } from "alto-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/sign-in";
 import { googleCalendar } from "../../shared/google/clients";
@@ -15,7 +16,6 @@ import type { CalendarEvent } from "../backend/src/index";
 
 type Status = { account?: string };
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const DAYS = 14;
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

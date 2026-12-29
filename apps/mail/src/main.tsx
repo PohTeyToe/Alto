@@ -5,8 +5,9 @@
 // or marks mail read. What was shown is kept on this device too (kept.ts), so it opens offline.
 // Drawn with alto-ui, as nomOS and the Board are.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { Button, Input } from "alto-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/sign-in";
 import { gmail } from "../../shared/google/clients";
@@ -19,7 +20,6 @@ import type { Kept, MailFolder, MailList, MailMessage, MailSummary, Status } fro
 import { keptClear, keptGet, keptPut } from "./kept";
 import { safeMailHtml } from "./safe-html";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 /** A list's first page, and each Show more's (at most the backend's 50: each message is a Gmail read). */
 const PAGE = 25;
 const MORE = 50;
