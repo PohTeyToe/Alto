@@ -7,7 +7,7 @@
 //           picture and the ones before it. drawn: which state of the picture a page last drew for agents (drawnAs)
 //   Page    begin, then each part (PUT /parts/<id>/<n>), then finish, which goes on with that picture and keeps the one before
 //           it, with all that was done to it, for show; the rest by its name
-//   Tools   below: each says itself what it does and takes
+//   Tools   imagesMcpTools: each says itself what it does and takes
 //   Events  changed     the picture, or something on it, from the page or an agent
 //           commented   a comment or an answer
 //
@@ -17,17 +17,18 @@ import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
-import { tool, toolResult, useMcpEvent, useMcpServer } from "statewire/mcp";
+import { useMcpEvent, useMcpServer } from "statewire/mcp";
 import { asSeen } from "alto-ui/as-seen";
 import { REACTIONS } from "alto-ui/file-rules";
 import { Here, type OpenIn } from "alto-ui/here-host";
 import type { Original } from "alto-ui/original";
 import { PART } from "alto-ui/original";
 import { begin, type Store } from "alto-ui/original-host";
-import { DRAW, drawnAs, drawnOf, EDIT, editOf, PLACE, placeIn, tell, tellThreads, TOUCH, touchOf, WHERE, type DrawAsk, type EditAsk, type TouchAsk } from "../../shared/agent";
+import { drawnAs } from "../../shared/agent";
 import { carried, KEPT, PLAIN, type Look, type Mark, type Note, type Size, type Stroke, type Thread } from "../../shared/picture";
 import { idOf, idsOf, lookOf, markOf, placeOf, reject, sizeOf, strokeOf, wordsOf } from "./check";
 import { MOST, type Edits } from "./edits";
+import { imagesMcpTools, MCP_INSTRUCTIONS } from "./mcp";
 
 /** The original, and how large it is in pixels. */
 export type Picture = Original & Size;
@@ -71,8 +72,6 @@ const MAX_NOTES = 200;
 const MAX_DRAWN = 900_000;
 /** The versions a file keeps besides the one it shows. */
 const KEEP = { count: 20, bytes: 200 * PART };
-/** How long an agent that looks waits for an open page to draw what was just changed. */
-const DRAW_MS = 8000;
 
 /** The file as the host reads and writes it. Images gives it. */
 interface ImagesFile {
@@ -288,89 +287,8 @@ const ImagesHost = resource((file: ImagesFile) => {
   };
   const mcp = useMcpServer({
     name: "images",
-    instructions: `One picture, and what was done to it: people see it change as you do. look shows it, info says what was done. edit crops, turns, resizes, adjusts it and takes its background away; touch fills in, erases or restores a part under a brush; draw puts lines, arrows, boxes and words on it. None of that touches the original: undraw, untouch and edit take it off again. ${WHERE} People point with comments at what they want: comments reads them, comment answers or adds one, resolve settles one. wait_for_events waits for commented and changed. A person puts the picture here, on the page: one of theirs, or one a model made from their words. Another in its place starts over, and the ones before stay under Versions in the file's menu.`,
-    tools: {
-      info: tool({
-        description: "The picture's name and size in pixels as it shows, what was done to it (edits, touches, marks), and how many comments are open. picture is null when there is none yet.",
-        parameters: { type: "object", properties: {} },
-        annotations: { readOnlyHint: true },
-        execute: () => ({ picture: state.picture && { name: state.picture.name, type: state.picture.type, ...tell(now(), { strokes: state.strokes, marks: state.marks, threads: state.threads }) } }),
-      }),
-      look: tool({
-        description: "Shows the picture as it is now, with everything done to it, at most 1280 pixels on its longer side. White is under what is see-through. An open page draws it: right after a change this waits for that a moment, and says so when what it shows is from before.",
-        parameters: { type: "object", properties: {} },
-        annotations: { readOnlyHint: true },
-        execute: async () => {
-          picture();
-          for (let waited = 0; state.drawn !== asNow() && state.here.some((page) => page.write) && waited < DRAW_MS; waited += 250) await new Promise((done) => setTimeout(done, 250));
-          const drawn = edits.drawn() ?? reject("No page has drawn this picture yet. Ask a person who can edit the file to open it, then look again.", "not-drawn");
-          const current = drawn.rev === asNow();
-          const says = { current, ...(!current && { note: "This is from before the last change. A page of somebody who can edit the file has to be open to draw it." }) };
-          return toolResult({ content: [{ type: "image", data: drawn.data, mimeType: "image/jpeg" }, { type: "text", text: JSON.stringify(says) }], structuredContent: says });
-        },
-      }),
-      edit: tool({
-        description: `${EDIT.description} Answers info's picture as it is then.`,
-        parameters: EDIT.schema,
-        execute: async (ask, { caller }) => {
-          const change = editOf(ask as EditAsk, now());
-          if (Object.keys(change).length) await commands.as(caller).look(change);
-          return tell(now(), { strokes: state.strokes, marks: state.marks, threads: state.threads });
-        },
-      }),
-      touch: tool({
-        description: TOUCH.description,
-        parameters: TOUCH.schema,
-        execute: async (ask, { caller }) => {
-          const stroke = touchOf(ask as unknown as TouchAsk, now(), crypto.randomUUID());
-          await commands.as(caller).paint([stroke]);
-          return { id: stroke.id };
-        },
-      }),
-      untouch: tool({
-        description: "Takes off what touch did, or a person's brush, by the ids info lists under touches.",
-        parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
-        annotations: { idempotentHint: true },
-        execute: ({ ids }, { caller }) => commands.as(caller).unpaint(ids),
-      }),
-      draw: tool({
-        description: DRAW.description,
-        parameters: DRAW.schema,
-        execute: async ({ marks }, { caller }) => {
-          const drawn = (marks as unknown as DrawAsk[]).map((mark) => drawnOf(mark, now(), crypto.randomUUID()));
-          await commands.as(caller).mark(drawn);
-          return { ids: drawn.map(({ id }) => id) };
-        },
-      }),
-      undraw: tool({
-        description: "Removes marks by the ids draw answered or info lists under marks.",
-        parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
-        annotations: { idempotentHint: true },
-        execute: ({ ids }, { caller }) => commands.as(caller).unmark(ids),
-      }),
-      comments: tool({
-        description: `The open comments, or all with resolved true: where each is on the picture, and its notes, the first one and its answers. ${WHERE}`,
-        parameters: { type: "object", properties: { resolved: { type: "boolean" } } },
-        annotations: { readOnlyHint: true },
-        execute: ({ resolved }) => ({ threads: state.picture ? tellThreads(state.threads.filter((one) => resolved || !one.resolved), now()) : [] }),
-      }),
-      comment: tool({
-        description: `Writes a comment on a place of the picture (x and y), or with \`thread\` answers one. ${WHERE} Answers its thread.`,
-        parameters: { type: "object", properties: { text: { type: "string" }, thread: { type: "string" }, ...PLACE }, required: ["text"] },
-        execute: ({ text, thread, x, y, width, height }, { caller }) => {
-          const id = crypto.randomUUID();
-          if (thread) return commands.as(caller).reply(thread, id, text, true);
-          if (x === undefined || y === undefined) return reject("Say where: x and y, or the thread this answers.", "invalid");
-          return commands.as(caller).comment(placeIn({ x, y, width, height }, now()), id, text, true);
-        },
-      }),
-      resolve: tool({
-        description: "Settles a comment, by its thread: it leaves the picture. resolved false opens it again.",
-        parameters: { type: "object", properties: { thread: { type: "string" }, resolved: { type: "boolean" } }, required: ["thread"] },
-        annotations: { idempotentHint: true },
-        execute: ({ thread, resolved }, { caller }) => commands.as(caller).resolve(thread, resolved ?? true),
-      }),
-    },
+    instructions: MCP_INSTRUCTIONS,
+    tools: imagesMcpTools({ state, edits, picture, asNow, now, reject, commands }),
     events: { changed, commented },
     eventStore: events.store,
   });
