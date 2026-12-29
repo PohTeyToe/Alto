@@ -12,7 +12,7 @@ import { Wallpaper } from "../../shell/home/wallpaper";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "../../components/menu";
 import { HostIcon } from "../../components/glyph";
 import { Icon } from "../../components/icon";
-import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
+import { Loads, Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
 import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../files/browser/file-widgets";
 import { ago } from "alto-ui/ago";
 import { Strip } from "alto-ui/kit/strip";
@@ -689,6 +689,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
             {own && waiting.length > 0 && (
               <p className="start-waiting mt-6 mx-0 mb-0 text-ui text-muted-foreground" role="status">
                 Loading files on {new Intl.ListFormat("en").format(waiting.map(hostInSentence))}…
+                <Loads />
               </p>
             )}
             {/* As the tabs of the app's panel, their tint clear, for a wallpaper under it. On a phone the open search takes their room. */}

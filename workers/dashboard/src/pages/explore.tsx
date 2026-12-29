@@ -28,10 +28,12 @@ import { useAdding } from "../apps/catalog/use-adding";
 import { useStore } from "../apps/catalog/use-store";
 import type { Shown } from "../apps/catalog/explore-info";
 import { ErrorBoundary } from "../components/error-boundary";
+import { Loads } from "../components/skeleton-reveal";
 import { ExploreMenu } from "../apps/catalog/explore-menu";
 import { ConfirmDialog } from "../components/home-sheets";
 import { BesidePage } from "../shell/panels/page-panels";
 import { NARROW } from "../components/panels";
+import { STORE_PATH } from "../shell/tabs/tab-ids";
 import { useKept } from "../platform/storage/use-kept";
 import { shown } from "../platform/telemetry/timing-watch";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
@@ -46,7 +48,8 @@ export function Explore() {
   useEffect(() => shown(path), [path]);
   const navigate = useNavigate();
   const fromLink = useNavigationType() === "PUSH";
-  const member = useAccount().status === "signed-in";
+  const { status } = useAccount();
+  const member = status === "signed-in";
   const { named, signInLabel } = useCloudSignIn();
   const { adding, add } = useAdding();
   const store = useStore(add);
@@ -95,6 +98,8 @@ export function Explore() {
     // The shell's .main scrolls. self-start lets the page grow past the viewport so its background reaches the footer.
     // Mirror the shell's top and bottom padding so the background also covers the header and the phone's safe area.
     <>
+      {/* Until it is known which apps are here, each has a +. The docs and the texts list none. */}
+      {path === STORE_PATH && (status === "loading" || store?.coming) && <Loads />}
       <div
         ref={root}
         className="explore-page flex-1 self-start min-w-0 box-content! min-h-full! overflow-visible! -mt-[var(--header-h)]! pt-[var(--header-h)]! -mb-[var(--safe-bottom)]! pb-[var(--safe-bottom)]!"
