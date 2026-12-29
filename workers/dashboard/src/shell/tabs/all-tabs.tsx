@@ -13,7 +13,7 @@ import { Icon } from "../../components/Icon";
 import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "./live-tab";
 import { pressDrag, type Press } from "../../components/press-drag";
 import { TabIcon, tabHref, useCloseTab } from "./tab-parts";
-import { Wallpaper } from "../home/Wallpaper";
+import { Wallpaper } from "../home/wallpaper";
 
 const MS = 350;
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)"; // --kit-ease

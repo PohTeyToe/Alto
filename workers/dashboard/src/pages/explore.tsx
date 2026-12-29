@@ -30,7 +30,7 @@ import type { Shown } from "../apps/catalog/explore-info";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ExploreMenu } from "../apps/catalog/explore-menu";
 import { ConfirmDialog } from "../components/HomeSheets";
-import { BesidePage } from "../shell/panels/PagePanels";
+import { BesidePage } from "../shell/panels/page-panels";
 import { NARROW } from "../components/Panels";
 import { useKept } from "../platform/storage/use-kept";
 import { shown } from "../platform/telemetry/timing-watch";

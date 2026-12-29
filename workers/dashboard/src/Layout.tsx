@@ -16,7 +16,7 @@ import { signInProblem } from "./account/sign-in/sign-in-problem";
 import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./shell/tabs/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./shell/windows/windows";
 import { appManifest } from "./apps/bundles/manifest";
-import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./shell/panels/PagePanels";
+import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./shell/panels/page-panels";
 import { Menu, MenuItem, loadMenus } from "./components/Menu";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Tooltip } from "./components/Tooltip";
@@ -32,8 +32,8 @@ import { AssistantButton, ChatPanel, useSidebar } from "./shell/sidebar/sidebar"
 import { HistoryButtons } from "./shell/header/HistoryButtons";
 import { NavOpen, NavPanel, NavToggle, useNavSidebar } from "./shell/sidebar/nav-sidebar";
 import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./agents/assistant/assistant";
-import { Wallpaper } from "./shell/home/Wallpaper";
-import { AccountButton } from "./shell/header/HeaderMenus";
+import { Wallpaper } from "./shell/home/wallpaper";
+import { AccountButton } from "./shell/header/header-menus";
 import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./apps/new-app";
@@ -83,7 +83,7 @@ const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({
 const AgentBridge = lazy(() => import("./agents/tools/agent-bridge").then((m) => ({ default: m.AgentBridge })));
 const loadQuickOpen = () => import("./shell/search/quick-open");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));
-const loadMore = () => import("./shell/panels/MorePanel");
+const loadMore = () => import("./shell/panels/more-panel");
 const MorePanel = lazy(() => loadMore().then((m) => ({ default: m.MorePanel })));
 const AccountsDialog = lazy(() => import("./account/identity/accounts").then((m) => ({ default: m.AccountsDialog })));
 const SettingsDialog = lazy(() => import("./shell/settings/Settings").then((m) => ({ default: m.SettingsDialog })));

@@ -8,7 +8,7 @@ import { useAdding } from "./use-adding";
 import { useStore } from "./use-store";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { ExploreInfo } from "./explore-info";
-import { BesidePage } from "../../shell/panels/PagePanels";
+import { BesidePage } from "../../shell/panels/page-panels";
 
 export function StoreInfo({ tab }: { tab: string }) {
   const shown = useSyncExternalStore(onStoreShown, storeShown);

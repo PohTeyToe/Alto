@@ -22,7 +22,7 @@ import { Backgrounds } from "../home/BackgroundChoice";
 import { Button, IconButton } from "../../components/Button";
 import { FileTools } from "../../components/FileTools";
 import { Icon } from "../../components/Icon";
-import { Choice, PanelHead, SwitchRow, panelBody, sectionName } from "./PagePanels";
+import { Choice, PanelHead, SwitchRow, panelBody, sectionName } from "./page-panels";
 import { UnderPanel, useIsMobile } from "../../components/Panels";
 
 /** The least and the most a drag of its edge makes it. */
