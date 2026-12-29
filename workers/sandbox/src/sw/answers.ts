@@ -14,7 +14,7 @@ const COMPANION_ORIGIN = APP_ORIGIN ? undefined : companionOrigin(self.location.
 let cachedAgent: { parent: string | null; script: string } | undefined;
 
 /**
- * The agent for this origin's pages (inject.ts): they run only in a frame the boot page put them in, one a page of
+ * The agent for this origin's pages (agentSource): they run only in a frame the boot page put them in, one a page of
  * this origin made, or one the recorded parent opened directly. With it, the responder that hands the app's companion
  * origin its bundle.
  */
@@ -54,7 +54,7 @@ export async function serveRemote(app: RemoteMeta, url: URL, parent: string | nu
 
 /**
  * A page that runs the app's scripts, whatever its status (an error page is a page): HTML, or XHTML. Each gets the
- * agent first (inject.ts), which stops it outside the frame its boot page made. (SVG still gets none: frame-policy.md.)
+ * agent first, which stops it outside the frame its boot page made. (SVG still gets none: frame-policy.md.)
  */
 export function isDocument(type: string | undefined): boolean {
   return /^\s*(text\/html|application\/xhtml\+xml)\s*(;|$)/i.test(type ?? "");
@@ -62,7 +62,7 @@ export function isDocument(type: string | undefined): boolean {
 
 /**
  * Serves a stored response. Pages (isDocument) get the log/location agent, or on a companion origin, which has no
- * shell, the relay that lets this worker ask the app for its pin again (inject.ts).
+ * shell, the relay that lets this worker ask the app for its pin again (companionRelay).
  */
 export async function serve(record: StoredResponse, range: string | null, parent: string | null): Promise<Response> {
   const type = Object.entries(record.headers).find(
@@ -84,8 +84,8 @@ export function text(status: number, body: string) {
 }
 
 /**
- * Hands a request to the page that made it (packages/sdk/src/next/page.ts):
- * it sends route handler requests to the app's server Worker through the backend
+ * Hands a request to the page that made it. The Next.js adapter
+ * sends route handler requests to the app's server Worker through the backend
  * handle, or runs the server module itself, and model calls to the shell's AI.
  * The response streams back over a MessagePort.
  */
@@ -145,7 +145,7 @@ export function asFile(res: Response): Response {
   return new Response(res.body, { status: res.status, headers });
 }
 
-/** The page that tells a parent to boot the app the long way, and why (empty-reason.ts); opened by itself, it says what index.html does. */
+/** The page that tells a parent to boot the app the long way, and why (EmptyReason). Opened by itself, it says what index.html does. */
 export function emptyPage(reason: EmptyReason): Response {
   const message = JSON.stringify({ type: "alto:empty", reason } satisfies EmptyMessage);
   return new Response(

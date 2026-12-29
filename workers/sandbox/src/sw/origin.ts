@@ -24,15 +24,15 @@ export function getDb() {
   return db;
 }
 
-/** On an app's companion origin (config.ts), the app's origin: this worker then serves that app's bundle. */
+/** On an app's companion origin (companionApp), the app's origin: this worker then serves that app's bundle. */
 export const APP_ORIGIN = companionApp(self.location.origin);
 /** This origin's label; none on a companion origin, which holds whatever its app vouched for (verifiedBundle). */
 export const LABEL = APP_ORIGIN ? undefined : originLabel(self.location.hostname);
 
 /**
  * The label the stored app `id` (a DID, or an unsigned bundle's URL) is checked against: id's own label when this
- * origin's is labelIn(id, the recorded parent), or when the boot page bound this salted origin to id (boot.ts's
- * labelFor; this worker has neither the salt nor the key); else none.
+ * origin's is labelIn(id, the recorded parent), or when the boot page bound this salted origin to id (the boot page has the
+ * salt and key, this worker has neither); else none.
  */
 export async function labelFor(id: string, meta: Pick<OriginMeta, "parent" | "bound">): Promise<string | undefined> {
   const own = await labelIn(id).catch(() => undefined);

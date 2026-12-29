@@ -10,9 +10,9 @@ import { getDb, LABEL, labelFor } from "./origin";
 
 declare const self: ServiceWorkerGlobalScope;
 
-// --- Range-loaded bundles (packages/app-bundle/src/swbn/range.ts): a signed bundle at a URL,
+// --- Range-loaded bundles (RangeBundle): a signed bundle at a URL,
 // read a file at a time. The host is never trusted: the head was verified
-// like an install (boot.ts), its signatures are checked again here, and every
+// as at installation, its signatures are checked again here, and every
 // byte is checked against the signed head before the page gets it.
 
 /**
@@ -27,8 +27,8 @@ export function sourceFor(url: string, hash: string): HttpRangeSource {
 }
 
 /**
- * A bundle's reads, telling this origin's pages (inject.ts, then the shell) when its host no longer has the build: the
- * shell moves the app to its feed's newest (workers/dashboard/src/runtime/sandbox/sandbox.ts), as an open session two builds behind needs.
+ * A bundle's reads, telling this origin's pages (then the shell) when its host no longer has the build: the
+ * shell moves the app to its feed's newest, as an open session two builds behind needs.
  */
 function tellingGone(source: RangeSource): RangeSource {
   return {
@@ -44,7 +44,7 @@ function tellingGone(source: RangeSource): RangeSource {
 
 /**
  * RangeSource for signed bundles installed whole (url === ""): every file is in ByteCache. A miss
- * (the app cleared its caches, or the browser stopped keeping them: range.ts keeping) makes the next open ask the parent
+ * (the app cleared its caches, or the browser stopped keeping them: keeping) makes the next open ask the parent
  * for the bundle again (forgetRangeHash), and read it from the cache as it is then.
  */
 const localOnlySource = (hash: string): RangeSource => ({
@@ -80,8 +80,8 @@ function maybeRecheck(checked: RangeMeta, waitUntil: (p: Promise<unknown>) => vo
     };
     try {
       const next = await checkIdentity(identity.id, identity.signers);
-      // A floor the DID document raised (identity.ts buildFloorFromDidDocument), kept in the copy's own record as the
-      // boot page keeps it (floor.ts keepFloor): a running build below it stops until the app updates.
+      // A floor the DID document raised (buildFloorFromDidDocument), kept in the copy's own record as the
+      // boot page keeps it (keepFloor): a running build below it stops until the app updates.
       await keepFloor((f) => raiseFloor(database, f), next, build === undefined ? undefined : { build });
       await writeIdentity(database, checked, next);
     } catch (error) {
