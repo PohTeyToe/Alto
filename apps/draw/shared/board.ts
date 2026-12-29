@@ -30,7 +30,7 @@ export type BoardCommands = {
    * was pressed, by id, and only one of those goes: a command can arrive long after, when more was drawn.
    */
   undo(seen?: string[]): { removed: string | null };
-  /** The owner's only: strokes of the board kept for this file before it moved to a host (move.ts). */
+  /** The owner's only: strokes of the board kept for this file before it moved to a host. */
   takeIn(strokes: Stroke[]): void;
   /** Removes every stroke, or those in `seen` (undo). */
   clear(seen?: string[]): void;
@@ -78,7 +78,7 @@ export function validStroke(s: unknown): s is Stroke {
   );
 }
 
-// What the commands do to a board. The page does the same before the board answers (app.tsx optimistic), so what it shows
+// What the commands do to a board. The page does the same before the board answers (optimistic), so what it shows
 // and what the board does with the next press can't differ.
 
 /** A finished stroke goes on the board, and is no longer in progress. "full": there is no room for it; "had": it is there. */

@@ -37,7 +37,7 @@ async function pickBoard(): Promise<Picked> {
   const liveFile = await alto.liveFile().catch((e: unknown) => (e instanceof CloudError && e.code === "no-shell" ? undefined : alto.liveFile()));
   const key = liveFile && !liveFile.primary ? `${BOARD_KEY}:${liveFile.id}` : BOARD_KEY;
   if (liveFile?.actor) {
-    // Alto moved a file made on this device to a host: the board Draw made for it before moves into it (move.ts).
+    // Alto moved a file made on this device to a host: the board Draw made for it before moves into it.
     const id = localStorage.getItem(key);
     return { board: await alto.liveWorkers.open(liveFile.actor), ...(id && id !== liveFile.actor ? { kept: { key, id } } : {}) };
   }
@@ -181,7 +181,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   const [transport] = useState(() => cloudTransport<BoardState, BoardCommands>(board));
   const { state, getState, commands, invoke, outbox, connection } = useStatewire<BoardState | undefined, BoardCommands>({ transport, optimistic });
   const sendMove = useMoveSend({ invoke, outbox, connection });
-  // The board kept for this file moves into it, into the person's own file only (move.ts).
+  // The board kept for this file moves into it, into the person's own file only.
   const moved = useMoveIn(!!state && !!kept && board.roles.includes("owner"), () => [moveOf(kept!, board.id, () => getState()!.strokes, (strokes) => sendMove("takeIn", strokes))], MOVE_WORDS);
   const [color, setColor] = useState(COLORS[0]);
   const [size, setSize] = useState(SIZES[1]);

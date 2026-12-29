@@ -145,7 +145,7 @@ const BoardHost = resource((store: Strokes) => {
     },
     /**
      * The owner's only: strokes of the board Draw kept for this file before Alto moved the file to a host
-     * (src/move.ts). Those the board doesn't have go in, as the owner's, up to what a board holds.
+     * Those the board doesn't have go in, as the owner's, up to what a board holds.
      */
     takeIn(sent: Stroke[]) {
       const me = writer(this);
@@ -218,7 +218,7 @@ export class Board extends DurableObject {
     this.#strokes.migrate(this.ctx.storage.kv.get(OLD_SNAPSHOT));
   }
 
-  /** A page of the board's finished strokes, for anyone on it: how a board Draw kept for a file moves into the file's (src/move.ts). */
+  /** A page of the board's finished strokes, for anyone on it: how a board Draw kept for a file moves into the file's. */
   strokes(from = 0) {
     return this.#strokes.page(from);
   }
