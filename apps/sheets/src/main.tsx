@@ -287,8 +287,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const dragging = useRef(false);
   const pointer = useRef("mouse");
   /** The text boxes an edit happens in, the caret to put in the one in use after a click adds a reference, and whether a drag is changing it. */
-  const editorInput = useRef<HTMLInputElement>(null);
-  const barInput = useRef<HTMLInputElement>(null);
+  const editorInput = useRef<HTMLTextAreaElement>(null);
+  const barInput = useRef<HTMLTextAreaElement>(null);
   const caret = useRef<number>(undefined);
   const pointingDrag = useRef(false);
   /** The sheet's row moves this page has followed, and the count its own next move makes (its selection is set by hand). */
@@ -589,7 +589,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
-    const initial = cells[activeKey]?.input ?? "";
+    // Textareas use LF for both the value and caret offsets. An unchanged edit must leave the stored line endings alone.
+    const initial = (cells[activeKey]?.input ?? "").replace(/\r\n?/g, "\n");
     return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from };
   }
 
@@ -900,7 +901,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   /** Keys in the cell's text box and the formula bar: Enter and Tab save and move on, Escape puts it back. */
-  function onEditKey(e: KeyboardEvent<HTMLInputElement>) {
+  function onEditKey(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (composing(e)) return;
     const arrows: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
     let to: [number, number] | undefined;
@@ -1026,7 +1027,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const toSort = sortArea(cells, sel, active.c);
   /** The rows selected, which the rows menu inserts as many of. */
   const picked = sel.r2 - sel.r1 + 1;
-  const editorWidth = Math.min(480, Math.max(widthOf(active.c), (editing?.text.length ?? 0) * 7.5 + 16));
+  const longestLine = editing?.text.split("\n").reduce((n, line) => Math.max(n, line.length), 0) ?? 0;
+  const editorWidth = Math.min(480, Math.max(widthOf(active.c), longestLine * 7.5 + 16));
 
   return (
     <main className="sheet-page">
@@ -1160,7 +1162,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           />
         </div>
         <div className="field">
-          <input
+          <textarea
+            rows={1}
+            wrap="off"
             aria-label={`Contents of ${activeKey}`}
             spellCheck={false}
             readOnly={!canEdit}
@@ -1223,15 +1227,21 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           <div className="sheet-active" style={rectOf({ r1: active.r, c1: active.c, r2: active.r, c2: active.c })} />
           {editing?.pointing && <div className="sheet-point" style={rectOf(editing.pointing.g)} />}
           {editing?.from === "cell" && (
-            <input
+            <textarea
               key={editing.key}
+              rows={1}
+              wrap="off"
               autoFocus
               aria-label={`Edit ${editing.key}`}
               spellCheck={false}
               className={cx("sheet-editor", activeCell?.bold && "bold")}
               style={{ ...rectOf({ r1: active.r, c1: active.c, r2: active.r, c2: active.c }), width: editorWidth }}
               value={editing.text}
-              onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+              onFocus={(e) => {
+                const input = e.currentTarget;
+                input.setSelectionRange(input.value.length, input.value.length);
+                input.scrollTop = input.scrollHeight;
+              }}
               ref={editorInput}
               onChange={(e) => setEditing({ ...editingRef.current!, text: e.target.value, pointing: undefined })}
               onKeyDown={onEditKey}
