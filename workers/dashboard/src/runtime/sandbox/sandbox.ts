@@ -1234,6 +1234,8 @@ export function launch(
       known?.bundleHash &&
       known.origin === origin &&
       known.hash === app.hash &&
+      // A checked copy of another build than the record's: the boot checks it, and moves the record whole.
+      (!app.bundleHash || known.bundleHash === app.bundleHash) &&
       isPrivateOrigin(origin, runsOn(app))
     ) {
       path = "direct";
