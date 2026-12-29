@@ -533,7 +533,7 @@ export function Dashboard() {
   const isPinned = (pin: HomePin) => (f: HomeFile) => f.key === pin.id || f.liveFile?.id === pin.id;
   /**
    * What a file or a folder on Home opens: a file's tab, or for a folder Browse at a path (openBrowse). A file's is its own, in its app; a
-   * folder's is Browse's, in the folder its address names (apps/browse/src/main.tsx placeAt).
+   * folder's is Browse's, in the folder its address names (Browse's placeAt).
    */
   async function pinTab(pin: HomePin): Promise<OpenAt | undefined> {
     if (pin.kind === "folder") return openBrowse(browseAt(pin.host ?? "", pin.id));

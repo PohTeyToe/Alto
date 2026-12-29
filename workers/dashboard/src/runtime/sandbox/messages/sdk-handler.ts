@@ -192,8 +192,7 @@ export async function cloudRequest(
     }
     case "alto:files-save": {
       // Canvas's builds of Dec 21, 2026 (0.0.14 on) ask for the Save dialog themselves, on their own ⌘S (alto.files.save(),
-      // never released): they get it, and its answer. Remove on Jan 21, 2027, with its lines in sdk-requests.ts,
-      // shell-actions.ts and SDK_REQUESTS.
+      // never released): they get it, and its answer. Remove on Jan 21, 2027, with its row in SDK_REQUESTS.
       const actor = liveFile?.actor;
       if (!actor) throw new CloudError("no-file", "Sign in to save files to your Drive.");
       const latest = await getLiveFile(liveFile.id);
