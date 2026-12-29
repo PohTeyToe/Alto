@@ -28,7 +28,7 @@ import { SESSION_ANSWER_MS } from "../../startup";
 import { GUEST_ID_HEADER } from "../../../../packages/protocol/src/cloud-headers";
 import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, GuestMake, GuestRefusal } from "../../../../packages/protocol/src/guest-calls";
 import { fileName } from "./shown-name";
-import { forgetLeftDrafts } from "../drafts/drafts-left";
+import { forgetLeftDrafts } from "../files/drafts/drafts-left";
 import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson, pressedHere } from "./sign-in";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "../account/sign-in/signing-out";
 import { ShellError } from "./shell-error";
@@ -75,7 +75,7 @@ export type Account =
   | { status: "unavailable"; unreachable?: true }
   /** `guest`: their browser has drafts made without an account, under this id (guest.ts). */
   | { status: "signed-out"; guest?: string }
-  /** `guest`: this browser has such drafts still, which the person hasn't said a word about (drafts/GuestDraft.tsx asks). */
+  /** `guest`: this browser has such drafts still, which the person hasn't said a word about (files/drafts/GuestDraft.tsx asks). */
   | { status: "signed-in"; user: AccountUser; guest?: string };
 
 /** Whether who is signed in couldn't be read: nobody is said to be signed out then. It is read again by itself. */
@@ -203,7 +203,7 @@ async function readAccount(): Promise<Account> {
     const guest = res.headers.get(GUEST_ID_HEADER) ?? undefined;
     if (!body.user) return { status: "signed-out", ...(guest && { guest }) };
     // Before anything is asked for the person: a draft open in this tab, where they pressed Sign in just now, is theirs. The
-    // others are asked about (drafts/GuestDrafts.tsx), those open in other tabs too: that sign-in may be anybody's.
+    // others are asked about (files/drafts/GuestDrafts.tsx), those open in other tabs too: that sign-in may be anybody's.
     if (guest && pressed) await claimOpen(body.user);
     return { status: "signed-in", user: body.user, ...(guest && { guest }) };
   } catch {

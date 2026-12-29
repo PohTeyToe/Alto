@@ -1,19 +1,19 @@
 // Drafts: files on the Alto cloud that are in none of the person's folders until they save them. Alto itself saves them,
 // for every app: ⌘S or Ctrl+S (in an app that does nothing with the key, sandbox.ts alto:save-key, or in the shell), the
-// Save over a draft's page (drafts/SaveBar.tsx), Share, and Move in Files.
+// Save over a draft's page (files/drafts/SaveBar.tsx), Share, and Move in Files.
 import { useEffect, useState } from "react";
-import { getApp, type InstalledApp } from "../lib/apps";
-import { backendApp, isBlank } from "../lib/backend";
-import { accountNow, guestOf, loadAccount } from "../lib/cloud";
-import type { TabFile } from "../agents/sessions/file-agents";
-import { followEntry } from "../lib/drive-entry";
-import { classMovedTo } from "../lib/files";
-import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "../lib/live-files";
-import { cloudSignIn } from "../lib/live-workers/hosts";
-import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
-import { classesOf, currentPick, saveFile } from "../files/picker";
-import { failed, say } from "../lib/say";
-import { onTabsClosed, openAnywhere } from "../tabs/tabs";
+import { getApp, type InstalledApp } from "../../lib/apps";
+import { backendApp, isBlank } from "../../lib/backend";
+import { accountNow, guestOf, loadAccount } from "../../lib/cloud";
+import type { TabFile } from "../../agents/sessions/file-agents";
+import { followEntry } from "../../lib/drive-entry";
+import { classMovedTo } from "../../lib/files";
+import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "../../lib/live-files";
+import { cloudSignIn } from "../../lib/live-workers/hosts";
+import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { classesOf, currentPick, saveFile } from "../picker";
+import { failed, say } from "../../lib/say";
+import { onTabsClosed, openAnywhere } from "../../tabs/tabs";
 
 /**
  * Whether New makes a draft of this app at once, asking nothing: an app of documents. Not one with a home file

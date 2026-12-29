@@ -28,7 +28,7 @@ import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, 
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, makeBegun, moveToHost, newOf, openHomeFile, signInFrom } from "../lib/files";
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../files/app-files";
-import { saveTab } from "../drafts/drafts";
+import { saveTab } from "../files/drafts/drafts";
 import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "../files/picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "../files/files-app";
 import { ADD, addOthers, openedOther, openOther, OTHER } from "../lib/other-apps";

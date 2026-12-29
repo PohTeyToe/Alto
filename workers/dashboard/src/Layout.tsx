@@ -47,7 +47,7 @@ import { useTopBarCanHide } from "./shell/header/top-bar";
 import { usePeek } from "alto-ui/kit/peek";
 import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./files/picker";
-import { saveTab } from "./drafts/drafts";
+import { saveTab } from "./files/drafts/drafts";
 import { Said } from "./shell/panels/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { useKept } from "./lib/use-kept";
@@ -68,7 +68,7 @@ import { barInPanel, floatBar, glass, appMessage, pageWait } from "./components/
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
 /** Only where somebody signed in with drafts here that they haven't said a word about: its code comes then. */
-const GuestDrafts = lazy(() => import("./drafts/GuestDrafts").then((m) => ({ default: m.GuestDrafts })));
+const GuestDrafts = lazy(() => import("./files/drafts/GuestDrafts").then((m) => ({ default: m.GuestDrafts })));
 function DraftsLeft() {
   const account = useAccount();
   return account.status === "signed-in" && account.guest ? <GuestDrafts /> : null;
@@ -323,7 +323,7 @@ export function Layout() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  // ⌘S or Ctrl+S while focus is in the shell over an open app tab: Save for its file (drafts/drafts.ts). One pressed in the
+  // ⌘S or Ctrl+S while focus is in the shell over an open app tab: Save for its file (files/drafts/drafts.ts). One pressed in the
   // app comes from its frame (sandbox.ts alto:save-key).
   useEffect(() => {
     const onSaveKey = (e: KeyboardEvent) => {

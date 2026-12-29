@@ -1,8 +1,8 @@
-import { useTabFile } from "../agents/sessions/file-agents";
-import { Button } from "../components/Button";
+import { useTabFile } from "../../agents/sessions/file-agents";
+import { Button } from "../../components/Button";
 import { saveTab, useIsDraft } from "./drafts";
 
-/** Over the page of a draft (drafts/drafts.ts), as OpenedBar is: that it is in no folder, and Save, which asks where it goes and what it is called. Nothing for any other file. */
+/** Over the page of a draft (files/drafts/drafts.ts), as OpenedBar is: that it is in no folder, and Save, which asks where it goes and what it is called. Nothing for any other file. */
 export function SaveBar({ id }: { id: string }) {
   if (!useIsDraft(id, useTabFile(id))) return null;
   return (
