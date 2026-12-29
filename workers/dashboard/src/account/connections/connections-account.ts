@@ -203,6 +203,50 @@ export async function requestConnection(app: PublisherOf & { name: string; icon?
 /** The dialog's Connect: with the key the person typed there, or with none. `host`: on that host (post). */
 export const addWithKey = (target: AddTarget, key?: string, host?: string) => post<{ id: string }>("/custom", "once", { ...target, ...(key ? { key } : {}) }, host);
 
+/**
+ * A connection that was added for an app after its page had gone: where a key is typed in the tab itself (key-ask.ts),
+ * Alto comes back anew, and the app that asked with it. Kept in the tab, with no key in it: the app, the file, a hash of
+ * the address it asked for (an address can carry a secret, and it is only compared) and the connection's id, which is
+ * what its question would have answered. When the app asks the same again in this tab, that is its answer (addedSince), once.
+ */
+const ADDED = "alto:connection-added";
+type Added = { app: string; liveWorker?: string; address: string; id: string };
+/** What stands for an address here: its SHA-256. */
+const hashed = async (url: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(url)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const asked = async (target: AddTarget): Promise<Omit<Added, "id">> => ({ app: target.app, ...(target.liveWorker ? { liveWorker: target.liveWorker } : {}), address: await hashed(target.url) });
+const same = (a: Omit<Added, "id">, b: Omit<Added, "id">) => a.app === b.app && a.address === b.address && a.liveWorker === b.liveWorker;
+const readAdded = (): Added[] => {
+  try {
+    const kept: unknown = JSON.parse(sessionStorage.getItem(ADDED) ?? "[]");
+    return Array.isArray(kept) ? kept.filter((k): k is Added => typeof k?.id === "string" && typeof k.app === "string" && typeof k.address === "string") : [];
+  } catch {
+    return [];
+  }
+};
+const writeAdded = (all: Added[]) => {
+  try {
+    if (all.length) sessionStorage.setItem(ADDED, JSON.stringify(all.slice(-8)));
+    else sessionStorage.removeItem(ADDED);
+  } catch {
+    // No storage here: the app asks again and the person sees the dialog.
+  }
+};
+export async function noteAdded(target: AddTarget, id: string): Promise<void> {
+  const what = await asked(target);
+  writeAdded([...readAdded().filter((k) => !same(k, what)), { ...what, id }]);
+}
+/** The connection added for exactly this ask while the app's page was away, taken out as it is read; undefined when there is none. */
+export async function addedSince(app: string, ask: Omit<AddTarget, "app">): Promise<string | undefined> {
+  const url = parseCustomUrl(ask.url);
+  if (!url || !readAdded().length) return undefined;
+  const what = await asked({ ...ask, app, url: url.href });
+  // Read again after the await: another ask of the app's may have taken it meanwhile.
+  const all = readAdded();
+  const found = all.find((k) => same(k, what));
+  if (found) writeAdded(all.filter((k) => k !== found));
+  return found?.id;
+}
+
 /** Whether the server at `target.url` signs people in itself (MCP's OAuth), before a key is asked for: the Agents page's own add form. */
 export const probeConnection = (target: AddTarget, host?: string) => post<{ oauth: boolean; signIn?: string }>("/custom/probe", "repeatable", target, host);
 

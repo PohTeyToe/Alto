@@ -128,7 +128,13 @@ async function save(then: KeyThen, key: string, who: string | null): Promise<voi
     await new Promise((r) => setTimeout(r, READ_AGAIN_MS));
   }
   if (person(account) !== who) throw new Error(person(account) === null ? "You're signed out now." : "Somebody else is signed in now.");
-  if (then.kind === "connection") return void (await (await import("./connections/connections-account")).addWithKey(then.target, key, then.host));
+  if (then.kind === "connection") {
+    const { addWithKey, noteAdded } = await import("./connections/connections-account");
+    const { id } = await addWithKey(then.target, key, then.host);
+    // The app that asked is back with this page, and its question is gone: its next one is answered with this.
+    if (!then.host) await noteAdded(then.target, id);
+    return;
+  }
   // The account's, for somebody signed in (Settings' AiKeyField).
   if (account.status === "signed-in") return (await import("../runtime/capabilities/ai-account")).saveCloudKey(key);
   return saveAiSettings({ anthropicKey: key });

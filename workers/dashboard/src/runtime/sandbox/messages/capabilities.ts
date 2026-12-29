@@ -13,7 +13,7 @@ import { askToConnect, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, is
 import { notDeclared, type Api } from "../../../../../../packages/app-bundle/src/swbn/manifest";
 import { CapabilityError } from "../../capabilities/errors";
 import { ADD_PAUSED, addCancelled, mayAdd } from "../../../shell/shell-actions";
-import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../../../account/connections/connections-account";
+import { ConnectionError, addedSince, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../../../account/connections/connections-account";
 import { askInstead } from "../../capabilities/ai-instead";
 import { serveAi } from "../../capabilities/ai";
 import type { FramePost } from "../../../../../../packages/shell/src/sandbox-frame";
@@ -171,7 +171,12 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
         const liveWorker = typeof msg.liveWorker === "string" ? msg.liveWorker : liveFile?.actor;
         const file = liveWorker ? await findOwnFile(a, (o) => o.file.liveWorker === liveWorker) : undefined;
         if (liveWorker && !file) throw new ConnectionError("no-file", "That isn't one of this app's files you can open.");
-        const added = await requestConnection(a, { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) }, file?.title || a.name, () => mayAdd(appId));
+        const wanted = { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) };
+        // The person answered this very question already, on the key's own page, and Alto came back without this app's
+        // page (key-ask.ts): the connection the cloud still lists for the app is the answer, with no second dialog.
+        const since = await addedSince(a.bundleId, wanted);
+        if (since && (await connectionList(a.bundleId, declared)).some((c) => c.id === since)) return reply({ connection: { id: since } } satisfies OpReply<"alto:connections", "add">);
+        const added = await requestConnection(a, wanted, file?.title || a.name, () => mayAdd(appId));
         if (added === null) throw new ConnectionError("rate-limited", ADD_PAUSED);
         if (!added) {
           addCancelled(appId);
