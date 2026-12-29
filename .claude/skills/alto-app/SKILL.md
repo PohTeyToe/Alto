@@ -43,7 +43,7 @@ on a page drawn with the kit. Read the files below before you change them, then 
 | `src/assistant.ts` | Ask Alto: what it is told about the file, and the tools it changes it with, over the page's commands |
 | `src/note.tsx` | a note's card, with its small picture |
 | `src/moves.ts`, `shared/order.ts` | dragging a note to another place on the wall |
-| `src/bar.tsx` | the bar: the file's name with its menu, who is here, Share. A `--single` app has one file, so take New, Open, Rename and Delete out |
+| `src/bar.tsx` | the bar (`alto-ui/file-bar`): the file's name with its menu, who is here, Share. Here are the app's own items in that menu. A `--single` app has one file, so give it a bar of its own, without New, Open, Rename and Delete |
 | `manifest.json` | name, description, the Alto APIs it uses (`alto.apis`), and `alto.mcpListing` |
 | `public/icon.svg` | the icon. The copy has Baseline's notes: draw this app's own, by the drawing rules of the `app-icon` skill in `workers/dashboard/src/lib/dev-skills.ts` (its file names and tools are for dev apps), and look at it |
 
@@ -110,6 +110,8 @@ Put it under the category Explore lists it in for the team, by what it is for: `
   no table, column or kind of thing for a part not built yet, and no seeded text that points to one. The part adds them.
 - A change that removes a field's last reader removes the field and every writer of it too (old stored data may keep
   it, unread).
+- Templates to start a file from are named in the manifest (`alto.templates`). Alto opens each on a card and as a new file:
+  take both from `alto-ui/templates` (`templateOnCard`, `useTemplateAsked`), as Pages and Canvas do.
 - `"mcpListing": "mcp.json"` in the manifest lets App info show the MCP tools and events of an app with no file yet.
   The build writes that file from the app's own server (`scripts/mcp-listing.mjs`): never write it by hand. Code that
   reads the listing takes its path from the manifest with `mcpListingPath`, never a fixed `/mcp.json`.

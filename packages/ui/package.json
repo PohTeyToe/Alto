@@ -25,6 +25,7 @@
     "./assistant": "./src/assistant.ts",
     "./assistant-look": "./src/assistant-look.ts",
     "./models": "./src/models.ts",
+    "./templates": "./src/templates.ts",
     "./attach": "./src/attach.ts",
     "./begun": "./src/storage/begun.ts",
     "./saves": "./src/storage/saves.ts",

@@ -93,6 +93,7 @@ import { Float, menuKey, SignRows } from "alto-ui/kit/sign-menu";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
+import { templateOnCard, useTemplateAsked } from "alto-ui/templates";
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
@@ -431,8 +432,7 @@ const narrow = matchMedia("(max-width: 720px)");
 const newId = () => `b${Math.random().toString(36).slice(2, 12)}`;
 /** A template as an edit to a page with nothing on it: its name, its icon and its writing. */
 const fromTemplate = (t: Template): Edit => ({ title: t.name, icon: t.icon, ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }), ...diff([], templateBlocks(t).map((b) => ({ id: newId(), ...b }))) });
-/** The template the address names, as Alto's start page asks for one (the manifest's alto.templates). */
-const templateAsked = () => TEMPLATES.find((t) => t.name === new URLSearchParams(location.search).get("template"));
+const templateNamed = (name: string) => TEMPLATES.find((t) => t.name === name);
 
 /** What a page's cover is picked from, and under it whether the cover flows. */
 function Covers({ value, motion, onPick, onMotion }: { value: string; motion: boolean; onPick: (cover: string) => void; onMotion: (motion: boolean) => void }) {
@@ -1971,18 +1971,9 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     editor?.fill(templateBlocks(t), { ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }) });
   }
 
-  // Opened from Alto's start page to begin from a template (the manifest's alto.templates), a page with nothing on it is filled in once it can be written on. The address
-  // forgets it first, so a page emptied later isn't filled again as it reloads.
-  useEffect(() => {
-    const asked = () => {
-      if (!new URLSearchParams(location.search).has("template") || !editor || !canEdit) return;
-      const picked = templateAsked();
-      history.replaceState(history.state, "", location.pathname);
-      if (picked && blank) start(picked, false);
-    };
-    asked();
-    addEventListener("popstate", asked);
-    return () => removeEventListener("popstate", asked);
+  useTemplateAsked(!!editor && canEdit, (name) => {
+    const picked = templateNamed(name);
+    if (picked && blank) start(picked, false);
   });
 
   // A level is counted from the page's shallowest heading: a page of second headings alone has them at the edge.
@@ -2994,12 +2985,11 @@ function App() {
 
 /** The file Alto opened the app on, or one the person picks; with none, in a card of Alto's, the template it asks to see. `onFile`: which it is, as soon as that is known. */
 async function start(onFile: (id: string) => void): Promise<{ worker?: LiveWorker; template?: Template; problem?: string }> {
+  const template = await templateOnCard(templateNamed);
+  if (template) return { template };
   let id: string | undefined;
   try {
-    id = (await alto.liveFile())?.actor;
-    const template = !id && shownInside() && templateAsked();
-    if (template) return { template };
-    id ??= (await alto.files.open({ kind: "Pages" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Pages" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Pages from Alto. (${errorText(e)})` };
   }

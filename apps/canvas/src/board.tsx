@@ -9,6 +9,7 @@ import { commitFirst, composing } from "alto-ui/keys";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { lay } from "alto-ui/lay";
 import { rebase } from "alto-ui/rebase";
+import { useTemplateAsked } from "alto-ui/templates";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type PenItem, type Presence, type Settings, type Shape, type State } from "../shared/board";
@@ -25,7 +26,7 @@ import { paint } from "./pickers";
 import { pictureOf } from "./pictures";
 import { SettingsPanel } from "./settings";
 import { StyleBar } from "./style-bar";
-import { templateAsked } from "./templates";
+import { templateItems } from "./templates";
 import { Toolbar } from "./tools";
 
 /** The board's commands, as the page sends them: the file's, or this browser's own. */
@@ -365,21 +366,13 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const boxes = (of: readonly Item[]) => of.map((item) => boundsOf(item, byId));
   // A board opens on what is on it.
   useLayoutEffect(() => fit(boxes(items), 1), []);
-  // Opened from Alto's start page to begin from a template (the manifest's alto.templates), a board with nothing on it is
-  // filled once it can be changed, as one step of undo. The address forgets it first, so a board emptied later isn't filled again as it reloads.
-  useEffect(() => {
-    const asked = () => {
-      if (!canEdit || !new URLSearchParams(location.search).has("template")) return;
-      const made = templateAsked();
-      history.replaceState(history.state, "", location.pathname);
-      if (!made || items.length) return;
-      void run({ add: made });
-      const all: ById = new Map(made.map((item) => [item.id, item]));
-      fit(made.map((item) => boundsOf(item, all)), 1);
-    };
-    asked();
-    addEventListener("popstate", asked);
-    return () => removeEventListener("popstate", asked);
+  // A template goes on a board with nothing on it, as one step of undo.
+  useTemplateAsked(canEdit, (name) => {
+    const made = items.length ? undefined : templateItems(name);
+    if (!made) return;
+    void run({ add: made });
+    const all: ById = new Map(made.map((item) => [item.id, item]));
+    fit(made.map((item) => boundsOf(item, all)), 1);
   });
 
   const onWheel = useEvent((e: WheelEvent) => {

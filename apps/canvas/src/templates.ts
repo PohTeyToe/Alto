@@ -202,9 +202,8 @@ const TEMPLATES: Record<string, () => readonly unknown[]> = {
   "First visit": visit,
 };
 
-/** The items of the template the address names, for a new board, each over the one before it; undefined when it names none. */
-export function templateAsked(): Item[] | undefined {
-  const name = new URLSearchParams(location.search).get("template") ?? "";
+/** A template's items, for a new board, each over the one before it; undefined for a name that is none's. */
+export function templateItems(name: string): Item[] | undefined {
   if (!Object.hasOwn(TEMPLATES, name)) return undefined;
   const items = TEMPLATES[name]!().flatMap((raw, i) => {
     const item = itemOf({ id: `item-${i}`, ...(raw as Raw), z: i + 1 });

@@ -17,6 +17,7 @@ import { useAppName } from "alto-ui/app-name";
 import { PARTS, type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
 import { shownInside, useProfiles } from "alto-ui/here";
+import { templateOnCard } from "alto-ui/templates";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { markOf } from "alto-ui/as-seen";
@@ -32,7 +33,7 @@ import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, ty
 import { endsOf } from "../shared/geometry";
 import { batches, newId } from "./ops";
 import { LinkDialog } from "./share";
-import { templateAsked } from "./templates";
+import { templateItems } from "./templates";
 import { isWelcome, welcome, WELCOME_FILE } from "./welcome";
 
 // Shown inside another page (Alto's Home shows a file as a widget; another app shows one with alto.embedFile): the
@@ -622,8 +623,7 @@ async function start(): Promise<Shown> {
   // A shared link has no host and would otherwise look like a device file.
   const link = await alto.liveText().catch(() => undefined);
   if (link) return { link };
-  // A page inside another with no file: a card of Alto's start page, which shows a template (the manifest's alto.templates).
-  const template = shownInside() && !(await alto.liveFile().catch(() => undefined)) && templateAsked();
+  const template = await templateOnCard(templateItems);
   if (template) return { template };
   return (await openBoard("Canvas", {
     localKey,
