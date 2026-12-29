@@ -1,6 +1,15 @@
-/* Registry's own parts. A piece's cell is Kit's, the files and their code the shared editor's,
+/* Registry's own parts. A piece's cell and the page chrome are Kit's, the files and their code the shared editor's,
    the rest the kit's (alto-ui/kit). */
-@import "../../kit/src/styles.css";
+@import "alto-ui/kit.css";
+@import "../../kit/src/styles/layout.css";
+@import "../../kit/src/styles/pieces.css";
+
+@media (max-width: 720px) {
+  /* On a phone the sides are sheets, so the main part needs less room. */
+  .stage.is-layout {
+    height: 280px;
+  }
+}
 
 .lead > code {
   padding: 1px 4px;
