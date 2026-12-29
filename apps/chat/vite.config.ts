@@ -8,13 +8,13 @@ import { staticApp } from "../static-app.vite.ts";
 // Chat's page takes nothing from anywhere but its own bundle: no script, frame, form, picture or font of another site. What it
 // shows is text, and pictures the person attached (data: and blob:). Its calls go to its own origin and, with the app's
 // token, straight to the host its file is on (packages/sdk/src/dbat.ts), which can be any host a person keeps files on: so
-// connect-src names schemes, not hosts. Styles: a part of the kit adds a <style> of its own, hence 'unsafe-inline' there.
+// connect-src names schemes, not hosts; data: is for a kept picture that is read back as a file. Styles: a part of the kit adds a <style> of its own, hence 'unsafe-inline' there.
 const csp = {
   "default-src": "'none'",
   "style-src": "'self' 'unsafe-inline'",
   "img-src": "'self' data: blob:",
   "font-src": "'self'",
-  "connect-src": "'self' https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*",
+  "connect-src": "'self' data: https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*",
   "frame-src": "'none'",
   "form-action": "'none'",
 };
