@@ -469,7 +469,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
             {!pick.app && (
               <ChoiceField label="App" media={app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />} text={choices ? (app?.name ?? "No apps yet") : undefined}>
                 {(choices ?? []).map((a) => (
-                  <MenuItem key={a.id} checked={a.id === app?.id} media={<AppIcon name={a.name} icon={a.icon} appKey={a.key} />} onClick={() => setApp(a)}>
+                  <MenuItem key={a.id} checked={a.bundleId === app?.bundleId} media={<AppIcon name={a.name} icon={a.icon} appKey={a.key} />} onClick={() => setApp(a)}>
                     <AppName name={a.name} did={a.bundleId} />
                   </MenuItem>
                 ))}

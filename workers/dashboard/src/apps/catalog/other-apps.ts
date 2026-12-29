@@ -252,7 +252,8 @@ export async function appsElsewhere(): Promise<InstalledApp[]> {
   );
   return read.filter((a) => a !== undefined);
 }
-/** `app` on this device: one of appsElsewhere is added first. */
+/** `app` on this device: one of appsElsewhere is added first, where it didn't come meanwhile. */
 export async function hereNow(app: InstalledApp): Promise<InstalledApp> {
-  return app.id.startsWith(OTHER) ? (await getApp(await addOther(app.id)))! : app;
+  if (!app.id.startsWith(OTHER)) return app;
+  return (await getApp(copyOf(await listApps(), app.bundleId)?.id ?? (await addOther(app.id))))!;
 }
