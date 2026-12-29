@@ -54,6 +54,10 @@ as the same letter, even after **Replace text** or **Format each item**. Both ke
 they receive. **Count repeats** ignores case. In **Remove duplicates**, choose **Match case** to keep
 `É` and `é` separate.
 
+When ignoring case, **Filter items**, **Remove duplicates** and **Count repeats** match the micro
+sign (`µ`) and Greek mu (`μ`) just as **Replace text** does. For example, `5 µg` followed by `5 μg`
+gives `5 µg ×2` in **Count repeats**.
+
 In **Extract details**, **Email addresses** keeps addresses such as `नमस्ते@उदाहरण.भारत` and
 `person@example.xn--p1ai` whole. It skips the whole address if the part before `@` starts or ends
 with a dot or contains `..`. The same applies if a combining mark starts the address or follows

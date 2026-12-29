@@ -352,8 +352,15 @@ export type Output = { title: string; items: string[]; counts: number[]; duplica
  */
 const oneWay = (text: string) => text.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/g, "\n");
 
-/** Lowercasing Σ produces either ς or σ depending on the surrounding letters. */
-const caseKey = (text: string) => text.toLowerCase().replaceAll("ς", "σ");
+/** Match Replace text's /iu one letter at a time. Going through uppercase joins µ and μ, and ς and σ, without expanding ß to SS. */
+function caseKey(text: string) {
+  return text.replace(/\p{Cased}/gu, (letter) => {
+    if (letter === "ı" || letter === "İ") return letter;
+    if (letter === "\uFB05") return "\uFB06"; // The two st ligatures share a simple fold but both uppercase to ST.
+    const upper = letter.toUpperCase();
+    return (upper.length === letter.length ? upper : letter).toLowerCase();
+  });
+}
 
 /** Runs the steps on `input`, the saved note or the one asked for at this run. */
 export async function run(shortcut: Shortcut, input: string, signal: AbortSignal): Promise<Output> {
