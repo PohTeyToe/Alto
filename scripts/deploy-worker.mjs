@@ -12,8 +12,6 @@
 // without them (the bundle names each file it is made of in one, and keeps those inside classes). So a file that moves,
 // or a comment that changes, deploys nothing. Only that second print decides it, never a search for what looks like a
 // comment: what is inside a string stays, and code that doesn't parse counts as it is.
-// A live version tagged before this (the file and the bundle as they were, comments and all) is still known as
-// unchanged by that older fingerprint, until a change gives it the new one.
 //
 // The tag's last 8 characters are the config's alone (the config and wrangler's version). When they match the live
 // version's, nothing wrangler deploys besides the code changed (bindings, migrations, routes, compatibility): the dry
@@ -92,43 +90,38 @@ async function upload() {
     if (!/\.m?js$/.test(file)) return code;
     return esbuild.transform(code.toString(), { loader: "js", format: "esm", minifyWhitespace: true, legalComments: "none", charset: "utf8" }).then((printed) => Buffer.from(printed.code), () => code);
   };
-  /** The fingerprint of `config` (the file's bytes, or what it parses to) and the bundle's files as `code` gives them. */
-  const fingerprintOf = async (config, code) => {
-    const hash = createHash("sha256");
-    const add = (label, data) => hash.update(`${label}\0${data.length}\0`).update(data);
-    add("wrangler", wranglerVersion);
-    add("config", config);
-    for (const f of bundle) add(`bundle/${relative(out, f)}`, await code(f));
-    if (rawConfig.assets?.directory) {
-      const assets = resolve(dirname(configPath), rawConfig.assets.directory);
-      for (const f of files(assets)) add(`assets/${relative(assets, f)}`, readFileSync(f));
-    }
-    return `${hash.digest("hex").slice(0, 16)}${createHash("sha256").update(`${wranglerVersion}\0`).update(config).digest("hex").slice(0, 8)}`;
-  };
+  const hash = createHash("sha256");
+  const add = (label, data) => hash.update(`${label}\0${data.length}\0`).update(data);
+  const config = Buffer.from(JSON.stringify(rawConfig));
+  add("wrangler", wranglerVersion);
+  add("config", config);
+  const configHash = createHash("sha256").update(`${wranglerVersion}\0`).update(config).digest("hex").slice(0, 8);
 
   const livePromise = liveVersion();
   const out = mkdtempSync(join(tmpdir(), "deploy-worker-"));
   process.on("exit", () => rmSync(out, { recursive: true, force: true }));
   await wranglerAsync(["deploy", "--dry-run", "--outdir", out]);
   const bundle = files(out).filter((f) => !f.endsWith(".map") && !f.endsWith("README.md"));
-  const fingerprint = await fingerprintOf(Buffer.from(JSON.stringify(rawConfig)), withoutComments);
-  // As versions were tagged until comments were left out of it.
-  const before = await fingerprintOf(readFileSync(configPath), (f) => readFileSync(f));
+  for (const f of bundle) add(`bundle/${relative(out, f)}`, await withoutComments(f));
   await esbuild.stop();
-  const configHashes = [fingerprint.slice(16), before.slice(16)];
+  if (rawConfig.assets?.directory) {
+    const assets = resolve(dirname(configPath), rawConfig.assets.directory);
+    for (const f of files(assets)) add(`assets/${relative(assets, f)}`, readFileSync(f));
+  }
+  const fingerprint = `${hash.digest("hex").slice(0, 16)}${configHash}`;
   const live = await livePromise;
 
-  if (live.tag === fingerprint || live.tag === before) {
+  if (live.tag === fingerprint) {
     console.log(`${rawConfig.name} is unchanged (${fingerprint}); not deploying.`);
     return { action: "unchanged", fingerprint };
   }
-  const sameConfig = token && /^[0-9a-f]{24}$/.test(live.tag ?? "") && configHashes.includes(live.tag.slice(16));
+  const sameConfig = token && /^[0-9a-f]{24}$/.test(live.tag ?? "") && live.tag.slice(16) === configHash;
   if (!sameConfig) {
     console.log(`${rawConfig.name}: ${fingerprint}, live ${live.tag ?? live.error}; its config changed: the promote deploys it whole.`);
     return { action: "deploy", fingerprint };
   }
   const main = bundle.find((f) => /\.m?js$/.test(f));
-  const inherit = !rawConfig.assets && bundle.length === 1 && configHashes.includes(live.newestTag?.slice(16));
+  const inherit = !rawConfig.assets && bundle.length === 1 && live.newestTag?.slice(16) === configHash;
   try {
     const versionId = inherit ? await apiUpload(main, fingerprint, live) : wranglerUpload(main, fingerprint, out);
     console.log(`${rawConfig.name}: ${fingerprint} uploaded as version ${versionId}, not live yet (live ${live.tag}).`);
