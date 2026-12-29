@@ -1,3 +1,4 @@
+import { nameMatch } from 'alto-ui/find';
 import { Fragment, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon, type IconName } from './icon';
 import { cx } from './shared/cx';
@@ -92,7 +93,7 @@ export const DOC_SLASH_ITEMS: DocSlashItem[] = [
 export function filterSlashItems(items: readonly DocSlashItem[], query = ''): DocSlashItem[] {
   const search = query.trim().toLowerCase();
   if (!search) return [...items];
-  return items.filter((item) => item.label.toLowerCase().includes(search) || (item.keywords ?? '').includes(search));
+  return items.filter((item) => nameMatch(`${item.label} ${item.keywords ?? ''}`, search) !== undefined);
 }
 
 /** Moves a highlight through a list of `count` rows for an arrow, Home or End key; `null` for any other key. */
