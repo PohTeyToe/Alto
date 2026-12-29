@@ -1,6 +1,8 @@
 import type { InstalledApp } from "../../lib/apps";
 import { bundleHash, bytesHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { isSigned, parseSignedBundle, verifySignatures } from "../../../../../packages/app-bundle/src/swbn/integrity";
+import { limited } from "../../lib/answer-limit";
+import { hostSilent } from "../../lib/read-hosted";
 
 /** The hash of the app's bundle (swbn/integrity.ts bytesHash): what the cloud, hosts and share links call a build. */
 export function appHash(app: Pick<InstalledApp, "bundleHash" | "bundle">): Promise<string> {
@@ -42,4 +44,15 @@ export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bun
     fetched.set(key, pending);
   }
   return pending;
+}
+
+export async function fetchBundle(url: string): Promise<ArrayBuffer> {
+  // As long as it comes: a large one takes its time on a slow line, a host that says nothing doesn't get it.
+  return limited("log", hostSilent, async (signal, heard) => {
+    const res = await fetch(url, { signal });
+    if (!res.ok) throw new Error(`Fetch failed: ${res.status} ${res.statusText}`);
+    heard();
+    const counted = res.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform: (part, to) => (heard(), to.enqueue(part)) }));
+    return new Response(counted).arrayBuffer();
+  });
 }
