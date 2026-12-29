@@ -1,5 +1,5 @@
 // Minimal manifest parser for sandbox boot verification (did, version, build, minimumBuild).
-// Kept separate from manifest.ts so boot.html doesn't bundle dashboard/server/permission schema parsers.
+// Kept separate from the full manifest parser so boot.html doesn't bundle dashboard/server/permission schema parsers.
 import { minimumBuildError, parseBuild } from "./release.ts";
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
 import { platformFields } from "./platform-key.ts";
@@ -7,11 +7,11 @@ import { platformFields } from "./platform-key.ts";
 export interface BootManifestInfo {
   /** alto.did; non-strings are stringified so they never match a DID. */
   did?: string;
-  /** "version", if present (validated by verify.ts, see release.ts). */
+  /** "version", if present (validated when a bundle is verified). */
   version?: string;
   /** alto.build, if present and a positive integer. */
   build?: number;
-  /** alto.minimumBuild, if present and valid (release.ts minimumBuildError): the lowest build that may replace this one. */
+  /** alto.minimumBuild, if present and valid (minimumBuildError): the lowest build that may replace this one. */
   minimumBuild?: number;
   /** Why alto.build or alto.minimumBuild was refused, when present but malformed. */
   buildError?: string;
@@ -121,8 +121,8 @@ export function linkManifest(html: string, path: string): string {
 /**
  * Where an app's manifest may be, in order: the page's link (manifestPath), then /manifest.webmanifest and
  * /manifest.json. Only for builds already installed that link none (Board 0.0.429 and before, and the did:key Board):
- * new builds are signed and minted only with the link (packages/cli/dev/commands.mjs, workers/cloud/apps/publishing/mint-core.ts). Remove the two
- * fallbacks on Jan 12, 2027 (AUI-843), with the did:key Board in unlisted-apps.ts.
+ * new builds are signed and minted only with the link. Remove the two
+ * fallbacks on Jan 12, 2027 (AUI-843), with the did:key Board among the unlisted apps.
  */
 export function manifestPaths(html: string, primary: string): string[] {
   const linked = manifestPath(html, primary);

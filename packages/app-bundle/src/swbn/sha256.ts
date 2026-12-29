@@ -1,5 +1,5 @@
-// SHA-256 without WebCrypto, for code that must stay synchronous: pack.ts
-// hashes each file (sections.ts) while it builds a bundle, and the head parses where WebCrypto can't wait, in the
+// SHA-256 without WebCrypto, for code that must stay synchronous: the packer
+// hashes each file while it builds a bundle, and the head parses where WebCrypto can't wait, in the
 // browser and in Node alike.
 
 const K = Uint32Array.from([

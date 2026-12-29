@@ -9,15 +9,15 @@
 //   (one picked while Alto had a developer mode) reads as none: Alto's own serves the role.
 //
 // "ai-gateway": the app that serves other apps' AI calls with the person's provider keys. The host sends it each call
-// in the AI SDK gateway's wire protocol (workers/cloud/ai/gateway.ts), with the calling app's identity, which the host proves
-// and the shell never sets (workers/cloud/roles.ts).
+// in the AI SDK gateway's wire protocol, with the calling app's identity, which the host proves
+// and the shell never sets.
 //
-// "assistant": the app Alto opens from its face, in the panel beside what is open (assistant.ts). The role
-// gives it that place, while the panel is open a glance at what is in front, and alto.drafts (app-drafts.ts), which makes
+// "assistant": the app Alto opens from its face, in the panel beside what is open. The role
+// gives it that place, while the panel is open a glance at what is in front, and alto.drafts, which makes
 // apps for the person. The cloud never calls it.
 //
-// "store": the app Alto opens from Explore's places (store-role.ts). It alone may ask Alto to add an app by its DID, and hear
-// which of the apps it names are on this device (app-install.ts). The cloud never calls it.
+// "store": the app Alto opens from Explore's places. It alone may ask Alto to add an app by its DID, and hear
+// which of the apps it names are on this device. The cloud never calls it.
 
 export const ROLES = {
   "ai-gateway": {
@@ -39,12 +39,12 @@ export const ROLES = {
   },
 } as const;
 
-/** Alto's own assistant, Chat, by its DID: it serves the role while no app holds it (public-apps.ts CHAT_ENTRY). */
+/** Alto's own assistant, Chat, by its DID: it serves the role while no app holds it (CHAT_ENTRY). */
 export const OWN_ASSISTANT = "did:web:alto-os.com:apps:chat";
 
 /** An app of Alto's own, by its DID. Mint's are under the same host, and none of them. */
 const ALTO_APP = /^did:web:(alto-os\.com|appos\.assistant-ui\.workers\.dev):apps:[a-z0-9-]+$/;
-/** Whether `did` is one: only in these does the person's assistant work in files so far (workers/cloud/agents/assistant-files.ts). */
+/** Whether `did` is one: only in these does the person's assistant work in files so far. */
 export const isAltoApp = (did: string): boolean => ALTO_APP.test(did);
 
 export type RoleName = keyof typeof ROLES;
@@ -55,7 +55,7 @@ export const isRole = (v: unknown): v is RoleName => typeof v === "string" && Ob
  * Who may hold each role: "any" app that says it can, or only these first-party ones, by exact DID. Not a prefix: Mint
  * gives every store's apps DIDs on Alto's own host (did:web:<host>:mint:<store>:<app>), so a host prefix would let any
  * Mint publisher's app hold a role, and an AI gateway sees every app's prompts. An assistant sees no more than the
- * glance (assistant.ts), so anyone's app may be one.
+ * glance, so anyone's app may be one.
  */
 export const ROLE_APPS: Record<RoleName, readonly string[] | "any"> = {
   "ai-gateway": [
@@ -77,7 +77,7 @@ export const lacksHome = (role: RoleName, app: { home?: true }): boolean => role
 
 /**
  * Whether this device offers `app` for `role` in Settings, and runs it as the assistant: it says it can, it may, the
- * person added it themselves (nothing else brought it, first-open.ts), and, for the assistant, it has a home file.
+ * person added it themselves (nothing else brought it), and, for the assistant, it has a home file.
  */
 export function canHoldRole(role: RoleName, app: { bundleId: string; roles?: RoleName[]; home?: true; fromLink?: string }): boolean {
   return app.bundleId.startsWith("did:") && !!app.roles?.includes(role) && mayHoldRole(role, app.bundleId) && !lacksHome(role, app) && !app.fromLink;
@@ -102,19 +102,19 @@ export function parseRoles(v: unknown): RoleName[] | undefined {
 export interface RolesState {
   /** Each role's holder by DID; a role that isn't here is the built-in one's. */
   holders: Partial<Record<RoleName, string>>;
-  /** Their assistant may read the agents on their computers: experimental, and only where it is switched on (workers/cloud/agents/sessions/assistant-line.ts). */
+  /** Their assistant may read the agents on their computers: experimental, and only where it is switched on. */
   hosts?: true;
-  /** Their assistant may work in the file in front: only where it is switched on (workers/cloud/shell-entry.ts rolesRoute). */
+  /** Their assistant may work in the file in front: only where it is switched on (rolesRoute). */
   files?: true;
 }
 
 /**
- * The protocol a role holder serves. "ai-gateway": POST <path> in the AI SDK gateway's wire protocol
- * (workers/cloud/ai/gateway.ts), language models only. The path is versioned so the protocol can grow (a trustedAI call's
+ * The protocol a role holder serves. "ai-gateway": POST <path> in the AI SDK gateway's wire protocol,
+ * language models only. The path is versioned so the protocol can grow (a trustedAI call's
  * destination rule, such as "only Anthropic, zero retention", is the next step: reserved, not sent yet).
  */
 export const AI_GATEWAY_PATH = "/alto/ai-gateway/v1/language-model";
-/** Where the holder says which question the person is to be asked before another provider answers an app (packages/ai/src/providers.ts OtherProvider, or null): POST { asked? }. */
+/** Where the holder says which question the person is to be asked before another provider answers an app (OtherProvider, or null): POST { asked? }. */
 export const AI_INSTEAD_PATH = "/alto/ai-gateway/v1/instead";
 /** On each call to the holder: what the person said to that question for the calling app, "google,!openai", or "none" yet. */
 export const AI_INSTEAD_HEADER = "ai-gateway-instead";

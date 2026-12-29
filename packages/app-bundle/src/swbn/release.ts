@@ -95,7 +95,7 @@ export function minimumBuildError(minimumBuild: unknown, build: number | undefin
 }
 
 /**
- * What a copy's origin keeps of the builds that ran there (workers/sandbox/src/store.ts, boot.ts), which only goes up:
+ * What a copy's origin keeps of the builds that ran there, which only goes up:
  * `floor`, the lowest build it may run now (the highest of each stored build's alto.minimumBuild, or its build), and
  * `top`, the highest build that ran; `hashes`, the hash of the .wbn of every build at or above `floor` that ran, so that
  * a build number names one bundle, below `top` too (after a rollback). Entries below `floor` go as it rises.
@@ -127,7 +127,7 @@ export function asRanBuilds(raw: unknown): RanBuilds | undefined {
   return { ...(floor !== undefined ? { floor } : {}), ...(top ? { top } : {}), ...(hashes ? { hashes } : {}) };
 }
 
-/** Why a copy that ran `ran` refuses `release` (`hash`: its bundle's, integrity.ts bytesHash), with the code; undefined if it may run it. */
+/** Why a copy that ran `ran` refuses `release` (`hash`: its bundle's, bytesHash), with the code; undefined if it may run it. */
 export function ranRefuses(ran: RanBuilds | undefined, release: Release, hash: string): { message: string; code: "rollback" | "same-build" } | undefined {
   if (!ran) return undefined;
   const build = parseBuild(release.build);
@@ -160,7 +160,7 @@ export function ranAfter(ran: RanBuilds | undefined, release: Release, hash: str
 }
 
 /**
- * `ran` with its floor raised to `floor`, the DID document's (identity.ts buildFloorFromDidDocument), when that is
+ * `ran` with its floor raised to `floor`, the DID document's (buildFloorFromDidDocument), when that is
  * higher: one record for a copy that has none yet. Entries below the new floor go, as in ranAfter.
  */
 export function withFloor(ran: RanBuilds | undefined, floor: number | undefined): RanBuilds | undefined {

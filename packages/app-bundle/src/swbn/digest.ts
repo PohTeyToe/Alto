@@ -1,5 +1,5 @@
 // Hashes, hex and byte equality, with WebCrypto only: one copy for the dashboard, the sandbox, the cloud and the host
-// kit (which exports sha512Hex). verify.ts adds a bundle's hash, bundleHash.
+// kit (which exports sha512Hex). Verification adds a bundle's hash, bundleHash.
 
 export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>));
@@ -26,7 +26,7 @@ export async function sha256Hex(bytes: Uint8Array | ArrayBuffer): Promise<string
 }
 
 /**
- * Whether `a` and `b` hold the same bytes. Long ones (a whole bundle: pack.ts) go four bytes at a time when both start on
+ * Whether `a` and `b` hold the same bytes. Long ones (a whole bundle) go four bytes at a time when both start on
  * a 4-byte boundary; for a hash, making the two word views costs more than it saves.
  */
 export function equal(a: Uint8Array, b: Uint8Array): boolean {
