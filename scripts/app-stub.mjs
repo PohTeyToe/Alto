@@ -62,6 +62,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { attach as attachStatewireNode } from "statewire/node";
 import { unclaimedResponse } from "statewire/host-internal";
+import { readMcpListing } from "./app-stub/read-mcp-listing.mjs";
 import { stubServer } from "./app-stub/vite.ts";
 import { isPlatformHeader } from "../packages/protocol/src/cloud-headers.ts";
 
@@ -225,11 +226,11 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     configureServer(s) {
       s.middlewares.use("/__alto/actors", served(filesCall));
       // The listing a build writes where alto.mcpListing names (mcp-listing.mjs), for a page that reads its own: what
-      // this stub's MCP server lists now. Imported when asked for: that module imports this one.
+      // this stub's MCP server lists now.
       if (typeof manifest.alto?.mcpListing === "string" && /^[\w.-]+$/.test(manifest.alto.mcpListing))
         s.middlewares.use(
           `/${manifest.alto.mcpListing}`,
-          served(async (req, res) => sendJson(res, 200, await (await import("./mcp-listing.mjs")).readMcpListing(`http://${req.headers.host}`, `apps/${app}`))),
+          served(async (req, res) => sendJson(res, 200, await readMcpListing(`http://${req.headers.host}`, `apps/${app}`))),
         );
       s.middlewares.use(
         "/__alto/actor",
