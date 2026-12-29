@@ -12,7 +12,7 @@ import { onActivity, workInFlight } from "./work";
 interface PwaState {
   /** A new version is installed and waiting for a reload. */
   updateReady: boolean;
-  /** The person put its bar in the header away (UpdateBar): until a newer one. */
+  /** The person put its toast away (updates/update.tsx): until a newer one. */
   updateDismissed: boolean;
 }
 
@@ -121,7 +121,7 @@ async function register() {
       if (runs) return current(sw);
       pending(sw);
       // A tab left open keeps no old Alto: the update applies at once when nothing is in use, else when the page is
-      // next hidden, with Update in the header meanwhile. Open apps come back (tabs are kept) and relaunch.
+      // next hidden, with its toast (updates/update.tsx) meanwhile. Open apps come back (tabs are kept) and relaunch.
       applyWhenQuiet();
     };
     void check();
@@ -183,7 +183,7 @@ let moved = false;
 /**
  * The new version took over this page. A tab that agrees now (decided from its state at this moment) reloads into it.
  * One in use, whether it activated the update, took its agreement back, or never saw the update arrive, stays as it
- * is with Update in the header, and reloads on Update or once it is hidden and its work done (agree).
+ * is with the update's toast, and reloads on Update or once it is hidden and its work done (agree).
  */
 async function claimed(sw: ServiceWorker) {
   const reload = (agreed || activating) && !inUseNow();
@@ -313,7 +313,7 @@ function current(sw: ServiceWorker) {
 }
 
 /**
- * The version this page would move to, and Update in the header with it: set together, always here. A change of version drops
+ * The version this page would move to, and its toast with it: set together, always here. A change of version drops
  * any agreement or activation aimed at the one before (a worker a newer one replaced, or none now) and lets its lock
  * go; for a new version, this page holds it back again until it agrees.
  */
@@ -349,7 +349,7 @@ export function applyUpdate() {
   setTimeout(() => activating || location.reload(), RELOAD_WAIT_MS);
 }
 
-/** Puts Update away in the header until a newer version. This one still applies as it would: hidden, or at the next load. */
+/** Puts the update's toast away until a newer version. This one still applies as it would: hidden, or at the next load. */
 export const dismissUpdate = () => set({ updateDismissed: true });
 
 /** Running as an installed app (Home Screen on iOS, or a desktop window). */

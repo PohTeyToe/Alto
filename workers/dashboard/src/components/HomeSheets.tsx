@@ -1,6 +1,7 @@
 // Home's apps, as a grid and as a list, and Home's sheets. Shared dialogs live in Dialog.tsx.
 import { useRef, useState } from "react";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
+import { FileName } from "./FileName";
 import { IconButton, ghostButton } from "./Button";
 import { Dialog, dialogActions } from "./Dialog";
 import { AppIcon } from "./AppIcon";
@@ -43,6 +44,8 @@ export interface AppsItem {
   /** One of the person's apps: its id, which a shell icon's key isn't ("files" is the Files app's). */
   appId?: string;
   name: string;
+  /** A file's, shown after its name (FileName.tsx). */
+  ext?: string;
   icon?: string;
   appKey: string;
   /** Its state in a word, as a badge on its icon and before its line in the list: "Opening…". */
@@ -77,7 +80,7 @@ export interface AppsItem {
    * it can't be shown (`state`). Welcome's has `picture` instead of either (WelcomeCard.tsx). A folder's card lists what it holds (`rows`, the first few). The list
    * shows it as any icon.
    */
-  widget?: { size: "small" | "medium" | "large"; state?: "shown" | "failed"; picture?: ReactNode; rows?: Pick<AppsItem, "key" | "name" | "icon" | "appKey" | "folder">[] };
+  widget?: { size: "small" | "medium" | "large"; state?: "shown" | "failed"; picture?: ReactNode; rows?: Pick<AppsItem, "key" | "name" | "ext" | "icon" | "appKey" | "folder">[] };
 }
 
 /** An item's picture: its app's icon, a file's too; or a folder's, as Browse has it. */
@@ -199,7 +202,7 @@ export function AppGrid({ items, className = "", label = "Apps", drag: listDrag,
                       widget.rows.map((row) => (
                         <span key={row.key} className="widget-row flex items-center gap-2 min-w-0 text-[length:12px] leading-[16px] [&>span:last-child]:overflow-hidden [&>span:last-child]:text-ellipsis [&>span:last-child]:whitespace-nowrap">
                           <Tile a={row} />
-                          <span>{row.name}</span>
+                          <span><FileName name={row.name} ext={row.ext} /></span>
                         </span>
                       ))
                     ) : (
@@ -213,13 +216,13 @@ export function AppGrid({ items, className = "", label = "Apps", drag: listDrag,
                     widget.state !== "shown" && <Skeleton width="100%" height="100%" radius={0} />
                   )}
                 </span>
-                <span className={appLabel}>{a.name}</span>
+                <span className={appLabel}><FileName name={a.name} ext={a.ext} /></span>
               </>
             ) : (
               <>
                 <Tile a={a} />
                 {a.update && <span className="update-badge absolute top-0 left-[calc(50%_+_var(--icon,72px)_/_2_-_10px)] w-3.5 h-3.5 border-2 border-background rounded-[50%] bg-badge [.home-grid_&]:top-3" aria-hidden="true" title={`Update available: ${a.update}`} />}
-                <span className={appLabel}>{a.name}</span>
+                <span className={appLabel}><FileName name={a.name} ext={a.ext} /></span>
                 {a.status && <span className="status-badge absolute top-[calc(var(--icon)_-_13px)] py-px px-1.5 rounded-full bg-background [box-shadow:0_0_0_1px_var(--tile-edge)] text-foreground text-[length:11px] leading-[14px] font-book [.home-grid_&]:top-[calc(var(--icon)_+_3px)]">{a.status}</span>}
               </>
             )}
@@ -249,7 +252,7 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
               <Tile a={a} />
             </span>
             <span className={appRowText}>
-              <span className="app-row-title [.home-column_&]:text-[length:13px] [.home-column_&]:leading-[18px] overflow-hidden text-ellipsis whitespace-nowrap text-body leading-body font-normal">{a.name}</span>
+              <span className="app-row-title [.home-column_&]:text-[length:13px] [.home-column_&]:leading-[18px] overflow-hidden text-ellipsis whitespace-nowrap text-body leading-body font-normal"><FileName name={a.name} ext={a.ext} /></span>
               {(a.update || a.status || a.description) && (
                 // What the app is, on one line: an app's description leads with a sentence short enough to fit
                 // (Dashboard's snippet).

@@ -36,8 +36,9 @@ export function useAppUpdate(): (() => void) | undefined {
     const timer = setInterval(ask, ASK_MS);
     return () => clearInterval(timer);
   }, []);
-  return ready ? () => void altoDesktop()?.restartToUpdate?.() : undefined;
+  return ready ? restart : undefined;
 }
+const restart = () => void altoDesktop()?.restartToUpdate?.();
 
 /** Where the app draws its own part about this Mac: the Agents tab itself (its src/rules.ts isAgents), in a copy that has one. */
 export const THIS_MAC_PATH = "/agents";

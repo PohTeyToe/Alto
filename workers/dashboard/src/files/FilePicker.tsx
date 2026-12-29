@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { FileName } from "../components/FileName";
 import { Dialog, dialogActions } from "../components/Dialog";
 import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
@@ -50,8 +51,7 @@ const fileCount = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 /** A name with its app's extension after it, dimmed: for show, never part of the name. */
 const Named = ({ name, ext }: { name: string; ext?: string }) => (
   <span className={pickerRowName}>
-    {name}
-    {ext && <span className="picker-ext text-muted-foreground">.{ext}</span>}
+    <FileName name={name} ext={ext} />
   </span>
 );
 

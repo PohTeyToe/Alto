@@ -8,7 +8,7 @@ import { setDefaultHost } from "../lib/live-workers/saved-hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import { grantsOf, requestPermission } from "../permissions/permissions";
 import { shownName } from "../lib/shown-name";
-import { applyUpdate, usePwa } from "../lib/pwa";
+import { useUpdate } from "../updates/update";
 import { openSettings } from "../settings/open";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION, SOURCE } from "../name";
@@ -77,7 +77,7 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
   const { accounts, cloud, saved } = useAccounts();
   const { signInLabel } = useCloudSignIn();
   const navigate = useNavigate();
-  const { updateReady } = usePwa();
+  const update = useUpdate();
   const shown = useSyncExternalStore(onThemeChanged, theme);
   return (
     <Menu label={PRODUCT_NAME} anchor={anchor} side={side} sideOffset={sideOffset} align={align} className="min-w-[min(max(220px,var(--radix-dropdown-menu-trigger-width)),100vw_-_16px)]" onClose={onClose}>
@@ -107,9 +107,9 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
         </MenuItem>
       )}
       <MenuSeparator />
-      {updateReady && (
-        <MenuItem icon="refresh" onClick={applyUpdate}>
-          Reload to update
+      {update && (
+        <MenuItem icon="refresh" onClick={update.run}>
+          {update.label}
         </MenuItem>
       )}
       <MenuItem icon="settings-01" onClick={() => openSettings()}>

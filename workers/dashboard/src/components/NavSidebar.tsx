@@ -1,4 +1,5 @@
 import { createContext, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { FileName, extOf } from "./FileName";
 import { canRename, changeFile } from "../files/change-file";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { LazyPart } from "./ErrorBoundary";
@@ -20,7 +21,7 @@ import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAp
 import { openHomeFile, type HomeFile } from "../lib/files";
 import { MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { altoDesktop } from "../lib/alto-desktop";
-import { applyUpdate, usePwa } from "../lib/pwa";
+import { useUpdate } from "../updates/update";
 import { useHomeView } from "../lib/home-view";
 import { failed } from "../lib/say";
 import { signIn } from "../lib/sign-in";
@@ -323,7 +324,7 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
         </>
       }
       foot={
-        // The person (a guest's Sign in without the arrows a name has, as the page's corner has it), and beside them Update, while a new version waits, and on a Mac Alto for Mac, except in it.
+        // The person (a guest's Sign in without the arrows a name has, as the page's corner has it), and beside them Update, while a new version waits whose toast was put away, and on a Mac Alto for Mac, except in it.
         <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0 [&>.sidebar-account:has(.guest-figure)>svg]:hidden">
           <Person onHome={onHome} />
           <Update />
@@ -368,13 +369,13 @@ function Person({ onHome }: { onHome: boolean }) {
   );
 }
 
-/** Update available, while a new version of Alto waits: a press loads it. As quiet as the buttons beside it, but in blue. */
+/** A new version of Alto, once its toast was put away (updates/update.tsx): a press loads it. As quiet as the buttons beside it, but in blue. */
 function Update() {
-  const { updateReady } = usePwa();
-  if (!updateReady) return null;
+  const update = useUpdate();
+  if (!update?.dismissed) return null;
   return (
     <div className={`${flatBar} [&&]:[--bar-icon:var(--kit-tint-ink)] [&&_button:hover]:[--bar-icon:var(--kit-tint-ink)]`}>
-      <IconButton icon="refresh" label="Update available" tip={`Update available: reload ${PRODUCT_NAME}`} onClick={applyUpdate} />
+      <IconButton icon="refresh" label={update.label} tip={update.label} onClick={update.run} />
     </div>
   );
 }
@@ -669,7 +670,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
           </More>
         }
       >
-        {r.name}
+        <FileName name={r.name} ext={extOf(r.file)} />
       </SidebarItem>
     ) : r.kind === "app" ? (
       appRow(r.app)
@@ -769,7 +770,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
                 </More>
               }
             >
-              {file.title}
+              <FileName name={file.title} ext={extOf(file)} />
             </SidebarItem>
             );
           })}

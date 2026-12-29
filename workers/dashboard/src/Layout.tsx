@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { TabName } from "./components/FileName";
 import { TabSelection, useTabSlide } from "./components/Tabs";
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
@@ -8,7 +9,6 @@ import { IconButton } from "./components/Button";
 import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./install/DropToInstall";
 import { InstallLink } from "./install/InstallLink";
-import { UpdateBar } from "./updates/UpdateBar";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { serviceWorkers } from "../../sandbox/src/service-worker";
 import { signInProblem } from "./lib/sign-in-problem";
@@ -525,7 +525,6 @@ export function Layout() {
               </div>
               {/* The tabs keep some of the row: past that the pinned agents' names give way. */}
               <div className="flex-none max-w-[60%] flex items-center gap-1 ml-auto">
-                <UpdateBar />
                 <PinnedAgents />
                 {/* Alto Desktop's own page has the corner taken: there the assistant's button is in the row. So it is over an open app where the person may have no keys for it: on a phone, and on a touch screen. */}
                 {thisMac && <AssistantButton open={sidebar.open} always />}
@@ -973,7 +972,7 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
         onAuxClick={(e) => e.button === 1 && close(e)}
       >
         <TabIcon info={info} name={name} id={id} size={14} />
-        <span className={appTabName}>{name}</span>
+        <span className={appTabName}><TabName info={info} /></span>
         {info?.dev && <span className="dev-tag flex-none h-4 py-0 px-1.5 rounded-full bg-accent-soft text-caption leading-[16px] font-book text-accent-ink select-none">dev</span>}
         <TabBadge count={count} />
       </NavLink>

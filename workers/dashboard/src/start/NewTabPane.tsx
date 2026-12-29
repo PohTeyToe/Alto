@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { FileName, extOf } from "../components/FileName";
 import { AltoFace } from "../components/AltoFace";
 import { CreateWidget, type WidgetSize } from "../components/CreateWidget";
 import { AppIcon } from "../components/AppIcon";
@@ -74,7 +75,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
         return tab ? { tab } : undefined;
       },
     });
-    const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, picture: <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />, open: async () => ({ tab: await openHomeFile(file) }) });
+    const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, ext: extOf(file), picture: <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />, open: async () => ({ tab: await openHomeFile(file) }) });
     const pinned = pinnedThings(pins, apps, files, folders).map((p) => ("app" in p ? appThing(p.app) : "file" in p ? ofFile(p.file) : ofFolder(p.folder)));
     // Which files are an app itself, not a file of it (live-files.ts), or its home file: among what was used last, the app's tile stands for those.
     const here = files.flatMap((f) => f.liveFile ?? []);
@@ -235,8 +236,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                   >
                     <HitIcon icon={h.icon} />
                     <span className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-                      {h.name}
-                      {h.ext && <span className="text-(color:--kit-ink-3)">.{h.ext}</span>}
+                      <FileName name={h.name} ext={h.ext} />
                       {h.within && <span className="text-(color:--kit-ink-3)"> in {h.within}</span>}
                     </span>
                     <span className="flex-none text-caption leading-caption text-(color:--kit-ink-3)">{h.group}</span>

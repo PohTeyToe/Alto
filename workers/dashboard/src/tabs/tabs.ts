@@ -474,6 +474,8 @@ export interface TabInfo {
   /** The tab is a file of its app, not the app itself (its home file, its start page). */
   file?: boolean;
   title: string;
+  /** A file's, shown after its name (components/FileName.tsx). */
+  ext?: string;
   error?: string;
   /** A build made on this machine (`alto push`, the Dev page): its tab says "dev". */
   dev?: boolean;

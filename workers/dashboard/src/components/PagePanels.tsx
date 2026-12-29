@@ -4,6 +4,7 @@
 // the top bar (Layout.tsx, MorePanel.tsx).
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { FileName } from "./FileName";
 import { listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../lib/apps";
 import { useAssistant } from "../lib/assistant";
 import { mine } from "../lib/brought";
@@ -32,7 +33,7 @@ import { useHomeDrag } from "./useHomeDrag";
 import { barFocus, barInPanel, flatBar, floatBar, iconLift, switchToggle } from "./looks";
 import { Tooltip } from "./Tooltip";
 
-export type Thing = { key: string; name: string; picture: ReactNode; open: () => Promise<Where | undefined> };
+export type Thing = { key: string; name: string; /** A file's, shown after its name (FileName.tsx). */ ext?: string; picture: ReactNode; open: () => Promise<Where | undefined> };
 
 export const appThing = (app: AppSummary): Thing => ({
   key: appPin(app.id),
@@ -61,11 +62,11 @@ export function useApps(): AppSummary[] | undefined {
 // A thing's tile: its picture, as large as the list around it says (--icon), over its name.
 const tile = `w-full h-auto flex flex-col items-center gap-2 pt-3 pb-2 px-1 border-0 rounded-[14px] bg-transparent text-ink text-ui leading-ui [font-family:inherit] font-normal outline-none active:bg-kit-press ${iconLift}`;
 
-export function Tile({ thing, onPick, ...button }: { thing: Pick<Thing, "name" | "picture">; onPick: (e: MouseEvent) => void } & Pick<ComponentProps<"button">, "onContextMenu" | "onPointerDown">) {
+export function Tile({ thing, onPick, ...button }: { thing: Pick<Thing, "name" | "ext" | "picture">; onPick: (e: MouseEvent) => void } & Pick<ComponentProps<"button">, "onContextMenu" | "onPointerDown">) {
   return (
     <button type="button" className={tile} onClick={onPick} {...button}>
       {thing.picture}
-      <span className="flex-none max-w-full overflow-hidden text-ellipsis whitespace-nowrap">{thing.name}</span>
+      <span className="flex-none max-w-full overflow-hidden text-ellipsis whitespace-nowrap"><FileName name={thing.name} ext={thing.ext} /></span>
     </button>
   );
 }

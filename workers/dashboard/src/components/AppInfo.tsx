@@ -5,6 +5,7 @@
 // where it can run in one, and its code; and what is known of it, a fact a line. Then, where the app has them: what it
 // may use, where its builds come from, and what it offers agents.
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { FileName, extOf } from "./FileName";
 import { LazyPart } from "./ErrorBoundary";
 import { AppIcon } from "./AppIcon";
 import { IconButton, ghostButton } from "./Button";
@@ -346,7 +347,7 @@ function Held({ app, files: all, tree, onOpen, keeps }: { app: AppSummary; files
                   <span className={newAppCard} aria-hidden>
                     <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
                   </span>
-                  {f.title}
+                  <FileName name={f.title} ext={extOf(f)} />
                   <small>{fileMeta(f)}</small>
                   {on.map((which) => (
                     <small key={which}>{UNDOES[which].on(f)}</small>

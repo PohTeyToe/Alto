@@ -1,6 +1,7 @@
 // The right side of Search (QuickOpen.tsx): the row the pointer or the keys are on, large, with what it is and what Enter does.
 // An app's picture from Explore, a file itself, live and only to see, or a page of the shell's as it is; of anything else its icon.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { FileName } from "./FileName";
 import { picture } from "../../explore/picture";
 import { fileShown, type HomeFile } from "../lib/files";
 import { useLiveFile } from "./FileWidgets";
@@ -37,8 +38,7 @@ export function FoundPreview({ hit }: { hit: Hit }) {
       <div className="flex items-start gap-4 px-1">
         <div className="flex-1 min-w-0" aria-live="polite">
           <p className="m-0 text-ink text-[length:18px] leading-6 [overflow-wrap:anywhere]">
-            {hit.name}
-            {hit.ext && <span className="text-(color:--kit-ink-3)">.{hit.ext}</span>}
+            <FileName name={hit.name} ext={hit.ext} />
           </p>
           <p className="m-0 mt-1 text-kit-ink-2 text-ui leading-ui text-pretty">{hit.meta}</p>
         </div>

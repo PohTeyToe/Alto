@@ -3,6 +3,7 @@
 // and what is the page's own; and Settings' panes, which open over the page. It is a sheet on a phone. Its code comes as it first opens.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SidebarItem } from "alto-ui/kit/sidebar";
+import { TabName } from "./FileName";
 import { onAppsChanged } from "../lib/apps";
 import { pickedApp, useAssistant } from "../lib/assistant";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
@@ -125,7 +126,7 @@ function TabRow({ id, front, onPick, onClose }: { id: string; front: boolean; on
   const name = info?.name ?? "…";
   return (
     <SidebarItem media={<TabIcon info={info} name={name} id={id} size={16} />} selected={front} onClick={onPick} end={onClose && <IconButton size="sm" className="size-7!" icon="cancel-01" label={`Close ${name}`} onClick={onClose} />}>
-      {name}
+      <TabName info={info} />
     </SidebarItem>
   );
 }

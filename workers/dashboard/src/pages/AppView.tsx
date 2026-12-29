@@ -196,12 +196,14 @@ function tabInfoOf(
   const verified = extra?.verified ?? shown.sandbox?.identity;
   const timing = extra?.timing;
   const name = liveFile ? liveFileTitle(liveFile, shown) : shown.name;
+  const file = !!liveFile && !isAppItself(shown, liveFile, all);
   const publisher = publisherLabel({ ...shown, verifiedId: verified?.id }).text;
   return {
     name,
     icon: shown.icon,
     appKey: shown.key,
-    file: !!liveFile && !isAppItself(shown, liveFile, all),
+    file,
+    ext: file ? shownExtension({ ext: shown.extension }, name) : undefined,
     error: extra?.error ?? undefined,
     dev: isDevBuild(shown),
     app: { did: shown.bundleId, name: shown.name },

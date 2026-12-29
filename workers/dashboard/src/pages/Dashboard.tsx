@@ -1,4 +1,7 @@
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { shownExtension } from "alto-ui/file-kinds";
+import { extOf } from "../components/FileName";
+import { PageToast } from "../components/Said";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useAddMenu } from "../apps/NewApp";
 import { Invited } from "../share/Invited";
@@ -45,7 +48,7 @@ import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, accountNow, isUnread, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
 import { guestDraftsOn } from "../lib/guest";
 import { signIn, signingIn } from "../lib/sign-in";
-import { Toasts, type Toast } from "alto-ui/kit/toasts";
+import type { Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../lib/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
@@ -616,7 +619,7 @@ export function Dashboard() {
     if (pin.kind === "folder") {
       const inside = [
         ...folders.filter((d) => d.host === pin.host && d.parent === pin.id).map((d) => ({ key: d.id, name: d.name, appKey: d.id, folder: { color: d.color } })),
-        ...files.filter((f) => f.host === pin.host && f.folder === pin.id).map((f) => ({ key: f.key, name: f.title, icon: f.app.icon, appKey: f.app.key })),
+        ...files.filter((f) => f.host === pin.host && f.folder === pin.id).map((f) => ({ key: f.key, name: f.title, ext: extOf(f), icon: f.app.icon, appKey: f.app.key })),
       ];
       const folder = folders.find((d) => d.host === pin.host && d.id === pin.id);
       icons.set(pin.key, {
@@ -646,6 +649,7 @@ export function Dashboard() {
     icons.set(pin.key, {
       key: pin.key,
       name: f?.title ?? pinName(pin),
+      ext: f ? extOf(f) : app && "extension" in app ? shownExtension({ ext: app.extension }, pinName(pin)) : undefined,
       icon: app?.icon,
       appKey: pin.app ?? pin.key,
       running: !!f?.liveFile && tabs.includes(f.liveFile.id),
@@ -860,7 +864,7 @@ export function Dashboard() {
       onPointerCancel={held.onPointerCancel}
       onPointerMove={held.onPointerMove}
     >
-      <Toasts toasts={error ? [error] : []} top="calc(var(--header-h) + 8px)" onClose={() => setError(null)} />
+      <PageToast toast={error} onClose={() => setError(null)} />
       <Invited account={account} onAccept={openerOfAccepted} />
       {/* Home's own shape once it is known, loading again (a pull): its icons and widgets where they are; until then, any. */}
       <SkeletonReveal

@@ -8,6 +8,7 @@ import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
 import { findByName } from "alto-ui/find";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { FileName } from "./FileName";
 import { AppIcon } from "./AppIcon";
 import { IconButton } from "./Button";
 import { FoundPreview } from "./FoundPreview";
@@ -255,8 +256,7 @@ function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSea
       >
         <HitIcon icon={h.icon} />
         <span className="flex-auto min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-          {h.name}
-          {h.ext && <span className="text-(color:--kit-ink-3)">.{h.ext}</span>}
+          <FileName name={h.name} ext={h.ext} />
           {h.within && <span className="text-(color:--kit-ink-3)"> in {h.within}</span>}
         </span>
       </button>

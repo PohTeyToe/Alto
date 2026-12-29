@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { PreviewCard } from "alto-ui/kit/preview-card";
+import { TabName } from "../components/FileName";
 import { lay, panesOf, release } from "../components/LiveTab";
 import { IconPicture, PagePicture } from "../components/RowPicture";
 import { keepOpening, useOpenings, useShowing } from "../lib/opening";
@@ -36,7 +37,7 @@ const mainOf = (el: Element) => el.closest(".shell")!.querySelector<HTMLElement>
 const rolls = (id: string) => isPageId(id) || id === NEW_TAB_ID;
 
 export function TabPreview({ peek: { id, tab, out } }: { peek: Peek }) {
-  const name = useTabInfo(id)?.name ?? "…";
+  const info = useTabInfo(id);
   const tabs = [HOME_TAB_ID, ...useTabs()];
   // The tab it is on, and the ones it came from while what was live of them goes.
   const [ids, setIds] = useState([id]);
@@ -63,7 +64,7 @@ export function TabPreview({ peek: { id, tab, out } }: { peek: Peek }) {
       out={out}
       faces={tabs.map((of) => ({ key: of, face: (near) => near && <Face id={of} on={of === id} /> }))}
       front={ids.filter((of) => !rolls(of)).map((of) => <Live key={of} id={of} on={of === id} first={of === first} />)}
-      foot={name}
+      foot={<TabName info={info} />}
     />,
     tab.closest(".shell")!,
   );

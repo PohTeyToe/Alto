@@ -6,6 +6,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
+import { TabName } from "../components/FileName";
 import { HOME_TAB_ID, isPageId, isPagePane } from "./tab-ids";
 import { reorderTabs, useTabInfo } from "./tabs";
 import { Icon } from "../components/Icon";
@@ -437,7 +438,7 @@ function Card({ id, front, onPick, onPress, onMenu, onClose }: { id: string; fro
       </div>
       <div className="flex items-center gap-1.5 h-8 pl-1 pr-7 text-ui leading-ui [--icon:14px] [&_.icon-tile]:rounded-xs [&>svg]:flex-none" aria-hidden>
         <TabIcon info={info} name={name} id={id} size={14} />
-        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"><TabName info={info} /></span>
       </div>
       {/* Over the card, not around it: a page drawn in it has links of its own. */}
       <a

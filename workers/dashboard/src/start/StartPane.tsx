@@ -1,5 +1,6 @@
 import { lazy, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { FileName, extOf } from "../components/FileName";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { AccountButton } from "../components/HeaderMenus";
@@ -433,7 +434,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               <>
               {/* The page: the file's name as its title, and its app's icon small under it. */}
               <span className="start-page [--icon:16px] flex-1 min-w-0 flex flex-col items-start gap-2 pt-3 px-3 pb-0 rounded-[var(--radius-md)_var(--radius-md)_0_0] bg-background text-left [transition:translate_250ms_cubic-bezier(0.22,1,0.36,1)] [button.start-card:hover:not(:disabled)_&]:[translate:0_-2px] [&_.icon-tile]:flex-none [&_.icon-tile]:rounded-[24%] motion-reduce:[transition:none]!">
-                <span className="start-page-title max-w-full [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden wrap-anywhere text-[length:15px] leading-[19px] font-book tracking-[-0.01em]">{o.entry.name}</span>
+                <span className="start-page-title max-w-full [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden wrap-anywhere text-[length:15px] leading-[19px] font-book tracking-[-0.01em]"><FileName name={o.entry.name} ext={extOf(o.file)} /></span>
                 <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
               </span>
               </>
@@ -457,7 +458,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           aria-expanded={menu?.file === o}
           onClick={(e) => setMenu(menu?.file === o ? null : { anchor: e.currentTarget, file: o })}
         />
-        <span className="start-card-name block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-[20px]">{o.entry.name}</span>
+        <span className="start-card-name block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-[20px]"><FileName name={o.entry.name} ext={extOf(o.file)} /></span>
         {/* Where it is, as a small picture (the cloud, this device, another host: its name is the picture's label, and in
            words too for another host, as all of those have one picture), then its folder and when it was opened here. */}
         <span className="start-card-meta flex items-center justify-center gap-1 min-w-0 py-0 px-1 text-caption text-muted-foreground [&_svg]:flex-none">
