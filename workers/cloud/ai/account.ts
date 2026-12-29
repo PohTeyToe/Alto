@@ -1,5 +1,5 @@
 // One AiAccount Durable Object per signed-in user: their AI key, encrypted,
-// and what each app may spend of it (workers/dashboard/src/lib/ai-spend.ts). The cloud's AI
+// and what each app may spend of it (packages/ai/src/limits.ts). The cloud's AI
 // gateway (workers/cloud/ai/gateway.ts) serves a user's calls with their key, never a shared
 // one, and only within the app's daily limit.
 //

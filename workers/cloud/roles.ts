@@ -162,7 +162,7 @@ export interface AiGrant {
 }
 
 /**
- * The question the shell is to ask before another provider answers `caller` (ai-spend.ts OtherProvider), as the holder has
+ * The question the shell is to ask before another provider answers `caller` (packages/ai/src/providers.ts OtherProvider), as the holder has
  * it now: a key added since leaves none. With no holder, Alto's built-in AI's. `answer`: what the person said to it before.
  */
 export async function insteadOf(exports: any, user: string, caller: string): Promise<{ question: OtherProvider; answer?: boolean } | null> {

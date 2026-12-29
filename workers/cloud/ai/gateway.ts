@@ -61,7 +61,7 @@ export interface CallBudget {
    * the app's limit has left (fitCall), and what the call holds till it ends, the most it may cost; or why not.
    */
   authorize(cost: CallCost): Promise<{ apiKey: string; maxOutputTokens: number; held: number } | Refusal>;
-  /** Once an authorized call ends, however it ends: what it cost in micro-dollars (workers/dashboard/src/lib/ai-spend.ts). */
+  /** Once an authorized call ends, however it ends: what it cost in micro-dollars (packages/ai/src/pricing.ts). */
   end(micros: number): Promise<void>;
 }
 

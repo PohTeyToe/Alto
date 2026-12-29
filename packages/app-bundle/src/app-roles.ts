@@ -102,7 +102,7 @@ export interface RolesState {
  * destination rule, such as "only Anthropic, zero retention", is the next step: reserved, not sent yet).
  */
 export const AI_GATEWAY_PATH = "/alto/ai-gateway/v1/language-model";
-/** Where the holder says which question the person is to be asked before another provider answers an app (ai-spend.ts OtherProvider, or null): POST { asked? }. */
+/** Where the holder says which question the person is to be asked before another provider answers an app (packages/ai/src/providers.ts OtherProvider, or null): POST { asked? }. */
 export const AI_INSTEAD_PATH = "/alto/ai-gateway/v1/instead";
 /** On each call to the holder: what the person said to that question for the calling app, "google,!openai", or "none" yet. */
 export const AI_INSTEAD_HEADER = "ai-gateway-instead";
