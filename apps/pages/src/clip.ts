@@ -176,9 +176,13 @@ function cellsOf(line: string): string[] {
 const ruled = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line) && line.includes("-") && line.includes("|");
 
 const ROW = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
-/** A dotted date would lose its first number as a list item. A whole date after the marker belongs to the item. */
+/**
+ * A dotted date would lose its first number as a list item, also with words or a time after it ("2026. 12. 29. 14:00").
+ * A whole date after the marker belongs to the item ("1. 2026. 12. 29.", "1. 29. 12. 2026"): it has its year in full,
+ * and the marker isn't one.
+ */
 const dated = (row: RegExpExecArray) =>
-  /^\s*\d+\.\s+\d+\.(\s|$)/.test(row[0]) && !/^\d+\.\s+\d+\.\s+\d+\b/.test(row[5]!);
+  /^\s*\d+\.\s+\d+\.(\s|$)/.test(row[0]) && (row[3]!.length === 4 || !/^(?:\d{4}\.\s+\d+\.\s+\d+|\d{1,2}\.\s+\d{1,2}\.\s+\d{4})\b/.test(row[5]!));
 const DIVIDER = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
 const spaces = (indent: string) => indent.replace(/\t/g, "  ");
 /** Escape these lines inside a list's item so a blank line or a nested list can still end it. */
