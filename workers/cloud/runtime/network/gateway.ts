@@ -11,16 +11,21 @@ import { aiGrant, aiBudget } from "../../ai/budget";
  * globalOutbound for app code: https to the hosts its alto.network lists, or to any public host ("public").
  * An app server's (props.user, the signed-in caller) also reaches Alto's AI gateway: requests to
  * the Vercel AI Gateway host with Alto's key (workers/cloud/ai/gateway.ts), unless its build's alto.apis (props.apis) leaves
- * out "ai": a ceiling the shell keeps for the page too, refused here before any grant or role is read.
+ * out "ai": a ceiling the shell keeps for the page too, refused here before any grant or role is read. None for a call
+ * that says it is from a file that is only shown (props.cap).
  */
 export class Gateway extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
-    const { allow, app, user, apis } = this.ctx.props as { allow: Network; app: string; user?: string; apis?: Api[] };
+    const { allow, app, user, apis, cap } = this.ctx.props as { allow: Network; app: string; user?: string; apis?: Api[]; cap?: "viewer" };
     const url = new URL(request.url);
     if (user && isAltoGatewayCall(request)) {
       if (!declares(apis, "ai")) {
         log("ai", { app, status: 403, refused: "not-declared" });
         return refusalResponse({ status: 403, type: "invalid_request_error", code: "not-declared", message: notDeclared("ai") });
+      }
+      if (cap) {
+        log("ai", { app, status: 403, refused: "read-only" });
+        return refusalResponse({ status: 403, type: "invalid_request_error", code: "read-only", message: "This file is only shown here, and uses no AI. Open the file to use it." });
       }
       // The person's AI gateway app, when one holds the role, with this server's app as the caller.
       const isCall = /^\/v\d+\/ai\/language-model$/.test(url.pathname) && request.method === "POST";

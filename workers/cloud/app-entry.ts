@@ -310,7 +310,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const device = request.headers.get(DEVICE_HEADER) ?? "";
     // The platform's, as the x-alto-client-* headers are (forwardedHeaders): app code never sees them in its URL.
     url.search = withoutParams(url.search, CLIENT_PARAMS);
-    if (target.kind === "server") return this.#server(request, url, claims, hash, target.path, !direct && claims.via !== "cli");
+    if (target.kind === "server") return this.#server(request, url, claims, hash, target.path, !direct && claims.via !== "cli", cap);
     if (target.kind === "network") {
       // The shell runs this build on the person's device: what it may reach is theirs to allow (server-network.ts).
       if (claims.via === "cli") return fail("shell-only", "Only Alto itself says which build a person runs.", 403);
@@ -669,9 +669,14 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    * one stateless Worker per build, secrets revision, runtime version and user (the loader's key). It gets the app's
    * secrets as env, the verified user's id in the app (people.ts) as x-alto-user, and the network its
    * manifest lists plus Alto's AI gateway (Gateway, props.user). A call its person's shell didn't send (`fromShell`)
-   * runs only a build whose network adds no host to what they allowed (server-network.ts).
+   * runs only a build whose network adds no host to what they allowed (server-network.ts). A call that says it
+   * is from a file that is only shown (`cap`, the page's own word: ROLE_CAP_HEADER) only reads: GET and HEAD, x-alto-roles
+   * saying "viewer", and no AI.
    */
-  async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string, fromShell: boolean): Promise<Response> {
+  async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string, fromShell: boolean, cap: "viewer" | undefined): Promise<Response> {
+    // An app's server knows no roles, so what it does for a viewer can't be left to it: such a call only reads.
+    const write = !["GET", "HEAD"].includes(request.method);
+    if (cap && write) return fail("read-only", "This file is only shown here, so its app's server is only read from. Open the file to use it.", 403);
     const started = Date.now();
     const kept = await storageDid(this.ctx.exports, claims.aud);
     const store = appStore(this.ctx.exports, kept);
@@ -702,19 +707,19 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const userTag = (await sha256Hex(new TextEncoder().encode(claims.sub))).slice(0, 32);
     // The config, the platform's modules in it, but the app's code (its bundle's hash) and the bindings (the secrets' rev, the user) is in the id.
     const config = { compatibilityDate: COMPATIBILITY_DATE, mainModule: "alto-server.js", limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests } };
-    const worker = this.env.LOADER.get(`alto-server:${configVersion({ ...config, modules: serverModules("") })}:${hash}:${secrets.rev}:${userTag}`, async () => ({
+    const worker = this.env.LOADER.get(`alto-server:${configVersion({ ...config, modules: serverModules("") })}:${hash}:${secrets.rev}:${userTag}${cap ? `:${cap}` : ""}`, async () => ({
       ...config,
       modules: serverModules(code),
       env: { AI_GATEWAY_API_KEY: ALTO_GATEWAY_KEY, ...secrets.values },
       globalOutbound: this.ctx.exports.Gateway({
-        props: { allow: record.network, app: record.did, user: claims.sub, ...(record.apis ? { apis: record.apis } : {}) },
+        props: { allow: record.network, app: record.did, user: claims.sub, ...(record.apis ? { apis: record.apis } : {}), ...(cap && { cap }) },
       }),
       tails: [this.ctx.exports.Tail({ props: { app: record.did } })],
     }));
     const headers = forwardedHeaders(request);
     headers.set("x-alto-user", await this.#idIn(kept, claims.sub));
+    if (cap) headers.set("x-alto-roles", cap);
     const target = new URL(path + url.search, `https://${claims.lbl}.apps.auiusercontent.com`);
-    const write = !["GET", "HEAD"].includes(request.method);
     let res: Response;
     try {
       res = await worker.getEntrypoint().fetch(new Request(target, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" }));
