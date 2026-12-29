@@ -486,7 +486,7 @@ export type Listed = About & { file: AppFile };
  */
 const LISTED = "pages:list";
 const lists = (() => {
-  let now: { pages?: Listed[]; failed?: string } = {};
+  let now: { pages?: Listed[]; names?: Listed[]; failed?: string } = {};
   let pending: Promise<Listed[]> | undefined;
   /** A list was asked for, and what it brought went with a sign-out: it is read again once somebody is there. */
   let asked = false;
@@ -499,7 +499,12 @@ const lists = (() => {
   const reload = () => {
     if (pending) return;
     asked = true;
-    const read = (pending = listPages());
+    const read = listPages((names) => {
+      if (pending !== read) return false;
+      if (!now.pages && names.length) show({ names });
+      return true;
+    });
+    pending = read;
     read.then(
       (pages) => {
         if (pending !== read) return;
@@ -544,22 +549,26 @@ const lists = (() => {
 /** How long a page has to say what it is. The list waits for each, and is read once at a time: an answer that got lost would hold it up for good. */
 const ABOUT_MS = 8_000;
 /** Pinned pages first, then the one opened or changed last. */
-async function listPages(): Promise<Listed[]> {
+async function listPages(ready: (names: Listed[]) => boolean): Promise<Listed[]> {
   const files = await alto.files.list();
+  const names = files.map((file) => ({ file, title: file.name, icon: "", pinned: false, parent: "" }));
+  if (!ready(names)) return [];
+  let timer: ReturnType<typeof setTimeout>;
+  const deadline = new Promise<undefined>((done) => (timer = setTimeout(done, ABOUT_MS)));
   const pages = await Promise.all(
-    files.map(async (file): Promise<Listed> => {
-      const named = { file, title: file.name, icon: "", pinned: false, parent: "" };
+    names.map(async (named): Promise<Listed> => {
+      const { file } = named;
       if (!file.actor) return named;
       // One that can't be asked, or doesn't answer, is still listed, by its file's name.
       try {
-        const about = await Promise.race([alto.liveWorkers.open(file.actor).then((page) => page.call<About>("about")), new Promise<never>((_, late) => setTimeout(late, ABOUT_MS))]);
-        // Its own title, as its bar has it: one with none is Untitled there, whatever its file is called.
-        return { file, ...about };
+        const read = alto.liveWorkers.open(file.actor).then((worker) => worker.call<About>("about"));
+        const about = await Promise.race([read, deadline]);
+        return about ? { file, ...about } : named;
       } catch {
         return named;
       }
     }),
-  );
+  ).finally(() => clearTimeout(timer));
   const at = (p: Listed) => p.file.openedAt ?? p.file.updatedAt ?? 0;
   return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
 }
@@ -603,7 +612,7 @@ function tree(pages: Listed[]): (Listed & { depth: number })[] {
  * The person's pages for a list of them: what was listed last on this device at once, and read again whenever `reload`
  * is called (as the list is shown). `failed`: why they couldn't be read, while there are none to show.
  */
-function usePages(): { pages?: Listed[]; failed?: string; reload: () => void } {
+function usePages() {
   const now = useSyncExternalStore(lists.on, lists.now);
   return useMemo(() => ({ ...now, reload: lists.reload }), [now]);
 }
@@ -727,12 +736,12 @@ function MoveParents({ all, page, move }: { all: ReturnType<typeof tree>; page: 
  * The person's pages, in the panel the app's own button opens, in the kit's sidebar rows: those pinned under their own
  * label, then all of them as a tree. A press opens one in its tab, and each has a menu of its own: pin it, add a page
  * under it, move it under another, delete it. `here`: the page this is. `onChange`: an edit to one of the pages. What
- * was listed last shows at once and is read again; with nothing kept yet, rows wait in its place.
+ * was listed last shows at once and is read again; with nothing kept yet, the file names come before the pages' own titles.
  */
 function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; say: (text: string, problem?: boolean) => void }) {
-  const { pages, failed, reload } = usePages();
+  const { pages, names, failed, reload } = usePages();
   useEffect(reload, [reload]);
-  const all = useMemo(() => tree(pages ?? []), [pages]);
+  const all = useMemo(() => tree(pages ?? names ?? []), [pages, names]);
   if (!pages && failed)
     return (
       <div className="alone page-list-none" role="alert">
@@ -766,7 +775,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
         icon={p.icon ? undefined : File01Icon}
         media={p.icon ? <PageMark icon={p.icon} /> : undefined}
         selected={p.file.actor === here}
-        end={p.file.actor ? menu(p) : undefined}
+        end={pages && p.file.actor ? menu(p) : undefined}
         onClick={() => void (p.file.actor !== here && alto.files.open(p.file.address).catch(problem))}
       >
         {p.title || "Untitled"}
@@ -776,7 +785,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
   const pinned = all.filter((p) => p.pinned);
   return (
     <SkeletonReveal
-      loading={!pages}
+      loading={!pages && !names}
       skeleton={
         <div className="page-rows">
           {[52, 38, 64, 44].map((width) => (
