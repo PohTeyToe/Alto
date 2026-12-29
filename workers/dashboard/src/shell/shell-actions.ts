@@ -66,6 +66,15 @@ export function mayAct(appId: string, now = Date.now()): boolean {
   return ok;
 }
 
+/**
+ * An app's way to a sheet of the shell's, for a request that only sometimes asks (sandbox.ts makes it): `seen` settles
+ * once its person sees the frame; `count` counts the sheet as it opens, and throws when the app is over its limit.
+ */
+export interface SheetGate {
+  seen(): Promise<void>;
+  count(): void;
+}
+
 export const RATE_LIMITED = `Too many requests to Alto at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
 
 /**

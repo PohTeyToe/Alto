@@ -2,7 +2,8 @@ import { fileHost, onShellHost } from "../../../../../packages/sdk/src/page/dbat
 import { clientMetadata } from "../../../client-metadata";
 import { dbatSignInUrl, hostFrom, returnFrom, returnNote, stillHere } from "./connect-wait";
 import { remoteBroker, brokerStatus, frameRemote, restartBroker, waitForBroker, missedLately } from "./remote";
-import { connectPrompts } from "./prompts";
+import { connectPrompts, type ConnectPrompt } from "./prompts";
+import type { SheetGate } from "../../shell/shell-actions";
 
 const connecting = new Map<string, Promise<boolean>>();
 
@@ -63,32 +64,40 @@ function forgetReturn(): void {
 }
 
 /**
- * For an app whose file is on another host whose broker refused this shell (login_required, consent_required): asks
- * the person to connect that host (ConnectPrompt), and Continue leaves for its sign-in (this page comes back after,
- * and the app asks again). True once the host hands out tokens; one question per host at a time; false when there is
- * nothing to connect or the person says no. `shows`: an app's call, which asks only once its person sees it and within
- * its limit (sandbox.ts showing); the host is looked at again after that wait.
+ * For an app whose file is on another host that hands this shell no token: asks the person to connect that host
+ * (ConnectPrompt). True once the host hands out tokens; false when there is nothing to connect or the person says no.
+ * One sheet per host at a time: a call that finds one open shares its answer.
+ *
+ * A host whose broker refused (login_required, consent_required): Continue leaves for its sign-in (this page comes
+ * back after, and the app asks again). A host whose broker never spoke here: a sheet only when this browser is what
+ * keeps it out, Chrome's local network check (a home server on a tailnet, its permission not granted). The shell's CSP
+ * lets every host's /dbat/frame in (csp.ts), and frameRemote frames a broker nowhere else, so the CSP never keeps one
+ * out. A host that is offline or slow gets no sheet (the app shows its plain offline state), and that sheet shows once
+ * per host per session, Cancel included. Its Continue asks the host from this page (which brings up the browser's
+ * question), then frames its broker again; true once the broker speaks, and a host that wants a sign-in gets that
+ * sheet at the app's next call.
  */
-export function connectHost(actor: string | undefined, shows?: () => Promise<void>): Promise<boolean> {
-  if (onShellHost(actor)) return Promise.resolve(false);
+export async function connectHost(actor: string | undefined, gate: SheetGate): Promise<boolean> {
+  if (onShellHost(actor)) return false;
   const host = fileHost(actor, location.origin);
   // A host found to have no broker at all: nothing the person can connect.
-  if (!host || missedLately(host)) return Promise.resolve(false);
-  const word = brokerStatus(host);
-  if (word === "ready") return Promise.resolve(true);
-  let pending = connecting.get(host);
-  if (!pending && !word) {
-    pending = reachHost(host).then((r) => r === "reached").finally(() => connecting.delete(host));
-    connecting.set(host, pending);
-  }
-  if (!pending) {
-    if (shows) return shows().then(() => connectHost(actor));
-    pending = (async () => {
+  if (!host || missedLately(host)) return false;
+  if (brokerStatus(host) === "ready") return true;
+  const open = connecting.get(host);
+  if (open) return open;
+  // A host whose broker never spoke and that this browser doesn't keep out, or that was asked about: no sheet.
+  if (!brokerStatus(host) && (askedThisSession(host) || !localNetworkKeptOut(await localNetworkState()))) return false;
+  return askToConnect(host, gate, async () => {
+    const network = brokerStatus(host) ? undefined : await localNetworkState();
+    // Read together, with no wait after: the sheet opens on what is true now.
+    if (missedLately(host)) return false;
+    const word = brokerStatus(host);
+    if (word === "ready") return true;
+    if (word) {
       const broker = remoteBroker(host);
       if (!broker) return false;
-      const [went] = await connectPrompts.ask({
-        host: new URL(host).host,
-        reason: word!,
+      return {
+        reason: word,
         // The host's own sign-in, in this tab (@alto-os/shell's DbatBroker.signIn); back to this page after.
         go: () => {
           try {
@@ -98,16 +107,59 @@ export function connectHost(actor: string | undefined, shows?: () => Promise<voi
           }
           broker.signIn();
         },
-      });
-      if (!went) return false;
-      // Continue: this page is leaving, and its app asks again when it comes back. One still here (Back from the host,
-      // or no sign-in page to go to) didn't connect: its call fails as it was, and Connect may ask again.
-      await stillHere(window, LEAVE_MS);
-      forgetReturn();
-      return false;
-    })().finally(() => connecting.delete(host));
-    connecting.set(host, pending);
-  }
+        // Continue: this page is leaving, and its app asks again when it comes back. One still here (Back from the
+        // host, or no sign-in page to go to) didn't connect: its call fails as it was, and Connect may ask again.
+        after: async (went) => {
+          if (!went) return false;
+          await stillHere(window, LEAVE_MS);
+          forgetReturn();
+          return false;
+        },
+      };
+    }
+    if (!localNetworkKeptOut(network) || askedThisSession(host)) return false;
+    let reached: Promise<boolean> | undefined;
+    return {
+      reason: "unreachable",
+      ...(network === "denied" ? { blocked: true } : {}),
+      opened: () => noteAsked(host),
+      go: () => {
+        reached = (async () => {
+          // From the click: Chrome asks the person about the local network for a request this page makes itself.
+          const answered = await fetch(`${host}/.well-known/openid-configuration`, { credentials: "omit", cache: "no-store" }).then(
+            (r) => r.ok,
+            () => false,
+          );
+          return answered && restartBroker(host);
+        })();
+      },
+      after: async (went) => !!went && !!reached && waitForBroker(host, reached),
+    };
+  });
+}
+
+/** A Connect sheet to open: the prompt's own fields, `opened` as it goes up, and what its answer comes to. */
+type ConnectSheet = Pick<ConnectPrompt, "reason" | "blocked" | "go"> & { opened?: () => void; after: (went: boolean) => Promise<boolean> };
+
+/**
+ * The only way to a Connect sheet. It opens once the asking app's person sees the app (`gate`), on what `sheet` reads
+ * then: the sheet, or the answer when none is needed any more. It counts as one of that app's shell actions as it
+ * opens; a call that finds the host's sheet open shares it and counts nothing.
+ */
+async function askToConnect(host: string, gate: SheetGate, sheet: () => Promise<ConnectSheet | boolean>): Promise<boolean> {
+  await gate.seen();
+  const ask = await sheet();
+  if (typeof ask === "boolean") return ask;
+  const open = connecting.get(host);
+  if (open) return open;
+  gate.count();
+  ask.opened?.();
+  const { opened: _, after, ...prompt } = ask;
+  const pending = connectPrompts
+    .ask({ host: new URL(host).host, ...prompt })
+    .then(([went]) => after(!!went))
+    .finally(() => connecting.delete(host));
+  connecting.set(host, pending);
   return pending;
 }
 
@@ -139,41 +191,6 @@ function noteAsked(host: string): void {
 
 /** Whether this browser keeps this page from the person's local network (its permission not granted), so a host there can't be reached until they allow it. */
 const localNetworkKeptOut = (network: PermissionState | undefined) => network === "prompt" || network === "denied";
-
-/**
- * "Connect <host>" for a host whose broker never spoke here, only when this browser is what keeps it out: Chrome's
- * local network check (a home server on a tailnet, its permission not granted). The shell's CSP lets every host's
- * /dbat/frame in (csp.ts), and frameRemote frames a broker nowhere else, so the CSP never keeps one out. A host that is
- * offline or slow gets no sheet ("offline": the app shows its plain offline state), and the sheet shows once per host
- * per session, Cancel included. Continue's click asks the host from this page (which brings up the browser's
- * question), then frames its broker again; "reached" once the broker speaks, so the app asks again (and a host that
- * wants a sign-in gets that sheet next).
- */
-async function reachHost(host: string): Promise<"reached" | "declined" | "offline"> {
-  const network = await localNetworkState();
-  if (!localNetworkKeptOut(network)) return "offline";
-  if (askedThisSession(host)) return "declined";
-  noteAsked(host);
-  const blocked = network === "denied";
-  let reached: Promise<boolean> | undefined;
-  const [went] = await connectPrompts.ask({
-    host: new URL(host).host,
-    reason: "unreachable",
-    ...(blocked ? { blocked: true } : {}),
-    go: () => {
-      reached = (async () => {
-        // From the click: Chrome asks the person about the local network for a request this page makes itself.
-        const answered = await fetch(`${host}/.well-known/openid-configuration`, { credentials: "omit", cache: "no-store" }).then(
-          (r) => r.ok,
-          () => false,
-        );
-        return answered && restartBroker(host);
-      })();
-    },
-  });
-  if (!went || !reached) return "declined";
-  return (await waitForBroker(host, reached)) ? "reached" : "declined";
-}
 
 /** Whether a host the app's file is on is out of reach for no reason the person can fix here (offline, slow). */
 export async function hostOffline(actor: string | undefined): Promise<boolean> {

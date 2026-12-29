@@ -26,7 +26,7 @@ import { addByDid, takeBundle } from "../../../apps/install/app-install";
 import { requestStorage } from "../../../lib/storage";
 import { agentsCall, appDids, type AgentsWatch } from "../../../agents/sessions/agent-start";
 import { listDevApps } from "../../../developer/dev-store";
-import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_NEW_APP, OPEN_FORK, type ForkAsk, OPEN_SHARE, type ShareAsk } from "../../../shell/shell-actions";
+import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_NEW_APP, OPEN_FORK, type ForkAsk, OPEN_SHARE, type ShareAsk, type SheetGate } from "../../../shell/shell-actions";
 import { NO_NEW_LINKS, liveFileUrl } from "../../../files/livefile/protocol";
 import { updateNow } from "../../../apps/updates/now";
 import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../upload-files";
@@ -85,8 +85,8 @@ export async function cloudRequest(
   press?: Press,
   /** The frame only draws (picture.ts). */
   picture = false,
-  /** Before a request that only sometimes asks the person puts its sheet before them: sandbox.ts showing. */
-  shows: () => Promise<void> = async () => {},
+  /** For a request that only sometimes asks the person: the frame's way to that sheet. None: a caller that sends no such request. */
+  gate: SheetGate = { seen: async () => {}, count: () => {} },
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). What an app does by itself as it opens is let go quietly (picture.ts).
@@ -276,7 +276,7 @@ export async function cloudRequest(
       const actor = liveFile ? liveFile.actor : named;
       if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("no-file", "Agent sessions open files in the Alto cloud, and this page runs none.");
       if (!(await requestPermission(current, "agents"))) throw new CloudError("denied", `${current.name} isn't allowed to use your agent sessions. Allow it in Settings or App info.`);
-      return agentsCall(current, { lw: actor, ...(named ? { app: appDids(current) } : {}) }, msg, agents, shows);
+      return agentsCall(current, { lw: actor, ...(named ? { app: appDids(current) } : {}) }, msg, agents, gate);
     }
     case "alto:drafts-create":
     case "alto:drafts-read":
@@ -462,7 +462,7 @@ export async function cloudRequest(
       // broker again. Only the shell's question and the host's own page: the app learns only whether to ask again.
       {
         const actor = await callActor(msg.to, liveFile?.actor);
-        const connected = await connectHost(actor, shows);
+        const connected = await connectHost(actor, gate);
         // Out of reach for no reason the person can fix here: the app shows its plain offline state, not a sheet.
         return connected ? { connected } : { connected, ...((await hostOffline(actor)) ? { offline: true } : {}) };
       }

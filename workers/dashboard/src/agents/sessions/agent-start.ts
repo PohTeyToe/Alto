@@ -39,7 +39,7 @@ import { firstPartyDids } from "../../../app-moves";
 import { shownName } from "../../lib/shown-name";
 import type { Asker } from "../../files/trash/delete-question";
 import { isChoice, PROVIDER_NAMES, sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
-import { OPEN_AGENT_SESSION } from "../../shell/shell-actions";
+import { OPEN_AGENT_SESSION, type SheetGate } from "../../shell/shell-actions";
 
 /** A session as an app sees it (@alto-os/sdk's AgentSession). */
 export interface AppAgentSession {
@@ -199,7 +199,7 @@ async function sessionCalled(app: InstalledApp, file: AgentsFile, id: string) {
  * The file in session `id`, its agent hearing it: at once where it is open already, else only once the person picks a
  * session in Alto's picker (`id` picked first). The session joined, or null when they cancel.
  */
-async function attach(app: InstalledApp, file: AgentsFile, id: string | undefined, shows: () => Promise<void>): Promise<AppAgentSession | null> {
+async function attach(app: InstalledApp, file: AgentsFile, id: string | undefined, gate: SheetGate): Promise<AppAgentSession | null> {
   /** `picked`: the person chose it just now. A session Alto says has the file open is joined, and nothing is signed for it. */
   const join = async (sid: string, picked = false) => {
     const view = await (picked ? attachPicked : attachInSession)(sid, await asOpened(app, file));
@@ -208,7 +208,8 @@ async function attach(app: InstalledApp, file: AgentsFile, id: string | undefine
   const open = id !== undefined && (await sessionCalled(app, file, id));
   if (open) return join(open.view.id);
   // From here it asks the person, or says there is nothing to ask about.
-  await shows();
+  await gate.seen();
+  gate.count();
   const [{ sessions }, hosts] = await Promise.all([listSessions(), listHosts()]);
   const all = sessions.map((s) => seen(s, hosts, file));
   // The session the app names may have closed the file since: by the id any of its DIDs knew it by.
@@ -274,7 +275,7 @@ export interface AgentsWatch {
 const asCloudError = (e: unknown) => (e instanceof SessionError ? new CloudError(e.code, e.message) : e);
 
 /** One alto.agents call from the frame of `app` on `file` (a LiveWorker in the Alto cloud), granted "agents". */
-export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Record<string, unknown>, frame?: AgentsWatch, shows: () => Promise<void> = async () => {}): Promise<Record<string, unknown>> {
+export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Record<string, unknown>, frame: AgentsWatch | undefined, gate: SheetGate): Promise<Record<string, unknown>> {
   try {
     if (msg.type === "alto:agents-list") {
       // Apps take one that isn't in it for ended, and let go of it: never said while one that may be the file's is unknown.
@@ -310,7 +311,7 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
     }
     if (msg.type === "alto:agents-attach") {
       if (msg.session !== undefined && typeof msg.session !== "string") throw new CloudError("bad-request", "alto.agents.attach: id is a session's id, as alto.agents gave it.");
-      return { session: await attach(app, file, msg.session, shows) };
+      return { session: await attach(app, file, msg.session, gate) };
     }
     if (msg.type === "alto:agents-detach") {
       const id = typeof msg.session === "string" ? msg.session : "";

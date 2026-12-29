@@ -39,7 +39,7 @@ import { say } from "../../lib/say";
 import { appVisible } from "../../lib/pwa";
 import { askToRaiseLimit, askToSetUpAi, refreshAccountGrants, requestPermission } from "../permissions/permissions";
 import { declares, notDeclared } from "../../../../../packages/app-bundle/src/swbn/manifest";
-import { mayAct, RATE_LIMITED, isShellAction } from "../../shell/shell-actions";
+import { mayAct, RATE_LIMITED, isShellAction, type SheetGate } from "../../shell/shell-actions";
 import { askInstead } from "../../lib/ai-instead";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../lib/theme";
@@ -346,11 +346,18 @@ export function launch(
   /**
    * Runs `act`, which puts something of the shell's before the person (a dialog, a sheet, a tab, its words) for this
    * app: once they see the frame, and within the app's limit (shell-actions.ts). Every message that does so goes through
-   * here, or, where it needs the person's press in the frame, through refusal below: nothing else asks mayAct.
+   * here, through `gate` (a request that only sometimes asks), or, where it needs the person's press in the frame,
+   * through refusal below: nothing else asks mayAct.
    */
+  const gate: SheetGate = {
+    seen: () => seen,
+    count: () => {
+      if (!mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
+    },
+  };
   const showing = async <T>(act: () => T | Promise<T>): Promise<T> => {
-    await seen;
-    if (!mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
+    await gate.seen();
+    gate.count();
     return act();
   };
   /** Why what the app asks for isn't opened now: no press of the person's in its frame (`needs` says so), or over its limit. Synchronous, so the press still counts for the browser. */
@@ -752,7 +759,7 @@ export function launch(
       const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
       const actor = shares ? await moveIn() : undefined;
       if (!actor) {
-        const said = await cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture, () => showing(() => {}));
+        const said = await cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture, gate);
         return markSpace && msg.type === "alto:hello" ? { ...said, markSpace } : said;
       }
       await openShare(app, actor, liveFile && (liveFile.title || app.name));
