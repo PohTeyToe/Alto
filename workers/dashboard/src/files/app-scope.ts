@@ -12,7 +12,7 @@ import { assistantNow } from "../agents/assistant/assistant";
 import { backendApp, chatNames, liveWorkersByHost } from "../lib/backend";
 import { filesOfApp, filesUnread, ownCloudFolders, liveWorkerLink, ownCloudTree } from "../lib/cloud";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
-import { loadFileTree } from "../lib/files";
+import { loadFileTree } from "./listing/tree";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "../lib/live-files";
 import type { LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";

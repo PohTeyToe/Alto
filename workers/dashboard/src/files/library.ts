@@ -24,7 +24,7 @@ import { CLOUD, purgeAt } from "../lib/live-workers/model";
 import { addHost, loadHosts } from "../runtime/live-workers/saved-hosts";
 import { listDevApps, promotedApp } from "../developer/dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "../lib/delete-question";
-import { filesSoFar, findFile, hostsOf, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp } from "../lib/files";
+import { openApp } from "../lib/files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker/picker";
 import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "../lib/pinned";
@@ -57,6 +57,7 @@ import { fileIndex } from "./listing/file-index";
 import { liveFileForLiveWorker, openHomeFile } from "./opening/open-file";
 import type { TrashFile } from "./trash/entries";
 import { canLeave, deleteFile, deleteKind, leaveFile, purgeFiles, restoreFile } from "./trash/actions";
+import { filesSoFar, findFile, hostsOf, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer } from "./listing/tree";
 
 /**
  * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as

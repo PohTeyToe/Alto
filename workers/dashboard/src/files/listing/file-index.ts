@@ -6,7 +6,7 @@ import { personHere } from "../../lib/person-here";
 import type { FileIndex } from "../../../../../packages/sdk/src/index.ts";
 import { type FileHost, DEVICE, hostLabel, fileLocation } from "../location";
 import type { HomeFile, HostFolder } from "./entries";
-import type { ListingState } from "../../lib/files";
+import type { ListingState } from "./tree";
 
 // --- The Files app
 

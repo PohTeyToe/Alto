@@ -12,7 +12,7 @@ import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { alone, errorLine, pageGrows } from "../components/looks";
 import { dropCloudTreeCache, useAccount } from "../lib/cloud";
-import { loadTrash, SESSIONS_UNREAD } from "../lib/files";
+import { loadTrash, SESSIONS_UNREAD } from "../files/listing/tree";
 import { purgeAt } from "../lib/live-workers/model";
 import { failed } from "../lib/say";
 import { endedWhy } from "../agents/sessions/session-client";

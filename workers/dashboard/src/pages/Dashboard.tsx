@@ -50,7 +50,7 @@ import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
 import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import type { TrashEntry } from "../lib/backend";
-import { listedSoFar, findFile, findOpen, type ListingState } from "../lib/files";
+import { findOpen } from "../lib/files";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { showHome } from "../shell/home/first-picture";
@@ -69,6 +69,7 @@ import { homeFiles, type HomeFile, type HostFolder, type HostName } from "../fil
 import { fileShown, openHomeFile } from "../files/opening/open-file";
 import { newFile } from "../files/create";
 import { trashFiles } from "../files/trash/entries";
+import { listedSoFar, findFile, type ListingState } from "../files/listing/tree";
 
 const emptyButton = "min-h-9 text-inherit!";
 

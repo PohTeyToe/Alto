@@ -18,7 +18,7 @@ import { picture } from "../../../explore/picture";
 import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
 import { onAppsChanged } from "../../lib/apps";
 import { CloudError, useAccount } from "../../lib/cloud";
-import { stillComing, type FileTree } from "../../lib/files";
+import { stillComing, type FileTree } from "../../files/listing/tree";
 import { appOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../../files/library";
 import { openOther, OTHER } from "./other-apps";
 import { usePinned } from "../../lib/pinned";
