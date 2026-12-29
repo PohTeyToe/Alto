@@ -2,10 +2,10 @@
 // see, as a sheet of paper that comes up on its app's colors, over its name and when it was used. The file runs once its
 // card is in sight; until then, and where it can't be shown, the sheet has its app's icon.
 import { useEffect, useRef, useState } from "react";
-import type { HomeFile } from "../lib/files";
-import { AppIcon } from "./AppIcon";
-import { FileName, extOf } from "./FileName";
-import { LiveFile } from "../shell/sidebar/RowPicture";
+import type { HomeFile } from "../../lib/files";
+import { AppIcon } from "../../components/AppIcon";
+import { FileName, extOf } from "../../components/FileName";
+import { LiveFile } from "../../shell/sidebar/RowPicture";
 
 /** How long the cards are there before a file runs: a page that is only passed through runs none. */
 const REST_MS = 250;

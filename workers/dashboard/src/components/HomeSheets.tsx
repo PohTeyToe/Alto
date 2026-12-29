@@ -7,7 +7,7 @@ import { Dialog, dialogActions } from "./Dialog";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
-import { WIDGET_SLOT } from "./FileWidgets";
+import { WIDGET_SLOT } from "../files/browser/FileWidgets";
 import type { ReactNode } from "react";
 import type { HomeDrag } from "../shell/home/useHomeDrag";
 import { chooses } from "alto-ui/marquee";
@@ -76,7 +76,7 @@ export interface AppsItem {
   /**
    * A file or a folder shown as a widget (lib/apps.ts HomePin), as a phone's home screen has one: in Home's grid, a
    * card over several cells (`size`) with its name under it. A file's card is the file itself: its frame is laid over
-   * the card (components/FileWidgets.tsx finds it by its key), and until that shows the card is its skeleton, or says
+   * the card (files/browser/FileWidgets.tsx finds it by its key), and until that shows the card is its skeleton, or says
    * it can't be shown (`state`). Welcome's has `picture` instead of either (WelcomeCard.tsx). A folder's card lists what it holds (`rows`, the first few). The list
    * shows it as any icon.
    */

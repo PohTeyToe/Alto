@@ -1,14 +1,14 @@
 // Browse opened at a place of its own, by its address (apps/browse/src/main.tsx placeAt): a folder on Home, where a
 // file in the sidebar is, the drafts, and an old link to Library (pages/BrowseOpen.tsx). For a person who removed Browse,
 // opening one adds it again. Trash has a page of the shell's own too (pages/Trash.tsx).
-import { copyOf } from "../../app-moves";
-import { listApps } from "./apps";
-import { catalogEntry, storeApp } from "./catalog";
-import { openApp } from "./files";
-import type { OpenAt } from "./opening";
-import { BROWSE_ENTRY } from "./public-apps";
-import { untilRemoved } from "./remove-app";
-import { looksUp } from "./timing-watch";
+import { copyOf } from "../../../app-moves";
+import { listApps } from "../../lib/apps";
+import { catalogEntry, storeApp } from "../../lib/catalog";
+import { openApp } from "../../lib/files";
+import type { OpenAt } from "../../lib/opening";
+import { BROWSE_ENTRY } from "../../lib/public-apps";
+import { untilRemoved } from "../../lib/remove-app";
+import { looksUp } from "../../lib/timing-watch";
 
 /** The path in Browse of a location, or of a folder in it. */
 export const browseAt = (host: string, folder = "") => `/?${new URLSearchParams({ host, folder })}`;

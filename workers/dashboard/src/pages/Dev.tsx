@@ -16,7 +16,7 @@ import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
 import { openQuickOpen } from "../sandbox/sandbox";
 import { useFiles } from "../files/use-files";
-import { openBrowse } from "../lib/open-browse";
+import { openBrowse } from "../files/browser/open-browse";
 import { useOpenApp } from "../lib/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { devLook } from "../components/looks";

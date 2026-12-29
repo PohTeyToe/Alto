@@ -11,7 +11,7 @@ import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/Icon";
 import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
-import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../components/FileWidgets";
+import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../files/browser/FileWidgets";
 import { ago } from "alto-ui/ago";
 import { escapes } from "alto-ui/keys";
 import { chooses, choosesAll, useMarquee } from "alto-ui/marquee";
@@ -269,7 +269,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     if (active && here && !onPick) noteAppOpened(here);
   }, [active, here, onPick]);
 
-  // Each card shows its file itself, small and read-only, as a widget on Home does (components/FileWidgets.tsx): only
+  // Each card shows its file itself, small and read-only, as a widget on Home does (files/browser/FileWidgets.tsx): only
   // the cards in view or near it, so a long list runs a few frames, not one a file. And only while the page is shown:
   // a start tab is never put to sleep as an app's is (tabs/tabs.ts), so its frames would run for as long as it is open.
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());

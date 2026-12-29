@@ -28,7 +28,7 @@ import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../lib/sign-in";
 import { useFiles } from "../../files/use-files";
-import { browseAt, openBrowse } from "../../lib/open-browse";
+import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { useKept } from "../../lib/use-kept";
 import { useOpenApp } from "../../lib/use-open-app";
 import { useStorePlace } from "../../lib/store-role";

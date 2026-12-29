@@ -19,7 +19,7 @@ import { openMore } from "../shell/panels/more";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { WelcomeCard } from "../shell/home/WelcomeCard";
-import { FileWidgets, WIDGET_SCALE, WIDGET_SIZES, type FileWidget, type WidgetState } from "../components/FileWidgets";
+import { FileWidgets, WIDGET_SCALE, WIDGET_SIZES, type FileWidget, type WidgetState } from "../files/browser/FileWidgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag } from "../shell/home/useHomeDrag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
@@ -40,7 +40,7 @@ import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAske
 import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { mine } from "../lib/brought";
 import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../shell/home/home-sync";
-import { browseAt, openBrowse } from "../lib/open-browse";
+import { browseAt, openBrowse } from "../files/browser/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../lib/offered";
 import { useFiles } from "../files/use-files";
@@ -167,7 +167,7 @@ export function Dashboard() {
   /** The files and folders on Home (lib/apps.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
   const [pinsHere, setPins] = useState<HomePin[]>([]);
   const [folders, setFolders] = useState<HostFolder[]>([]);
-  /** What each file shown as a widget has to say under its frame (components/FileWidgets.tsx): shown, or can't be. */
+  /** What each file shown as a widget has to say under its frame (files/browser/FileWidgets.tsx): shown, or can't be. */
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
   const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
   /** Welcome has no file yet, or one nobody changed (LiveFile.unmade), as Home was first read: its card has the board's picture (shell/home/WelcomeCard.tsx) until the frame is over it. */
@@ -590,7 +590,7 @@ export function Dashboard() {
     return file;
   }
   /**
-   * What a file runs as when Home shows it itself, as a widget (components/FileWidgets.tsx; lib/files.ts fileShown).
+   * What a file runs as when Home shows it itself, as a widget (files/browser/FileWidgets.tsx; lib/files.ts fileShown).
    * Only Welcome, on a Home that starts with it, brings its app, Canvas, and not once the person has removed that.
    */
   async function pinShown(pin: HomePin, box: HTMLElement): Promise<{ appId: string; liveFile: LiveFile }> {
@@ -879,7 +879,7 @@ export function Dashboard() {
           <AppGrid items={iconsAt(layout)} className={`${homeGrid} ${homeSwap}`} drag={asGuest ? undefined : drag} listRef={drag.grid} />
         )}
       </SkeletonReveal>
-      {/* The files shown as widgets, themselves: each frame over its widget's card (components/FileWidgets.tsx). */}
+      {/* The files shown as widgets, themselves: each frame over its widget's card (files/browser/FileWidgets.tsx). */}
       <FileWidgets widgets={fileWidgets} paused={dragging || !!dragged} onState={onWidgetState} />
       {/* Only with no icon on the page, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets
           here, what makes one, and Browse, which has what was taken off Home. It says an app file

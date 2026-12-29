@@ -6,9 +6,9 @@
 // one takes a press: the widget under it opens the file, and a drag moves it. While icons are in hand the frames are
 // out of the way, and each is back over its card once they have settled.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { accountNow, onAccount } from "../lib/cloud";
-import type { LiveFile } from "../lib/live-files";
-import { showFileIn } from "../sandbox/sandbox";
+import { accountNow, onAccount } from "../../lib/cloud";
+import type { LiveFile } from "../../lib/live-files";
+import { showFileIn } from "../../sandbox/sandbox";
 
 /** What a widget's card names its slot by: its icon's key on Home. */
 export const WIDGET_SLOT = "data-widget-slot";

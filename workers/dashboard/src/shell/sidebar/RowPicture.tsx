@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { fileShown, type HomeFile } from "../../lib/files";
 import { HOME_TAB_ID, pageTabAt } from "../../tabs/tab-ids";
-import { WIDGET_SCALE, useLiveFile } from "../../components/FileWidgets";
+import { WIDGET_SCALE, useLiveFile } from "../../files/browser/FileWidgets";
 import { AppIcon } from "../../components/AppIcon";
 import { DrawnPage, TabPage } from "../../components/LiveTab";
 

@@ -25,7 +25,7 @@ import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame, opening } from "../sandbox/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { loadAccount, useAccount, type Account } from "../lib/cloud";
-import { followEntry } from "../lib/drive-entry";
+import { followEntry } from "../files/browser/drive-entry";
 import { signIn } from "../lib/sign-in";
 import { isIos } from "../lib/pwa";
 import { linkedPage } from "../lib/shell-paths";

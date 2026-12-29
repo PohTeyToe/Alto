@@ -6,7 +6,7 @@ import { getApp, type InstalledApp } from "../../lib/apps";
 import { backendApp, isBlank } from "../../lib/backend";
 import { accountNow, guestOf, loadAccount } from "../../lib/cloud";
 import type { TabFile } from "../../agents/sessions/file-agents";
-import { followEntry } from "../../lib/drive-entry";
+import { followEntry } from "../browser/drive-entry";
 import { classMovedTo } from "../../lib/files";
 import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "../../lib/live-files";
 import { cloudSignIn } from "../../lib/live-workers/hosts";

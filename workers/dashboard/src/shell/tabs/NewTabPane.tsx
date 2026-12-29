@@ -2,7 +2,7 @@
 // tab is, one line to write in, on the kit's Glass, under the assistant's eyes. What the line does is picked
 // behind its plus (USES), and that says what is beside it and what the page has: Search finds a name here, in the page, as Search does
 // (shell/search/results.tsx useFound), kept to a kind by its buttons, over what the person pinned and the files they used
-// last (components/FileCards.tsx), or, with Search picked, over their apps and Alto's settings; Create and Ask are said to Chat, over things to say, with what else there is to do.
+// last (files/browser/FileCards.tsx), or, with Search picked, over their apps and Alto's settings; Create and Ask are said to Chat, over things to say, with what else there is to do.
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
 // (StartPane.tsx). At its top right is Apps, as on Home (shell/panels/PagePanels.tsx), and Customize, in More (shell/panels/MorePanel.tsx), also says
 // which of its parts the page has.
@@ -18,7 +18,7 @@ import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Glass } from "alto-ui/kit/glass";
 import { FileName, extOf } from "../../components/FileName";
 import { Menu, MenuItem } from "../../components/Menu";
-import { FileCards } from "../../components/FileCards";
+import { FileCards } from "../../files/browser/FileCards";
 import { isIdea, someIdeas } from "../../../../../apps/chat/src/ideas";
 import { useAddMenu } from "../../apps/NewApp";
 import { AppIcon } from "../../components/AppIcon";
@@ -36,7 +36,7 @@ import { tellAssistant, type Told } from "../../agents/assistant/told";
 import { openMore } from "../panels/more";
 import { openHomeFile, type HomeFile, type HostFolder } from "../../lib/files";
 import { isAppItself } from "../../lib/live-files";
-import { browseAt, openBrowse } from "../../lib/open-browse";
+import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { folderPin, pinnedThings, usePinned } from "../../lib/pinned";
 import { failed } from "../../lib/say";
 import { useStorePlace } from "../../lib/store-role";

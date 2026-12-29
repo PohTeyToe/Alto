@@ -1214,7 +1214,7 @@ function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): voi
 }
 
 /**
- * A file on Home, itself (a file shown as a widget, components/FileWidgets.tsx), or in Browse to see: the file in its own app, in a frame of
+ * A file on Home, itself (a file shown as a widget, files/browser/FileWidgets.tsx), or in Browse to see: the file in its own app, in a frame of
  * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
  * to a host, and without the clipboard. Both are Alto's own pages, so it asks the file's app nothing: alto.embeddableFiles
  * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame

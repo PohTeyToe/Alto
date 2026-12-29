@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { ghostButton } from "../components/Button";
 import { appLoading, appMessage } from "../components/looks";
-import { browseAt, openBrowse } from "../lib/open-browse";
+import { browseAt, openBrowse } from "../files/browser/open-browse";
 import { openAt } from "../lib/opening";
 
 /** The page's tabs that are places in Browse, by the same names (apps/browse/src/main.tsx placeAt). */
