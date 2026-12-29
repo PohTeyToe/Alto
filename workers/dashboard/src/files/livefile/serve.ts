@@ -5,8 +5,9 @@
 // it. The socket reconnects by itself; every new connection starts with a
 // welcome that carries the file as it is, so the SDK can resend a write that
 // was lost.
-import { CloudError, liveFileInfo } from "../../lib/cloud";
+import { CloudError } from "../../lib/cloud";
 import { FILE_KEY_PROTOCOL, FILE_PROTOCOL, MAX_FILE_BYTES, WATCH, byteLength, type FileMessage } from "./protocol";
+import { liveFileInfo } from "./cloud";
 
 /** `readOnly`: the frame hears the file and changes nothing: what it writes stops here, and is never sent. */
 export function serveLiveFile(port: MessagePort, file: { id: string; key: string }, readOnly: boolean): () => void {
