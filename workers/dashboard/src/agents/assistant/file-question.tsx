@@ -14,7 +14,7 @@ const namesOf = (all: string[]) => {
   return shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}` : shown[0]!;
 };
 
-export function FileQuestionDialog({ question: { id, file, yes, always, viewer, from, sends } }: { question: FileQuestion }) {
+export function FileQuestionDialog({ question: { id, file, yes, always, viewer, shared, from, sends } }: { question: FileQuestion }) {
   const armed = useArmed();
   const answer = (how?: "file" | "always") => (!how || armed) && answerFileQuestion(id, how);
   const read = from.length > 0 && namesOf(from);
@@ -23,7 +23,7 @@ export function FileQuestionDialog({ question: { id, file, yes, always, viewer, 
     : sends
       ? [`Let Alto do this in ${file.name}?`, "It can't be taken back, or goes beyond this file."]
       : yes
-        ? [`Let Alto work in ${file.name}?`, `It can read everything there${viewer ? "" : ", change what you can, and what it writes goes to the app"}.${read ? ` It has read ${read}, which may end up there.` : ""}`]
+        ? [`Let Alto work in ${file.name}?`, `It can read everything there${viewer ? "" : ", change what you can, and what it writes goes to the app"}.${shared && !viewer ? " Others can open this file, and see a change at once." : ""}${read ? ` It has read ${read}, which may end up there.` : ""}`]
         : [`Let Alto go on in ${file.name}?`, `It has read ${read}, which may end up there.`];
   return (
     <Dialog onClose={() => answer()} heading={heading} icon={file ? <AppIcon name={file.app} icon={file.icon} appKey={file.appKey} /> : <AltoFace size={20} />} description={file && <p>{file.app}. {file.publisher}</p>}>

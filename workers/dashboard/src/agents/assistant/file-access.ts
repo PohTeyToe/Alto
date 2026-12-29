@@ -71,7 +71,7 @@ export async function mayWorkIn({ app, file }: AppOffer, turn: Turn, tool: Assis
       if (!("ok" in done)) return CANT_CHECK;
       return tool.outside ? OUTSIDE_NEXT : undefined;
     }
-    const how = await ask({ yes: false, always: false, from: [], viewer: false, file: shown, sends: { tool: tool.name, what: plainly(JSON.stringify(input, null, 2) ?? "") } }, signal);
+    const how = await ask({ yes: false, always: false, from: [], viewer: false, shared: false, file: shown, sends: { tool: tool.name, what: plainly(JSON.stringify(input, null, 2) ?? "") } }, signal);
     if (!how) return (turn.no = true), SAID_NO;
     // They may have taken a while: it still has to stand.
     return "ok" in (await post(call)) ? undefined : CANT_CHECK;

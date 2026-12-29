@@ -2,8 +2,9 @@
 // file or always in an app, and which files each of its conversations has read. The shell asks before every call of a
 // tool; no app reaches this (shell-entry.ts).
 //
-// A yes for an app covers the files there that are the person's own, and only Alto's apps have it. One for a file remembers
-// their role in it: with more than that, it is asked again.
+// A yes for an app covers the files there that are the person's own and that nobody else can open, and only Alto's apps have it.
+// A file that others can open is asked about by itself, once: they see what is changed there at once. One for a file remembers
+// the person's role in it, and whether others could open it: with more than that, it is asked again.
 //
 // What somebody else wrote in one file could have the assistant carry things to another. So once a conversation has
 // read a file, its first call in another one is asked about too, unless both are the person's own, in apps of Alto's, and
@@ -34,7 +35,7 @@ const OTHER_FILES = { name: "other files", alone: false };
 
 export interface AssistantGrants {
   /** By the file's id. */
-  files: Record<string, { app: string; name: string; appName: string; role: Role; at: number }>;
+  files: Record<string, { app: string; name: string; appName: string; role: Role; /** Others could open it then. */ shared?: true; at: number }>;
   /** By the app's DID. */
   apps: Record<string, { name: string; at: number }>;
 }
@@ -44,8 +45,8 @@ interface Chat {
   went: Record<string, string[]>;
   at: number;
 }
-/** What the shell is to ask. `always`: with "Always in <app>". `yes`: they never said it may work here. `from`: the files this conversation has read that they are to know of. */
-export type AssistantAsk = { yes: boolean; always: boolean; from: string[]; viewer: boolean };
+/** What the shell is to ask. `always`: with "Always in <app>". `yes`: they never said it may work here. `from`: the files this conversation has read that they are to know of. `shared`: others can open the file it would begin to work in. */
+export type AssistantAsk = { yes: boolean; always: boolean; from: string[]; viewer: boolean; shared: boolean };
 export type AssistantMay = { ok: true } | { ask: AssistantAsk };
 
 /** As much of a Durable Object's storage as this uses. */
@@ -87,17 +88,19 @@ interface Look {
   app: string;
   role: Role;
   alone: boolean;
+  /** Somebody else can open it, or may be able to. */
+  shared: boolean;
 }
 async function look(exports: any, user: string, app: string, file: string): Promise<Look | undefined> {
-  if (ON_DEVICE.test(file)) return { app, role: "owner", alone: isAltoApp(app) };
+  if (ON_DEVICE.test(file)) return { app, role: "owner", alone: isAltoApp(app), shared: false };
   const ref = parseLiveWorkerId(file);
   if (!ref) return undefined;
   // On another host than this one: who is in it isn't known here.
-  if (ref.host !== "cloud") return { app, role: "editor", alone: false };
+  if (ref.host !== "cloud") return { app, role: "editor", alone: false, shared: true };
   const kept = await storageDid(exports, app);
   if (!(await appStore(exports, kept).roleOf(ref.name, ref.key, user))) return undefined;
-  const now: Omit<Look, "app"> | null = await appRunner(exports, kept, { className: ref.name, name: ref.key }).platformAssistantLook(user);
-  return now ? { app: kept, role: now.role, alone: now.alone && isAltoApp(kept) } : undefined;
+  const now: { role: Role; alone: boolean } | null = await appRunner(exports, kept, { className: ref.name, name: ref.key }).platformAssistantLook(user);
+  return now ? { app: kept, role: now.role, alone: now.alone && isAltoApp(kept), shared: !now.alone } : undefined;
 }
 
 const RANK: Record<Role, number> = { viewer: 0, editor: 1, owner: 2 };
@@ -118,18 +121,19 @@ export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "chat" | "p
   const grants = kept.grants();
   const talk = talkOf(kept, chat, worked);
   const own = now.role === "owner";
-  const mayAlways = own && isAltoApp(now.app);
+  // "Always" is for what is theirs alone: `alone` says so only of an owner's file in an app of Alto's.
+  const mayAlways = own && now.alone && isAltoApp(now.app);
   if (how === "file" || how === "always") {
     if (how === "always" && mayAlways) grants.apps[now.app] = { name: appName, at: Date.now() };
-    else grants.files[file] = { app: now.app, name, appName, role: now.role, at: Date.now() };
+    else grants.files[file] = { app: now.app, name, appName, role: now.role, ...(now.shared && { shared: true as const }), at: Date.now() };
     kept.put(grants);
   }
   const given = grants.files[file];
-  const yes = !((given && given.app === now.app && RANK[given.role] >= RANK[now.role]) || (mayAlways && grants.apps[now.app]));
+  const yes = !((given && given.app === now.app && RANK[given.role] >= RANK[now.role] && (given.shared || !now.shared)) || (mayAlways && grants.apps[now.app]));
   const before = Object.entries(talk.reads).filter(([id, r]) => id !== file && !(r.alone && now.alone));
   if (how) talk.went[file] = before.map(([id]) => id);
   const from = before.filter(([id]) => !talk.went[file]?.includes(id)).map(([, r]) => r.name);
-  if (yes || from.length) return { ask: { yes, always: yes && mayAlways, from, viewer: now.role === "viewer" } };
+  if (yes || from.length) return { ask: { yes, always: yes && mayAlways, from, viewer: now.role === "viewer", shared: yes && now.shared } };
   const was = talk.reads[file];
   if (how || !was || (was.alone && !now.alone)) {
     talk.reads[file] = { name, alone: now.alone };
@@ -154,7 +158,7 @@ export function decideDraft(kept: Pick<AssistantFiles, "chat" | "putChat">, chat
     kept.putChat(chat, talk);
   }
   const from = ids.filter((id) => !talk.went[DRAFTS]?.includes(id)).map((id) => talk.reads[id]!.name);
-  return from.length ? { ask: { yes: false, always: false, from, viewer: false } } : { ok: true };
+  return from.length ? { ask: { yes: false, always: false, from, viewer: false, shared: false } } : { ok: true };
 }
 
 /**
