@@ -68,6 +68,7 @@
     "./kit/calendar": "./src/kit/calendar.tsx",
     "./kit/chart": "./src/kit/chart.tsx",
     "./kit/code": "./src/kit/code.tsx",
+    "./kit/command.css": "./src/kit/command.css",
     "./kit/composer-tools": "./src/kit/composer-tools.tsx",
     "./kit/composer-tools.css": "./src/kit/composer-tools.css",
     "./kit/copy-button": "./src/kit/copy-button.tsx",

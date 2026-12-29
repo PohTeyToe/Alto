@@ -25,3 +25,5 @@ declare module "*.css?scoped=app-info";
 declare module "*.css?scoped=welcome-film";
 declare module "*.css?scoped=explore-top";
 declare module "*.css?scoped=accounts-dialog";
+declare module "*.css?scoped=video-dialog";
+declare module "*.css?scoped=quick-open";

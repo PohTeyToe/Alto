@@ -1,7 +1,8 @@
-// Search, which ⌘K or Ctrl+K and its button open (layout.tsx; beside All tabs, or while the top bar is put away beside Forward): a dialog drawn as the kit's Command
-// (packages/ui/src/kit/command.css), which is Agentbase's, over the page out of focus: a field across the top, and under it two parts: at the left everything that was found, by kind (apps, those not added yet too, drafts in Dev, Alto's places, guides, agent sessions, folders, and files on this device or any host),
+// Search, which ⌘K or Ctrl+K and its button open (layout.tsx; beside All tabs, or while the top bar is put away beside Forward): a dialog in the kit's Command's own styles
+// (packages/ui/src/kit/command.css; the kit's own filters what it is given, and what is found here comes late), which is Agentbase's, over the page out of focus: a field across the top, and under it two parts: at the left everything that was found, by kind (apps, those not added yet too, drafts in Dev, Alto's places, guides, agent sessions, folders, and files on this device or any host),
 // at the right the one the pointer or the keyboard is on, large (found-preview.tsx), which a phone has no room for. Found by name
 // (alto-ui/find, as the Files app's search), never by what's in a file, and opened as Home and Alto's menus open it.
+import "alto-ui/kit/command.css?scoped=quick-open";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
@@ -50,7 +51,7 @@ function useSearch(query: string, done: (to: Where) => void) {
 function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSearch>; hit: Hit; i: number; lit: boolean }) {
   return (
     <li role="presentation">
-      {h.group !== search.shown[i - 1]?.group && <p className="m-0 pt-2 px-2 pb-1 text-kit-ink-2 [font:11px/16px_var(--font-mono)]">{h.group}</p>}
+      {h.group !== search.shown[i - 1]?.group && <p className="command-label m-0">{h.group}</p>}
       <button
         type="button"
         id={`quick-open-${i}`}
@@ -58,7 +59,7 @@ function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSea
         aria-selected={lit}
         aria-busy={search.opening === h.key}
         tabIndex={-1}
-        className="flex items-center gap-2 w-full min-h-11 desk:min-h-[31px] py-0 px-2 border-0 rounded-[14px] bg-transparent text-ink text-body leading-body desk:text-ui desk:leading-ui [font-family:inherit] font-normal text-start outline-none aria-selected:bg-kit-hover [&_.icon-tile]:rounded-xs [&_svg]:text-kit-ink-2"
+        className="mi flex items-center w-full max-desk:min-h-11! py-0 px-2 border-0 bg-transparent text-ink text-body leading-body desk:text-ui desk:leading-ui [font-family:inherit] font-normal text-start outline-none aria-selected:bg-kit-hover [&_.icon-tile]:rounded-xs [&_svg]:text-kit-ink-2"
         // A press keeps the caret in the field, so typing goes on.
         onMouseDown={(e) => e.preventDefault()}
         // Moving the pointer picks, so the row it's on is the one Enter opens; a list scrolled under a still one doesn't.
@@ -96,15 +97,15 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       dismissOnBackdrop
       aria-label="Search"
-      className="quick-open open:flex flex-col [--found-line:color-mix(in_srgb,var(--fg)_7%,transparent)] [--dialog-width:768px] [--from-top:max(calc(var(--safe-top)_+_16px),calc(var(--vv-height,100dvh)_*_0.14))] [&.dialog]:p-0 [&.dialog]:mt-[var(--from-top)] [&.dialog]:mx-auto [&.dialog]:mb-auto desk:[&.dialog]:h-[492px] [&.dialog]:max-h-[min(492px,calc(var(--vv-height,100dvh)_-_var(--from-top)_-_16px_-_var(--safe-bottom)))] overflow-hidden text-kit-ink-2 [&.dialog]:text-ui [&.dialog]:leading-ui [&.quick-open]:backdrop:bg-[#0000004d] [&.quick-open]:backdrop:[backdrop-filter:blur(8px)]"
+      className="quick-open open:flex flex-col [--line:var(--kit-line)] [--ink:var(--kit-ink)] [--ink-2:var(--kit-ink-2)] [--track:var(--kit-track)] [--press:var(--kit-press)] [--mono:var(--font-mono)] [--dialog-width:768px] [--from-top:max(calc(var(--safe-top)_+_16px),calc(var(--vv-height,100dvh)_*_0.12))] [&.dialog]:p-0 [&.dialog]:mt-[var(--from-top)] [&.dialog]:mx-auto [&.dialog]:mb-auto desk:[&.dialog]:h-[492px] [&.dialog]:max-h-[min(492px,calc(var(--vv-height,100dvh)_-_var(--from-top)_-_16px_-_var(--safe-bottom)))] overflow-hidden text-kit-ink-2 [&.dialog]:text-ui [&.dialog]:leading-ui [&.quick-open]:backdrop:bg-[#0000004d] [&.quick-open]:backdrop:[backdrop-filter:blur(8px)]"
     >
-      <div className="flex-none flex items-center gap-2 h-11 pr-1 desk:pr-3.5 border-b border-b-(--found-line)">
-        <label className="flex-1 min-w-0 flex items-center gap-2.5 h-full pl-3.5 cursor-text [&>svg]:flex-none">
-          <Icon name="search-01" size={14} />
+      <div className="command-root command-box">
+        <div className="command-head max-desk:pr-1!">
+          <Icon name="search-01" size={16} />
           <input
             type="text"
             role="combobox"
-            className="flex-1 min-w-0 h-full p-0 border-0 rounded-none bg-transparent text-ink text-[length:13.5px] pointer-coarse:text-[length:16px] [font-family:inherit] outline-none placeholder:text-kit-ink-2"
+            className="p-0 border-0 rounded-none bg-transparent text-ink [font-family:inherit] outline-none"
             aria-label="Search"
             aria-autocomplete="list"
             aria-controls="quick-open-list"
@@ -123,41 +124,41 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
             }}
             onKeyDown={search.onKeyDown}
           />
-        </label>
-        {phone ? (
-          <IconButton icon="cancel-01" label="Close search" className="flex-none outline-none! focus-visible:bg-kit-hover" onClick={() => dialog.current?.close()} />
-        ) : (
-          <button type="button" aria-label="Close search" className="flex-none h-5 px-1.5 border-0 rounded-[4px] bg-kit-track text-kit-ink-2 [font:11px/16px_var(--font-mono)] cursor-pointer outline-none! focus-visible:text-ink can-hover:hover:text-ink" onClick={() => dialog.current?.close()}>
-            esc
-          </button>
-        )}
-      </div>
-      <div className="flex-1 min-h-0 flex">
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col desk:flex-none desk:w-80">
-          {shown.length ? (
-            <ul
-              id="quick-open-list"
-              className="flex-1 min-h-0 m-0 p-1.5 list-none overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] [scroll-padding-block:34px_6px] [--icon:16px]"
-              role="listbox"
-              aria-label="Found"
-            >
-              {shown.map((h, i) => (
-                <FoundRow key={h.key} search={search} hit={h} i={i} lit={h === on} />
-              ))}
-              <li role="presentation" className="px-1">{notes}</li>
-            </ul>
+          {phone ? (
+            <IconButton icon="cancel-01" label="Close search" className="flex-none outline-none! focus-visible:bg-kit-hover" onClick={() => dialog.current?.close()} />
           ) : (
-            <div className="flex-1 min-h-0 overflow-y-auto grid place-content-center px-4 py-7 text-center text-balance [&_p]:m-0">
-              <NothingFound search={search} />
-              {notes}
+            <button type="button" aria-label="Close search" className="command-esc border-0 cursor-pointer outline-none!" onClick={() => dialog.current?.close()}>
+              esc
+            </button>
+          )}
+        </div>
+        <div className="command-body">
+          <div className="command-side min-w-0 min-h-0 max-desk:flex-1! max-desk:w-auto!">
+            {shown.length ? (
+              <ul
+                id="quick-open-list"
+                className="command-list m-0 list-none [scrollbar-width:thin] [scroll-padding-block:34px_6px] [--icon:16px]"
+                role="listbox"
+                aria-label="Found"
+              >
+                {shown.map((h, i) => (
+                  <FoundRow key={h.key} search={search} hit={h} i={i} lit={h === on} />
+                ))}
+                <li role="presentation" className="px-1">{notes}</li>
+              </ul>
+            ) : (
+              <div className="command-none min-h-0 overflow-y-auto max-desk:py-7! text-balance [&_p]:m-0">
+                <NothingFound search={search} />
+                {notes}
+              </div>
+            )}
+          </div>
+          {!phone && (
+            <div className="command-shown">
+              {on ? <FoundPreview key={on.key} hit={on} /> : !search.waiting && <p className="m-auto">Nothing to preview</p>}
             </div>
           )}
         </div>
-        {!phone && (
-          <div className="flex-1 min-w-0 flex flex-col border-l border-l-(--found-line)">
-            {on ? <FoundPreview key={on.key} hit={on} /> : !search.waiting && <p className="m-auto">Nothing to preview</p>}
-          </div>
-        )}
       </div>
     </Dialog>
   );

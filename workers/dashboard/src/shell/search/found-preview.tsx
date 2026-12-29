@@ -30,7 +30,7 @@ export function FoundPreview({ hit }: { hit: Hit }) {
   );
   const about = <p className="m-0 text-kit-ink-2 text-ui leading-5 text-pretty">{hit.meta}</p>;
   // An app's own icon is bare; one of Alto's stands on a tile.
-  const still = <span className={`grid place-items-center size-10 [--icon:40px] text-kit-ink-2 ${typeof icon === "string" ? "rounded-[14px] bg-kit-track [&_svg]:size-4" : ""}`}><HitIcon icon={icon} /></span>;
+  const still = <span className={`grid place-items-center size-10 [--icon:40px] text-kit-ink-2 ${typeof icon === "string" ? "command-tile mb-0! [&_svg]:size-4" : ""}`}><HitIcon icon={icon} /></span>;
   return (
     <>
       <div className="flex-1 min-h-0 flex flex-col items-center overflow-y-auto p-5 *:my-auto">
@@ -55,8 +55,8 @@ export function FoundPreview({ hit }: { hit: Hit }) {
           </div>
         )}
       </div>
-      <p className="m-0 flex-none flex items-center gap-2 h-9.5 px-3 border-t border-t-(--found-line) text-kit-ink-2 text-caption leading-caption">
-        <kbd className="grid place-items-center size-5 rounded-full bg-kit-track [font:inherit]">↵</kbd>
+      <p className="command-foot m-0">
+        <kbd>↵</kbd>
         {hit.does}
       </p>
     </>
