@@ -76,6 +76,16 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
   /** A card, with the room to be moved and sized in. */
   const loose = !!more?.panel && !docked;
   const drag = useDrag(card);
+  // With nothing said yet it is as high as its words, which keeps it inside a window made smaller (ask-alto.css).
+  useLayoutEffect(() => {
+    const self = card.current;
+    if (!self) return;
+    const measure = () => self.style.setProperty("--chat-high", `${self.offsetHeight}px`);
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(self);
+    return () => sizes.disconnect();
+  }, [open]);
   useLayoutEffect(() => {
     if (!open && focus.current) bubble.current?.focus();
     focus.current = false;
