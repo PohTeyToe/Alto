@@ -1,5 +1,5 @@
-// Explore, the app: the store's list, an app's info in Alto's panel beside it (in a sheet of its own where Alto has none), and a search over them, in the landing page's own parts
-// (workers/dashboard/explore). The list is there at once from this build, then as alto-os.com has it now. Adding is
+// Explore, the app: the store's list, an app's info in Alto's panel beside it (in a sheet of its own where Alto has none), and a search over them, in the landing page's own parts.
+// The list is there at once from this build, then as alto-os.com has it now. Adding is
 // Alto's: this app names the one the person pressed, and hears which of its list they have.
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
