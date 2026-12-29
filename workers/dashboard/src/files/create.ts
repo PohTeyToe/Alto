@@ -88,7 +88,7 @@ export async function makeFile(app: InstalledApp, { host, folder, name }: NewFil
   rememberPlace(app.bundleId, { host, folder });
   if (host === CLOUD && !name && !folder && startsAsDraft(app)) return newOf(app);
   const named = name || app.name;
-  const id = await newOnHost(app, host, undefined, { name: named, folder, exact });
+  const id = await newOnHost(app, host, undefined, { name: named, folder, exact: exact && !!name });
   dropCloudTreeCache();
   return found(await liveFileForLiveWorker(app, id, "new", host === CLOUD && named !== app.name ? named : undefined));
 }

@@ -281,7 +281,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     try {
       const folder = keepsFolders(at.host) ? at.folder : "";
       const named = name.trim() || app.name;
-      const id = await newOnHost(app, at.host, kind, { name: named, exact: true, ...(folder ? { folder } : {}) });
+      const id = await newOnHost(app, at.host, kind, { name: named, exact: renamed && !!name.trim(), ...(folder ? { folder } : {}) });
       remember(at);
       // The naming rule of where the file was made (Create on server makes it on the server while the device shows).
       answer([id], at.host === CLOUD ? named : undefined, true);
