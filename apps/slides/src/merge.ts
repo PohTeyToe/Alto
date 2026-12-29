@@ -22,16 +22,20 @@ export function rebase(was: string, mine: string, now: string) {
 const words = (slide: string) => new Set(slide.match(/[\p{L}\p{M}\p{N}]+/gu));
 
 /**
- * The index in `now` of the slide that was at `at` in `was`, the deck's slides before and after someone else's change. By
- * its place among the slides that stayed, so two with the same text aren't mixed up. One that changed itself is the one of
- * those in its place that has the most of its words, and one that was taken out, the slide after it.
+ * Where the slide at `at` in `was` went in `now`. A move can be a removal and an insertion in separate hunks, so
+ * follow the text anywhere if it's unique in both decks. Tell duplicates apart by their place among the slides that
+ * stayed. For edits, prefer the slide in that place with the most words in common. For deletions, take the next slide.
  */
 export function slideAfter(was: string[], now: string[], at: number): number {
+  const shown = was[at]!;
+  const exact = now.indexOf(shown);
+  if (exact >= 0 && now.lastIndexOf(shown) === exact && was.indexOf(shown) === was.lastIndexOf(shown)) return exact;
+
   let shift = 0;
   for (const h of hunksOf(was, now)) {
     if (h.from > at) break;
     if (h.to > at) {
-      const had = words(was[at]!);
+      const had = words(shown);
       const shared = now.slice(h.fromB, h.toB).map((slide) => [...words(slide)].filter((word) => had.has(word)).length);
       const most = Math.max(0, ...shared);
       return most ? h.fromB + shared.indexOf(most) : Math.min(h.fromB + at - h.from, Math.max(h.fromB, h.toB - 1));
