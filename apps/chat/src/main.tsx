@@ -13,6 +13,7 @@ import { AppName } from "alto-ui/app-name";
 import { commitFirst, composing } from "alto-ui/keys";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
+import { onPageBack } from "alto-ui/on-page-away";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { ownPicture } from "alto-ui/own-picture";
 import { AgentDots, AppName as TagName, type AnyIcon, byTags, Composer as ComposerBox, Confirm, Dialog, Icon, IconButton, Item, LikeIcon, Line, ListRow, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
@@ -686,12 +687,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       setOld((o) => (o?.moving || dropping.current || turn !== reads.current ? o : here.length ? { here, asked: o?.asked ?? !!kept("old-chats"), ...(chats && { chats }) } : undefined));
     })().catch(() => {});
   };
-  useEffect(() => {
-    const back = () => document.visibilityState === "visible" && look.current();
-    window.addEventListener("focus", back);
-    document.addEventListener("visibilitychange", back);
-    return () => (window.removeEventListener("focus", back), document.removeEventListener("visibilitychange", back));
-  }, []);
+  useEffect(() => onPageBack(() => look.current()), []);
   // Experimental (agents.ts): the person's computers, and the one whose agent is watched. None for everybody else.
   const hosts = useHosts();
   const refused = useRefused();
