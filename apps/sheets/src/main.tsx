@@ -280,6 +280,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const undos = useRef<Step[]>([]);
   const redos = useRef<Step[]>([]);
   const [beforeRefusal] = useState(() => new WeakMap<Step[], Step[]>());
+  const [redoOrder] = useState(() => new WeakMap<Step, number>());
+  const nextRedo = useRef(0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const copied = useRef<Copied>(undefined);
   /** Where a keyboard move went, for the grid to scroll to. */
@@ -405,9 +407,11 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     undos.current.push(step);
     if (undos.current.length > UNDO_STEPS) undos.current.shift();
     const previousRedos = redos.current;
-    const nextRedo = previousRedos.at(-1);
     const cleared: Step[] = [];
-    if (!redone) redos.current = cleared;
+    if (redone) {
+      // More redoes can pop steps before the file replies. Keep their order even through a retry.
+      for (const redo of [...previousRedos, redone]) if (!redoOrder.has(redo)) redoOrder.set(redo, nextRedo.current++);
+    } else redos.current = cleared;
     redraw();
     sent.then(
       () => setProblem(undefined),
@@ -417,7 +421,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         if (i === -1) return;
         undos.current.splice(i, 1);
         if (redone) {
-          if (previousRedos.at(-1) === nextRedo) previousRedos.push(redone);
+          const order = redoOrder.get(redone)!;
+          const index = previousRedos.findLastIndex((s) => (redoOrder.get(s) ?? Infinity) < order);
+          previousRedos.splice(index + 1, 0, redone);
         } else if (!cleared.length) {
           // A later edit may still hold this list. Follow refused edits back in any reply order, stopping at an Undo.
           beforeRefusal.set(cleared, previousRedos);
