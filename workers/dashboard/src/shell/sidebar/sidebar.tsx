@@ -1,4 +1,4 @@
-import { lazy, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LazyPart } from "../../components/error-boundary";
 import { UnderPanel, useIsMobile } from "../../components/panels";
 import { AltoFace } from "../../components/alto-face";
@@ -138,9 +138,9 @@ function ChatPane({ sidebar, appUnder, tab }: { sidebar: ReturnType<typeof useSi
         />
       )}
       {ever && assistant && (
-        <LazyPart>
+        <Suspense>
           <AssistantPanel key={assistant.did} glass={glass && (panel || !appUnder)} assistant={assistant} tab={tab} slot={slot} open={open} byPress={byPress} docked={panel} onClose={close} onDock={popup && !phone ? dock : undefined} />
-        </LazyPart>
+        </Suspense>
       )}
     </>
   );

@@ -60,7 +60,7 @@ export function useNewApp() {
       <>
         {file.input}
         {flow.dialog}
-        <LazyPart>
+        <LazyPart name="new-app" title="The dialog" resetOn={sheet} onFail={close}>
           {sheet === "start" && (
             <StartDialog
               onClose={close}

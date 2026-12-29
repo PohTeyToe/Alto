@@ -587,7 +587,7 @@ export function Layout() {
             <CustomizeSlot value={customizeSlot}>
             <AppHost side={side}>
               {draftBeside && (
-                <LazyPart>
+                <LazyPart key={draftBeside} name="draft" title="The draft" onFail={closeSide}>
                   <DraftBeside key={draftBeside} id={draftBeside} tab={active!} wide={wide} open={draftOver} onHide={() => setDraftOver(false)} />
                 </LazyPart>
               )}
@@ -629,7 +629,7 @@ export function Layout() {
         {/* Explore, the app: its panel is the shell's, in the same place. */}
         {active && isExploreApp(activeDid) && (
           <BesidePageContext value={besidePage}>
-            <LazyPart>
+            <LazyPart name="explore-info" title="App info" resetOn={active}>
               <StoreInfo key={active} tab={active} />
             </LazyPart>
           </BesidePageContext>
@@ -677,7 +677,7 @@ export function Layout() {
       <DropToInstall />
       <Said />
       <NoticesCorner />
-      <LazyPart background>
+      <LazyPart name="drafts-left">
         <DraftsLeft />
       </LazyPart>
       <InstallLink />
@@ -691,12 +691,12 @@ export function Layout() {
         </LazyPart>
       )}
       {signInProblem() && (
-        <LazyPart>
+        <LazyPart name="sign-in-problem" title="A notice">
           <SignInProblem />
         </LazyPart>
       )}
       {voiceShown && (
-        <LazyPart>
+        <LazyPart name="voice-notice" title="A notice">
           <VoiceNotice />
         </LazyPart>
       )}
@@ -706,12 +706,12 @@ export function Layout() {
         </LazyPart>
       )}
       {bridgeReady && (
-        <LazyPart background>
+        <LazyPart name="agent-bridge">
           <AgentBridge />
         </LazyPart>
       )}
       {settings && !allowWanted && (
-        <LazyPart>
+        <LazyPart name="settings" title="Settings" again={{ label: "Open again", run: () => setSettings(settings) }} onFail={closeSettings}>
           {/* Accounts is asked for as a pane of Settings, and is a dialog of its own. */}
           {settings === "accounts" ? (
             <AccountsDialog setting={setting} onClose={closeSettings} />
@@ -721,8 +721,8 @@ export function Layout() {
         </LazyPart>
       )}
       {share && (
-        <LazyPart>
-          <ShareSheet key={share.liveWorker} app={share.app} liveWorker={share.liveWorker} title={share.title} onClose={() => setShare(null)} />
+        <LazyPart key={share.liveWorker} name="share" title="Share" again={{ label: "Open again", run: () => setShare(share) }} onFail={() => setShare(null)}>
+          <ShareSheet app={share.app} liveWorker={share.liveWorker} title={share.title} onClose={() => setShare(null)} />
         </LazyPart>
       )}
       {finding && (

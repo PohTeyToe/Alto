@@ -99,7 +99,7 @@ export function NoticesCorner() {
       className="notices fixed z-40 w-[min(340px,100vw_-_16px)] text-ink text-ui leading-ui motion-safe:[transition:opacity_150ms_var(--kit-ease),translate_150ms_var(--kit-ease)] motion-safe:starting:opacity-0 motion-safe:starting:-translate-y-1"
       onKeyDown={(e) => e.key === "Escape" && close()}
     >
-      <LazyPart>
+      <LazyPart name="notices" title="The notifications" onFail={close}>
         <NoticePile notes={notes} update={update} close={close} />
       </LazyPart>
     </section>
@@ -111,7 +111,7 @@ export function NoticesHere({ close }: { close: () => void }) {
   const { notes, update } = useAll();
   useLookedAt(true, notes, update);
   return (
-    <LazyPart>
+    <LazyPart name="notices" title="The notifications">
       <NoticeList notes={notes} update={update} close={close} />
     </LazyPart>
   );

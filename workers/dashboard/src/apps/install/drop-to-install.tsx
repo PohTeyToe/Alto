@@ -29,7 +29,7 @@ export function useAppFilePicker() {
   return {
     pick: () => setOpen(true),
     input: open && (
-      <LazyPart>
+      <LazyPart name="app-file" title="The dialog" onFail={() => setOpen(false)}>
         <AppFileDialog onClose={() => setOpen(false)} onFile={(file) => installFiles([file])} />
       </LazyPart>
     ),

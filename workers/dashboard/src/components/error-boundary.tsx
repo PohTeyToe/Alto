@@ -106,10 +106,10 @@ export function LazyPart({ background, loading = null, onFail, children, ...alon
   );
 }
 
-/** What a part that goes alone is filed as ("part/<name>") and called to the person, and what brings it back (`resetOn`, as the boundary's) where it is always mounted. `again`: what the notice's button does, where the shell can open it; the notice goes once the part shows again (`shows`, for one that is mounted while closed). */
+/** What a part that goes alone is filed as ("part/<name>") and called to the person (without a `title` it goes without a word: nobody asked for it), and what brings it back (`resetOn`, as the boundary's) where it is always mounted. `again`: what the notice's button does, where the shell can open it; the notice goes once the part shows again (`shows`, for one that is mounted while closed). */
 interface Alone {
   name: PartName;
-  title: string;
+  title?: string;
   resetOn?: unknown;
   again?: { label: string; run: () => void };
   shows?: boolean;
@@ -135,7 +135,7 @@ function PartAlone({ name, title, resetOn, again, shows, onFail, children }: Alo
     const stale = isStaleChunk(error);
     if (!stale) fileShellError(`part/${name}`, reportMessage(error));
     // Closed, as one is drawn right after it failed, nobody saw it go: the notice there is, with how it was, stays.
-    if (shows === false) return;
+    if (!title || shows === false) return;
     if (stale) return void offerCurrent(error);
     const words = `${title} closed because something went wrong.`;
     if (again) said.set(name, words);

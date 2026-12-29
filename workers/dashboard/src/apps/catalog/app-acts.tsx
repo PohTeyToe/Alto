@@ -82,7 +82,7 @@ export function useAppActs(apps: readonly AppSummary[], acts: Acts): { items: (a
 function Info({ app, acts, onClose, onFork }: { app: AppSummary; acts: Acts; onClose: () => void; onFork?: () => void }) {
   const tree = useFiles();
   return (
-    <LazyPart>
+    <LazyPart name="app-info" title="App info" onFail={onClose}>
       <AppInfo
         app={app}
         onClose={onClose}

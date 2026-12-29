@@ -60,7 +60,7 @@ export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: ()
   if (dismissed) {
     const dismiss = document.createElement("button");
     dismiss.type = "button";
-    dismiss.className = "ghost";
+    dismiss.style.cssText = "border-color:transparent;background:none;color:inherit;font-weight:inherit";
     dismiss.textContent = "Dismiss";
     dismiss.onclick = away;
     box.append(dismiss);

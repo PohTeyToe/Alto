@@ -536,10 +536,10 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const appPanels: PanelItem[] = !app
     ? []
     : [
-        { id: "info", label: "Info", tab: true, body: <LazyPart><AppInfoPanel app={app} tree={infoFiles} onOpen={(f) => run(() => openHomeFile(f))} /></LazyPart> },
-        ...(takesUpdates(app) ? [{ id: "updates", label: "Updates", tab: true, body: <LazyPart><AppUpdatesPanel app={app} /></LazyPart> } as const] : []),
-        ...(serves ? [{ id: "tools", label: "Tools", tab: true, body: <LazyPart><AppToolsPanel app={app} tree={infoFiles} /></LazyPart> } as const] : []),
-        { id: "permissions", label: "Permissions", tab: true, body: <LazyPart><AppPermissionsPanel app={app} /></LazyPart> },
+        { id: "info", label: "Info", tab: true, body: <LazyPart name="app-info" title="App info"><AppInfoPanel app={app} tree={infoFiles} onOpen={(f) => run(() => openHomeFile(f))} /></LazyPart> },
+        ...(takesUpdates(app) ? [{ id: "updates", label: "Updates", tab: true, body: <LazyPart name="app-updates" title="Updates"><AppUpdatesPanel app={app} /></LazyPart> } as const] : []),
+        ...(serves ? [{ id: "tools", label: "Tools", tab: true, body: <LazyPart name="app-tools" title="Tools"><AppToolsPanel app={app} tree={infoFiles} /></LazyPart> } as const] : []),
+        { id: "permissions", label: "Permissions", tab: true, body: <LazyPart name="app-permissions" title="Permissions"><AppPermissionsPanel app={app} /></LazyPart> },
         ...(where && !needsAccount
           ? [
               {
@@ -790,7 +790,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                   </SelectBar>
                 )}
                 {renaming && (
-                  <LazyPart onFail={() => setRenaming(null)}>
+                  <LazyPart name="rename" title="The dialog" onFail={() => setRenaming(null)}>
                     <RenameDialog name={renaming.entry.name} onClose={() => setRenaming(null)} onRename={(name) => act(change(renaming, "rename", { name }))} />
                   </LazyPart>
                 )}

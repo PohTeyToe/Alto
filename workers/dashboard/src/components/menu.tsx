@@ -25,7 +25,7 @@ const Loaded = lazy(() => loadMenus().then((m) => ({ default: m.Menu })));
  * how it closes, is in menu-parts.tsx.
  */
 export const Menu = (props: ComponentProps<Parts["Menu"]>) => (
-  <LazyPart>
+  <LazyPart name="menu" title="The menu" onFail={props.onClose}>
     <Loaded {...props} />
   </LazyPart>
 );

@@ -20,7 +20,7 @@ export function Wallpaper({ still }: { still?: boolean }) {
     // header and the page, so it stays put while Home scrolls over it; a press goes through it.
     <div className="wallpaper absolute inset-0 overflow-hidden pointer-events-none" aria-hidden style={{ background: bgGradient(palette) }}>
       {!still && (
-        <LazyPart background>
+        <LazyPart name="wallpaper">
           <Bg name={name} dark={dark} motion={motion} style={{ position: "absolute", inset: 0 }} />
         </LazyPart>
       )}

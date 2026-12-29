@@ -68,7 +68,7 @@ export function useFolderAsk(folders: readonly HostFolder[], made: (parent: stri
   return {
     ask,
     dialog: asked && (
-      <LazyPart onFail={() => ask(undefined)}>
+      <LazyPart name="folder" title="The dialog" onFail={() => ask(undefined)}>
         <FolderDialog folder={asked.folder} parent={folders.find((d) => d.host === CLOUD && d.id === asked.parent)?.name} onClose={() => ask(undefined)} onSave={save} />
       </LazyPart>
     ),

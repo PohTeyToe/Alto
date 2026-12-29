@@ -42,7 +42,7 @@ export function Usage() {
         {label}
       </Tooltip>
       {open && (
-        <LazyPart>
+        <LazyPart name="usage" title="Usage" onFail={() => setOpen(false)}>
           <UsagePanel anchor={button} usage={usage} onClose={() => setOpen(false)} />
         </LazyPart>
       )}

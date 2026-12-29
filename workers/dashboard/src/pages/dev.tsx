@@ -254,7 +254,7 @@ export function Dev() {
           </Menu>
         )}
         {infoApp && (
-          <LazyPart>
+          <LazyPart name="app-info" title="App info" onFail={() => setInfo(null)}>
             <AppInfo
               app={infoApp}
               onClose={() => setInfo(null)}
@@ -278,12 +278,12 @@ export function Dev() {
           </LazyPart>
         )}
         {creating && (
-          <LazyPart>
+          <LazyPart name="new-app" title="The dialog" onFail={() => setCreating(false)}>
             <CreateAppDialog onClose={() => setCreating(false)} onSubmit={async (name, made) => navigate(`/dev/${(await createDevApp(name, "html", made)).id}`)} />
           </LazyPart>
         )}
         {zipping && (
-          <LazyPart>
+          <LazyPart name="app-file" title="The dialog" onFail={() => setZipping(false)}>
             <AppFileDialog
               kind="zip"
               onClose={() => setZipping(false)}

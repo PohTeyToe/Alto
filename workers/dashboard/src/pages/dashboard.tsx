@@ -972,7 +972,7 @@ export function Dashboard() {
         </Menu>
       )}
       {infoApp && (
-        <LazyPart>
+        <LazyPart name="app-info" title="App info" onFail={() => setSheet(null)}>
           <AppInfo
             app={infoApp}
             onClose={() => setSheet(null)}
@@ -1004,7 +1004,7 @@ export function Dashboard() {
         </LazyPart>
       )}
       {sheet?.kind === "publish" && (
-        <LazyPart>
+        <LazyPart name="publish" title="The dialog" onFail={() => setSheet(null)}>
           <PublishDialog key={sheet.app.id} app={sheet.app} onClose={() => setSheet((s) => (s === sheet ? null : s))} />
         </LazyPart>
       )}
