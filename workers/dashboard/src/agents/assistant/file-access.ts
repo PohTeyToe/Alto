@@ -1,5 +1,5 @@
 // Whether the person's assistant may work in the file in front, with what its app offers (offers.ts). What they said is kept in their
-// account, which decides (workers/cloud/agents/assistant-files.ts); here Alto asks them, in its own words and once for each message at most.
+// account, which decides (workers/cloud/agents/assistant-files.ts); here Alto asks them, in its own words and once for each message at most, whether for a call in a file or for an app made from what was read (offers.ts Said).
 // In doubt it is a no.
 import type { AssistantTool } from "../../../../../packages/sdk/src/experimental-assistant";
 import type { AssistantAsk, AssistantGrants, AssistantMay } from "../../../../cloud/agents/assistant-files";
@@ -10,7 +10,7 @@ import { plainly } from "../../lib/plainly";
 import { promptQueue } from "../../lib/prompt-queue";
 import { authorLine } from "../../lib/publisher";
 import { plainName, shownName } from "../../lib/shown-name";
-import type { AppOffer, Turn } from "./offers";
+import type { AppOffer, Said, Turn } from "./offers";
 
 const kept = accountResource<AssistantGrants>("assistant-files");
 export const loadFileGrants = kept.load;
@@ -35,6 +35,11 @@ export const currentFileQuestion = questions.current;
 export const onFileQuestions = questions.on;
 export const answerFileQuestion = questions.answer;
 
+/** The person said no, which holds for the rest of the message; a question taken away as they stopped the answer is no answer of theirs. */
+const refused = (said: Said, signal: AbortSignal): string => {
+  if (!signal.aborted) said.no = true;
+  return SAID_NO;
+};
 /** Asks, until `signal` says that it is asked for no more, which is a no. */
 async function ask(q: Omit<FileQuestion, "id" | "answer">, signal: AbortSignal): Promise<"file" | "always" | undefined> {
   if (signal.aborted) return undefined;
@@ -49,7 +54,8 @@ const post = (body: Record<string, unknown>) => kept.call<AssistantMay>("repeata
 
 /** Why the assistant may not run `tool` with `input` in the file of `offer`, in words for it; undefined where it may. */
 export async function mayWorkIn({ app, file }: AppOffer, turn: Turn, tool: AssistantTool, input: unknown, signal: AbortSignal): Promise<string | undefined> {
-  if (turn.no) return SAID_NO;
+  const { said } = turn;
+  if (said.no) return SAID_NO;
   // One that whoever has its link can open has no person's yes to go by.
   if (!file || file.live) return "Alto's assistant can't work in this file.";
   const now = (await getLiveFile(file.id)) ?? file;
@@ -60,19 +66,19 @@ export async function mayWorkIn({ app, file }: AppOffer, turn: Turn, tool: Assis
   try {
     const may = await post(call);
     if ("ok" in may && !tool.outside) return undefined;
-    if (turn.asked) return ASKED;
-    turn.asked = true;
+    if (said.asked) return ASKED;
+    said.asked = true;
     // Whether it may work here at all comes first, and alone: the press on what a tool sends out counts for nothing else.
     if ("ask" in may) {
       const how = await ask({ ...may.ask, file: shown }, signal);
-      if (!how) return (turn.no = true), SAID_NO;
+      if (!how) return refused(said, signal);
       const done = await post({ ...call, how: may.ask.yes ? how : "on" });
       if (may.ask.yes) void kept.load(true);
       if (!("ok" in done)) return CANT_CHECK;
       return tool.outside ? OUTSIDE_NEXT : undefined;
     }
     const how = await ask({ yes: false, always: false, from: [], viewer: false, shared: false, file: shown, sends: { tool: tool.name, what: plainly(JSON.stringify(input, null, 2) ?? "") } }, signal);
-    if (!how) return (turn.no = true), SAID_NO;
+    if (!how) return refused(said, signal);
     // They may have taken a while: it still has to stand.
     return "ok" in (await post(call)) ? undefined : CANT_CHECK;
   } catch {
@@ -81,11 +87,14 @@ export async function mayWorkIn({ app, file }: AppOffer, turn: Turn, tool: Assis
 }
 
 /** Why conversation `chat` may not make or change an app now; undefined where it may. */
-export async function mayMake(chat: string, worked: boolean, signal: AbortSignal): Promise<string | undefined> {
+export async function mayMake(chat: string, worked: boolean, said: Said, signal: AbortSignal): Promise<string | undefined> {
+  if (said.no) return SAID_NO;
   const call = { do: "draft", chat, ...(worked && { worked }) };
   const may = await post(call);
   if ("ok" in may) return undefined;
-  if (!(await ask(may.ask, signal))) return SAID_NO;
+  if (said.asked) return ASKED;
+  said.asked = true;
+  if (!(await ask(may.ask, signal))) return refused(said, signal);
   return "ok" in (await post({ ...call, said: true })) ? undefined : CANT_CHECK;
 }
 /** Conversation `to` is a copy of `from`. `worked`: of `from`. */

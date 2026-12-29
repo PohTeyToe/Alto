@@ -84,9 +84,9 @@ const aboutFile = ({ names }: InFile) => `In Alto the person has this open besid
 - Another file they had open before is out of reach now, though you may have read it earlier in this conversation.`;
 
 /** `file`'s tools, and Chat's own, each of which asks Alto before it makes or changes an app: Alto knows what the conversation, or one linked in it, has read. `was`: a file was worked in before this answer. */
-function allTools(work: Work, file: InFile | undefined, chat: string, was: boolean, signal: AbortSignal): LoopTool[] {
+function allTools(work: Work, file: InFile | undefined, chat: string, turn: string, was: boolean, signal: AbortSignal): LoopTool[] {
   let worked = was;
-  const own = toolsOf(work).map((t) => (CHANGES.has(t.name) ? { ...t, execute: async (input: never) => (await alto.experimental.assistant.making(chat, { signal, worked }), t.execute(input)) } : t));
+  const own = toolsOf(work).map((t) => (CHANGES.has(t.name) ? { ...t, execute: async (input: never) => (await alto.experimental.assistant.making(chat, { signal, worked, message: turn }), t.execute(input)) } : t));
   const theirs = (file?.tools ?? []).map(({ name, description, inputSchema }) => ({
     name: IN_FILE + name,
     description,
@@ -282,7 +282,7 @@ export interface Progress {
 }
 
 /** Answers the last of `messages`, telling how far it is; throws why it couldn't go on, or the signal's reason. */
-export async function answer({ chat, messages, model, work, front, file, signal, tell }: { /** The conversation. */ chat: string; /** The file in front, where the assistant may work in it. */ file?: InFile; messages: readonly Message[]; model: string; work: Work; /** What the person has in front, in Alto's words. */ front?: string; signal: AbortSignal; tell: (now: Progress) => void }): Promise<void> {
+export async function answer({ chat, turn, messages, model, work, front, file, signal, tell }: { /** The conversation. */ chat: string; /** This answer, by the name Alto was given for it. */ turn: string; /** The file in front, where the assistant may work in it. */ file?: InFile; messages: readonly Message[]; model: string; work: Work; /** What the person has in front, in Alto's words. */ front?: string; signal: AbortSignal; tell: (now: Progress) => void }): Promise<void> {
   const now: Part[] = [];
   let doing: string | undefined;
   let answered: string | undefined;
@@ -292,7 +292,7 @@ export async function answer({ chat, messages, model, work, front, file, signal,
     call: (options, signal) => parts(aiCall(options, model, signal)),
     options: { maxOutputTokens: 16_000 },
     messages: [{ role: "system", content: [SYSTEM, about, file ? aboutFile(file) : front].filter(Boolean).join("\n\n") }, ...toWire(messages)],
-    tools: allTools(work, file, chat, workedInFiles(messages), signal),
+    tools: allTools(work, file, chat, turn, workedInFiles(messages), signal),
     signal,
     maxSteps: MAX_STEPS,
     failed: (code, message) => new CloudError(code, message),

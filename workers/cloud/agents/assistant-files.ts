@@ -40,7 +40,7 @@ export interface AssistantGrants {
   apps: Record<string, { name: string; at: number }>;
 }
 /** What a conversation read, by the file's id, and for each place it went on to, what it had read as the person said yes. `alone`: it was theirs, and nobody else's, then. */
-interface Chat {
+export interface Chat {
   reads: Record<string, { name: string; alone: boolean }>;
   went: Record<string, string[]>;
   at: number;
@@ -82,6 +82,30 @@ export class AssistantFiles {
   }
 }
 
+/** Files nobody can name any more stand in `talk` for one more than before: where the person let it go on with the others, they are asked again. */
+function more(talk: Chat) {
+  talk.reads[MORE] = OTHER_FILES;
+  for (const [to, from] of Object.entries(talk.went)) talk.went[to] = from.filter((id) => id !== MORE);
+}
+/** Keeps at most READS_MAX of what it read by name: the first ones count as files that others can open. */
+function fold(talk: Chat) {
+  for (let ids = Object.keys(talk.reads); ids.length > READS_MAX; ids = Object.keys(talk.reads)) {
+    delete talk.reads[ids.find((id) => id !== MORE)!];
+    more(talk);
+  }
+}
+/**
+ * `talk` has read what `from` had, as its copy or as that one was linked in it. A file counts as the person's alone only if
+ * both say so; and what `from` can't name any more is news to `talk`, whatever it was allowed with its own before.
+ */
+export function merge(talk: Chat, from: Chat) {
+  for (const [id, read] of Object.entries(from.reads)) {
+    if (id === MORE) more(talk);
+    else talk.reads[id] = { name: talk.reads[id]?.name ?? read.name, alone: read.alone && (talk.reads[id]?.alone ?? true) };
+  }
+  fold(talk);
+}
+
 /** The file as it is now, to its person. `alone`: it is theirs, in an app of Alto's, and nobody else can open it. */
 interface Look {
   /** The DID its app's data is kept under. */
@@ -113,7 +137,7 @@ type Worked = { worked?: boolean };
 /** The conversation's record, which stands for files nobody can name where it is gone and the conversation worked in some. */
 export function talkOf(kept: Pick<AssistantFiles, "chat">, chat: string, worked: boolean | undefined): Chat {
   const talk = kept.chat(chat);
-  if (!talk.at && worked) talk.reads[MORE] = OTHER_FILES;
+  if (!talk.at && worked) more(talk);
   return talk;
 }
 /** Whether the call may go, by what stands now. With a yes that covers it, and with one just given, the file counts as read. */
@@ -137,14 +161,8 @@ export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "chat" | "p
   const was = talk.reads[file];
   if (how || !was || (was.alone && !now.alone)) {
     talk.reads[file] = { name, alone: now.alone };
-    // Its room is for what it read last: with more than that, the first ones count as one that others can open.
-    const ids = Object.keys(talk.reads);
-    if (ids.length > READS_MAX) {
-      delete talk.reads[ids.find((id) => id !== MORE)!];
-      talk.reads[MORE] = OTHER_FILES;
-      // It stands for one more file now: where the person let it go on with the others, they are asked again.
-      for (const [to, from] of Object.entries(talk.went)) talk.went[to] = from.filter((id) => id !== MORE);
-    }
+    // Its room is for what it read last.
+    fold(talk);
     kept.putChat(chat, talk);
   }
   return { ok: true };

@@ -160,11 +160,17 @@ export interface Turn {
   worked?: true;
   until: number;
   calls: number;
-  /** A question was asked in it: one for each press. */
+  said: Said;
+}
+/** What the person was asked for one message of theirs, by either kind of question (file-access.ts), and what they said. */
+export interface Said {
+  /** A question was asked: one for each message. */
   asked?: true;
   /** And the person said no: nothing more until their next message. */
   no?: true;
 }
+/** How many messages' answers are remembered: more than a page writes at once. */
+const SAID_MAX = 50;
 const begun = new WeakSet<Press | TurnPress>();
 
 /**
@@ -176,7 +182,20 @@ const begun = new WeakSet<Press | TurnPress>();
  */
 export function frameUses(front: Front | undefined, app: InstalledApp, post: (m: { type: string } & ToAssistant) => void) {
   const calls = new Map<string, { of: string; stop: AbortController }>();
-  const others = new Set<AbortController>();
+  /** What a conversation goes on to, by the page's name for the request, as calls are: the person's Stop reaches either. */
+  const others = new Map<string, AbortController>();
+  /** By the page's name for the answer it writes. Without one each request stands alone. */
+  const said = new Map<string, Said>();
+  const saidFor = (message: unknown): Said => {
+    if (typeof message !== "string" || !message) return {};
+    const key = message.slice(0, 100);
+    let now = said.get(key);
+    if (!now) {
+      said.set(key, (now = {}));
+      if (said.size > SAID_MAX) said.delete(said.keys().next().value!);
+    }
+    return now;
+  };
   /** The one that goes, by the page's name for it: a new one ends it. Pending until it is known whether the person pressed. */
   let turn: { id: string; now: Promise<Turn | undefined> } | undefined;
   let watching = false;
@@ -207,12 +226,12 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
   const offs = [front?.subscribe(look), onRolesChanged(() => void readSwitch())];
   // A turn begins by one press of the person's in this frame, each press one turn. Where the browser doesn't tell such a press
   // (Safari, Firefox), by one that may well have been here (first-open.ts TurnPress), and only for Alto's own assistant.
-  const begin = async (of: string, chat: string, worked: boolean, pressed: Promise<Press | undefined>, loose: Promise<TurnPress | undefined> | undefined): Promise<Turn | undefined> => {
+  const begin = async (of: string, chat: string, worked: boolean, message: unknown, pressed: Promise<Press | undefined>, loose: Promise<TurnPress | undefined> | undefined): Promise<Turn | undefined> => {
     if (app.bundleId !== OWN_ASSISTANT) return undefined;
     const press = [await pressed, await loose].find((p) => p && !begun.has(p) && performance.now() - p.last <= PRESS_MS);
     if (!press) return undefined;
     begun.add(press);
-    return { offer: of, chat, ...(worked && { worked }), until: performance.now() + TURN_MS, calls: 0 };
+    return { offer: of, chat, ...(worked && { worked }), until: performance.now() + TURN_MS, calls: 0, said: saidFor(message) };
   };
   /** Whether the assistant works in files for this person at all. Where it doesn't, no conversation of theirs has read one. Throws while that can't be told. */
   const worksInFiles = async (): Promise<boolean> => {
@@ -252,27 +271,27 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
   /** What a conversation goes on to: `does` answers why not. */
   const other = async (id: string, does: (signal: AbortSignal) => Promise<string | undefined>) => {
     const stop = new AbortController();
-    others.add(stop);
+    others.set(id, stop);
     const no = app.bundleId === OWN_ASSISTANT ? await worksInFiles().then((works) => (works ? does(stop.signal) : undefined)).catch(() => CANT_CHECK) : CANT_CHECK;
-    others.delete(stop);
+    others.delete(id);
     say(no ? { done: id, error: { code: "denied", message: no } } : { done: id });
   };
   return {
-    hear(m: Partial<Record<"making" | "copied" | "from" | "to" | "watch" | "begin" | "of" | "chat" | "worked" | "ask" | "turn" | "tool" | "input" | "drop", unknown>> | FromAssistant, press: Promise<Press | undefined>, /** For a `begin`, read as it arrived. */ loose?: Promise<TurnPress | undefined>) {
+    hear(m: Partial<Record<"making" | "copied" | "from" | "to" | "watch" | "begin" | "of" | "chat" | "worked" | "message" | "ask" | "turn" | "tool" | "input" | "drop", unknown>> | FromAssistant, press: Promise<Press | undefined>, /** For a `begin`, read as it arrived. */ loose?: Promise<TurnPress | undefined>) {
       if ("watch" in m) {
         watching = true;
         sent = undefined;
         // At once, before the switch is read: the page waits for this to know that Alto answers it at all.
         look();
         void readSwitch();
-      } else if ("drop" in m) calls.get(String(m.drop))?.stop.abort();
+      } else if ("drop" in m) (calls.get(String(m.drop))?.stop ?? others.get(String(m.drop)))?.abort();
       else if ("begin" in m && typeof m.begin === "string") {
         const id = m.begin;
-        const now = begin(String(m.of), String(m.chat).slice(0, 100), m.worked === true, press, loose);
+        const now = begin(String(m.of), String(m.chat).slice(0, 100), m.worked === true, m.message, press, loose);
         turn = { id, now };
         void now.then((t) => say({ begun: id, ok: !!t }));
       }
-      else if ("making" in m && typeof m.making === "string") void other(m.making, (signal) => mayMake(String(m.chat), m.worked === true, signal));
+      else if ("making" in m && typeof m.making === "string") void other(m.making, (signal) => mayMake(String(m.chat), m.worked === true, saidFor(m.message), signal));
       else if ("copied" in m && typeof m.copied === "string") void other(m.copied, () => noteCopy(String(m.from), String(m.to), m.worked === true));
       else if ("ask" in m && typeof m.ask === "string" && !calls.has(m.ask)) void call(m.ask, m.turn, m.tool, m.input);
     },
@@ -280,7 +299,7 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
       turn = undefined;
       for (const off of offs) off?.();
       for (const { stop } of calls.values()) stop.abort();
-      for (const stop of others) stop.abort();
+      for (const stop of others.values()) stop.abort();
     },
   };
 }

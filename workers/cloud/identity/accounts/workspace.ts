@@ -8,7 +8,7 @@ import { listedHolders, type RoleName, type RolesState } from "../../../../packa
 import { loggedAlarm } from "../../alarm-error";
 import { allStorageKey, allStorageNotice, storageWarning } from "../../files/storage/storage-warning";
 import { PersonStorage, RECOUNT_MS, STORAGE, amount, fileKey, type StorageKind, type StorageUse } from "../../files/storage/person-storage";
-import { AssistantFiles, decide, decideDraft, talkOf, type AssistantGrants, type AssistantMay } from "../../agents/assistant-files";
+import { AssistantFiles, decide, decideDraft, merge, talkOf, type AssistantGrants, type AssistantMay } from "../../agents/assistant-files";
 import { log } from "../../platform/log";
 import { type Env, LIMITS } from "../../platform/config";
 
@@ -308,7 +308,9 @@ export class Workspace extends DurableObject<Env> {
   assistantCopied(from: string, to: string, worked?: boolean): void {
     const kept = new AssistantFiles(this.ctx.storage.kv);
     const [was, now] = [talkOf(kept, from, worked), kept.chat(to)];
-    if (Object.keys(was.reads).length) kept.putChat(to, { ...now, reads: { ...was.reads, ...now.reads } });
+    if (!Object.keys(was.reads).length) return;
+    merge(now, was);
+    kept.putChat(to, now);
   }
   assistantForget({ file, app }: { file?: string; app?: string }): AssistantGrants {
     const kept = new AssistantFiles(this.ctx.storage.kv);

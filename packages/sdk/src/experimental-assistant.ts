@@ -46,7 +46,9 @@ export type ToOffering = { call: string; tool: string; input: unknown } | { stop
 /** What Alto tells the assistant's page is in front. `id` is Alto's own, one for as long as the app's page runs on its file: what is offered there may change under it. `app`, `file`: their names, of the same tab as the rest. */
 export type OfferInFront = { id: string; app: string; file?: string; tools: AssistantTool[]; starters: string[] };
 /** The assistant's page to Alto. */
-export type FromAssistant = { watch: true } | ({ begin: string; of: string; chat: string } & Worked) | { ask: string; turn: string; tool: string; input: unknown } | { drop: string } | ({ making: string; chat: string } & Worked) | ({ copied: string; from: string; to: string } & Worked);
+export type FromAssistant = { watch: true } | ({ begin: string; of: string; chat: string } & Worked & For) | { ask: string; turn: string; tool: string; input: unknown } | { drop: string } | ({ making: string; chat: string } & Worked & For) | ({ copied: string; from: string; to: string } & Worked);
+/** The assistant's own name for the answer it is writing, one for each message of the person's: Alto asks once for it at most, and a no holds for all of it. */
+type For = { message?: string };
 /** The assistant's word that a conversation has worked in files before: where Alto has no record of it any more, it asks as if it had read some. */
 type Worked = { worked?: boolean };
 /** Alto to the assistant's page. */
@@ -140,12 +142,12 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
     ...(file !== undefined && { file }),
     tools,
     starters,
-    begin(chat, { worked } = {}) {
+    begin(chat, { worked, message } = {}) {
       const turn = crypto.randomUUID();
       const once = () =>
         new Promise<boolean>((ok) => {
           beginning.set(turn, ok);
-          line.say({ begin: turn, of, chat, ...(worked && { worked }) }, true);
+          line.say({ begin: turn, of, chat, ...(worked && { worked }), ...(message && { message }) }, true);
         });
       const begun = (async () => {
         for (let tries = PRESS_TRIES; !(await once()) && tries > 1; tries--) await new Promise((done) => setTimeout(done, PRESS_AGAIN_MS));
@@ -209,8 +211,9 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
     /**
      * For the assistant, each time before a conversation makes or changes an app (alto.drafts): an app can send what is in it anywhere, so
      * where the conversation called a tool in a file, Alto asks the person, once for what was read by then. Rejects as they said no.
+     * `message`: the assistant's name for the answer it is writing, the same as it gave begin(): a no holds for all of that answer.
      */
-    making: async (chat: string, { signal, worked }: { signal?: AbortSignal } & Worked = {}): Promise<void> => void ((await here(worked)) && (await ask((id) => ({ making: id, chat, ...(worked && { worked }) }), signal))),
+    making: async (chat: string, { signal, worked, message }: { signal?: AbortSignal } & Worked & For = {}): Promise<void> => void ((await here(worked)) && (await ask((id) => ({ making: id, chat, ...(worked && { worked }), ...(message && { message }) }), signal))),
     /** For the assistant, each time before what was said in a conversation goes to another, as its copy or linked there: that one has then read what the first had. `worked`: of the first. */
     copied: async (from: string, to: string, { worked }: Worked = {}): Promise<void> => void ((await here(worked)) && (await ask((id) => ({ copied: id, from, to, ...(worked && { worked }) })))),
   };
@@ -226,9 +229,9 @@ export interface FrontOffer {
   /**
    * Begins the assistant's turn in this file, right at the person's press that sends their message, one turn for each: only within one
    * do calls go through, for ten minutes at most. `chat`: the assistant's own name for the conversation it is in. `worked`: it has
-   * called a tool in a file before.
+   * called a tool in a file before. `message`: the assistant's name for the answer it is about to write.
    */
-  begin(chat: string, how?: { worked?: boolean }): AssistantTurn;
+  begin(chat: string, how?: { worked?: boolean; message?: string }): AssistantTurn;
 }
 export interface AssistantTurn {
   /**

@@ -195,11 +195,27 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // As they are now, for what goes on after a render.
   const now = useRef({ state, loading, runs, held, front, offer, outbox });
   now.current = { state, loading, runs, held, front, offer, outbox };
-  /** The file in front for one answer in `chat`, right at the person's press: whatever is in front by the time it is written, it works in this one. */
-  const inFile = (chat: string): InFile | undefined => {
+  /**
+   * One answer in `chat`, from right at the person's press that asks for it: a name of its own, which Alto keeps what it asked them
+   * for this message under, and the file in front: whatever is in front by the time it is written, it works in this one.
+   */
+  const asking = (chat: string): Asking => {
     const { offer, held } = now.current;
+    const id = newId();
     // The names come with the tools, of one tab: what else is known of the front may be a moment ahead or behind.
-    return offer?.tools.length ? { names: JSON.stringify({ app: offer.app, ...(offer.file !== undefined && { file: offer.file }) }), tools: offer.tools, call: offer.begin(chat, { worked: workedInFiles(held[chat]?.messages ?? []) }).call } : undefined;
+    return { id, ...(offer?.tools.length && { file: { names: JSON.stringify({ app: offer.app, ...(offer.file !== undefined && { file: offer.file }) }), tools: offer.tools, call: offer.begin(chat, { worked: workedInFiles(held[chat]?.messages ?? []), message: id }).call } }) };
+  };
+  /** The conversations whose words Alto was told are in another's, on this page: "<from> <to>". What one read after it was linked isn't in the words that were. */
+  const toldLinked = useRef(new Set<string>()).current;
+  /** Tells Alto that `chat` has what each conversation linked in `messages` had read in files. One that is gone may have read any. */
+  const tellLinked = async (chat: string, messages: readonly Message[]) => {
+    const linked = new Set(messages.flatMap((m) => (m.from === "person" ? (m.files ?? []) : [])).flatMap(({ link }) => (link?.kind === "chat" ? [link.to] : [])));
+    for (const from of linked) {
+      if (toldLinked.has(`${from} ${chat}`)) continue;
+      const worked = await readAll(worker, from).then(workedInFiles, (e: unknown) => refusedAs(e) === "gone" || Promise.reject(e));
+      await alto.experimental.assistant.copied(from, chat, { worked });
+      toldLinked.add(`${from} ${chat}`);
+    }
   };
 
   // The conversation the page starts on may be here before the list, which has the word on it once it comes.
@@ -334,7 +350,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   };
 
   /** Asks the model about `messages`, and keeps what it answers under `id`, in the place of `again`, the answer that was there. */
-  async function run(chat: string, messages: Message[], id: string, file?: InFile, about?: Head["made"], again?: Message) {
+  async function run(chat: string, messages: Message[], id: string, { id: turn, file }: Asking, about?: Head["made"], again?: Message) {
     if (now.current.runs[chat]) return;
     const stop = new AbortController();
     let progress: Progress = { parts: [] };
@@ -366,8 +382,11 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     };
     let ended: Stop | undefined;
     try {
+      // Before any of it goes to the model, whichever way this answer was asked for: what a conversation linked in these messages
+      // read in files, this one has read too.
+      await tellLinked(chat, messages);
       await answer({
-        chat, messages, model, work, file, front: inFront(now.current.front), signal: stop.signal,
+        chat, turn, messages, model, work, file, front: inFront(now.current.front), signal: stop.signal,
         tell: (next) => {
           progress = next;
           show();
@@ -403,13 +422,13 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     // Until its answer began, or it can't be sent or answered: no page here says meanwhile that it wasn't, or answers it too.
     const sent = hold(id);
     try {
-      return await send(id, chat, box, !!again, inFile(chat), text, own, quoted);
+      return await send(id, chat, box, !!again, asking(chat), text, own, quoted);
     } finally {
       sent();
     }
   }
   /** The message `id` to `chat`; `again`: the account may have it. */
-  async function send(id: string, chat: string, box: string, again: boolean, file: InFile | undefined, text: string, own: Attached[], quoted: Attached[]): Promise<boolean> {
+  async function send(id: string, chat: string, box: string, again: boolean, turn: Asking, text: string, own: Attached[], quoted: Attached[]): Promise<boolean> {
     const files = [...own, ...quoted];
     const before: Held = held[chat] ?? { messages: [], rev: 0 };
     const message: Message = { id, from: "person", text, ...(files.length && { files }) };
@@ -472,19 +491,12 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       }
     // It was there, and the conversation went on from it.
     if (again && messages.at(-1)?.id !== message.id) return true;
-    // A conversation linked in it brings what that one read in files.
-    try {
-      for (const { link } of own) if (link?.kind === "chat") await alto.experimental.assistant.copied(link.to, chat, { worked: workedInFiles(await readAll(worker, link.to)) });
-    } catch (e) {
-      setToasts([{ id: Date.now(), text: `Kept, but not answered yet: Alto couldn't check what the linked conversation has read. ${errorText(e)}`, problem: true }]);
-      return true;
-    }
-    void run(chat, messages, newId(), file, made);
+    void run(chat, messages, newId(), turn, made);
     return true;
   }
   /** The last answer again, in its place; or one where a page closed before there was any. */
   const retry = async () => {
-    const file = inFile(open!);
+    const turn = asking(open!);
     const was = JSON.stringify(shown!.messages.at(-1));
     const all = (await read(open!, head?.rev ?? 0).catch(problem))?.messages;
     const last = all?.at(-1);
@@ -494,8 +506,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     if (!all || !last || JSON.stringify(last) !== was) return;
     const before = last.from === "assistant" ? all.slice(0, -1) : all;
     if (last.from === "assistant") setHeld((h) => ({ ...h, [open!]: { ...h[open!]!, messages: before } }));
-    if (last.from === "assistant") void run(open!, before, last.id, file, head?.made, last);
-    else void run(open!, before, newId(), file, head?.made);
+    if (last.from === "assistant") void run(open!, before, last.id, turn, head?.made, last);
+    else void run(open!, before, newId(), turn, head?.made);
   };
 
   async function remove(chat: Head) {
@@ -1489,6 +1501,8 @@ function Why({ stop, onRetry }: { stop: Stop; onRetry?: () => void }) {
 /** Alto itself, whose own pages (Home, Explore) come as an app does (AssistantContext.app). */
 const ALTO = "did:web:alto-os.com";
 
+/** One answer: the page's name for it, and the file it may work in. */
+type Asking = { id: string; file?: InFile };
 const namesOf = (front: AssistantContext) => JSON.stringify({ app: front.app.name, ...(front.file && { file: front.file.name }) });
 /** What is in front, for the model: other people's words, and said so. */
 function inFront(front: AssistantContext | null): string | undefined {
