@@ -38,7 +38,6 @@ for (let i = 0; moved[i]; ) {
   old.set(name, [...(old.get(name) ?? []), { path, now }]);
 }
 if (!old.size) process.exit(0);
-const { parseSync } = await import("vite");
 
 const files = filesAt(to, [], maxBuffer);
 const named = new Map();
@@ -79,6 +78,7 @@ try {
   if (e.status !== 1) throw e;
 }
 const readers = hits.split("\0").filter(Boolean).map((hit) => hit.slice(to.length + 1));
+const { parseSync } = readers.length ? await import("vite") : {};
 for (const [file, source] of readSources(files, readers, maxBuffer)) {
   if (/^(?:\/\/|<!--) A copy of assistant-ui\//.test(source)) continue;
   for (const [start, text] of comments(file, source)) {
