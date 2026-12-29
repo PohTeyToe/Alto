@@ -24,7 +24,7 @@ import { CLOUD, purgeAt } from "../lib/live-workers/model";
 import { addHost, loadHosts } from "../runtime/live-workers/saved-hosts";
 import { listDevApps, promotedApp } from "../developer/dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "../lib/delete-question";
-import { canLeave, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile, type TrashFile } from "../lib/files";
+import { canLeave, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker/picker";
 import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "../lib/pinned";
@@ -52,6 +52,7 @@ import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import type { UpdateMode } from "../../../../packages/app-bundle/src/swbn/updates";
 import { servesMcp } from "../apps/install/app-manifest";
 import { DEVICE } from "./location";
+import { savedName, type HomeFile } from "./listing/entries";
 
 /**
  * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as

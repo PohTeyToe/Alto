@@ -7,12 +7,12 @@
 // Any other app follows the home rule: an app with alto.home opens its home
 // file on the default host, made on first open; others open their last-used
 // file (or workspace), or a new one.
-import { pathTo } from "alto-ui/files";
+
 import { noteAppOpened } from "./opened-apps";
 import { deviceId } from "../account/account-resource";
 import { bytesHash } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { forksOf, mayFork } from "../files/file-fork";
-import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { signedOutOf } from "../runtime/live-workers/saved-hosts";
 import { signIn } from "../account/sign-in/sign-in";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "../runtime/live-workers/hosts";
@@ -22,14 +22,13 @@ import { guestDraftsOn, isGuestApp, tellRefused } from "./guest";
 import { buildOf, liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type FileApp, type HostList, type TrashEntry } from "./backend";
 import type { EndedWhy } from "../../../cloud/agents/sessions/protocol";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "../agents/sessions/session-client";
-import { accountNow, appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, guestOf, guestDrafts, loadAccount, makeGuestDraft, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
+import { accountNow, appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, guestOf, guestDrafts, loadAccount, makeGuestDraft, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
 import { personHere } from "./person-here";
 import { allLiveFiles, beginAgain, claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, keepGuestDrafts, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
 import { installBuild, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "../apps/install/offered";
 import { askWithout, tellOther, type WithoutQuestion } from "../shell/home/home-question";
 import { firstPartyDids } from "../../app-moves";
-import { fileName } from "./shown-name";
 import { say } from "./say";
 import { SO_FAR_MS } from "../files/partial-results";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
@@ -42,149 +41,7 @@ import { withoutTryFiles } from "./try-list";
 // What the shell answers alto.files.all(): the SDK's published types (packages/sdk).
 import type { FileIndex } from "../../../../packages/sdk/src/index.ts";
 import { type FileHost, DEVICE, hostLabel, hostInSentence, fileLocation } from "../files/location";
-
-export interface HomeFile {
-  /** Its LiveWorker's id, or its live file's id for a file on this device. */
-  key: string;
-  app: AppSummary;
-  /** Its name as it shows (fileName), else its app's. */
-  title: string;
-  /** Its name as it is, when it has one: what saves it or sends it to its host uses this (savedName), not `title`. */
-  saved?: string;
-  host: FileHost;
-  /** The LiveWorker it is, if it is one. */
-  liveWorker?: string;
-  /** The user's role in it, as its host lists it (unknown for one only this device remembers). */
-  role?: Role;
-  /** This device's live file for it, once opened here. */
-  liveFile?: LiveFile;
-  home?: true;
-  /** A workspace: the LiveWorkers it names (Home shows it instead of them). */
-  workspace?: string[];
-  /** When it was last opened here (or made). */
-  at?: number;
-  /** Its app isn't on this device: `app` is a stand-in, and opening the file installs it from here first. */
-  install?: AppRef;
-  /** Its storage in bytes, when its host reports it. */
-  size?: number;
-  /** Open to the web: requests from anywhere reach it. */
-  openWeb?: true;
-  /** The room for its blobs its owner gave it past the 1 GB every file has, in bytes. */
-  storage?: number;
-  /** Someone besides its owner holds a role in it. */
-  shared?: true;
-  /** The user's own cloud file, with a share link that works now. */
-  link?: true;
-  /** The folder it is in on its host, by id (at the top when absent). */
-  folder?: string;
-  /** Its address on its host, /<owner's handle>/<folders>/<name>. */
-  path?: string;
-  /** Unsaved draft: exists on its host, not placed in Drive yet. */
-  draft?: true;
-  /** When it last changed, when its host says. */
-  updated?: number;
-}
-
-/** A file's name as its host keeps it: for whatever saves it, or has its host compare it. `title` may leave letters out. */
-export const savedName = (f: Pick<HomeFile, "title" | "saved">) => f.saved ?? f.title;
-
-/** What a host says of a file besides its entry: its name there, its folder, its address, whether it is a draft, and whether a link to it works. */
-export type HostName = Pick<HostFile, "title" | "folder" | "path" | "draft" | "link">;
-
-/**
- * Home's list: each app's LiveWorkers (by app id) and this device's live files, one
- * entry per file, most recently opened first. A live file of a LiveWorker is that
- * LiveWorker's file; LiveWorkers no host lists any more still show from their live file.
- * `others`: hosts' files of apps not on this device, shown with the app their
- * host names. `named`: each file's name and folder as its host keeps them (the
- * cloud's Drive); a host's name wins over this device's.
- */
-export function homeFiles(
-  apps: AppSummary[],
-  liveFiles: LiveFile[],
-  liveWorkers: Map<string, LiveWorkerEntry[]>,
-  { hidden, trashed }: { hidden?: ReadonlySet<string>; trashed?: ReadonlySet<string> } = {},
-  others: HostFile[] = [],
-  named: ReadonlyMap<string, HostName> = new Map(),
-): HomeFile[] {
-  const byId = new Map(apps.map((a) => [a.id, a]));
-  const out = new Map<string, HomeFile>();
-  const installed = new Set(apps.map((a) => a.bundleId));
-  for (const f of others) {
-    const ref = parseLiveWorkerId(f.id);
-    if (!ref || installed.has(f.app.did)) continue;
-    const app = { id: "", key: f.app.did, bundleId: f.app.did, name: f.app.name ?? f.name, size: 0, addedAt: 0 } as AppSummary;
-    out.set(f.id, { key: f.id, app, ...titled(f.title, app), host: ref.host, liveWorker: f.id, role: f.role, ...(f.home ? { home: true as const } : {}), install: f.app, ...hostFacts(f), ...placed(f) });
-  }
-  for (const g of liveFiles) {
-    const app = byId.get(g.app);
-    if (!app) continue;
-    const host = g.actor ? (parseLiveWorkerId(g.actor)?.host ?? CLOUD) : g.live ? CLOUD : DEVICE;
-    const key = g.actor ?? g.id;
-    // Two live files of one LiveWorker: the most recent wins.
-    const at = g.openedAt ?? g.createdAt;
-    const had = out.get(key);
-    if (had && (had.at ?? 0) >= at) continue;
-    // A draft made without an account: only this browser knows of it (guest.ts), so what its host would say is said here.
-    out.set(key, { key, app, ...titled(g.title, app), host, ...(g.actor ? { liveWorker: g.actor } : {}), ...(g.guest ? { role: "owner" as const, draft: true as const } : {}), ...(g.actors ? { workspace: g.actors } : {}), liveFile: g, at });
-  }
-  for (const [appId, entries] of liveWorkers) {
-    const app = byId.get(appId);
-    if (!app) continue;
-    for (const e of entries) {
-      const ref = parseLiveWorkerId(e.id);
-      if (!ref) continue;
-      const had = out.get(e.id);
-      const n = named.get(e.id);
-      out.set(e.id, {
-        key: e.id,
-        app,
-        ...titled(n?.title || had?.liveFile?.title, app),
-        host: ref.host,
-        liveWorker: e.id,
-        role: e.role,
-        ...(had?.liveFile ? { liveFile: had.liveFile, at: had.at } : {}),
-        // Its host keeps the mark of an app that has no home file any more.
-        ...(e.home && app.home ? { home: true as const } : {}),
-        ...hostFacts(e),
-        ...placed(n ?? {}),
-      });
-    }
-  }
-  // A workspace's LiveWorkers show as the workspace.
-  const inWorkspace = new Set(liveFiles.filter((g) => g.actors && byId.has(g.app)).flatMap((g) => g.actors!));
-  // In the cloud's Trash, or someone else's removed from Files here. A device may have a mark of the person's own from before: it counts no more.
-  return [...out.values()].filter((f) => !f.liveWorker || (!inWorkspace.has(f.liveWorker) && !trashed?.has(f.liveWorker) && (f.role === "owner" || !hidden?.has(f.liveWorker)))).sort(lastOpenedFirst);
-}
-/** A file's name, as it shows and as it is. */
-const titled = (saved: string | undefined, app: Pick<AppSummary, "name">, none = app.name): Pick<HomeFile, "title" | "saved"> => ({ title: fileName(saved) ?? none, ...(saved ? { saved } : {}) });
-const lastOpenedFirst = (a: HomeFile, b: HomeFile) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key);
-
-/** What a host says of a file's storage, sharing and changes, whether or not its app is on this device. */
-const hostFacts = (e: LiveWorkerEntry): Pick<HomeFile, "size" | "openWeb" | "storage" | "shared" | "updated"> => ({
-  ...(typeof e.size === "number" ? { size: e.size } : {}),
-  ...(e.openWeb ? { openWeb: true as const } : {}),
-  ...(typeof e.storage === "number" ? { storage: e.storage } : {}),
-  ...(e.shared ? { shared: true as const } : {}),
-  ...(typeof e.updated === "number" ? { updated: e.updated } : {}),
-});
-
-const placed = (f: HostName): Pick<HomeFile, "folder" | "path" | "draft" | "link"> => ({
-  ...(f.folder ? { folder: f.folder } : {}),
-  ...(f.path ? { path: f.path } : {}),
-  ...(f.draft ? { draft: true as const } : {}),
-  ...(f.link ? { link: true as const } : {}),
-});
-
-/** A folder on a host (the cloud's Drive). */
-export interface HostFolder extends CloudFolder {
-  host: FileHost;
-}
-
-/** A folder's names from its host's top (["Work", "Plans"]): none at the top or for a folder it doesn't know. */
-export function folderNames(folders: readonly HostFolder[], id: string | undefined, host: FileHost = CLOUD): string[] {
-  return id ? pathTo({ folders }, host, id).slice(-64).map((f) => f.name) : [];
-}
+import { type HomeFile, savedName, type HostName, homeFiles, titled, lastOpenedFirst, type HostFolder } from "../files/listing/entries";
 
 /** One host's part of a listing, or the cloud's. `unread`: it couldn't be asked, so an empty list says nothing. */
 interface Listed {

@@ -3,7 +3,7 @@
 // by its key (lib/files.ts HomeFile.key), each app by appPin, each folder by folderPin, the newest pin last.
 import type { AppSummary } from "./apps";
 import { deviceStore } from "../platform/storage/device-store";
-import type { HomeFile, HostFolder } from "./files";
+import type { HomeFile, HostFolder } from "../files/listing/entries";
 
 const pins = deviceStore<readonly string[]>("alto:pinned", (kept) => (Array.isArray(kept) ? kept.filter((k): k is string => typeof k === "string") : []));
 

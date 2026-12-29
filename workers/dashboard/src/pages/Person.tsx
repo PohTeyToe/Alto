@@ -16,12 +16,13 @@ import { signIn } from "../account/sign-in/sign-in";
 import { FileCards } from "../files/browser/FileCards";
 import { hostsThat, useFiles } from "../files/use-files";
 import { CloudError, personAt, UNREAD_WORDS, useAccount } from "../lib/cloud";
-import { openHomeFile, type HomeFile } from "../lib/files";
+import { openHomeFile } from "../lib/files";
 import { CLOUD } from "../lib/live-workers/model";
 import { failed, say } from "../lib/say";
 import { useOpenApp } from "../lib/use-open-app";
 import { openSettings } from "../shell/settings/open";
 import { LIBRARY_PATH } from "../shell/tabs/tab-ids";
+import type { HomeFile } from "../files/listing/entries";
 
 /** The most files there are at first, and more with each press of Show more. */
 const FILES = 12;

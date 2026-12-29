@@ -2,7 +2,7 @@
 // see, as a sheet of paper that comes up on its app's colors, over its name and when it was used. The file runs once its
 // card is in sight; until then, and where it can't be shown, the sheet has its app's icon.
 import { useEffect, useRef, useState } from "react";
-import type { HomeFile } from "../../lib/files";
+import type { HomeFile } from "../listing/entries";
 import { AppIcon } from "../../components/AppIcon";
 import { FileName, extOf } from "../../components/FileName";
 import { LiveFile } from "../../shell/sidebar/RowPicture";

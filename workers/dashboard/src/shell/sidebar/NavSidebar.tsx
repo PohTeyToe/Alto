@@ -20,7 +20,7 @@ import { isAppItself } from "../../lib/live-files";
 import { NEW_TAB_ID, startId } from "../tabs/tab-ids";
 import { isUnread } from "../../lib/cloud";
 import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
-import { openHomeFile, type HomeFile } from "../../lib/files";
+import { openHomeFile } from "../../lib/files";
 import { MAC_PAGE, onMac, useMacApp } from "../../lib/mac-app";
 import { altoDesktop } from "../../lib/alto-desktop";
 import { useHomeView } from "../home/home-view";
@@ -50,6 +50,7 @@ import { PinItem } from "../../components/PinButton";
 import { FilePicture, IconPicture, PagePicture } from "./RowPicture";
 import { Tooltip } from "../../components/Tooltip";
 import { flatBar } from "../../components/looks";
+import type { HomeFile } from "../../files/listing/entries";
 
 const RenameDialog = lazy(() => import("../../components/RenameDialog").then((m) => ({ default: m.RenameDialog })));
 

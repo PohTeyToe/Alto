@@ -12,7 +12,7 @@ import { mine } from "../../lib/brought";
 import { isExploreApp } from "../../lib/public-apps";
 import { useStorePlace } from "../../lib/store-role";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
-import { folderNames, openApp, openHomeFile, unlisted, type HomeFile } from "../../lib/files";
+import { openApp, openHomeFile, unlisted } from "../../lib/files";
 import { useLiveSessions } from "../../agents/sessions/file-agents";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { openAt, type OpenAt } from "../../lib/opening";
@@ -25,6 +25,7 @@ import { type SettingsPane, SETTINGS_FINDS } from "../settings/panes";
 import { PAGE_TABS, STORE, STORE_PATH } from "../tabs/tab-ids";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
 import { hostLabel } from "../../files/location";
+import { folderNames, type HomeFile } from "../../files/listing/entries";
 
 /** The most it lists, and a new tab's page: enough to pick from; more of the name finds the rest. */
 export const SHOWN = 50;

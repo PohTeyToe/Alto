@@ -19,7 +19,7 @@ import { asQueued, getApp, isDevBuild, onAppsChanged, type InstalledApp } from "
 import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../../files/app-scope";
 import { canRename, changeFile } from "../../files/change-file";
 import { filesUnread, useAccount } from "../../lib/cloud";
-import { keepsFilesOnHosts, liveFileForLiveWorker, makeFile, newOf, newPlace, openApp, openHomeFile, openMakesFile, savedName } from "../../lib/files";
+import { keepsFilesOnHosts, liveFileForLiveWorker, makeFile, newOf, newPlace, openApp, openHomeFile, openMakesFile } from "../../lib/files";
 import { appOnHome, isOnHome, removeListed } from "../../files/library";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { deleteAsk, deleteGuards } from "../../lib/delete-question";
@@ -51,6 +51,7 @@ import type { LiveFile } from "../../lib/live-files";
 import { alone, errorLine, floatBar, appMessage, appPane, appLoading, appStage, appFrame, barFocus, marqueeBand } from "../../components/looks";
 import { downloadApp } from "../install/bundle-file";
 import { DEVICE, hostInSentence } from "../../files/location";
+import { savedName } from "../../files/listing/entries";
 
 const RenameDialog = lazy(() => import("../../components/RenameDialog").then((m) => ({ default: m.RenameDialog })));
 const AppInfoPanel = lazy(() => import("../../components/AppInfo").then((m) => ({ default: m.AppInfoPanel })));

@@ -34,7 +34,7 @@ import type { AppSummary } from "../../lib/apps";
 import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
 import { tellAssistant, type Told } from "../../agents/assistant/told";
 import { openMore } from "../panels/more";
-import { openHomeFile, type HomeFile, type HostFolder } from "../../lib/files";
+import { openHomeFile } from "../../lib/files";
 import { isAppItself } from "../../lib/live-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { folderPin, pinnedThings, usePinned } from "../../lib/pinned";
@@ -46,6 +46,7 @@ import { closeTab, replaceTab, setTabInfo } from "./tabs";
 import { useFiles } from "../../files/use-files";
 import { useKept } from "../../platform/storage/use-kept";
 import { become } from "../../apps/start/become";
+import type { HomeFile, HostFolder } from "../../files/listing/entries";
 
 /** The most files used last: two rows of cards on a wide screen. */
 const RECENTS = 6;

@@ -2,7 +2,7 @@
 // delete or share it, as the Files app does (files/library.ts).
 import { CLOUD } from "../lib/live-workers/model";
 import { filesChange } from "./library";
-import type { HomeFile } from "../lib/files";
+import type { HomeFile } from "./listing/entries";
 import { openShare } from "./sharing/open-share";
 import { eraseAppData } from "../runtime/sandbox/erase";
 

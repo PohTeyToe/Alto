@@ -1,5 +1,5 @@
 import { CLOUD } from "../lib/live-workers/model";
-import type { HomeFile } from "../lib/files";
+import type { HomeFile } from "./listing/entries";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */
 export type FileHost = string;
