@@ -1,0 +1,38 @@
+/* Columns: each a folder deeper, a hairline between them. */
+.columns,
+.columns-wait {
+  margin-inline: calc(6px + var(--beside));
+}
+.columns > .scroll-fade > div {
+  height: 100%;
+}
+.column {
+  flex: none;
+  width: 224px;
+  height: 100%;
+  padding: 8px;
+  overflow-y: auto;
+  box-shadow: inset -1px 0 var(--line);
+  scrollbar-width: none;
+}
+.column-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+.column-row > span:not(.glyph, .shared-mark, .skeleton) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.column-row > svg:last-child {
+  flex: none;
+  color: var(--ink-3);
+}
+.column-none {
+  padding: 7px 10px;
+  color: var(--ink-3);
+}

@@ -1,0 +1,8 @@
+/* What a folder is called and how it looks. */
+.ask {
+  display: grid;
+  gap: 14px;
+}
+.ask > p {
+  color: var(--ink-2);
+}
