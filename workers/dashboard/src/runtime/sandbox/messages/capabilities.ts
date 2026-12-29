@@ -174,8 +174,8 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
         const wanted = { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) };
         // The person answered this very question already, on the key's own page, and Alto came back without this app's
         // page (key-ask.ts): the connection the cloud still lists for the app is the answer, with no second dialog.
-        const since = await addedSince(a.bundleId, wanted);
-        if (since && (await connectionList(a.bundleId, declared)).some((c) => c.id === since)) return reply({ connection: { id: since } } satisfies OpReply<"alto:connections", "add">);
+        const since = await addedSince(a.bundleId, wanted, declared);
+        if (since) return reply({ connection: { id: since } } satisfies OpReply<"alto:connections", "add">);
         const added = await requestConnection(a, wanted, file?.title || a.name, () => mayAdd(appId));
         if (added === null) throw new ConnectionError("rate-limited", ADD_PAUSED);
         if (!added) {

@@ -205,20 +205,18 @@ export const addWithKey = (target: AddTarget, key?: string, host?: string) => po
 
 /**
  * A connection that was added for an app after its page had gone: where a key is typed in the tab itself (key-ask.ts),
- * Alto comes back anew, and the app that asked with it. Kept in the tab, with no key in it: the app, the file, a hash of
- * the address it asked for (an address can carry a secret, and it is only compared) and the connection's id, which is
- * what its question would have answered. When the app asks the same again in this tab, that is its answer (addedSince), once.
+ * Alto comes back anew, and the app that asked with it. Kept in the tab for a few minutes: the app, the file and the
+ * connection's id, which is what its question would have answered; no key and no address. When the app asks again
+ * for the address the cloud lists that connection at, that is its answer (addedSince), once.
  */
 const ADDED = "alto:connection-added";
-type Added = { app: string; liveWorker?: string; address: string; id: string };
-/** What stands for an address here: its SHA-256. */
-const hashed = async (url: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(url)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-const asked = async (target: AddTarget): Promise<Omit<Added, "id">> => ({ app: target.app, ...(target.liveWorker ? { liveWorker: target.liveWorker } : {}), address: await hashed(target.url) });
-const same = (a: Omit<Added, "id">, b: Omit<Added, "id">) => a.app === b.app && a.address === b.address && a.liveWorker === b.liveWorker;
+/** How long the app has to ask again: later, the same ask is a new question, with its dialog. */
+const ADDED_MS = 5 * 60_000;
+type Added = { app: string; liveWorker?: string; id: string; at: number };
 const readAdded = (): Added[] => {
   try {
     const kept: unknown = JSON.parse(sessionStorage.getItem(ADDED) ?? "[]");
-    return Array.isArray(kept) ? kept.filter((k): k is Added => typeof k?.id === "string" && typeof k.app === "string" && typeof k.address === "string") : [];
+    return Array.isArray(kept) ? kept.filter((k): k is Added => typeof k?.id === "string" && typeof k.app === "string" && typeof k.at === "number" && Math.abs(Date.now() - k.at) < ADDED_MS) : [];
   } catch {
     return [];
   }
@@ -231,18 +229,19 @@ const writeAdded = (all: Added[]) => {
     // No storage here: the app asks again and the person sees the dialog.
   }
 };
-export async function noteAdded(target: AddTarget, id: string): Promise<void> {
-  const what = await asked(target);
-  writeAdded([...readAdded().filter((k) => !same(k, what)), { ...what, id }]);
-}
-/** The connection added for exactly this ask while the app's page was away, taken out as it is read; undefined when there is none. */
-export async function addedSince(app: string, ask: Omit<AddTarget, "app">): Promise<string | undefined> {
-  const url = parseCustomUrl(ask.url);
-  if (!url || !readAdded().length) return undefined;
-  const what = await asked({ ...ask, app, url: url.href });
-  // Read again after the await: another ask of the app's may have taken it meanwhile.
+export const noteAdded = (target: AddTarget, id: string): void => writeAdded([...readAdded(), { app: target.app, ...(target.liveWorker ? { liveWorker: target.liveWorker } : {}), id, at: Date.now() }]);
+/**
+ * The connection added for exactly this ask while the app's page was away, taken out as it is found: one noted for this
+ * app and file that the cloud lists for the app now, at the address asked for. Undefined when there is none.
+ */
+export async function addedSince(app: string, ask: Omit<AddTarget, "app">, declared: ConnectionsInfo | undefined): Promise<string | undefined> {
+  const url = parseCustomUrl(ask.url)?.href;
+  const noted = (all: Added[]) => all.filter((k) => k.app === app && k.liveWorker === ask.liveWorker);
+  if (!url || !noted(readAdded()).length) return undefined;
+  const listed = await connectionList(app, declared);
+  // Read again after the cloud answered: another ask of the app's may have taken it meanwhile.
   const all = readAdded();
-  const found = all.find((k) => same(k, what));
+  const found = noted(all).find((k) => listed.some((c) => c.id === k.id && c.url === url));
   if (found) writeAdded(all.filter((k) => k !== found));
   return found?.id;
 }

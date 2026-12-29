@@ -132,7 +132,7 @@ async function save(then: KeyThen, key: string, who: string | null): Promise<voi
     const { addWithKey, noteAdded } = await import("./connections/connections-account");
     const { id } = await addWithKey(then.target, key, then.host);
     // The app that asked is back with this page, and its question is gone: its next one is answered with this.
-    if (!then.host) await noteAdded(then.target, id);
+    if (!then.host) noteAdded(then.target, id);
     return;
   }
   // The account's, for somebody signed in (Settings' AiKeyField).
