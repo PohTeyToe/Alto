@@ -137,9 +137,6 @@
 .doc blockquote p {
   margin: 0;
 }
-.doc-note {
-  color: var(--muted);
-}
 .doc-table {
   margin: 0 0 12px;
   overflow-x: auto;

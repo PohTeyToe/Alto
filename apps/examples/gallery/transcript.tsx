@@ -280,7 +280,7 @@ export default function Transcript({ prompt, trajectory, fileHref }: { prompt?: 
   );
 }
 
-/** The tab's scroller: its content fades out at an edge it has more to scroll past (styles.css, a mask). */
+/** The tab's scroller: its content fades out at an edge it has more to scroll past (styles/transcript.css, a mask). */
 function Fading({ children }: { children: ReactNode }) {
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
