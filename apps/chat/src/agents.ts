@@ -190,11 +190,18 @@ const reading = new Map<string, Reading>();
 function readThread(s: Source, host: string, id: string | undefined, hear: (now: Watched) => void): () => void {
   // A source without a list has one conversation a computer, whatever it is asked for.
   const key = `${host} ${s.threads ? (id ?? "") : ""}`;
+  const ask = (all: Reading) => (all.end = s.thread(host, (now) => ((all.now = now), all.hear.forEach((h) => h(now))), id));
   let all = reading.get(key);
   if (!all) {
     const made: Reading = { hear: new Set(), end: () => {} };
     reading.set(key, (all = made));
-    made.end = s.thread(host, (now) => ((made.now = now), made.hear.forEach((h) => h(now))), id);
+    ask(made);
+  } else if (all.now?.status === "ended") {
+    // It ended for good, and what ended it may be put right since (reading allowed on the computer): a new reader asks
+    // again, for everybody who listens.
+    all.end();
+    all.now = undefined;
+    ask(all);
   }
   const mine = all;
   mine.hear.add(hear);
@@ -208,15 +215,14 @@ function readThread(s: Source, host: string, id: string | undefined, hear: (now:
 export const useThread = (host: string, id?: string): Watched => useAnswer<Thread>((s, tell) => readThread(s, host, id, tell), `${host} ${id}`);
 
 /**
- * A row for the list of all conversations: a conversation on a computer, or, where a computer can't be read, the computer
- * itself with Alto's reason (`why`), which its page says with what to do about it. `newest`: the source has no list, so
- * this is whichever conversation is the computer's newest, and is opened as that.
+ * A row for the list of all conversations: a conversation on a computer, or, without one, a computer that can't be read:
+ * its page reads why itself, and says what to do about it. `newest`: the source has no list, so this is whichever
+ * conversation is the computer's newest, and is opened as that.
  */
 export interface Remote {
   host: Host;
   thread?: ThreadHead;
   newest?: true;
-  why?: string;
 }
 /**
  * The conversations of the agents on the computers that are online, to stand among the person's own: all of them where
@@ -241,7 +247,7 @@ export function useRemote(hosts: Host[]): Remote[] {
       for (const id of ids) {
         if (lines.has(id)) continue;
         const put = (rows: Omit<Remote, "host">[]) => setAll((now) => ({ ...now, [id]: rows }));
-        const refused = (now: Answer<unknown>) => (now.status === "ended" ? [{ why: now.message ?? "" }] : []);
+        const refused = (now: Answer<unknown>) => (now.status === "ended" ? [{}] : []);
         if (s.threads) lines.set(id, s.threads(id, (now) => put(now.data ? now.data.threads.map((thread) => ({ thread })) : refused(now))));
         else
           lines.set(
