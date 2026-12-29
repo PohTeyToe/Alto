@@ -17,17 +17,19 @@ const contentWords = (text: string) => {
   return words;
 };
 /** A line's words, kept: every stamp reads the whole transcript. */
-const kept = new WeakMap<Segment, Set<string>>();
-const lineWords = (segment: Segment) => kept.get(segment) ?? (kept.set(segment, contentWords(segment.text)), kept.get(segment)!);
+const kept = new WeakMap<Utterance, Set<string>>();
+const lineWords = (segment: Utterance) => kept.get(segment) ?? (kept.set(segment, contentWords(segment.text)), kept.get(segment)!);
 type Weigh = (word: string) => number;
 /**
  * How much a word counts, by how rare it is in this transcript: 1 for a word in one line in forty (in one line, up
  * to forty lines), more for a rarer one, less the more lines have it, nothing in all of them. So "это", "ます" or
  * "meeting" link little by themselves, in any language, and a word said once in a long recording links by itself.
  * Fewer than twenty lines can't tell which words are common: there every word counts 1, and the nearest line
- * decides between equals (linkPoints, stampEntry).
+ * decides between equals (linkPoints, stampEntry). `speaking`: the line in progress, where it is compared too: it
+ * counts as a line, or a word first said in it would weigh less than in a finished one.
  */
-function rarity(transcript: readonly Segment[]): Weigh {
+function rarity(finished: readonly Segment[], speaking?: Utterance | null): Weigh {
+  const transcript: readonly Utterance[] = speaking ? [...finished, speaking] : finished;
   if (transcript.length < 20) return () => 1;
   const lines = new Map<string, number>();
   for (const s of transcript) for (const w of lineWords(s)) lines.set(w, (lines.get(w) ?? 0) + 1);
@@ -104,7 +106,7 @@ export function repairLinks(file: SubjectsFile, segments: readonly Segment[]) {
 export function stampEntry(segments: readonly Segment[], partial: Utterance | null, at: number | undefined, fallback: number, text?: string): Stamp {
   const time = at ?? fallback;
   const target = text ? contentWords(text) : undefined;
-  const weigh = rarity(segments);
+  const weigh = rarity(segments, partial);
   /** How a line, finished or still being spoken, fits the entry; undefined for one it can't go to. */
   const fitOf = (line: Utterance, words: Set<string>): Fit | undefined => {
     // Not a line said long after the time the model gave.
@@ -121,7 +123,7 @@ export function stampEntry(segments: readonly Segment[], partial: Utterance | nu
     const now = isFiller(segment, weigh) ? undefined : fitOf(segment, lineWords(segment));
     if (now && (!best || better(now, fit) || (!better(fit, now) && holds(segment)))) [best, fit] = [segment, now];
   }
-  const speaking = target && partial ? fitOf(partial, contentWords(partial.text)) : undefined;
+  const speaking = target && partial ? fitOf(partial, lineWords(partial)) : undefined;
   if (speaking && better(speaking, fit)) return { at: partial!.start };
   if (!best) return { at: time };
   return { at: best.start, segmentId: best.id };
