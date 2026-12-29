@@ -2,6 +2,15 @@
 // Excel put a range on the clipboard). A field with the separator, a quote or a line break in it is in quotes, its
 // quotes doubled.
 
+// A leading quote on the clipboard is literal unless the first unescaped quote after it ends the field.
+function isQuotedTsvField(text: string, start: number): boolean {
+  let end = text.indexOf('"', start + 1);
+  while (end !== -1 && text[end + 1] === '"') end = text.indexOf('"', end + 2);
+  if (end === -1) return false;
+  const next = text[end + 1];
+  return next === undefined || next === "\t" || next === "\r" || next === "\n";
+}
+
 /** The rows of `text`, separated by `separator`: "," for CSV, "\t" for what Google Sheets and Excel copy. */
 export function parseRows(text: string, separator: "," | "\t"): string[][] {
   const rows: string[][] = [];
@@ -28,8 +37,9 @@ export function parseRows(text: string, separator: "," | "\t"): string[][] {
       } else quoted = undefined;
       continue;
     }
-    if (ch === '"' && field === "") quoted = rows.length + 1;
-    else if (ch === separator) {
+    if (ch === '"' && field === "" && (separator === "," || isQuotedTsvField(text, i))) {
+      quoted = rows.length + 1;
+    } else if (ch === separator) {
       row.push(field);
       field = "";
     } else if (ch === "\n" || ch === "\r") {
