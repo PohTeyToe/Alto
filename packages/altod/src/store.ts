@@ -13,6 +13,7 @@ import {
   readFileSync,
   readSync,
   rmSync,
+  type Stats,
   statSync,
   watch,
   writeFileSync,
@@ -165,10 +166,14 @@ export function headerOf(path: string): Buffer | undefined {
   return readHeader(path, 28);
 }
 
-function readHeader(path: string, length: number, flags = 0): Buffer | undefined {
+function readHeader(path: string, length: number, expected?: Stats): Buffer | undefined {
+  const flags = expected ? fsConstants.O_NOFOLLOW : 0;
   const fd = openSync(path, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | flags);
   try {
-    if (!fstatSync(fd).isFile()) return;
+    const file = fstatSync(fd);
+    if (!file.isFile()) return;
+    if (expected && (file.nlink !== 1 || file.dev !== expected.dev || file.ino !== expected.ino))
+      return;
     const header = Buffer.alloc(length);
     let at = 0;
     while (at < header.length) {
@@ -212,6 +217,7 @@ function endsShort(path: string, pageSize: number | undefined, header?: Buffer):
   if (size <= NEW_DB_BYTES) return false;
   const { whole, short, partial } = pageCounts(size, pageSize, header);
   if (!short || (header && !hasSqliteHeader(header))) return false;
+  if (header && rollsBack(path)) return false;
   try {
     const wal = readFileSync(`${path}-wal`);
     const pages = walPages(pageSize, wal.subarray(0, WAL_HEADER));
@@ -224,7 +230,6 @@ function endsShort(path: string, pageSize: number | undefined, header?: Buffer):
   // Another process may have shrunk the database or finished a checkpoint since we read the count.
   return (
     header !== undefined &&
-    !rollsBack(path) &&
     statSync(path).size === size &&
     !!readHeader(path, PAGE_COUNT_HEADER)?.equals(header)
   );
@@ -247,11 +252,8 @@ function hasWalHeader(header: Buffer | undefined): boolean {
 export function shortWithoutRecovery(path: string): boolean {
   const db = mainPages(path);
   if (!db?.short || !hasSqliteHeader(db.header)) return false;
-  // TRUNCATE mode leaves an empty journal after a commit.
-  return ["-journal", "-wal"].every((suffix) => {
-    const sidecar = lstatSync(`${path}${suffix}`, { throwIfNoEntry: false });
-    return !sidecar || (sidecar.isFile() && sidecar.size === 0);
-  });
+  const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
+  return (!wal || (wal.isFile() && wal.size === 0)) && !hasRollbackJournal(path);
 }
 
 /** The committed size for an update, including pages that SQLite hasn't checkpointed yet. */
@@ -277,7 +279,7 @@ export function boxDatabaseFile(path: string) {
 function mainPages(path: string) {
   const file = boxDatabaseFile(path);
   if (!file) return;
-  const header = readHeader(path, PAGE_COUNT_HEADER, fsConstants.O_NOFOLLOW);
+  const header = readHeader(path, PAGE_COUNT_HEADER, file);
   const pageSize = pageSizeOf(header);
   if (!header || !pageSize) return;
   return { header, pageSize, ...pageCounts(file.size, pageSize, header) };
@@ -415,13 +417,29 @@ function walPages(pageSize: number, header: Buffer) {
   };
 }
 
-/**
- * Whether SQLite may yet roll a -journal back at the first read. TRUNCATE mode leaves it empty after a commit.
- * Beside a nonempty -wal the journal is a leftover, so check the database before it opens (endsShort).
- */
+/** TRUNCATE empties the journal at commit. PERSIST zeroes just its 28-byte header. */
+const CLEARED_JOURNAL_HEADER = Buffer.alloc(28);
+
+function hasRollbackJournal(path: string): boolean {
+  const journal = `${path}-journal`;
+  const file = lstatSync(journal, { throwIfNoEntry: false });
+  if (!file) return false;
+  if (!file.isFile() || file.nlink !== 1) return true;
+  if (file.size === 0) return false;
+  if (file.size < CLEARED_JOURNAL_HEADER.length) return true;
+  try {
+    const header = readHeader(journal, CLEARED_JOURNAL_HEADER.length, file);
+    return !header?.equals(CLEARED_JOURNAL_HEADER);
+  } catch (e) {
+    // Leave a journal we couldn't read to SQLite.
+    if (!(e instanceof Error && "syscall" in e)) throw e;
+    return true;
+  }
+}
+
+/** Beside a nonempty -wal the journal is a leftover, so check the database before it opens. */
 export const rollsBack = (path: string): boolean =>
-  !!statSync(`${path}-journal`, { throwIfNoEntry: false })?.size &&
-  !statSync(`${path}-wal`, { throwIfNoEntry: false })?.size;
+  hasRollbackJournal(path) && !statSync(`${path}-wal`, { throwIfNoEntry: false })?.size;
 
 /** For altod's own database and a file's `host.sqlite`. The README's section it names lists each case this is thrown for: a new one goes there too. */
 export const shortPageError = (path: string) =>
@@ -439,7 +457,7 @@ export function checkPages(path: string, db?: DatabaseSync): Buffer | undefined 
 }
 
 export function checkBeforeOpen(path: string): void {
-  const header = rollsBack(path) ? headerOf(path) : checkPages(path);
+  const header = checkPages(path);
   // Even a read can create a -wal or -shm that stays read-only after write access to the database returns.
   const missing = !existsSync(`${path}-wal`) || !existsSync(`${path}-shm`);
   if (missing && hasWalHeader(header)) accessSync(path, fsConstants.W_OK);
