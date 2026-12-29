@@ -122,8 +122,6 @@
     "./kit/motion.css": "./src/kit/motion.css",
     "./kit/suggestions.css": "./src/kit/suggestions.css",
     "./kit/toasts.css": "./src/kit/toasts.css",
-    "./kit/shimmer-text": "./src/kit/shimmer-text.tsx",
-    "./kit/shimmer-text.css": "./src/kit/shimmer-text.css",
     "./kit/strip": "./src/kit/strip.tsx",
     "./kit/strip.css": "./src/kit/strip.css",
     "./kit/scroll-fade": "./src/kit/scroll-fade.tsx",
