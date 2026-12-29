@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Icon, type AnyIcon } from "./icons";
 
-/** A file's icon by its kind, and the color it is known by: the icon is dark in it, on a light tile of it (pieces.css .file-kind). */
+/** A file's icon by its kind, and the color it is known by: the icon is dark in it, on a light tile of it (.file-kind). */
 interface Kind {
   icon: AnyIcon;
   color: string;
