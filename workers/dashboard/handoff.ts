@@ -106,7 +106,7 @@ export type HandoffStore = {
 
 export type HandoffDeps = {
   store: HandoffStore;
-  /** aui-auth's own routes (/api/auth/login, /api/auth/callback), as worker.ts answers them. */
+  /** aui-auth's own routes (/api/auth/login, /api/auth/callback), as the Worker answers them. */
   auth(request: Request): Promise<Response | null>;
   /** The origin a native app's hand-off ends at, when this is it. */
   native?: string;
@@ -126,7 +126,7 @@ function backIn(value: string | null | undefined): { back?: string; link: boolea
   return { back: backOf(`${port}.${path}`), link: go === "link" };
 }
 const backUrl = (back: string) => `http://127.0.0.1:${back.replace(".", "/")}`;
-/** On the page that goes to the app: where, for the policy worker.ts gives the page. It leaves with the answer nowhere. */
+/** On the page that goes to the app: where, for the policy the Worker gives the page. It leaves with the answer nowhere. */
 export const FORM_TO = "x-alto-form-to";
 
 /** What a hand-off was started with: accounts' page for the flow, its state, where the app goes after, whether the app is a native one, and whether it is Alto Desktop, whose browser may be any. */

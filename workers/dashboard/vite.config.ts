@@ -28,7 +28,7 @@ const COMPONENT_DECLARATION = /^(?:export\s+)?(?:default\s+)?(?:function\s+|cons
 
 /**
  * The build keeps the shell's components' names (its src/ and the kit's, alto-ui): its slow-spot reports name the
- * component a React update started at (src/platform/telemetry/react-commits.ts), and a minified name says nothing. The minifier
+ * component a React update started at, and a minified name says nothing. The minifier
  * leaves those names alone (mangle's `reserved`); every other name is minified as before.
  */
 const keepComponentNames: Plugin = {
@@ -43,11 +43,11 @@ const keepComponentNames: Plugin = {
   },
 };
 
-/** What the page of an app by itself starts with (src/mini/main.tsx). */
+/** What the page of an app by itself starts with. */
 const inMini = startsWith(path.join(import.meta.dirname, "app/index.html"));
 
 // A function, so each start of the server makes its own plugins. Vite restarts it when a file this config imports changes
-// (explore/guides.ts, say), and Node keeps every version of the config it has loaded: plugins in it would keep the old
+// (the explore page's guides, say), and Node keeps every version of the config it has loaded: plugins in it would keep the old
 // server and all its modules with them.
 export default defineConfig(() => ({
   // index.html, public/ and dist/ are this folder's; run from the repo root (pnpm dev, pnpm dashboard:build).
@@ -62,7 +62,7 @@ export default defineConfig(() => ({
     react(),
     // Before Tailwind, which would put a kit sheet's @imports in it.
     scopedCss,
-    // The CSS a piece of the kit imports is for apps. The shell names the kit's sheets it takes (src/tailwind.css), and has
+    // The CSS a piece of the kit imports is for apps. The shell names the kit's sheets it takes, and has
     // classes by the same names (settings), which the dev server, where every piece is loaded, would restyle.
     {
       name: "alto:no-piece-css",
@@ -70,11 +70,11 @@ export default defineConfig(() => ({
       resolveId: (id, from) => (/^\.\/[\w-]+\.css$/.test(id) && /\/packages\/ui\/src\/kit\/[\w-]+\.tsx$/.test(from ?? "") ? "\0no-piece-css" : undefined),
       load: (id) => (id === "\0no-piece-css" ? "" : undefined),
     },
-    // Tailwind's utilities for the shell (src/tailwind.css).
+    // Tailwind's utilities for the shell.
     tailwindcss(),
     reactRuntime(),
     altoRelay(),
-    // Sign-in and the cloud: the dashboard Worker and the cloud under wrangler dev (scripts/dev/dev-backend.ts).
+    // Sign-in and the cloud: the dashboard Worker and the cloud under wrangler dev.
     devBackend(),
     // Before firstHome, which takes a while: the files are compressed meanwhile.
     brotli(),
@@ -85,7 +85,7 @@ export default defineConfig(() => ({
     altoRegistry(),
     reactTemplate(),
     appKit(),
-    // This shell's client metadata (client-metadata.ts), as the worker serves it, for a local host.
+    // This shell's client metadata, as the worker serves it, for a local host.
     {
       name: "oauth-client-metadata",
       configureServer(server) {
@@ -98,9 +98,9 @@ export default defineConfig(() => ({
         });
       },
     },
-    // Explore, the privacy policy and the terms are pages of the shell (src/pages/explore.tsx), drawn by the landing
-    // page's own code (explore/), with its styles kept to that page (explore/scoped-css.ts). What it lists are modules:
-    // the store's apps, made from the catalog (explore/store-apps.ts), the docs and the two texts. The landing page
+    // Explore, the privacy policy and the terms are pages of the shell, drawn by the landing
+    // page's own code, with its styles kept to that page. What it lists are modules:
+    // the store's apps, made from the catalog, the docs and the two texts. The landing page
     // itself, which the worker serves whoever may not have the shell (the Worker's shellFile), is /explore/index.html here.
     storeApps(),
     docs(false),
@@ -109,21 +109,21 @@ export default defineConfig(() => ({
       name: "alto-explore",
       configureServer(server) {
         server.middlewares.use((req, _res, next) => {
-          // The worker's pages' scripts (members-only.ts SIGN_IN_SCRIPT, handoff.ts HANDOFF_SCRIPT), from their sources.
+          // The worker's pages' scripts (SIGN_IN_SCRIPT, HANDOFF_SCRIPT), from their sources.
           if (req.url === "/explore/members-only.js" || req.url === "/explore/handoff.js") req.url = req.url.replace(/\.js$/, ".ts");
           next();
         });
       },
     },
-    // The deployed commit, for error reports (src/platform/telemetry/error-filing.ts): in index.html, so no hashed chunk changes with it.
+    // The deployed commit, for error reports: in index.html, so no hashed chunk changes with it.
     {
       name: "alto-build",
       transformIndexHtml: () => [{ tag: "meta", attrs: { name: "alto-build", content: (process.env.ALTO_DEPLOY_SHA ?? "dev").slice(0, 12) }, injectTo: "head" }],
     },
     noHtmlComments,
   ],
-  // Zod probes for eval (`Function("")`) when a z.object() is made, and the page's CSP (csp.ts) blocks and reports it:
-  // every chunk turns the probe off before any of its code runs, as an app's does (apps/static-app.vite.ts).
+  // Zod probes for eval (`Function("")`) when a z.object() is made, and the page's CSP blocks and reports it:
+  // every chunk turns the probe off before any of its code runs, as an app's does.
   // The libraries the shell starts with are files of their own, named by their contents, so a new version of the shell
   // loads without them again: they change when we update one, or start with more of one, not with each change of the shell.
   // The icons apart, as one is added more often. What only a lazy import uses stays in its own chunk ($initial).

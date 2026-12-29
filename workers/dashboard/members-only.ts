@@ -2,8 +2,8 @@
 // in and the signed-in cloud routes are for App Store members (workers/dashboard/store.ts). Someone signed out is a
 // guest: Home (/), Explore (/explore), the docs (/docs), the privacy policy, the terms and the pages of what is on the device
 // (src/shell/pages.ts GUEST_PAGES) are the shell as it is with no account, with the code it runs on (the Worker's shellFile). Any other page of the shell offers a guest sign-in, and someone signed in who is
-// no member gets a page that says so (and at those addresses the landing page's own), or 403 for a file. A CLI's sign-in is checked by the cloud, which the dashboard asks to (worker.ts
-// membersOnly): 403 not-a-member.
+// no member gets a page that says so (and at those addresses the landing page's own), or 403 for a file. A CLI's sign-in is checked by the cloud, which the dashboard asks to
+// (the MEMBERS_ONLY header): 403 not-a-member.
 //
 // What programs fetch stays as it was, since no session reaches it and each has its own credential or is a signed,
 // public file: sign-in itself (/api/auth/*), CLIs and hosts (/api/cloud/cli/*), webhooks, signed uploads, bundles,

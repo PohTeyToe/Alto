@@ -7,32 +7,32 @@ declare global {
   }
 }
 
-/** Only time the wait for session headers. An unanswered renewal is retried immediately (src/platform/cloud/request.ts signedInFetch). */
+/** Only time the wait for session headers. An unanswered renewal is retried immediately (signedInFetch). */
 export const SESSION_ANSWER_MS = 3_000;
 
-/** Where the shell keeps its Light / Dark choice (src/shell/theme.ts); none is System. */
+/** Where the shell keeps its Light / Dark choice; none is System. */
 export const THEME_KEY = "alto:theme";
-/** Where the shell keeps Home's background (src/shell/theme.ts); none is its default. */
+/** Where the shell keeps Home's background; none is its default. */
 export const BACKGROUND_KEY = "alto:background";
 
 // The build inlines this before the modules.
 // Before all: where the browser blocks localStorage or sessionStorage (reading either throws), a stand-in that lasts as
-// long as the page, so the shell opens (src/main.tsx files it, and says that nothing is kept only where the database can't
+// long as the page, so the shell opens (the shell's entry files it, and says that nothing is kept only where the database can't
 // be opened either). Its entries are its own properties, as
-// Storage's are: Object.keys lists them, and decisions.ts finds a no by it.
+// Storage's are: Object.keys lists them, and the permission decisions find a no by it.
 // First, once (AUI-1105): localStorage and sessionStorage keys from before the Alto rename ("appos:…", "appos-…") move
 // to their Alto names ("alto:…", "alto-…"), a key already set under the new name winning, then the old one goes.
-// Idempotent, so tabs at once or a retry are harmless. The IndexedDB databases move in storage-move.ts. Remove after
+// Idempotent, so tabs at once or a retry are harmless. The IndexedDB databases move separately. Remove after
 // Mar 15, 2027.
-// First the theme, so the first paint has it: <html data-theme> is the kept choice, else the system's. csp.ts
+// First the theme, so the first paint has it: <html data-theme> is the kept choice, else the system's. The CSP
 // permits its exact hash.
-// Start the session, which every page of the shell asks for, then on Home the Store access check once its cookies are renewed. Until src/account/session.ts takes
+// Start the session, which every page of the shell asks for, then on Home the Store access check once its cookies are renewed. Until the session code takes
 // the account channel, a change of sign-in in another tab discards both answers.
 // Check React only on reload or if the entry never ran. This also reaches installations still controlled by an
 // older service worker. The browser can also reload from memory without asking the worker for React.
 // Evict only damaged copies. The worker caches the integrity-checked replacement, even from the HTTP cache offline.
 // Last, a stand-in for React DevTools' hook where it isn't there: react-dom reads the hook once, as it loads, and calls
-// it on every commit, which the shell's slow-spot reports read (src/platform/telemetry/react-commits.ts). It keeps its renderers as
+// it on every commit, which the shell's slow-spot reports read. It keeps its renderers as
 // DevTools' does: the dev server's Fast Refresh adds itself to a hook already there and reads them.
 export const STARTUP = `for (const name of ["localStorage", "sessionStorage"]) {
   try {

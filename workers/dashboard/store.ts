@@ -3,15 +3,15 @@
 // verified @assistant-ui.com email or one the worker's STORE_EXTRA_MEMBERS
 // lists, and accounts' staff.
 // The catalog and the apps only the store lists answer 401 signed out and 403
-// to anyone else; the dashboard hides the store when the catalog does not load
-// (src/apps/catalog/catalog.ts). Those apps' builds are public by hash all the same
+// to anyone else; the dashboard hides the store when the catalog does not load.
+// Those apps' builds are public by hash all the same
 // (https://bundles.cdn.auiusercontent.com/<did>/<hash>, the cloud's): their feeds list
 // them there, so they open by range like the others (AUI-745). The hash is what opens a build, so only members are
 // told one: the feed and the catalog list them, and the cloud's newest build of such an app (/api/cloud/bundles/<DID>/latest)
 // names its hash to members alone (the Worker's storeOnlyLatest).
 import type { Session } from "aui-auth";
 
-/** Where the store was a tab until Dec 24, 2026: the shell goes on to its page (src/main.tsx). */
+/** Where the store was a tab until Dec 24, 2026: the shell goes on to its page. */
 export const STORE_PAGE = /^\/apps\/store\/?$/;
 
 /** The email domain whose accounts see the App Store. */
@@ -23,7 +23,7 @@ const STORE_EMAIL_DOMAIN = "assistant-ui.com";
  * since this file ships in the page and the catalog is for members; the
  * dashboard's build fails when one of them isn't in the catalog, or when the
  * catalog lists an app here whose DID document is on another host and that isn't
- * one of them (scripts/apps/app-icons.ts checkCatalog). Draw is not here: its install
+ * one of them (checkCatalog). Draw is not here: its install
  * links and update feed predate the store, and everyone's installed copies
  * update from them.
  */
@@ -40,7 +40,7 @@ export function normalize(pathname: string) {
   return p.replace(/[\\/]+/g, "/").toLowerCase();
 }
 
-/** The catalog, the apps it doesn't list yet (scripts/apps/app-icons.ts unpublished), and a store-only app's folder but its DID document. */
+/** The catalog, the apps it doesn't list yet (unpublished), and a store-only app's folder but its DID document. */
 export function isStorePath(pathname: string) {
   const p = normalize(pathname);
   if (p === "/apps/catalog.json" || p === "/apps/unpublished.json") return true;
@@ -70,7 +70,7 @@ export const isTeam = (session: Session): boolean => isStoreMember(session);
  */
 export const isConfirmed = (who: { staff: boolean; emailVerified: boolean }): boolean => who.staff || who.emailVerified;
 
-/** The same rule from a verified token's claims (the cloud checks a CLI's sign-in with it: workers/cloud/identity/auth/auth.ts). */
+/** The same rule from a verified token's claims (the cloud checks a CLI's sign-in with it). */
 export function isMember(who: { staff: boolean; email: string | null | undefined; emailVerified: boolean }, extraMembers = ""): boolean {
   if (who.staff) return true;
   if (!who.emailVerified) return false;

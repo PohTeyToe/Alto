@@ -1,9 +1,9 @@
 import { firstPartyDids, newApp } from "./app-moves.ts";
 
 /**
- * App folders offered to the team alone (store.ts isTeam): Mail and Calendar, until Google has verified them, and Indexical for now. The catalog leaves
- * them out for anyone else (the Worker's storeFile), the explore page for everyone (explore/store-apps.ts), and nobody
- * else can add one by link (src/apps/install/install-hosted.ts installFromUrl) or make a first file of one in the cloud (workers/cloud/apps/store/offers.ts).
+ * App folders offered to the team alone (isTeam): Mail and Calendar, until Google has verified them, and Indexical for now. The catalog leaves
+ * them out for anyone else (the Worker's storeFile), the explore page for everyone, and nobody
+ * else can add one by link (installFromUrl) or make a first file of one in the cloud.
  * Whoever has a file of one keeps it as it was: its feed, DID document and builds stay public, so its updates still come.
  */
 export const TEAM_ONLY_DIRS: ReadonlySet<string> = new Set(["mail", "calendar", "indexical"]);

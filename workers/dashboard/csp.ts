@@ -1,4 +1,4 @@
-// The dashboard page's Content-Security-Policy (workers/dashboard/worker.ts).
+// The dashboard page's Content-Security-Policy.
 
 import { sha256 } from "../../packages/app-bundle/src/swbn/digest";
 import { STARTUP } from "./startup";

@@ -1,8 +1,8 @@
-// App Store builds uploaded to the cloud (POST /api/cloud/store/<DID>, workers/dashboard/worker.ts) by `pnpm app publish`
-// (scripts/release/app-store.mjs). The bundle's signature is the credential, and the cloud keeps the newest few
-// (AppStore.fetch at /put?publish in workers/cloud/apps/store/app-store.ts). The dashboard serves them as the app's feed and at its file paths: the
+// App Store builds uploaded to the cloud (POST /api/cloud/store/<DID>) by `pnpm app publish`.
+// The bundle's signature is the credential, and the cloud keeps the newest few
+// (AppStore.fetch at /put?publish). The dashboard serves them as the app's feed and at its file paths: the
 // stable bundle path, each build's own file name and its CLI. public/apps/ keeps only the DID documents, icons and
-// catalog (most icons are the apps' own, copied in by scripts/apps/app-icons.ts).
+// catalog (most icons are the apps' own, copied in by the build).
 import catalog from "./public/apps/catalog.json";
 import { normalize } from "./store";
 import { isTeamOnly } from "./team-apps";
@@ -43,7 +43,7 @@ for (const app of LISTED) {
 
 /**
  * The published app whose file is at this path on `host`, if any. On alto-os.com, <app>/feed.json is the feed of the
- * app's new DID there (app-moves.ts); every other file is the same on both hosts. A moved app's updates.json stays its
+ * app's new DID there; every other file is the same on both hosts. A moved app's updates.json stays its
  * old DID's feed, whose document names it: a copy held on the old DID refuses the new one's builds.
  */
 export function appFileAt(pathname: string, host?: string): AppFile | undefined {
@@ -99,14 +99,14 @@ export function feedPath(did: string): string | undefined {
 
 /**
  * The app's feed: its uploads, each at its public address by hash, so an app's sandbox, which can't send a sign-in,
- * opens a members-only app's build (workers/dashboard/store.ts) by range like any other. Who may see the app stays with the
+ * opens a members-only app's build by range like any other. Who may see the app stays with the
  * feed and the catalog, which are members-only; the bytes are for anyone who has the hash.
  */
 export function uploadsFeed(uploads: Upload[], did: string) {
   return { versions: uploads.map((u) => ({ version: u.version, build: u.build, src: bundleUrl(did, u.hash), hash: u.hash })) };
 }
 
-/** The catalog as this person gets it: the apps offered to the team alone (team-apps.ts) are in the team's only. */
+/** The catalog as this person gets it: the apps offered to the team alone are in the team's only. */
 export const catalogFor = (team: boolean) => ({ apps: team ? catalog.apps : catalog.apps.filter((a) => !isTeamOnly(a.id)) });
 
 /** Only the member-gated catalog may advertise these URLs. External feeds still resolve on Open. */
