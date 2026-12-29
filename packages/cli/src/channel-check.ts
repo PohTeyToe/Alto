@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at f361c8d0b25938bc2726bf98ccf9bdd89d774b7c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at e069b8f0e9aaec31a2fc26c1f760a3755223b954: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -102,6 +102,34 @@ export function channelInstalled(env: NodeJS.ProcessEnv = process.env): boolean 
   const record = jsonAt(join(claudeConfigDir(env), "plugins", "installed_plugins.json")) as { plugins?: Record<string, unknown> } | undefined;
   const installs = record?.plugins?.[CHANNEL_PLUGIN_ID];
   return Array.isArray(installs) && installs.some((i: unknown) => typeof (i as { installPath?: unknown })?.installPath === "string" && existsSync(join((i as { installPath: string }).installPath, ".claude-plugin", "plugin.json")));
+}
+
+/**
+ * The program the installed board-channel@agentbase runs as its channel server (its plugin.json's `command`), which
+ * Claude Code starts on the allowlist route whichever CLI named it. Undefined when that can't be read.
+ */
+export function installedChannelRuns(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const record = jsonAt(join(claudeConfigDir(env), "plugins", "installed_plugins.json")) as { plugins?: Record<string, unknown> } | undefined;
+  const installs = record?.plugins?.[CHANNEL_PLUGIN_ID];
+  if (!Array.isArray(installs)) return undefined;
+  for (const i of installs) {
+    const path = (i as { installPath?: unknown })?.installPath;
+    if (typeof path !== "string") continue;
+    const servers = (jsonAt(join(path, ".claude-plugin", "plugin.json")) as { mcpServers?: Record<string, { command?: unknown }> } | undefined)?.mcpServers;
+    const command = servers && Object.values(servers).find((x) => typeof x?.command === "string")?.command;
+    if (typeof command === "string") return command;
+  }
+  return undefined;
+}
+
+/**
+ * What a --channels launch says when the installed plugin runs another CLI than this one: that program follows the
+ * boards attached in it, so a board attached only here isn't heard through the channel, and nothing else would say so.
+ */
+export function otherChannelLine(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const runs = installedChannelRuns(env);
+  if (!runs || runs === edition.cli) return undefined;
+  return `${cmd("agent")} --channels: Claude Code starts the installed ${CHANNEL_PLUGIN_ID}, which runs \`${runs} channel\`, not \`${cmd("channel")}\`. That one hears the boards attached with ${runs}: a board attached only with ${edition.cli} isn't heard through the channel.`;
 }
 
 /** Claude Code's file of MCP servers that failed, when it names the channel's: it skips that server without a word. */

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at f361c8d0b25938bc2726bf98ccf9bdd89d774b7c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at e069b8f0e9aaec31a2fc26c1f760a3755223b954: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -36,7 +36,7 @@ import type { Readable, Writable } from "node:stream";
 import { Usage } from "./args.ts";
 import { SignedOut, auth, isLoopback, signInAt } from "./auth.ts";
 import { NONE } from "./boards.ts";
-import { CHANNEL_PLUGIN_ID, channelAfter, channelAllowlisted, channelInstalled, channelPreflight, readStatus } from "./channel-check.ts";
+import { CHANNEL_PLUGIN_ID, channelAfter, channelAllowlisted, channelInstalled, channelPreflight, otherChannelLine, readStatus } from "./channel-check.ts";
 import { CodexError } from "./codex.ts";
 import { AGENT_NAME, CODING_AGENTS, INSTALL, detect, lastPicked, locate, notInstalled, pickLabel, runInstall, savePicked, versionOf, type CodingAgent, type Installer } from "./coding-agents.ts";
 import { boards } from "./config.ts";
@@ -431,6 +431,9 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
   if (agent === "claude") {
     if (!existsSync(join(pluginDir, ".claude-plugin", "plugin.json"))) return fail(1, `${cmd("agent")}: the board plugin isn't in ${pluginDir}. Install the CLI again: ${reinstallCommand()}`);
     if (!alto() && !existsSync(join(monitorDir, ".claude-plugin", "plugin.json"))) return fail(1, `${cmd("agent")}: the board-monitor plugin isn't in ${monitorDir}. Install the CLI again: ${reinstallCommand()}`);
+    // The allowlist route starts whatever the installed plugin runs: said when that isn't this CLI.
+    const other = launch.channels && route === "allowlist" ? otherChannelLine(env) : undefined;
+    if (other) io.err(other);
     if (launch.channels && route === "development") {
       // Claude Code ignores the development channel flag with -p: the session would hear nothing, monitor off.
       if (launch.args.some((a) => a === "-p" || a === "--print"))
