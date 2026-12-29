@@ -80,6 +80,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "ai": "7.1.16",
     "buffer": "6.0.3",
+    "character-entities": "2.0.2",
     "dompurify": "3.5.2",
     "esbuild-wasm": "0.28.2",
     "fflate": "0.8.4",

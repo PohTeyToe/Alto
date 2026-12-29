@@ -5,6 +5,7 @@
 
 import { markOf } from "alto-ui/as-seen";
 import { tooMuch } from "alto-ui/markdown-limits";
+import { characterEntities } from "character-entities";
 import { Lexer, Parser, TextRenderer, type Token, type Tokens } from "marked";
 
 interface Slide {
@@ -174,11 +175,10 @@ export function slideAt(slides: readonly Slide[], offset: number): number {
 }
 
 const parser = new Parser();
-/** The characters written by name that a heading is likely to have. marked leaves them as they are written. */
-const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", copy: "©", reg: "®", trade: "™" };
+/** marked leaves character references as written. Use the table directly because the LiveWorker has no document. */
 const named = (text: string) =>
   text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w+));/gi, (as, ten?: string, hex?: string, name?: string) => {
-    if (name) return Object.hasOwn(NAMED, name) ? NAMED[name]! : as;
+    if (name) return Object.hasOwn(characterEntities, name) ? characterEntities[name]! : as;
     const code = ten ? Number(ten) : parseInt(hex!, 16);
     return code && code <= 0x10ffff ? String.fromCodePoint(code) : as;
   });
