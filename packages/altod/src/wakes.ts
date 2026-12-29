@@ -62,6 +62,7 @@ export function createWakes(o: {
   const waking = new Map<string, { asked?: number | "none" | "gone"; ended: Promise<void> }>();
   let timer: NodeJS.Timeout | undefined;
   let on = false;
+  let queued = false;
 
   /** Wakes the files that are due, the longest due first, and sets the timer for the one after them. */
   function tick() {
@@ -80,20 +81,21 @@ export function createWakes(o: {
       }
     }
     // Keep the requested time in `next` so starting the box can lift just the retry delay.
-    const queue: { id: string; at: Next; wait: number }[] = Array.from(next, ([id, at]) => {
+    const due: { id: string; at: Next; wait: number }[] = [];
+    function consider(id: string, at: Next, wait: number) {
+      if (waking.has(id)) return;
+      if (wait > 0) delay = Math.min(delay, wait);
+      else due.push({ id, at, wait });
+    }
+    for (const [id, at] of next) {
       const wallWait = Math.max(at, gaps.get(id) ?? at) - wall;
       const retry = failing.get(id);
-      return { id, at, wait: retry ? Math.max(wallWait, retry.until - monotonic) : wallWait };
-    });
-    for (const [id, retry] of reads) queue.push({ id, at: "read", wait: retry.until - monotonic });
-    for (const { id, at, wait } of queue.sort((a, b) => a.wait - b.wait)) {
-      // The wake that ends next looks again.
+      consider(id, at, retry ? Math.max(wallWait, retry.until - monotonic) : wallWait);
+    }
+    for (const [id, retry] of reads) consider(id, "read", retry.until - monotonic);
+    for (const { id, at } of due.sort((a, b) => a.wait - b.wait)) {
       if (waking.size >= o.atOnce) return;
       if (waking.has(id)) continue;
-      if (wait > 0) {
-        delay = Math.min(delay, wait);
-        break;
-      }
       if (at !== "read") {
         next.delete(id);
         reads.delete(id);
@@ -104,8 +106,16 @@ export function createWakes(o: {
         .then((failed) => {
           const { asked } = waking.get(id)!;
           waking.delete(id);
-          if (on) after(id, at, failed, asked);
-          tick();
+          if (!on) return;
+          after(id, at, failed, asked);
+          // Wakes finishing together can fill their slots in one pass.
+          if (!queued) {
+            queued = true;
+            queueMicrotask(() => {
+              queued = false;
+              tick();
+            });
+          }
         });
       waking.set(id, { ended });
     }
