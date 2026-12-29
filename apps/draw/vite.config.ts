@@ -2,4 +2,4 @@
 // LiveWorker (backend/index.ts, an entry file), signed into its feed by `pnpm app publish draw`.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10075, { backend: "backend/index.ts" });
+export default staticApp(import.meta.dirname, 10075);

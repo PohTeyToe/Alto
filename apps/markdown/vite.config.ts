@@ -3,4 +3,4 @@
 // signed and published with `pnpm app publish markdown`.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10066, { backend: "backend/index.ts" });
+export default staticApp(import.meta.dirname, 10066);

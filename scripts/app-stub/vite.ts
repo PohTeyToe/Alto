@@ -1,6 +1,7 @@
 import { join, resolve } from "node:path";
 import { createServer, normalizePath, type Plugin } from "vite";
-import { backendReactShim } from "../../apps/static-app.vite.ts";
+import { reactShim } from "../../packages/sdk/src/build/backend-build.ts";
+import { inBackendPackage } from "../apps/backend.ts";
 import type { backendModules } from "../../workers/cloud/runtime.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
@@ -49,7 +50,7 @@ export function ask<T>(type: string, data: Record<string, unknown> = {}, timeout
     server: { strictPort: false },
     resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub/client.ts") }] },
     define: { __ALTO_STUB__: JSON.stringify(page satisfies StubPage) },
-    plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(page.className ? [doors] : [])],
+    plugins: [reactShim(inBackendPackage), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(page.className ? [doors] : [])],
   });
 
   const loadBackend = (sources: typeof modules) => {

@@ -3,4 +3,4 @@
 // their own, as Mail reads Gmail; signed into its feed by `pnpm app publish`.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10055, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10055);

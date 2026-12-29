@@ -6,4 +6,4 @@ import { sandboxPackages } from "../shared/sandbox/packages.ts";
 import { staticApp } from "../static-app.vite.ts";
 import { kitCode } from "./kit-code.ts";
 
-export default mergeConfig(staticApp(import.meta.dirname, 10041, { backend: "backend" }), { plugins: [sandboxPackages({ packages: ["@paper-design/shaders-react", "diagrammatic", "diagrammatic/interactive"], with: resolve(import.meta.dirname, "src/frame-glass.tsx") }), kitCode()] });
+export default mergeConfig(staticApp(import.meta.dirname, 10041), { plugins: [sandboxPackages({ packages: ["@paper-design/shaders-react", "diagrammatic", "diagrammatic/interactive"], with: resolve(import.meta.dirname, "src/frame-glass.tsx") }), kitCode()] });

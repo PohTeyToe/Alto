@@ -3,4 +3,4 @@
 // tokens, and the alto-app skill's own pages.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10050, { backend: "backend/index.ts" });
+export default staticApp(import.meta.dirname, 10050);

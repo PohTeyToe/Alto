@@ -3,4 +3,4 @@
 // signed into its feed by `pnpm app publish`.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10057, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10057);

@@ -65,6 +65,7 @@ import { unclaimedResponse } from "statewire/host-internal";
 import { readMcpListing } from "./app-stub/read-mcp-listing.mjs";
 import { stubShell } from "./app-stub/shell.mjs";
 import { stubServer } from "./app-stub/vite.ts";
+import { backendEntry } from "./apps/backend.ts";
 import { isPlatformHeader } from "../packages/protocol/src/cloud-headers.ts";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -76,7 +77,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   if (Object.hasOwn(manifest, "appos")) throw new Error(`apps/${app}/manifest.json: rename the manifest key "appos" to "alto".`);
   // An app with no LiveWorker (alto.actors) is its page alone, on a local file of its own.
   const [className] = Object.keys(manifest.alto.actors ?? {});
-  const entry = ["backend/src/index.ts", "backend/index.ts"].map((p) => join(root, p)).find((p) => existsSync(p));
+  const entry = backendEntry(root);
 
   // __altoRpc's answer for a method the class doesn't have (runtime.ts FACET_NO_METHOD), from the runtime below.
   let noMethod;

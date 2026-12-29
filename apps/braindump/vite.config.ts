@@ -3,4 +3,4 @@
 // LiveWorker (backend/, a package), signed into its feed by `pnpm app publish`.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10056, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10056);

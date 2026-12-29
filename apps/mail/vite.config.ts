@@ -7,4 +7,4 @@ import { staticApp } from "../static-app.vite.ts";
 // an open.
 const csp = { "style-src": "'self' 'unsafe-inline'", "img-src": "'self' data:", "font-src": "'self' data:", "form-action": "'none'" };
 
-export default staticApp(import.meta.dirname, 10054, { backend: "backend", csp });
+export default staticApp(import.meta.dirname, 10054, { csp });

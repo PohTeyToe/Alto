@@ -1,3 +1,3 @@
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10087, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10087);

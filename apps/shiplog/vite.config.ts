@@ -3,4 +3,4 @@
 // LiveWorker (backend/index.ts), the person's home file, keeping the index. Signed into its feed by `pnpm app publish`.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10053, { backend: "backend/index.ts" });
+export default staticApp(import.meta.dirname, 10053);

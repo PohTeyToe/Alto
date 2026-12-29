@@ -1,16 +1,13 @@
 // The Vite config every app whose vite.config.ts calls staticApp() shares: a static bundle whose
 // manifest.webmanifest is the app's manifest.json with the version and build that `pnpm app publish` sets in
 // ALTO_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (Code's README sets it by hand). <APP> is
-// the app's folder name. `backend`: the app's LiveWorker, built after the UI into
+// the app's folder name. An app with alto.actors builds its LiveWorker after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an Alto
 // LiveWorker module must be (only cloudflare:* and node:* imports stay out). `startup`: modules the page imports
 // lazily on every open (Riff's app.tsx), whose files go into the startup list with the entry's.
 // Every app builds with React and Tailwind v4, so one that imports alto-ui (its
 // components, and alto-ui/styles.css from its own CSS) looks like nomOS and the
 // Board; an app that uses neither builds as it would without them.
-// Either an entry file, or a package folder (its own package.json and src/, as Harvest's backend),
-// whose src/index.ts is bundled with "react" read as tap's react-shim (backendReactShim), the rule tap's own packages
-// are built with.
 import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, join, resolve } from "node:path";
@@ -19,21 +16,13 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, parseAst, type Plugin } from "vite";
 import { ApiUses } from "../packages/sdk/src/build/apis.ts";
 import { apisGate, uncommented } from "../packages/sdk/src/build/apis-gate.ts";
-import { bundleBackend, reactShim } from "../packages/sdk/src/build/backend-build.ts";
+import { bundleBackend } from "../packages/sdk/src/build/backend-build.ts";
 import { startupAssets } from "../packages/sdk/src/build/startup.ts";
 import { afterBuild } from "../scripts/build/after-build.ts";
+import { backendEntry, inBackendPackage } from "../scripts/apps/backend.ts";
 import { dependencyList } from "../scripts/apps/dependency-list.ts";
 import { reactRuntime } from "../scripts/build/react-runtime.ts";
 import { mcpListingPath } from "../packages/app-bundle/src/swbn/mcp-listing.ts";
-
-/**
- * For a package backend's src/ (its build here, and `pnpm app:stub`): "react" there reads as tap's react-shim, so
- * a hook inside a tap resource runs as tap's. A resolver rather than an alias: the shim itself imports react.
- */
-const BACKEND_SRC = /\/apps\/[^/]+\/backend\/src\//;
-export function backendReactShim(): Plugin {
-  return reactShim((importer) => BACKEND_SRC.test(importer));
-}
 
 /**
  * react-markdown's reader takes the page's own table of names (&amp;) in a browser: a worker has no page, and dies as it
@@ -67,7 +56,7 @@ export function staticApp(root: string, port: number, { backend, startup = [], c
     m.version = env("VERSION") || "0";
     if (env("BUILD")) m.alto.build = Number(env("BUILD"));
     if (env("DID")) m.alto.did = env("DID");
-    return m as { version: string; alto: { did: string; apis?: string[] } };
+    return m as { version: string; alto: { did: string; apis?: string[]; actors?: Record<string, unknown> } };
   }
 
   // manifest.json lists every Alto API the app calls (alto.apis): a build whose code calls one it doesn't list fails.
@@ -93,12 +82,12 @@ export function staticApp(root: string, port: number, { backend, startup = [], c
   const dependencies = dependencyList(root, outDir);
 
   /** The app's LiveWorker, which runs in the cloud: backend.js. */
+  const entry = backend ?? (Object.keys(readManifest().alto.actors ?? {}).length ? backendEntry(root) ?? "backend" : undefined);
   function backendModule(backend: string): Plugin {
     const fileName = "backend.js";
     return afterBuild(`${name}-${fileName}`, async () => {
-      // The one way Alto builds a backend, as alto() builds an app's LiveWorkers.
       const path = resolve(root, backend);
-      await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer), plugins: [dependencies.plugin()] });
+      await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: inBackendPackage, plugins: [dependencies.plugin()] });
       const uses = new ApiUses(root, uncommented);
       await uses.scanBuilt(outDir, fileName, "actor");
       uses.check(check.manifest, check.listed());
@@ -152,7 +141,7 @@ export function staticApp(root: string, port: number, { backend, startup = [], c
     // Its own, or a second dev server (pnpm dev's, another app's) replaces the dependencies this one serves, and both go blank.
     cacheDir: resolve(import.meta.dirname, "../node_modules/.vite", `app-${name}`),
     base: "/",
-    plugins: [withoutPage("serve"), react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), dependencies.plugin(), ...(backend ? [backendModule(backend)] : []), listing],
+    plugins: [withoutPage("serve"), react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), dependencies.plugin(), ...(entry ? [backendModule(entry)] : []), listing],
     worker: { format: "es", plugins: () => [withoutPage(), evalCheck] },
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true, rolldownOptions: { output: { intro } } },
