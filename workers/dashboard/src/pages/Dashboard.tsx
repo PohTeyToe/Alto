@@ -124,7 +124,7 @@ const [WHOSE_MS, THEIRS_MS] = [1_500, 3_000];
 const FIRST_PICTURE = !!import.meta.env.ALTO_FIRST_HOME;
 const FIRST_HOME = firstHome(CANVAS_ENTRY.id);
 
-/** Whether the person is on touch now (lib/input-mode.ts): which gesture a toast names. */
+/** Whether the person is on touch now (platform/browser/input-mode.ts): which gesture a toast names. */
 const touched = () => document.documentElement.dataset.input === "touch";
 
 /**

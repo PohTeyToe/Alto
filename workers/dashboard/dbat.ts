@@ -22,7 +22,7 @@
 import { cookieOf } from "../cloud/cookies";
 import { fetchCimd } from "./src/account/connections/cimd";
 import { cleanText, shownName } from "./src/lib/shown-name";
-import { CLICK_ARMING_SCRIPT } from "./src/lib/click-arming";
+import { CLICK_ARMING_SCRIPT } from "./src/platform/browser/click-arming";
 import { isChain, parseDid, provesOrigin } from "../../packages/app-bundle/src/swbn/identity";
 import { isGuestApp } from "./src/lib/guest";
 import { loopback, webOrigin } from "../../packages/protocol/src/web-origin";
