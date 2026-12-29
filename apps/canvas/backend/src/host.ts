@@ -21,7 +21,7 @@ import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { markOf, mayGo, notDone } from "alto-ui/as-seen";
 
-import { endsOf, middle, turn, type Pt } from "../../src/geometry";
+import { endsOf, middle, turn, type Pt } from "../../shared/geometry";
 import { addItems, changeItems, COLORS, DEFAULTS, FAR, fieldsOf, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type AgentNames, type Patch, type Peer, type Presence, type Settings, type State } from "./board";
 
 export type { State };

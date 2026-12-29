@@ -6,7 +6,7 @@ import { IconButton, Item as Row, Line, Menu, NumberField, Pop, Segments, Sub } 
 import { useLayoutEffect, useRef, useState } from "react";
 import { COLORS, SHAPES, SIZES, type Fill, type Item, type Kind } from "../backend/src/board";
 import type { Actions, View } from "./board";
-import type { Box } from "./geometry";
+import type { Box } from "../shared/geometry";
 import { FILL_ROWS, FontField, HeadField, Named, RouteField, SHAPE_ICONS, SHAPE_NAMES, Swatches, WidthField, colorName, paint } from "./pickers";
 
 const WORDY: Kind[] = ["shape", "note", "text"];

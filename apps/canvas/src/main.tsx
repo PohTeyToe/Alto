@@ -29,7 +29,7 @@ import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type 
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
 import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
-import { endsOf } from "./geometry";
+import { endsOf } from "../shared/geometry";
 import { batches, newId } from "./ops";
 import { LinkDialog } from "./share";
 import { isWelcome, welcome, WELCOME_FILE } from "./welcome";

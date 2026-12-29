@@ -7,7 +7,7 @@ import { Icon } from "alto-ui/kit";
 import type { CSSProperties } from "react";
 import type { Color, Item, Peer } from "../backend/src/board";
 import type { View } from "./board";
-import { boundsOf, endsOf, union, type Box, type ById, type Guide, type Pt } from "./geometry";
+import { boundsOf, endsOf, union, type Box, type ById, type Guide, type Pt } from "../shared/geometry";
 import { paint } from "./pickers";
 
 /** Someone else on the board as this page shows them: `unverified`, an agent whose name is its own word. */

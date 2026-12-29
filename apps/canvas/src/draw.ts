@@ -8,7 +8,7 @@
 // The drawing keeps up with the model. Each stroke has a natural time; with more waiting than LAG_MS of it the cursor
 // goes faster, and once the model is done the rest is spread over LAST_MS.
 import type { Item } from "../backend/src/board";
-import { endsOf, linePath, type ById, type Pt } from "./geometry";
+import { endsOf, linePath, type ById, type Pt } from "../shared/geometry";
 import { newId } from "./ops";
 
 /** How far behind the model the cursor may be, and how long after its last word the board is finished (ms). */

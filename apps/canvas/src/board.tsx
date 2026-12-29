@@ -15,7 +15,7 @@ import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem
 import type { Commands } from "../backend/src/host";
 import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";
-import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
+import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "../shared/geometry";
 import { sendEvery } from "./glide";
 import { resumeAt, type OnText, type Pictures, type Wordy } from "./items";
 import { batches, copies, inverse, newId, removals, restack, sawIn, settle, type Op } from "./ops";
