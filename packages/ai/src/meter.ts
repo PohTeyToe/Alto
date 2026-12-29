@@ -1,8 +1,11 @@
-import { type AiUsage, n, measured } from "./usage.ts";
+import { type AiUsage, tokenCount, measured } from "./usage.ts";
 import { costMicros } from "./pricing.ts";
 import type { CallCost } from "./limits.ts";
 import { tokensIn, promptTokens } from "./prompt.ts";
-import { type OutputOptions, FASTEST_TOKENS_PER_S, mayThink, holdsToolInput, askedTokens } from "./output.ts";
+import { type OutputOptions, mayThink, holdsToolInput, askedTokens } from "./output.ts";
+
+/** The most output tokens a second any Claude writes, with room above the fastest: what an unseen second is counted as. */
+const FASTEST_TOKENS_PER_S = 250;
 
 /**
  * One call's meter, for each path that meters calls. `costOf(model)` is what the call may cost (its prompt and tools,
@@ -108,11 +111,11 @@ function fallbackAttempts(meta: unknown): Attempt[] | undefined {
   for (const raw of list) {
     const i = raw as { type?: unknown; model?: unknown; inputTokens?: unknown; outputTokens?: unknown; cacheReadInputTokens?: unknown; cacheCreationInputTokens?: unknown };
     const type = String(i?.type);
-    if (!(n(i.inputTokens) + n(i.outputTokens) + n(i.cacheReadInputTokens) + n(i.cacheCreationInputTokens) > 0)) continue;
+    if (!(tokenCount(i.inputTokens) + tokenCount(i.outputTokens) + tokenCount(i.cacheReadInputTokens) + tokenCount(i.cacheCreationInputTokens) > 0)) continue;
     out.push({
       type,
       ...(typeof i.model === "string" && i.model ? { model: i.model } : {}),
-      usage: { inputTokens: { noCache: n(i.inputTokens), cacheRead: n(i.cacheReadInputTokens), cacheWrite: n(i.cacheCreationInputTokens) }, outputTokens: n(i.outputTokens) } as AiUsage,
+      usage: { inputTokens: { noCache: tokenCount(i.inputTokens), cacheRead: tokenCount(i.cacheReadInputTokens), cacheWrite: tokenCount(i.cacheCreationInputTokens) }, outputTokens: tokenCount(i.outputTokens) } as AiUsage,
     });
   }
   return out;

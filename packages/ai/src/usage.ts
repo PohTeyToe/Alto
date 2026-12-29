@@ -4,7 +4,7 @@ export interface AiUsage {
   outputTokens?: { total?: number } | number;
 }
 
-export const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+export const tokenCount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
 
 export const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 /** A token count, plain or as the AI SDK's { total }. */

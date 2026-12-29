@@ -1,4 +1,4 @@
-import { type AiUsage, n } from "./usage.ts";
+import { type AiUsage, tokenCount } from "./usage.ts";
 
 /** US dollars per million tokens. */
 interface ModelPrice {
@@ -77,14 +77,14 @@ export function costMicros(model: string, usage: AiUsage | undefined): number {
   const output = usage.outputTokens;
   let fresh: number, read: number, write: number;
   if (typeof input === "object" && input) {
-    read = n(input.cacheRead);
-    write = n(input.cacheWrite);
-    fresh = input.noCache !== undefined ? n(input.noCache) : Math.max(0, n(input.total) - read - write);
+    read = tokenCount(input.cacheRead);
+    write = tokenCount(input.cacheWrite);
+    fresh = input.noCache !== undefined ? tokenCount(input.noCache) : Math.max(0, tokenCount(input.total) - read - write);
   } else {
-    fresh = n(input);
+    fresh = tokenCount(input);
     read = write = 0;
   }
-  const out = typeof output === "object" && output ? n(output.total) : n(output);
+  const out = typeof output === "object" && output ? tokenCount(output.total) : tokenCount(output);
   const p = priceOf(model, fresh + read + write);
   // $/1M tokens times tokens is micro-dollars.
   return Math.ceil(fresh * p.input + read * p.cacheRead + write * p.cacheWrite + out * p.output);

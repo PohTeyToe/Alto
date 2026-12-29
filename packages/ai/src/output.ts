@@ -1,4 +1,4 @@
-import { n, isRecord } from "./usage.ts";
+import { tokenCount, isRecord } from "./usage.ts";
 
 /** What one AI call writes when it sets no maxOutputTokens, and what a running call is then held for. */
 export const DEFAULT_OUTPUT_TOKENS = 4096;
@@ -40,14 +40,11 @@ function thinkingBudget(options: OutputOptions, model: string): { tokens: number
   if (ADAPTIVE_ONLY.test(model)) return none;
   const thinking = anthropicOptionsOf(options)?.thinking;
   if (thinking !== undefined) {
-    return isRecord(thinking) && thinking.type === "enabled" ? { tokens: Math.min(Math.floor(n(thinking.budgetTokens)), MAX_OUTPUT_TOKENS), named: true } : none;
+    return isRecord(thinking) && thinking.type === "enabled" ? { tokens: Math.min(Math.floor(tokenCount(thinking.budgetTokens)), MAX_OUTPUT_TOKENS), named: true } : none;
   }
   const share = typeof options.reasoning === "string" ? REASONING_SHARE.get(options.reasoning) : undefined;
   return share === undefined || ADAPTIVE.test(model) ? none : { tokens: Math.round(mostOutput(model) * share), named: false };
 }
-
-/** The most output tokens a second any Claude writes, with room above the fastest: what an unseen second is counted as. */
-export const FASTEST_TOKENS_PER_S = 250;
 
 /**
  * Whether a call may think at `model`: always where thinking can't be turned off, or for an id this doesn't know; else
@@ -71,7 +68,7 @@ export function holdsToolInput(options: OutputOptions & { tools?: unknown }): bo
 
 /** What a call may write at `model`: its answer (maxOutputTokens, else the default) and any thinking budget on top. */
 export function askedTokens(options: OutputOptions, model: string): number {
-  const answer = n(options.maxOutputTokens) || DEFAULT_OUTPUT_TOKENS;
+  const answer = tokenCount(options.maxOutputTokens) || DEFAULT_OUTPUT_TOKENS;
   const budget = thinkingBudget(options, model).tokens;
   return budget ? Math.min(answer + budget, mostOutput(model)) : answer;
 }
@@ -84,7 +81,7 @@ export function askedTokens(options: OutputOptions, model: string): number {
  */
 export function fitOutput(options: OutputOptions, model: string, total: number): void {
   const budget = thinkingBudget(options, model);
-  const answer = n(options.maxOutputTokens) || DEFAULT_OUTPUT_TOKENS;
+  const answer = tokenCount(options.maxOutputTokens) || DEFAULT_OUTPUT_TOKENS;
   if (!budget.tokens) {
     options.maxOutputTokens = total;
     return;
