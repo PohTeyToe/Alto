@@ -20,6 +20,9 @@ export interface TabFile {
   /** As its tab shows it. */
   name: string;
 }
+/** Whether they are the same file, name and build. Every read of an app makes a new object, so the objects say nothing. */
+const sameTabFile = (a: TabFile | undefined, b: TabFile | undefined): boolean =>
+  a === b || (!!a && !!b && a.lw === b.lw && a.name === b.name && a.app.id === b.app.id && a.app.hash === b.app.hash && a.app.runsOn === b.app.runsOn && a.app.fromLink === b.app.fromLink);
 
 /** The file tab `id` runs, as a TabFile; undefined for a built-in tab, a file on this device only or a workspace. */
 async function tabFile(id: string): Promise<TabFile | undefined> {
@@ -46,8 +49,7 @@ function watchFile(id: string, fn: () => void) {
     void tabFile(id).then(
       (next) => {
         if (mine !== turn || !readers.size) return;
-        const was = lastFile.get(id);
-        if (was?.app === next?.app && was?.lw === next?.lw) return;
+        if (sameTabFile(lastFile.get(id), next)) return;
         if (next) lastFile.set(id, next);
         else lastFile.delete(id);
         for (const tell of readers) tell();
