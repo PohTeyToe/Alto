@@ -12,6 +12,7 @@ import { OWN } from "./edition.ts";
 import { SignedOut } from "./auth.ts";
 import { callToolsWith, followLanesWith } from "./client.ts";
 import { main as board } from "./cli.ts";
+import { printable } from "./remote.ts";
 import { boardCommand } from "./mcp/board-app.ts";
 import { runMcp } from "./mcp/app.ts";
 import { ITEM_ID } from "./agent-inbox.ts";
@@ -215,10 +216,10 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
     }
   } catch (error) {
     if (error instanceof Usage || error instanceof SignedOut || error instanceof Refused) {
-      io.err(error.message);
+      io.err(printable(error.message));
       return error instanceof Refused && !refusedByCaller(error) ? 1 : 2;
     }
-    io.err(`alto: ${error instanceof Error ? error.message : String(error)}`);
+    io.err(printable(`alto: ${error instanceof Error ? error.message : String(error)}`));
     return 1;
   }
   if (!OWN.has(command)) {
