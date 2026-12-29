@@ -15,13 +15,17 @@ const same = (a: FileTree, b: FileTree) => words(a) === words(b) && a.files.ever
 type View = FileTree | Error | undefined;
 const listeners = new Set<(tree: View) => void>();
 let current: View;
+/** Whose `current` is: who was here as it was shown. */
+let whose: ReturnType<typeof personHere>;
 let active: ReturnType<typeof follow> | undefined;
 function show(tree: View) {
   current = tree;
+  whose = personHere();
   for (const fn of listeners) fn(tree);
 }
+// Also heard as a page first reads who is signed in: what shows of the same person stays while the hosts are asked again.
 onPersonHere(() => {
-  show(undefined);
+  if (whose !== personHere()) show(undefined);
   active?.refresh();
 });
 

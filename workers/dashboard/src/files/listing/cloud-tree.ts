@@ -206,6 +206,7 @@ export interface PeopleRead {
   listedAt?: number;
   began: number;
   ended?: number;
+  /** The last answer's until this one comes, and still when it fails. */
   files: Record<string, FilePeople>;
 }
 let peopleRead: PeopleRead | undefined;
@@ -231,7 +232,7 @@ export function cloudPeople(user: string): PeopleRead {
   const had = peopleRead?.user === user ? peopleRead : undefined;
   if (had && had.drops === drops && (had.listedAt === undefined || had.listedAt === tree?.at) && (had.ended === undefined || Date.now() - had.ended < CLOUD_TREE_TTL_MS)) return had;
   const skip = tree?.at !== undefined && unsharedApps(tree.now);
-  const read: PeopleRead = { user, drops, listedAt: skip ? tree?.at : undefined, began: Date.now(), files: {} };
+  const read: PeopleRead = { user, drops, listedAt: skip ? tree?.at : undefined, began: Date.now(), files: had?.files ?? {} };
   void (async () => {
     const headers = skip ? { [UNSHARED_APPS]: skip } : undefined;
     read.files = (await cloudAnswer<{ files: PeopleRead["files"] }>(await signedInFetch("/api/cloud/actors/people", { cache: "no-store", headers }))).files;
