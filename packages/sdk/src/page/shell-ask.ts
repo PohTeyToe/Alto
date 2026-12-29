@@ -74,7 +74,7 @@ export function ask<T>(
     };
     addEventListener("message", onMessage);
     // The request carries nothing secret; the answer goes to this origin only.
-    window.parent.postMessage({ type, id, ...data }, origin ?? "*", transfer);
+    window.parent.postMessage({ ...data, type, id }, origin ?? "*", transfer);
   });
 }
 
@@ -91,7 +91,7 @@ export async function mayRestart(): Promise<boolean | undefined> {
 export function tell(type: string, data: Record<string, unknown>) {
   if (window.parent === window) return;
   try {
-    window.parent.postMessage({ type, ...data }, parentOrigin() ?? "*");
+    window.parent.postMessage({ ...data, type }, parentOrigin() ?? "*");
   } catch {
     // A parent that went away.
   }

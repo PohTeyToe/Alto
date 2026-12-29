@@ -544,7 +544,7 @@ export const alto = {
     folders: {
       /** Puts a folder on Home, as addToHome puts a file: its icon there opens the folder. False when it was there already. */
       async addToHome(host: string, id: string): Promise<boolean> {
-        return (await ask("alto:files-do", { op: "home", host, id }, 60_000)).added;
+        return (await ask("alto:files-do", { op: "home", host, folder: id }, 60_000)).added;
       },
       /** `look`: its color and icon, by their names in Alto. */
       async create(host: string, name: string, parent = "", look: Pick<IndexedFolder, "color" | "icon"> = {}): Promise<IndexedFolder> {
@@ -552,15 +552,15 @@ export const alto = {
       },
       /** With `look`, how it looks changes too: "" takes its color or its icon off, and one left out stays. */
       async rename(host: string, id: string, name: string, look: Pick<IndexedFolder, "color" | "icon"> = {}): Promise<IndexedFolder> {
-        return (await ask("alto:files-do", { op: "folder", host, id, name, color: look.color, icon: look.icon }, 60_000)).folder;
+        return (await ask("alto:files-do", { op: "folder", host, folder: id, name, color: look.color, icon: look.icon }, 60_000)).folder;
       },
       async move(host: string, id: string, parent: string): Promise<IndexedFolder> {
-        return (await ask("alto:files-do", { op: "folder", host, id, parent }, 60_000)).folder;
+        return (await ask("alto:files-do", { op: "folder", host, folder: id, parent }, 60_000)).folder;
       },
       /** An empty folder goes at once. For any other Alto asks first, with the files in it (CloudError "cancelled" after a no): the ones the person picks go to Trash, and the others move to where the folder was. */
       async delete(host: string, id: string): Promise<void> {
         // The person takes their time over Alto's question: no timeout to speak of.
-        await ask("alto:files-do", { op: "rmdir", host, id }, 24 * 3600_000);
+        await ask("alto:files-do", { op: "rmdir", host, folder: id }, 24 * 3600_000);
       },
     },
   },
