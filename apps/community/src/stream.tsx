@@ -401,7 +401,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
               );
             })}
             {waiting.map((p) => (
-              <li key={p.id} className={`message${p.failed ? " is-failed" : " is-sending"}`}>
+              <li key={p.id} className={`message${p.status === "failed" ? " is-failed" : " is-sending"}`}>
                 <div className="message-side">
                   <Avatar name={nameOf(me ?? "")} image={me ? byId.get(me)?.image : undefined} size={32} />
                 </div>
@@ -413,7 +413,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
                     <Markdown text={p.text} />
                   </div>
                   {p.files && <MessageFiles files={p.files} worker={worker} problem={problem} />}
-                  {p.failed && (
+                  {p.status === "failed" && (
                     <button type="button" className="retry" onClick={() => onRetry(p)}>
                       Not sent. Retry
                     </button>

@@ -121,7 +121,7 @@ export type State = {
 export type Saw = { v?: number; page: string; n?: number; own?: string[]; at?: number };
 
 /** The words a reply quotes: the start of the message it answers and how many files it has, or that it was deleted. */
-export type Quote = { id: string; author: string; authorKind: AuthorKind; text: string; files?: number; deleted?: true };
+type Quote = { id: string; author: string; authorKind: AuthorKind; text: string; files?: number; deleted?: true };
 
 /**
  * A file on a message; its bytes are at /files/<id> (files.ts). `type` is what its bytes are: a picture's, or

@@ -9,8 +9,8 @@ import { formatSize } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
 import { fileName, LIMITS, type Attachment } from "../shared/community";
 
-/** A file on its way to a message of `stream`, a channel or a thread. `done`: the community has it. */
-export type Upload = Attachment & { stream: string; file: File; done?: boolean; failed?: boolean; stop: AbortController };
+/** A file on its way to a message of `stream`, a channel or a thread. */
+export type Upload = Attachment & { stream: string; file: File; status: "uploading" | "done" | "failed"; stop: AbortController };
 
 /** The pictures this page uploaded, shown from here on their messages rather than read back. */
 const own = new Map<string, string>();
@@ -67,15 +67,15 @@ export function useUploads(worker: LiveWorker, discard: (id: string) => Promise<
   const set = (next: Upload[]) => setUploads((now.current = next));
   const change = (id: string, to: Partial<Upload>) => set(now.current.map((u) => (u.id === id ? { ...u, ...to } : u)));
   const run = async (u: Upload) => {
-    change(u.id, { failed: false });
+    change(u.id, { status: "uploading" });
     const size = u.w ? {} : await measured(u.id, u.file);
     if (u.stop.signal.aborted) return forget(u.id);
     change(u.id, size);
     await send(worker, { ...u, ...size }).then(
-      () => change(u.id, { done: true }),
+      () => change(u.id, { status: "done" }),
       (e: unknown) => {
         if (u.stop.signal.aborted) return;
-        change(u.id, { failed: true });
+        change(u.id, { status: "failed" });
         problem(e);
       },
     );
@@ -90,7 +90,7 @@ export function useUploads(worker: LiveWorker, discard: (id: string) => Promise<
       if (wrong) problem(new Error(wrong.size ? `${fileName(wrong.name)} is over ${LIMITS.fileBytes >> 20} MB, the most a file here may be.` : `${fileName(wrong.name)} is empty.`));
       const fit = files.filter((f) => f.size > 0 && f.size <= LIMITS.fileBytes);
       if (fit.length > room) problem(new Error(`A message takes at most ${LIMITS.files} files.`));
-      const added = fit.slice(0, room).map((file): Upload => ({ id: crypto.randomUUID(), stream, file, name: fileName(file.name), type: file.type, size: file.size, stop: new AbortController() }));
+      const added = fit.slice(0, room).map((file): Upload => ({ id: crypto.randomUUID(), stream, file, name: fileName(file.name), type: file.type, size: file.size, status: "uploading", stop: new AbortController() }));
       set([...now.current, ...added]);
       for (const u of added) void run(u);
     },
@@ -150,12 +150,12 @@ export function UploadTray({ uploads, onRetry, onRemove }: { uploads: Upload[]; 
           {own.has(u.id) ? <img src={own.get(u.id)} alt="" /> : <Icon name={File01Icon} />}
           <span className="file-words">
             <span>{u.name}</span>
-            {u.failed ? (
+            {u.status === "failed" ? (
               <button type="button" className="retry" onClick={() => onRetry(u)}>
                 Didn't upload. Retry
               </button>
             ) : (
-              <small>{u.done ? formatSize(u.size) : "Uploading"}</small>
+              <small>{u.status === "done" ? formatSize(u.size) : "Uploading"}</small>
             )}
           </span>
           <IconButton icon={Cancel01Icon} label="Remove" size={16} onClick={() => onRemove(u)} />
@@ -172,13 +172,17 @@ async function bytesOf(worker: LiveWorker, f: Attachment): Promise<Blob> {
   return new Blob([await res.arrayBuffer()], { type: f.type });
 }
 
-async function download(worker: LiveWorker, f: Attachment): Promise<void> {
-  const url = URL.createObjectURL(await bytesOf(worker, f));
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = f.name;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+async function download(worker: LiveWorker, f: Attachment): Promise<void> {
+  saveBlob(await bytesOf(worker, f), f.name);
 }
 
 export function MessageFiles({ files, worker, problem }: { files: Attachment[]; worker: LiveWorker; problem: (e: unknown) => void }) {

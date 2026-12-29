@@ -2,18 +2,14 @@
 import type { LiveWorker } from "@alto-os/sdk";
 import { fileName } from "../shared/community";
 import { FORMAT, LISTS, PARTS_CHARS, type CopyPart } from "../shared/copy-format";
+import { saveBlob } from "./files";
 import type { Send } from "./main";
 
 export async function downloadCopy(worker: LiveWorker, name: string): Promise<void> {
   const res = await worker.fetch("/copy");
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { message?: string }).message ?? "The copy didn't download. Try again.");
   const copy = await res.blob().catch(() => Promise.reject(new Error("The copy didn't download. Try again.")));
-  const url = URL.createObjectURL(copy);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${fileName(name)}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  saveBlob(copy, `${fileName(name)}.json`);
 }
 
 /** The most of a copy sent at once, in characters, well under what one request carries. */

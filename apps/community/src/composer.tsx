@@ -11,7 +11,7 @@ import { draftOf, setDraft } from "./unsent";
 export type Place = { id: string; label: string; hint: string; slow: { channel: string; seconds: number } };
 
 /** A message on its way: shown at once, under its stream's newest, until the file has it. */
-export type Pending = { id: string; channel: string; thread?: string; text: string; replyTo?: string; files?: Upload[]; at: number; failed?: boolean; /** The file has it. */ sent?: boolean };
+export type Pending = { id: string; channel: string; thread?: string; text: string; replyTo?: string; files?: Upload[]; at: number; status: "sending" | "sent" | "failed" };
 
 /** A message's words being changed: Enter saves, Escape leaves them. `blank`: they may all go, as its files stay. */
 export function EditField({ text, blank, onTyped, onSave, onCancel }: { text: string; blank: boolean; /** What is in the box, once it isn't the message's own words; undefined as it is saved or cancelled. */ onTyped: (text: string | undefined) => void; onSave: (text: string) => Promise<void>; onCancel: () => void }) {
@@ -88,7 +88,7 @@ export function Composer({ place, returned, mentionable, replying, replyName, re
   const picker = useRef<HTMLInputElement>(null);
   const mention = useMentionPicker(box, text, setText, mentionable);
   // A message waits for its files: one still uploading, or that didn't, is sent or taken off first.
-  const uploading = uploads.some((u) => !u.done);
+  const uploading = uploads.some((u) => u.status !== "done");
   // Words put back before a draft may be too many: they stay here to be cut.
   const long = [...text].length > LIMITS.chars;
   const ready = !uploading && !long && !wait && (!!text.trim() || uploads.length > 0);

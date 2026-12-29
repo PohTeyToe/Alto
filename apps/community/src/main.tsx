@@ -154,7 +154,13 @@ const lastShown = () => {
 
 /** The open dialog: a channel's or category's (making one, or changing one), the community's, a new post's, a thread's (starting one from `root`, or changing one), or an agent's (adding one to `channel`, or changing one). */
 export type Editing = { what: "channel"; channel?: Channel; category: string | null } | { what: "category"; category?: Category } | { what: "community" } | { what: "post"; channel: Channel } | { what: "thread"; thread: Thread } | { what: "threadNew"; root: Message } | { what: "agent"; agent?: Agent; channel?: string };
-type Deleting = { channel: Channel } | { category: Category } | { message: Message } | { post: Thread } | { member: Member } | { agent: Agent };
+type Deleting =
+  | { kind: "channel"; channel: Channel }
+  | { kind: "category"; category: Category }
+  | { kind: "message"; message: Message }
+  | { kind: "post"; post: Thread }
+  | { kind: "member"; member: Member }
+  | { kind: "agent"; agent: Agent };
 
 function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, connection, live }: { worker: LiveWorker; state: State; send: Send; outbox: StatewireClient.Outbox; documents?: Documents; me?: string; canEdit: boolean; connection: Connection; live: boolean }) {
   drawn(state);
@@ -244,10 +250,10 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
   const once: typeof sendOnce = (key, send) => (setToasts([]), sendOnce(key, send));
   function post(p: Pending) {
     sentHere(p.id);
-    setPending((all) => [...all.filter((x) => x.id !== p.id), { ...p, failed: false }]);
+    setPending((all) => [...all.filter((x) => x.id !== p.id), { ...p, status: "sending" }]);
     // The file has it. Still waiting a moment later, it was deleted before this page saw it.
     const sent = () => {
-      setPending((all) => all.map((x) => (x.id === p.id ? { ...x, sent: true } : x)));
+      setPending((all) => all.map((x) => (x.id === p.id ? { ...x, status: "sent" } : x)));
       setTimeout(() => setPending((all) => all.filter((x) => x.id !== p.id)), 2000);
     };
     send.send(p.channel, p.id, p.text, p.replyTo, p.files?.map((f) => f.id), p.thread).then(sent, (e: unknown) => {
@@ -264,7 +270,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
       if (p.replyTo && refusedAs(e) === "bad-reply-to") return post({ ...p, replyTo: undefined });
       // Where it was written is gone: its words were said to be here still (below).
       if (!streams.current.has(p.thread ?? p.channel)) return;
-      setPending((all) => all.map((x) => (x.id === p.id ? { ...x, failed: true } : x)));
+      setPending((all) => all.map((x) => (x.id === p.id ? { ...x, status: "failed" } : x)));
       problem(e);
     });
   }
@@ -276,7 +282,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
     setLost((all) => [...all, { id, text: `${what} What you wrote is still here.`, detail: [...text].length > 80 ? `${[...text].slice(0, 80).join("")}…` : text, problem: true, action: { label: "Copy", stays: true, run: () => void copyText(text).then(() => said("Copied"), () => said("Couldn't copy")) } }]);
   };
   // Before what follows takes them.
-  useEffect(() => void (unsent.sending = pending.filter((p) => !p.sent).map((p) => ({ stream: p.thread ?? p.channel, text: p.text }))), [pending]);
+  useEffect(() => void (unsent.sending = pending.filter((p) => p.status !== "sent").map((p) => ({ stream: p.thread ?? p.channel, text: p.text }))), [pending]);
   /** The channels and threads there are, by what they are called. */
   const streams = useRef(new Map<string, string>());
   useEffect(() => {
@@ -284,7 +290,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
     for (const [id, name] of streams.current) {
       if (now.has(id)) continue;
       const words = unsent.take(id);
-      setPending((all) => (all.some((p) => !p.sent && (p.thread ?? p.channel) === id) ? all.filter((p) => p.sent || (p.thread ?? p.channel) !== id) : all));
+      setPending((all) => (all.some((p) => p.status !== "sent" && (p.thread ?? p.channel) === id) ? all.filter((p) => p.status === "sent" || (p.thread ?? p.channel) !== id) : all));
       setEditing((e) => (e?.what === "post" && e.channel.id === id ? undefined : e));
       if (words) keepLost(`${name} was deleted.`, words);
     }
@@ -294,7 +300,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
   // Alto wants to restart the page. Only the page has a message the file hasn't taken, the files attached to one not
   // sent, and words whose place is gone, till their notice is closed; drafts are kept in this browser. For what else is open, a message being changed, say, Alto looks for itself.
   const onlyHere = useRef(false);
-  onlyHere.current = pending.some((p) => !p.sent) || uploads.uploads.length > 0 || lost.length > 0;
+  onlyHere.current = pending.some((p) => p.status !== "sent") || uploads.uploads.length > 0 || lost.length > 0;
   useEffect(() => alto.onRestart(() => (onlyHere.current || !keepDrafts() ? false : undefined)), []);
   /** Says what is going on while it takes long, and then what went wrong, if anything did. */
   function busy(text: string, work: Promise<unknown>) {
@@ -401,14 +407,14 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
     onRemoveUpload: uploads.remove,
     onSend: (text: string, replyTo?: string) => {
       const files = uploads.uploads.filter((u) => u.stream === id);
-      post({ id: crypto.randomUUID(), channel: channel!.id, ...(id === channel!.id ? {} : { thread: id }), text, ...(replyTo ? { replyTo } : {}), ...(files.length ? { files } : {}), at: Date.now() });
+      post({ id: crypto.randomUUID(), channel: channel!.id, ...(id === channel!.id ? {} : { thread: id }), text, ...(replyTo ? { replyTo } : {}), ...(files.length ? { files } : {}), at: Date.now(), status: "sending" });
       uploads.sent(files.map((f) => f.id));
     },
     onArrived: (ids: string[]) => setPending((all) => all.filter((p) => !ids.includes(p.id))),
     onRetry: post,
     onEdit: (m: Message, text: string, at?: number) => run(send.edit(m.id, text, saw(at))),
     onLost: keepLost,
-    onDelete: (m: Message) => setDeleting({ message: m }),
+    onDelete: (m: Message) => setDeleting({ kind: "message", message: m }),
     onCopy: copy,
     onReact: (m: Message, emoji: string, on: boolean) => run(send.react(m.id, emoji, on)),
     onSeen: (m: { id: string; n: number }) => {
@@ -421,19 +427,42 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
   function asks(d: Deleting): { title: string; action: string; about: string; run: () => Promise<unknown> } {
     // Kept while the connection is gone, it arrives late: what others wrote after what this page knew of holds it back then.
     const all = (key: string, ...n: (number | undefined)[]) => sawAll(Math.max(0, ...n.map((x) => x ?? 0)), heldBack.has(key));
-    if ("channel" in d) return { title: `Delete #${d.channel.name}?`, action: "Delete", about: d.channel.forum ? "Its posts are gone for everyone, for good." : "Its messages are gone for everyone, for good.", run: () => send.channelDelete(d.channel.id, all(d.channel.id, state.channels.find((c) => c.id === d.channel.id)?.last?.n, ...state.threads.filter((t) => t.channel === d.channel.id).map((t) => t.last?.n))) };
-    if ("category" in d) return { title: `Delete ${d.category.name}?`, action: "Delete", about: "Its channels stay, above every category.", run: () => send.categoryDelete(d.category.id, saw()) };
-    if ("member" in d) return { title: `Remove ${d.member.name ?? d.member.id}?`, action: "Remove", about: "They can't read or write here any more, and an invite link doesn't let them back in. Their messages stay.", run: () => send.kick(d.member.id, saw()) };
-    if ("agent" in d) return { title: `Remove ${d.agent.name}?`, action: "Remove", about: `It can't read or write here any more. Its messages stay.${sessions.get(d.agent.id)?.startedHere ? " Its session ends." : ""}`, run: () => send.agentRemove(d.agent.id) };
-    const from = "post" in d ? d.post : threads.find((t) => t.root === d.message.id);
-    const root = "post" in d ? d.post.root : d.message.id;
-    const about = !from || (!channel?.forum && !from.count) ? "It's gone for everyone." : deletePost(from) ? "The post and its replies are gone for everyone, for good." : "Its words are gone for everyone. The replies stay.";
-    return { title: from && channel?.forum && deletePost(from) ? "Delete this post?" : "Delete this message?", action: "Delete", about, run: () => send.delete(root, all(root, state.threads.find((t) => t.root === root)?.last?.n)) };
+    switch (d.kind) {
+      case "channel":
+        return { title: `Delete #${d.channel.name}?`, action: "Delete", about: d.channel.forum ? "Its posts are gone for everyone, for good." : "Its messages are gone for everyone, for good.", run: () => send.channelDelete(d.channel.id, all(d.channel.id, state.channels.find((c) => c.id === d.channel.id)?.last?.n, ...state.threads.filter((t) => t.channel === d.channel.id).map((t) => t.last?.n))) };
+      case "category":
+        return { title: `Delete ${d.category.name}?`, action: "Delete", about: "Its channels stay, above every category.", run: () => send.categoryDelete(d.category.id, saw()) };
+      case "member":
+        return { title: `Remove ${d.member.name ?? d.member.id}?`, action: "Remove", about: "They can't read or write here any more, and an invite link doesn't let them back in. Their messages stay.", run: () => send.kick(d.member.id, saw()) };
+      case "agent":
+        return { title: `Remove ${d.agent.name}?`, action: "Remove", about: `It can't read or write here any more. Its messages stay.${sessions.get(d.agent.id)?.startedHere ? " Its session ends." : ""}`, run: () => send.agentRemove(d.agent.id) };
+      case "post":
+      case "message": {
+        const from = d.kind === "post" ? d.post : threads.find((t) => t.root === d.message.id);
+        const root = d.kind === "post" ? d.post.root : d.message.id;
+        const about = !from || (!channel?.forum && !from.count) ? "It's gone for everyone." : deletePost(from) ? "The post and its replies are gone for everyone, for good." : "Its words are gone for everyone. The replies stay.";
+        return { title: from && channel?.forum && deletePost(from) ? "Delete this post?" : "Delete this message?", action: "Delete", about, run: () => send.delete(root, all(root, state.threads.find((t) => t.root === root)?.last?.n)) };
+      }
+    }
   }
   const asking = deleting && asks(deleting);
+  const heldKey = (d: Deleting): string => {
+    switch (d.kind) {
+      case "channel":
+        return d.channel.id;
+      case "post":
+        return d.post.root;
+      case "message":
+        return d.message.id;
+      case "category":
+      case "member":
+      case "agent":
+        return "";
+    }
+  };
   const remove = (d: Deleting, work: Promise<unknown>) =>
     void work.catch((e: unknown) => {
-      if (refusedAs(e) === "changed") heldBack.add("channel" in d ? d.channel.id : "post" in d ? d.post.root : "message" in d ? d.message.id : "");
+      if (refusedAs(e) === "changed") heldBack.add(heldKey(d));
       problem(e);
     });
   const panel = useRef<{ stay: boolean }>({ stay: false }).current;
@@ -448,7 +477,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
         sizes={{ right: ["296px", "240px", "420px"] }}
         headers={{
           left: <CommunityMenu name={state.community.name} isAdmin={isAdmin} canInvite={rank === "owner"} onInvite={invite} onDownload={() => busy("Preparing a copy", downloadCopy(worker, state.community.name))} canImport={rank === "owner" && state.isNew} onImport={(file) => busy("Bringing the copy in", importCopy(send, file))} onSettings={() => setEditing({ what: "community" })} onNewChannel={() => setEditing({ what: "channel", category: null })} onNewCategory={() => setEditing({ what: "category" })} />,
-          main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).map((p) => p.message)} pinned={() => send.pinned(channel.id)} threads={channel.forum ? [] : threads} unreadThread={unreadThread} onThread={openThread} inThread={!!thread} onMembers={toMembers} nameOf={nameOf} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onAgent={addAgent && (() => addAgent(channel.id))} onDelete={() => setDeleting({ channel })} onShare={invite} />,
+          main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).map((p) => p.message)} pinned={() => send.pinned(channel.id)} threads={channel.forum ? [] : threads} unreadThread={unreadThread} onThread={openThread} inThread={!!thread} onMembers={toMembers} nameOf={nameOf} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onAgent={addAgent && (() => addAgent(channel.id))} onDelete={() => setDeleting({ kind: "channel", channel })} onShare={invite} />,
           right: thread && channel ? (
             <ThreadHead
               thread={thread}
@@ -459,7 +488,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
               onEdit={() => setEditing({ what: "thread", thread })}
               onSolved={(solved) => void run(send.threadEdit(thread.id, { solved }, saw()))}
               onLocked={(locked) => void run(send.threadEdit(thread.id, { locked }, saw()))}
-              onDelete={deletePost(thread) ? () => setDeleting({ post: thread }) : undefined}
+              onDelete={deletePost(thread) ? () => setDeleting({ kind: "post", post: thread }) : undefined}
             />
           ) : (
             "Members"
@@ -480,9 +509,9 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
             onNewCategory={() => setEditing({ what: "category" })}
             onEdit={(c) => setEditing({ what: "channel", channel: c, category: c.category })}
             onAgent={addAgent}
-            onDelete={(c) => setDeleting({ channel: c })}
+            onDelete={(c) => setDeleting({ kind: "channel", channel: c })}
             onRenameCategory={(category) => setEditing({ what: "category", category })}
-            onDeleteCategory={(category) => setDeleting({ category })}
+            onDeleteCategory={(category) => setDeleting({ kind: "category", category })}
             onMove={(c, category, index) => void run(send.channelMove(c.id, category, index, { ...saw(), ...after(inCategory(category), c, index) }))}
             onMoveCategory={(c, index) => void run(send.categoryMove(c.id, index, { ...saw(), ...after(categories, c, index) }))}
             onInvite={rank === "owner" ? invite : undefined}
@@ -501,7 +530,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
             firstRun={false}
             pending={pending.filter((p) => p.thread === thread.id)}
           />
-        ) : <MemberList members={state.members} agents={state.agents} sessions={sessions} channels={ordered} nameOf={nameOf} onEditAgent={(agent) => setEditing({ what: "agent", agent })} onRemoveAgent={(agent) => setDeleting({ agent })} onShowAgent={(id) => void run(alto.agents.show(sessions.get(id)!.id))} here={state.here} me={me} rank={rank} onAdmin={(m, on) => void run(send.setAdmin(m.id, on, saw()))} onRemove={(member) => setDeleting({ member })} />}
+        ) : <MemberList members={state.members} agents={state.agents} sessions={sessions} channels={ordered} nameOf={nameOf} onEditAgent={(agent) => setEditing({ what: "agent", agent })} onRemoveAgent={(agent) => setDeleting({ kind: "agent", agent })} onShowAgent={(id) => void run(alto.agents.show(sessions.get(id)!.id))} here={state.here} me={me} rank={rank} onAdmin={(m, on) => void run(send.setAdmin(m.id, on, saw()))} onRemove={(member) => setDeleting({ kind: "member", member })} />}
       >
         <ThreadPanel opened={opened} thread={thread?.id} panel={panel} onClosed={() => setOpened(undefined)} />
         {channel?.forum ? (
