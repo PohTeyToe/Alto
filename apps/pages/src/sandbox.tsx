@@ -7,7 +7,7 @@ import { Icon, IconButton, Item, Line, Menu, Segments } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SANDBOX, type SandboxFile } from "../../shared/sandbox/files";
-import { MAX, sandboxText } from "../backend/src/doc";
+import { MAX, sandboxText } from "../shared/doc";
 import { filesOf } from "./clip";
 import { appOf, reactPage, waiting } from "../../shared/sandbox/react";
 import { FileEditor } from "../../shared/sandbox/FileEditor";

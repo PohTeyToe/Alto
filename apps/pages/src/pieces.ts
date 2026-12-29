@@ -1,6 +1,6 @@
 // What a grid's Add starts a cell with (grid.tsx), and the Components template is filled with: plain HTML in the kit's
 // own classes, which every cell has the styles of.
-import type { Cell } from "../backend/src/doc";
+import type { Cell } from "../shared/doc";
 
 export const PIECES: Cell[] = [
   {

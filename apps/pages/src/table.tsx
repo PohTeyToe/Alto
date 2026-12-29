@@ -2,7 +2,7 @@
 // it and takes back whole at every change.
 import { EditTable } from "alto-ui/kit";
 import { useMemo } from "react";
-import { MAX, tableText } from "../backend/src/doc";
+import { MAX, tableText } from "../shared/doc";
 import { rowsOf } from "./clip";
 
 /**

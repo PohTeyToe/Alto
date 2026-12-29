@@ -6,7 +6,7 @@ import { Icon, IconButton, Item, Line, Menu, Sub } from "alto-ui/kit";
 import kit from "alto-ui/kit/all.css?inline";
 import { useRefusedCaret } from "alto-ui/refused-caret";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { GRID, gridText, MAX, type Cell } from "../backend/src/doc";
+import { GRID, gridText, MAX, type Cell } from "../shared/doc";
 import { gridIn } from "./clip";
 import { PIECES } from "./pieces";
 import { Frame } from "../../shared/sandbox/Frame";

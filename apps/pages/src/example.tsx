@@ -6,7 +6,7 @@ import { Icon } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SandboxFile } from "../../shared/sandbox/files";
-import { MAX } from "../backend/src/doc";
+import { MAX } from "../shared/doc";
 import { CodeField } from "../../shared/sandbox/code-field";
 import { examplePage } from "../../shared/sandbox/react";
 import { Frame } from "../../shared/sandbox/Frame";

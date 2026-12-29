@@ -7,7 +7,7 @@ import { Search01Icon } from "@hugeicons/core-free-icons";
 import { escapes } from "alto-ui/keys";
 import { commentAuthor, CommentFace, CommentField, CommentThread, CommentTime, Icon, type ThreadComment } from "alto-ui/kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { COMMENTS, type Comment } from "../backend/src/doc";
+import { COMMENTS, type Comment } from "../shared/doc";
 import { usePlaced } from "./placed";
 import "./comments.css";
 

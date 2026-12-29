@@ -4,7 +4,7 @@
 import { UserIcon } from "@hugeicons/core-free-icons";
 import { Avatar } from "alto-ui/kit";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { PEER_COLORS, type Where } from "../backend/src/doc";
+import { PEER_COLORS, type Where } from "../shared/doc";
 import { usePlaced } from "./placed";
 import "./peers.css";
 

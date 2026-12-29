@@ -19,7 +19,7 @@
 // [["index.html","<h1>Hi</h1>"],["src/main.js","…"]]. Its index.html is a page the app shows, with the files it
 // names beside it, and its scripts run once a person presses Run; HTML alone is that one page (sandboxFiles). A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
 // words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
-import { pathProblem, SANDBOX, type SandboxFile } from "../../../shared/sandbox/files";
+import { pathProblem, SANDBOX, type SandboxFile } from "../../shared/sandbox/files";
 import { revsAfter, unreadBlocks } from "alto-ui/agent-blocks";
 import { markOf, mayGo, type Unread } from "alto-ui/as-seen";
 import { REACTIONS, TABLE } from "alto-ui/file-rules";

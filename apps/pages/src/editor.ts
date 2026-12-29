@@ -1,7 +1,7 @@
 // The page's blocks as one editable element, run by Lexical (lexical.dev): typing, the selection, Enter and Backspace,
 // lists, marks, paste and the keyboards of every platform are its own. This file is what is between it and the file:
 //
-//   - The file keeps blocks by id, their words as inline Markdown (backend/src/doc.ts). Lexical keeps a tree of nodes.
+//   - The file keeps blocks by id, their words as inline Markdown (shared/doc.ts). Lexical keeps a tree of nodes.
 //     Each block is one node of it, a row: a paragraph, a heading, a quote, code, a rule, or an item of a list (which
 //     Lexical nests, where a block is set in). After each change the rows are read back as blocks and what differs is
 //     handed on as an Edit, by block id, so what someone else changed meanwhile stays.
@@ -62,7 +62,7 @@ import {
   type SerializedLexicalNode,
   type TextFormatType,
 } from "lexical";
-import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
+import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../shared/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 

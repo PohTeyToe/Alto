@@ -1,4 +1,4 @@
-// A block's words, two ways: the inline Markdown the file keeps (backend/src/doc.ts says which), and runs of text with
+// A block's words, two ways: the inline Markdown the file keeps (shared/doc.ts says which), and runs of text with
 // their marks, which the editor turns into Lexical's nodes and back (editor.ts). A place in a block is an offset in
 // its plain text, where a line break counts one.
 
@@ -6,7 +6,7 @@ export const MARKS = ["bold", "italic", "underline", "strike", "code", "highligh
 export type Mark = (typeof MARKS)[number];
 export const BIT: Record<Mark, number> = { bold: 1, italic: 2, underline: 4, strike: 8, code: 16, highlight: 32 };
 
-import { COLORS, linkEnd, MAX_LINK, type Color } from "../backend/src/doc";
+import { COLORS, linkEnd, MAX_LINK, type Color } from "../shared/doc";
 
 /** The colors words can be written in, and stand on: a name each (doc.ts), which the page draws in its own light and dark (styles.css). */
 export { COLORS, type Color };

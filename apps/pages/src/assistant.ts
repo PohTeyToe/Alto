@@ -4,7 +4,7 @@
 import type { LanguageModelTool, LiveWorkerProfile } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, WHOLE, type Job, type Part, type Turn } from "alto-ui/assistant";
 import { notDone } from "alto-ui/as-seen";
-import { fileRevs, metadataOf, readEdit, revOf, revsOf, unreadIn, type Block, type Comment, type Edit, type Page } from "../backend/src/doc";
+import { fileRevs, metadataOf, readEdit, revOf, revsOf, unreadIn, type Block, type Comment, type Edit, type Page } from "../shared/doc";
 import { EDIT, GUIDE, READ } from "../backend/src/tools";
 import type { Editor } from "./editor";
 

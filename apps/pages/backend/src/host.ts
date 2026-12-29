@@ -21,7 +21,7 @@ import { Here, type OpenIn } from "alto-ui/here-host";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { addComment, apply, editComment, metadataOf, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, fileRevs, revOf, revsOf, unreadIn, type Block, type Comment, type CommentInput, type Edit, type Page, type Where } from "./doc";
+import { addComment, apply, editComment, metadataOf, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, fileRevs, revOf, revsOf, unreadIn, type Block, type Comment, type CommentInput, type Edit, type Page, type Where } from "../../shared/doc";
 import { COMMENT, EDIT, GUIDE, READ, RESOLVE } from "./tools";
 import { notDone } from "alto-ui/as-seen";
 
