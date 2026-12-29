@@ -221,7 +221,15 @@ It blocks the page’s fetches, images, scripts and other loads from other serve
 
 ## Serve a signed bundle
 
-[Sign the app](06-developer-tools/03-distribute.md) to use its signing identity across URLs or embed it on other sites. Each site still has its own copy. Point `src` at the signed file. Set `did` to the expected signer’s ID to reject a different app at that address. A signed bundle can also be passed as bytes.
+Sign the app to use its signing identity across URLs or embed it on other sites. Each site still has its own copy. With the [Alto CLI](06-developer-tools/01-cli.md#install), make a key once, then sign the file you packed in step 3. The `hello` folder itself has no web app manifest, which a signed app needs. `alto-sdk pack` adds one.
+
+```sh
+mkdir -p "$HOME/.alto-keys"
+alto keygen "$HOME/.alto-keys/counter.key"
+alto sign public/hello.wbn --key "$HOME/.alto-keys/counter.key" --build 1
+```
+
+This writes `public/hello.signed.wbn` and prints the signer’s ID, which starts with `did:key:`. Point `src` at the signed file. Set `did` to that ID to reject a different app at that address. A signed bundle can also be passed as bytes. [Keep the key and ship updates](06-developer-tools/03-distribute.md).
 
 - Serve the bundle as `application/webbundle` over HTTPS from a public host on port 443. Set `Access-Control-Allow-Origin: *` so the page and the sandbox can both read it.
 - Support byte ranges. A request for `Range: bytes=0-65535` should return `206 Partial Content` and the original bytes up to that limit. Otherwise the browser may have to download the whole file.

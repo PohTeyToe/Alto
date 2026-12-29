@@ -60,7 +60,7 @@ export function starterProjects(pages: Map<string, { text: string }>, kit: Files
 
   const reader = files("local-development", "index.html", "vite.config.mjs");
   const arrivals = files("live-files", "public/manifest.webmanifest", "public/counter.js", "index.html", "vite.config.mjs");
-  const arrivalConfig = { "vite.config.mjs": arrivals["vite.config.mjs"] };
+  const arrivalConfig: Files = { "vite.config.mjs": arrivals["vite.config.mjs"] };
   const statewire = {
     ...arrivalConfig,
     ...files("statewire", "public/manifest.webmanifest", "counter-worker.js", "index.html"),
