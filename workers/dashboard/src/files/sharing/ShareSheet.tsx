@@ -12,7 +12,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
 import { typedSegments } from "../../lib/address";
-import { getApp, type AppSummary } from "../../lib/apps";
+import { getApp } from "../../apps/records/store";
+import type { AppSummary } from "../../apps/records/model";
 import { shareCall } from "../../runtime/live-workers/sharing";
 import { CloudError } from "../../platform/cloud/request";
 import { useAccount } from "../../account/session";

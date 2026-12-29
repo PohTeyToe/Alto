@@ -6,7 +6,7 @@
 // (alto.requestOpenWeb()); the grant lives on the LiveWorker in the cloud,
 // and App info and the Files app show it and close it. Closed by default.
 import { authorLine } from "../../lib/publisher";
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
 import { shareCall } from "../../runtime/live-workers/sharing";
 import { CloudError } from "../../platform/cloud/request";

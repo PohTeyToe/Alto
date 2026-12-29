@@ -8,7 +8,7 @@ import { commitFirst, composing, escapes, radioKeys } from "alto-ui/keys";
 import { AppIcon } from "../../components/AppIcon";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/Icon";
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../../apps/records/model";
 import { useAccount } from "../../account/session";
 import { signIn } from "../../account/sign-in/sign-in";
 import { ConfirmDialog } from "../../components/HomeSheets";

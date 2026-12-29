@@ -1,4 +1,5 @@
-import { getApp, type AppSummary } from "../../lib/apps";
+import { getApp } from "../../apps/records/store";
+import type { AppSummary } from "../../apps/records/model";
 import { guestOf, loadAccount } from "../../account/session";
 import { isCloudDraft, saveFile } from "../picker/picker";
 import { OPEN_SHARE, type ShareAsk } from "../../shell/shell-actions";

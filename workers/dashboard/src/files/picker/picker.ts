@@ -6,7 +6,8 @@
 // Apps with alto.multiple may pick several: the shell saves them as a workspace, a file on this device that
 // names them. The Files app's New uses the same dialog, with the app to pick too.
 // One request at a time; FilePicker answers it.
-import { getApp, listApps, type InstalledApp } from "../../lib/apps";
+import { getApp, listApps } from "../../apps/records/store";
+import type { InstalledApp } from "../../apps/records/model";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import { asTheyCome } from "../listing/partial-results";

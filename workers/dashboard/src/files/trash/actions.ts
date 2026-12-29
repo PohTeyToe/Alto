@@ -1,6 +1,6 @@
 import { CLOUD } from "../../lib/live-workers/model";
 import { liveWorkerHosts } from "../../runtime/live-workers/hosts";
-import { getApp } from "../../lib/apps";
+import { getApp } from "../../apps/records/store";
 import { backendApp } from "../../runtime/backend/app";
 import { liveWorkerCall } from "../../runtime/live-workers/files";
 import { purgeSession, restoreSession, SessionError } from "../../agents/sessions/session-client";

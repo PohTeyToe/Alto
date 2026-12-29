@@ -1,5 +1,5 @@
 import type { AppRef } from "../../runtime/live-workers/hosts";
-import type { AppSummary } from "../../lib/apps";
+import type { AppSummary } from "../../apps/records/model";
 import type { TrashEntry } from "../../runtime/live-workers/listing";
 import type { EndedWhy } from "../../../../cloud/agents/sessions/protocol";
 import { SESSION_APP } from "../../agents/sessions/session-client";
