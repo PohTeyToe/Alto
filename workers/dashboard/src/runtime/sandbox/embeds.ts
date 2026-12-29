@@ -198,14 +198,17 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
   /** A page (`app`, `path`) or a file (`address`). */
   type Shown = { box: HTMLDivElement; app: string; path: string; address?: string; stop?: () => void };
   const shown = new Map<string, Shown>();
-  const place = (box: HTMLDivElement, r: Rect, seen: Rect | null) =>
+  // Moved, not laid out anew: it follows a page that scrolls, and the browser would count each step as this page jumping.
+  // To whole pixels of the screen, as layout does: text between two is blurred.
+  const place = (box: HTMLDivElement, r: Rect, seen: Rect | null) => {
+    const [x, y] = [r.x, r.y].map((at) => Math.round(at * devicePixelRatio) / devicePixelRatio) as [number, number];
     Object.assign(box.style, {
-      left: `${r.x}px`,
-      top: `${r.y}px`,
+      transform: `translate(${x}px, ${y}px)`,
       width: `${r.width}px`,
       height: `${r.height}px`,
-      clipPath: seen ? `inset(${seen.y - r.y}px ${r.x + r.width - seen.x - seen.width}px ${r.y + r.height - seen.y - seen.height}px ${seen.x - r.x}px)` : "",
+      clipPath: seen ? `inset(${seen.y - y}px ${x + r.width - seen.x - seen.width}px ${y + r.height - seen.y - seen.height}px ${seen.x - x}px)` : "",
     });
+  };
   const end = (id: string) => {
     const s = shown.get(id);
     if (!s) return;
@@ -314,7 +317,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
       // The page's frame goes in here, hidden until it has loaded, the slot's light or dark around it.
       const box = document.createElement("div");
       box.className = "app-embed [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:[border:none] [&_iframe]:bg-transparent [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible!";
-      Object.assign(box.style, { position: "absolute", pointerEvents: "auto", visibility: "hidden", colorScheme: "light dark" });
+      Object.assign(box.style, { position: "absolute", left: "0", top: "0", pointerEvents: "auto", visibility: "hidden", colorScheme: "light dark" });
       place(box, rect, seen);
       (behind && address !== undefined && shell.pictures!.under(address) ? behind : layer).append(box);
       const s: Shown = { box, app, path, ...(address !== undefined && { address }) };
