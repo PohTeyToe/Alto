@@ -1,6 +1,6 @@
-// New, in a panel beside an app's start page (start-pane.tsx), as the kit's Panel shows what is selected: the file as it
+// New, in a panel beside an app's start page, as the kit's Panel shows what is selected: the file as it
 // will be, then its name and where it is kept, a row each: the host, where there is a choice of it, and in the cloud a
-// folder. With no name and no folder it is what New makes anywhere (files/create.ts newOf), a draft for an app whose files
+// folder. With no name and no folder it is what New makes anywhere (newOf), a draft for an app whose files
 // start as one.
 import { useEffect, useRef, useState } from "react";
 import { SettingsRow, SettingsSection } from "alto-ui/kit/settings";
@@ -42,7 +42,7 @@ export function NewFilePanel({ app, hosts, folders, busy, onMake, onOpen, onClos
   // Without an account, what would be this device's is a draft in the cloud for a few apps, once something is on it.
   const account = useAccount();
   const drafts = host === DEVICE && account.status === "signed-out" && beginsInPage(app);
-  // The same while Alto can't read who is signed in (files/create.ts begunInstead): it is whoever's that is, once it can.
+  // The same while Alto can't read who is signed in (begunInstead): it is whoever's that is, once it can.
   const waits = host === DEVICE && isUnread(account) && beginsInPage(app);
   const unnamed = host === CLOUD && !folder && startsAsDraft(app) ? "Untitled" : app.name;
   return (

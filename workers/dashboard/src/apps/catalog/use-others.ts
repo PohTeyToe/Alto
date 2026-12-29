@@ -1,5 +1,5 @@
-// The apps a person hasn't added, as the shell lists them beside their own: Apps (pages/apps.tsx) and
-// Search (shell/search/results.tsx).
+// The apps a person hasn't added, as the shell lists them beside their own: Apps and
+// Search.
 import { useEffect, useMemo, useState } from "react";
 import { copyOf } from "../../../app-moves";
 import { getHomeLayout } from "../../shell/home/layout";

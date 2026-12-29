@@ -35,7 +35,7 @@ export interface LazyBundle {
 }
 
 /**
- * Sends the bundle at `url` to the cloud in parts if it is over 32 MB (packages/app-bundle/src/swbn/parts.ts), read by range a part
+ * Sends the bundle at `url` to the cloud in parts if it is over 32 MB, read by range a part
  * at a time; the cloud checks it whole against its signature. False for a smaller one, or a host that doesn't say the
  * size by range: that one goes whole.
  */
@@ -89,7 +89,7 @@ export async function ensureUploaded(did: string, bundle: ArrayBuffer | LazyBund
   let pending = uploading.get(key);
   if (!pending) {
     const base = `/bundles/${encodeURIComponent(did)}`;
-    // A page reload would cut it off (work.ts).
+    // A page reload would cut it off.
     const endWork = startWork();
     pending = (async () => {
       if (await cloudHolds(did, hash)) return;

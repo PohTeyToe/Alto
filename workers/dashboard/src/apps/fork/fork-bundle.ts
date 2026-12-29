@@ -1,6 +1,6 @@
 // Forking an app: the bundle part. A fork is the same build under a new identity: its manifest loses what tied it to
 // its publisher (alto.did, alto.update, alto.channels) and gains one alto.heritage entry naming the app it was
-// forked from; every other file stays as it was. Signed with a new key made on this device (src/apps/fork/fork.ts), it is a
+// forked from; every other file stays as it was. Signed with a new key made on this device, it is a
 // new did:key app on a new origin, so nothing kept under the original's DID (its origin's storage, its tokens on
 // hosts, its sign-ins, what it sealed) is the fork's.
 import { manifestRewriter } from "../../../../../packages/app-bundle/src/pack.ts";

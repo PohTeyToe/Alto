@@ -35,7 +35,7 @@ function readMetaOrThrow(bundle: Uint8Array) {
 }
 
 /**
- * The sandbox's install checks (verifyBundle, swbn/verify.ts), run by the shell on a signed bundle before it is stored
+ * The sandbox's install checks (verifyBundle), run by the shell on a signed bundle before it is stored
  * or offered in a prompt: every signature valid, alto.did its DID, a release a sandbox runs, and a signer among the
  * keys its DID lists now (the did:key itself, or the did:web or did:plc document). The sandbox checks again, against
  * the keys its DID lists then, before it runs anything.
@@ -97,7 +97,7 @@ function fileName(source: AppSource) {
 /**
  * Brings an app's code in. A signed bundle whose id is already here updates
  * that app instead, so its origin and data stay.
- * It makes no file: opening the app does (src/files/opening/open-app.ts).
+ * It makes no file: opening the app does.
  */
 export async function installBundle(bytes: ArrayBuffer, source: AppSource, { opened }: { opened?: Opened } = {}): Promise<AppSummary> {
   const input = new Uint8Array(bytes);
@@ -133,7 +133,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { ope
   return summarize(app);
 }
 
-/** The app here that moved from this DID, as it moved (did-moves.ts): a build of the old DID installs nothing over it. */
+/** The app here that moved from this DID, as it moved: a build of the old DID installs nothing over it. */
 async function movedFrom(did: string): Promise<AppSummary | undefined> {
   const { app } = await (await import("../moves/did-moves")).movedApp(did);
   return app && app.bundleId !== did ? app : undefined;
@@ -176,7 +176,7 @@ export async function replaceBundle(
   { staged, over, installing = false, opened }: { staged?: VerifiedBundle; over?: string; installing?: boolean; opened?: Opened } = {},
 ): Promise<AppSummary> {
   // An update or a move (staged) doesn't wait for a removal, as saveHosted's doesn't: it only rewrites the record, which
-  // the removal then deletes all the same, and a move holds the lock the removal's erase waits on (did-moves.ts).
+  // the removal then deletes all the same, and a move holds the lock the removal's erase waits on.
   const existing = staged ? await getApp(id) : await appStillHere(id);
   if (!existing) throw new Error(`No installed app with id ${id}`);
   const input = new Uint8Array(bytes);
@@ -185,7 +185,7 @@ export async function replaceBundle(
       `${existing.name}'s updates must be signed by its publisher, and this bundle isn't signed.`,
     );
   }
-  // A pinned app takes only its key's builds (src/apps/install/app-source.ts), asked before its copy sees this one.
+  // A pinned app takes only its key's builds, asked before its copy sees this one.
   const refused = isSigned(input) ? pinRefuses(existing, parseSignedBundle(input)) : undefined;
   if (refused) throw new Error(refused);
   const { fields, signedNow, name, manifest } = await prepare(input, existing.signedHere, staged);
@@ -319,7 +319,7 @@ export async function alreadyHere(bytes: ArrayBuffer): Promise<InstalledApp | un
 }
 
 /**
- * The app here with this DID, for an install that goes over it (installBundle, install-hosted.ts saveHosted, remote-apps.ts
+ * The app here with this DID, for an install that goes over it (installBundle, saveHosted,
  * openRemoteApp); by its id, appStillHere. One being removed (Home's Remove) is erased and then deleted, with whatever is written over it
  * meanwhile: its removal ends first, and the app is looked up again, gone or back where the removal failed.
  */

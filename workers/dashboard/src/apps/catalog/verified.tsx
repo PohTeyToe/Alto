@@ -1,4 +1,4 @@
-// Who an app is by, with the mark that Alto checked it (apps/catalog/publisher.ts `check`), as an app's own info has it (packages/ui/src/app-info/parts.tsx Verified).
+// Who an app is by, with the mark that Alto checked it (`check`), as an app's own info has it (Verified).
 import { publisherLabel, type PublisherOf } from "./publisher";
 import { Icon } from "../../components/icon";
 import { Tooltip } from "../../components/tooltip";

@@ -1,10 +1,10 @@
 // Fork: the person makes an app their own, any time. The shell takes the build the app runs, rewrites its manifest
-// (fork-bundle.ts) and signs it with a new key made on this device: a new did:key, so a new origin, with the person as
+// and signs it with a new key made on this device: a new did:key, so a new origin, with the person as
 // its publisher ("Made on this device"). The original stays installed and keeps updating. Nothing the original kept
 // under its DID comes along: the fork starts with empty storage, signed out, and asks for its permissions again.
 //
-// A file is forked on its host (POST /actor/<id>/_fork, workers/cloud/apps/store/fork.ts): a copy of its data, into the fork just
-// made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork, files/library.ts). The vault is never copied, nor who the file is shared with.
+// A file is forked on its host (POST /actor/<id>/_fork): a copy of its data, into the fork just
+// made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork). The vault is never copied, nor who the file is shared with.
 import { appWithBundleId, getApp, listApps } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
 import { backendApp } from "../../runtime/backend/app";
@@ -38,8 +38,8 @@ export function forkRefusal(app: Pick<InstalledApp, "remote" | "name">): string 
 
 /**
  * Forks the installed app `id`: installs the build it runs as a new app of the person's own, beside it. Needs the whole
- * build (kept here, or still at its host), packed by Alto's packer. Only the one fork flow calls it
- * (apps/fork/fork-flow.tsx), which asks first.
+ * build (kept here, or still at its host), packed by Alto's packer. Only the one fork flow calls it,
+ * which asks first.
  */
 export async function forkApp(id: string): Promise<AppSummary> {
   const app = await getApp(id);
@@ -76,7 +76,7 @@ export function filesForkConfirm(count: number, fork: Pick<AppSummary, "name">):
 /** Whether a file can be forked from here: one on the Alto cloud (other hosts have no _fork yet). */
 const forkableFile = (liveWorker: string | undefined): liveWorker is string => !!liveWorker && parseLiveWorkerId(liveWorker)?.host === CLOUD;
 
-/** A file of the person's that can be forked. `home`: the app's home file, whose copy is the fork's (workers/cloud/runtime/runner/app-runner.ts). */
+/** A file of the person's that can be forked. `home`: the app's home file, whose copy is the fork's. */
 interface OwnedFile {
   id: string;
   title: string;

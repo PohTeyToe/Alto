@@ -1,5 +1,5 @@
-// What an app's menu has, wherever Alto lists apps outside Home: in the sidebar (nav-sidebar.tsx), in Apps
-// (pages/apps.tsx), and in Explore (explore-menu.tsx). Open, Pin, Hide from Home, App info, and Download and Fork for an app with a build to save,
+// What an app's menu has, wherever Alto lists apps outside Home: in the sidebar, in Apps,
+// and in Explore. Open, Pin, Hide from Home, App info, and Download and Fork for an app with a build to save,
 // and Remove, which asks first. App info opens over the page.
 import { lazy, useState, type ReactNode } from "react";
 import { getApp } from "../records/store";

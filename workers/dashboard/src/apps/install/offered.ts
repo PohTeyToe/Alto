@@ -1,4 +1,4 @@
-// Whether the person may add an app to this shell: asked by every way one is got (install-hosted.ts installFrom's `allowed`),
+// Whether the person may add an app to this shell: asked by every way one is got (installFrom's `allowed`),
 // before anything of it is kept.
 import { copyOf } from "../../../app-moves";
 import { isTeamOnly } from "../../../team-apps";
@@ -10,7 +10,7 @@ import { cloudJson, CloudError } from "../../platform/cloud/request";
 import { ownCloudFile } from "../../files/listing/own-cloud";
 import type { Invite } from "../../files/sharing/invitations";
 
-/** Throws for an app offered to the team alone (team-apps.ts) that isn't here, unless the cloud says it is this person's to add (workers/cloud/apps/store/offers.ts). */
+/** Throws for an app offered to the team alone that isn't here, unless the cloud says it is this person's to add. */
 export async function offered(did: string): Promise<void> {
   if (!isTeamOnly(did) || copyOf(await listApps(), did)) return;
   try {
@@ -34,5 +34,5 @@ export const offeredWith = (file: string) => async (did: string): Promise<void> 
  */
 export const alreadyOffered = (_by: CatalogApp | AppRef | Invite | FileAt) => async (): Promise<void> => {};
 
-/** Whether this person may add the app (workers/cloud/apps/store/offers.ts): a CloudError when not. */
+/** Whether this person may add the app (the cloud's offers): a CloudError when not. */
 const askOffered = (did: string): Promise<unknown> => cloudJson(`/offers?${new URLSearchParams({ app: did })}`);

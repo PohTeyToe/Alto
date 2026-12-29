@@ -1,7 +1,7 @@
-// The one way an app is forked (apps/fork/fork.ts), on every screen that offers it: its confirm (forkConfirm) first, then the
+// The one way an app is forked, on every screen that offers it: its confirm (forkConfirm) first, then the
 // fork, which opens as Home opens an app, and, when the person owns files of the original, the offer to fork those too
 // (filesForkConfirm). The only caller of forkApp, so no screen forks without asking (Alto's pre-push check holds that).
-// The shell alone calls it (new-app.tsx useNewApp), so a fork that opens takes no screen's dialog away with it.
+// The shell alone calls it (useNewApp), so a fork that opens takes no screen's dialog away with it.
 import { useRef, useState } from "react";
 import { getApp } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
@@ -15,7 +15,7 @@ type Ask = { title: string; text: string; action: string; decline?: string; run:
 /**
  * `start(app, open)`: asks, then forks; it answers whether it was forked (false: the person cancelled), and rejects when
  * that fails. The fork then goes to `open`, by the tab id to go to: at once, with the files offer over it, but an app
- * whose first open makes a file (files/opening/open-app.ts openMakesFile) only after the offer is answered, so it opens on the copies of
+ * whose first open makes a file (openMakesFile) only after the offer is answered, so it opens on the copies of
  * the person's own and not on an empty one beside them. `onError`: the files couldn't be copied, or the fork couldn't open.
  * Render `dialog`.
  */

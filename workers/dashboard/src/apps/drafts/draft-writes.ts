@@ -1,5 +1,5 @@
-// When a draft that an app writes (alto.drafts, app-drafts.ts) starts again. Its files are saved one by one, each at
-// once, and don't fit together before the last of them. So the preview (pages/dev-workspace.tsx DevPreview) waits, in
+// When a draft that an app writes (alto.drafts) starts again. Its files are saved one by one, each at
+// once, and don't fit together before the last of them. So the preview (DevPreview) waits, in
 // every tab, until the app is done: it reads the draft's log, or it has no answer of the person's model under way and
 // saved nothing for a moment. A Web Lock says that it isn't yet, which goes with the tab that holds it.
 

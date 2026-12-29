@@ -1,12 +1,12 @@
 // The App Store's catalog: apps published for Alto, as a static file the
 // dashboard serves (public/apps/catalog.json). The store's page adds from
-// it (src/pages/explore.tsx). Adding one adds it to your apps, served by
-// the store's host (storeApp, src/apps/install/install-hosted.ts): nothing is downloaded, and
+// it. Adding one adds it to your apps, served by
+// the store's host (storeApp): nothing is downloaded, and
 // it is signed, verified against its DID, and follows its manifest's update
 // feed like any app. Its sandbox keeps what it checked, so it opens offline
 // from then on.
 //
-// Who sees it (workers/dashboard/store.ts): with open sign-up, everyone signed in who is in Alto's Discord; while Alto is
+// Who sees it: with open sign-up, everyone signed in who is in Alto's Discord; while Alto is
 // for members only, accounts staff and a verified email, @assistant-ui.com or one the worker's STORE_EXTRA_MEMBERS lists
 // (organization membership doesn't count). The hosted dashboard's worker answers the catalog with 401 signed out and 403
 // to anyone else, and Home shows the App Store only while the catalog loads (useStoreAccess).
@@ -53,7 +53,7 @@ export interface CatalogApp {
   name: string;
   /** One line. */
   description: string;
-  /** The shelf it is on in the explore page: a key of CATEGORIES (explore/categories.ts). */
+  /** The shelf it is on in the explore page: a key of CATEGORIES. */
   category?: string;
   /** What it needs before it works, to finish "Needs …": "sign-in", "GitHub connected". Not in the description. */
   needs?: string;
@@ -91,7 +91,7 @@ function url(v: unknown, base: string): string | undefined {
   }
 }
 
-/** One entry as the catalog has it (apps/catalog/public-apps.ts), read as loadCatalog reads the catalog's. */
+/** One entry as the catalog has it, read as loadCatalog reads the catalog's. */
 export const catalogEntry = (raw: object): CatalogApp | undefined => parseCatalog({ apps: [raw] }, new URL(CATALOG_URL, location.href).href)[0];
 
 export async function addRoleApp(entry: typeof BROWSE_ENTRY): Promise<AppSummary> {
@@ -136,7 +136,7 @@ function parseCatalog(json: unknown, base: string): CatalogApp[] {
 }
 
 /**
- * The apps in the repository that the store doesn't list yet (scripts/apps/app-icons.ts unpublished), as the catalog has
+ * The apps in the repository that the store doesn't list yet (unpublished), as the catalog has
  * its own: for members alone, with open sign-up too (useUnpublishedAccess). One with a build uploaded has it as `latest` and opens as a store app does; one without
  * has nothing to open.
  */
@@ -158,7 +158,7 @@ export async function loadCatalog(path = CATALOG_URL): Promise<CatalogApp[]> {
 const FEED_MS = 8_000;
 /**
  * The build the app's address has now, where it stays for good: the store sends its apps' addresses on to the build's
- * own (bundle-url.ts). Undefined for an address that is the build itself. Throws when the store doesn't answer.
+ * own. Undefined for an address that is the build itself. Throws when the store doesn't answer.
  */
 async function buildAt(address: string, until: AbortSignal): Promise<{ src: string; hash: string } | undefined> {
   const res = await fetch(address, { method: "HEAD", cache: "no-store", signal: until }).catch((e: unknown) => {
@@ -209,11 +209,11 @@ export const awayEntry = (app: HomeApp, catalog?: readonly CatalogApp[]): Catalo
 });
 
 /**
- * The App Store's Open: the app, served by the store's host (src/apps/install/install-hosted.ts), so nothing is downloaded. It is the
+ * The App Store's Open: the app, served by the store's host, so nothing is downloaded. It is the
  * newest build the app's feed lists, which then updates it like any app; with no feed, the catalog's bundle, followed
- * as it changes. A members-only app's feed lists its builds at their public address by hash (workers/dashboard/store-uploads.ts
- * uploadsFeed), so it opens the same way. Downloaded and installed whole only when the build is on a host that
- * doesn't serve apps (servedFrom). `opened`: only opened, not added (brought.ts).
+ * as it changes. A members-only app's feed lists its builds at their public address by hash
+ * (uploadsFeed), so it opens the same way. Downloaded and installed whole only when the build is on a host that
+ * doesn't serve apps (servedFrom). `opened`: only opened, not added.
  */
 export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSummary> {
   if (c.away) {
@@ -228,7 +228,7 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
   const allowed = c.away ? offered : alreadyOffered(c);
   // A first install can recover its origin salt while the feed and bundle load. newPlacement awaits the same read.
   void getSalt().catch(() => {});
-  // On its other first-party DID here: that copy (app-moves.ts copyOf), once no removal of one is under way.
+  // On its other first-party DID here: that copy (copyOf), once no removal of one is under way.
   await untilRemoved(c.id);
   const here = copyOf(await listApps(), c.id);
   if (here && here.bundleId !== c.id) return here;
@@ -247,7 +247,7 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
       return hosted;
     }
   }
-  // Asked beside the feed, for the install that follows (install-hosted.ts installFrom).
+  // Asked beside the feed, for the install that follows (installFrom).
   const moved = import("../moves/did-moves").then((m) => m.movedApp(c.id));
   moved.catch(() => {});
   const build = await newestBuild(c);
@@ -261,7 +261,7 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
 }
 
 /**
- * A store app's newest build, whole, for a copy of it (Developer's fork into App drafts, dev-apps.ts forkToDraft): the
+ * A store app's newest build, whole, for a copy of it (Developer's fork into App drafts, forkToDraft): the
  * build its feed lists, checked as appBytes checks one (signed as this app, and the build the feed names), with the
  * release it is. Nothing is added to the person's apps.
  */
@@ -273,19 +273,19 @@ export async function storeBuild(c: CatalogApp): Promise<{ bytes: ArrayBuffer; v
 
 /**
  * Home's open of a store app that isn't here yet (the App Store, Home's Browse): added (storeApp), then opened as
- * Home opens any app (openApp). Answers the tab to go to, or undefined as openApp does. Its sandbox starts on the click, ahead of the install
- * (store-boot.ts), and the shell's own offline downloads wait for it (prioritizeApp).
+ * Home opens any app (openApp). Answers the tab to go to, or undefined as openApp does. Its sandbox starts on the click, ahead of the install,
+ * and the shell's own offline downloads wait for it (prioritizeApp).
  */
 export async function openStoreApp(c: CatalogApp): Promise<string | undefined> {
   const found = looksUp();
   // Its sandbox is on the origin of its copy here: none starts while that copy is still being erased (the install waits
-  // for that too, install-bundle.ts appToInstallOver).
+  // for that too, appToInstallOver).
   await untilRemoved(c.id);
   const resume = prioritizeApp(c.id);
   const cancelBoot = startStoreBoot(c.id);
   try {
     const app = await storeApp(c);
-    // Theirs from now on, also when a link had brought it here (first-open.ts).
+    // Theirs from now on, also when a link had brought it here.
     await addedByPerson(app.id);
     const id = await openApp(app.id);
     if (!id || isStartId(id)) resume();
@@ -305,7 +305,7 @@ const openFor = deviceStore<string | undefined>("alto:store-open", (kept) => (ty
 /** Whether this person may see the App Store: the catalog loads. Checked once per sign-in state. */
 function storeAccess(key: string): Promise<boolean> {
   if (access?.key !== key) {
-    // Only the session Home started can use its access check. A session refresh drops both (account/session.ts).
+    // Only the session Home started can use its access check. A session refresh drops both.
     const initial = window.altoHome?.store;
     delete window.altoHome;
     access = { key, open: initial ?? answers(CATALOG_URL) };

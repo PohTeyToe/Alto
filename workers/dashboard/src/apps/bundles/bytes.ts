@@ -4,7 +4,7 @@ import { isSigned, parseSignedBundle, verifySignatures } from "../../../../../pa
 import { limited } from "../../platform/cloud/answer-limit";
 import { hostSilent } from "../../../../../packages/shell/src/read-hosted";
 
-/** The hash of the app's bundle (swbn/integrity.ts bytesHash): what the cloud, hosts and share links call a build. */
+/** The hash of the app's bundle (bytesHash): what the cloud, hosts and share links call a build. */
 export function appHash(app: Pick<InstalledApp, "bundleHash" | "bundle">): Promise<string> {
   return app.bundleHash ? Promise.resolve(app.bundleHash) : bundleHash(app.bundle);
 }

@@ -1,7 +1,7 @@
 // Apps their host serves (AUI-745): the App Store, the Alto cloud and personal hosts keep signed bundles and answer
 // GET and Range for them, so the shell opens an app there without keeping it whole. Its record keeps the bundle's URL,
-// hash and signed manifest. The sandbox streams the bundle on cold open, checks each file against the signed head
-// (packages/app-bundle/src/swbn/range.ts), and caches every verified file so the app opens offline once it has run.
+// hash and signed manifest. The sandbox streams the bundle on cold open, checks each file against the signed head,
+// and caches every verified file so the app opens offline once it has run.
 import { verifyRangeHead } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { VerifyError } from "../../../../../packages/app-bundle/src/swbn/verify-error";
 import { isStorePath } from "../../../store";
@@ -69,7 +69,7 @@ export function keepRead({ hash, parts }: BundleAt) {
   lately.set(hash, parts);
   setTimeout(() => lately.get(hash) === parts && lately.delete(hash), 60_000);
 }
-/** Hands a build's read bytes over once: its sandbox checks them as it would its own read of them (boot.ts loadRange). */
+/** Hands a build's read bytes over once: its sandbox checks them as it would its own read of them (loadRange). */
 export function takeRead(hash: string | undefined): KeptPart[] | undefined {
   const parts = hash === undefined ? undefined : lately.get(hash);
   if (hash !== undefined) lately.delete(hash);

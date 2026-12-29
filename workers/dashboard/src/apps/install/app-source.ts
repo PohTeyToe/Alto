@@ -65,7 +65,7 @@ export function didSource(source: AppSource, did: string, bundleFeed?: string): 
 
 /**
  * An app's source as read: an old install's URL, or its file with a feed to follow, is its DID. A file this
- * device signed (an unsigned .wbn) stays a file: dropping the same one again finds it (install-bundle.ts alreadyHere).
+ * device signed (an unsigned .wbn) stays a file: dropping the same one again finds it (alreadyHere).
  */
 export function asDidSource(app: Sourced): AppSource | undefined {
   if (app.source?.kind !== "url" && (app.source?.kind !== "file" || app.signedHere)) return app.source;
@@ -119,7 +119,7 @@ export function keepPin(prev: AppSource | undefined, next: AppSource): AppSource
 }
 
 /**
- * A build read from a URL going in over the app `prev` (install-hosted.ts saveHosted), asked to follow that URL or not:
+ * A build read from a URL going in over the app `prev` (saveHosted), asked to follow that URL or not:
  * throws when the app is pinned and its key didn't sign the build, however it was opened; else whether the app
  * follows the URL from now on. A pinned app never does: what a URL serves next reaches its copy before this shell
  * could refuse it, so it takes this one build and stays pinned to it.

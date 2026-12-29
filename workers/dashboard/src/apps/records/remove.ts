@@ -7,7 +7,7 @@ import { homeIn, standInsOf, putHidden } from "../../shell/home/layout";
 
 /**
  * The keys that go with the app: the ones this device signed it with (an unsigned install's), and those a move here made
- * or left (device-moves.ts), unless a dev app still holds one as its release key: that dev app's next promotion is the
+ * or left, unless a dev app still holds one as its release key: that dev app's next promotion is the
  * same app.
  */
 export async function keysOf(app: Pick<InstalledApp, "signedHere" | "moving" | "movedFrom" | "formerOrigins" | "bundleId">): Promise<string[]> {
@@ -23,7 +23,7 @@ export async function keysOf(app: Pick<InstalledApp, "signedHere" | "moving" | "
  * that would stand for it on Home now that it isn't here (standInKeys) go too, so it stays removed. A lost key
  * can't be made again, so it is all one transaction, which first reads that the record is still the install `asked`
  * names: another there by now stays whole (replaced), and a write that fails leaves everything, to remove again.
- * `swept`: it goes by itself (brought.ts), so Home stays as it is: an icon of it that was hidden still is.
+ * `swept`: it goes by itself, so Home stays as it is: an icon of it that was hidden still is.
  */
 export async function removeApp(id: string, asked: Pick<InstalledApp, "install"> & { swept?: true }, keys: string[]): Promise<void> {
   const tx = await transaction([APPS, KEYS, LIVE_FILES, META], "readwrite");
@@ -35,7 +35,7 @@ export async function removeApp(id: string, asked: Pick<InstalledApp, "install">
     tx.objectStore(META).delete(REMOVED_PREFIX + id);
     if (app?.publishedAs || app?.publishing) {
       const { publishedAs, publishing, bundleId, moving } = app;
-      // A move to a new key cut short (device-moves.ts settle): its dev app may sign with the old one still.
+      // A move to a new key cut short (settle): its dev app may sign with the old one still.
       for (const did of new Set([bundleId, moving?.from ?? bundleId])) tx.objectStore(META).put({ publishedAs, publishing }, PUBLISHED_PREFIX + did);
     }
     // Another copy of it here, under its other DID, goes on being it.

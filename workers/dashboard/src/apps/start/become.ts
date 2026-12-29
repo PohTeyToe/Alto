@@ -1,4 +1,4 @@
-// A start page or the new tab's page becoming what was picked on it (start-pane.tsx, new-tab-pane.tsx): the same tab, in its
+// A start page or the new tab's page becoming what was picked on it: the same tab, in its
 // place in the strip, and a step of its own in the history, so Back is the page again and Forward what was picked.
 import type { NavigateFunction } from "react-router";
 import { tabAt } from "../../shell/tabs/navigation/addresses";

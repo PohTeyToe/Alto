@@ -8,7 +8,7 @@ import { sortApps, homeIn, standInsOf, putHidden } from "../../shell/home/layout
  * Adds a new app's record, unless one with its DID got here since the caller looked (another tab, a second open of
  * the same app): checked and written in one transaction, so a DID is one app here. Returns that app, else undefined.
  * Every install of an app that isn't here comes through it, so here the app is back on Home if removing it (removeApp)
- * took its icon off: one a link brought (first-open.ts) only once the person adds it. What it was published as before a
+ * took its icon off: one a link brought only once the person adds it. What it was published as before a
  * removal is on `app` again too.
  */
 export async function addApp(app: InstalledApp): Promise<InstalledApp | undefined> {
@@ -55,7 +55,7 @@ const appsMemo = tabMemo("apps", async (): Promise<AppSummary[]> => {
 });
 
 const invalidateAppsCache = appsMemo.invalidate;
-/** A list read before an app came or went is read again (home-sync.ts). */
+/** A list read before an app came or went is read again. */
 export const invalidateApps = appsMemo.invalidate;
 
 /** After an app is installed or removed: every shell tab's list reads afresh and onAppsChanged runs. */
@@ -75,7 +75,7 @@ export async function getApp(id: string): Promise<InstalledApp | undefined> {
 }
 
 /**
- * App info's "Pin to this key" and "Follow <domain>" (src/apps/install/app-source.ts): pinned, the app's source names the key
+ * App info's "Pin to this key" and "Follow <domain>": pinned, the app's source names the key
  * that signed the build its origin verified, and this shell moves it only to builds that key signed; unpinned, its
  * source is its DID again. Nothing else about the app changes, and its copy is never told.
  */

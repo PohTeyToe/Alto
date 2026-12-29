@@ -1,8 +1,8 @@
 // Alto's one question before an app that something else than the person names is added: an install link, or an app that
-// hands one over without a press or with a newer build of one they have (app-install.ts). It is Alto's own dialog
+// hands one over without a press or with a newer build of one they have. It is Alto's own dialog
 // (PermissionPrompts' AddDialog), and all it says of the app is what Alto read in its signed bundle: its name and icon, who
 // made it, what it may ask for, and whether it is the app the person takes it for. Whoever asks gives none of its words but
-// their own name. What is asked about by its address first: install-question.ts.
+// their own name. What is asked about by its address first: UrlInstallDialog.
 import { movedApp } from "../moves/did-moves";
 import { fetchBundle } from "../bundles/bytes";
 import { listApps } from "../records/store";
@@ -35,7 +35,7 @@ export interface Found {
 export interface AddPrompt {
   id: number;
   did: string;
-  /** Its name in Alto's words (shown-name.ts). */
+  /** Its name in Alto's words. */
   name: string;
   icon?: string;
   /** Who made it, as Alto checked it. */
@@ -69,7 +69,7 @@ function usesOf(m: ManifestInfo): string[] {
 /** Whether `found` is a newer build of the very app that is here. */
 const isNewer = (found: Pick<Found, "did" | "manifest">, here: AppSummary) => here.bundleId === found.did && compareReleases(found.manifest, here) > 0;
 
-/** The app here that `found` is of, under any address it has, had or gets, and what the bundle is to it. One only opened (brought.ts) isn't the person's yet. */
+/** The app here that `found` is of, under any address it has, had or gets, and what the bundle is to it. One only opened isn't the person's yet. */
 export async function haveOf(found: Pick<Found, "did" | "manifest">): Promise<{ here?: AppSummary; have?: AddPrompt["have"] }> {
   // The committed moves are read first, whether the app is here or not: read only for one that isn't, they would tell an asking app.
   const moves = await committedMoves().catch(() => new Map());

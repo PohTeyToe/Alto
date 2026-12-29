@@ -1,6 +1,6 @@
 // What apps ask Alto about apps. alto.install(did) and alto.onInstalled(dids) are the person's store's alone (addByDid,
 // watchInstalled). alto.install(bundle) is any app's: an app hands Alto a signed bundle it made or holds (Bakeoff's Play: an app an agent built). On the
-// person's press in the asking app it opens at once in a tab, only opened, not added (brought.ts): its bar says who handed
+// person's press in the asking app it opens at once in a tab, only opened, not added: its bar says who handed
 // it over and who made it, and has Add. Without a press, Alto asks in its own prompt first. The bytes come from the
 // frame, so no URL is needed: nothing in a file can be fetched by a browser, so an install link (?install=<url>) can't name
 // a bundle a LiveWorker keeps.
@@ -50,14 +50,14 @@ async function handed(bytes: unknown): Promise<Found> {
   }
 }
 
-/** Opens tab `id`, beside the app that asked or in its place (layout.tsx). */
+/** Opens tab `id`, beside the app that asked or in its place. */
 type Open = (id: string) => void;
 
 /**
  * alto.install(bundle) from `asker`'s frame, on the person's press there (`pressed`): the app opens at once, only opened,
- * not added (brought.ts), with who handed it over on its record. One the person has opens as it is; a newer build of it is
+ * not added, with who handed it over on its record. One the person has opens as it is; a newer build of it is
  * asked about beside that, as it replaces theirs. The asking app hears the same in each case, so it can't learn which.
- * With no press: Alto's question first (add-question.ts), and a yes adds the app, or opens the one they have; "declined"
+ * With no press: Alto's question first, and a yes adds the app, or opens the one they have; "declined"
  * after a no. Throws handed's errors.
  */
 export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: boolean, open: Open): Promise<{ name: string; did: string }> {
@@ -76,7 +76,7 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
       const opened = { name: asker.name, did: asker.bundleId };
       const app = !here || compareReleases(what.manifest, here) > 0 ? await installBundle(bytes as ArrayBuffer, source, { opened }) : here;
       if (app === here) await openedHere(app.id, opened);
-      // Its file as a link's is (share-open.tsx): the press was in the app that asked, so it waits for one of its own.
+      // Its file as a link's is: the press was in the app that asked, so it waits for one of its own.
       open((await findOrCreateLiveFile(app, (files) => files[0], { from: "link" })).id);
     })().catch(failed);
   } else {
@@ -92,10 +92,10 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
 const SOON_MS = 10_000;
 
 /**
- * alto.install(did), for the person's store alone (store-role.ts), on their press there: Alto takes the newest build from the
- * feed its own catalog names, else from the feeds in the DID's document, asks (add-question.ts), and adds the app without
- * opening it. One they have, which their store may know (watchInstalled), opens at once on a sure press (first-open.ts
- * framePresses), else once they say so. A team app the cloud refuses them is a no, and Alto says why.
+ * alto.install(did), for the person's store alone, on their press there: Alto takes the newest build from the
+ * feed its own catalog names, else from the feeds in the DID's document, asks, and adds the app without
+ * opening it. One they have, which their store may know (watchInstalled), opens at once on a sure press
+ * (framePresses), else once they say so. A team app the cloud refuses them is a no, and Alto says why.
  */
 export async function addByDid(asker: InstalledApp, did: unknown, pressed: boolean, open: Open, press: Press | undefined): Promise<{ name: string; did: string }> {
   await mustBeStore(asker);

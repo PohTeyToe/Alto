@@ -1,5 +1,5 @@
-// The store's apps and the repository's that aren't here, for Search and the Apps page (use-others.ts), and for where an app in
-// Library is from: read for whoever the server lets read each list (catalog.ts), and kept while the shell runs.
+// The store's apps and the repository's that aren't here, for Search and the Apps page, and for where an app in
+// Library is from: read for whoever the server lets read each list, and kept while the shell runs.
 import { copyOf } from "../../../app-moves";
 import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
 import { getApp, listApps } from "../records/store";
@@ -104,7 +104,7 @@ export function listedAs(read: Listed[] | undefined, app: Pick<AppSummary, "bund
   return { ...(one ? { from: one.from } : {}), category: one ? categoryOf(one.app, one.from) : null };
 }
 
-/** The one of `home`'s that only the person's other devices have (home-sync.ts) that is the app `did`. */
+/** The one of `home`'s that only the person's other devices have that is the app `did`. */
 const awayOf = (home: SavedHome, did: string) => home.away?.find(({ app }) => copyOf([{ bundleId: app.did }], did));
 /** Whether it is on Home: its icon there is one the person takes off and puts back as any other's. */
 const elsewhere = (home: SavedHome, away: { key: string }) => ({ otherDevice: true as const, ...(home.hidden?.includes(away.key) ? {} : { onHome: true as const }) });
@@ -176,10 +176,10 @@ export async function otherOnHome(key: string, on: boolean): Promise<void> {
   if (!away) throw new CloudError("no-app", "That app isn't on your other devices any more.");
   await (on ? showOnHome : hideFromHome)([away.key]);
 }
-/** Its newest build here, to try before it is added: only opened (brought.ts), so it is in none of the person's lists until they add it. */
+/** Its newest build here, to try before it is added: only opened, so it is in none of the person's lists until they add it. */
 export async function openedOther(key: string): Promise<InstalledApp> {
   const app = await otherApp(key);
-  // At its own address: its server keeps what is done in it (picker.ts sandboxed), and opening it adds it.
+  // At its own address: its server keeps what is done in it (sandboxed), and opening it adds it.
   if (app.away?.url) throw new CloudError("unsupported", `${app.name} has no copy to try.`);
   const here = copyOf(await listApps(), app.id);
   const build = app.latest ?? (await newestBuild(app));

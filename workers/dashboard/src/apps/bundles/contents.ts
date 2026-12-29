@@ -80,7 +80,7 @@ export async function builtListing(app: InstalledApp): Promise<McpListing | null
   return listingOf(path, path && (await appFileText(app, `/${path}`)));
 }
 
-/** The same for a build that isn't here (other-apps.ts), with its manifest: where its listing is, it says itself. */
+/** The same for a build that isn't here, with its manifest: where its listing is, it says itself. */
 export async function hostedListing(app: Parameters<typeof appFileText>[0]): Promise<{ manifest?: ManifestInfo; listing: McpListing | null }> {
   let manifest: ManifestInfo | undefined;
   const text = await appFileText(app, (m) => {

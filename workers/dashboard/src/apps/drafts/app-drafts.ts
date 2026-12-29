@@ -1,21 +1,21 @@
-// alto.drafts, as the shell answers it for an app's frame (runtime/sandbox/messages/sdk-handler.ts cloudRequest, the "drafts" entry of alto.apis): an
+// alto.drafts, as the shell answers it for an app's frame (cloudRequest, the "drafts" entry of alto.apis): an
 // app that makes apps, as Chat does. The app has the code and what it does with it (its versions, what it is about).
-// Here is only what a web page can't do for itself: Alto keeps the draft with the person's others (dev-store.ts), signs it
+// Here is only what a web page can't do for itself: Alto keeps the draft with the person's others, signs it
 // with a key only this device has, runs it on an origin of its own, and hands back what it logs. The person alone renames
 // it, deletes it, and puts it on Home, whose copy no app changes.
 //
 //   create  a new draft of `files`, which shows at once when the person is looking at the app. The answer is its id.
 //   read    its files, as they are now: the person may have changed them.
 //   write   some of its files in one go (null deletes one): all of them or none. A running draft starts again once the app
-//           is done writing (draft-writes.ts).
+//           is done writing.
 //   open    shows it, from the person's press in the app.
 //   logs    what it logged after `since`, while it runs in this window: with every file there is by then.
 //
-// For now only the person's assistant may call it (assistant.ts): picking it in Settings says that it can make apps. Losing
+// For now only the person's assistant may call it: picking it in Settings says that it can make apps. Losing
 // the role ends it at once, a write under way too; its drafts stay the person's, and it may change them again once it has
 // the role again. Each call reaches only the drafts this app made (DevApp.madeBy)
 // or the person let it into (DevApp.letIn): any other's id answers as one that isn't there. What a draft asks the person
-// names these apps (draft-changers.ts, publisher.ts), as they may change it after a yes.
+// names these apps, as they may change it after a yes.
 import { assistantNow, isAssistant } from "../../agents/assistant/assistant";
 import type { InstalledApp } from "../records/model";
 import { CloudError } from "../../platform/cloud/request";

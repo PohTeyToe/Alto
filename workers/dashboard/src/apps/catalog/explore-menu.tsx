@@ -1,5 +1,5 @@
-// The menu of an app of the person's in Explore's list, under its row's button: what an app's menu has anywhere
-// (app-acts.tsx). Its App info is the panel beside the page.
+// The menu of an app of the person's in Explore's list, under its row's button: what an app's menu has anywhere.
+// Its App info is the panel beside the page.
 import type { AppSummary } from "../records/model";
 import { failed } from "../../shell/panels/say";
 import { useOpenApp } from "../../files/opening/use-open-app";

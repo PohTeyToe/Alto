@@ -1,4 +1,4 @@
-// A card on an app's start page (start-pane.tsx): a tile with a page on it, over a name and a line about it. The app's
+// A card on an app's start page: a tile with a page on it, over a name and a line about it. The app's
 // files are these, and what a new file can start from (the manifest's alto.templates).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppIcon } from "../../components/app-icon";

@@ -1,4 +1,4 @@
-// The ways to get a new app: Create on a new tab's page and New › App in Browse (its New app dialog, start-dialog.tsx) and Home's Add menu.
+// The ways to get a new app: Create on a new tab's page and New › App in Browse (its New app dialog) and Home's Add menu.
 import { createContext, lazy, useContext, useRef, useState } from "react";
 import { LazyPart } from "../components/error-boundary";
 import { useNavigate } from "react-router";
@@ -18,18 +18,18 @@ const AddAppSheet = lazy(() => import("../components/home-sheets").then((m) => (
 
 /**
  * Each way, and the dialogs they open: render `dialogs`. The shell alone calls it (Layout), as a fork goes on away
- * from what asked for it (fork-flow.tsx has the order of its steps); the pages in it have it from there (useAddMenu).
+ * from what asked for it (the fork flow has the order of its steps); the pages in it have it from there (useAddMenu).
  */
 export function useNewApp() {
   const navigate = useNavigate();
   const account = useAccount().status;
   const file = useAppFilePicker();
   const [sheet, setSheet] = useState<"start" | "create" | "url" | null>(null);
-  // What goes wrong once a fork is made (fork-flow.tsx) is an alert: what asked for it has closed, so nothing else shows it.
+  // What goes wrong once a fork is made is an alert: what asked for it has closed, so nothing else shows it.
   const fail = (e: unknown) => window.alert(e instanceof Error ? e.message : String(e));
   const { goFromHere } = useOpenApp(fail);
   const flow = useForkFlow({ onError: fail });
-  /** Forks `app` and opens the fork (fork-flow.tsx). False when they cancel; rejects when the fork fails. */
+  /** Forks `app` and opens the fork. False when they cancel; rejects when the fork fails. */
   const fork = (app: Pick<AppSummary, "id" | "name" | "bundleId">) => flow.start(app, goFromHere());
   const close = () => setSheet(null);
   const start = () => setSheet("start");

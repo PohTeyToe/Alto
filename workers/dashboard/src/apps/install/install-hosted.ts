@@ -50,7 +50,7 @@ export async function saveHosted(
     )) {
       throw new Error("The app or its update settings changed during the update.");
     }
-    // A pinned app takes only its key's builds, an Open by URL too, and never follows a URL (src/apps/install/app-source.ts).
+    // A pinned app takes only its key's builds, an Open by URL too, and never follows a URL.
     const followsUrl = hostedOverPin(prev, read.head.signed, asked);
     const m = read.manifest;
     const got = { version: m.version ?? "0", build: m.build };
@@ -60,7 +60,7 @@ export async function saveHosted(
     const app: InstalledApp = {
       ...(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), size: 0 }),
       ...(prev && !installing ? {} : { install: crypto.randomUUID() }),
-      // Brought by a link or a try, or added by the person, who then has it as any app they added (first-open.ts).
+      // Brought by a link or a try, or added by the person, who then has it as any app they added.
       ...(home ? broughtMarks(home, read.did, opened!, prev) : installing ? { fromLink: undefined, brought: undefined } : {}),
       // Nothing stored: an app installed here from its bundle gives its copy up (its sandbox drops its own as it
       // loads this build by range, and keeps the app's data).
@@ -78,11 +78,11 @@ export async function saveHosted(
       bundleId: read.did,
       name: read.name ?? new URL(read.url).pathname.split("/").pop()!.replace(/\.s?wbn$/i, ""),
       icon: read.icon,
-      // its DID, not this URL: the DID gives its builds (src/apps/install/app-source.ts). bundleUrl is where this build is.
+      // its DID, not this URL: the DID gives its builds. bundleUrl is where this build is.
       source: keepPin(prev?.source, didSource(source, read.did, read.manifest.update)),
       bundleUrl: read.url,
       bundleHash: read.hash,
-      // What the sandbox calls this build once it checked it (boot.ts loadRange): so a launch can go straight to it.
+      // What the sandbox calls this build once it checked it (loadRange): so a launch can go straight to it.
       hash,
       followsUrl: followsUrl || undefined,
       manifest: m,
@@ -130,7 +130,7 @@ export async function installHosted(
  * `did` names and the build `hash` names, when they are given (checkExpectedBuild). `fallBack`: a range
  * read that fails is downloaded whole instead (else its error is the answer). `allowed`
  * throws for an app this person may not add, before anything is read where `did` says which it is, else before anything
- * is kept (offered.ts).
+ * is kept.
  * `opened`: why it comes here without the person adding it. `until`: as readHosted's.
  * `moved`: what movedApp says of `did`, where it was asked already.
  */
@@ -139,7 +139,7 @@ export async function installFrom(
   options: { allowed: (did: string) => Promise<void>; did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; opened?: Opened; until?: AbortSignal; moved?: ReturnType<typeof movedApp> },
 ): Promise<AppSummary> {
   const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url), allowed, opened, until } = options;
-  // The DID an app here moved from: that app, as it moved (did-moves.ts), not a second copy on the old DID.
+  // The DID an app here moved from: that app, as it moved, not a second copy on the old DID.
   const moved = did ? (await (options.moved ?? (await import("../moves/did-moves")).movedApp(did))).app : undefined;
   if (moved && moved.bundleId !== did) return moved;
   // Asked before anything is read: a no is the answer, not a reason to download it whole.
@@ -165,7 +165,7 @@ export const installBuild = (build: FeedBuild, options: Omit<Parameters<typeof i
 
 /**
  * Adds the app whose bundle is at a URL (the App Store, install links, an agent's install). Its host serves it: read by
- * range, nothing downloaded (src/apps/bundles/hosted.ts). Downloaded and installed whole only from a URL its sandbox can't read
+ * range, nothing downloaded. Downloaded and installed whole only from a URL its sandbox can't read
  * (servedFrom).
  */
 export async function installFromUrl(url: string): Promise<AppSummary> {

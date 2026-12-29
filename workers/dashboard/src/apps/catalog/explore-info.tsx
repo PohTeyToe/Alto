@@ -1,7 +1,7 @@
 // The panel beside Explore: all there is to say of the app whose row was pressed, and what can be done with it. It is the
-// one Library has (alto-ui/app-info), with its own styles kept inside it (../../explore/scoped-css.ts), and Alto answers it
-// right here, as it answers Library's (files/library.ts appSays). Signed out the store's lists can't be read, so it says
-// what Explore's own row does. It is drawn in Layout's place beside the page (page-panels.tsx BesidePage), out of the
+// one Library has (alto-ui/app-info), with its own styles kept inside it, and Alto answers it
+// right here, as it answers Library's (appSays). Signed out the store's lists can't be read, so it says
+// what Explore's own row does. It is drawn in Layout's place beside the page (BesidePage), out of the
 // scrolling page and of its styles.
 import "alto-ui/kit/motion.css?scoped=app-info";
 import "alto-ui/kit.css?scoped=app-info";

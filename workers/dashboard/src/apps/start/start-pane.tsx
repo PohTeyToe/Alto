@@ -118,7 +118,7 @@ function OwnStart({ id, app }: { id: string; app: InstalledApp }) {
 /** A button with words in the page's toolbar: as tall as its icon buttons, and lit as they are. */
 const barWord = "h-7 flex items-center gap-1.5 py-0 pr-2 border-0 rounded-full bg-transparent text-kit-ink text-ui leading-ui font-normal whitespace-nowrap outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'],[aria-pressed='true']):not(:disabled)]:bg-(color:--bar-hover) disabled:opacity-60 [&>svg]:flex-none [&>svg]:text-(color:--bar-icon)";
 
-/** Remove in that toolbar, an icon button in the design system's destructive colours (kit.css .send.is-stop): dark red on the lightest red. */
+/** Remove in that toolbar, an icon button in the design system's destructive colours (the kit's .send.is-stop): dark red on the lightest red. */
 const barRemove = "[&&]:bg-kit-danger-soft [--bar-icon:var(--kit-danger-ink)] [--bar-hover:color-mix(in_srgb,var(--kit-danger-soft),var(--danger-solid)_6%)] [--bar-press:color-mix(in_srgb,var(--kit-danger-soft),var(--danger-solid)_12%)] [&&]:focus-visible:bg-(color:--bar-hover)";
 
 /** The person's files of the app, by their extension where that is a plural: "Your pages", "Your slides", but no "Your canvas". */
@@ -130,7 +130,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * A file-based app's start page: what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing. It is over Home's wallpaper, as a new tab's page
  * is, and has a bar over it: at its start the app, which opens a panel beside the page with Info, Updates, Tools and Permissions
- * as tabs (shell/panels/page-panels.tsx), and at its end Pin, Download, Fork, Hide from Home, Remove, and New, which has a panel too.
+ * as tabs, and at its end Pin, Download, Fork, Hide from Home, Remove, and New, which has a panel too.
  * Under it are two tabs, the files and the templates (an app without any has the one), with Search and Filter at the end of their row.
  * The files are every one of the app on every host and here, as a grid of cards: its home file,
  * the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
@@ -139,7 +139,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * Home; selected cards are moved or deleted together, from the bar that shows
  * then. `onPick`: the page is shown outside a tab (Developer's preview), which gets the
  * file picked instead. An app that draws its own start page (alto.startPage) runs here instead, without a file, unless it
- * has nowhere for one signed out. `drawn`: it is only a picture of the page (shell/tabs/live-tab.tsx), of no tab, whose cards
+ * has nowhere for one signed out. `drawn`: it is only a picture of the page, of no tab, whose cards
  * have their files' names in place of the files, which would each run.
  */
 export function StartPane({ id, active, side, drawn, onPick }: { id: string; active: boolean; side?: boolean; drawn?: boolean; onPick?: (file: string) => void }) {
@@ -170,12 +170,12 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   /** The More that is open: a file's, or (no file) the selection's Move. */
   const [menu, setMenu] = useState<{ anchor: HTMLElement; file?: Own } | null>(null);
-  /** The file Rename's dialog is for (components/rename-dialog.tsx). */
+  /** The file Rename's dialog is for. */
   const [renaming, setRenaming] = useState<Own | null>(null);
   const [folders, setFolders] = useState<{ id: string; path: string }[]>([]);
   /** The files Delete was pressed on: the question it asks first is up. */
   const [deleting, setDeleting] = useState<Own[] | null>(null);
-  /** The pinned files (shell/sidebar/pinned.ts): each stands in the sidebar's Pinned. */
+  /** The pinned files: each stands in the sidebar's Pinned. */
   const pins = usePinned();
   const add = useAddMenu();
   const account = useAccount();
@@ -328,9 +328,9 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     if (active && here && !onPick) noteAppOpened(here);
   }, [active, here, onPick]);
 
-  // Each card shows its file itself, small and read-only, as a widget on Home does (files/browser/file-widgets.tsx): only
+  // Each card shows its file itself, small and read-only, as a widget on Home does: only
   // the cards in view or near it, so a long list runs a few frames, not one a file. And only while the page is shown:
-  // a start tab is never put to sleep as an app's is (shell/tabs/tabs.ts), so its frames would run for as long as it is open.
+  // a start tab is never put to sleep as an app's is, so its frames would run for as long as it is open.
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
   const [previews, setPreviews] = useState<Record<string, WidgetState | undefined>>({});
   const onPreview = useCallback((key: string, state: WidgetState | undefined) => setPreviews((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
@@ -382,7 +382,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     if (!active || onPick || !app || !own || waiting.length || busy || autoOpened.current) return;
     if (needsAccount) return setStays(true);
     autoOpened.current = true;
-    // One that isn't file-based is here only for want of an account (files/create.ts newFile): with one, it opens as Home opens it.
+    // One that isn't file-based is here only for want of an account (newFile): with one, it opens as Home opens it.
     if (!app.extension) return run(async () => (await openApp(app.id)) ?? null, true);
     setStays(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -393,7 +393,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     if (settled && !drawn) return ready(id);
   }, [id, settled, drawn]);
 
-  /** This tab becomes the file, where it is (become.ts). `skip`: the page went to it by itself. `path`: at that page of the app. */
+  /** This tab becomes the file, where it is. `skip`: the page went to it by itself. `path`: at that page of the app. */
   const show = (file: string, skip?: boolean, path?: string) => {
     // Signed out meanwhile: this page is what there is.
     if (file === id) return setBusy(false), setStays(true);
@@ -402,7 +402,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
       return onPick(file);
     }
     become(id, { id: file, path }, navigate, skip);
-    // Its pane is there a moment longer (leave-frame.ts LINGER_MS), and is this page again when Back comes in that time.
+    // Its pane is there a moment longer (LINGER_MS), and is this page again when Back comes in that time.
     setBusy(false);
     panels.slide(false);
   };
@@ -421,7 +421,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     );
   };
 
-  /** Rename, move, delete or share, as the Files app does them to a file (src/files/library.ts); then the files are listed again. */
+  /** Rename, move, delete or share, as the Files app does them to a file; then the files are listed again. */
   const change = (o: Own, op: "rename" | "move" | "delete" | "share", more: Record<string, unknown> = {}) => changeFile(o.file, op, more);
   const act = (jobs: Promise<unknown>) => {
     setFailed(null);
@@ -431,7 +431,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const chosen = shown.filter((o) => picked.has(o.entry.address));
   /** Takes one in, or lets it go. */
   const choose = (address: string) => setPicked((now) => new Set(now.has(address) ? [...now].filter((x) => x !== address) : [...now, address]));
-  // As on Home (pages/dashboard.tsx): a mouse drag from the ground selects the cards it crosses, and a click there lets them go.
+  // As on Home: a mouse drag from the ground selects the cards it crosses, and a click there lets them go.
   const marquee = useMarquee([...picked], (ids) => setPicked(new Set(ids)), () => pane.current!.querySelectorAll<HTMLElement>(".start-item"));
   // Escape lets go of them, and ⌘A selects every one: never from a field, a dialog or a menu.
   const selectable = useRef<string[]>([]);
@@ -573,7 +573,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
       ];
 
   return (
-    // Over the shell's wallpaper and up under the header, as a new tab's page (new-tab-pane.tsx, app-view.tsx .page-pane);
+    // Over the shell's wallpaper and up under the header, as a new tab's page (.page-pane);
     // beside another tab over one of its own. Outside a tab (Developer's preview) it fills the stage.
     <div ref={pane} className={`${onPick ? "start-inline relative flex-1 min-h-0 bg-background [--header-h:0px] [--nav-room:0px]" : `${appPane}${framed ? "" : " page-pane [&:not(.side)]:bg-transparent"}`} start-pane ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active} onKeyDown={onKeyDown}>
       {side && !framed && <Wallpaper still={!active} />}
@@ -589,7 +589,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
       ) : (
         app && (
           <>
-          {/* Its bar, in Canvas' and Pages' two groups (packages/ui/src/kit/kit.css .bar). Beside an open panel it moves over with the page. */}
+          {/* Its bar, in Canvas' and Pages' two groups (the kit's .bar). Beside an open panel it moves over with the page. */}
           <div
             ref={bar}
             className="@container absolute z-1 top-[calc(var(--header-h)_+_7px)] left-[calc(8px_+_var(--nav-room))] h-8 flex items-center justify-between gap-1.5 pointer-events-none [&>*]:pointer-events-auto motion-safe:[transition:left_300ms_var(--kit-ease),right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
@@ -798,7 +798,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                   </div>
                 )}
                 {chosen.length > 0 && !marquee.rect && (
-                  // The selection's bar, as Home's is (shell/home/select-bar.tsx): over the picked cards, how many, a
+                  // The selection's bar, as Home's is: over the picked cards, how many, a
                   // hairline, and what happens to them together.
                   <SelectBar under={() => bar.current} ids={chosen.map((o) => o.entry.address)} find={(address) => pane.current?.querySelector(`[${WIDGET_SLOT}="${CSS.escape(address)}"]`) ?? null}>
                     <span className={selectCount} role="status">

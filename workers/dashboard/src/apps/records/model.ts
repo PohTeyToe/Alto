@@ -24,8 +24,8 @@ export interface InstalledApp {
    */
   provenance?: Provenance;
   /**
-   * The DIDs of the apps on alto.town it is published as (developer/publish-dialog.tsx), one for each account that published
-   * it from here: a DID is one person's. Only this device knows, and keeps them while the app isn't installed (db.ts PUBLISHED_PREFIX). One DID alone from before Dec 25, 2026.
+   * The DIDs of the apps on alto.town it is published as, one for each account that published
+   * it from here: a DID is one person's. Only this device knows, and keeps them while the app isn't installed (PUBLISHED_PREFIX). One DID alone from before Dec 25, 2026.
    */
   publishedAs?: string[] | string;
   /** The random number of its first publish, the same whenever it is sent again and in every account's store. */
@@ -44,12 +44,12 @@ export interface InstalledApp {
    */
   install?: string;
   /**
-   * A link or an address brought it here, not the person (first-open.ts): "new" until they first press in it, then
+   * A link or an address brought it here, not the person: "new" until they first press in it, then
    * "pressed". Missing on an app they added themselves, and on every app from before Dec 23, 2026.
    */
   fromLink?: "new" | "pressed";
   /**
-   * It is only opened, not added: a link, another app or a preview of a file (as a "try") brought it, and the person hasn't pressed Add (brought.ts). It has
+   * It is only opened, not added: a link, another app or a preview of a file (as a "try") brought it, and the person hasn't pressed Add. It has
    * its tab and is in Recents, but isn't on Home or among their apps. Missing once they add it, and on one a link
    * brought before Dec 24, 2026, which is on Home.
    */
@@ -68,31 +68,31 @@ export interface InstalledApp {
   build?: number;
   /** The signed manifest's alto.update: where newer builds are listed (the "stable" channel). */
   updateUrl?: string;
-  /** The signed manifest's alto.home: the app opens on its home file (src/files/opening/open-app.ts). */
+  /** The signed manifest's alto.home: the app opens on its home file. */
   home?: true;
-  /** The signed manifest's alto.permissions: what its frame is delegated (swbn/manifest.ts). */
+  /** The signed manifest's alto.permissions: what its frame is delegated. */
   permissions?: FramePermission[];
-  /** The signed manifest's alto.apis: the Alto APIs it may use. Undefined for a manifest from before it (swbn/manifest.ts declares). */
+  /** The signed manifest's alto.apis: the Alto APIs it may use. Undefined for a manifest from before it (declares). */
   apis?: Api[];
-  /** The signed manifest's alto.network: what its backend may fetch, shown in App info (workers/cloud/runtime/network/egress.ts). */
+  /** The signed manifest's alto.network: what its backend may fetch, shown in App info. */
   network?: "public" | string[];
-  /** The signed manifest's alto.embeddable: its pages other apps may show inside theirs (src/runtime/sandbox/embeds.ts). */
+  /** The signed manifest's alto.embeddable: its pages other apps may show inside theirs. */
   embeddable?: string[];
-  /** The signed manifest's alto.embeddableFiles: other apps may show its files inside theirs, read-only (src/runtime/sandbox/embed-file.ts). */
+  /** The signed manifest's alto.embeddableFiles: other apps may show its files inside theirs, read-only. */
   embeddableFiles?: true;
-  /** The signed manifest's alto.movesIn: this build moves in what its frame kept for a device file (src/files/move-to-host.ts moveToHost). */
+  /** The signed manifest's alto.movesIn: this build moves in what its frame kept for a device file (moveToHost). */
   movesIn?: true;
   /** The signed manifest's alto.connections: what the app uses through Alto. */
   connections?: ConnectionsInfo;
   /** The apps whose pages or files it showed inside its own here (alto.embed, alto.embedFile), by DID: no manifest says so. */
   shows?: string[];
-  /** The signed manifest's alto.roles: the OS roles it can fill, which Settings offers it for (packages/app-bundle/src/app-roles.ts). */
+  /** The signed manifest's alto.roles: the OS roles it can fill, which Settings offers it for. */
   roles?: RoleName[];
-  /** The signed manifest's alto.multiple: the picker picks several files, saved as a workspace (src/files/picker/picker.ts). */
+  /** The signed manifest's alto.multiple: the picker picks several files, saved as a workspace. */
   multiple?: true;
-  /** The signed manifest's alto.extension: shown after its files' names, never part of them. An app without one may keep files too (files/livefile/names.ts isAppItself). */
+  /** The signed manifest's alto.extension: shown after its files' names, never part of them. An app without one may keep files too (isAppItself). */
   extension?: string;
-  /** The signed manifest's alto.startPage: it draws its own start page, so without a file it runs (src/apps/start). */
+  /** The signed manifest's alto.startPage: it draws its own start page, so without a file it runs. */
   startPage?: true;
   /** The signed manifest's alto.placement: "server" when its files work best on an always-on host (the New dialog warns on a device). */
   placement?: "server";
@@ -100,19 +100,19 @@ export interface InstalledApp {
   channels?: Record<string, string>;
   /** The signed manifest's alto.heritage: the apps it was forked from, oldest first. Shown as credit, nothing more. */
   heritage?: Heritage[];
-  /** OS updates for this app (src/apps/updates). */
+  /** OS updates for this app. */
   updates?: UpdateState;
   /** A whole update queued for the next launch. Hosted updates store only `updates.pending` metadata. */
   pendingBundle?: ArrayBuffer;
   /**
-   * An app from a URL (packages/protocol/src/remote-app-url.ts): `bundleId` is the URL, `bundle`
+   * An app from a URL: `bundleId` is the URL, `bundle`
    * is empty, and the sandbox serves the URL's server. No signature, no
    * updates (it is always what the server serves), no cloud backend.
    */
   remote?: { url: string; start: string };
   /**
-   * An app its host serves (src/apps/bundles/hosted.ts): a signed bundle read from this URL (one streamed GET when cold, by range
-   * for the gaps) and checked against its signed head (packages/app-bundle/src/swbn/range.ts). `bundle` is empty: the code stays
+   * An app its host serves: a signed bundle read from this URL (one streamed GET when cold, by range
+   * for the gaps) and checked against its signed head. `bundle` is empty: the code stays
    * on its host, and the sandbox caches each file it checks, so the app opens offline once it has run. Its identity is
    * the DID that signed it, as for any bundle, and its backend, LiveWorkers and updates work as for an installed app.
    */
@@ -128,12 +128,12 @@ export interface InstalledApp {
   manifest?: ManifestInfo;
   /**
    * The label of the origin the app runs on in this Alto: labelInSalted(bundleId, Alto's origin, this install's salt),
-   * or labelIn(bundleId, Alto's origin) for an app that doesn't salt (src/runtime/sandbox/origins.ts). Missing or any other: an old
+   * or labelIn(bundleId, Alto's origin) for an app that doesn't salt. Missing or any other: an old
    * label, which bootTarget places anew before the app boots.
    */
   runsOn?: string;
   /**
-   * What its sandbox origin checks its keys against, kept here (swbn/identity.ts Trust): the identity the sandbox last
+   * What its sandbox origin checks its keys against, kept here (Trust): the identity the sandbox last
    * verified, with the DID's keys and when its DID was last read. Sent with every boot (sandboxTrust); the boot page
    * answers with the next. It outlives the origin's data. (Which builds may run there, the origin keeps itself.)
    */
@@ -141,14 +141,14 @@ export interface InstalledApp {
   /** A draft apps may change (alto.drafts), as it runs in Developer: what Alto calls them. Never on an app kept here. */
   changedBy?: string;
   /**
-   * A move of the app to another DID this device is carrying out: one the host committed (src/apps/moves/did-moves.ts), or, to
-   * a did:key, an app made here moving to its new key (src/apps/moves/device-moves.ts). `error`: why its last try failed; and
+   * A move of the app to another DID this device is carrying out: one the host committed, or, to
+   * a did:key, an app made here moving to its new key. `error`: why its last try failed; and
    * `retryAt`, a did:key's, when it is tried again. Until it finishes the app stays on `from`.
    */
   moving?: { from: string; to: string; proof?: string; op?: MoveOp; error?: string; retryAt?: number };
   /**
-   * Every DID the app ran as before the one it runs as now, oldest first (src/apps/moves/did-moves.ts): the copy of each keeps
-   * the app's data from then until the app is removed, which erases them (origins.ts formerOriginsOf). Read it with
+   * Every DID the app ran as before the one it runs as now, oldest first: the copy of each keeps
+   * the app's data from then until the app is removed, which erases them (formerOriginsOf). Read it with
    * movedFromOf: a record from before Dec 19, 2026 has the last one alone, as a string.
    */
   movedFrom?: string[] | string;
@@ -170,7 +170,7 @@ export function movedFromOf(app: Pick<InstalledApp, "bundleId" | "movedFrom" | "
  * What the app's boot page checks its keys against (InstalledApp.trust). An app from before the shell kept one: no
  * identity, so the sandbox reads and checks the bundle as on a first install. That path goes
  * after Dec 19, 2026: `trust` becomes required. Which builds may
- * run there is the origin's own record (workers/sandbox/src/boot.ts checkRan).
+ * run there is the origin's own record (checkRan).
  */
 export function sandboxTrust(app: Pick<InstalledApp, "trust">): Trust {
   return app.trust ?? {};
@@ -235,28 +235,28 @@ interface SandboxState {
   hash: string;
   primaryPath: string;
   identity?: VerifiedSummary;
-  /** The build the origin serves, as the boot page checked it: a quick open asks for this one only (sandbox.ts). */
+  /** The build the origin serves, as the boot page checked it: a quick open asks for this one only. */
   bundleHash?: string;
 }
 
 /**
- * Where the app came from and how it behaves under updates (src/apps/install/app-source.ts): "did", its DID for an app
+ * Where the app came from and how it behaves under updates: "did", its DID for an app
  * got from a URL, the store or an upload with a feed to follow; a dropped or picked file with none (browsers expose
- * only its name), an `alto push` slot, a promoted dev app's name, or "Fork of <name>" for a fork made here
- * (src/apps/fork/fork.ts); or "url", an app from a URL (a server's, no DID). Installs before AUI-964 may store a signed app's
+ * only its name), an `alto push` slot, a promoted dev app's name, or "Fork of <name>" for a fork made here;
+ * or "url", an app from a URL (a server's, no DID). Installs before AUI-964 may store a signed app's
  * URL or file name: read as its DID (stored()).
  */
 export interface AppSource {
   kind: "file" | "url" | "did" | "push" | "dev" | "fork";
   value: string;
   /**
-   * A fork made here: the DID of the app it was forked from, as the shell wrote it down when it made the fork
-   * (src/apps/fork/fork.ts). This record, never the bundle's own alto.heritage, says whose fork an app is (file-fork.ts).
+   * A fork made here: the DID of the app it was forked from, as the shell wrote it down when it made the fork.
+   * This record, never the bundle's own alto.heritage, says whose fork an app is.
    */
   of?: string;
 }
 
-/** How an app that is only opened came here (InstalledApp.brought), last. `by`: the app that handed it over (app-install.ts); none for a link. */
+/** How an app that is only opened came here (InstalledApp.brought), last. `by`: the app that handed it over; none for a link. */
 export interface Brought {
   at: number;
   /** A link or an app brought it, or a try. None: from before Dec 26, 2026, noon PT. */
@@ -274,7 +274,7 @@ export type AppSummary = Omit<InstalledApp, "bundle" | "pendingBundle"> & {
 };
 
 /**
- * Where an app came from, as App info shows it (src/apps/install/app-source.ts): its DID for an app got from a URL, the store
+ * Where an app came from, as App info shows it: its DID for an app got from a URL, the store
  * or an upload with a feed; "Uploaded file" for an upload with none; else what it was (a push slot, a dev app, a fork, a
  * server's URL), falling back to its name.
  */
@@ -285,13 +285,13 @@ export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string 
 
 /**
  * A build made on this machine: an `alto push` slot (or an `alto dev` slot, which it pushed before it served its builds
- * itself, pages/dev-run.tsx), or a Dev page app. Its tab says "dev".
+ * itself), or a Dev page app. Its tab says "dev".
  */
 export function isDevBuild(app: Pick<InstalledApp, "source">): boolean {
   return app.source?.kind === "push" || app.source?.kind === "dev";
 }
 
-/** The id of an app `alto dev` serves starts with this (dev-run.ts). */
+/** The id of an app `alto dev` serves starts with this. */
 export const DEV_RUN = "dev-run-";
 
 /** Whether an app is one `alto dev` serves: half-written, on its developer's own page. */
