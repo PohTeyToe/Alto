@@ -6,7 +6,7 @@
 // when the rest around it goes, and is gone only when the host says so.
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { STREAM_PROTOCOL, STREAM_SIZE, type Message, type State, type Stream } from "../backend/src/community";
+import { STREAM_PROTOCOL, STREAM_SIZE, type Message, type State, type Stream } from "../shared/community";
 import type { Send } from "./main";
 
 export type Documents = { get: (protocol: string, key?: readonly string[]) => unknown; subscribe: (listener: () => void) => () => void };

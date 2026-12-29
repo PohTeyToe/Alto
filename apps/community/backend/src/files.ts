@@ -13,7 +13,7 @@
 // Members bring these files, so nothing of them is trusted: the type is read from the first bytes, only the pictures
 // imageType knows are shown, and everything else goes out as bytes to save.
 import { canWrite } from "@alto-os/sdk/statewire";
-import { fileName, ID, LIMITS } from "./community";
+import { fileName, ID, LIMITS } from "../../shared/community";
 import type { Store } from "./host";
 
 /** The part of env.alto.blobs this uses. */

@@ -6,7 +6,7 @@ import { alto, CloudError, type AgentSession } from "@alto-os/sdk";
 import { ChoiceField, Notice } from "alto-ui/kit";
 import { Orb } from "alto-ui/kit/orb";
 import { useEffect, useRef, useState } from "react";
-import { AGENT_RULES, LIMITS, type Agent, type Channel, type Message, type State } from "../backend/src/community";
+import { AGENT_RULES, LIMITS, type Agent, type Channel, type Message, type State } from "../shared/community";
 import { FormDialog } from "./form";
 import { TagPicker } from "./forum";
 import type { Send } from "./main";

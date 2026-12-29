@@ -6,7 +6,7 @@
 // a thread or a pin whose message was deleted while the copy was made is left out on its way in.
 //
 // A copy comes from anywhere, so each part of it is checked as a member's command is (host.ts), with the same limits.
-import { channelName, fileName, ID, LIMITS, SLOW, type AuthorKind, type Mention, type Thread } from "./community";
+import { channelName, fileName, ID, LIMITS, SLOW, type AuthorKind, type Mention, type Thread } from "../../shared/community";
 import { EMOJI, type Person, type Store } from "./host";
 
 export const FORMAT = "alto-community";

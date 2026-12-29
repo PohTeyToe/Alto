@@ -7,7 +7,7 @@ import type { LiveWorker } from "@alto-os/sdk";
 import { Dialog, Icon, IconButton } from "alto-ui/kit";
 import { formatSize } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
-import { fileName, LIMITS, type Attachment } from "../backend/src/community";
+import { fileName, LIMITS, type Attachment } from "../shared/community";
 
 /** A file on its way to a message of `stream`, a channel or a thread. `done`: the community has it. */
 export type Upload = Attachment & { stream: string; file: File; done?: boolean; failed?: boolean; stop: AbortController };

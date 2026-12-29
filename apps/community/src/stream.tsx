@@ -10,7 +10,7 @@ import { ago } from "alto-ui/ago";
 import { Markdown } from "alto-ui/markdown";
 import { useFoot } from "alto-ui/use-foot";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
-import { LIMITS, quoted, type Agent, type Member, type Message, type State, type Thread } from "../backend/src/community";
+import { LIMITS, quoted, type Agent, type Member, type Message, type State, type Thread } from "../shared/community";
 import { AgentFace, answering } from "./agents";
 import { MessageFiles, UploadTray, type Upload } from "./files";
 import { replies } from "./forum";
@@ -18,7 +18,7 @@ import { useStream, type Documents } from "./history";
 import type { Send } from "./main";
 import { version } from "./saw";
 import { markMentions, useMentionPicker, type Mentionable } from "./mentions";
-import { EVERYONE } from "../backend/src/mentions";
+import { EVERYONE } from "../shared/mentions";
 import { ReactButton, Reactions, useReactions } from "./reactions";
 import { draftOf, setDraft, unsent } from "./unsent";
 

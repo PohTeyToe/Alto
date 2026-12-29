@@ -1,6 +1,6 @@
 // The community as a file on the person's computer (backend/src/copy.ts): downloading its copy, and bringing one in.
 import type { LiveWorker } from "@alto-os/sdk";
-import { fileName } from "../backend/src/community";
+import { fileName } from "../shared/community";
 import { FORMAT, LISTS, PARTS_CHARS, type CopyPart } from "../backend/src/copy";
 import type { Send } from "./main";
 

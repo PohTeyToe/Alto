@@ -1,12 +1,12 @@
 // Mentions on the page: the list that comes up as a person types "@" (useMentionPicker), and the names a message
-// mentions, marked in its words (markMentions). Which names those are, the host reads (backend/src/mentions.ts).
+// mentions, marked in its words (markMentions). Which names those are, the host reads (shared/mentions.ts).
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { Avatar, Icon } from "alto-ui/kit";
 import { UserGroupIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import type { Mention } from "../backend/src/community";
+import type { Mention } from "../shared/community";
 import { AgentFace } from "./agents";
-import { EVERYONE } from "../backend/src/mentions";
+import { EVERYONE } from "../shared/mentions";
 
 /** Someone a message can mention: a person, or an agent. */
 export type Mentionable = { id: string; name: string; image?: string; agent?: boolean };

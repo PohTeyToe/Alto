@@ -54,10 +54,10 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { getStateHost, readFilter, StatewireReject, useOnConnect, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, toolResult, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { AGENT_ID, AGENT_RULES, agentName, channelName, ID, LIMITS, moveChannel, place, siblings as inOrder, SLOW, STREAM_PROTOCOL, STREAM_SIZE, suggestedTitle, type Agent, type Attachment, type AuthorKind, type Category, type Channel, type Community, type Member, type Mention, type Message, type Pin, type Reaction, type Removed, type Role, type Saw, type State, type Stream, type Thread } from "./community";
+import { AGENT_ID, AGENT_RULES, agentName, channelName, ID, LIMITS, moveChannel, place, siblings as inOrder, SLOW, STREAM_PROTOCOL, STREAM_SIZE, suggestedTitle, type Agent, type Attachment, type AuthorKind, type Category, type Channel, type Community, type Member, type Mention, type Message, type Pin, type Reaction, type Removed, type Role, type Saw, type State, type Stream, type Thread } from "../../shared/community";
 import { BadCopy, copyOf, Import, PARTS_CHARS, type CopyPart } from "./copy";
 import type { Files } from "./files";
-import { EVERYONE, EVERYONE_NAME, mentionsIn } from "./mentions";
+import { EVERYONE, EVERYONE_NAME, mentionsIn } from "../../shared/mentions";
 
 export type { State };
 type ChannelSettings = { topic?: string; adminsOnly?: boolean; slow?: number; tags?: string[] };
