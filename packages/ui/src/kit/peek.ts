@@ -1,10 +1,11 @@
 // A closed left panel that floats over the page while the pointer rests on its toggle, till it has left both: the kit's Panels
 // (panels.tsx) and Alto's own sidebar (workers/dashboard/src/shell/sidebar/nav-sidebar.tsx). An entry of its own, so Alto's shell
 // loads it without the panels.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-/** How long the pointer rests on the toggle before the panel floats in, how long after it left both the panel goes, and how long that takes. */
+/** How long the pointer rests on the toggle, moving no further than that (px), before the panel floats in, how long after it left both the panel goes, and how long that takes. */
 const REST_MS = 200;
+const REST_PX = 4;
 const LEFT_MS = 300;
 const SLIDE_MS = 300;
 /** What keeps it there, wherever the pointer is: a menu or a dialog opened from it, or a drag of an edge. */
@@ -13,16 +14,59 @@ const STAYS = '[role=menu], [aria-modal="true"], dialog:modal, [data-sizing]';
 /** "out": on its way out. */
 export type Peek = "in" | "out" | undefined;
 
-/** `on`: the panel is closed, and may float. `inside`: a selector of what the pointer may be on: the panel, and its toggle. `onRest`: the pointer came to the toggle, or left it. */
+/** `on`: the panel is closed, and may float. `inside`: a selector of what the pointer may be on: the panel, and its toggle. `onRest`: the pointer came to the toggle, or left it. A panel just closed doesn't float back under the pointer that is there: only once that has left and comes again. */
 export function usePeek(on: boolean, inside: string): { peek: Peek; onRest: (on: boolean) => void } {
   const [peek, setPeek] = useState<Peek>();
-  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Ends the rest that is on. */
+  const rest = useRef<() => void>(undefined);
   // A press of the toggle ends a rest on it too.
-  useEffect(() => () => clearTimeout(rest.current), [on]);
+  useEffect(() => () => rest.current?.(), [on]);
+  const was = useRef(on);
+  const closed = useRef(false);
+  useLayoutEffect(() => {
+    closed.current = on && !was.current;
+    was.current = on;
+    if (!closed.current) return;
+    const left = () => {
+      closed.current = false;
+      stop();
+    };
+    const moved = (e: PointerEvent) => void ((e.target instanceof Element && e.target.closest(inside)) || left());
+    // Into a frame, or out of the window: no more moves are heard here.
+    const over = (e: PointerEvent) => void (e.target instanceof HTMLIFrameElement && left());
+    const out = (e: PointerEvent) => void (e.relatedTarget || left());
+    const stop = () => {
+      document.removeEventListener("pointermove", moved);
+      document.removeEventListener("pointerover", over);
+      document.removeEventListener("pointerout", out);
+    };
+    document.addEventListener("pointermove", moved);
+    document.addEventListener("pointerover", over);
+    document.addEventListener("pointerout", out);
+    return stop;
+  }, [on, inside]);
   if (!on && peek) setPeek(undefined);
   function onRest(to: boolean) {
-    clearTimeout(rest.current);
-    if (to && on) rest.current = setTimeout(() => setPeek("in"), REST_MS);
+    rest.current?.();
+    if (!to || !on || closed.current) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let at: PointerEvent | undefined;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => (rest.current?.(), setPeek("in")), REST_MS);
+    };
+    // One that only passes over it doesn't rest.
+    const moved = (e: PointerEvent) => {
+      if (at && Math.hypot(e.clientX - at.clientX, e.clientY - at.clientY) <= REST_PX) return;
+      at = e;
+      wait();
+    };
+    rest.current = () => {
+      clearTimeout(timer);
+      document.removeEventListener("pointermove", moved);
+    };
+    document.addEventListener("pointermove", moved);
+    wait();
   }
   useEffect(() => {
     if (peek === "out") {
