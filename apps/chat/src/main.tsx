@@ -634,13 +634,13 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // Experimental (agents.ts): the person's computers, and the one whose agent is watched. None for everybody else.
   const hosts = useHosts();
   const refused = useRefused();
-  /** The models the person starred, kept with their conversations, so they are the same wherever they sign in. */
   /** What a place has, as far as it is known here: this browser's models, and a host's agents as Alto keeps them. */
   const offers = (at: string) => {
     if (at === BROWSER.id) return ownModels(gateway);
     const on = hosts.find((h) => h.id === at);
     return on?.agents && providersOf(on.agents, on);
   };
+  /** The models the person starred, kept with their conversations, so they are the same wherever they sign in. */
   const stars: Stars = { favorites: state.favorites, onFavor: canEdit ? (what, on) => void commands.favor(what, on).catch(problem) : undefined, offers };
   /** A new conversation on `host`, or in this browser without one, with what stood in the box the person was at: nothing is sent. */
   const startOn = ({ host, words, pick: to }: NewPlace) => {
