@@ -272,12 +272,12 @@ const emailPart = String.raw`(?:${letter()}|[_%+-]|\.(?![.@]))+`;
 const emailLocal = String.raw`${emailStart}(?!\.)${emailPart}(?:['’]${emailPart})*`;
 const punycodePrefix = "[Xx][Nn]--";
 const emailSuffix = String.raw`(?:(?!${punycodePrefix})(?:\p{L}${marks}){2,}|${punycodePrefix}[A-Za-z0-9-]*[A-Za-z0-9])`;
-const emailDomain = String.raw`(?:(?:${letter()}|-)+\.)+${emailSuffix}`;
+const emailDomain = String.raw`(?:${letter()}(?:-*${letter()})*\.)+${emailSuffix}`;
 const mentionName = String.raw`${notAfter("_.@/")}@${letter("_")}(?:[.-]*${letter("_")})*`;
 const mentionLabel = String.raw`(?:${letter()}|-)+`;
 const patterns = {
   // A period can end a sentence, but neither .xn in .xn--p1ai nor .com in .com.123 ends the address.
-  emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!@|\.?[_-]*[\p{L}\p{M}\p{N}])`, "gu"),
+  emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!@|\.?_*[\p{L}\p{M}\p{N}-])`, "gu"),
   tags: new RegExp(String.raw`${notAfter("_&/#?=")}#[\p{L}_]${marks}(?:${letter("_")}|-)*`, "gu"),
   mentions: new RegExp(String.raw`${mentionName}(?:@${mentionLabel}(?:\.${mentionLabel})+)?`, "gu"),
 };
