@@ -23,6 +23,7 @@ import { buildOf, liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWo
 import type { EndedWhy } from "../../../cloud/agents/sessions/protocol";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "../agents/sessions/session-client";
 import { accountNow, appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, guestOf, guestDrafts, loadAccount, makeGuestDraft, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
+import { personHere } from "./person-here";
 import { allLiveFiles, beginAgain, claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, keepGuestDrafts, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installBuild, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "../apps/install/offered";
@@ -542,7 +543,7 @@ export interface TrashFile {
   link: true | undefined;
   /** Others may have work in it that only they can see (TrashEntry): every question before it is deleted for good says so (alto-ui/files goesForGood). */
   othersWork?: true;
-  /** Its app isn't on this device: `app` is a stand-in. Restore and Delete now need no app. */
+  /** Its app isn't on this device: `app` is a stand-in. Restore and Delete forever need no app. */
   install?: AppRef;
   /** An agent session, by its id: `app` is a stand-in, and its page in Agents shows it. `why`: it ended, though nobody ended it. */
   session?: true;
@@ -606,7 +607,7 @@ async function purge(t: TrashFile): Promise<void> {
 }
 
 /**
- * Delete now and Empty Trash: deletes each of these for good, the ones the person was asked about. One put back
+ * Delete forever and Empty Trash: deletes each of these for good, the ones the person was asked about. One put back
  * elsewhere since stays, one deleted already is nothing to do, and the rest go on. Says so when some stayed.
  */
 export async function purgeFiles(list: TrashFile[]): Promise<void> {
@@ -1202,7 +1203,8 @@ export const isShared = (f: HomeFile): boolean => !!(f.liveFile?.live || f.share
  * What alto.files.all() answers: every file, read-only, and every host, this device first. `states`: the hosts whose
  * files aren't all in it, which only Browse reads (`state` on the host; apps/browse/src/files.ts), so it is in no SDK type;
  * nor is `looks`: the host keeps a folder's color and icon.
- * `people`: who is in the shared cloud files, by id, for Browse alone too.
+ * `people`: who is in the shared cloud files, by id, for Browse alone too. The cloud keeps a Trash only for somebody with an
+ * account, so for a guest it has none; while who is here isn't known yet, it has.
  */
 export function fileIndex(
   files: HomeFile[],
@@ -1215,7 +1217,7 @@ export function fileIndex(
   const ids = [DEVICE, CLOUD, ...savedHosts];
   for (const f of files) if (!ids.includes(f.host)) ids.push(f.host);
   return {
-    hosts: ids.map((id) => ({ id, label: hostLabel(id), ...(id === CLOUD ? { folders: true as const, trash: true as const, looks: true } : {}), ...(states.has(id) ? { state: states.get(id) === "loading" ? "loading" : "unreachable" } : {}) })),
+    hosts: ids.map((id) => ({ id, label: hostLabel(id), ...(id === CLOUD ? { folders: true as const, ...(personHere() !== null ? { trash: true as const } : {}), looks: true } : {}), ...(states.has(id) ? { state: states.get(id) === "loading" ? "loading" : "unreachable" } : {}) })),
     folders: folders.map(({ id, host, name, parent, color, icon }) => ({ id, host, name, parent, ...(color ? { color } : {}), ...(icon ? { icon } : {}) })),
     files: files.map((f) => ({
       key: f.key,

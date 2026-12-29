@@ -8,6 +8,8 @@ import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex,
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+/** ?guest: signed in nowhere, so the cloud keeps no Trash. */
+const guest = new URLSearchParams(location.search).has("guest");
 const now = Date.now();
 const app = (name: string) => ({ did: `did:web:alto-os.com:apps:${name.toLowerCase()}`, name });
 const cloud = { host: "cloud", hostLabel: "Alto cloud", location: "Alto cloud" };
@@ -57,7 +59,7 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
   ],
   favorites: ["folder:cloud:work", "file:cloud-roadmap"],
   // With ?guest in the address, nobody is signed in.
-  ...(new URLSearchParams(location.search).has("guest") ? { account: null } : { account: { name: "Simon Reed", host: "cloud" } }),
+  ...(guest ? { account: null } : { account: { name: "Simon Reed", host: "cloud" } }),
   apps: [
     listed("Board", "A board of cards in columns, live for everyone on it.", 40, "0.0.31"),
     listed("Docs", "Documents people and their agents write together.", 12, "0.0.18"),
@@ -75,7 +77,7 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
   hosts: [
     { id: "device", label: "This device" },
     // `looks`: it keeps a folder's color and icon (in no SDK type yet).
-    { id: "cloud", label: "Alto cloud", folders: true, trash: true, ...{ looks: true } },
+    { id: "cloud", label: "Alto cloud", folders: true, ...(guest ? {} : { trash: true as const }), ...{ looks: true } },
   ],
   folders: [
     { id: "work", host: "cloud", name: "Work", parent: "", ...onHome },
@@ -90,7 +92,11 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
     { key: "cloud-recipes", ...changed(now - 9 * DAY), title: "Recipes", app: app("Recipes"), ...cloud, role: "owner", install: true, ...remove },
   ],
 };
-let trash: TrashedFile[] = [{ key: "cloud-old-draft", title: "Old draft", app: app("Slides"), host: "cloud", deleted: now - 3 * DAY, purgeAt: now + 27 * DAY }];
+// `people`, `link` and `othersWork`: who gets in again, and that others have work in it (in no SDK type).
+let trash: TrashedFile[] = guest ? [] : [
+  { key: "cloud-old-plan", title: "Old plan", app: app("Docs"), host: "cloud", deleted: now - 2 * DAY, purgeAt: now + 28 * DAY, ...{ people: 2, link: true, othersWork: true } },
+  { key: "cloud-old-draft", title: "Old draft", app: app("Slides"), host: "cloud", deleted: now - 3 * DAY, purgeAt: now + 27 * DAY },
+];
 let made = 0;
 
 /** Browse's New › Location: in Alto it goes to that server's sign-in; here the server is just there, with nothing on it. */
