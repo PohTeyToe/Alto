@@ -18,7 +18,7 @@ import { fromDidFeeds } from "./app-source";
 import { installBundle, listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, type InstalledApp } from "../../lib/apps";
 import { mine } from "../../lib/brought";
 import { loadCatalog, newestBuild } from "../catalog/catalog";
-import { appNamed } from "../../lib/did-moves";
+import { appNamed } from "../updates/identities";
 import { openApp } from "../../lib/files";
 import { addedByPerson, type Press } from "../../lib/first-open";
 import { installBuild, readBuild } from "../../lib/hosted";

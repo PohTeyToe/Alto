@@ -6,7 +6,7 @@ import { copyOf } from "../../app-moves";
 import { getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "./apps";
 import { catalogEntry, storeApp } from "../apps/catalog/catalog";
 import { isUnread, loadAccount } from "./cloud";
-import { appNamed, committedMoves } from "./did-moves";
+import { appNamed, committedMoves } from "../apps/updates/identities";
 import type { BROWSE_ENTRY } from "./public-apps";
 import { canHoldRole, type RoleName } from "../../../../packages/app-bundle/src/app-roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../account/roles-account";

@@ -3,7 +3,7 @@ import { NothingHere } from "../components/NothingHere";
 import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate } from "react-router";
 import { appToken, CloudError, resolvePath, useAccount } from "../lib/cloud";
-import { committedMoves } from "../lib/did-moves";
+import { committedMoves } from "../apps/updates/identities";
 import { noteOpened, startAsLast } from "../lib/last-opened";
 import { signIn } from "../account/sign-in/sign-in";
 import { handleAt, isAddress } from "../shell/shell-paths";

@@ -3,7 +3,7 @@
 // on this device alone: a draft is only here, and its preview waits for its changers' names before it starts.
 import { listApps, type InstalledApp } from "../../lib/apps";
 import type { DevApp } from "../../developer/dev-store";
-import { appNamed } from "../../lib/did-moves";
+import { appNamed } from "../updates/identities";
 import { shownName } from "../../lib/shown-name";
 
 type Changed = Pick<DevApp, "madeBy" | "letIn">;

@@ -35,7 +35,7 @@ import {
   type CustomConnection,
   type SharedConnection,
 } from "../../account/connections/connections-account";
-import { appNamed, committedMoves } from "../../lib/did-moves";
+import { appNamed, committedMoves } from "../../apps/updates/identities";
 import { CHAT_ENTRY, EXPLORE_ENTRY } from "../../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../../../../../packages/app-bundle/src/app-roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../../account/roles-account";
@@ -54,17 +54,13 @@ import { ConfirmDialog } from "../../components/HomeSheets";
 import { findTokens, panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "../../components/looks";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
 
-
 const settingsRow = "settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3";
 
 const settingsPane = "settings-pane flex-1 min-w-0 mt-0 mr-2 mb-2 ml-0.5 rounded-[14px] bg-(color:--find-card) [box-shadow:0_0_0_1px_var(--find-card-edge)] min-h-0 py-6 px-7 overflow-y-auto [&>section:has(>_.settings-empty)]:flex [&>section:has(>_.settings-empty)]:flex-col [&>section:has(>_.settings-empty)]:min-h-full [&>section:first-child]:pt-0 [&>section:first-child]:border-t-0 [&>section:last-child]:mb-0 [&_section_section:not(.add-account)]:mt-8 [&_section_section:not(.add-account)]:mx-0 [&_section_section:not(.add-account)]:mb-0 [&_section_section:not(.add-account)]:p-0 [&_section_section:not(.add-account)]:border-t-0 [&_section_section>h3]:m-0 [&_section_section>h3]:font-book max-desk:mt-0 max-desk:mx-1.5 max-desk:mb-1.5 max-desk:pt-5 max-desk:px-4 max-desk:pb-6";
 
-
 const settingsFieldHint = "settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [&.settings-hint.settings-hint]:[.settings-pane_&]:-mt-2 [&.settings-hint.settings-hint]:[.settings-pane_&]:mx-0 [&.settings-hint.settings-hint]:[.settings-pane_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mt-0.5 [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mx-0 [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]";
 
 const settingsRowHint = "settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]";
-
-
 
 /** All but Accounts, which has a dialog of its own (account/identity/Accounts.tsx). */
 const FINDS = SETTINGS_FINDS.filter((f) => f.pane !== "accounts");
