@@ -54,6 +54,14 @@ export async function signed(did: string, method: string, url: URL, fresh = fals
   return { bearer: t.token, proof: await appProof(t, method, url) };
 }
 
+async function signedFetch(did: string, method: string, url: URL, init: Pick<RequestInit, "headers" | "body" | "signal"> = {}, fresh = false) {
+  const { bearer, proof } = await signed(did, method, url, fresh);
+  const headers = new Headers(init.headers);
+  headers.set("authorization", `Bearer ${bearer}`);
+  headers.set("dpop", proof);
+  return fetch(url, { ...init, method, headers, credentials: "omit", cache: "no-store", redirect: "manual" });
+}
+
 export const jsonError = (status: number, error: string, message: string) =>
   new Response(JSON.stringify({ error, message }), { status, headers: { "content-type": "application/json" } });
 
@@ -68,12 +76,7 @@ async function clientHeaders(app: BackendApp, h: Headers) {
 export async function sendToCloud(app: BackendApp, url: URL, method: string, headers: Headers, body: ArrayBuffer | undefined, signal: AbortSignal) {
   const h = new Headers(headers);
   await clientHeaders(app, h);
-  const go = async (fresh = false) => {
-    const { bearer, proof } = await signed(app.did, method, url, fresh);
-    h.set("authorization", `Bearer ${bearer}`);
-    h.set("dpop", proof);
-    return fetch(url, { method, headers: h, body, credentials: "omit", cache: "no-store", redirect: "manual", signal });
-  };
+  const go = (fresh = false) => signedFetch(app.did, method, url, { headers: h, body, signal }, fresh);
   try {
     // Signed out: say so before uploading the bundle for nothing; signed in, mint the token and check the bundle in parallel.
     const path = url.pathname.slice(BASE.length);
@@ -137,8 +140,7 @@ export async function tellAgreed(app: BackendApp, file?: string): Promise<void> 
   if (!told) {
     const url = new URL(`${BASE}/agree`, location.origin);
     if (file) url.searchParams.set("file", file);
-    told = signed(app.did, "POST", url)
-      .then(({ bearer, proof }) => fetch(url, { method: "POST", headers: { authorization: `Bearer ${bearer}`, dpop: proof }, credentials: "omit", cache: "no-store", redirect: "manual" }))
+    told = signedFetch(app.did, "POST", url)
       .then(async (res) => res.ok && ((await res.json()) as { agreed?: boolean }).agreed === true)
       .catch(() => false);
     agreedTold.set(key, told);
@@ -153,22 +155,13 @@ export async function tellAgreed(app: BackendApp, file?: string): Promise<void> 
   }
   await Promise.race([told, new Promise((done) => setTimeout(done, AGREED_WAIT_MS))]);
 }
-/** That call itself: the cloud's answer, a refusal too. */
+
 export async function sendByDid(did: string, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const url = backendUrl(`/actor/${id}/${call}`);
   if (!url) throw new CloudError("bad-path", "Not a file in the cloud.");
-  const go = async (fresh = false) => {
-    const { bearer, proof } = await signed(did, method, url, fresh);
-    return fetch(url, {
-      method,
-      headers: { authorization: `Bearer ${bearer}`, dpop: proof, [SHELL_CALL_HEADER]: "1", ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      credentials: "omit",
-      cache: "no-store",
-      redirect: "manual",
-      signal,
-    });
-  };
+  const headers = new Headers({ [SHELL_CALL_HEADER]: "1" });
+  if (body !== undefined) headers.set("content-type", "application/json");
+  const go = (fresh = false) => signedFetch(did, method, url, { headers, body: JSON.stringify(body), signal }, fresh);
   const res = await go();
   // An expired or rotated token: once more with a new one.
   return res.status === 401 ? go(true) : res;
