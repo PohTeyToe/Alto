@@ -24,7 +24,7 @@ import { startHomeSync } from "./shell/home/home-sync";
 import { noteEarly } from "./lib/person-here";
 import { accountNow, finishSignOut, loadAccount, onPerson, watchSignOut } from "./lib/cloud";
 import { readGuestDrafts } from "./lib/files";
-import { resumeHandoff } from "./lib/sign-in";
+import { resumeHandoff } from "./account/sign-in/sign-in";
 import { signOutNoted } from "./account/sign-in/signing-out";
 import { tellArrived } from "./lib/arrived";
 import { showHome } from "./shell/home/first-picture";

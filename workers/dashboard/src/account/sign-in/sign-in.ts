@@ -1,6 +1,6 @@
 // Starting the Alto Cloud sign-in, shared by the shell and the landing page (explore/), so it imports next to nothing.
-import { SIGNED_IN_COOKIE } from "../../../../packages/protocol/src/cloud-headers";
-import { noteSigningOut } from "../account/sign-in/signing-out";
+import { SIGNED_IN_COOKIE } from "../../../../../packages/protocol/src/cloud-headers";
+import { noteSigningOut } from "./signing-out";
 
 /** In this tab: what the person said to Chat, until Chat has it (told.ts). */
 export const TOLD = "alto:told-assistant";

@@ -7,7 +7,7 @@ import { TOWN } from "../../../cloud/town-did.ts";
 import { getApp, updateApp, type AppSummary } from "../lib/apps";
 import { publishApp, publishing, unpublishApp, useAccount } from "../lib/cloud";
 import { appBytes } from "../lib/hosted";
-import { signIn } from "../lib/sign-in";
+import { signIn } from "../account/sign-in/sign-in";
 import { publicHeritage } from "../apps/install/heritage";
 import { withFields } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { useCopy } from "alto-ui/use-copy";

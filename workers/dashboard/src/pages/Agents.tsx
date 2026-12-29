@@ -24,7 +24,7 @@ import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
 import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, useOther, whyNot, type Placed } from "../agents/sessions/session-pair";
-import { signIn } from "../lib/sign-in";
+import { signIn } from "../account/sign-in/sign-in";
 import { type HostFile } from "../runtime/live-workers/hosts";
 import type { HostLogin } from "../runtime/live-workers/host-client";
 import { hostLogins, signInAgain } from "../runtime/live-workers/saved-hosts";

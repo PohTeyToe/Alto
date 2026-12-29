@@ -37,7 +37,7 @@ export const isLandingPage = (pathname: string): boolean => pageAt(pathname) !==
 
 /**
  * The refusal page's one script (script-src 'self'), built with the landing page from explore/members-only.ts: Sign in
- * is the shell's own signIn() (src/lib/sign-in.ts), once only and keeping the #fragment (a link's key, #k=…). The
+ * is the shell's own signIn() (src/account/sign-in/sign-in.ts), once only and keeping the #fragment (a link's key, #k=…). The
  * Discord gate's page (discord-gate.ts) has it too.
  */
 export const SIGN_IN_SCRIPT = `${EXPLORE}members-only.js`;

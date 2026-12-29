@@ -10,7 +10,7 @@ import "./docs.css";
 import "../../../apps/examples/gallery/diagram.css";
 import "./dark.css";
 import { setTheme, theme } from "./strings";
-import { resumeHandoff } from "../src/lib/sign-in";
+import { resumeHandoff } from "../src/account/sign-in/sign-in";
 import { ENTRY_TRIES } from "../entry-retry";
 import { onChunkFailed } from "../src/lib/chunk-retry";
 import { chunkGone } from "../src/lib/stale-chunks";

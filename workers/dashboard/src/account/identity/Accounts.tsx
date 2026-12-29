@@ -5,7 +5,7 @@ import { useCopy } from "alto-ui/use-copy";
 import { Avatar } from "../../components/Avatar";
 import { useAccounts, type ShellAccount } from "../../lib/accounts";
 import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOutPressed, useAccount, type AllowedShell, type FileAgent } from "../../lib/cloud";
-import { signIn } from "../../lib/sign-in";
+import { signIn } from "../sign-in/sign-in";
 import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";
 import { amount, type StorageUse } from "../../../../cloud/person-storage";
 import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, signInAgain } from "../../runtime/live-workers/saved-hosts";

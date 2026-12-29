@@ -11,7 +11,7 @@ import { loadAccount } from "./lib/cloud";
 import { Welcome } from "./shell/home/Welcome";
 import { showFirst } from "./first-home-page";
 import { WELCOME_KEY, showWelcome } from "./welcome-page";
-import { LEAVING_MS } from "./lib/sign-in";
+import { LEAVING_MS } from "./account/sign-in/sign-in";
 import { FOR_GUESTS } from "./lib/public-apps";
 
 /** The page's markup, in the look the stand-ins of the browser's own say (scripts/first-home.ts). */

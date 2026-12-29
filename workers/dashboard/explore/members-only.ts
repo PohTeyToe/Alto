@@ -3,7 +3,7 @@
 // the same way on its way to Discord, and looks again when someone comes back from the invite or from another window.
 // Built with the landing page, whose files are for everyone.
 import { altoDesktop } from "../src/lib/alto-desktop";
-import { keepReturn, leave, resumeHandoff, signIn } from "../src/lib/sign-in";
+import { keepReturn, leave, resumeHandoff, signIn } from "../src/account/sign-in/sign-in";
 
 resumeHandoff();
 

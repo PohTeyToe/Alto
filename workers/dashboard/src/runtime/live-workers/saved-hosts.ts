@@ -39,7 +39,7 @@ import {
 } from "./host-client";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { altoDesktop } from "../../lib/alto-desktop";
-import { ownJar } from "../../lib/sign-in";
+import { ownJar } from "../../account/sign-in/sign-in";
 
 const PENDING = "alto-host-pending";
 const listeners = new Set<() => void>();

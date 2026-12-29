@@ -24,7 +24,7 @@ import { appManifest } from "../../lib/hosted";
 import { focusFrame, letGo, opening } from "../../runtime/sandbox/frame-focus";
 import { requestPermission } from "../../runtime/permissions/permissions";
 import { showAssistant } from "../../runtime/sandbox/sandbox";
-import { signIn } from "../../lib/sign-in";
+import { signIn } from "../../account/sign-in/sign-in";
 import { useTabInfo } from "../../shell/tabs/tabs";
 import { useCloudSignIn } from "../../lib/accounts";
 

@@ -6,7 +6,7 @@
 // its own cookies within one browser's jar, and an installed app's jar is another jar.)
 //
 // So the app hands its sign-in to Safari, and Safari hands back a code the person pastes in the app:
-// 1. The app's Sign in (src/lib/sign-in.ts signIn) picks the hand-off's name, posts it to /start and, in the same tap
+// 1. The app's Sign in (src/account/sign-in/sign-in.ts signIn) picks the hand-off's name, posts it to /start and, in the same tap
 //    (iOS opens another app only from one), opens Safari at /open with it (x-safari-https:). /start runs aui-auth's
 //    own login as for a tab, so the sign-in's flow cookie (its PKCE verifier and nonce) is in the app's jar, and writes
 //    the hand-off down with the hash of a secret it keeps in an HttpOnly cookie of the app's. The app then shows
@@ -22,7 +22,7 @@
 //    hand-off) and runs aui-auth's callback with it in the app's jar, where the flow cookie is: the code is exchanged
 //    with its PKCE verifier, and the app is signed in. iOS often starts a Home Screen app over at its start page when
 //    it comes back, so the code's page may be gone: a page of the shell or the landing page that finds a hand-off
-//    pending (its marker cookie: src/lib/sign-in.ts resumeHandoff) goes back to it.
+//    pending (its marker cookie: src/account/sign-in/sign-in.ts resumeHandoff) goes back to it.
 //
 // Each step is repeatable by the browser that took it: the app's page comes back to its hand-off, and the Safari that
 // continued one can continue it again (back out of accounts, a second tap). Another browser's Continue on a hand-off
@@ -288,7 +288,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     return noStore(new Response(null, { status: 302, headers: { Location: to } }), ...appCookies(request, "", 0));
   }
 
-  // Alto Desktop's /start didn't work (src/lib/sign-in.ts): the browser it opened has nothing to continue.
+  // Alto Desktop's /start didn't work (src/account/sign-in/sign-in.ts): the browser it opened has nothing to continue.
   if (url.pathname === `${HANDOFF}/failed` && method === "GET") {
     const back = sanitizeReturnPath(url.searchParams.get("return"));
     return noStore(

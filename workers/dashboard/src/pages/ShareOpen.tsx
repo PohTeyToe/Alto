@@ -28,7 +28,7 @@ import { bundleUrl } from "../lib/bundle-url";
 import { askLink, joinByLink, noteShellJoin, type LinkGives } from "../lib/backend";
 import { copyOf } from "../../app-moves";
 import { isTeamOnly } from "../../team-apps";
-import { signIn } from "../lib/sign-in";
+import { signIn } from "../account/sign-in/sign-in";
 import { Button } from "../components/Button";
 import { useArmed } from "../components/useArmed";
 import { Avatar } from "../components/Avatar";

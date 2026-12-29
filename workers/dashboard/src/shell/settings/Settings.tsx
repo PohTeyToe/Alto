@@ -12,7 +12,7 @@ import { useAiGateway } from "../../components/useAiGateway";
 import { useArmed } from "../../components/useArmed";
 import { dropKeyCopy, loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../../lib/ai-account";
 import { isUnread, UNREAD_WORDS, useAccount } from "../../lib/cloud";
-import { signIn } from "../../lib/sign-in";
+import { signIn } from "../../account/sign-in/sign-in";
 import { listApps, movedFromOf, onAppsChanged, type AppSummary } from "../../lib/apps";
 import {
   loadAiSettings,

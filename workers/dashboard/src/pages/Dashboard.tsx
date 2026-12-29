@@ -48,7 +48,7 @@ import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, accountNow, isUnread, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
 import { guestDraftsOn } from "../lib/guest";
-import { signIn, signingIn } from "../lib/sign-in";
+import { signIn, signingIn } from "../account/sign-in/sign-in";
 import type { Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
 import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../runtime/live-workers/hosts";

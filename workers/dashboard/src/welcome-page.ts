@@ -38,7 +38,7 @@ export function showWelcome(key: string, leavingMs: number): void {
   });
   // A file dragged in is for Home, which opens it.
   addEventListener("dragenter", (e) => void ((e as DragEvent).dataTransfer?.types.includes("Files") && page.open && page.close()), true);
-  // One sign-in for a double tap (lib/sign-in.ts leave), until the page comes back or the way out was stopped.
+  // One sign-in for a double tap (account/sign-in/sign-in.ts leave), until the page comes back or the way out was stopped.
   const signIn = page.querySelector<HTMLElement>("[data-sign-in]")!;
   signIn.addEventListener("click", (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;

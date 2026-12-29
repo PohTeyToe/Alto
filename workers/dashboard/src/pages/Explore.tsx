@@ -21,7 +21,7 @@ import { listApps, showOnHome } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
 import { standInKeys } from "../lib/public-apps";
 import { failed } from "../lib/say";
-import { signIn } from "../lib/sign-in";
+import { signIn } from "../account/sign-in/sign-in";
 import { useStore } from "../apps/catalog/use-store";
 import type { Shown } from "../apps/catalog/ExploreInfo";
 import { ErrorBoundary } from "../components/ErrorBoundary";

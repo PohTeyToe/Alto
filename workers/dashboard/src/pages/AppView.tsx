@@ -26,7 +26,7 @@ import { focusFrame, opening } from "../runtime/sandbox/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { loadAccount, useAccount, type Account } from "../lib/cloud";
 import { followEntry } from "../files/browser/drive-entry";
-import { signIn } from "../lib/sign-in";
+import { signIn } from "../account/sign-in/sign-in";
 import { isIos } from "../lib/pwa";
 import { linkedPage } from "../lib/shell-paths";
 import { liveFileUrl } from "../files/livefile/protocol";

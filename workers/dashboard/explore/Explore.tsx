@@ -16,7 +16,7 @@ import { SearchPreview, type Found } from "./SearchPreview";
 import { docAt, isLegal, pageAt } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 import { PlacesHere } from "./places";
-import { leave, signIn } from "../src/lib/sign-in";
+import { leave, signIn } from "../src/account/sign-in/sign-in";
 import { FOR_GUESTS } from "../src/lib/public-apps";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import { SOURCE, STORE_NAME } from "../src/name";
@@ -102,7 +102,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   const places = useContext(PlacesHere);
   /**
    * Home for a member (the shell's page alone has one), else sign-in, which comes back to Home. The sign-in drops a
-   * #fragment (a link's key), so it is kept for the shell to put back as it starts (src/lib/sign-in.ts).
+   * #fragment (a link's key), so it is kept for the shell to put back as it starts (src/account/sign-in/sign-in.ts).
    */
   function open(app?: App) {
     // In the shell, signed in: the app is added right here, and one that is here opens.

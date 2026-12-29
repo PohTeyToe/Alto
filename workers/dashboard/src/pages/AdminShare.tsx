@@ -5,7 +5,7 @@ import { useArmed } from "../components/useArmed";
 import { loadCatalog } from "../apps/catalog/catalog";
 import { UNREAD_WORDS, useAccount } from "../lib/cloud";
 import { maySetUp, newPasskey, passkeySign } from "../account/identity/passkey";
-import { signIn } from "../lib/sign-in";
+import { signIn } from "../account/sign-in/sign-in";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import type { AdminChangeView, AdminRole } from "../../../cloud/admin-changes";
 import { useCloudSignIn } from "../lib/accounts";

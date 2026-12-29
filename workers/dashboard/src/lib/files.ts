@@ -14,7 +14,7 @@ import { bytesHash } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { forksOf, mayFork } from "../files/file-fork";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { signedOutOf } from "../runtime/live-workers/saved-hosts";
-import { signIn } from "./sign-in";
+import { signIn } from "../account/sign-in/sign-in";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "../runtime/live-workers/hosts";
 import { getApp, listApps, type AppSummary, type InstalledApp, openedHere, type Opened } from "./apps";
 import { pressedInAlto } from "./first-open";

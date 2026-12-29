@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
 import { onAccount, onAccountChanged, onSignIn, personNow, useAccount } from "../../lib/cloud";
 import { say } from "../../lib/say";
-import { TOLD } from "../../lib/sign-in";
+import { TOLD } from "../../account/sign-in/sign-in";
 
 /** `mode`: one of Chat's (apps/chat/src/modes.ts). `id`: Chat takes each once. */
 export interface Told {

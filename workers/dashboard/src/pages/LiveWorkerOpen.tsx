@@ -3,7 +3,7 @@ import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate } from "react-router";
 import { listApps, openedHere } from "../lib/apps";
 import { CloudError, cloudFile, loadAccount } from "../lib/cloud";
-import { signIn } from "../lib/sign-in";
+import { signIn } from "../account/sign-in/sign-in";
 import { hostInSentence, installRef, liveFileForLiveWorker } from "../lib/files";
 import { listLiveFiles } from "../lib/live-files";
 import type { HostFile } from "../runtime/live-workers/hosts";

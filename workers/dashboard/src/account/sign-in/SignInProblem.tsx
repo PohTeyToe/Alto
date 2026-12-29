@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAccount } from "../../lib/cloud";
-import { signIn } from "../../lib/sign-in";
+import { signIn } from "./sign-in";
 import { signInProblem } from "./sign-in-problem";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { useCloudSignIn } from "../../lib/accounts";

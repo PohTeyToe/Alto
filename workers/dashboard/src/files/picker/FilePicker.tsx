@@ -10,7 +10,7 @@ import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/Icon";
 import type { InstalledApp } from "../../lib/apps";
 import { filesUnread, useAccount, type CloudFolder } from "../../lib/cloud";
-import { signIn } from "../../lib/sign-in";
+import { signIn } from "../../account/sign-in/sign-in";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { isServerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
