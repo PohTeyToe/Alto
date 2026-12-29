@@ -20,8 +20,9 @@ import { createHash, createPublicKey, sign, verify, type KeyObject } from "node:
 const FIRST_KEY = "MCowBQYDK2VwAyEAukeRa/6cE7UwdLIupxwQHpZsg6okn9Pu2NbcqYKDscM=";
 
 /**
- * The backup key's public half, in the same form, with its fingerprint in this comment. Its private half is offline, in
- * 1Password. Not made yet: undefined, never a stand-in, since a stand-in is a key somebody may be able to sign for.
+ * The backup key's public half, in the same form, with its fingerprint in this comment. Its private half is in its
+ * owner's Bitwarden, encrypted with a code that is only on paper. Not made yet: undefined, never a stand-in, since a
+ * stand-in is a key somebody may be able to sign for.
  */
 const BACKUP_KEY: string | undefined = undefined;
 
