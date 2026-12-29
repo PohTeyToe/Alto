@@ -1,7 +1,6 @@
 // A card on an app's start page (start-pane.tsx): a tile with a page on it, over a name and a line about it. The app's
 // files are these, and what a new file can start from (the manifest's alto.templates).
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Carousel } from "alto-ui/kit/carousel";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AppIcon } from "../../components/app-icon";
 import { Skeleton } from "../../components/skeleton-reveal";
 import { useLiveFile, WIDGET_SCALE, type WidgetState } from "../../files/browser/file-widgets";
@@ -40,7 +39,7 @@ function TemplatePage({ app, template, onState }: { app: InstalledApp; template:
 
 /** `live`: the page is there to be seen, so its card shows the template itself. */
 function TemplateCard({ app, template, live, disabled, onStart }: { app: InstalledApp; template: AppTemplate; live: boolean; disabled: boolean; onStart: () => void }) {
-  const card = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLLIElement>(null);
   const [seen, setSeen] = useState(false);
   const [state, setState] = useState<WidgetState>();
   useEffect(() => {
@@ -49,8 +48,8 @@ function TemplateCard({ app, template, live, disabled, onStart }: { app: Install
     return () => sees.disconnect();
   }, []);
   return (
-    // `isolate`: the row's arrows stay over the page.
-    <div ref={card} className={`${cardItem} isolate`}>
+    // `isolate`: the page's bar stays over it.
+    <li ref={card} className={`${cardItem} isolate`}>
       <button type="button" className={cardButton} disabled={disabled} aria-label={`New file from ${template.name}`} onClick={onStart}>
         <span className={cardTile}>
           {live && state !== "failed" && state !== "still" ? (
@@ -63,31 +62,18 @@ function TemplateCard({ app, template, live, disabled, onStart }: { app: Install
       {live && seen && <TemplatePage app={app} template={template} onState={setState} />}
       <span className={cardName}>{template.name}</span>
       <span className={cardMeta}>Template</span>
-    </div>
+    </li>
   );
 }
 
-/** What a new file can start from, in one row whose cards are as wide as the files' under it. A press makes one that opens at the template's page, where the app fills it in. */
+/** What a new file can start from, as cards beside each other like the files'. A press makes one that opens at the template's page, where the app fills it in. */
 export function TemplateCards({ app, templates, live, disabled, onStart }: { app: InstalledApp; templates: readonly AppTemplate[]; live: boolean; disabled: boolean; onStart: (template: AppTemplate) => void }) {
-  const row = useRef<HTMLDivElement>(null);
-  /** As many at a time as cardGrid has across: its narrowest card and its gap. */
-  const [show, setShow] = useState(4);
-  useLayoutEffect(() => {
-    const measure = () => setShow(Math.max(1, Math.floor((row.current!.clientWidth + 16) / (168 + 16))));
-    measure();
-    const sizes = new ResizeObserver(measure);
-    sizes.observe(row.current!);
-    return () => sizes.disconnect();
-  }, []);
   return (
-    // The kit's buttons are without the shell's own look of one, a pill.
-    <div ref={row} className="mt-6 [--foot:48px] [&_.glass-btn>button]:p-0 [&_.glass-btn>button]:border-0 [&_.glass-btn>button]:bg-transparent [&_.glass-btn>button]:text-kit-ink">
-      <Carousel label="Templates" show={show} over>
-        {templates.map((t) => (
-          <TemplateCard key={t.path} app={app} template={t} live={live} disabled={disabled} onStart={() => onStart(t)} />
-        ))}
-      </Carousel>
-    </div>
+    <ul className={`${cardGrid} mt-6`} aria-label="Templates">
+      {templates.map((t) => (
+        <TemplateCard key={t.path} app={app} template={t} live={live} disabled={disabled} onStart={() => onStart(t)} />
+      ))}
+    </ul>
   );
 }
 

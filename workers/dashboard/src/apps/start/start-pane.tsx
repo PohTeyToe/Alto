@@ -15,6 +15,7 @@ import { Icon } from "../../components/icon";
 import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
 import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../files/browser/file-widgets";
 import { ago } from "alto-ui/ago";
+import { Strip } from "alto-ui/kit/strip";
 import { escapes } from "alto-ui/keys";
 import { chooses, choosesAll, useMarquee } from "alto-ui/marquee";
 import { asQueued, isDevBuild, type InstalledApp } from "../records/model";
@@ -22,6 +23,7 @@ import { getApp, onAppsChanged } from "../records/store";
 import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../../files/app-scope";
 import { canRename, changeFile } from "../../files/change-file";
 import { useAccount } from "../../account/session";
+import { useKept } from "../../platform/storage/use-kept";
 import { openApp } from "../../files/opening/open-app";
 import { removeListed } from "../../files/library";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
@@ -44,7 +46,6 @@ import { ready } from "../../lib/opening";
 import { NewFilePanel } from "./new-file-panel";
 import { appManifest, servesMcp } from "../bundles/manifest";
 import { AppCover, CardPage, TemplateCards, cardButton, cardGrid, cardItem, cardMeta, cardName, cardTile } from "./cards";
-import { Separator } from "alto-ui/kit/separator";
 import { takesUpdates } from "../updates/updates";
 import { useFiles } from "../../files/listing/use-files";
 import { LazyPart } from "../../components/error-boundary";
@@ -119,6 +120,8 @@ const barWord = "h-7 flex items-center gap-1.5 py-0 pr-2 border-0 rounded-full b
 /** Remove in that toolbar, an icon button in the design system's destructive colours (kit.css .send.is-stop): dark red on the lightest red. */
 const barRemove = "[&&]:bg-kit-danger-soft [--bar-icon:var(--kit-danger-ink)] [--bar-hover:color-mix(in_srgb,var(--kit-danger-soft),var(--danger-solid)_6%)] [--bar-press:color-mix(in_srgb,var(--kit-danger-soft),var(--danger-solid)_12%)] [&&]:focus-visible:bg-(color:--bar-hover)";
 
+/** The person's files of the app, by their extension where that is a plural: "Your pages", "Your slides", but no "Your canvas". */
+const filesCalled = ({ extension }: InstalledApp) => (extension && /[^aisu]s$/.test(extension) ? `Your ${extension}` : "Your files");
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -126,8 +129,9 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * A file-based app's start page: what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing. It is over Home's wallpaper, as a new tab's page
  * is, and has a bar over it: at its start the app, which opens a panel beside the page with Info, Updates, Tools and Permissions
- * as tabs (shell/panels/page-panels.tsx), and at its end Pin, Download, Fork, Hide from Home, Remove, Search and Filter, and New, which has a panel too.
- * Under it is every file of the app on every host and here as a grid of cards: its home file,
+ * as tabs (shell/panels/page-panels.tsx), and at its end Pin, Download, Fork, Hide from Home, Remove, and New, which has a panel too.
+ * Under it are two tabs, the files and the templates (an app without any has the one), with Search and Filter at the end of their row.
+ * The files are every one of the app on every host and here, as a grid of cards: its home file,
  * the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
  * tab into the file, in its place. Under the pointer a card has Pin and More: Select, Share, Rename, Move to
  * folder and Delete (which asks first), as the Files app does them. A drag over the ground selects the cards it crosses, as on
@@ -150,7 +154,9 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const [stays, setStays] = useState(false);
   const [where, setWhere] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState("");
-  /** What Filter leaves: undefined for everything, else one of `kinds`. */
+  /** Whether the files or the templates are in front, as it was left. */
+  const [tab, setTab] = useKept<"files" | "templates">(`alto:start-tab ${appId}`, "files");
+  /** What Filter leaves of the files: undefined for everything, else one of `kinds`. */
   const [only, setOnly] = useState<string>();
   /** Filter's menu is open, at its button. */
   const [filterAt, setFilterAt] = useState<HTMLElement | null>(null);
@@ -274,16 +280,13 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     const opened = (o: Own) => o.entry.openedAt ?? 0;
     return [...new Set([...named.filter((o) => o.file.home), ...recent, ...[...named].sort((a, b) => opened(b) - opened(a))])];
   }, [own]);
-  /** The bar's other groups: where it is short, as on a phone, the open search takes their room. */
-  const besides = `${floatBar} ${finding ? "@max-[440px]:hidden" : ""}`;
-  /** What Filter can leave: the templates, the files, or those in one place, of the ones there are. */
+  /** What Filter can leave: the files in one place, of the ones there are. */
   const kinds = useMemo(() => {
     const saved = all.filter((o) => !o.file.draft);
     const hosts = [...new Set(saved.map((o) => o.file.host))];
     const inFolders = [...new Set(saved.flatMap((o) => o.entry.folder || []))].sort((a, b) => a.localeCompare(b));
     const drafts = saved.length < all.length;
     return {
-      what: templates?.length ? [{ id: "templates", label: "Templates" }, { id: "files", label: "Your files" }] : [],
       where: [
         ...(hosts.length + Number(drafts) > 1 ? hosts.map((h) => ({ id: `host ${h}`, label: hostLabel(h), has: (o: Own) => !o.file.draft && o.file.host === h })) : []),
         ...(drafts && hosts.length ? [{ id: "drafts", label: "Drafts", has: (o: Own) => !!o.file.draft }] : []),
@@ -291,16 +294,17 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
       ],
       folders: inFolders.map((f) => ({ id: `folder ${f}`, label: f, has: (o: Own) => !o.file.draft && (o.entry.folder === f || o.entry.folder.startsWith(`${f}/`)) })),
     };
-  }, [all, templates]);
+  }, [all]);
   const spots = [...kinds.where, ...kinds.folders];
   // One that is gone since, as a folder may be, leaves everything.
-  const kind = [...kinds.what, ...spots].find((k) => k.id === only)?.id;
-  const holds = spots.find((k) => k.id === kind)?.has;
-  // Search and Filter pick among the templates and the files alike.
+  const spot = spots.find((k) => k.id === only);
+  const inTemplates = tab === "templates" && !!templates?.length;
+  // Search is of the tab in front. The templates have no places to filter by.
+  const kind = inTemplates ? undefined : spot?.id;
   const q = search.trim().toLowerCase();
   const narrowed = !!q || !!kind;
-  const starts = kind && kind !== "templates" ? [] : (templates?.filter((t) => t.name.toLowerCase().includes(q)) ?? []);
-  const shown = kind === "templates" ? [] : all.filter((o) => (!holds || holds(o)) && (!q || [o.entry.name, o.entry.folder].some((s) => s.toLowerCase().includes(q))));
+  const starts = templates?.filter((t) => t.name.toLowerCase().includes(q)) ?? [];
+  const shown = inTemplates ? [] : all.filter((o) => (!spot || spot.has(o)) && (!q || [o.entry.name, o.entry.folder].some((s) => s.toLowerCase().includes(q))));
 
   // On its start page, the app is open: it is in the sidebar's Recents (lib/opened-apps.ts), however the page was come to.
   const here = app?.id;
@@ -592,43 +596,22 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
               </Tooltip>
             </div>
             <div className="relative z-1 flex-none flex items-center gap-1.5 @max-[440px]:gap-1">
-              <div className={besides}>
+              <div className={floatBar}>
                 <PinButton className={barFocus} pinned={pins.includes(pin)} name={app.name} onChange={(on) => setPinned(pin, on)} />
               </div>
               {/* An app from a website has no file to save or fork. */}
               {!app.remote && (
-                <div role="group" aria-label={`${app.name} itself`} className={besides}>
+                <div role="group" aria-label={`${app.name} itself`} className={floatBar}>
                   <IconButton icon="download-01" label={`Download ${app.name}`} tip="Download" className={barFocus} onClick={() => void downloadApp(app.id).catch((e: unknown) => setFailed(why(e)))} />
                   <IconButton icon="git-fork" label={`Fork ${app.name}`} tip="Fork" className={barFocus} onClick={() => void add.fork(app).catch((e: unknown) => setFailed(why(e)))} />
                 </div>
               )}
-              <div role="group" aria-label={`Hide or remove ${app.name}`} className={besides}>
+              <div role="group" aria-label={`Hide or remove ${app.name}`} className={floatBar}>
                 {home !== null && (
                   // Its place is kept till Home is read.
                   <IconButton icon={home?.icon ?? "view-off"} label={home?.label ?? "Hide from Home"} tip={home?.label} className={`${barFocus} ${home ? "" : "invisible"}`} onClick={() => home?.change()} />
                 )}
                 <IconButton icon="delete-02" label={`Remove ${app.name}`} tip="Remove" className={`${barFocus} ${barRemove}`} onClick={() => void remove()} />
-              </div>
-              <div role="group" aria-label="Search and filter" className={floatBar}>
-                {/* The search opens in the bar, and closing it shows everything again. */}
-                {finding && (
-                  <input
-                    autoFocus
-                    type="text"
-                    className="start-filter w-36 max-desk:w-24 h-7 min-w-0 m-0 py-0 px-2 border-0 rounded-full bg-transparent text-kit-ink text-ui outline-none [box-shadow:none] placeholder:text-kit-ink-2"
-                    placeholder="Search"
-                    aria-label={templates ? "Search templates and files" : "Search files"}
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (!escapes(e)) return;
-                      e.preventDefault();
-                      find(false);
-                    }}
-                  />
-                )}
-                <IconButton icon={finding ? "cancel-01" : "search-01"} label={finding ? "Close search" : "Search"} tip={finding ? "Close" : "Search"} className={barFocus} onClick={() => find(!finding)} />
-                <IconButton icon="filter-horizontal" label={kind ? "Filter, on" : "Filter"} tip="Filter" data-badge={kind ? "on" : "off"} aria-haspopup="menu" aria-expanded={!!filterAt} className={barFocus} onClick={(e) => setFilterAt(filterAt ? null : e.currentTarget)} />
               </div>
               <div className={floatBar}>
                 {/* Its place is kept till it is known where new files go. */}
@@ -655,14 +638,9 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
           </div>
           {filterAt && (
             <Menu label="Filter" anchor={filterAt} align="end" width={200} onClose={() => setFilterAt(null)}>
-              {kinds.what.length + spots.length > 0 ? (
-                <MenuItem checked={!kind} onClick={() => setOnly(undefined)}>
-                  Everything
-                </MenuItem>
-              ) : (
-                <MenuItem disabled>Nothing to filter yet</MenuItem>
-              )}
-              {kinds.what.map(filterItem)}
+              <MenuItem checked={!kind} onClick={() => setOnly(undefined)}>
+                Everything
+              </MenuItem>
               {kinds.where.length > 0 && <MenuSeparator />}
               {kinds.where.map(filterItem)}
               {kinds.folders.length > 0 && (
@@ -713,8 +691,42 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                 Loading files on {new Intl.ListFormat("en").format(waiting.map(hostInSentence))}…
               </p>
             )}
-            {starts.length > 0 && (
-              <>
+            {/* As the tabs of the app's panel, their tint clear, for a wallpaper under it. On a phone the open search takes their room. */}
+            <div className="mt-4 h-8 flex items-center justify-end gap-2">
+              <div className={`flex-1 min-w-0 [--kit-hover:color-mix(in_srgb,var(--kit-ink)_8%,transparent)] ${finding ? "@max-[440px]:hidden" : ""}`}>
+                <Strip
+                  named
+                  label={app.name}
+                  tabs={[{ id: "files", fixed: true, body: <span>{filesCalled(app)}</span> }, ...(templates?.length ? [{ id: "templates", fixed: true, body: <span>Templates</span> }] : [])]}
+                  value={inTemplates ? "templates" : "files"}
+                  onChange={(to) => setTab(to === "templates" ? to : "files")}
+                />
+              </div>
+              <div role="group" aria-label="Search and filter" className={floatBar}>
+                {/* The search opens here, and closing it shows everything again. */}
+                {finding && (
+                  <input
+                    autoFocus
+                    type="text"
+                    className="start-filter w-36 max-desk:w-24 h-7 min-w-0 m-0 py-0 px-2 border-0 rounded-full bg-transparent text-kit-ink text-ui outline-none [box-shadow:none] placeholder:text-kit-ink-2"
+                    placeholder="Search"
+                    aria-label={inTemplates ? "Search templates" : "Search files"}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (!escapes(e)) return;
+                      e.preventDefault();
+                      find(false);
+                    }}
+                  />
+                )}
+                <IconButton icon={finding ? "cancel-01" : "search-01"} label={finding ? "Close search" : "Search"} tip={finding ? "Close" : "Search"} className={barFocus} onClick={() => find(!finding)} />
+                <IconButton icon="filter-horizontal" label={kind ? "Filter, on" : "Filter"} tip="Filter" disabled={inTemplates || !spots.length} data-badge={kind ? "on" : "off"} aria-haspopup="menu" aria-expanded={!!filterAt} className={barFocus} onClick={(e) => setFilterAt(filterAt ? null : e.currentTarget)} />
+              </div>
+            </div>
+            <div role="tabpanel" aria-label={inTemplates ? "Templates" : "Files"}>
+            {inTemplates ? (
+              starts.length ? (
                 <TemplateCards
                   app={app}
                   templates={starts}
@@ -727,15 +739,12 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                         run(() => makeFile(app, { host: where!, folder: "", name: where === CLOUD && startsAsDraft(app) ? "" : t.name }), false, cleanAppPath(t.path))
                   }
                 />
-                {/* It shows on any wallpaper. None when the filter leaves no file under it. */}
-                {(!narrowed || shown.length > 0) && (
-                  <div className="mt-8 mb-2 [--line-2:color-mix(in_srgb,var(--kit-ink)_16%,transparent)]">
-                    <Separator />
-                  </div>
-                )}
-              </>
-            )}
-            {!own ? (
+              ) : (
+                <div className={alone}>
+                  <p>Nothing matches.</p>
+                </div>
+              )
+            ) : !own ? (
               !listError && (
               // The files' cards, on their way.
               <SkeletonWait label="Loading files" className="start-section mt-6">
@@ -757,7 +766,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                   {shown.map((o) => card(app, o))}
                 </ul>
                 <FileWidgets widgets={widgets} paused={false} onState={onPreview} />
-                {(needsAccount || (shown.length === 0 && !waiting.length)) && !(narrowed && starts.length) && (
+                {(needsAccount || (shown.length === 0 && !waiting.length)) && (
                   <div className={alone}>
                     <p>{needsAccount ? accountNeeded(app) : narrowed ? "Nothing matches." : "No files yet."}</p>
                     {!all.length && !narrowed && <Button onClick={() => (needsAccount ? signIn(`/apps/${id}`) : panels.show("new"))}>{needsAccount ? "Sign in" : "New"}</Button>}
@@ -841,6 +850,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                 )}
               </section>
             )}
+            </div>
           </div>
           </div>
           {!onPick && (
