@@ -25,7 +25,9 @@ import {
   type LanguageBytes,
 } from "./history";
 import { parentsOf, treeOf } from "./links";
-import { indexPack, type ObjectType, type PackEntries } from "./pack";
+import { indexPack } from "./pack";
+import type { ObjectType } from "./pack-format";
+import type { PackEntries } from "./pack-index";
 import { GITDIR, RefClash, validRef } from "./refs";
 import { readTree, treeBytes, unsafeName } from "./tree";
 
@@ -80,7 +82,7 @@ export interface Entry {
 export const OBJECT_MAX = 16 * 1024 * 1024;
 /**
  * The most a whole blob may be in a pack taken in: one past OBJECT_MAX (a real repository's GIF or video) is named as
- * it inflates, never held whole (pack.ts), so it costs the push its pack's bytes and the work of inflating and hashing
+ * it inflates, never held whole (indexPack), so it costs the push its pack's bytes and the work of inflating and hashing
  * it, counted. GitHub refuses files past 100 MB too. Such a blob is sent to clones as it's stored, but no delta may
  * build on it, and the app doesn't show it.
  */
@@ -543,7 +545,7 @@ export class Repo<F extends GitFs = GitFs> {
   /**
    * Stores a packfile as it came, with its index, so its objects are the repository's. A pack that's malformed, thin (a delta on an object outside it), holds an object over
    * OBJECT_MAX (a whole blob over BLOB_MAX), chains deltas deeper than DEPTH_MAX or is more work than PACK_BUDGET
-   * throws PackError (pack.ts), having stored nothing. A server takes a push's pack from where it streamed in instead
+   * throws PackError, having stored nothing. A server takes a push's pack from where it streamed in instead
    * (backend/intake.ts).
    */
   async storePack(pack: Uint8Array): Promise<void> {

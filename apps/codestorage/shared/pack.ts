@@ -39,22 +39,37 @@
 //
 // It writes nothing: the caller keeps the pack and stores this index once both
 // are known good.
-import { ZStream, Z_BLOCK, Z_BUF_ERROR, Z_OK, Z_STREAM_END, zlibInflate, zlibInflateInit2, zlibInflateReset } from "pako";
+import { ZStream, zlibInflateInit2 } from "pako";
+import {
+  applyDelta,
+  bad,
+  BLOB,
+  BLOCK_COST,
+  bytesSource,
+  crcOn,
+  deltaSizes,
+  INFLATE_COST,
+  inflateInto,
+  MB,
+  mb,
+  OBJECT_COST,
+  OFS_DELTA,
+  PackError,
+  PackReader,
+  READ_COST,
+  REF_DELTA,
+  tooBig,
+  TYPES,
+  type Base,
+  type ObjectType,
+  type PackSource,
+} from "./pack-format";
+import { compareIds, sortByKey, writePackIndex, type PackEntries } from "./pack-index";
 import { Sha1 } from "./sha1";
 
-/** A pack git or a person sent that can't be taken in; the message says why, for git's "unpack" line. */
-export class PackError extends Error {}
-
-export type ObjectType = "commit" | "tree" | "blob" | "tag";
-
-/** An object's type and bytes. */
-type Base = { type: ObjectType; bytes: Uint8Array };
-
-const MB = 1024 * 1024;
-
 /**
- * The most work taking in one pack may be (see the top). A LiveWorker has 5 s of CPU a request (LIMITS.cpuMs,
- * workers/cloud/platform/config.ts). In workerd on an M-series Mac, the slowest pack taken in took 1.1 s (250k tiny objects), and packs
+ * The most work taking in one pack may be (see the top). A LiveWorker has 5 s of CPU a request (LIMITS.cpuMs).
+ * In workerd on an M-series Mac, the slowest pack taken in took 1.1 s (250k tiny objects), and packs
  * past it (deltas that each copy 1 or 16 MB, 16 MB blobs of zeros, a 16 MB blob of 65k dynamic blocks or behind 2 MB
  * of empty ones made again for each of 40 deltas, 500k tiny objects) were refused within 1 s; the slowest kind, one
  * block of 16 MB of 3-byte matches made again for each of 60 deltas, in 1.9 s. Honest pushes of 11 MB of real
@@ -63,35 +78,10 @@ const MB = 1024 * 1024;
 const PACK_BUDGET = 2048 * MB;
 
 /**
- * What one object costs besides its bytes, counted each time it is taken in, made or looked for. In workerd a pack of
- * 500k tiny objects took 2.2 s, 4.4 µs each: about what 8 KB of a large object takes. So a pack of a million tiny
- * objects, or one that makes the same tiny objects again and again, is held to the budget's time too.
- */
-export const OBJECT_COST = 8 * 1024;
-
-/** What a byte inflated costs, in bytes a delta copies: pako makes about 1 GB/s of zeros where a copy and its SHA-1 run at 2.9 GB/s. */
-export const INFLATE_COST = 3;
-
-/** What a byte of zlib data read costs, in bytes a delta copies: pako reads empty stored blocks at about 370 MB/s. */
-export const READ_COST = 8;
-
-/**
- * What a deflate block past an object's first costs besides its bytes, in bytes a delta copies, each time it's
- * inflated: pako builds a dynamic block's tables for it, about 1.2 µs. zlib writes a block for every 16k symbols or so
- * (the honest pushes above had next to none past the first); blocks that each make one 258-byte match keep pace with
- * what they read, so only their count shows what they cost. In node, a 16 MB blob of 65k of them made again 40 times
- * took 3.9 s and counted 12.6 GB.
- */
-export const BLOCK_COST = 4 * 1024;
-
-/**
  * The deepest a chain of deltas may be: git's own (pack.depth), which pack-objects keeps to even for deltas it reuses,
  * so git never sends deeper. Reading an object at the end of a chain makes each object up it.
  */
 const DEPTH_MAX = 50;
-
-/** What a byte costs to deflate (fflate: about 90 MB/s of random data): a fetch's pack, made of objects (backend/fetch.ts). */
-export const DEFLATE_COST = 32;
 
 /**
  * What a byte of the pack fetched from where it's stored costs, besides reading it (READ_COST): a part is copied out
@@ -99,10 +89,7 @@ export const DEFLATE_COST = 32;
  */
 const FETCH_COST = 1;
 
-/** Parts of the pack held at once (PackReader): the walk reads them in order, and bases are mostly near their deltas. */
-const PARTS_HELD = 8;
-
-/** What a byte of a blob too big to hold costs to name as it inflates, besides inflating it: sha1.ts runs at about 430 MB/s. */
+/** What a byte of a blob too big to hold costs to name as it inflates, besides inflating it: Sha1 runs at about 430 MB/s. */
 const HASH_COST = 7;
 
 /** How much of a blob too big to hold is made at a time. */
@@ -111,89 +98,10 @@ const WINDOW = 256 * 1024;
 /** Objects in buffers of their own, given back to a Pool once nothing holds them; smaller ones are left to the runtime. */
 const POOL_MIN = 64 * 1024;
 
-const TYPES: (ObjectType | undefined)[] = [undefined, "commit", "tree", "blob", "tag"];
-const BLOB = 3;
-const OFS_DELTA = 6;
-const REF_DELTA = 7;
 const enc = new TextEncoder();
-// Sizes in MB to a tenth: an object's rounded up, the limit's down, so one over it never reads as the same.
-const mb = (n: number, round: (x: number) => number) => `${round((n / MB) * 10) / 10} MB`;
-const bad = (why: string) => new PackError(`bad pack: ${why}`);
-const tooBig = (what: string, size: number, max: number) => new PackError(`${what} of ${mb(size, Math.ceil)} is over the ${mb(max, Math.floor)} limit for one object`);
 const overBudget = () => new PackError("this pack is more work to take in than one push may be: push fewer commits at a time");
 const tooBigBase = (size: number, max: number) =>
   new PackError(`a delta builds on a blob of ${mb(size, Math.ceil)}, over the ${mb(max, Math.floor)} limit for a delta's base: repack with git -c core.bigFileThreshold=${Math.floor(max / MB)}m repack -adF, then push again`);
-
-const CRC = new Int32Array(256).map((_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c;
-});
-/** A CRC-32 as it runs (from -1), taken on over `b`; its value is (c ^ -1) >>> 0. */
-function crcOn(c: number, b: Uint8Array): number {
-  for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8);
-  return c;
-}
-
-/** A pack's bytes, `size` in all, in parts: part(i) is its bytes from i × `partSize`, `partSize` of them but the last. */
-export interface PackSource {
-  size: number;
-  partSize: number;
-  part(i: number): Uint8Array;
-}
-
-/** A pack held whole, as one part. */
-const bytesSource = (bytes: Uint8Array): PackSource => ({ size: bytes.byteLength, partSize: Math.max(1, bytes.byteLength), part: () => bytes });
-
-/** A pack's bytes by place, from its source, PARTS_HELD parts held at a time; `fetched` is told of each part fetched, by its size. */
-class PackReader {
-  #held = new Map<number, Uint8Array>();
-  #last = -1;
-  #lastPart: Uint8Array = new Uint8Array();
-  readonly size: number;
-  readonly partSize: number;
-  constructor(
-    private source: PackSource,
-    private fetched: (bytes: number) => void = () => {},
-  ) {
-    this.size = source.size;
-    this.partSize = source.partSize;
-  }
-
-  /** Part `i`. */
-  part(i: number): Uint8Array {
-    if (i === this.#last) return this.#lastPart;
-    let p = this.#held.get(i);
-    if (p) this.#held.delete(i);
-    else {
-      p = this.source.part(i);
-      this.fetched(p.byteLength);
-      while (this.#held.size >= PARTS_HELD) this.#held.delete(this.#held.keys().next().value!);
-    }
-    this.#held.set(i, p);
-    [this.#last, this.#lastPart] = [i, p];
-    return p;
-  }
-
-  byte(at: number): number {
-    const i = Math.floor(at / this.partSize);
-    return this.part(i)[at - i * this.partSize]!;
-  }
-
-  /** Bytes `from` to `to`: a view when they're in one part, else a copy. */
-  bytes(from: number, to: number): Uint8Array {
-    const i = Math.floor(from / this.partSize);
-    const j = Math.floor((to - 1) / this.partSize);
-    if (i === j || to <= from) return this.part(i).subarray(from - i * this.partSize, to - i * this.partSize);
-    const out = new Uint8Array(to - from);
-    for (let k = i; k <= j; k++) {
-      const lo = Math.max(from, k * this.partSize);
-      const hi = Math.min(to, (k + 1) * this.partSize);
-      out.set(this.part(k).subarray(lo - k * this.partSize, hi - k * this.partSize), lo - from);
-    }
-    return out;
-  }
-}
 
 /**
  * Buffers for objects, given back once nothing holds them, so the next of about their size is made in one: the runtime
@@ -248,275 +156,6 @@ function objectBuffer(pool: Pool, type: ObjectType, size: number): [Uint8Array<A
   const out = pool.take(head.byteLength + size);
   out.set(head);
   return [out, head.byteLength];
-}
-
-/** A whole object's entry header: its type and size (4 bits, then 7 a byte). */
-function entryHeader(type: ObjectType, size: number): Uint8Array {
-  const out = [(TYPES.indexOf(type) << 4) | (size % 16)];
-  for (let rest = Math.floor(size / 16); rest; rest = Math.floor(rest / 128)) {
-    out[out.length - 1] |= 0x80;
-    out.push(rest % 128);
-  }
-  return Uint8Array.from(out);
-}
-
-/** zlib data given to pako at a time, so how far it has read is checked as it goes. */
-const ZLIB_STEP = 4 * 1024;
-/** Where inflating goes once its object is full: a byte there means the object inflates past its size. */
-const past = new Uint8Array(1);
-
-/**
- * Inflates the zlib data at `at` of `pack` into `out` from `from`, which it must fill exactly, never past it; `block` is called
- * for each deflate block after the first (OBJECT_COST counts one). Where the data ends.
- *
- * Its zlib data may be no longer than any zlib could need for what it makes (`size`): `size`, `size / 8 + size / 64`
- * more and 64 bytes, zlib-ng's own bound (at level 1 it writes every byte as a static-Huffman literal, up to 9 bits,
- * with no stored fallback; git built with it, as Fedora's is, writes incompressible data 5.5% larger); nor may it run
- * ahead of what it has made by more than that and 1 KB (room for a dynamic block's tables, which come before what the
- * block makes). git never pads; more padding than that is refused, and what fits is blocks, counted (BLOCK_COST:
- * pako's own push() inflates to the end, so this drives its inflate() a block at a time, straight into `out`). It
- * reads no further than `end`: in a pack, its trailing checksum.
- *
- * With `sink`, the object is `size` bytes and `out` (from `from`) a window it's made in a part at a time, each part
- * handed to `sink` as the window fills: so an object too big to hold is never held whole. With `crc`, the zlib data
- * read is taken into its CRC-32 (crc.c, as it runs) as it's read, so a pack's entries are read once for both.
- */
-function inflateInto(
-  strm: ZStream,
-  pack: PackReader,
-  at: number,
-  out: Uint8Array<ArrayBuffer>,
-  from: number,
-  block: () => void,
-  end = pack.size - 20,
-  sink?: { size: number; take(part: Uint8Array): void },
-  crc?: { c: number },
-): number {
-  const size = sink ? sink.size : out.byteLength - from;
-  const slack = Math.floor(size / 8) + Math.floor(size / 64);
-  const longest = size + slack + 64;
-  const ahead = slack + 1024;
-  // One stream for the pack, started again for each object: its window and tables made once. zlib's inflateReset
-  // leaves the window to be taken up again at its full size; pako's port sizes it only when it makes one, so it's
-  // sized here (or a match into an earlier block is "too far back").
-  zlibInflateReset(strm);
-  if (strm.state.window) Object.assign(strm.state, { wsize: 1 << 15, whave: 0, wnext: 0 });
-  // Its input is the part it's in, a step at a time; `base` is where that part starts in the pack. pako takes up a new
-  // input on each call (and gives back unused bytes only of the call's own input), so a step may start a new part.
-  let base = 0;
-  strm.avail_in = 0;
-  strm.output = out;
-  strm.next_out = from;
-  /** What the object makes past the room given so far. */
-  let left = size;
-  const room = () => {
-    const n = Math.min(left, out.byteLength - from);
-    left -= n;
-    return n;
-  };
-  strm.avail_out = room();
-  // Never past `end`, nor past the longest its data may be.
-  const stop = Math.min(end, at + longest);
-  let fed = at;
-  /** Where the CRC has got to: what zlib read, which is in the part it reads now (it gives back only its own input). */
-  let summed = at;
-  /** Calls in a row that read, made and ended nothing: twice with nothing more to give it, it needs more than it may have. */
-  let idle = 0;
-  let boundaries = 0;
-  for (;;) {
-    if (strm.avail_in === 0 && fed < stop) {
-      const i = Math.floor(fed / pack.partSize);
-      base = i * pack.partSize;
-      const part = pack.part(i);
-      const next = Math.min(stop, fed + ZLIB_STEP, base + part.byteLength);
-      strm.input = part;
-      strm.next_in = fed - base;
-      strm.avail_in = next - fed;
-      fed = next;
-    }
-    const [read, made] = [strm.total_in, strm.total_out];
-    const status = zlibInflate(strm, Z_BLOCK);
-    if (crc && base + strm.next_in > summed) {
-      crc.c = crcOn(crc.c, strm.input.subarray(summed - base, strm.next_in));
-      summed = base + strm.next_in;
-    }
-    if (status === Z_STREAM_END) break;
-    if (status !== Z_OK && status !== Z_BUF_ERROR) throw bad(strm.msg || "an object's data isn't zlib");
-    if (strm.output === past && strm.next_out) throw bad("an object inflates past the size its header gives");
-    const ended = (strm.data_type & 128) !== 0;
-    // It stops after zlib's header, and at the end of each block, the last one's flagged (64): so the stops between
-    // are the blocks after the first.
-    if (ended && !(strm.data_type & 64) && boundaries++) block();
-    if (strm.total_in > strm.total_out + ahead) throw bad("an object's zlib data runs on without making what it reads");
-    if (strm.avail_out === 0) {
-      // The window full: to `sink`, and made again from its start while the object has more to make.
-      sink?.take(out.subarray(from, strm.next_out));
-      if (left) {
-        strm.next_out = from;
-        strm.avail_out = room();
-      } else {
-        strm.output = past;
-        strm.next_out = 0;
-        strm.avail_out = 1;
-      }
-    }
-    idle = ended || strm.total_in !== read || strm.total_out !== made ? 0 : idle + 1;
-    if (idle >= 2 && strm.avail_in === 0 && fed >= stop) {
-      throw bad(stop < end ? "an object's zlib data is longer than its size could need" : "an object's data is cut off");
-    }
-  }
-  if (strm.output === past && strm.next_out) throw bad("an object inflates past the size its header gives");
-  if (strm.total_out !== size) throw bad("an object inflates to less than its header gives");
-  // The last of the window, if it ended before the window filled.
-  if (sink && strm.output === out) sink.take(out.subarray(from, strm.next_out));
-  return base + strm.next_in;
-}
-
-/** What a delta starts with: the size of the base it needs, the size it makes, and where its instructions start. */
-export function deltaSizes(delta: Uint8Array): [number, number, number] {
-  let i = 0;
-  const varint = () => {
-    let n = 0;
-    let c: number;
-    let shift = 0;
-    do {
-      if (i >= delta.byteLength) throw bad("a delta is cut off");
-      if (shift >= 64) throw bad("a delta's size is too long");
-      c = delta[i++];
-      n += (c & 0x7f) * 2 ** shift;
-      shift += 7;
-    } while (c & 0x80);
-    return n;
-  };
-  return [varint(), varint(), i];
-}
-
-/**
- * `delta` applied to `base`: the object, never more than `max` bytes, in the buffer `buffer` sets aside for its size
- * (from where it starts there).
- */
-function applyDelta(delta: Uint8Array, base: Uint8Array, max: number, buffer: (size: number) => [Uint8Array, number]): [Uint8Array, number] {
-  const [baseSize, size, start] = deltaSizes(delta);
-  if (baseSize !== base.byteLength) throw bad("a delta's base isn't the size the delta expects");
-  if (size > max) throw tooBig("an object made from a delta", size, max);
-  let i = start;
-  const [out, from] = buffer(size);
-  let n = from;
-  while (i < delta.byteLength) {
-    const op = delta[i++];
-    if (op & 0x80) {
-      // Copy from the base: offset in up to 4 bytes, length in up to 3 (0 is 64 KB), each byte present if its bit is set.
-      let offset = 0;
-      let length = 0;
-      for (let b = 0; b < 4; b++) if (op & (1 << b)) offset += delta[i++] * 2 ** (8 * b);
-      for (let b = 0; b < 3; b++) if (op & (0x10 << b)) length += delta[i++] * 2 ** (8 * b);
-      if (i > delta.byteLength) throw bad("a delta is cut off");
-      length ||= 0x10000;
-      if (offset + length > base.byteLength) throw bad("a delta copies from past its base");
-      if (n + length > out.byteLength) throw bad("a delta makes more than its header gives");
-      out.set(base.subarray(offset, offset + length), n);
-      n += length;
-    } else if (op) {
-      // Insert the next `op` bytes of the delta.
-      if (i + op > delta.byteLength) throw bad("a delta is cut off");
-      if (n + op > out.byteLength) throw bad("a delta makes more than its header gives");
-      out.set(delta.subarray(i, i + op), n);
-      n += op;
-      i += op;
-    } else throw bad("a delta has an unknown instruction");
-  }
-  if (n !== out.byteLength) throw bad("a delta makes less than its header gives");
-  return [out, from];
-}
-
-/** A stored pack entry's header: its kind (a whole object's type 1–4, OFS_DELTA or REF_DELTA), the size it gives, an ofs-delta's distance back to its base, a ref-delta's base id (at `ref`), and where its zlib data starts. */
-interface EntryHead {
-  kind: number;
-  size: number;
-  back: number;
-  ref: number;
-  data: number;
-}
-
-/** The header of the entry at `at` in `bytes` (one indexPack took in, so well formed, if cut off at the end of `bytes`). */
-export function entryAt(bytes: Uint8Array, at: number): EntryHead {
-  let c = bytes[at++];
-  const kind = (c >> 4) & 7;
-  let size = c & 15;
-  for (let shift = 4; c & 0x80; shift += 7) {
-    if (at >= bytes.byteLength) throw bad("an object's header is cut off");
-    c = bytes[at++];
-    size += (c & 0x7f) * 2 ** shift;
-  }
-  let back = 0;
-  let ref = -1;
-  if (kind === OFS_DELTA) {
-    c = bytes[at++];
-    back = c & 0x7f;
-    while (c & 0x80) {
-      if (at >= bytes.byteLength) throw bad("an object's header is cut off");
-      c = bytes[at++];
-      back = (back + 1) * 128 + (c & 0x7f);
-    }
-  } else if (kind === REF_DELTA) {
-    ref = at;
-    at += 20;
-  }
-  if (at > bytes.byteLength) throw bad("an object's header is cut off");
-  return { kind, size, back, ref, data: at };
-}
-
-export { OFS_DELTA, REF_DELTA, TYPES, entryHeader };
-
-/**
- * Objects out of entries a pack stored, made within the bounds indexPack takes them in by (the same zlib checks, no
- * object over `max`): for reading a repository.
- */
-export class EntryReader {
-  private strm = new ZStream();
-  constructor(private max: number) {
-    zlibInflateInit2(this.strm, 15);
-  }
-
-  /** The `size` bytes the zlib data at `at` of `bytes` (to its end) inflates to; `block` is called for each deflate block past the first. */
-  inflate(bytes: Uint8Array, at: number, size: number, block: () => void = () => {}): Uint8Array {
-    if (size > this.max) throw tooBig("an object", size, this.max);
-    const out = new Uint8Array(size);
-    inflateInto(this.strm, new PackReader(bytesSource(bytes)), at, out, 0, block, bytes.byteLength);
-    return out;
-  }
-
-  /** `delta` applied to `base`. */
-  apply(delta: Uint8Array, base: Uint8Array): Uint8Array {
-    return applyDelta(delta, base, this.max, (size) => [new Uint8Array(size), 0])[0];
-  }
-}
-
-/** Compares 20-byte ids: `a` at `ai`, `b` at `bi`, from byte `from`. */
-function compareIds(a: Uint8Array, ai: number, b: Uint8Array, bi: number, from = 0): number {
-  for (let k = from; k < 20; k++) {
-    const d = a[ai + k] - b[bi + k];
-    if (d) return d;
-  }
-  return 0;
-}
-
-/**
- * `n` entries (each one's 20-byte key in `keys` at `keyAt(i)`) in order of their keys, each key's entries in the order
- * they came: counted out by their keys' first two bytes, then each of those runs sorted. Ids are SHA-1s, so the runs
- * are a handful long; crafted ones are at worst one run, sorted in n log n.
- */
-function sortByKey(n: number, keys: Uint8Array, keyAt: (i: number) => number): Uint32Array {
-  const runs = new Uint32Array(65537);
-  for (let i = 0; i < n; i++) runs[((keys[keyAt(i)] << 8) | keys[keyAt(i) + 1]) + 1]++;
-  for (let r = 0; r < 65536; r++) runs[r + 1] += runs[r];
-  const order = new Uint32Array(n);
-  const next = runs.slice(0, 65536);
-  for (let i = 0; i < n; i++) order[next[(keys[keyAt(i)] << 8) | keys[keyAt(i) + 1]]++] = i;
-  for (let r = 0; r < 65536; r++) {
-    if (runs[r + 1] - runs[r] > 1) order.subarray(runs[r], runs[r + 1]).sort((a, b) => compareIds(keys, keyAt(a), keys, keyAt(b), 2) || a - b);
-  }
-  return order;
 }
 
 /** A growable list of 32-bit numbers. */
@@ -621,7 +260,6 @@ export async function indexPack(
     else if (kind === REF_DELTA) at += 20;
     return [kind, size, at];
   };
-  const idOf = (i: number) => ids.subarray(i * 20, i * 20 + 20);
 
   /** Names entry `i`'s object (`out`, from its git header on) by its id. */
   const name = async (i: number, out: Uint8Array) => {
@@ -934,25 +572,7 @@ export async function indexPack(
   if (made !== deltas && refTaken.includes(0)) throw new PackError("a thin pack isn't taken here: push it whole (without --thin)");
   if (made !== deltas) throw bad("a delta's base is missing");
 
-  // git's .idx, version 2: an object sent twice is indexed once, at its first place.
-  const order = sortByKey(n, ids, (i) => i * 20);
-  let u = 0;
-  for (let k = 0; k < n; k++) if (!u || compareIds(ids, order[k] * 20, ids, order[u - 1] * 20)) order[u++] = order[k];
-  const out = new Uint8Array(8 + 256 * 4 + u * 28 + 40);
-  const view = new DataView(out.buffer);
-  out.set([0xff, 0x74, 0x4f, 0x63, 0, 0, 0, 2]);
-  const fanout = new Uint32Array(256);
-  for (let k = 0; k < u; k++) fanout[ids[order[k] * 20]]++;
-  for (let b = 0, total = 0; b < 256; b++) view.setUint32(8 + b * 4, (total += fanout[b]));
-  let w = 8 + 256 * 4;
-  for (let k = 0; k < u; k++, w += 20) out.set(idOf(order[k]), w);
-  for (let k = 0; k < u; k++, w += 4) {
-    const i = order[k];
-    view.setUint32(w, crcs[i]);
-  }
-  for (let k = 0; k < u; k++, w += 4) view.setUint32(w, starts[order[k]]);
-  out.set(pack.bytes(end, end + 20), w);
-  out.set(new Uint8Array(await crypto.subtle.digest("SHA-1", out.subarray(0, w + 20))), w + 20);
+  const idx = await writePackIndex(n, ids, crcs, starts, pack.bytes(end, end + 20));
   const entries: PackEntries = {
     count: n,
     ids,
@@ -969,21 +589,5 @@ export async function indexPack(
   kept.clear();
   holding.clear();
   window = undefined;
-  return { idx: out, entries };
-}
-
-/** Each entry of a pack indexPack took in, by its place: what a server's object store keeps of each (backend/objects.ts). */
-export interface PackEntries {
-  count: number;
-  /** Each one's object id, 20 bytes each. */
-  ids: Uint8Array;
-  /** Where each one starts; each ends where the next starts, the last at `end` (where the pack's checksum starts). */
-  starts: Uint32Array;
-  end: number;
-  /** Each object's type, 1 to 4 (commit, tree, blob, tag): a delta's is its base's. */
-  types: Uint8Array;
-  /** How deep in a chain of deltas each is: 0 for a whole object. */
-  depths: Uint8Array;
-  /** A delta's base id, 20 bytes; undefined for a whole object. */
-  baseOf(i: number): Uint8Array | undefined;
+  return { idx, entries };
 }

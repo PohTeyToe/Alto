@@ -19,7 +19,7 @@ import { zlibSync } from "fflate";
 import type { Repo } from "../shared/git";
 import { bytesOf, hexOf } from "../shared/hex";
 import { parentsAt, targetOf, treeAt } from "../shared/links";
-import { DEFLATE_COST, entryAt, entryHeader, OFS_DELTA, REF_DELTA } from "../shared/pack";
+import { DEFLATE_COST, entryAt, entryHeader, OFS_DELTA, REF_DELTA } from "../shared/pack-format";
 import { ReadTooMuch, withBudget, budgetNow, type Made, type PackObjects } from "./objects";
 import { Sha1 } from "../shared/sha1";
 import type { SqlFs } from "./sqlfs";

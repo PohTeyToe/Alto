@@ -3,7 +3,7 @@ import { isGenerated, lineCounts, tooLargeToDiff } from "alto-ui/diff-counts";
 import type { CommitObject, ReadCommitResult, TreeEntry } from "isomorphic-git";
 import { asText } from "./content";
 import { isVendored, languageFor } from "./languages";
-import { OBJECT_COST } from "./pack";
+import { OBJECT_COST } from "./pack-format";
 
 export interface FileChange {
   path: string;
