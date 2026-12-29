@@ -12,7 +12,7 @@ import { Wallpaper } from "../../shell/home/wallpaper";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "../../components/menu";
 import { HostIcon } from "../../components/glyph";
 import { Icon } from "../../components/icon";
-import { Loads, Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
+import { Loads, Skeleton, SkeletonReveal } from "../../components/skeleton-reveal";
 import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../files/browser/file-widgets";
 import { ago } from "alto-ui/ago";
 import { Strip } from "alto-ui/kit/strip";
@@ -46,7 +46,7 @@ import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
 import { ready } from "../../shell/tabs/opening";
 import { NewFilePanel } from "./new-file-panel";
 import { appManifest, servesMcp } from "../bundles/manifest";
-import { AppCover, CardPage, TemplateCards, cardButton, cardGrid, cardItem, cardMeta, cardName, cardTile } from "./cards";
+import { AppCover, CardPage, CardSkeleton, TemplateCards, cardButton, cardGrid, cardItem, cardMeta, cardName, cardTile } from "./cards";
 import { takesUpdates } from "../updates/feed";
 import { useFiles } from "../../files/listing/use-files";
 import { LazyPart } from "../../components/error-boundary";
@@ -56,7 +56,7 @@ import { startAppId } from "../../shell/tabs/tab-ids";
 import { become } from "./become";
 import { alone, errorLine, floatBar, appMessage, appPane, appLoading, appStage, appFrame, barFocus, marqueeBand } from "../../components/looks";
 import { downloadApp } from "../install/bundle-file";
-import { DEVICE, hostInSentence, hostLabel } from "../../files/location";
+import { DEVICE, hostLabel } from "../../files/location";
 import { AppBy } from "../catalog/verified";
 import { savedName } from "../../files/listing/entries";
 import { liveFileForLiveWorker, openHomeFile } from "../../files/opening/open-file";
@@ -149,6 +149,10 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const [listError, setListError] = useState<string | null>(null);
   /** The hosts still being asked, once the others' files show. */
   const [waiting, setWaiting] = useState<string[]>([]);
+  /** Whose files every host has listed since the page opened: from then on a list that is read again has nothing to wait for. */
+  const [listed, setListed] = useState<string>();
+  /** How many files there were the last time all were listed: as many cards stand for them on their way. */
+  const [count, setCount] = useKept<number>(`alto:start-count ${appId}`, 0);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** It didn't go on to the app's own file (below), or that came to nothing: the page is what there is to see. */
@@ -236,6 +240,10 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
         // What an earlier list had from a host still being asked stays meanwhile.
         setOwn((now) => [...files, ...(now ?? []).filter((o) => loading.includes(o.file.host))]);
         setWaiting(loading);
+        if (!loading.length) {
+          setListed(missing.length ? undefined : user);
+          if (!missing.length) setCount(files.length);
+        }
         setListError(missing.length ? filesUnread(missing).message : null);
       };
       const place = newPlace(app).then((at) => (mine === run && setWhere(at), at));
@@ -307,6 +315,10 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const starts = templates?.filter((t) => nameMatch(t.name, q) !== undefined) ?? [];
   const shown = inTemplates ? [] : all.filter((o) => (!spot || spot.has(o)) && (!q || [o.entry.name, o.entry.folder].some((s) => nameMatch(s, q) !== undefined)));
 
+  /** Files are on their way that weren't here yet: cards stand for them, after the ones there are. */
+  const coming = own ? waiting.length > 0 && listed !== user && !needsAccount : !listError;
+  const comingCards = [88, 64, 104, 72, 96, 80, 56, 100, 68, 92, 76, 84].slice(0, count || 4);
+
   // On its start page, the app is open: it is in the sidebar's Recents (apps/records/opened-apps.ts), however the page was come to.
   const here = app?.id;
   useEffect(() => {
@@ -351,11 +363,15 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const focused = useRef(false);
   const autoOpened = useRef(false);
   useEffect(() => {
-    if (!active || !own || focused.current || busy) return;
-    if (pane.current?.contains(document.activeElement) || document.querySelector("dialog[open]")) return;
-    focused.current = true;
-    (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
-  }, [active, own, busy]);
+    if (!active || !own || coming || focused.current || busy) return;
+    // A frame later: until then the cards are behind their skeleton, where nothing takes focus.
+    const frame = requestAnimationFrame(() => {
+      if (pane.current?.contains(document.activeElement) || document.querySelector("dialog[open]")) return;
+      focused.current = true;
+      (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, own, coming, busy]);
 
   // The page is what there is to see, also with no files yet: only New makes one.
   useEffect(() => {
@@ -687,12 +703,8 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                 </button>
               </div>
             )}
-            {own && waiting.length > 0 && (
-              <p className="start-waiting mt-6 mx-0 mb-0 text-ui text-muted-foreground" role="status">
-                Loading files on {new Intl.ListFormat("en").format(waiting.map(hostInSentence))}…
-                <Loads />
-              </p>
-            )}
+            {/* The list is read again: what it had stays meanwhile. */}
+            {!coming && waiting.length > 0 && <Loads />}
             {/* As the tabs of the app's panel, their tint clear, for a wallpaper under it. On a phone the open search takes their room. */}
             <div className="mt-4 h-8 flex items-center justify-end gap-2">
               <div className={`flex-1 min-w-0 [--kit-hover:color-mix(in_srgb,var(--kit-ink)_8%,transparent)] ${finding ? "@max-[440px]:hidden" : ""}`}>
@@ -746,29 +758,36 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                   <p>Nothing matches.</p>
                 </div>
               )
-            ) : !own ? (
-              !listError && (
-              // The files' cards, on their way.
-              <SkeletonWait label="Loading files" className="start-section mt-6">
-                {/* The files, as cards side by side: as many as fit, two across on a phone. */}
-                <ul className="start-grid list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-[24px_16px] start-skeleton [&>li]:grid [&>li]:justify-items-center [&>li]:gap-2 [&>li>.skeleton:first-child]:h-auto [&>li>.skeleton:first-child]:aspect-[7/5]">
-                  {[88, 64, 104, 72].map((w) => (
-                    <li key={w}>
-                      <Skeleton width="100%" radius="var(--radius-xl)" />
-                      <Skeleton width={w} />
-                      <Skeleton width={w * 0.7} />
-                    </li>
-                  ))}
-                </ul>
-              </SkeletonWait>
-              )
             ) : (
               <section className="start-section mt-6">
-                <ul className={cardGrid} aria-label="Files">
-                  {shown.map((o) => card(app, o))}
-                </ul>
+                {coming && <span role="status" aria-label="Loading files" />}
+                <SkeletonReveal
+                  loading={coming && !shown.length}
+                  skeleton={
+                    <ul className={cardGrid}>
+                      {comingCards.map((w) => (
+                        <li key={w}>
+                          <CardSkeleton width={w} />
+                        </li>
+                      ))}
+                    </ul>
+                  }
+                >
+                  <ul className={cardGrid} aria-label="Files">
+                    {shown.map((o) => card(app, o))}
+                    {coming &&
+                      shown.length > 0 &&
+                      comingCards.slice(0, Math.max(comingCards.length - shown.length, 1)).map((w) => (
+                        <li key={w} aria-hidden>
+                          <SkeletonReveal loading skeleton={<CardSkeleton width={w} />}>
+                            {null}
+                          </SkeletonReveal>
+                        </li>
+                      ))}
+                  </ul>
+                </SkeletonReveal>
                 <FileWidgets widgets={widgets} paused={false} onState={onPreview} />
-                {(needsAccount || (shown.length === 0 && !waiting.length)) && (
+                {own && (needsAccount || (shown.length === 0 && !coming)) && (
                   <div className={alone}>
                     <p>{needsAccount ? accountNeeded(app) : narrowed ? "Nothing matches." : "No files yet."}</p>
                     {!all.length && !narrowed && <Button onClick={() => (needsAccount ? signIn(`/apps/${id}`) : panels.show("new"))}>{needsAccount ? "Sign in" : "New"}</Button>}

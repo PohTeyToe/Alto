@@ -17,6 +17,19 @@ export const cardTile = "start-sheet relative aspect-[7/5] mb-2 pt-[11%] px-[19%
 export const cardName = "start-card-name block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-[20px]";
 export const cardMeta = "start-card-meta flex items-center justify-center gap-1 min-w-0 py-0 px-1 text-caption text-muted-foreground [&_svg]:flex-none";
 
+/** A card on its way: its tile, and bars for its name and its line, in the boxes the words will have. */
+export function CardSkeleton({ width }: { width: number }) {
+  return (
+    <span className="relative grid gap-0.5 w-full text-center">
+      <span className={cardTile}>
+        <span className="absolute inset-0 grid [&>.skeleton]:h-full"><Skeleton width="100%" radius={0} /></span>
+      </span>
+      <span className={cardName}>{"\u200b"}<span className="inline-block align-middle"><Skeleton width={width} /></span></span>
+      <span className={cardMeta}>{"\u200b"}<Skeleton width={width * 0.7} /></span>
+    </span>
+  );
+}
+
 /** The page on a tile: the name as its title, and its app's icon small under it. */
 export function CardPage({ app, children }: { app: InstalledApp; children: ReactNode }) {
   return (
