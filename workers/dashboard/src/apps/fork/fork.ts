@@ -8,7 +8,7 @@
 import { appWithBundleId, getApp, listApps, type AppSummary, type InstalledApp } from "../../lib/apps";
 import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "../../lib/backend";
 import { CloudError } from "../../platform/cloud/request";
-import { driveChange } from "../../files/listing/cloud-tree";
+import { driveChange } from "../../files/listing/cloud-cache";
 import { appBytes } from "../../lib/hosted";
 import { fileApp } from "../../files/file-app";
 import { notifyLiveFilesChanged } from "../../lib/live-files";

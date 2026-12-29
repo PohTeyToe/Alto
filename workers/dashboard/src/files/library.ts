@@ -60,8 +60,9 @@ import type { TrashFile } from "./trash/entries";
 import { canLeave, deleteFile, deleteKind, leaveFile, purgeFiles, restoreFile } from "./trash/actions";
 import { filesSoFar, findFile, hostsOf, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer } from "./listing/tree";
 import { filesUnread } from "./listing/unread";
-import { cloudPeople, peopleComing, driveChange, dropCloudTreeCache } from "./listing/cloud-tree";
+import { cloudPeople, peopleComing, dropCloudTreeCache } from "./listing/cloud-tree";
 import { ownCloudFolders } from "./listing/own-cloud";
+import { driveChange } from "./listing/cloud-cache";
 
 /**
  * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as

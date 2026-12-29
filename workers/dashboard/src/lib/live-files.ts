@@ -20,8 +20,9 @@ import { fileName } from "./shown-name";
 import { say } from "./say";
 import { signingIn } from "../account/sign-in/sign-in";
 import { tabMemo } from "../shell/tabs/tab-memo";
-import { cloudTree, WHOLE, driveChange } from "../files/listing/cloud-tree";
+import { cloudTree, WHOLE } from "../files/listing/cloud-tree";
 import { publishing } from "../developer/publishing";
+import { driveChange } from "../files/listing/cloud-cache";
 
 export interface LiveFile {
   id: string;

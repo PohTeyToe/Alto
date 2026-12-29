@@ -8,7 +8,8 @@ import { withoutTryFiles } from "../../lib/try-list";
 import type { FileHost } from "../location";
 import type { HostName, HostFolder } from "./entries";
 import { rememberTrash } from "../trash/entries";
-import { appIn, cloudTreeDrops, cloudTreeSoFar, type CloudTrashed, type CloudTreeSoFar, type TrashedSession } from "./cloud-tree";
+import { appIn, cloudTreeSoFar, type CloudTrashed, type CloudTreeSoFar, type TrashedSession } from "./cloud-tree";
+import { cloudTreeDrops } from "./cloud-cache";
 
 /** One host's part of a listing, or the cloud's. `unread`: it couldn't be asked, so an empty list says nothing. */
 export interface Listed {

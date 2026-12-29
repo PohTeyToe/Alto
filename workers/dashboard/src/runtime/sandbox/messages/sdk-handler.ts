@@ -5,7 +5,7 @@ import { backendApp, uploadedBuild } from "../../../lib/backend";
 import { appHash } from "../../../lib/hosted";
 import { accountNow, loadAccount } from "../../../account/session";
 import { CloudError } from "../../../platform/cloud/request";
-import { driveChange } from "../../../files/listing/cloud-tree";
+import { driveChange } from "../../../files/listing/cloud-cache";
 import { CLOUD, parseLiveWorkerId } from "../../../lib/live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "../../live-workers/hosts";
 import { fileShellError } from "../../../lib/error-filing";
