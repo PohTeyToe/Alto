@@ -13,7 +13,7 @@ import { useAccounts, useCloudSignIn } from "../../account/identity/host-account
 import { useAssistant } from "../../agents/assistant/assistant";
 import { isBrowseApp, isExploreApp } from "../../lib/public-apps";
 import { mine } from "../../lib/brought";
-import { useAddMenu } from "../../apps/NewApp";
+import { useAddMenu } from "../../apps/new-app";
 import { listApps, onAppsChanged } from "../../apps/records/store";
 import type { AppSummary } from "../../apps/records/model";
 import { glassParts, onThemeChanged, sidebarFloats } from "../../lib/theme";
@@ -45,7 +45,7 @@ import { usePages } from "../header/HeaderNav";
 import { Notices } from "../notices/Notices";
 import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/HomeSheets";
-import { useAppActs } from "../../apps/catalog/AppActs";
+import { useAppActs } from "../../apps/catalog/app-acts";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";
 import { useHelp } from "../../components/Help";
 import { Icon, IconSwap } from "../../components/Icon";

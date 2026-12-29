@@ -11,7 +11,7 @@ import { useFiles } from "../../files/listing/use-files";
 import { AppFileItems } from "../../components/AppFileItems";
 import { LazyPart } from "../../components/ErrorBoundary";
 import { MenuItem, MenuSeparator } from "../../components/Menu";
-import { useAddMenu } from "../NewApp";
+import { useAddMenu } from "../new-app";
 import { PinItem } from "../../components/PinButton";
 import { downloadApp } from "../install/bundle-file";
 import { openHomeFile } from "../../files/opening/open-file";

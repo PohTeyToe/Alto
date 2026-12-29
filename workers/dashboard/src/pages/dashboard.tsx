@@ -4,7 +4,7 @@ import { shownExtension } from "alto-ui/file-kinds";
 import { extOf } from "../components/FileName";
 import { PageToast } from "../shell/panels/Said";
 import { LazyPart } from "../components/ErrorBoundary";
-import { useAddMenu } from "../apps/NewApp";
+import { useAddMenu } from "../apps/new-app";
 import { Invited } from "../files/sharing/invited";
 import { useNavigate, useSearchParams } from "react-router";
 import {

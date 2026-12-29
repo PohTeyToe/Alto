@@ -2,7 +2,7 @@ import { lazy, useEffect, useRef, useState } from "react";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../components/Button";
-import { useAppFilePicker } from "../apps/install/DropToInstall";
+import { useAppFilePicker } from "../apps/install/drop-to-install";
 import { GooeyPlus, type GooeyAction } from "../shell/header/GooeyPlus";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
@@ -29,7 +29,7 @@ import { openHomeFile } from "../files/opening/open-file";
 type DevMenu = { anchor: HTMLElement } & ({ kind: "add" } | { kind: "home"; id: string });
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
-const CreateAppDialog = lazy(() => import("../apps/CreateAppDialog"));
+const CreateAppDialog = lazy(() => import("../apps/create-app-dialog"));
 const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
 
 /**
