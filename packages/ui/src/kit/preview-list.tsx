@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PreviewCard } from "./preview-card";
 import "./preview-list.css";
 
-export type PreviewItem<T extends string> = { value: T; label: string; image: string; isNew?: boolean };
+/** `image`: a picture's address, or what is drawn in its place. */
+export type PreviewItem<T extends string> = { value: T; label: string; image: ReactNode; isNew?: boolean };
 
 /** Names that are easier to pick by how they look. Pointing at one, or moving to it with the keyboard, shows its picture beside it, and the pictures roll from one name to the next. A blue dot is on what is new. */
 export function PreviewList<T extends string>({ label, value, items, onChange }: { label: string; value?: T; items: PreviewItem<T>[]; onChange: (value: T) => void }) {
@@ -23,7 +24,7 @@ export function PreviewList<T extends string>({ label, value, items, onChange }:
           </li>
         ))}
       </ul>
-      {at !== undefined && <PreviewCard at={at} to={`${at} * var(--row)`} faces={items.map((item) => ({ key: item.value, face: () => <img src={item.image} alt="" draggable={false} /> }))} />}
+      {at !== undefined && <PreviewCard at={at} to={`${at} * var(--row)`} faces={items.map((item) => ({ key: item.value, face: () => (typeof item.image === "string" ? <img src={item.image} alt="" draggable={false} /> : item.image) }))} />}
     </div>
   );
 }
