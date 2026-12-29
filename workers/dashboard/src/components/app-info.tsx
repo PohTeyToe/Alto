@@ -1062,7 +1062,7 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
   const from = !answered ? null : live.length > 1 ? (
     <Pick label="From" value={file!.key} choices={live.map((f) => ({ value: f.key, label: f.title }))} onPick={pick} />
   ) : (
-    <small>From <Name>{file!.title}</Name></small>
+    <small>From {file!.title}</small>
   );
   return (
     <div ref={part} className={aboutLists}>

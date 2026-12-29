@@ -458,7 +458,7 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
                   <AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />
                 </span>
                 <span className="min-w-0 truncate"><Name>{f.title}</Name></span>
-                {f.inside && <span className="flex-none max-w-[40%] ml-auto truncate text-muted-foreground text-caption">{f.inside}</span>}
+                {f.inside && <span className="flex-none max-w-[40%] ml-auto truncate text-muted-foreground text-caption"><Name>{f.inside}</Name></span>}
               </label>
             ))}
           </ScrollFade>

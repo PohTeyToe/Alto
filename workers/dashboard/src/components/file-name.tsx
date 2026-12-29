@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { shownExtension } from "alto-ui/file-kinds";
 import { NEW_TAB_ID } from "../shell/tabs/tab-ids";
 
-/** What somebody or something is called: an app, a file, a folder, a person. A browser that translates the page leaves it as it is. */
+/** What somebody or something is called: an app, a file, a folder, a person. A browser that translates the page leaves it as it is. Only for one that stands alone, never in a sentence: Chrome ends the sentence at it, without its spaces ("EntfernenCanvas?"), where it mostly keeps a name by itself. */
 export const Name = ({ children }: { children: ReactNode }) => (
   <span className="contents" translate="no">
     {children}

@@ -1,7 +1,7 @@
 import { lazy, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CloudError } from "../../platform/cloud/request";
 import { Link, useNavigate } from "react-router";
-import { FileName, extOf } from "../../components/file-name";
+import { FileName, extOf, Name } from "../../components/file-name";
 import { AppIcon } from "../../components/app-icon";
 import { Button, IconButton, ghostButton } from "../../components/button";
 import { Tooltip } from "../../components/tooltip";
@@ -858,7 +858,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
           )}
           <PanelCard
             panels={panels}
-            about={{ cover: <AppCover app={app}><span className="absolute inset-0 grid place-items-center [--icon:72px]"><AppIcon name={app.name} icon={app.icon} appKey={app.key} /></span></AppCover>, name: app.name, about: <AppBy app={app} /> }}
+            about={{ cover: <AppCover app={app}><span className="absolute inset-0 grid place-items-center [--icon:72px]"><AppIcon name={app.name} icon={app.icon} appKey={app.key} /></span></AppCover>, name: <Name>{app.name}</Name>, about: <AppBy app={app} /> }}
             items={appPanels}
           />
           </>

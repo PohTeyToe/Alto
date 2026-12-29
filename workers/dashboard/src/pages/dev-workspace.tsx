@@ -516,7 +516,7 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
         <li key={`file:${path}`} className={devFile}>
           <button type="button" className={devFileOpen} aria-current={path === showing ? "true" : undefined} style={inset(depth)} onClick={() => openFile(path)}>
             <FileIcon path={path} />
-            <span>{nameOf(path)}</span>
+            <span translate="no">{nameOf(path)}</span>
           </button>
           {!readOnly && (
             <IconButton
@@ -616,7 +616,7 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
               <div key={path} className="dev-file-tab [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:-outline-offset-2 flex-none h-7 flex items-center py-0 pr-1 pl-2.5 rounded-sm text-ink-subtle hover:text-foreground [&.dev-file-tab]:data-active:text-foreground data-active:bg-selected [.dev_&_[role='tab']]:flex [.dev_&_[role='tab']]:items-center [.dev_&_[role='tab']]:gap-1.5 [.dev_&_[role='tab']]:not-italic [.dev_&_[role='tab']]:font-normal [.dev_&_[role='tab']]:text-caption [.dev_&_[role='tab']]:leading-[18px] [.dev_&_[role='tab']]:font-mono [&_[role='tab']_span]:max-w-50 [&_[role='tab']_span]:overflow-hidden [&_[role='tab']_span]:text-ellipsis [&_[role='tab']_span]:whitespace-nowrap" data-active={path === showing ? "" : undefined}>
                 <button type="button" role="tab" aria-selected={path === showing} title={shown(path)} onClick={() => openFile(path)}>
                   <FileIcon path={path} size={14} />
-                  <span>{nameOf(path)}</span>
+                  <span translate="no">{nameOf(path)}</span>
                 </button>
                 <button type="button" className="dev-file-tab-close [.dev_&]:w-5 [.dev_&]:h-5 [.dev_&]:grid [.dev_&]:place-items-center [.dev_&]:ml-1 [.dev_&]:rounded-[50%] [.dev_&]:text-muted-foreground [.dev_&]:opacity-0 [.dev-file-tab:is(:hover,_:focus-within,_[data-active])_&]:opacity-100 [.dev_&:hover]:bg-accent [.dev_&:hover]:text-foreground no-hover:[.dev_&]:opacity-100" aria-label={`Close ${nameOf(path)}`} onClick={() => closeFile(path)}>
                   <Icon name="cancel-01" size={12} />

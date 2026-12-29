@@ -48,7 +48,7 @@ export function AgentItems({ file, agents, name }: { file: TabFile; agents: File
         {others.length > 0 && hosts.length > 0 && <MenuSeparator />}
         {hosts.map((h) => (
           <MenuItem key={h.id} icon="computer" onClick={() => run(startOn(file, h, name), `Couldn't start a session on ${h.name}`)}>
-            New session on <Name>{h.name}</Name>
+            New session on {h.name}
           </MenuItem>
         ))}
         {!others.length &&

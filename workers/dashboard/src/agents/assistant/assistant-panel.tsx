@@ -80,7 +80,7 @@ function Sees({ glance: { context, selection }, inside }: { glance: Glance; insi
       <span className="flex-none">{inside ? "In" : "Sees"}</span>
       {context ? (
         <>
-          <bdi className="min-w-0 overflow-hidden text-ellipsis text-ink">{context.file?.name ?? context.app.name}</bdi>
+          <bdi className="min-w-0 overflow-hidden text-ellipsis text-ink"><Name>{context.file?.name ?? context.app.name}</Name></bdi>
           {/* What the app in front calls it: its words, so they end before Alto's do. */}
           {selection && (
             <>

@@ -1033,7 +1033,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
                         {c.file}.{c.tool}
                       </code>
                       <span className={agentsItemMeta}>
-                        {when(c.at)} · <Name>{c.by.name}</Name> · {c.ms} ms
+                        {when(c.at)} · {c.by.name} · {c.ms} ms
                       </span>
                     </div>
                     <pre translate="no" className="agents-log-detail mt-0 mr-0 mb-2 ml-4 py-1 px-2 rounded-sm bg-muted text-caption whitespace-pre-wrap wrap-anywhere">{c.detail}</pre>
@@ -1107,7 +1107,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             <span>
               {`${PROVIDER_NAMES[onHost.session.provider] ?? onHost.session.provider} on `}
               <Link className="agents-host-link text-inherit" to={`/agents/hosts/${onHost.host.id}`}>
-                {onHost.host.name}
+                <Name>{onHost.host.name}</Name>
               </Link>
               {`${onHost.host.online ? "" : " (offline)"}${[onHost.session.model, onHost.session.effort && `${onHost.session.effort} effort`].filter(Boolean).map((x) => `, ${x}`).join("")}: ${stateOn(onHost.host, onHost.session)} · started ${when(s.at)}`}
             </span>
@@ -1321,7 +1321,7 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases
           </MenuItem>
           {withEvents.map((f) => (
             <MenuItem key={f.alias} icon={heard?.includes(f.alias) ? "tick-02" : undefined} onClick={() => (setOpen(false), toggle(f.alias))}>
-              {f.name}
+              <Name>{f.name}</Name>
             </MenuItem>
           ))}
         </Menu>
@@ -1789,7 +1789,7 @@ function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose
         </button>
         <span className="agents-item-icon [--icon:24px] flex flex-none">{f.kind ? <span className={`${iconTile} ${monogramTile} agents-conn-icon [--hue:220]`}>{[...f.name][0]?.toUpperCase() ?? "?"}</span> : <AppIcon name={name} icon={app?.icon} appKey={app?.key ?? f.app} />}</span>
         <span className={agentsItemName} title={f.kind ? f.url : `${f.alias} · ${f.app}`}>
-          {f.name}
+          <Name>{f.name}</Name>
         </span>
         <span className="agents-chip flex-none py-px px-1.5 rounded-full bg-muted text-muted-foreground text-[length:11px] leading-[16px]">{f.kind ? "Connection" : ROLE[f.role]}</span>
         {signedOut ? (

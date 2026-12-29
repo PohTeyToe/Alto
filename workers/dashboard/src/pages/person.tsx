@@ -36,7 +36,7 @@ export function Person({ handle }: { handle: string }) {
   if (account.status === "signed-out")
     return (
       <div className={shareOpen}>
-        <h2>Sign in to see <Name>@{handle}</Name></h2>
+        <h2>Sign in to see @{handle}</h2>
         <button type="button" onClick={() => signIn()}>
           {signInLabel}
         </button>
