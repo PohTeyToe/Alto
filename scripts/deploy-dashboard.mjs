@@ -53,19 +53,21 @@ const run = (cmd, args, env = {}) => {
  * the assets used their completion token a second time (code 100312; Dec 29: main stayed undeployed until the next
  * push). A refusal of what was sent is neither.
  */
-const AGAIN = /\[code: 100312\]|A fetch request failed, likely due to a connectivity issue|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/;
+const AGAIN = /\[code: 100312\]|A fetch request failed, likely due to a connectivity issue|The request to Cloudflare's API timed out\.|Unable to resolve Cloudflare's API hostname|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/;
 
 /**
  * wrangler on each config at once; exits with the first failure once all have ended. `again`: one that fails for
- * AGAIN runs once more, after `again(config)` (an upload puts nothing live, so a second one is safe).
+ * AGAIN runs once more, after `again(config)` (an upload puts nothing live, so a second one is safe). Only such a call
+ * has its output read here: any other keeps the terminal, where wrangler asks before it overrides something (a config
+ * edited in the dashboard, a secret a variable would replace) and answers yes by itself when it has none.
  */
 async function wranglerEach(args, env = () => ({}), again) {
   const one = (config) =>
     new Promise((done) => {
       let said = "";
-      const child = spawn("wrangler", [...args, "-c", config, "--env="], { stdio: ["inherit", "pipe", "pipe"], env: { ...process.env, ...env(config) } });
-      child.stdout.on("data", (d) => (process.stdout.write(d), (said += d)));
-      child.stderr.on("data", (d) => (process.stderr.write(d), (said += d)));
+      const child = spawn("wrangler", [...args, "-c", config, "--env="], { stdio: again ? ["inherit", "pipe", "pipe"] : "inherit", env: { ...process.env, ...env(config) } });
+      child.stdout?.on("data", (d) => (process.stdout.write(d), (said += d)));
+      child.stderr?.on("data", (d) => (process.stderr.write(d), (said += d)));
       child.on("error", (e) => (console.error(e.message), done({ code: 1, said }))).on("close", (code) => done({ code: code ?? 1, said }));
     });
   const codes = await Promise.all(
