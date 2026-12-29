@@ -1,7 +1,7 @@
 {
   "name": "Images",
   "short_name": "Images",
-  "description": "One picture to a file. Remove its background, erase, crop, resize, adjust and draw on it, with comments right where they belong. The original is never touched, so any edit comes off again. Live for everyone on it and for their agents.",
+  "description": "Edit and mark up pictures, one per file. Remove the background, erase, crop, resize, adjust and draw, with comments right where they belong. The original is never touched, so any edit comes off again. Live for everyone on it and for their agents.",
   "start_url": "/",
   "display": "standalone",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],

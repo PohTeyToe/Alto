@@ -386,6 +386,16 @@
       "publisher": "alto-os.com",
       "feed": "registry/feed.json",
       "bundle": "registry/registry.wbn"
+    },
+    {
+      "id": "did:web:alto-os.com:apps:images",
+      "name": "Images",
+      "category": "studio",
+      "description": "Edit and mark up pictures, one per file. Remove the background, erase, crop, resize, adjust and draw, with comments right where they belong. The original is never touched, so any edit comes off again. Live for everyone on it and for their agents.",
+      "icon": "images/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "images/feed.json",
+      "bundle": "images/images.wbn"
     }
   ]
 }
