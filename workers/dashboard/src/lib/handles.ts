@@ -1,16 +1,18 @@
 // Handles: what one is, which are reserved, and the one an email suggests. Pure;
 // the cloud's Directory (workers/cloud/identity/accounts/handles.ts) and the shell (a file's address, src/pages/path-open.tsx) share it.
 
+import { PAGE_NAMES } from "../shell/pages.ts";
+
 export const HANDLE_RE = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])$/;
 
 /** The dashboard's own first path segments, and a few that would mislead. A handle is never one. */
-export const RESERVED = new Set(
-  (
-    "a f s u api app apps accounts account settings dev share shared canvas assets fonts icons voice files file folders " +
-    "trash home docs store admin root system appos assistant-ui login logout signin signout sign-in sign-out auth oauth help about " +
-    "new open me you everyone support security static public www mail null undefined favicon manifest sw boot cloud mint dbcr explore agents privacy terms legal library chat desktop mac dbat agentbase whats-new"
+export const RESERVED = new Set([
+  ...PAGE_NAMES,
+  ...(
+    "s u api app account share shared canvas assets fonts icons voice files file folders home store root system appos assistant-ui " +
+    "login logout signin signout sign-in sign-out auth help about new open me you everyone support security static public www mail null undefined favicon manifest sw boot cloud mint legal desktop dbat agentbase"
   ).split(" "),
-);
+]);
 
 export class HandleError extends Error {
   readonly code: string;
