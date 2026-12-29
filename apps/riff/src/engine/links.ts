@@ -105,21 +105,24 @@ export function stampEntry(segments: readonly Segment[], partial: Utterance | nu
   const time = at ?? fallback;
   const target = text ? contentWords(text) : undefined;
   const weigh = rarity(segments);
+  /** How a line, finished or still being spoken, fits the entry; undefined for one it can't go to. */
+  const fitOf = (line: Utterance, words: Set<string>): Fit | undefined => {
+    // Not a line said long after the time the model gave.
+    if (at !== undefined && line.start > at + LINK_WINDOW_SECONDS) return undefined;
+    const now = { shares: target ? shared(target, words, weigh) : 0, away: Math.abs(line.start - time) };
+    // A point's line shares a word with it when it is said at its time, and enough when it isn't.
+    return target && (holds(line) ? now.shares === 0 : !enough(now)) ? undefined : now;
+  };
+  const holds = (line: Utterance) => line.start - 1 <= time && time <= line.end + 1;
   let best: Segment | undefined;
   let fit: Fit = { shares: 0, away: 0 };
   for (let i = segments.length - 1; i >= 0 && segments[i]!.end >= Math.min(time, fallback) - LINK_WINDOW_SECONDS; i--) {
     const segment = segments[i]!;
-    // Not a line said long after the time the model gave.
-    if (isFiller(segment, weigh) || (at !== undefined && segment.start > at + LINK_WINDOW_SECONDS)) continue;
-    const now = { shares: target ? shared(target, lineWords(segment), weigh) : 0, away: Math.abs(segment.start - time) };
-    const contains = segment.start - 1 <= time && time <= segment.end + 1;
-    // A point's line shares a word with it when it is said at its time, and enough when it isn't.
-    if (target && (contains ? now.shares === 0 : !enough(now))) continue;
-    if (!best || better(now, fit) || (!better(fit, now) && contains)) [best, fit] = [segment, now];
+    const now = isFiller(segment, weigh) ? undefined : fitOf(segment, lineWords(segment));
+    if (now && (!best || better(now, fit) || (!better(fit, now) && holds(segment)))) [best, fit] = [segment, now];
   }
-  if (target && partial && better({ shares: shared(target, contentWords(partial.text), weigh), away: Math.abs(partial.start - time) }, fit)) {
-    return { at: partial.start };
-  }
+  const speaking = target && partial ? fitOf(partial, contentWords(partial.text)) : undefined;
+  if (speaking && better(speaking, fit)) return { at: partial!.start };
   if (!best) return { at: time };
   return { at: best.start, segmentId: best.id };
 }
