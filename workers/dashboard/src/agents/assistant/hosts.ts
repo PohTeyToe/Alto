@@ -31,7 +31,7 @@ const NO_ANSWER = closed("try-again", "Alto can't reach this computer right now.
 
 /** By the cloud's codes (agentbase.ts LINE_CLOSED). */
 const CLOSED: Record<number, (host: string) => Closed> = {
-  4400: () => closed("read-only", "Only reading goes through: this isn't passed on.", true),
+  4400: (host) => closed("refused", `${host} can't be read, or this page sent more than a question.`, true),
   4403: () => NOT_ASSISTANT,
   4409: (host) => closed("too-slow", `${host} sent more than this page could read.`),
   4413: (host) => closed("too-big", `${host} sent more at once than Alto passes on.`, true),
@@ -62,11 +62,10 @@ export function frameHosts(app: InstalledApp, file: LiveFile | undefined, post: 
       if (typeof line !== "string") return;
       const had = lines.get(line);
       if (had) return had.hear({ data, read, close } as Partial<Record<"data" | "read" | "close", unknown>>);
-      // The first word of a new page in this frame: the one before it is gone, whether or not it could say so.
-      const page = line.split(" ")[0]!;
-      for (const [other, l] of [...lines]) if (other.split(" ")[0] !== page) l.end();
-      if (!ask || typeof ask !== "object" || lines.size >= LINES_MAX) return;
-      lines.set(line, serveHosts((m) => post({ type: "alto:experimental-hosts", line, ...m }), app, file, ask, () => lines.delete(line)));
+      if (!ask || typeof ask !== "object") return;
+      const answer = (m: FromHosts) => post({ type: "alto:experimental-hosts", line, ...m });
+      if (lines.size >= LINES_MAX) return answer(closed("too-many", "This page has too many connections open already."));
+      lines.set(line, serveHosts(answer, app, file, ask, () => lines.delete(line)));
     },
     end: () => [...lines.values()].forEach((l) => l.end()),
   };

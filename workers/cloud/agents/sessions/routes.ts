@@ -78,7 +78,7 @@ const COMMAND_ID = /^[A-Za-z0-9_-]{10,64}$/;
 /** The default name of a session: "Session, Dec 15". */
 const defaultName = () => `Session, ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })}`;
 
-export async function agentsRoute(request: Request, path: string, user: string, cli: boolean, deps: { origin: string; exports: any; env: { ALTO_HOST_OWNERS?: string; ALTO_ASSISTANT_HOSTS?: string } }): Promise<Response> {
+export async function agentsRoute(request: Request, path: string, user: string, cli: boolean, deps: { origin: string; exports: any; env: { ALTO_HOST_OWNERS?: string; ALTO_ASSISTANT_HOSTS?: string }; signedOut: () => Promise<boolean> }): Promise<Response> {
   const { exports, origin } = deps;
   const ws = exports.Workspace.getByName(user);
   const session = (id: string) => exports.AgentSession.getByName(id);

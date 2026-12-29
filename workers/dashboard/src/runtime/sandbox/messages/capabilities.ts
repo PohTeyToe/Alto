@@ -101,22 +101,34 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
 
   // The person's assistant alone reads the agents on their computers (agents/assistant/hosts.ts). Open as long as this page
   // is, as its backend's port: no call that an update of the app waits for.
-  let hostLines: Promise<ReturnType<typeof import("../../../agents/assistant/hosts").frameHosts> | undefined> | undefined;
-  function hosts(data: Record<string, unknown>, post: FramePost) {
-    hostLines ??= (() => {
-      let over = false;
-      let end = () => {};
-      ports.data(() => ((over = true), (hostLines = undefined), end()));
-      return (async () => {
-        await started();
-        const [a, m] = await Promise.all([currentApp(), waited(import("../../../agents/assistant/hosts"))]);
-        if (over) return undefined;
-        const lines = m.frameHosts(a, liveFile, post);
-        end = lines.end;
-        return lines;
-      })();
+  let hostLines: { lines: Promise<ReturnType<typeof import("../../../agents/assistant/hosts").frameHosts>>; end(): void } | undefined;
+  function openHosts(post: FramePost) {
+    let over = false;
+    const lines = (async () => {
+      await started();
+      const [a, m] = await Promise.all([currentApp(), waited(import("../../../agents/assistant/hosts"))]);
+      const made = m.frameHosts(a, liveFile, post);
+      // The page went meanwhile: nothing it asked for is opened.
+      return over ? { ...made, hear: () => {} } : made;
     })();
-    return hostLines.then((lines) => lines?.hear(data));
+    const own = { lines, end: () => ((over = true), void lines.then((l) => l.end(), () => {})) };
+    ports.data(() => (hostLines === own && (hostLines = undefined), own.end()));
+    return (hostLines = own);
+  }
+  async function hosts(data: Record<string, unknown>, post: FramePost) {
+    const own = hostLines ?? openHosts(post);
+    try {
+      (await own.lines).hear(data);
+    } catch {
+      // It didn't load, or the app never started: the next ask tries again.
+      if (hostLines === own) hostLines = undefined;
+      if (data.ask) post({ type: "alto:experimental-hosts", line: data.line, closed: { code: "unavailable", message: CHUNK_FAILED } });
+    }
+  }
+  /** A page starts in the frame: what the one before it had open ends, whether or not it could say so. */
+  function newPage() {
+    hostLines?.end();
+    hostLines = undefined;
   }
 
   async function connections(data: Record<string, unknown>, event: MessageEvent, post: FramePost) {
@@ -240,5 +252,5 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     }
   }
 
-  return { ai, voice, hosts, connections, permission };
+  return { ai, voice, hosts, newPage, connections, permission };
 }

@@ -60,7 +60,7 @@
 // The person's chat app may read the agents here, experimentally (assistant-line.ts, which checks who asks): each of its
 // connections is a socket tagged "assistant", passed on by its id. To the host: assistant.open { c, app, client }
 // (Statewire's client id), assistant.frame { c, data } and assistant.close { c }; from it: assistant.frame { c, data } and
-// assistant.close { c }; `why` goes along both ways (LINE_CLOSED; a host says "too-big" for a frame it can't take). Only to a host whose hello says `assistant`. `data` is one Statewire frame as text; the page's
+// assistant.close { c }; `why` goes along both ways (LINE_CLOSED; a host says "too-big" for a frame it can't take, "refused" while its owner hasn't let it be read). Only to a host whose hello says `assistant`. `data` is one Statewire frame as text; the page's
 // never has a command in it (readOnly). Nothing of it is kept, and all end when the host's own socket does.
 //
 // The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, sessions/routes.ts): a socket tagged
@@ -69,6 +69,7 @@
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { randomId } from "../../b64";
 import { fail, json } from "../../answers";
+import { wakeBy } from "../../decided";
 import { readRequestCapped } from "../../platform/bodies";
 import { sha256B64 } from "../../identity/oauth/oauth";
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
@@ -100,7 +101,7 @@ const LINE_LIFE_MS = 15 * 60_000;
 /** One frame at most, in characters: a page's, which only asks, and a host's (Statewire's own limit). And how many a host has at once. */
 const LINE_ASK_MAX = 256 * 1024;
 const LINE_FRAME_MAX = 8 * 1024 * 1024;
-/** What a page may have before it that it hasn't said it read ({ read }), in characters. */
+/** What all pages together may have before them that they haven't said they read ({ read }), in characters: this object holds it. */
 const LINE_AHEAD_MAX = 32 * 1024 * 1024;
 const LINES_MAX = 16;
 /** Why one closed, for the shell: ended for good, it sent what may not go through, its page reads too slowly, the host sent too much at once, the computer is away, or ask again. */
@@ -327,6 +328,7 @@ export class AgentbaseHost extends DurableObject<Env> {
   #endLine(ws: WebSocket, why: keyof typeof LINE_CLOSED) {
     const line = this.#line(ws);
     const daemon = this.#socket();
+    if (line) this.#ahead.delete(line.c);
     if (line && daemon && why !== "offline") this.#send(daemon, { t: "assistant.close", c: line.c, why });
     try {
       ws.close(LINE_CLOSED[why], why);
@@ -359,6 +361,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], [LINE]);
     pair[1].serializeAttachment({ c, at: Date.now() });
+    void wakeBy(this.ctx.storage, Date.now() + LINE_LIFE_MS);
     this.#send(daemon, { t: "assistant.open", c, app, client });
     return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }
@@ -712,12 +715,18 @@ export class AgentbaseHost extends DurableObject<Env> {
     }
     const ws = this.#lines().find((one) => this.#line(one)?.c === m.c);
     if (!ws) return;
-    if (m.t === "assistant.close") return this.#endLine(ws, m.why === "too-big" ? "too-big" : "again");
+    if (m.t === "assistant.close") return this.#endLine(ws, m.why === "too-big" || m.why === "refused" ? m.why : "again");
     const data = typeof m.data === "string" && m.data.length <= LINE_FRAME_MAX ? m.data : undefined;
     if (m.t !== "assistant.frame" || !this.#passes(ws, data, "too-big")) return;
-    const ahead = (this.#ahead.get(m.c as string) ?? 0) + data.length;
-    if (ahead > LINE_AHEAD_MAX) return this.#endLine(ws, "slow");
-    this.#ahead.set(m.c as string, ahead);
+    this.#ahead.set(m.c as string, (this.#ahead.get(m.c as string) ?? 0) + data.length);
+    // Over it, the one furthest behind ends.
+    while ([...this.#ahead.values()].reduce((sum, n) => sum + n, 0) > LINE_AHEAD_MAX) {
+      const [last] = [...this.#ahead].reduce((a, b) => (b[1] > a[1] ? b : a));
+      this.#ahead.delete(last);
+      const slow = this.#lines().find((one) => this.#line(one)?.c === last);
+      if (slow) this.#endLine(slow, "slow");
+      if (slow === ws) return;
+    }
     try {
       ws.send(data);
     } catch {
@@ -748,8 +757,13 @@ export class AgentbaseHost extends DurableObject<Env> {
     void this.ctx.storage.setAlarm(Math.max(Date.now(), at + AWAY_MS) + 500);
     return at;
   }
-  alarm() {
+  async alarm() {
     if (!this.#online()) this.#changed();
+    // A chat app's connection on which nothing is said ends by its age here (#passes ends the others).
+    const on = linesOn(this.env, this.#host()?.owner ?? "");
+    for (const ws of this.#lines()) if (!on || this.#line(ws)!.at + LINE_LIFE_MS <= Date.now()) this.#endLine(ws, on ? "again" : "ended");
+    const left = this.#lines().map((ws) => this.#line(ws)!.at);
+    if (left.length) await wakeBy(this.ctx.storage, Math.min(...left) + LINE_LIFE_MS);
   }
   webSocketError(ws: WebSocket) {
     this.webSocketClose(ws);
@@ -1096,7 +1110,7 @@ export const mayAddHost = (env: { ALTO_HOST_OWNERS?: string }, user: string): bo
 /** For whom the chat app they chose may read their computers (assistant-line.ts): accounts' ids with spaces between, "*" for everyone; nobody without it. */
 export const linesOn = (env: { ALTO_ASSISTANT_HOSTS?: string }, user: string): boolean => {
   const on = (env.ALTO_ASSISTANT_HOSTS ?? "").split(/\s+/);
-  return on.includes("*") || on.includes(user);
+  return user !== "" && (on.includes("*") || on.includes(user));
 };
 
 /** A new computer of `user`'s, from either way there is to add one: agentbase login, and Alto's app on it. A removed one that comes back is a new one. */

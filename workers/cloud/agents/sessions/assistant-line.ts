@@ -33,15 +33,17 @@ async function refused(exports: any, user: string, app: string): Promise<Respons
 const CLIENT_ID = /^[A-Za-z0-9._~-]{1,256}$/;
 
 /** The two calls above; undefined for any other path. */
-export async function lineRoute(request: Request, path: string, user: string, deps: { exports: any; env: { ALTO_ASSISTANT_HOSTS?: string } }): Promise<Response | undefined> {
-  const { exports, env } = deps;
+export async function lineRoute(request: Request, path: string, user: string, deps: { exports: any; env: { ALTO_ASSISTANT_HOSTS?: string }; signedOut: () => Promise<boolean> }): Promise<Response | undefined> {
+  const { exports, env, signedOut } = deps;
   const host = /^\/agents\/hosts\/([^/]+)\/assistant$/.exec(path)?.[1];
   if ((host === undefined && path !== "/agents/assistant") || request.method !== "GET") return undefined;
   if (!linesOn(env, user)) return fail("unavailable", "This isn't switched on.", 404);
   const q = new URL(request.url).searchParams;
   const app = q.get("app") ?? "";
   if (!parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
-  const no = await refused(exports, user, app);
+  // Its browser still sends the cookie of a sign-in that just ended, until the sign-out's answer is there.
+  const may = async () => ((await signedOut()) ? fail("signed-out", "Sign in with assistant-ui.", 401) : refused(exports, user, app));
+  const no = await may();
   if (no) return no;
   if (host === undefined) return json({ hosts: (await hostViews(exports, user)).map(({ id, name, online, hello }) => ({ id, name, online, ...(hello?.assistant ? {} : { old: true }) })) });
   if (!HOST_ID.test(host)) return fail("no-host", "No such host.", 404);
@@ -51,8 +53,8 @@ export async function lineRoute(request: Request, path: string, user: string, de
   const id = randomId(16);
   const res: Response = await stub.fetch(new Request(LINE_URL, { headers: { upgrade: request.headers.get("upgrade") ?? "", [WATCH_OWNER]: user, [LINE_APP]: app, [LINE_CLIENT]: client, [LINE_ID]: id } }));
   if (res.status !== 101) return res;
-  // Another app may have been picked meanwhile, its endLines done before this one was there to end.
-  const since = await refused(exports, user, app).catch(() => fail("try-again", "Try again.", 503));
+  // Another app may have been picked meanwhile, or they signed out, the endLines done before this one was there to end.
+  const since = await may().catch(() => fail("try-again", "Try again.", 503));
   if (since) await stub.endLines(user, "ended", id);
   return since ?? res;
 }

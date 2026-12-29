@@ -54,10 +54,14 @@ export class DbatStore extends DurableObject {
    * whose sign-out didn't reach it.
    */
   openFor(hash: string, sid: string, iat: number): boolean {
-    const [out] = this.#sql.exec(`SELECT iat FROM dbat_signed_out WHERE sid = ?`, sid).toArray();
-    if (out && iat <= Number(out.iat)) return false;
+    if (this.isSignedOut(sid, iat)) return false;
     this.open(hash, sid);
     return true;
+  }
+  /** Whether somebody signed out of `sid` with the access token issued at `iat`, or a newer one. */
+  isSignedOut(sid: string, iat: number): boolean {
+    const [out] = this.#sql.exec(`SELECT iat FROM dbat_signed_out WHERE sid = ?`, sid).toArray();
+    return !!out && iat <= Number(out.iat);
   }
   /**
    * Sign-out (the dashboard's /api/auth/logout, endBrokerCookie) or a page load with no sign-in (syncBrokerCookie):

@@ -836,6 +836,8 @@ export function launch(
       toldAt = performance.now();
       maySwap = true;
     }
+    // Alto's agent on each page (inject.ts) says it before anything of the app's runs.
+    if (type === "alto:hello" && data.preflight === true) capabilities.newPage();
     if (SDK_REQUESTS.has(type)) return answerSdk(event, post);
     switch (type) {
       case "alto:painted":
