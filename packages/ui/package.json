@@ -78,6 +78,7 @@
     "./kit/peek": "./src/kit/peek.ts",
     "./kit.css": "./src/kit/kit.css",
     "./kept": "./src/storage/kept.ts",
+    "./copies": "./src/storage/copies.ts",
     "./kept-names": "./src/storage/kept-names.ts",
     "./on-page-away": "./src/storage/on-page-away.ts",
     "./device-db": "./src/storage/device-db.ts",

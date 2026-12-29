@@ -61,6 +61,7 @@ Put it under the category Explore lists it in for the team, by what it is for: `
   (the host can't be reached), so it is no proof that nobody is signed in: only a `signed-out` CloudError is.
 - A person's id is their host's own: the same person has another on each host. What they wrote is kept in the browser with
   `alto-ui/own-kept`, which knows that. Code that compares ids itself, before it deletes above all, compares the host first.
+- A copy of what a file has, for a page to show while the file can't be reached, is kept with `copies(name)` (`alto-ui/copies`, packages/ui/src/storage/copies.ts).
 - An app that keeps such a file's work in the frame (`"alto": { "movesIn": true }`) moves it into the file's backend with
   `useMoveIn` (`alto-ui/move-in`), which asks before work joins a file in use or one others can open, only ever adds, goes on after a
   move was cut short, and says what stays on the device. It is drawn by `MoveQuestion` with the kit, by `MoveNotes` with `alto-ui`.

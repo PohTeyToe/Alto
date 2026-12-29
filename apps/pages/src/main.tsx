@@ -2762,11 +2762,9 @@ function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string
   const { state: served, getState, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   // A file still served by a build from before pages had files, or could be skills, says none.
   const state = useMemo(() => served && { ...served, files: served.files ?? {}, skill: served.skill ?? null, look: served.look ?? {} }, [served]);
-  // The copy kept of the page (kept-copy.ts), where one may be: written as the file says what is on it, and gone once the
-  // file refuses the person for good. It shows when the file can't be reached as the page opens (App).
+  // The copy kept of the page (kept-copy.ts), where one may be: written as the file says what is on it. It shows when the
+  // file can't be reached as the page opens, and goes when the file says no then (start).
   useEffect(() => void (keeps && state && keepCopy(keeps, { ...state, peers: [] })), [keeps, state]);
-  const refused = connection.degraded && connection.status === "stopped";
-  useEffect(() => void (keeps && refused && dropCopy(keeps)), [keeps, refused]);
   /** Where this page's person is in it, as last said to the file: said again only when it moves, a moment after it does. */
   const placed = useRef<{ where?: Where; timer?: ReturnType<typeof setTimeout> }>({});
   // This page says it is here as it attaches (the host's contextChanged): `tab` is its own name for itself, so it knows
@@ -3103,8 +3101,13 @@ function App() {
 
 /** How often a file that can't be reached is asked again while its kept copy shows. */
 const AGAIN_MS = 10_000;
-/** What Alto says when it can't reach the file or the person's account now: it may well be there. Any other no is the file's own. */
-const awayNow = (e: unknown) => e instanceof CloudError && (e.code === "unreachable" || e.code === "no-answer");
+/**
+ * The file's own no: it isn't shared with the person, or it is gone. Only that ends a kept copy. Anything else that keeps
+ * the file from opening is a way of not reaching it now (no network, no token, no answer in time, whatever throws on
+ * the way), and it may well be there.
+ */
+const GONE = new Set(["not-member", "missing", "not-found", "no-actor"]);
+const fileSaysNo = (e: unknown) => e instanceof CloudError && GONE.has(e.code);
 
 /**
  * The file Alto opened the app on, or one the person picks; with none, in a card of Alto's, the template it asks to see. `onFile`: which it is, as soon as that is known.
@@ -3127,8 +3130,8 @@ async function start(onFile: (id: string) => void): Promise<{ worker?: LiveWorke
   try {
     return { worker: await alto.liveWorkers.open(id), keeps };
   } catch (e) {
-    if (keeps && !awayNow(e)) dropCopy(keeps);
-    return { problem: errorText(e), file: id, copy: keeps && awayNow(e) ? await readCopy<State>(keeps) : undefined };
+    if (keeps && fileSaysNo(e)) dropCopy(keeps);
+    return { problem: errorText(e), file: id, copy: keeps && !fileSaysNo(e) ? await readCopy<State>(keeps) : undefined };
   }
 }
 
