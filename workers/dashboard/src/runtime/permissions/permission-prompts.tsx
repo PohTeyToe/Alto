@@ -9,6 +9,7 @@ import { LimitNoticeBar } from "./spend-limit";
 import { useArmed } from "../../components/use-armed";
 import { errorLine, noticeLine } from "../../components/looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../../agents/sessions/agent-start";
+import { KeyDialog } from "../../agents/assistant/ai-key-dialog";
 import { FileQuestionDialog } from "../../agents/assistant/file-question";
 import { StartSheetDialog } from "../../agents/assistant/start-sheet";
 import { NotConfirmed } from "../../account/identity/device-key";
@@ -24,7 +25,7 @@ import { UrlInstallDialog, AddDialog, PressDialog, NetworkUpdateDialog } from ".
 
 /**
  * Alto's own questions, one at a time, in src/runtime/permissions/prompt-kinds.ts's order: "Riff wants to use your microphone",
- * "Set up AI", another AI provider than the app asked for, a file owner's questions, an app's delete of a file, an app whose file may be on a host out of reach, an app to install, a connection, a sign-in that leaves the tab, an update
+ * "Set up AI", the AI key Alto's assistant answers with, another AI provider than the app asked for, a file owner's questions, an app's delete of a file, an app whose file may be on a host out of reach, an app to install, a connection, a sign-in that leaves the tab, an update
  * that wants to reach new hosts, an agent session an app starts or joins. Then the AI spend limit's notice bar. Each question for an app says under its name who
  * the app is by, as Alto checked it (src/apps/catalog/publisher.ts authorLine), never what the app says of itself.
  */
@@ -67,6 +68,7 @@ const DIALOGS: { [K in PromptKind]: (value: PromptValues[K]) => ReactNode } = {
   leave: (p) => <LeaveDialog key={p.id} prompt={p} />,
   "connect-host": (p) => <ConnectHostDialog key={p.id} prompt={p} />,
   network: (p) => <NetworkUpdateDialog key={p.id} prompt={p} />,
+  "assistant-key": (q) => <KeyDialog key={q.id} question={q} />,
   "assistant-file": (q) => <FileQuestionDialog key={q.id} question={q} />,
   "agent-start": (p) => <AgentStartDialog key={p.id} prompt={p} />,
   "assistant-start": (p) => <StartSheetDialog key={p.id} sheet={p} />,

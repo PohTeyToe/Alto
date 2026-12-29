@@ -2,6 +2,7 @@ import type { InstalledApp } from "../../../apps/records/model";
 import type { LiveFile } from "../../../files/livefile/records";
 import { CHAT_ENTRY } from "../../../apps/catalog/public-apps";
 import { watchAiGateway } from "../../../account/roles-account";
+import { addAiKey, watchKeyNeeded } from "../../../agents/assistant/ai-key";
 import { giveTold } from "../../../agents/assistant/told";
 import { watchInstalled } from "../../../apps/install/app-install";
 import type { Front } from "../../../agents/assistant/assistant";
@@ -39,6 +40,8 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
   let offFront: (() => void) | undefined;
   /** Chat asked whether an app holds the AI gateway role. */
   let offGateway: (() => void) | undefined;
+  /** Chat asked whether its answers lack an AI key. */
+  let offKey: (() => void) | undefined;
   /** Chat's page takes what the person said to it elsewhere in Alto. */
   let said: ReturnType<typeof giveTold> | undefined;
   /** alto.onInstalled's listeners in this frame, by the ids the page gave them. */
@@ -73,6 +76,15 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
     if (embed || app.bundleId !== CHAT_ENTRY.id) return;
     offGateway?.();
     offGateway = watchAiGateway((held) => !signal.aborted && post({ type: "alto:ai-gateway", held }));
+  }
+
+  function aiKey(app: InstalledApp, data: Record<string, unknown>, /** The person just pressed in the frame, and it may put something before them. */ pressed: () => boolean) {
+    // Chat's alone (apps/chat/src/key.ts). It hears yes or no, and never the key, whose it is or what is wrong with it.
+    if (embed || app.remote || app.bundleId !== CHAT_ENTRY.id) return;
+    const tell = (needed: boolean) => !signal.aborted && post({ type: "alto:ai-key", needed });
+    if (data.add === true) return void (pressed() && addAiKey());
+    offKey?.();
+    offKey = watchKeyNeeded(tell);
   }
 
   function conversation(app: InstalledApp, data: Record<string, unknown>) {
@@ -114,6 +126,7 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
     context,
     offered,
     gateway,
+    aiKey,
     conversation,
     history,
     installed,
@@ -124,6 +137,7 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
       uses?.end();
       front?.history.left(post);
       offGateway?.();
+      offKey?.();
       said?.stop();
       for (const off of watches.values()) off();
     },

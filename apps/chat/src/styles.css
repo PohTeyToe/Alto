@@ -224,6 +224,35 @@
   margin: 0;
   font: 400 24px/30px var(--font);
 }
+/* While no AI key is there: what the assistant answers with, and the way to it. */
+.chat-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: start;
+}
+.chat-key > p {
+  margin: 0;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.chat-key > p > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.chat-key > .outline-btn {
+  flex: none;
+}
 .chat-hello > ul {
   display: flex;
   flex-wrap: wrap;

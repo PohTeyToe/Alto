@@ -27,6 +27,7 @@ import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire, type StatewireClient } from "statewire";
 import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
+import { addKey, KEYS_PAGE, useKeyNeeded } from "./key";
 import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
 import { byDay, marked, MAX_TITLE, type Attached, type Head, type Linked, type Listed, type Made, type Message, type Part, type State, type Stop, sameFavorite } from "../shared/chat";
@@ -188,6 +189,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // The pick stays kept while no app can answer it: it counts again once one holds the role.
   const [picked, setPicked] = useState(() => kept<string>("model") ?? DEFAULT_CHAT_MODEL);
   const gateway = useGateway();
+  const needsKey = useKeyNeeded();
   const model = askable(picked, gateway);
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
   /** The same for what an answer still saves: that its conversation was deleted meanwhile is nothing to say. */
@@ -902,7 +904,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               />
             </>
           ) : fresh ? (
-            <Hello composer={composer} writing={writing} canEdit={canEdit} on={placed?.name} app={offer?.starters.length ? { name: offer.app, starters: offer.starters } : undefined} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) || offer?.starters.includes(mine.kept<string>("text:new")?.trim() ?? "") ? fill(idea) : setReplacing(idea))}>
+            <Hello composer={composer} writing={writing} canEdit={canEdit} on={placed?.name} needsKey={needsKey} app={offer?.starters.length ? { name: offer.app, starters: offer.starters } : undefined} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) || offer?.starters.includes(mine.kept<string>("text:new")?.trim() ?? "") ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (
                 <Notice icon={Clock01Icon} title="This browser has earlier chats from before Alto kept accounts apart. Are they yours?">
                   <p>If they are, you can read them here and move them to your account. Nobody else can see them here afterwards.</p>
@@ -1212,7 +1214,7 @@ function Bar({ head, waiting, canEdit, does, running }: { head?: Head; /** There
 }
 
 /** A new conversation: the assistant, which looks down at what is written, the box, and under it a few things to ask, or what it asks first (`children`). */
-function Hello({ composer, writing, canEdit, on, app, onPick, children }: { /** The app in front, with what it says to ask first: its words. */ app?: { name: string; starters: string[] }; composer: ReactNode; writing: boolean; canEdit: boolean; /** The computer picked for it, whose agent it is for: the ideas are the assistant's in this browser. */ on?: string; onPick: (idea: Idea) => void; children?: ReactNode }) {
+function Hello({ composer, writing, canEdit, on, needsKey, app, onPick, children }: { /** No AI key is there yet, which the assistant answers with. */ needsKey?: boolean; /** The app in front, with what it says to ask first: its words. */ app?: { name: string; starters: string[] }; composer: ReactNode; writing: boolean; canEdit: boolean; /** The computer picked for it, whose agent it is for: the ideas are the assistant's in this browser. */ on?: string; onPick: (idea: Idea) => void; children?: ReactNode }) {
   const some = useMemo(() => someIdeas(4), []);
   const ideas = app ? app.starters.map((ask) => ({ label: ask, ask })) : some;
   return (
@@ -1220,6 +1222,12 @@ function Hello({ composer, writing, canEdit, on, app, onPick, children }: { /** 
       <AgentDots size={52} looking={writing} />
       <h1>{on ? `What should an agent do on ${on}?` : "How can I help?"}</h1>
       {composer}
+      {canEdit && !on && needsKey && (
+        <div className="chat-key">
+          <p>Alto's assistant answers with an AI key of your own. <button type="button" onClick={() => void alto.openExternal(KEYS_PAGE).catch(() => {})}>Where do I get one?</button></p>
+          <button type="button" className="outline-btn" onClick={addKey}>Add a key</button>
+        </div>
+      )}
       {children}
       {canEdit && !children && !on && app && <small>From {app.name}</small>}
       {canEdit && !children && !on && (
@@ -1484,7 +1492,7 @@ function Why({ stop, onRetry }: { stop: Stop; onRetry?: () => void }) {
         <p>{has ? stop.message : "It answers with your own key, so you pay the AI company and nobody else. Add one in Settings, then try again."}</p>
         <p className="chat-ways">
           <button type="button" className="outline-btn" onClick={() => void alto.openSettings().catch(() => {})}>Open Settings</button>
-          <button type="button" className="muted-btn" onClick={() => void alto.openExternal("https://platform.claude.com/settings/keys").catch(() => {})}>Get a key from Anthropic</button>
+          <button type="button" className="muted-btn" onClick={() => void alto.openExternal(KEYS_PAGE).catch(() => {})}>Get a key from Anthropic</button>
         </p>
       </Notice>
     );

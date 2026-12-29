@@ -15,6 +15,7 @@ import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts } from "../
 import { answerPressPrompt, currentPressPrompt, onPressPrompts } from "./press-question";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../../agents/sessions/agent-start";
 import { answerFileQuestion, currentFileQuestion, onFileQuestions } from "../../agents/assistant/file-access";
+import { answerKeyQuestion, currentKeyQuestion, onKeyQuestions } from "../../agents/assistant/ai-key";
 import { answerStartSheet, currentStartSheet, onStartSheets } from "../../agents/assistant/host-calls";
 
 const row = <K extends string, V extends object>(kind: K, current: () => V | undefined, on: (fn: () => void) => () => void, no: (value: V) => void) => ({
@@ -31,6 +32,7 @@ const row = <K extends string, V extends object>(kind: K, current: () => V | und
  */
 const PROMPT_KINDS = [
   row("permission", currentPrompt, onPrompts, (p) => answerPrompt(p.id, undefined)),
+  row("assistant-key", currentKeyQuestion, onKeyQuestions, (p) => answerKeyQuestion(p.id)),
   row("setup", currentSetupNotice, onPrompts, dismissSetupNotice),
   row("instead", currentInsteadPrompt, onInsteadPrompts, (p) => answerInsteadPrompt(p.id, undefined)),
   row("owner", currentOwnerPrompt, onOwnerPrompts, (p) => answerOwnerPrompt(p.id, false)),

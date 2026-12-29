@@ -888,6 +888,8 @@ export function launch(
         return watches.context();
       case "alto:ai-gateway":
         return watches.gateway(app);
+      case "alto:ai-key":
+        return watches.aiKey(app, data, () => !refusal(clickedIn(iframe), ""));
       case "alto:said":
         return watches.conversation(app, data);
       case "alto:chats":

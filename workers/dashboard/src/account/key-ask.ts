@@ -97,7 +97,7 @@ export function keyBack(): void {
   waiting.delete(resume.token);
   if (!answer || answer.token !== resume.token) return;
   if (asked) return asked(answer.key);
-  void save(resume.then, answer.key, resume.who).then(
+  void saveKey(resume.then, answer.key, resume.who).then(
     () => tell(resume.then.kind === "ai" ? "The key is saved." : "The connection is added."),
     (e: unknown) => tell(`The key wasn't saved. ${e instanceof Error ? e.message : String(e)}`),
   );
@@ -110,13 +110,14 @@ const tell = (words: string) => void import("../platform/browser/stale-chunks").
 const person = (account: Account) => (account.status === "signed-in" ? account.user.id : null);
 /** A sign-in that hasn't been read, or couldn't be: it says nothing about who is here. */
 const unread = (account: Account) => account.status === "loading" || isUnread(account);
-/** Who asks, as the tab leaves: where the sign-in isn't read just then, whoever this browser had last. */
-const asker = (): string | null => (unread(accountNow()) ? (personHere() ?? null) : person(accountNow()));
+/** Who asks, now: where the sign-in isn't read just then, whoever this browser had last. */
+export const asker = (): string | null => (unread(accountNow()) ? (personHere() ?? null) : person(accountNow()));
 
 /** How long until the sign-in is looked at again where it couldn't be read. */
 const READ_AGAIN_MS = 3_000;
 
-async function save(then: KeyThen, key: string, who: string | null): Promise<void> {
+/** Saves the key for what it was asked for, and for `who` asked alone (`asker`, as they did). Throws why it couldn't. */
+export async function saveKey(then: KeyThen, key: string, who: string | null): Promise<void> {
   const { saveAiSettings } = await import("../runtime/capabilities/settings");
   // This device's, whoever uses it: nobody's account is in it.
   if (then.kind === "ai" && then.field === "elevenlabsKey") return saveAiSettings({ elevenlabsKey: key });
