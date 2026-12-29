@@ -5,10 +5,12 @@
 // is a "deploy failed" line on its output, logs/watch.log (install.sh), which nomOS's error sources turn into an error
 // case. So is a runner that hasn't been main's for an hour ("deploy runner outdated"), whose case the same line after
 // "over: " closes, once install.sh has put main's live. Each problem is said once.
-// Where Alto's health check runs too (infra/health: its logs folder is here), it says in that check's health.log, which
-// nomOS reads as the check's own lines, when the check hasn't finished a round for 30 minutes (it writes health.json at
-// each: a stopped container or a Chromium that doesn't start is silent otherwise), and the same after "over: ".
-import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+// Where Alto's health check runs too (infra/health: its logs folder, logs/health, is here), it says "alto health: …" on
+// the same output when the check hasn't finished a round for 30 minutes (the check writes health.json at each: a stopped
+// container or a Chromium that doesn't start is silent otherwise), and the same after "over: " once one has, or once
+// the check is off (its compose.yaml: the container down and that folder removed). It only reads that folder, which the
+// check's container writes: all it says is on its own output.
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -75,18 +77,21 @@ if (runner?.outdated) {
     state.outdated = undefined;
   }
 }
-if (existsSync(HEALTH)) {
+{
   const line = "alto health: the check itself hasn't finished a round for 30 minutes (docker ps -a; docker logs alto-health)";
-  const log = (words) => appendFileSync(join(HEALTH, "health.log"), `${new Date().toISOString()} ${words}\n`);
+  const log = (words) => console.log(`${new Date().toISOString()} ${words}`);
   state.health ??= {};
-  let written;
-  try {
-    written = statSync(join(HEALTH, "health.json")).mtimeMs;
-    state.health.missing = undefined;
-  } catch {
-    // Never written: counted from when it was first seen missing.
-    written = state.health.missing ??= now;
-  }
+  // No folder: the check isn't installed here, or is off.
+  let written = now;
+  if (existsSync(HEALTH)) {
+    try {
+      written = statSync(join(HEALTH, "health.json")).mtimeMs;
+      state.health.missing = undefined;
+    } catch {
+      // Never written: counted from when it was first seen missing.
+      written = state.health.missing ??= now;
+    }
+  } else state.health.missing = undefined;
   if (now - written > HEALTH_OLD_MS) {
     if (!state.health.said) log(line);
     state.health.said = true;
