@@ -29,8 +29,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await worker!.fetch(path, init);
   const body = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
   if (!res.ok) throw new Error(body?.message ?? `Harvest answered ${res.status}.`);
-  if (!body) throw new Error("Harvest's answer didn't arrive whole.");
-  return body;
+  // A write is answered once it is saved: its answer cut off is no failure.
+  if (!body && !init.method) throw new Error("Harvest's answer didn't arrive whole.");
+  return body as T;
 }
 
 function Harvest({ startProblem }: { startProblem?: string }) {
@@ -39,6 +40,8 @@ function Harvest({ startProblem }: { startProblem?: string }) {
   const [view, setView] = useState<View>(start.view);
   const [page, setPage] = useState<Page>();
   const [board, setBoard] = useState<Dashboard>();
+  /** The source and view that `page` or `board` was read for: another's stays on screen while this one's comes. */
+  const [readFor, setReadFor] = useState<string>();
   const [problem, setProblem] = useState(startProblem);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   /** Items read whole (their whole text and history), on opening one. */
@@ -86,6 +89,7 @@ function Harvest({ startProblem }: { startProblem?: string }) {
       if (n !== loads.current || shown.current.source !== s || shown.current.view !== v) return;
       setPage(p);
     }
+    setReadFor(`${s} ${v}`);
     setProblem(undefined);
     // An item open stays whole as it changes: its history grows.
     for (const id of open) void loadWhole(id);
@@ -121,6 +125,7 @@ function Harvest({ startProblem }: { startProblem?: string }) {
       pages.current++;
       if (n !== loads.current) return await load(s, v);
       setPage({ ...more, items: [...page.items, ...more.items] });
+      setProblem(undefined);
     } catch (e) {
       setProblem(errorText(e));
     }
@@ -200,7 +205,7 @@ function Harvest({ startProblem }: { startProblem?: string }) {
 
   const note = (text: ReactNode) => <p className="py-6 text-center text-muted-foreground">{text}</p>;
   let body: ReactNode = null;
-  if (problem) body = note(problem);
+  if (problem && readFor !== `${source} ${view}`) body = note(problem);
   else if (view === "overview" && board) body = <Overview dashboard={board} onShow={(s, v) => void show(s, v)} renderItem={renderItem} />;
   else if (view !== "overview" && page) {
     body = (
@@ -221,6 +226,7 @@ function Harvest({ startProblem }: { startProblem?: string }) {
         {worker && <Live worker={worker} onChange={() => void load(shown.current.source, shown.current.view).catch((e: unknown) => setProblem(errorText(e)))} />}
       </ViewHeader>
       <main aria-live="polite" className="mx-auto max-w-3xl px-gutter pt-1 pb-6">
+        {problem && body && readFor === `${source} ${view}` && note(problem)}
         {body}
       </main>
       {worker && <HowAgentsPost worker={worker} />}
