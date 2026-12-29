@@ -23,7 +23,7 @@ import {
   type VoiceChoice,
 } from "../../runtime/capabilities/settings";
 import { VOICE_PROVIDERS } from "../../runtime/capabilities/voice";
-import { CAPABILITIES, PROVIDERS, type ProviderCapability } from "../../permissions/permissions";
+import { CAPABILITIES, PROVIDERS, type ProviderCapability } from "../../runtime/permissions/permissions";
 import {
   disconnect,
   finishConnect,

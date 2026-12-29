@@ -11,7 +11,7 @@ import {
   PROVIDERS,
   type Prompt,
   type SetupNotice,
-} from "../../permissions/permissions";
+} from "./permissions";
 import { openSettings } from "../../shell/settings/open";
 import { answerInsteadPrompt, type InsteadPrompt } from "../../lib/ai-instead";
 import { answerOwnerPrompt, type OwnerPrompt } from "../../lib/owner-prompts";

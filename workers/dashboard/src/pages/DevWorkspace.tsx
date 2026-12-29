@@ -18,7 +18,7 @@ import { appBytes } from "../lib/hosted";
 import { clearLogs, getLogs, markRunning, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { changerNames, makerName } from "../apps/drafts/draft-changers";
 import { newPlacement } from "../lib/origins";
-import { frameAllowFor, grantsOf } from "../permissions/permissions";
+import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { launch } from "../runtime/sandbox/sandbox";
 import { say } from "../lib/say";
 import { getLiveFile, type LiveFile } from "../lib/live-files";

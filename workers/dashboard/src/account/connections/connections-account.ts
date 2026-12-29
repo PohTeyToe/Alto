@@ -4,7 +4,7 @@
 // /api/cloud/connections/call) with what the app's signed manifest declares.
 //
 // - A provider's (GitHub, an Atmosphere account): connected once in
-//   Settings. Each app's decision is a grant like AI's (src/permissions/permissions.ts), kept in the account so every device
+//   Settings. Each app's decision is a grant like AI's (src/runtime/permissions/permissions.ts), kept in the account so every device
 //   and the app's LiveWorkers follow it.
 // - Custom connections: a server the person chose, added in Alto's own dialog (ConnectionDialog) when an app asks
 //   (alto.connections.add), removed in Settings.
@@ -13,7 +13,7 @@ import { fileName as shownFile, shownName } from "../../lib/shown-name";
 import { accountResource, decisionPut, type Clicked, signedIn } from "../../lib/account-resource";
 import { limited } from "../../lib/answer-limit";
 import { answeredJson, noAnswer, RefusalError as ConnectionError, type Again } from "../../lib/cloud-refusal";
-import { type ProviderCapability } from "../../permissions/permissions";
+import { type ProviderCapability } from "../../runtime/permissions/permissions";
 import { parseCustomUrl, readAnswer, type ConnectionAnswer, type ConnectionInfo } from "../../../../cloud/connections";
 import { type ConnectionsInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
 
@@ -95,7 +95,7 @@ export async function disconnect(provider: ProviderCapability): Promise<boolean>
 }
 
 /**
- * Sets an app's decision in the account, its one copy signed in (src/permissions/permissions.ts setGrant): allowed or not, for
+ * Sets an app's decision in the account, its one copy signed in (src/runtime/permissions/permissions.ts setGrant): allowed or not, for
  * the scopes the person was shown. Null forgets it (ask again). `as`: the user id it was made under (the cloud refuses
  * it, "other-user", when someone else is signed in). `at`: when the person made it; the account takes it only if no
  * later decision stands there. Resolves with the decision that stands after. Throws the account's refusal.

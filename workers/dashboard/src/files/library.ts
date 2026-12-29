@@ -32,7 +32,7 @@ import { openWebTarget } from "./sharing/open-web-close.ts";
 import { removalOf, removeSaid } from "../lib/remove-app";
 import { triedInCloud } from "../lib/try-files";
 import { isBrowseApp, mayListFiles, slotKeys, TUCKED } from "../lib/public-apps";
-import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "../permissions/permissions";
+import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "../runtime/permissions/permissions";
 import { loadCloudAi } from "../lib/ai-account";
 import { limitOf, localSpent, setLimit } from "../lib/ai-budget";
 import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "../lib/ai-spend";

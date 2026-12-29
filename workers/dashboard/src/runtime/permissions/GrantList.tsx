@@ -9,7 +9,7 @@ import { loadCloudAi, onCloudAiChanged, putInstead } from "../../lib/ai-account"
 import { BUILT_IN, type InsteadAnswers } from "../../lib/ai-spend";
 import { onAccount } from "../../lib/cloud";
 import { onOutboxChanged, pendingOf, type AccountCap } from "./grant-outbox";
-import { CAPABILITIES, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Kept } from "../../permissions/permissions";
+import { CAPABILITIES, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Kept } from "./permissions";
 
 const GRANT_LABEL = { granted: "Allowed", denied: "Not allowed" } as const;
 

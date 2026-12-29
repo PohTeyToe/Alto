@@ -41,7 +41,7 @@ import { firstToday } from "./daily";
 import { fileShellCount } from "./error-filing";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
-import { moveDeviceGrants } from "../permissions/permissions";
+import { moveDeviceGrants } from "../runtime/permissions/permissions";
 import { freeEverywhere, letGo } from "../apps/updates/release-app-tabs";
 import { moveLiveFiles } from "./live-files";
 import { canMoveFrom, canMoveTo, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";

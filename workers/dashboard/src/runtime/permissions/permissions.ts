@@ -18,24 +18,24 @@
 // Some grants also go into the app's frame (frameAllowFor): the browser keys
 // those on Alto's origin, not the app's, so the frame gets them only once
 // the user allowed this app here.
-import { authorLine, type PublisherOf } from "../lib/publisher";
-import { shownName } from "../lib/shown-name";
-import { META, committed, done, req, store } from "../lib/db";
-import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "../lib/ai-budget";
-import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "../lib/decisions";
-import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "../runtime/permissions/grant-outbox";
-import { DEFAULT_LIMIT } from "../lib/ai-spend";
-import { loadAccount } from "../lib/cloud";
-import { signedIn } from "../lib/account-resource";
-import { notice } from "../lib/stale-chunks";
-import { utcDay, type SpendLimit } from "../lib/ai-spend";
-import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../packages/app-bundle/src/swbn/manifest";
+import { authorLine, type PublisherOf } from "../../lib/publisher";
+import { shownName } from "../../lib/shown-name";
+import { META, committed, done, req, store } from "../../lib/db";
+import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "../../lib/ai-budget";
+import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "../../lib/decisions";
+import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "./grant-outbox";
+import { DEFAULT_LIMIT } from "../../lib/ai-spend";
+import { loadAccount } from "../../lib/cloud";
+import { signedIn } from "../../lib/account-resource";
+import { notice } from "../../lib/stale-chunks";
+import { utcDay, type SpendLimit } from "../../lib/ai-spend";
+import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../../packages/app-bundle/src/swbn/manifest";
 
 import type { Capability as AppCapability } from "@alto-os/sdk";
 /** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
 export type Capability = AppCapability | "notifications" | "agents" | "names";
-import { promptQueue } from "../lib/prompt-queue";
-import { cloudWord } from "../lib/live-workers/hosts";
+import { promptQueue } from "../../lib/prompt-queue";
+import { cloudWord } from "../../lib/live-workers/hosts";
 /** The capabilities that are a provider's connection (src/account/connections/connections-account.ts): the decision lives in the account. */
 export type ProviderCapability = "github" | "atproto";
 export type Grant = "granted" | "denied";
@@ -425,7 +425,7 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
 
 /** The name this device shows for an installed app, as a push from it is titled; throws for an app not installed here. */
 async function appNameOf(did: string): Promise<string> {
-  const app = (await (await import("../lib/apps")).listApps()).find((a) => a.bundleId === did);
+  const app = (await (await import("../../lib/apps")).listApps()).find((a) => a.bundleId === did);
   if (!app) throw new Error("Open the app on this device to allow its notifications.");
   return shownName(app.name, app.bundleId);
 }
@@ -475,7 +475,7 @@ export function requestPermission(app: Asker, cap: Capability, again = false): P
   if (inflight) return inflight;
   const p = (async (): Promise<boolean> => {
     // Notifications go through the account (src/lib/push.ts): signed out, or with its pushes unreadable, nothing is asked.
-    if (cap === "notifications" && !(await (await import("../lib/push")).loadCloudPush())) return false;
+    if (cap === "notifications" && !(await (await import("../../lib/push")).loadCloudPush())) return false;
     const all = await readAll();
     const grant = all.of(did)[cap];
     // The account is out of reach: its answer can't be read, so no yes, and no question that would replace it.

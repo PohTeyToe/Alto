@@ -290,7 +290,7 @@ const EXTENSION_RE = /^[a-z0-9]{1,16}$/;
 export const BASE_FRAME_ALLOW = ["clipboard-write", "screen-wake-lock"] as const;
 
 /**
- * Declared permissions the frame gets only once the user allows the app this capability (workers/dashboard/src/permissions/permissions.ts).
+ * Declared permissions the frame gets only once the user allows the app this capability (workers/dashboard/src/runtime/permissions/permissions.ts).
  * Chrome keys a delegated permission on the top-level origin, so after one browser grant every frame whose allow
  * names it would use it silently, whichever app runs there.
  */

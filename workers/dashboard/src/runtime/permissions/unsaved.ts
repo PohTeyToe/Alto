@@ -2,7 +2,7 @@
 // is told the next time Alto is open, with the way to set it again, and filed (decisions.ts onUnsaved).
 import { listApps } from "../../lib/apps";
 import { onUnsaved, takesAway, type Decision } from "../../lib/decisions";
-import { CAPABILITIES } from "../../permissions/permissions";
+import { CAPABILITIES } from "./permissions";
 import { openSettings } from "../../shell/settings/open";
 import { shownName } from "../../lib/shown-name";
 import { notice } from "../../lib/stale-chunks";

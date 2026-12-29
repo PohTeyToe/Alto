@@ -27,7 +27,7 @@ import { setOpenWeb } from "../files/sharing/open-web";
 import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/blobs";
 import { launch, sandboxOrigin } from "../runtime/sandbox/sandbox";
-import { frameAllowFor, grantsOf } from "../permissions/permissions";
+import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { sandboxed, sandboxFile } from "../files/picker/picker";
 import { appManifest, builtListing, servesMcp } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
@@ -659,7 +659,7 @@ function AppPin({ app }: { app: AppSummary }) {
 
 // Permissions
 
-/** What the app may use beyond its sandbox (src/permissions/permissions.ts), when it ever asked or its build declares any: what it asked for, each to turn off or ask again, then what it declares. */
+/** What the app may use beyond its sandbox (src/runtime/permissions/permissions.ts), when it ever asked or its build declares any: what it asked for, each to turn off or ask again, then what it declares. */
 function Permissions({ did, name, declared, network }: { did: string; name: string; declared?: FramePermission[]; network?: AppSummary["network"] }) {
   const grants = useGrants().known[did];
   const reaches = network === "public" || !!network?.length;

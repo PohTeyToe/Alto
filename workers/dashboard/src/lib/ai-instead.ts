@@ -8,7 +8,7 @@ import { listApps, type InstalledApp } from "./apps";
 import { answersEnd } from "../runtime/capabilities/ai";
 import { loadAccount } from "./cloud";
 import { appNamed, committedMoves } from "./did-moves";
-import { grantsOf, insteadNotNow } from "../permissions/permissions";
+import { grantsOf, insteadNotNow } from "../runtime/permissions/permissions";
 import { promptQueue } from "./prompt-queue";
 import { authorLine } from "./publisher";
 import { loadRoles } from "./roles-account";

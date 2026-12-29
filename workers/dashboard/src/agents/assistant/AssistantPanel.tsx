@@ -22,7 +22,7 @@ import type { AppAgentSession } from "../sessions/agent-start";
 import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../sessions/file-agents";
 import { appManifest } from "../../lib/hosted";
 import { focusFrame, letGo, opening } from "../../runtime/sandbox/frame-focus";
-import { requestPermission } from "../../permissions/permissions";
+import { requestPermission } from "../../runtime/permissions/permissions";
 import { showAssistant } from "../../runtime/sandbox/sandbox";
 import { signIn } from "../../lib/sign-in";
 import { useTabInfo } from "../../tabs/tabs";

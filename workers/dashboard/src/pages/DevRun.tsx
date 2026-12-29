@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/Icon";
 import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunState } from "../developer/dev-run";
-import { frameAllowFor, grantsOf } from "../permissions/permissions";
+import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { launch } from "../runtime/sandbox/sandbox";
 import { failed, say } from "../lib/say";

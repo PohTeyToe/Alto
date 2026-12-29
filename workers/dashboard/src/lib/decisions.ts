@@ -10,7 +10,7 @@
 // rejecting where they clicked, or with that page gone, by the next one (onUnsaved).
 import type { SpendLimit } from "./ai-spend";
 import { accountNow } from "./cloud";
-import type { Capability } from "../permissions/permissions";
+import type { Capability } from "../runtime/permissions/permissions";
 
 export type Decision = {
   id: string;
