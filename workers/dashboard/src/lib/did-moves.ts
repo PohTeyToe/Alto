@@ -42,7 +42,7 @@ import { fileShellCount } from "./error-filing";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { moveDeviceGrants } from "../permissions/permissions";
-import { freeEverywhere, letGo } from "../updates/release-app-tabs";
+import { freeEverywhere, letGo } from "../apps/updates/release-app-tabs";
 import { moveLiveFiles } from "./live-files";
 import { canMoveFrom, canMoveTo, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
@@ -259,7 +259,7 @@ async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" 
     if (!doc.reached) throw new Error(`Couldn't read ${to}'s document.`);
     const feed = updateFeedsFromDidDocument(doc.doc, to)[0];
     if (!feed) throw new Error(`${to}'s document names no update feed.`);
-    const { publishedFetch } = await import("../updates/updates");
+    const { publishedFetch } = await import("../apps/updates/updates");
     const listed = parseUpdateManifest(JSON.parse(new TextDecoder().decode(await publishedFetch("manifest", feed))), feed, DEV_ORIGINS);
     const entry = pickUpdate(listed, undefined);
     if (!entry) throw new Error(`${to}'s feed lists no build.`);

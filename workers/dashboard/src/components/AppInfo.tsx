@@ -52,7 +52,7 @@ import {
   takesUpdates,
   updateMode,
   updateStatus,
-} from "../updates/updates";
+} from "../apps/updates/updates";
 import { appInfo, appInfoMore, newApp, newAppCard, newAppCards, newAppClose, newAppScroll, previewPanel } from "./looks";
 
 /** The page of what is known of an app: each part under its heading. */

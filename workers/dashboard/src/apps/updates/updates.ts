@@ -28,7 +28,7 @@
 // naming the new hosts (askHeld). Allow installs it; Not now keeps the installed build until the app opens again.
 //
 // Check in the background at launch, every CHECK_INTERVAL_MS and by hand.
-import { authorLine } from "../lib/publisher";
+import { authorLine } from "../../lib/publisher";
 import {
   fetchBundle,
   getApp,
@@ -42,30 +42,30 @@ import {
   type InstalledApp,
   type UpdateState,
   type VerifiedSummary,
-} from "../lib/apps";
-import { runningApps } from "../lib/logs";
-import { CloudError, latestCloudBundleOrThrow, signedInFetch } from "../lib/cloud";
-import { backendApp, runningBuild } from "../lib/backend";
-import { bundleUrl } from "../lib/bundle-url";
-import { appHash, appManifest, isHosted, readHosted, saveHosted, servedFrom } from "../lib/hosted";
-import { addedHosts, hostsText } from "../../../../packages/app-bundle/src/swbn/network";
-import { askNetworkUpdate } from "../lib/network-question";
-import { shownName } from "../lib/shown-name";
-import { asTrust, followedFeed, PublisherUnavailableError } from "../../../../packages/app-bundle/src/swbn/identity";
-import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "../../../../packages/app-bundle/src/swbn/verify";
-import { sha512Hex } from "../../../../packages/app-bundle/src/swbn/digest";
-import { confirmTrust, hiddenBootFrame } from "../lib/sandbox-frame";
-import { bootTarget } from "../lib/origins";
-import { DEV_ORIGINS } from "../lib/remote-apps";
-import { readBundleMeta } from "../lib/bundle-meta";
-import { isSigned, namedBundle, parseSignedBundle, type SignedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
-import { didFeeds, pinRefuses } from "../lib/app-source";
-import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch";
-import { readCbor } from "../../../../packages/app-bundle/src/swbn/cbor";
-import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
-import { compareReleases, releaseLabel, type Release } from "../../../../packages/app-bundle/src/swbn/release";
-import { hostClient, loadHosts } from "../lib/live-workers/saved-hosts";
-import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
+} from "../../lib/apps";
+import { runningApps } from "../../lib/logs";
+import { CloudError, latestCloudBundleOrThrow, signedInFetch } from "../../lib/cloud";
+import { backendApp, runningBuild } from "../../lib/backend";
+import { bundleUrl } from "../../lib/bundle-url";
+import { appHash, appManifest, isHosted, readHosted, saveHosted, servedFrom } from "../../lib/hosted";
+import { addedHosts, hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
+import { askNetworkUpdate } from "../../lib/network-question";
+import { shownName } from "../../lib/shown-name";
+import { asTrust, followedFeed, PublisherUnavailableError } from "../../../../../packages/app-bundle/src/swbn/identity";
+import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "../../../../../packages/app-bundle/src/swbn/verify";
+import { sha512Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
+import { confirmTrust, hiddenBootFrame } from "../../lib/sandbox-frame";
+import { bootTarget } from "../../lib/origins";
+import { DEV_ORIGINS } from "../../lib/remote-apps";
+import { readBundleMeta } from "../../lib/bundle-meta";
+import { isSigned, namedBundle, parseSignedBundle, type SignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
+import { didFeeds, pinRefuses } from "../../lib/app-source";
+import { readCapped } from "../../../../../packages/app-bundle/src/swbn/did-fetch";
+import { readCbor } from "../../../../../packages/app-bundle/src/swbn/cbor";
+import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
+import { compareReleases, releaseLabel, type Release } from "../../../../../packages/app-bundle/src/swbn/release";
+import { hostClient, loadHosts } from "../../lib/live-workers/saved-hosts";
+import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import {
   UpdateError,
   channelFeed,
@@ -75,8 +75,8 @@ import {
   pickUpdate,
   type UpdateEntry,
   type UpdateMode,
-} from "../../../../packages/app-bundle/src/swbn/updates";
-import { background } from "../lib/stale-chunks";
+} from "../../../../../packages/app-bundle/src/swbn/updates";
+import { background } from "../../lib/stale-chunks";
 
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -934,16 +934,16 @@ export function startUpdateChecks(): () => void {
   const follow = async () => {
     movesAt = Date.now();
     clearTimeout(again);
-    const { followMoves, MOVES_AGAIN_MS } = await import("../lib/did-moves");
+    const { followMoves, MOVES_AGAIN_MS } = await import("../../lib/did-moves");
     if ((await followMoves()) && !stopped) again = setTimeout(() => void background(follow()), MOVES_AGAIN_MS);
   };
   const scan = async () => {
     // Whatever becomes of it, the scan goes on.
     await import("./feeds-back").then((m) => m.giveFeedsBack()).catch(() => {});
     // Followed before their feeds are read.
-    if (Date.now() - movesAt >= (await import("../lib/did-moves")).MOVES_EVERY_MS) await follow();
+    if (Date.now() - movesAt >= (await import("../../lib/did-moves")).MOVES_EVERY_MS) await follow();
     // Apps made here on an old key (src/lib/device-moves.ts): each scan, as one in use waits until it isn't.
-    await (await import("../lib/device-moves")).moveDeviceApps();
+    await (await import("../../lib/device-moves")).moveDeviceApps();
     const apps = await listApps().catch(() => [] as AppSummary[]);
     for (const app of apps) {
       if (stopped) return;
@@ -1014,7 +1014,7 @@ async function moveFromSwbn(stored: InstalledApp): Promise<InstalledApp> {
   // A build installed without a feed (an old one whose manifest named none): the feed its DID document lists now, else
   // the App Store's for its DID. Kept as the app's update URL; the build it installs names its own.
   if (!feedUrl(app)) {
-    const found = (await didFeeds(app.bundleId).catch(() => []))[0] ?? (await (await import("../lib/catalog")).loadCatalog().catch(() => [])).find((c) => c.id === app.bundleId)?.feed;
+    const found = (await didFeeds(app.bundleId).catch(() => []))[0] ?? (await (await import("../../lib/catalog")).loadCatalog().catch(() => [])).find((c) => c.id === app.bundleId)?.feed;
     if (found) {
       await updateApp(app.id, { updateUrl: found });
       app = (await getApp(app.id)) ?? app;

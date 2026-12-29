@@ -23,7 +23,7 @@ import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAp
 import { openHomeFile, type HomeFile } from "../../lib/files";
 import { MAC_PAGE, onMac, useMacApp } from "../../lib/mac-app";
 import { altoDesktop } from "../../lib/alto-desktop";
-import { useUpdate } from "../../updates/update";
+import { useUpdate } from "../../apps/updates/update";
 import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../lib/sign-in";
@@ -374,7 +374,7 @@ function Person({ onHome }: { onHome: boolean }) {
   );
 }
 
-/** A new version of Alto, once its toast was put away (updates/update.tsx): a press loads it. As quiet as the buttons beside it, but in blue. */
+/** A new version of Alto, once its toast was put away (apps/updates/update.tsx): a press loads it. As quiet as the buttons beside it, but in blue. */
 function Update() {
   const update = useUpdate();
   if (!update?.dismissed) return null;

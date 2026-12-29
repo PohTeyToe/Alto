@@ -53,7 +53,7 @@ import { OPEN_DRAFT, type DraftShown } from "../lib/shell-actions";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../files/livefile/protocol";
 import { serveLiveFile } from "../files/livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "../lib/logs";
-import { appForLaunch, noteOpen, updateNow } from "../updates/updates";
+import { appForLaunch, noteOpen, updateNow } from "../apps/updates/updates";
 import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "./upload-files";
 import { whenQuiet } from "../lib/build-moves";
 import { externalUrl, openPage } from "../lib/external-link";

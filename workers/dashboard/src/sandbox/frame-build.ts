@@ -1,7 +1,7 @@
 import { getApp, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { whenQuiet } from "../lib/build-moves";
 import { grantsOf, type Grants } from "../permissions/permissions";
-import { holds } from "../updates/release-app-tabs";
+import { holds } from "../apps/updates/release-app-tabs";
 
 type Running = { frame: HTMLIFrameElement; stop(): void };
 type Hold = () => () => void;

@@ -25,7 +25,7 @@ import { APPS, KEYS, done, req, transaction } from "./db";
 import { listDevApps, moveReleaseKey } from "../developer/dev-store";
 import { appsElsewhere, carryOver, finish, moveLock } from "./did-moves";
 import { fileShellCount, fileShellError } from "./error-filing";
-import { freeEverywhere } from "../updates/release-app-tabs";
+import { freeEverywhere } from "../apps/updates/release-app-tabs";
 import { allLiveFiles } from "./live-files";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { removalOf } from "./remove-app";

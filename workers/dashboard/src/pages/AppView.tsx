@@ -59,8 +59,8 @@ import {
 import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
-import { holds } from "../updates/release-app-tabs";
-import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../updates/updates";
+import { holds } from "../apps/updates/release-app-tabs";
+import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../apps/updates/updates";
 import { allowedKeys, parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { listDevApps } from "../developer/dev-store";

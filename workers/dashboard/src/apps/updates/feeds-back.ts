@@ -1,10 +1,10 @@
 // Remove after Mar 15, 2027, with its call (updates.ts startUpdateChecks) and home-sync.ts accountApps.
-import { listApps, type AppSummary } from "../lib/apps";
-import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "../lib/catalog";
-import { accountApps } from "../shell/home/home-sync";
-import { readBuild, saveHosted } from "../lib/hosted";
-import { liveFilesOf } from "../lib/live-files";
-import { FOR_EVERYONE } from "../lib/public-apps";
+import { listApps, type AppSummary } from "../../lib/apps";
+import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "../../lib/catalog";
+import { accountApps } from "../../shell/home/home-sync";
+import { readBuild, saveHosted } from "../../lib/hosted";
+import { liveFilesOf } from "../../lib/live-files";
+import { FOR_EVERYONE } from "../../lib/public-apps";
 import { storeChecked } from "./updates";
 
 /**

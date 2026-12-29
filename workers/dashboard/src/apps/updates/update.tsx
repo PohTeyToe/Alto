@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
-import { Icon } from "../components/Icon";
-import { useAppUpdate } from "../lib/alto-desktop";
-import { applyUpdate, dismissUpdate, usePwa } from "../lib/pwa";
+import { Icon } from "../../components/Icon";
+import { useAppUpdate } from "../../lib/alto-desktop";
+import { applyUpdate, dismissUpdate, usePwa } from "../../lib/pwa";
 
 /** What moves Alto to the new version that waits, if one does. Alto Desktop's own goes first: it brings the page's with it. `dismissed`: its toast was put away, and the sidebar has it (NavSidebar.tsx). */
 export function useUpdate(): { label: string; run: () => void; desktop: boolean; dismissed: boolean } | undefined {

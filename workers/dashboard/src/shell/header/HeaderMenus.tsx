@@ -8,7 +8,7 @@ import { setDefaultHost } from "../../lib/live-workers/saved-hosts";
 import { CLOUD } from "../../lib/live-workers/model";
 import { grantsOf, requestPermission } from "../../permissions/permissions";
 import { shownName } from "../../lib/shown-name";
-import { useUpdate } from "../../updates/update";
+import { useUpdate } from "../../apps/updates/update";
 import { openSettings } from "../settings/open";
 import { THEMES, onThemeChanged, setTheme, theme } from "../../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION, SOURCE } from "../../name";

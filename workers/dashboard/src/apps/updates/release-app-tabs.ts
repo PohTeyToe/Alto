@@ -12,8 +12,8 @@
 //
 // Either counts the tabs that run the app (logs.ts framesLock) and wants a word from each: silence is a frame in use.
 // Each frame that went comes back on its own page, as the app then is, once the move's lock is let go, done or not.
-import { blockedBy, type Waits } from "../lib/build-moves";
-import { framesLock, framesOf } from "../lib/logs";
+import { blockedBy, type Waits } from "../../lib/build-moves";
+import { framesLock, framesOf } from "../../lib/logs";
 
 /** A frame of an app here, as it goes and comes back. */
 export interface Held {
@@ -66,7 +66,7 @@ async function here(appId: string, go: boolean): Promise<boolean> {
     }),
   );
   if (gone.length) {
-    void import("../lib/did-moves")
+    void import("../../lib/did-moves")
       .then(({ moveLock }) => navigator.locks.request(moveLock(appId), { mode: "shared" }, () => {}))
       .finally(() => {
         for (const h of gone) if (held.has(h)) h.resume();

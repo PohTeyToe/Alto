@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { SAY, SAY_WHILE, type Going } from "../../lib/say";
 import { useToldToast } from "../../agents/assistant/told";
-import { useUpdateToast } from "../../updates/update";
+import { useUpdateToast } from "../../apps/updates/update";
 
 /** A page's own toast, in the shell's one list of them: two lists would lie over each other. */
 const OF_PAGE = "alto:page-toast";

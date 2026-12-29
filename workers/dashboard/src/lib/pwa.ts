@@ -12,7 +12,7 @@ import { onActivity, workInFlight } from "./work";
 interface PwaState {
   /** A new version is installed and waiting for a reload. */
   updateReady: boolean;
-  /** The person put its toast away (updates/update.tsx): until a newer one. */
+  /** The person put its toast away (apps/updates/update.tsx): until a newer one. */
   updateDismissed: boolean;
 }
 
@@ -121,7 +121,7 @@ async function register() {
       if (runs) return current(sw);
       pending(sw);
       // A tab left open keeps no old Alto: the update applies at once when nothing is in use, else when the page is
-      // next hidden, with its toast (updates/update.tsx) meanwhile. Open apps come back (tabs are kept) and relaunch.
+      // next hidden, with its toast (apps/updates/update.tsx) meanwhile. Open apps come back (tabs are kept) and relaunch.
       applyWhenQuiet();
     };
     void check();

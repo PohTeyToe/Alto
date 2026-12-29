@@ -35,7 +35,7 @@ import { STORE_NAME } from "../name";
 import { startStoreBoot } from "./store-boot";
 import { isStartId } from "../tabs/tab-ids";
 import { looksUp } from "./timing-watch";
-import { storeChecked } from "../updates/updates";
+import { storeChecked } from "../apps/updates/updates";
 import { cloudWord } from "./live-workers/hosts";
 
 const CATALOG_URL = "/apps/catalog.json";

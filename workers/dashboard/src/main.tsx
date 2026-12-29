@@ -4,7 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router"
 import { Layout } from "./Layout";
 import { AppRoute } from "./pages/AppView";
 import { Dashboard } from "./pages/Dashboard";
-import { startUpdateChecks } from "./updates/updates";
+import { startUpdateChecks } from "./apps/updates/updates";
 import { startOverForNextPerson } from "./account/identity/next-person";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
