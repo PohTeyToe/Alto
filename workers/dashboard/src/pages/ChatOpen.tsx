@@ -7,15 +7,17 @@ import { AltoFace } from "../components/AltoFace";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { Button, ghostButton } from "../components/Button";
 import { appLoading, appMessage } from "../components/looks";
-import { addChat, toldAssistant, useAssistant } from "../lib/assistant";
+import { addChat, useAssistant } from "../lib/assistant";
 import { useAccount } from "../lib/cloud";
 import { openApp } from "../lib/files";
 import { noteOpened, startAsLast } from "../lib/last-opened";
 import { getLiveFile } from "../lib/live-files";
 import { openAt } from "../lib/opening";
 import { signIn } from "../lib/sign-in";
+import { forgetTold, toldAssistant } from "../lib/told";
 import { useCloudSignIn } from "../lib/accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
+import { cleanAppPath } from "../tabs/navigation/location";
 
 /** Where the last opening is kept (last-opened.ts). */
 const CHAT = "/chat";
@@ -49,8 +51,10 @@ export function ChatOpen() {
       noteOpened(CHAT, actor && assistant!.own ? { did: app.bundleId, actor } : undefined);
       if (!id) return;
       const told = assistant!.own && !thread ? toldAssistant() : undefined;
-      told?.take();
-      openAt({ id, path: thread && assistant!.own ? `/c/${thread}` : told ? `/#${new URLSearchParams({ say: told.text, mode: told.mode })}` : "/" }, (to) => navigate(to, { replace: true }));
+      // An app's path has a limit: longer words stay kept, and Alto has them for the person to copy.
+      const said = told && cleanAppPath(`/#${new URLSearchParams({ say: told.text, mode: told.mode })}`);
+      if (said) forgetTold(told.id);
+      openAt({ id, path: thread && assistant!.own ? `/c/${thread}` : (said ?? "/") }, (to) => navigate(to, { replace: true }));
     })().catch((e: unknown) => !gone && (again.current?.stop(), setProblem(e instanceof Error ? e.message : String(e))));
     return () => void (gone = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps

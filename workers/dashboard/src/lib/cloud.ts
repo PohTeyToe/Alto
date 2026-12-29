@@ -29,7 +29,7 @@ import { GUEST_ID_HEADER } from "./cloud-headers";
 import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, GuestMake, GuestRefusal } from "./guest-calls";
 import { fileName } from "./shown-name";
 import { forgetLeftDrafts } from "../drafts/drafts-left";
-import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, forgetPerson, pressedHere } from "./sign-in";
+import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson, pressedHere } from "./sign-in";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
 import { ShellError } from "./shell-error";
 
@@ -353,6 +353,7 @@ export function signOut() {
   try {
     sessionStorage.removeItem(RETURN_HASH);
     sessionStorage.removeItem(PRESSED);
+    sessionStorage.removeItem(TOLD);
     localStorage.removeItem(RETURN_ELSEWHERE);
   } catch {
     /* storage blocked */

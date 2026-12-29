@@ -2,6 +2,8 @@
 import { SIGNED_IN_COOKIE } from "./cloud-headers";
 import { noteSigningOut } from "./signing-out";
 
+/** In this tab: what the person said to Chat, until Chat has it (told.ts). */
+export const TOLD = "alto:told-assistant";
 /** In this tab: the way back, a link's key with it (keepReturn). */
 export const RETURN_HASH = "alto:return-hash";
 

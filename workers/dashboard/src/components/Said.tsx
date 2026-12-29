@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { SAY, SAY_WHILE, type Going } from "../lib/say";
+import { useToldToast } from "../lib/told";
 import { useUpdateToast } from "../updates/update";
 
 /** A page's own toast, in the shell's one list of them: two lists would lie over each other. */
@@ -17,12 +18,13 @@ export function PageToast({ toast, onClose }: { toast: Toast | null; onClose: ()
   return null;
 }
 
-/** What the shell says (lib/say.ts), at the top of the page: a new version that waits, what is going on for as long as it does, a page's own, and one thing just done. */
+/** What the shell says (lib/say.ts), at the top of the page: a new version that waits, words Chat hasn't taken, what is going on for as long as it does, a page's own, and one thing just done. */
 export function Said() {
   const [message, setMessage] = useState<Toast | null>(null);
   const [going, setGoing] = useState<Toast[]>([]);
   const [page, setPage] = useState<OfPage>(null);
   const update = useUpdateToast();
+  const told = useToldToast();
   useEffect(() => {
     let last = 0;
     const onSay = (e: Event) => setMessage({ id: ++last, ...(e as CustomEvent<{ text: string; problem: boolean }>).detail });
@@ -48,9 +50,10 @@ export function Said() {
     return () => clearTimeout(t);
   }, [message]);
   // One list for the same messages: Toasts takes a new list as a change.
-  const toasts = useMemo(() => [update.toast, ...going, page?.toast, message].filter((t) => !!t), [update.toast, going, page, message]);
+  const toasts = useMemo(() => [update.toast, told.toast, ...going, page?.toast, message].filter((t) => !!t), [update.toast, told.toast, going, page, message]);
   const close = (id: number) => {
     if (id === update.toast?.id) update.onClose();
+    else if (id === told.toast?.id) told.onClose();
     else if (id === page?.toast.id) page.onClose();
     else setMessage((m) => (m?.id === id ? null : m));
   };

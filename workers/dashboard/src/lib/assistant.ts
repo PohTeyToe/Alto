@@ -41,20 +41,6 @@ export const useAssistant = assistantRole.use;
 /** Reads the role from the account again, as the panel opens: one taken away on another device is out. */
 export const recheckAssistant = assistantRole.recheck;
 
-/** Something said to the assistant from elsewhere in the shell (a new tab's field, start/NewTabPane.tsx). `mode`: one of Chat's (apps/chat/src/modes.ts). */
-export interface Told {
-  text: string;
-  mode: "build" | "ask";
-}
-const TOLD = "alto:told-assistant";
-/** Keeps it for Chat, whose page (pages/ChatOpen.tsx) opens with it in its box: in this browser tab, so also through a sign-in. */
-export const tellAssistant = (what: Told) => sessionStorage.setItem(TOLD, JSON.stringify(what));
-/** What was kept for it, until `take` is called. */
-export function toldAssistant(): (Told & { take(): void }) | undefined {
-  const kept = sessionStorage.getItem(TOLD);
-  return kept ? { ...(JSON.parse(kept) as Told), take: () => sessionStorage.removeItem(TOLD) } : undefined;
-}
-
 export { pickedApp };
 /** What its buttons say: "Ask" and the name of the app the person picked, or Alto's. */
 export const askName = (assistant: Assistant | null | undefined) => `Ask ${pickedApp(assistant) ? assistant!.name : "Alto"}`;
