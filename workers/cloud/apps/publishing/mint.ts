@@ -419,7 +419,7 @@ export async function mintSignSecrets(exports: CloudExports, user: string, paylo
 
 /**
  * The builds of `did` Mint needs the cloud to keep: its app's production, which the feed and the catalog link by hash.
- * None for a DID that isn't a Mint app here. The app's AppStore spares them when it prunes (AppStore.#makeRoom).
+ * None for a DID that isn't a Mint app here. The app's AppStore spares them when it prunes (AppBuilds.#makeRoom).
  */
 export async function mintBundlesInUse(exports: CloudExports, env: MintEnv, did: string): Promise<string[]> {
   const town = readTownDid(did);

@@ -993,7 +993,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const history = this.#promotions(slug);
     const kind = promotionKind(target, history);
     let promoted = target;
-    // A build the cloud pruned (AppStore.#makeRoom) can't go live: the feed would link a bundle that isn't there.
+    // A build the cloud pruned (AppBuilds.#makeRoom) can't go live: the feed would link a bundle that isn't there.
     if (kind === "as-is" && !(await this.env.BUNDLES.head(bundleObject(this.#urls(this.#app(slug)).did, target.hash)))) {
       throw new MintError("gone", `The cloud no longer keeps build ${target.build}, so Mint can't promote it. Deploy it again, then promote the new deployment.`, 410);
     }

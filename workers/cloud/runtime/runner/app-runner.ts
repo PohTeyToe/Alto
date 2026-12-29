@@ -57,7 +57,7 @@ import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub
 import { streamOf, zip, type ZipEntry } from "../../platform/zip";
 import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "../../apps/store/fork-copy";
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "../../identity/recovery/restore";
-import type { KeysRefusal } from "../../apps/store/app-store";
+import type { KeysRefusal } from "../../apps/store/app-builds";
 import type { AppPerson } from "../../identity/accounts/people";
 import { LIMITS, shellOrigins, type Env } from "../../platform/config";
 import { TooBig, getPublic, feedFailure, listedKey, logFeedFailure, readFeeds, trustedFeeds } from "../../apps/store/bundles";
@@ -2224,7 +2224,7 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
-  /** The bundles this LiveWorker runs or waits on its owner to approve: the app's store never prunes them (AppStore.#makeRoom). */
+  /** The bundles this LiveWorker runs or waits on its owner to approve: the app's store never prunes them (AppBuilds.#makeRoom). */
   platformBundlesInUse(): string[] {
     return [this.#running()?.bundleHash, this.#kv.get<Pending>("pending")?.hash].filter((h): h is string => !!h);
   }
