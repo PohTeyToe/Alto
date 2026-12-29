@@ -147,6 +147,7 @@ export class Tree {
     sql.exec(
       `CREATE TABLE IF NOT EXISTS files (app TEXT NOT NULL, id TEXT NOT NULL, folder TEXT NOT NULL, name TEXT NOT NULL, named INTEGER, draft INTEGER, trashed INTEGER, created INTEGER NOT NULL, PRIMARY KEY (app, id))`,
     );
+    sql.exec(`CREATE INDEX IF NOT EXISTS files_folder ON files (folder)`);
     const cols = new Set(sql.exec(`SELECT name FROM pragma_table_info('files')`).toArray().map((c) => c.name as string));
     if (!cols.has("draft")) sql.exec(`ALTER TABLE files ADD COLUMN draft INTEGER`);
     const looks = new Set(sql.exec(`SELECT name FROM pragma_table_info('folders')`).toArray().map((c) => c.name as string));
@@ -589,10 +590,11 @@ export class Tree {
     }
     this.#forgetGone();
     // No more of them than of folders: the first deleted go first, and files of those come back at the top.
-    while ((this.sql.exec(`SELECT count(*) AS n FROM gone_folders`).toArray()[0]!.n as number) > DRIVE_LIMITS.folders) {
-      this.sql.exec(`DELETE FROM gone_folders WHERE went = (SELECT min(went) FROM gone_folders)`);
-      this.#forgetGone();
-    }
+    let n = 0;
+    const over = this.sql.exec(`SELECT went, count(*) AS n FROM gone_folders GROUP BY went ORDER BY went DESC`).toArray().find((r) => (n += r.n as number) > DRIVE_LIMITS.folders);
+    if (!over) return;
+    this.sql.exec(`DELETE FROM gone_folders WHERE went <= ?`, over.went);
+    this.#forgetGone();
   }
 
   /** The deleted folders, those in each that went together with it (`inside`), and which have a file in Trash in them or below (`full`). */
@@ -602,7 +604,7 @@ export class Tree {
     for (const g of gone.values()) if (gone.get(g.parent)?.went === g.went) inside.set(g.parent, [...(inside.get(g.parent) ?? []), g]);
     const full = new Set<string>();
     if (gone.size) {
-      for (const r of this.sql.exec(`SELECT DISTINCT folder FROM files WHERE trashed IS NOT NULL`).toArray()) {
+      for (const r of this.sql.exec(`SELECT DISTINCT folder FROM files WHERE folder IN (SELECT id FROM gone_folders) AND trashed IS NOT NULL`).toArray()) {
         for (let g = gone.get(r.folder as string); g && !full.has(g.id); g = gone.get(g.parent)) full.add(g.id);
       }
     }
