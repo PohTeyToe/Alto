@@ -154,12 +154,12 @@ const host = resource((store: Store) => {
         },
       }),
       get_tree: tool({
-        description: "Read a page or subtree. Set compact to omit embedded assets. Large pages return assetRefs automatically. Read those with get_asset.",
-        parameters: { type: "object", properties: { page, id, compact: { type: "boolean" } } }, annotations: read,
-        execute: ({ page, id, compact }) => {
+        description: "Read a page or subtree. Its pictures and fonts are named in assetRefs. Read one with get_asset.",
+        parameters: { type: "object", properties: { page, id } }, annotations: read,
+        execute: ({ page, id }) => {
           const item = sheet(state, page);
           const meta = { revision: state.revision, page: item.id };
-          const result = store.tree(item, compact || !!id);
+          const result = store.tree(item);
           const answer = id ? { ...meta, design: locate(result.design, id).node } : { ...meta, ...result };
           // A normal object is repeated as text and structuredContent in the 4 MiB session response.
           if (bytes(answer) <= limits.reply) return answer;
@@ -178,7 +178,7 @@ const host = resource((store: Store) => {
         description: "Editable JSX. Continue with offset=nextOffset and revision. Use compact to keep asset references for editing on this page.",
         parameters: { ...source, properties: { ...source.properties, compact: { type: "boolean" } } }, annotations: read,
         execute: ({ page, id, offset, revision, compact }) => {
-          const design = compact ? store.tree(sheet(state, page), true).design : doc(page);
+          const design = compact ? store.tree(sheet(state, page)).design : doc(page);
           return chunk(editable(locate(design, id).node, compact ? {} : design.assets, compact ? undefined : design), state.revision, offset, revision);
         },
       }),
@@ -242,7 +242,7 @@ const host = resource((store: Store) => {
         description: "PNG of an artboard or layer rendered by your open Design page at this revision. Open it in Alto first.",
         parameters: { type: "object", properties: { page, id }, required: ["id"] }, annotations: read,
         execute: async ({ page, id }, { caller }) => {
-          locate(store.tree(sheet(state, page), true).design, id);
+          locate(store.tree(sheet(state, page)).design, id);
           const data = await picture(caller.auth!, id, state.revision, sheet(state, page).id);
           return toolResult({ content: [{ type: "image", mimeType: "image/png", data }] });
         },

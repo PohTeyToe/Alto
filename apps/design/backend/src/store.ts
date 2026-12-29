@@ -2,7 +2,7 @@ import type { Sql } from "@alto-os/sdk/statewire";
 import { Once } from "alto-ui/once-host";
 import { z } from "zod";
 import { pack, unpack, type Snapshot } from "../../shared/snapshot";
-import { apply, blank, bytes, limits, readDesign, uid, type Design, type Op } from "../../shared/model";
+import { apply, blank, readDesign, uid, type Design, type Op } from "../../shared/model";
 
 const name = z.string().trim().min(1).max(100);
 const pageEdit = z.discriminatedUnion("type", [
@@ -87,18 +87,10 @@ export class Store {
     return unpack(this.snapshot(item));
   }
 
-  tree(item: Sheet, compact = false) {
-    const body = this.body(item);
-    const { assets, ...layout } = JSON.parse(body) as Omit<Snapshot, "assets"> & { assets: Record<string, number> };
-    const design = unpack({ ...layout, assets: {} });
-    const assetRefs = Object.keys(assets);
-    if (!compact && assetRefs.length) {
-      const [row] = this.sql("SELECT sum(length(assets.data)) AS bytes FROM json_each(?, '$.assets') AS j JOIN assets ON assets.id = j.value", body);
-      compact = Number(row!.bytes) + bytes(design) > limits.reply;
-    }
-    if (compact) return { design, assetRefs };
-    for (const [key, id] of Object.entries(assets)) design.assets[key] = this.asset(id);
-    return { design };
+  /** A page without its pictures and fonts, which are megabytes: only their names (readAsset). */
+  tree(item: Sheet) {
+    const { assets, ...layout } = JSON.parse(this.body(item)) as Omit<Snapshot, "assets"> & { assets: Record<string, number> };
+    return { design: unpack({ ...layout, assets: {} }), assetRefs: Object.keys(assets) };
   }
 
   readAsset(item: Sheet, ref: string) {
