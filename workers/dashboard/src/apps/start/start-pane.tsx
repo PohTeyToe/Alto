@@ -317,7 +317,10 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
 
   /** Files are on their way that weren't here yet: cards stand for them, after the ones there are. */
   const coming = own ? waiting.length > 0 && listed !== user && !needsAccount : !listError;
-  const comingCards = [88, 64, 104, 72, 96, 80, 56, 100, 68, 92, 76, 84].slice(0, count || 4);
+  const cardWidths = [88, 64, 104, 72, 96, 80, 56, 100, 68, 92, 76, 84];
+  const comingCards = cardWidths.slice(0, count || 4);
+  /** Beside the files that are here: as many as are still missing of last time's, whatever Search and Filter show of those here. */
+  const moreComing = cardWidths.slice(0, Math.max(count - all.length, 1));
 
   // On its start page, the app is open: it is in the sidebar's Recents (apps/records/opened-apps.ts), however the page was come to.
   const here = app?.id;
@@ -359,15 +362,16 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     return [{ key: o.entry.address, size: "small", show }];
   });
 
-  // Shown: the home file has focus, else the first file, so Enter opens it.
+  // Shown: the home file has focus, else the first file, so Enter opens it. Only when nothing has the focus, and once:
+  // the files may come long after the page, and whoever types elsewhere by then keeps the focus.
   const focused = useRef(false);
   const autoOpened = useRef(false);
   useEffect(() => {
     if (!active || !own || coming || focused.current || busy) return;
     // A frame later: until then the cards are behind their skeleton, where nothing takes focus.
     const frame = requestAnimationFrame(() => {
-      if (pane.current?.contains(document.activeElement) || document.querySelector("dialog[open]")) return;
       focused.current = true;
+      if ((document.activeElement && document.activeElement !== document.body) || document.querySelector("dialog[open]")) return;
       (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
@@ -777,7 +781,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                     {shown.map((o) => card(app, o))}
                     {coming &&
                       shown.length > 0 &&
-                      comingCards.slice(0, Math.max(comingCards.length - shown.length, 1)).map((w) => (
+                      moreComing.map((w) => (
                         <li key={w} aria-hidden>
                           <SkeletonReveal loading skeleton={<CardSkeleton width={w} />}>
                             {null}
