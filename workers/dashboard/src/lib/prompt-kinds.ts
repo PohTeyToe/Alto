@@ -10,7 +10,7 @@ import { currentAddPrompt, onAddPrompts } from "../apps/install/add-question";
 import { currentUrlInstallPrompt, onUrlInstallPrompts } from "../apps/install/install-question";
 import { currentConnectionPrompt, onConnectionPrompts } from "../account/connections/connections-account";
 import { currentLeavePrompt, onLeavePrompts } from "./dbcr";
-import { currentConnectPrompt, onConnectPrompts } from "./dbat";
+import { currentConnectPrompt, onConnectPrompts } from "../runtime/dbat/prompts";
 import { currentNetworkPrompt, onNetworkPrompts } from "./network-question";
 import { currentPressPrompt, onPressPrompts } from "./press-question";
 import { currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../agents/sessions/agent-start";

@@ -32,7 +32,7 @@ import { loadRoles } from "../../account/roles-account";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
 import { useArmed } from "../../components/useArmed";
 import { answerLeavePrompt, type LeavePrompt } from "../../lib/dbcr";
-import { answerConnectPrompt, type ConnectPrompt } from "../../lib/dbat";
+import { answerConnectPrompt, type ConnectPrompt } from "../dbat/prompts";
 import type { DevicePush } from "../../lib/push";
 import { errorLine, noticeLine } from "../../components/looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../../agents/sessions/agent-start";
