@@ -336,13 +336,10 @@ const BOUND_KEY = "bound";
 /** On a salted origin, the chain the boot page checked this origin's label with (labelInChain): the app's proof. */
 const CHAIN_KEY = "chain";
 
-export interface OriginMeta {
+export interface OriginMeta extends OriginBinding {
   range?: RangeMeta;
   remote?: RemoteMeta;
   urlBundle?: UrlBundleMeta;
-  parent?: string;
-  bound?: string;
-  chain?: string;
   ran?: RanBuilds;
 }
 
