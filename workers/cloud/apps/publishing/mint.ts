@@ -205,6 +205,8 @@ export interface PublishedApp {
   page?: string;
   /** Alto took it down. */
   down?: true;
+  /** The random number of its first publish, so a device that has it and not the DID yet knows its app (release-key.ts). */
+  once?: string;
 }
 
 export async function publishing(exports: CloudExports, user: string): Promise<Publishing> {

@@ -5,7 +5,7 @@ Publishing gives **anyone** a way to get your app and future updates. To give it
 ## Check the version you’re sending
 
 - **Will a developer ship updates with the CLI?** [Move the code to a project folder](../06-developer-tools/02-local-development.md#start-from-an-alto-draft) before sending the first copy. A CLI release can’t update this page or the app people got from it.
-- To publish from Home, keep the original draft and Home copy in this browser. [Saving a ZIP](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) backs up the code. The signing key stays in this browser.
+- To publish from Home, keep the original draft and Home copy in this browser. [Saving a ZIP](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) backs up the code. To publish updates from another computer, [save the release key](../02-apps-and-files/06-send-an-app.md#update-from-another-computer) too.
 - Open the draft’s **More** menu. Choose **Add to home screen** the first time, or **Update home screen app** after changes. Open the app from **Home** to test the version that will go out.
 - Test it with an empty state. Your own files and settings stay behind. Data you wrote into the code or bundled as assets goes with it.
 - Assume anyone can read every file in the bundle. Remove keys, private links, personal test data and material you can’t distribute. Review generated code and dependencies too.

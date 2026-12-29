@@ -5,13 +5,13 @@ import { FileInput } from "./file-input";
 import { sheetLook } from "./looks";
 
 const KINDS = {
-  app: { heading: "Add an app file", accept: [".wbn"], prompt: "Drag and drop an app file here", hint: "A .wbn file" },
+  app: { heading: "Add an app file", accept: [".wbn", ".altokey"], prompt: "Drag and drop an app file here", hint: "A .wbn file, or an app's release key" },
   /** Developer's "Zip file…": an app's files, which become a draft. */
   zip: { heading: "Add a zip file", accept: [".zip"], prompt: "Drag and drop a zip file here", hint: "A .zip of an app's files: it becomes a draft" },
 };
 
 /**
- * Add's "App file…": a place to drop a .wbn, or pick one (or another `kind` of file). iOS greys out files
+ * Add's "App file…": a place to drop a .wbn, or an app's release key (release-key.ts), or pick one (or another `kind` of file). iOS greys out files
  * whose type it doesn't know when `accept` lists custom extensions, so there it takes any file and the caller checks
  * it (installFromFile, zipToDraft).
  */

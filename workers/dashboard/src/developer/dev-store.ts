@@ -1,5 +1,6 @@
 // Home lists drafts without loading the bundle packer or the Developer workspace.
 import { connection, done, req } from "../platform/storage/db.ts";
+import { keyState } from "../apps/install/signing";
 import { nameFor } from "../platform/storage/storage-move";
 
 /**
@@ -29,16 +30,25 @@ export interface DevApp {
   letIn?: string[];
   /** The installed app this dev app was last promoted to. */
   promotedAppId?: string;
+  /** The DID of the app its source ZIP was saved from, as the ZIP says it (dev-apps.ts zipOf): which release key may go with it. */
+  zipOf?: string;
+  /** The last build signed when that ZIP was saved. */
+  zipBuild?: number;
 }
 
 export type DevAppSummary = Omit<DevApp, "files" | "assets"> & { fileCount: number; icon?: string };
 
 /**
- * What Delete asks of a draft. Only its draft gives an app a new build, with its release key, and Alto can't know who has
- * a copy of the app: so it is said of every draft that was ever on Home.
+ * What Delete asks of a draft. Only a draft gives an app a new build, with its release key, and Alto can't know who has a
+ * copy of the app: so it is said of every draft that has a key no other draft has. A key that was saved, or is saved
+ * first, can go on in another draft (release-key.ts).
  */
-export const deleteDraftText = ({ releaseKey }: Pick<DevApp, "releaseKey">): string =>
-  `This permanently deletes the draft and all its files.${releaseKey ? " After this, you can't update the app any more for anyone who has it." : ""}`;
+export async function deleteDraftText({ id, releaseKey }: Pick<DevApp, "id" | "releaseKey">): Promise<string> {
+  const text = "This permanently deletes the draft and all its files.";
+  if (!releaseKey || (await listDevApps()).some((d) => d.releaseKey === releaseKey && d.id !== id)) return text;
+  const state = await keyState(releaseKey);
+  return state === "missing" ? text : `${text} After this, you can't update the app any more for anyone who has it${state === "savable" ? ", unless you have saved its release key as a file" : ""}.`;
+}
 
 /** Where an app's code panel is kept as it was left (useKept's key; dev-workspace.tsx DevCode): forgotten with a dev app. */
 export const codeKey = (id: string) => `alto:dev-code:${id}`;

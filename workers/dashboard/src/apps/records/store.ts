@@ -69,6 +69,27 @@ export const listApps = appsMemo.get;
 /** The same as last read, at once: for a page to start with. */
 export const lastApps = appsMemo.last;
 
+/** What the app with this DID is published as, on its record, or as its removal noted it. */
+export async function publicationOf(did: string): Promise<Pick<InstalledApp, "publishedAs" | "publishing">> {
+  const app = await appWithBundleId(did);
+  if (app) return { publishedAs: app.publishedAs, publishing: app.publishing };
+  return ((await req((await store("readonly", META)).get(PUBLISHED_PREFIX + did))) as Pick<InstalledApp, "publishedAs" | "publishing"> | undefined) ?? {};
+}
+
+/** Changes that: on the app's record, or while it isn't here, on the note addApp reads. */
+export async function setPublication(did: string, patch: Pick<InstalledApp, "publishedAs" | "publishing">): Promise<void> {
+  const tx = await transaction([APPS, META], "readwrite");
+  const kept = done(tx);
+  const app = (await readApps(tx.objectStore(APPS))).find((a) => a.bundleId === did);
+  if (app) tx.objectStore(APPS).put({ ...app, ...patch });
+  else {
+    const meta = tx.objectStore(META);
+    meta.put({ ...((await req(meta.get(PUBLISHED_PREFIX + did))) as object | undefined), ...patch }, PUBLISHED_PREFIX + did);
+  }
+  await kept;
+  if (app) notifyAppsChanged();
+}
+
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
   return app && stored(app);
@@ -127,6 +148,8 @@ export async function updateApp(
       | "brought"
       | "publishedAs"
       | "publishing"
+      | "signedHere"
+      | "provenance"
     >
   > & { updates?: Partial<UpdateState> },
   { notify = false, when }: { notify?: boolean; when?: (app: InstalledApp) => boolean } = {},

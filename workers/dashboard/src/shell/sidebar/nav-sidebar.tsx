@@ -584,7 +584,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const [listAll, setListAll] = useState(false);
   /** The menu that is open, of which section, and its button. */
   const [menu, setMenu] = useState<{ of: Exclude<SectionId, "pinned">; at: HTMLElement } | null>(null);
-  const [deleting, setDeleting] = useState<DevAppSummary>();
+  const [deleting, setDeleting] = useState<{ draft: DevAppSummary; text: string }>();
   const tab = activeAppId(pathname);
   // What the person pinned, the newest pin first. What the Pinned section has isn't in Apps or Recents too; with it off, they have it.
   const pins = usePinned();
@@ -832,7 +832,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
               Open
             </MenuItem>
             <MenuSeparator />
-            <MenuItem icon="delete-02" danger onClick={() => setDeleting(r.draft)}>
+            <MenuItem icon="delete-02" danger onClick={() => void deleteDraftText(r.draft).then((text) => setDeleting({ draft: r.draft, text }), failed)}>
               Delete
             </MenuItem>
           </More>
@@ -1147,13 +1147,13 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
       )}
       {deleting && (
         <ConfirmDialog
-          key={deleting.id}
-          title={`Delete ${deleting.name}?`}
-          text={deleteDraftText(deleting)}
+          key={deleting.draft.id}
+          title={`Delete ${deleting.draft.name}?`}
+          text={deleting.text}
           action="Delete"
           onClose={() => setDeleting(undefined)}
           onConfirm={() => {
-            const gone = deleting.id;
+            const gone = deleting.draft.id;
             setDeleting(undefined);
             void import("../../developer/dev-apps").then((m) => m.removeDevApp(gone)).then(() => window.location.pathname === `/dev/${gone}` && navigate("/chat"), failed);
           }}

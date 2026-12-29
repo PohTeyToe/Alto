@@ -2,11 +2,12 @@ import { committed, done, req } from "../platform/storage/db";
 import { forkedManifest, forkWbn, type ForkedFrom } from "../apps/fork/fork-bundle";
 import { normalizePath, packFiles } from "../../../../packages/app-bundle/src/pack";
 import { reactSource } from "./react-runtime";
-import { createSigningKey, deleteKey, signBuild } from "../apps/install/signing";
-import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
+import { createSigningKey, deleteKey, MAX_AHEAD, sawBuild, signBuild, storedKey } from "../apps/install/signing";
+import { labelForId, parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
+import { parseBuild } from "../../../../packages/app-bundle/src/swbn/release";
 import { packedFiles, readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
-import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
+import { codeKey, DEV_ICON, listDevApps, newDevAppId, notify, store, type DevApp } from "./dev-store";
 import { endGrants } from "../runtime/permissions/permissions";
 import { forgetKept } from "../platform/storage/use-kept";
 import { platformFields } from "../../../../packages/app-bundle/src/swbn/platform-key.ts";
@@ -83,12 +84,12 @@ main {
 export async function createDevApp(
   name: string,
   template: Template = "html",
-  { id = newDevAppId(), icon, files, assets, madeBy }: { id?: string; icon?: string; files?: Record<string, string>; assets?: Record<string, Uint8Array>; madeBy?: string } = {},
+  { id = newDevAppId(), icon, files, assets, madeBy, zip, release }: { id?: string; icon?: string; files?: Record<string, string>; assets?: Record<string, Uint8Array>; madeBy?: string; zip?: Pick<DevApp, "zipOf" | "zipBuild">; release?: Pick<DevApp, "releaseKey" | "promotedAppId"> } = {},
 ): Promise<DevApp> {
   const clean = name.trim();
   if (!clean) throw new Error("A dev app needs a name");
   const now = Date.now();
-  const signingKey = await createSigningKey();
+  const signingKey = await createSigningKey(false);
   const app: DevApp = {
     id,
     signingKey,
@@ -98,6 +99,8 @@ export async function createDevApp(
     files: { ...(await templateFiles(clean, template)), ...(icon && { [DEV_ICON]: icon }), ...files },
     ...(assets && Object.keys(assets).length ? { assets } : {}),
     ...(madeBy && { madeBy }),
+    ...zip,
+    ...release,
   };
   await committed((await store("readwrite")).put(app));
   notify({ id: app.id, kind: "created" });
@@ -140,8 +143,9 @@ export async function zipToDraft(file: File): Promise<DevApp> {
   const { unzipSync } = await import("fflate");
   let size = 0;
   let entries: Record<string, Uint8Array>;
+  const bytes = new Uint8Array(await file.arrayBuffer());
   try {
-    entries = unzipSync(new Uint8Array(await file.arrayBuffer()), {
+    entries = unzipSync(bytes, {
       filter: (entry) => {
         if (entry.name.endsWith("/") || entry.name.startsWith("__MACOSX/") || entry.name.split("/").pop() === ".DS_Store") return false;
         if ((size += entry.originalSize) > ZIP_MAX_BYTES) throw new Error("big");
@@ -172,7 +176,33 @@ export async function zipToDraft(file: File): Promise<DevApp> {
   } catch {
     // Not a manifest that reads: named for the file.
   }
-  return createDevApp(name ?? (file.name.replace(/\.zip$/i, "").trim() || "App"), "empty", made);
+  return createDevApp(name ?? (file.name.replace(/\.zip$/i, "").trim() || "App"), "empty", { ...made, zip: zipOf(bytes) });
+}
+
+/**
+ * A draft's files as a .zip. It names the app the draft goes out as in the archive's comment, by its DID, which is
+ * public, and its last build, so that the app's release key finds its source again (release-key.ts). Never the key.
+ */
+export async function draftToZip(app: Pick<DevApp, "releaseKey">, entries: Record<string, Uint8Array>): Promise<Uint8Array> {
+  const { zipSync } = await import("fflate");
+  const zip = zipSync(entries);
+  if (!app.releaseKey) return zip;
+  const comment = new TextEncoder().encode(`${ZIP_OF}${app.releaseKey} ${(await storedKey(app.releaseKey))?.build ?? 0}`);
+  const out = new Uint8Array(zip.length + comment.length);
+  out.set(zip);
+  out.set(comment, zip.length);
+  // The comment's length is the last field before it, and fflate writes no comment.
+  new DataView(out.buffer).setUint16(zip.length - 2, comment.length, true);
+  return out;
+}
+
+const ZIP_OF = "alto-app:";
+
+/** The app a .zip names as draftToZip writes it, if one. Anyone can write that: it is asked about before a key goes by it. */
+function zipOf(zip: Uint8Array): Pick<DevApp, "zipOf" | "zipBuild"> {
+  const end = new TextDecoder("latin1").decode(zip.subarray(-1024));
+  const [did = "", build] = end.includes(ZIP_OF) ? end.slice(end.lastIndexOf(ZIP_OF) + ZIP_OF.length).split(" ") : [];
+  return parseDid(did)?.method === "key" ? { zipOf: did, zipBuild: parseBuild(Number(build)) } : {};
 }
 
 /**
@@ -364,8 +394,8 @@ export async function updateDevApp(
 }
 
 /**
- * Removes the dev app and its preview key. Its release key stays while the app it was promoted to is installed, which
- * still signs as it (removeApp deletes it with that app).
+ * Removes the dev app and its preview key. Its release key stays while another draft has it, or the app it was promoted
+ * to is installed, which still signs as it (removeApp deletes it with that app).
  */
 export async function removeDevApp(id: string) {
   const app = await getDevApp(id);
@@ -373,11 +403,30 @@ export async function removeDevApp(id: string) {
   if (app) {
     await deleteKey(app.signingKey);
     const release = app.releaseKey;
-    if (release && !(await (await import("../apps/records/store")).listApps()).some((a) => a.bundleId === release)) await deleteKey(release);
+    if (release && (await lastWithKey(release))) await deleteKey(release);
   }
   forgetKept(codeKey(id));
   notify({ id, kind: "removed" });
 }
+
+/**
+ * Gives a draft its app's release key, opened from a file (release-key.ts), in place of `replaces`, the one it has, and
+ * the app here with that key, if any. The key it had stays on this device: an app may be out with it.
+ */
+export async function giveReleaseKey(id: string, did: string, replaces: string | undefined, app: string | undefined): Promise<void> {
+  const build = await change(id, (draft) => {
+    if (draft.releaseKey !== did && draft.releaseKey !== replaces) throw new Error(`${draft.name} got a release key meanwhile. Open the file again.`);
+    draft.releaseKey = did;
+    draft.promotedAppId = app;
+    return draft.zipOf === did ? draft.zipBuild : undefined;
+  });
+  if (build) await sawBuild(did, build, MAX_AHEAD);
+  notify({ id, kind: "updated" });
+}
+
+/** Whether nothing here has the release key `did`, no app and no draft. */
+const lastWithKey = async (did: string): Promise<boolean> =>
+  !(await (await import("../apps/records/store")).listApps()).some((a) => a.bundleId === did) && !(await listDevApps()).some((d) => d.releaseKey === did);
 
 /** Packs a dev app's files into an unsigned .wbn. */
 function packDevApp(app: DevApp): Uint8Array {
@@ -387,7 +436,7 @@ function packDevApp(app: DevApp): Uint8Array {
 /** The dev app's release key, made on its first promotion. */
 async function releaseKey(app: DevApp): Promise<string> {
   if (app.releaseKey) return app.releaseKey;
-  const did = await createSigningKey();
+  const did = await createSigningKey(true);
   // A promotion in another tab may have made one first: that one stays.
   const kept = await change(app.id, (a) => (a.releaseKey ??= did));
   if (kept !== did) await deleteKey(did);

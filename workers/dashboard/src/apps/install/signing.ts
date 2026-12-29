@@ -1,10 +1,11 @@
 // Local signing for apps made on this device. Each app gets its own ECDSA P-384
-// key, generated with WebCrypto and stored non-extractable in IndexedDB. The
+// key, generated with WebCrypto and kept in IndexedDB. A key an app goes out with can be exported, so that its author can
+// save it (release-key.ts); a draft's preview key, and every key from before Dec 27, 2026, can only be used here. The
 // app's identity is that key's did:key, so re-signing with the same key
 // keeps its origin and its data.
 import { KEYS, committed, req, store } from "../../platform/storage/db";
 import { didKeyFor } from "../../../../../packages/app-bundle/src/swbn/identity";
-import { signBundle, webCryptoSigner, type Signer } from "../../../../../packages/app-bundle/src/swbn/integrity";
+import { namedBundle, signBundle, webCryptoSigner, type Signer } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { compressP384 } from "../../../../../packages/app-bundle/src/swbn/keys";
 import { MAX_BUILD } from "../../../../../packages/app-bundle/src/swbn/release";
 
@@ -16,17 +17,17 @@ export interface StoredKey {
   build?: number;
 }
 
-/** A new P-384 signing key, not kept yet. */
-export async function newSigningKey(): Promise<StoredKey> {
-  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-384" }, false, ["sign", "verify"])) as CryptoKeyPair;
+/** A new P-384 signing key, not kept yet. `savable`: its author may save it as a file (release-key.ts). */
+export async function newSigningKey(savable: boolean): Promise<StoredKey> {
+  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-384" }, savable, ["sign", "verify"])) as CryptoKeyPair;
   const publicRaw = compressP384(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)));
   const did = didKeyFor({ type: "p384", raw: publicRaw });
   return { did, privateKey: pair.privateKey, publicRaw };
 }
 
 /** Makes a new P-384 signing key and keeps it. Returns its did:key (z82L…). */
-export async function createSigningKey(): Promise<string> {
-  const record = await newSigningKey();
+export async function createSigningKey(savable: boolean): Promise<string> {
+  const record = await newSigningKey(savable);
   await committed((await store("readwrite", KEYS)).put(record));
   return record.did;
 }
@@ -47,6 +48,35 @@ export async function deleteKey(did: string): Promise<void> {
 /** True if this device holds the private key of a did:key. */
 export async function hasKey(did: string): Promise<boolean> {
   return (await req((await store("readonly", KEYS)).count(did))) > 0;
+}
+
+/** The key of a did:key as this device keeps it. Only to save it as a file (release-key.ts). */
+export async function storedKey(did: string): Promise<StoredKey | undefined> {
+  return (await req((await store("readonly", KEYS)).get(did))) as StoredKey | undefined;
+}
+
+/** Whether `did`'s key can be saved: "fixed" for one from before keys could be, "missing" where it isn't here. */
+export async function keyState(did: string): Promise<"savable" | "fixed" | "missing"> {
+  const key = await storedKey(did);
+  return !key ? "missing" : key.privateKey.extractable ? "savable" : "fixed";
+}
+export const canSaveKey = async (did: string): Promise<boolean> => (await keyState(did)) === "savable";
+
+/** Keeps a key from its file. One that is here already stays as it is; the later of their last builds counts. */
+export async function keepKey(key: StoredKey): Promise<void> {
+  const keys = await store("readwrite", KEYS);
+  const here = (await req(keys.get(key.did))) as StoredKey | undefined;
+  await committed(keys.put({ ...(here ?? key), build: Math.max(here?.build ?? 0, key.build ?? 0) || undefined }));
+}
+
+/** The most builds a source ZIP may say were signed elsewhere since (dev-apps.ts zipOf): anyone can write one, and builds end at MAX_BUILD. */
+export const MAX_AHEAD = 10_000;
+
+/** A build signed with the key elsewhere is here: the next one signed here goes above it. */
+export async function sawBuild(did: string, build: number, ahead = Infinity): Promise<void> {
+  const keys = await store("readwrite", KEYS);
+  const here = (await req(keys.get(did))) as StoredKey | undefined;
+  if (here && (here.build ?? 0) < build && build <= (here.build ?? 0) + ahead) await committed(keys.put({ ...here, build }));
 }
 
 /** Signs a .wbn (or re-signs a signed one's contents) as the key's did:key. */
@@ -73,11 +103,12 @@ async function nextBuild(did: string, own: number | undefined): Promise<number> 
 /**
  * Signs a .wbn as the key's did:key with the next build (nextBuild) in its manifest's alto.build, as `alto dev`
  * does: each bundle signed here is its own build, since a copy refuses a second bundle under a build it ran. A bundle
- * this can't rewrite (no manifest, or not packed by Alto's packer) is signed as it is.
+ * this can't rewrite (not packed by Alto's packer) is signed as it is.
  */
 export async function signBuild(bytes: Uint8Array, did: string): Promise<Uint8Array> {
   const { buildRewriter, ownBuild } = await import("../../../../../packages/app-bundle/src/pack");
-  const rewrite = buildRewriter(bytes);
+  // One with no manifest gets it here, not as it is signed: its builds need their numbers too.
+  const rewrite = buildRewriter(bytes) ?? buildRewriter(namedBundle(bytes, did));
   if (!rewrite) return signWithKey(bytes, did);
   return signWithKey(rewrite(await nextBuild(did, ownBuild(bytes))), did);
 }

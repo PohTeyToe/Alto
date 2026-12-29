@@ -90,6 +90,8 @@ interface AppRow {
   down: number | null;
   /** The name it was first published under on alto.town, in its DID for good; null for an app of a store from before. */
   town: string | null;
+  /** The random number of its first publish (publish); null for one deployed otherwise. */
+  once: string | null;
 }
 
 /** Why a build Mint signed doesn't go back: its check said no, or couldn't be made now (503), which refuses nothing. */
@@ -297,6 +299,7 @@ export class MintStore extends DurableObject<MintEnv> {
     return this.#appRows().map((row) => ({
       slug: row.slug,
       did: this.#urls(row).did,
+      ...(row.once ? { once: row.once } : {}),
       ...(this.#isDown(row) ? { down: true as const } : this.#promotions(row.slug).length && !row.unlisted ? { page: townPage(name, row.slug) } : {}),
     }));
   }
@@ -1116,7 +1119,7 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   #appRow(slug: string): AppRow | undefined {
-    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town, down FROM apps WHERE slug = ?`, slug).toArray()[0] as never;
+    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town, down, once FROM apps WHERE slug = ?`, slug).toArray()[0] as never;
   }
 
   #app(slug: string) {
@@ -1146,7 +1149,7 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   #appRows(): AppRow[] {
-    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town, down FROM apps ORDER BY slug`).toArray() as never;
+    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town, down, once FROM apps ORDER BY slug`).toArray() as never;
   }
 
   #apps(): MintApp[] {

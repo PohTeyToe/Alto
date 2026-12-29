@@ -155,7 +155,7 @@ async function begin(app: InstalledApp): Promise<{ from: string; to: string; op:
   if (moving?.from === from && moving.op && (await hasKey(moving.to))) return { from, to: moving.to, op: moving.op };
   const old = await getSigner(from);
   if (!old) throw new Error("Its key isn't here.");
-  const key = await newSigningKey();
+  const key = await newSigningKey(true);
   const op = await signMoveOp(from, key.did, old.sign, signerOf(key).sign);
   const tx = await transaction([APPS, KEYS], "readwrite");
   const kept = done(tx);

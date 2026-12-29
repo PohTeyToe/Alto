@@ -1,22 +1,23 @@
 import { byName } from "alto-ui/files";
 import { nameMatch } from "alto-ui/find";
 import { waited } from "../platform/browser/stale-chunks";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { commitFirst, composing, escapes, shortcutKey } from "alto-ui/keys";
 import { fromTable } from "alto-ui/from-table";
 import { useFoot } from "alto-ui/use-foot";
 import { AppIcon } from "../components/app-icon";
 import { Button, IconButton } from "../components/button";
-import { errorText } from "../components/error-boundary";
+import { errorText, LazyPart } from "../components/error-boundary";
 import { ConfirmDialog } from "../components/home-sheets";
 import { Icon, type IconName } from "../components/icon";
 import { Menu, MenuItem, MenuSeparator } from "../components/menu";
 import { NARROW, Split, usePanels } from "../components/panels";
 import { listApps, onAppsChanged } from "../apps/records/store";
 import type { InstalledApp } from "../apps/records/model";
-import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, removeDevApp, renameFile, updateDevApp, writeFile } from "../developer/dev-apps";
+import { buildFiles, bundleDevApp, createFile, deleteFile, draftToZip, getDevApp, removeDevApp, renameFile, updateDevApp, writeFile } from "../developer/dev-apps";
 import { codeKey, deleteDraftText, devIcon, onDevAppsChanged, promotedApp, type DevApp } from "../developer/dev-store";
 import { whenWritten } from "../apps/drafts/draft-writes";
+import { canSaveKey } from "../apps/install/signing";
 import { appBytes } from "../apps/bundles/bytes";
 import { clearLogs, getLogs, markRunning, onLogs, pushLog, type LogEntry } from "../runtime/sandbox/logs";
 import { changerNames, makerName } from "../apps/drafts/draft-changers";
@@ -32,6 +33,8 @@ import { promoteDevApp } from "../agents/tools/tools";
 import { useKept } from "../platform/storage/use-kept";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { devCount, errorLine, panelTitle, appLoading, appStage, appFrame } from "../components/looks";
+
+const ReleaseKeyDialog = lazy(() => import("../developer/release-key-dialog"));
 
 const devEmpty = "dev-empty flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_b]:font-book [&_b]:text-foreground [&_.button]:mt-3";
 
@@ -97,7 +100,9 @@ export function useLogs(appId: string | undefined): LogEntry[] {
 export function useDraftMenu({ app, flush = NO_FLUSH, onStatus, onGone }: { app: DevApp | undefined; flush?: { current: () => Promise<void> }; onStatus: (text: string) => void; onGone: () => void }) {
   const { launch } = useOpenApp((e) => onStatus(errorText(e)));
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  /** What the question before a delete says, while it is asked. */
+  const [deleting, setDeleting] = useState<string>();
+  const [keying, setKeying] = useState(false);
   const [promoting, setPromoting] = useState(false);
   const [installed, setInstalled] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -133,19 +138,25 @@ export function useDraftMenu({ app, flush = NO_FLUSH, onStatus, onGone }: { app:
             {promoted ? "Update home screen app" : "Add to home screen"}
           </MenuItem>
           {promoted && <MenuItem icon="arrow-up-right-01" onClick={() => void launch(promoted)}>Open installed</MenuItem>}
+          <MenuItem icon="square-lock-02" onClick={() => setKeying(true)}>Release key…</MenuItem>
           {more}
           <MenuSeparator />
-          <MenuItem icon="delete-02" danger onClick={() => setDeleting(true)}>Delete</MenuItem>
+          <MenuItem icon="delete-02" danger onClick={() => void deleteDraftText(app).then(setDeleting, (e: unknown) => onStatus(errorText(e)))}>Delete</MenuItem>
         </Menu>
+      )}
+      {keying && (
+        <LazyPart name="release-key" title="Release key">
+          <ReleaseKeyDialog draft={app} onClose={() => setKeying(false)} />
+        </LazyPart>
       )}
       {deleting && (
         <ConfirmDialog
           title={`Delete ${app.name}?`}
-          text={deleteDraftText(app)}
+          text={deleting}
           action="Delete"
-          onClose={() => setDeleting(false)}
+          onClose={() => setDeleting(undefined)}
           onConfirm={() => {
-            setDeleting(false);
+            setDeleting(undefined);
             void removeDevApp(app.id).then(onGone, (e: unknown) => onStatus(errorText(e)));
           }}
         />
@@ -432,18 +443,19 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
   const downloadZip = async () => {
     await flush.current();
     const now = readOnly ? app : ((await getDevApp(id)) ?? app);
-    const { zipSync, strToU8 } = await waited(import("fflate"));
+    const { strToU8 } = await waited(import("fflate"));
     const entries = [...Object.entries(now.files).map(([path, text]) => [path, strToU8(text)] as const), ...Object.entries(now.assets ?? {})];
-    const zip = zipSync(Object.fromEntries(entries.map(([path, bytes]) => [shown(path), bytes])));
-    const url = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
+    const key = readOnly ? undefined : (await getDevApp(id))?.releaseKey;
+    const zip = await draftToZip({ releaseKey: key }, Object.fromEntries(entries.map(([path, bytes]) => [shown(path), bytes])));
+    const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: "application/zip" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${app.name.trim().replace(/[\\/:*?"<>|]+/g, "-") || "app"}.zip`;
     document.body.append(a);
     a.click();
     a.remove();
-    // The app a draft becomes is signed with its key, which stays here (dev-apps.ts releaseKey).
-    if (!readOnly) say("This saves the source. The app you share from this browser can only be updated here.");
+    // The app a draft becomes is signed with its release key, which the ZIP never has.
+    if (!readOnly) say(!key || (await canSaveKey(key)) ? "This saves the source. To update the app from another computer, save its release key too, in More." : "This saves the source. The app you share from this browser can only be updated here.");
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 

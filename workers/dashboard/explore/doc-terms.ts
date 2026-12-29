@@ -32,6 +32,7 @@ export const docTerms: Record<string, string[]> = {
   "apps#delete-an-app-draft": ["delete app draft", "delete draft app", "remove draft app", "remove app draft"],
   "send-an-app": ["send app", "share an app", "transfer app", "app file", "share a game", "play a game"],
   "send-an-app#move-an-editable-draft": ["move draft", "export app", "edit on another computer"],
+  "send-an-app#update-from-another-computer": ["release key", "new laptop", "signing key", "altokey"],
   "files-and-drafts": ["files", "file", "save", "library", "saved documents", "recent documents"],
   "files-and-drafts#check-the-location": ["this device", "stored locally", "only on this computer", "local storage", "saved online"],
   "project-folder": ["folder", "project folder", "share a folder", "keep files together", "organize files", "move files", "move to folder", "add folder to home", "packing list", "plan a trip"],
