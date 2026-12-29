@@ -28,7 +28,7 @@ import { NotReached, SCHEDULE_LIMITS, Schedules } from "../schedules/schedules";
 import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "../../files/guests/guest-id";
 import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "../../files/storage/storage-warning";
-import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, no, stoppedNotice, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type No } from "../../files/sharing/hand-over";
+import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, agentsNotice, declinedNotice, handedNotice, no, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type No } from "../../files/sharing/hand-over";
 import { appNoticeKey, noticeRecipient, noticeText } from "../../push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "../../identity/accounts/admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
@@ -612,7 +612,7 @@ export class AppRunner extends DurableObject<Env> {
         const maker = this.#kv.get<Maker>("maker");
         // While the app doesn't start, whatever arms this: a schedule its failing onUpgrade makes, say.
         const own = at === null ? Infinity : Math.max(at, this.#kv.get<NotStarted>("not-started")?.until ?? 0);
-        const next = Math.min(own, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#pendingIndex.read()?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity, this.#kv.get<HandOver>("hand-over")?.due ?? Infinity);
+        const next = Math.min(own, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#pendingIndex.read()?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity);
         return next === Infinity ? storage.deleteAlarm() : storage.setAlarm(next);
       },
       log: (event, fields) => log(event, { app: this.#meta()?.app, ...fields }),
@@ -4115,7 +4115,7 @@ export class AppRunner extends DurableObject<Env> {
     const [bytes, path] = await Promise.all([this.#stored(), this.#addressPath(meta).catch(() => undefined)]);
     const cant = this.#cantHandOver();
     return {
-      ...(h ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt, ...(h.due === undefined ? {} : { due: h.due }) } } : {}),
+      ...(h ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt } } : {}),
       ...(cant ? { cant: cant.message } : {}),
       ...(path ? { path } : {}),
       bytes,
@@ -4206,58 +4206,20 @@ export class AppRunner extends DurableObject<Env> {
     return { ok: true };
   }
 
-  /**
-   * Who is asked accepts: it is theirs HAND_OVER.waitMs later (`due`, when that isn't now). `keepOpen`: they saw it is open
-   * to the web, and said it stays so.
-   */
-  async platformHandOverAccept(user: string, id: string, keepOpen: boolean): Promise<{ ok: true; due?: number } | No> {
-    if (await this.#shut()) return no("restoring", RESTORING, 503);
-    if (!HAND_OVER.waitMs) return this.#takeOver(user, id, keepOpen);
-    const h = this.#handOver();
-    if (h?.id !== id || h.to !== user) return this.#kv.get("hand-last") === id && this.#meta()?.owner === user ? { ok: true } : NO_ASK;
-    if (h.due !== undefined) return { ok: true, due: h.due };
-    const cant = this.#cantHandOver();
-    if (cant) return cant;
-    const due = Date.now() + HAND_OVER.waitMs;
-    this.#kv.put("hand-over", { ...h, due, expiresAt: due + HAND_OVER.askMs, ...(keepOpen ? { keepOpen: true as const } : {}) } satisfies HandOver);
-    await this.#wakeForHandOver();
-    await this.#sayHandOver(h.from, user, acceptedNotice);
-    return { ok: true, due };
-  }
-
   /** A notice for `whom` of what became of an ask, which names the `other` of the two. Best effort. */
-  async #sayHandOver(whom: string, other: string, notice: typeof acceptedNotice): Promise<void> {
+  async #sayHandOver(whom: string, other: string, notice: typeof declinedNotice): Promise<void> {
     const meta = this.#meta();
     if (!meta) return;
     const [named, handle]: [DriveFile | null, string | null] = await Promise.all([this.#named(meta), this.ctx.exports.Directory.getByName("all").handleOf(other).catch(() => null)]);
     await this.ctx.exports.Inbox.getByName(whom).add(notice({ app: meta.app, file: this.#id(meta), title: named?.name, at: Date.now() }, { id: other, handle })).catch(() => {});
   }
 
-  /** Wakes the file by when an accepted hand-over is due (alarm). Without one it does nothing. */
-  async #wakeForHandOver(): Promise<void> {
-    const due = this.#handOver()?.due;
-    if (due === undefined) return;
-    const set = await this.ctx.storage.getAlarm();
-    if (set !== null && set <= due) return;
-    this.#schedulesOnce?.forget();
-    await this.ctx.storage.setAlarm(due);
-  }
-
-  /** The accepted hand-over that is due by now: done, tried again soon, or given up, which both hear. */
-  async #handOverDue(): Promise<void> {
-    const h = this.#handOver();
-    if (h?.due === undefined || Date.now() < h.due) return;
-    const r = await this.#takeOver(h.to, h.id, h.keepOpen === true).catch((e: unknown): No => (log("hand-over-due-error", { message: e instanceof Error ? e.message : String(e) }), STILL));
-    if ("ok" in r) return;
-    const now = this.#handOver();
-    if (now?.id !== h.id) return;
-    if (r.status === 503) return this.#kv.put("hand-over", { ...now, due: Date.now() + HAND_OVER.againMs } satisfies HandOver);
-    this.#dropHandOver(this.#meta()!);
-    await Promise.all([this.#sayHandOver(h.from, h.to, (f, who) => stoppedNotice(f, who, "It couldn't be taken over. It's still yours.")), this.#sayHandOver(h.to, h.from, (f, who) => stoppedNotice(f, who, r.message))]);
-  }
-
-  /** From the one write in here on, the file is `user`'s. */
-  async #takeOver(user: string, id: string, keepOpen: boolean): Promise<{ ok: true } | No> {
+  /**
+   * Who is asked accepts: from the one write in here on, the file is `user`'s. `keepOpen`: they saw it is open to the web,
+   * and said it stays so.
+   */
+  async platformHandOverAccept(user: string, id: string, keepOpen: boolean): Promise<{ ok: true } | No> {
+    if (await this.#shut()) return no("restoring", RESTORING, 503);
     // Sent again after an answer that got lost.
     if (this.#kv.get("hand-last") === id && this.#meta()?.owner === user) return { ok: true };
     if (this.#accepting) return STILL;
@@ -5964,11 +5926,9 @@ export class AppRunner extends DurableObject<Env> {
       within(INDEX_SEND_MS, Promise.all(entries.map((what) => this.#indexed(meta, what)))).catch(() => {}),
     );
     if (Date.now() >= (this.#kv.get<number>("sockets-until") ?? Infinity)) await this.#closeExpired();
-    await this.#handOverDue();
     await this.#woken();
     // Whatever wake that left, or none.
     await this.#wakeForIndex();
-    await this.#wakeForHandOver();
     await this.#wakeForSockets();
   }
 

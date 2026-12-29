@@ -72,8 +72,7 @@ export const takeBackHandOver = (f: OwnedFile, id: string) => press<{ ok: true }
 export const declineHandOver = (a: HandOverAsk) => press<{ ok: true }>(a, { op: "decline", id: a.id });
 /** They would take it after all: the owner hears so, and can ask them again. */
 export const wouldTakeOver = (f: Pick<OwnedFile, "app" | "file">) => press<{ ok: true }>(f, { op: "willing" });
-/** `due`: when it takes effect, if that isn't now. */
-export const acceptHandOver = (a: HandOverAsk, keepOpen: boolean) => press<{ ok: true; due?: number }>(a, { op: "accept", id: a.id, ...(keepOpen ? { keepOpen } : {}) });
+export const acceptHandOver = (a: HandOverAsk, keepOpen: boolean) => press<{ ok: true }>(a, { op: "accept", id: a.id, ...(keepOpen ? { keepOpen } : {}) });
 
 /** Who is on the file, its owner first. */
 export const filePeople = (f: Pick<OwnedFile, "app" | "file">): Promise<FilePerson[]> => shareCall<{ people: FilePerson[] }>({ did: f.app }, f.file, "_people").then((r) => r.people);
