@@ -28,6 +28,7 @@ export const COMPONENTS: Pieces = [
   ["popover", "Popover", "For anything else a button shows."],
   ["choices", "Choices", "Segments for two to four, a field with a menu for more, a switch for one thing that is on or off, checkboxes to choose any of several."],
   ["scrubber", "Scrubber", "A number to drag, with its name and value in its track. Arrow keys move it a step, and Shift with them ten. Where it reaches the words, its handle gives way.", "bar"],
+  ["media-track", "Media track", "How far along a video or a sound is. Press it or drag along it to go elsewhere, and the arrow keys move five seconds. With wave it is the sound itself."],
   ["way-bar", "Back and forward", "Goes back and forward through what was open. The shortcut is in the tooltip, and works.", "bar"],
   ["switch", "Switch", "One thing that is on or off. It works at once, with no button to save it. To choose any of several, use checkboxes."],
   ["toggle", "Toggle", "A button that stays pressed, such as Pin. Several that belong together go in a group."],

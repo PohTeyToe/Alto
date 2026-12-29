@@ -63,6 +63,7 @@ written under it.
 | turn one thing on or off | `Switch`, in a `.panel-switch` label; `Toggle` for a button that stays pressed, as Pin or Bold, several in a `ToggleGroup` |
 | choose what kind of thing to make | `CreateTiles`, a color and a `sketch` each |
 | let people drag a number or a range | `Scrubber`; several that belong together, `ScrubberStack` |
+| show how far along a video or a sound is | `MediaTrack` from `alto-ui/kit/media-track`, with its `usePlayer`, and `useWave` for a sound |
 | go back and forward through what was open | `WayBar` |
 | pick a look, a style or a cover by its name | `PreviewList`, which shows the picture of the one pointed at |
 | show what people made, in a grid | `PageCard`, by its first page |
