@@ -26,7 +26,7 @@ import { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 import type { Kind } from "../shared/kinds";
 import { CreateMenu, fromFile, NewArtifact, type Draft } from "./create";
-import { Picture, Running, useHtml } from "./frame";
+import { Running, useHtml } from "./frame";
 import { Start } from "./start-page";
 
 /** Past this many characters the code shows in ink alone: coloring that much holds the page up. */
@@ -152,7 +152,7 @@ async function find(): Promise<At> {
 
 function Page({ worker, problem }: At) {
   if (worker) return <OneArtifact worker={worker} />;
-  if (!problem) return <Start picture={(a) => <Picture artifact={a} />} />;
+  if (!problem) return <Start />;
   return (
     <div className="alone" role="alert">
       <p>{problem}</p>

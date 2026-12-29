@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import type { Artifact } from "../backend/src/host";
 import { cleanTitle, KINDS, titleProblem, type Kind } from "../shared/kinds";
 import { check, CreateMenu, fromFile, KIND, kindOf, NewArtifact, type Draft } from "./create";
+import { Picture } from "./frame";
 
 type Tab = Kind | "all";
 const TABS: Tab[] = ["all", ...KINDS];
@@ -35,7 +36,7 @@ const changedAt = (a: Listed) => a.file.updatedAt ?? a.about?.at ?? 0;
 type Looking = { tab: Tab; view: View; query: string; folder?: string };
 
 /** The artifacts, or one folder's: a name, a search and Create, the kinds, then each as a picture of itself or as a row. */
-function Gallery({ artifacts, looking, look, onOpen, create, menu, picture }: { artifacts: Listed[]; looking: Looking; look: (next: Partial<Looking>) => void; onOpen: (artifact: Listed) => void; create: ReactNode; menu: (artifact: Listed) => ReactNode; picture: (artifact: Listed) => ReactNode }) {
+function Gallery({ artifacts, looking, look, onOpen, create, menu }: { artifacts: Listed[]; looking: Looking; look: (next: Partial<Looking>) => void; onOpen: (artifact: Listed) => void; create: ReactNode; menu: (artifact: Listed) => ReactNode }) {
   const { tab, view, query, folder } = looking;
   const inFolder = folder === undefined ? artifacts : artifacts.filter((a) => a.file.folder === folder);
   const shown = findByName(tab === "all" ? inFolder : inFolder.filter((a) => a.about?.kind === tab), query, (a) => a.file.name);
@@ -82,7 +83,7 @@ function Gallery({ artifacts, looking, look, onOpen, create, menu, picture }: { 
           <ul className="arts">
             {shown.map((a) => (
               <li key={key(a)} className="art">
-                {picture(a)}
+                <Picture artifact={a} />
                 <button type="button" className="art-name" onClick={() => onOpen(a)}>
                   {a.file.name}
                 </button>
@@ -212,7 +213,7 @@ function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed
   return { ...listed, reload };
 }
 
-export function Start({ picture }: { picture: (artifact: Listed) => ReactNode }) {
+export function Start() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const say = useCallback((e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]), []);
   const { artifacts, failed, reload } = useArtifacts(say);
@@ -322,7 +323,6 @@ export function Start({ picture }: { picture: (artifact: Listed) => ReactNode })
           look={(next) => setLooking((now) => ({ ...now, ...next }))}
           onOpen={open}
           menu={menu}
-          picture={picture}
           create={<CreateMenu onKind={setMaking} onFile={(file) => void fromFile(file).then(make, say)} />}
         />
       </Panels>
