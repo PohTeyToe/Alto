@@ -10,7 +10,7 @@
 // other dashboards run, and the relay, the CLI and the docs name :10031. Staging lets in only addresses in its
 // `staff_access` table (shared test account: staging@assistant-ui.com, password `STAGING_TEST_PASSWORD` in Infisical
 // `/accounts`). AUI_ISSUER=http://localhost:3000 signs in through a local accounts instead, and ALTO_DEV_STATE names a folder to keep the
-// cloud's data in, in place of .wrangler/ (apps/examples/scripts/guide-shots.ts uses both). The local cloud
+// cloud's data in, in place of .wrangler/. The local cloud
 // takes that issuer's tokens for http://localhost:10031; the deployed cloud refuses them (its issuer is production
 // accounts), and the dev server never talks to it.
 //
@@ -70,7 +70,7 @@ export function devBackend(): Plugin {
           AUI_AUDIENCE: ORIGIN,
           ALTO_SHELL_ORIGINS: ORIGIN,
           ALTO_HOST_OWNERS: "*",
-          // Alto's admins are production's accounts: name your own here to try what they do (admin-changes.ts).
+          // Alto's admins are production's accounts: name your own here to try what they do.
           ALTO_ADMINS: process.env.ALTO_ADMINS ?? "",
         }),
         wrangler("workers/dashboard/wrangler.jsonc", DASHBOARD_PORT, {

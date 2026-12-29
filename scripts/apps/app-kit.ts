@@ -159,7 +159,7 @@ export async function makeAppKit(): Promise<{ kit: Record<string, string>; from:
   return { kit: { "/kit.css": stylesheet(guide, from), "/icons.svg": await sprite(guide) }, from };
 }
 
-/** `virtual:app-kit`: the kit's files by path (workers/dashboard/src/developer/app-kit.d.ts). */
+/** `virtual:app-kit`: the kit's files by path. */
 export function appKit(): Plugin {
   const id = "virtual:app-kit";
   return {

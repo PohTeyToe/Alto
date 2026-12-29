@@ -2,8 +2,8 @@
 // components draw it (workers/dashboard/src/first-home.tsx); the Worker answers a browser with it that has no sign-in
 // (the Worker's firstHome). Every build draws it, so nobody keeps a copy of anything: Home in each look,
 // and the rules it uses of the shell's own stylesheet. The whole stylesheet comes after it, so on a slow line
-// Home shows some seconds before the shell's scripts and styles are here. Over it is Welcome
-// (workers/dashboard/src/shell/home/welcome.tsx), opened right after Home is drawn, so the first picture has both.
+// Home shows some seconds before the shell's scripts and styles are here. Over it is Welcome,
+// opened right after Home is drawn, so the first picture has both.
 import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readJsonc } from "./jsonc.mjs";
 
-/** The dashboard's two Workers, the same build: appos (workers.dev) and alto (alto-os.com). deploy-dashboard.mjs says more. */
+/** The dashboard's two Workers, the same build: appos (workers.dev) and alto (alto-os.com). The dashboard's deploy says more. */
 export const DASHBOARD_CONFIGS = ["workers/dashboard/wrangler.jsonc", "workers/dashboard/wrangler.alto.jsonc"];
 /** Where `wrangler versions upload` writes the version id of `config`'s Worker, in `dir`, by the Worker's name. */
 export const versionFile = (dir, config) => join(resolve(dir), `${readJsonc(readFileSync(config, "utf8"), config).name}.version.json`);
@@ -33,7 +33,7 @@ export function uploadedVersion(file) {
   throw new Error(`No version id in ${file}`);
 }
 
-/** `settings` false skips the settings' call, for a version whose config is the live one's (deploy-worker.mjs). */
+/** `settings` false skips the settings' call, for a version whose config is the live one's. */
 export async function promote(configPath, versionId, { token = process.env.CLOUDFLARE_API_TOKEN, settings: sync = true, message = process.env.ALTO_DEPLOY_SHA } = {}) {
   const config = readJsonc(readFileSync(configPath, "utf8"), configPath);
   const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? config.account_id;

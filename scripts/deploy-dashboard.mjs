@@ -8,9 +8,9 @@
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
 //                                                       (alto-cli.tgz and .json, appos-cli.tgz and .json, from site.mjs) into it instead
 // The site serves the release under the package's name before the Alto rename too, appos-cli.*: installed CLIs from
-// before 0.1.5 take only that one (workers/dashboard/worker.ts sends them there), newer ones alto-cli.*.
-// The deploy (scripts/deploy.mjs) builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and puts
-// the versions in <dir> live itself once both have (deploy/promote.mjs), since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
+// before 0.1.5 take only that one (the Worker sends them there), newer ones alto-cli.*.
+// The deploy builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and puts
+// the versions in <dir> live itself once both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
 // goes out with a plain deploy, which carries the live site's CLI release over (the build has none: only the deploy
 // packs one), so the install line and installed CLIs keep finding it.
 // Each version's message is ALTO_DEPLOY_SHA when set, and its tag ALTO_DEPLOY_TIME.
@@ -31,7 +31,7 @@ if (!["deploy", "upload"].includes(mode) || (mode !== "deploy" && !dirArg) || (c
   console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> [--cli <cli dir>]]");
   process.exit(2);
 }
-/** The CLI's release files (packages/cli/scripts/site.mjs). */
+/** The CLI's release files. */
 const CLI_FILES = ["alto-cli.tgz", "alto-cli.json", "appos-cli.tgz", "appos-cli.json"];
 /** The live site, whose CLI release a plain deploy keeps. */
 const LIVE = "https://alto-os.com";
@@ -40,7 +40,7 @@ const DIST = "workers/dashboard/dist";
 const versionFile = (config) => versionFileIn(dirArg, config);
 const sha = process.env.ALTO_DEPLOY_SHA;
 const message = sha ? ["--message", sha] : [];
-// The version's tag is its commit's time (ALTO_DEPLOY_TIME, from scripts/deploy.mjs), which deploy.mjs reads back to
+// The version's tag is its commit's time (ALTO_DEPLOY_TIME, from the deploy), which the deploy reads back to
 // never put an older commit over a newer one.
 const tag = process.env.ALTO_DEPLOY_TIME ? ["--tag", process.env.ALTO_DEPLOY_TIME] : [];
 
@@ -90,7 +90,7 @@ else {
   run("pnpm", ["dashboard:build"]);
   if (mode === "deploy") {
     for (const f of CLI_FILES) {
-      // alto-cli.json answers only a CLI that asks with ?names (workers/dashboard/worker.ts).
+      // alto-cli.json answers only a CLI that asks with ?names.
       const res = await fetch(`${LIVE}/${f}${f === "alto-cli.json" ? "?names=alto-cli" : ""}`, { redirect: "error" });
       if (!res.ok) throw new Error(`deploy-dashboard: ${LIVE}/${f} answered ${res.status}; the deploy would leave the site without the CLI.`);
       writeFileSync(join("workers/dashboard/dist", f), new Uint8Array(await res.arrayBuffer()));
@@ -110,7 +110,7 @@ if (mode === "deploy") {
 }
 
 /**
- * Puts this build's hashed files in the bucket alto-built-files (scripts/built-files.mjs): the Workers read it
+ * Puts this build's hashed files in the bucket alto-built-files: the Workers read it
  * (BUILT_FILES in their configs), so without its token nothing is deployed.
  */
 async function keepInBucket() {
@@ -135,7 +135,7 @@ function checkConfigsMatch() {
 
 /**
  * The DID documents this site serves (workers/dashboard/public/apps/<app>/did.json) go out only with a build floor (an
- * AltoUpdates entry's minimumBuild, identity.ts buildFloorFromDidDocument) the App Store has a build at or above:
+ * AltoUpdates entry's minimumBuild, buildFloorFromDidDocument) the App Store has a build at or above:
  * a higher one would stop the app on every device, with no build left to update to.
  */
 async function checkDidFloors() {
@@ -148,7 +148,7 @@ async function checkDidFloors() {
     if (floor === undefined) continue;
     const newest = (await newestBuild(doc.id))?.build ?? 0;
     if (floor > newest) throw new Error(`deploy-dashboard: ${file} sets minimumBuild ${floor}, above ${app}'s newest published build (${newest}). Publish build ${floor} first.`);
-    // The same floor on the app's alto-os.com DID (app-moves.ts), once it has builds: none, and nothing runs it yet.
+    // The same floor on the app's alto-os.com DID, once it has builds: none, and nothing runs it yet.
     const moved = newDocument(doc)?.id;
     const newestMoved = moved && (await newestBuild(moved))?.build;
     if (newestMoved !== undefined && floor > newestMoved) {

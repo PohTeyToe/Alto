@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node scripts/vapid-key.mjs: a new VAPID key for the cloud's web push (workers/cloud/push.ts), a P-256 private key as
+// node scripts/vapid-key.mjs: a new VAPID key for the cloud's web push, a P-256 private key as
 // a JWK, for its ALTO_VAPID_KEY secret:
 //
 //   node scripts/vapid-key.mjs | pnpm exec wrangler secret put ALTO_VAPID_KEY -c workers/cloud/wrangler.jsonc

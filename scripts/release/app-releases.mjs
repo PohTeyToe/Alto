@@ -1,4 +1,4 @@
-// Which commit each published build of an app came from, and whose turn it is to release one: scripts/app-publish.mjs asks
+// Which commit each published build of an app came from, and whose turn it is to release one: `pnpm app publish` asks
 // here before it uploads. Without it a release that began on an older commit puts older code out as the newest build (Shortcuts'
 // build 2, December 25).
 //

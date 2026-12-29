@@ -29,7 +29,7 @@ async function history(config) {
     return body.result;
   };
   const ids = (await api("deployments")).deployments.filter((d) => d.versions.length === 1).map((d) => d.versions[0].version_id);
-  // Its commit and that commit's time (scripts/deploy-dashboard.mjs).
+  // Its commit and that commit's time.
   const all = await Promise.all([...new Set(ids)].map(async (id) => {
     const { annotations = {} } = await api(`versions/${id}`);
     return { id, sha: annotations["workers/message"], time: Number(annotations["workers/tag"]) || 0 };

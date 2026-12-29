@@ -18,7 +18,7 @@
 // Newest wins: the CLI's release build and the dashboard version's tag are the commit's time, and before deploying
 // and again right before the dashboard's promote, deploy looks at the live dashboard's tag and at main's head (ALTO_DEPLOY_MAIN_URL,
 // below). When main moved on, or a newer commit is live (a deploy by hand beside the runner, or a late one, say), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when that's found after this
-// one's cloud or sandbox deployed: whoever ran this deploys main again (runner.mjs).
+// one's cloud or sandbox deployed: whoever ran this deploys main again.
 //
 // Each step has one deadline, 4 minutes (a hung wrangler or build fails it, its parts' process groups killed, as they
 // are when this is stopped), each part's
@@ -175,7 +175,7 @@ if (step === "pack") {
 if (step === "build") {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  // What a build can keep for the next one (scripts/build/brotli.ts), in the runner's folder for it.
+  // What a build can keep for the next one, in the runner's folder for it.
   if (process.env.XDG_CACHE_HOME) env.ALTO_BUILD_CACHE = join(process.env.XDG_CACHE_HOME, "alto-build");
   // Node compresses four files at a time by default.
   env.UV_THREADPOOL_SIZE = "16";

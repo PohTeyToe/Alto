@@ -15,7 +15,7 @@
 //
 // The tag's last 8 characters are the config's alone (the config and wrangler's version). When they match the live
 // version's, nothing wrangler deploys besides the code changed (bindings, migrations, routes, compatibility): the dry
-// run's bundle is uploaded as a new version as it is, and promoted over the API (promote.mjs). A Worker without static
+// run's bundle is uploaded as a new version as it is, and promoted over the API. A Worker without static
 // assets is uploaded with one API call, each binding inherited by name (`bindings_inherit=strict`), which Cloudflare
 // resolves against the newest uploaded version, not the live one: so only when the newest's tag ends in this config's
 // hash too (a rollback can leave them apart). Else, and for one with assets, `wrangler versions upload --no-bundle`,

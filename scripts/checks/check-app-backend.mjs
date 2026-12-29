@@ -1,5 +1,5 @@
-// The backend half of the app load check (check-app-load.mjs): an app's built LiveWorker (dist/backend.js) started as the
-// cloud starts it (workers/cloud/runtime/runner/app-runner.ts), in workerd (Miniflare, wrangler's own copy). The Worker Loader loads it
+// The backend half of the app load check: an app's built LiveWorker (dist/backend.js) started as the
+// cloud starts it, in workerd (Miniflare, wrangler's own copy). The Worker Loader loads it
 // among the runtime's modules, with the runtime's date and flags and no network. Each class in alto.actors gets a new file
 // as a facet, is attached, and answers one request of its owner's: the list of its tools where the app has alto.mcp, else
 // GET /. It fails when the module throws as it loads, a class isn't there or can't be made, the request throws, its answer

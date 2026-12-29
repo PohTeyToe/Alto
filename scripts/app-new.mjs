@@ -14,11 +14,11 @@
 //   - `--single`: an app that isn't about files (Mint): each person has its one home file, and opening the app goes
 //     straight there. The copy has alto.home instead of the baseline's alto.extension, which makes an app file-based:
 //     it opens on a start page, and New opens a blank draft at once.
-//   - `pnpm app:stub <name>` runs it and, once it has landed, `pnpm app publish <name> --first` releases it (scripts/app-stub.mjs, scripts/app.mjs). Its backend is a
+//   - `pnpm app:stub <name>` runs it and, once it has landed, `pnpm app publish <name> --first` releases it. Its backend is a
 //     workspace package already (pnpm-workspace.yaml: apps/*/backend).
 //
 // Everything else it uses is shared and stays shared: @alto-os/sdk (and its /statewire), alto-ui, the CLI (alto), and the
-// build and publish scripts (apps/static-app.vite.ts, scripts/app-publish.mjs). A change to those reaches the app on
+// build and publish scripts. A change to those reaches the app on
 // its next publish. <name> is 1 to 16 lowercase letters or digits, starting with a letter: the app's folder, its file
 // extension, its DID's last part and its feed's folder.
 import { execFileSync } from "node:child_process";
@@ -52,7 +52,7 @@ function mintKey(repo, did) {
     // Mint says why it refused on stderr.
     out = execFileSync(process.execPath, [join(repo, "apps/mint/cli/mint.ts"), "key", "create", did, "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
   } catch (e) {
-    // Not signed in (mint.ts exits with 2): its line says what to do, and is all there is to say.
+    // Not signed in (Mint's CLI exits with 2): its line says what to do, and is all there is to say.
     if (e.status === 2) process.exit(1);
     throw new Error(`app:new: Mint didn't make a key for ${did} (above). Nothing was made here.`);
   }

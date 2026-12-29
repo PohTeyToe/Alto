@@ -34,7 +34,7 @@ export function dependencyList(root: string, outDir: string): { plugin: () => Pl
           if (!own(id)) continue;
           const info = this.getModuleInfo(id);
           for (const to of [...(info?.importedIds ?? []), ...(info?.dynamicallyImportedIds ?? [])]) {
-            // React's one file for all apps (react-runtime.ts), by the name it was imported by.
+            // React's one file for all apps, by the name it was imported by.
             const react = /^\0alto-react:(react(?:-dom)?)/.exec(to)?.[1];
             const file = react ? join(repo, "node_modules", react, "package.json") : to.replace(/^\0/, "").split("?")[0]!;
             if (!isAbsolute(file) || own(file)) continue;

@@ -1,9 +1,9 @@
 // The shell's scripts and styles compressed as far as Brotli goes, each beside its file as <file>.br, which
 // the Worker's squeezedFile answers with. Cloudflare compresses what passes through it quickly rather than
-// well: a fifth more for the same file. Not in the service worker's list (scripts/build/pwa.ts), which names files by their address.
+// well: a fifth more for the same file. Not in the service worker's list, which names files by their address.
 //
 // It takes over a second for the largest file alone, and most files are the last build's. So it starts as soon as the
-// files are known, while the rest of the build goes on, and with ALTO_BUILD_CACHE (a folder, which scripts/deploy.mjs
+// files are known, while the rest of the build goes on, and with ALTO_BUILD_CACHE (a folder, which the deploy
 // gives) each result is kept there by its file's contents. A build without the folder makes the same bytes.
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";

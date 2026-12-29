@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Before a deploy (deploy.mjs build): the modules every app backend loads (workers/cloud/runtime.ts backendModules:
+// Before a deploy (deploy.mjs build): the modules every app backend loads (backendModules:
 // alto.js, alto-prims.js and the app's own app.js) are module source held in strings, which neither TypeScript nor
 // the Worker's build reads. Here they load in workerd itself (Miniflare, wrangler's own copy), with the runtime's
 // compatibility date and flags, the way the Worker Loader loads them: an import with no matching export ("does not
@@ -108,7 +108,7 @@ export default {
   }
 }
 
-// In Node, which altod's boxes run (host-kit box.ts): the same calls.
+// In Node, which altod's boxes run: the same calls.
 {
   const own = globalThis.fetch;
   const load = (source) => import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);

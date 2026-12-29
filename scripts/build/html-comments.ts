@@ -2,7 +2,7 @@ import type { Plugin } from "vite";
 
 /**
  * `html` without its comments: they are notes for who edits the page, and each one sent is read by nobody. What is
- * inside a script or a style is left as it is (its bytes are what the page's CSP names: workers/dashboard/csp.ts).
+ * inside a script or a style is left as it is (its bytes are what the page's CSP names).
  */
 export function withoutComments(html: string): string {
   let out = "";
@@ -25,5 +25,5 @@ export function withoutComments(html: string): string {
   return out;
 }
 
-/** The pages of a build go out without their comments. Before the plugins that read the page (first-home.ts, pwa.ts). */
+/** The pages of a build go out without their comments. Before the plugins that read the page. */
 export const noHtmlComments: Plugin = { name: "alto-no-html-comments", apply: "build", transformIndexHtml: { order: "post", handler: (html) => withoutComments(html) } };
