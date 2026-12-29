@@ -16,16 +16,14 @@ import type { TrajectoryDocument } from "@assistant-ui/trajectory";
 import { kinds, type Kind, type Subagent } from "./agents.ts";
 import { logIngest, type Answer, type LogIngest } from "./ingest.ts";
 
-export interface TraceLog {
-  path: string;
-  trajectoryId: string;
+interface TraceLog {
   ingest: LogIngest;
   /** A sub-agent's: what its fold reads its meta from, filled in when the meta file comes. */
   sub?: Subagent;
 }
 
 export interface Trace {
-  readonly session: string | undefined;
+  readonly session: string;
   /** The logs: the session's own first, then sub-agents' in the order they came. */
   logs(): TraceLog[];
   /** A chunk of a file (the tailer's POST): see Answer for the answers. */
@@ -34,8 +32,8 @@ export interface Trace {
   acked(path: string): number;
   /** The whole document over the folds as they are (the converter's convert's for the same bytes, without "interrupted"). */
   document(): TrajectoryDocument;
-  /** Hears every accepted chunk that changed a log, and a log that started over. */
-  listen(listener: (log: TraceLog | undefined) => void): () => void;
+  /** Wakes the publisher when a log or a file beside it changed. */
+  listen(listener: () => void): () => void;
   readonly bytes: number;
 }
 
@@ -43,20 +41,20 @@ export interface Trace {
 export function createTrace(session: string, kind: Kind = kinds["claude-code"]): Trace {
   const logs = new Map<string, TraceLog>();
   const wholes = new Map<string, { size: number; parts: Uint8Array[]; text?: string }>();
-  const listeners = new Set<(log: TraceLog | undefined) => void>();
+  const listeners = new Set<() => void>();
   let bytes = 0;
-  const emit = (log: TraceLog | undefined) => {
-    for (const l of listeners) l(log);
+  const emit = () => {
+    for (const l of listeners) l();
   };
   const text = (path: string) => wholes.get(path)?.text;
 
   const logOf = (path: string, role: FileRole): TraceLog => {
-    let log = logs.get(path);
-    if (log) return log;
+    const existing = logs.get(path);
+    if (existing) return existing;
     // A log beside the session's own: a Claude Code sub-agent's.
     const sub = role.role === "part" ? { ...claudeCodeSubagentOf(path, text(path.replace(/\.jsonl$/, ".meta.json"))), parent: session } : undefined;
     const fold = () => kind.fold({ path, session, ...(sub && { sub }), persisted: text });
-    log = { path, trajectoryId: sub ? sub.id : session, ingest: logIngest(fold, () => emit(log)), ...(sub && { sub }) };
+    const log = { ingest: logIngest(fold, emit), ...(sub && { sub }) };
     logs.set(path, log);
     return log;
   };
@@ -72,7 +70,7 @@ export function createTrace(session: string, kind: Kind = kinds["claude-code"]):
         const before = log.ingest.size;
         const answer = log.ingest.accept(offset, chunk, digest, restart);
         bytes += Math.max(0, log.ingest.size - before);
-        if (answer.status === 200 && log.ingest.size !== before) emit(log);
+        if (answer.status === 200 && log.ingest.size !== before) emit();
         return answer;
       }
       // A file sent whole: a tool's output, a sub-agent's meta. From 0 again, it starts over.
@@ -88,13 +86,13 @@ export function createTrace(session: string, kind: Kind = kinds["claude-code"]):
         if (!path.endsWith(".meta.json")) {
           // A tool's whole output: the fold that names it takes it.
           for (const log of logs.values()) log.ingest.fold.toolResult(path, whole.text);
-          emit(undefined);
+          emit();
         } else {
           const log = logs.get(path.replace(/\.meta\.json$/, ".jsonl"));
           const meta = claudeCodeSubagentOf(path.replace(/\.meta\.json$/, ".jsonl"), whole.text).meta;
           if (log?.sub && meta) {
             log.sub.meta = meta;
-            emit(log);
+            emit();
           }
         }
       } else whole.parts.push(new Uint8Array(chunk));

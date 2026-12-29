@@ -95,7 +95,7 @@ export function publisher(trace: Trace, state: State, host: StatewireHost.StateH
     let subagents = false;
     for (const l of logs) if (l !== log && l.ingest.fold.takeChanges().changed.size) subagents = true;
     if (!log) return;
-    const tid = log.trajectoryId;
+    const tid = trace.session;
     const fold = log.ingest.fold;
     const { changed, removed } = fold.takeChanges();
     // After a restart, takeChanges() can't report the previous fold's steps.

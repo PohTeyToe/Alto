@@ -35,7 +35,7 @@ const NL = 0x0a;
 const decoder = new TextDecoder();
 
 /** `onRebuild` reports a new generation or a replay that finishes without appending bytes. */
-export function logIngest(fold: () => LogFold, onRebuild: (fold: LogFold) => void): LogIngest {
+export function logIngest(fold: () => LogFold, onRebuild: () => void): LogIngest {
   let current = fold();
   let size = 0;
   let lines = 0;
@@ -50,7 +50,7 @@ export function logIngest(fold: () => LogFold, onRebuild: (fold: LogFold) => voi
     last = new Uint8Array(0);
     carry = new Uint8Array(0);
     replay = undefined;
-    onRebuild(current);
+    onRebuild();
   };
   const keepLast = (bytes: Uint8Array) => {
     if (bytes.length >= PREFIX) last = new Uint8Array(bytes.subarray(bytes.length - PREFIX));
@@ -110,7 +110,7 @@ export function logIngest(fold: () => LogFold, onRebuild: (fold: LogFold) => voi
         if (replay.at < replay.end) return { status: 200, acked: replay.at };
         replay = undefined;
         if (upTo < bytes.length) return ingest.accept(size, bytes.subarray(upTo));
-        onRebuild(current);
+        onRebuild();
         return { status: 200, acked: size };
       }
       if (offset > size) return { status: 409, expected: size };
