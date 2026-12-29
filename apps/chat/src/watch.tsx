@@ -12,7 +12,7 @@ import type { Favorite } from "../shared/chat";
 import { useFoot } from "alto-ui/use-foot";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { agents, askRefusedAgain, failed, useAgents, useRefused, useThread, type Agent, type Host, type Message, type Older, type Model, type Thread, type Watched as Now, type Refusal } from "./agents";
-import { Picker, type Place, type Provider } from "./pick";
+import { Picker, type Picked, type Place, type Provider } from "./pick";
 
 const size = (bytes: number) => (bytes < 1000 ? `${bytes} B` : bytes < 1_000_000 ? `${Math.round(bytes / 1000)} kB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
@@ -80,7 +80,7 @@ const Wait = () => (
 export const Watch = ({ host, thread, ...rest }: { host: Host; /** One of its conversations; the newest without. */ thread?: string } & Elsewhere & { onProblem: Told }) => <Watched host={host} now={useThread(host.id, thread)} {...rest} />;
 
 /** The computers a new conversation can start on, and what starts one there (none: in this browser), with the words that stand in this one's box. */
-type Elsewhere = { hosts?: Host[]; onElsewhere?: (host: string | undefined, words: string) => void } & Stars;
+type Elsewhere = { hosts?: Host[]; /** `pick`: what was pressed of the new place, where it was a starred model. */ onElsewhere?: (host: string | undefined, words: string, pick?: Picked) => void } & Stars;
 /** The models the person starred, and what stars one or takes its star off. */
 export type Stars = { favorites?: Favorite[]; onFavor?: (what: Favorite, on: boolean) => void };
 /** The mark of a starred model's provider: the assistant's in this browser, an agent's on a computer. */
@@ -142,7 +142,7 @@ function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, on
           fixed
           still={thread.can.model}
           places={placesOf(hosts.some((h) => h.id === host.id) ? hosts : [host, ...hosts], refused)}
-          onElsewhere={onElsewhere && ((place) => onElsewhere(place === BROWSER.id ? undefined : place, text))}
+          onElsewhere={onElsewhere && ((place, pick) => onElsewhere(place === BROWSER.id ? undefined : place, text, pick))}
           onOpen={askRefusedAgain}
           favorites={favorites}
           onFavor={onFavor}

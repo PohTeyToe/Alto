@@ -84,7 +84,7 @@ const NO_FAVORITES: Favorite[] = [];
  * those of the picked place, none while they aren't known. `fixed`: the conversation has begun, so its place and provider
  * stay, and `still` says whether its model and effort can change. `mode`: how an agent runs there, said at the foot.
  */
-export function Picker({ places: given, providers, value, onChange, fixed, still = true, mode, problem, onElsewhere, onOpen, favorites = NO_FAVORITES, onFavor, iconOf }: { /** The models the person starred, of any place: a short list over the models, each picked whole with one press. `onFavor` stars one, or takes its star off; `iconOf`: its provider's mark. */ favorites?: Favorite[]; onFavor?: (what: Favorite, on: boolean) => void; iconOf?: (what: Favorite) => AnyIcon | undefined; places: Place[]; providers?: Provider[]; value: Picked; onChange: (to: Picked) => void; fixed?: boolean; still?: boolean; mode?: string; /** Why the picked place has nothing to pick from, in place of its models. */ problem?: string; /** The conversation has begun, so it stays where it is: another place starts a new one there, and this is told which. */ onElsewhere?: (place: string) => void; onOpen?: () => void }) {
+export function Picker({ places: given, providers, value, onChange, fixed, still = true, mode, problem, onElsewhere, onOpen, favorites = NO_FAVORITES, onFavor, iconOf }: { /** The models the person starred, of any place: a short list over the models, each picked whole with one press. `onFavor` stars one, or takes its star off; `iconOf`: its provider's mark. */ favorites?: Favorite[]; onFavor?: (what: Favorite, on: boolean) => void; iconOf?: (what: Favorite) => AnyIcon | undefined; places: Place[]; providers?: Provider[]; value: Picked; onChange: (to: Picked) => void; fixed?: boolean; still?: boolean; mode?: string; /** Why the picked place has nothing to pick from, in place of its models. */ problem?: string; /** The conversation has begun, so it stays where it is: another place starts a new one there, and this is told which, with what was picked of it where a starred one was pressed. */ onElsewhere?: (place: string, pick?: Picked) => void; onOpen?: () => void }) {
   // Those that can be picked first.
   const last = (p: Place) => !!(p.off || p.refuses);
   const places = [...given.filter((p) => !last(p)), ...given.filter(last)];
@@ -135,16 +135,16 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
     </button>
   );
   const shows = (which: typeof step) => !narrow || step === which;
-  /** Counts the stars given, so the newest one pops. */
-  const [pops, setPops] = useState(0);
+  /** The row whose star was pressed last, while the menu is open: that star alone pops, not the same model's in the list of the starred. */
+  const [popped, setPopped] = useState<string>();
   /** A row with its star at its end. */
   const starred = (key: string, what: Favorite, on: boolean, line: ReactNode) => (
     <div key={key} className="pick-row">
       {line}
       {onFavor && (
         <Tip label={on ? "Take the star off" : "Star it"} side="right">
-          <button type="button" className="pick-star" aria-pressed={on} aria-label={`${on ? "Take the star off" : "Star"} ${what.names.model}`} onClick={() => (on || setPops(pops + 1), onFavor(what, !on))}>
-            <LikeIcon icon={StarIcon} on={on} pops={pops} size={14} />
+          <button type="button" className="pick-star" aria-pressed={on} aria-label={`${on ? "Take the star off" : "Star"} ${what.names.model}`} onClick={() => (setPopped(on ? undefined : key), onFavor(what, !on))}>
+            <LikeIcon icon={StarIcon} on={on} pops={popped === key ? 1 : 0} size={14} />
           </button>
         </Tip>
       )}
@@ -159,10 +159,11 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
   const stars = favorites.filter((f) => given.some((p) => p.id === f.place) && !(fixed && f.place === place.id && f.provider !== provider?.id));
   /** Picks all of one with one press: here, or by going to its place, where what was remembered for it is picked. */
   const take = (f: Favorite, close: () => void) => {
-    const whole = { place: f.place, provider: f.provider, model: f.model, effort: f.effort };
+    // One starred without an effort was starred at the level a model takes by itself: that level, not the one used last.
+    const whole = { place: f.place, provider: f.provider, model: f.model, effort: f.effort ?? "" };
     remember(whole);
     if (f.place === place.id) onChange(whole);
-    else if (onElsewhere) onElsewhere(f.place);
+    else if (onElsewhere) onElsewhere(f.place, whole);
     else onChange(whole);
     close();
   };
@@ -173,7 +174,7 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
       align="start"
       className="pick"
       focus={() => search.current}
-      onOpenChange={(open) => open && (setStep("model"), setFind(""), onOpen?.())}
+      onOpenChange={(open) => open && (setStep("model"), setFind(""), setPopped(undefined), onOpen?.())}
       trigger={
         <TrayButton on icon={provider?.icon ?? place.icon} label={several && place.id !== given[0]!.id ? place.name : what || place.name} aria-label={`Model: ${label}`} end={several && place.id !== given[0]!.id && what ? <span className="pick-what">· {what}</span> : undefined} />
       }

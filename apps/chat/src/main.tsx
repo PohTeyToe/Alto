@@ -637,7 +637,9 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   /** The models the person starred, kept with their conversations, so they are the same wherever they sign in. */
   const stars: Stars = { favorites: state.favorites, onFavor: canEdit ? (what, on) => void commands.favor(what, on).catch(problem) : undefined };
   /** A new conversation on `host`, or in this browser without one, with what stood in the box the person was at: nothing is sent. */
-  const startOn = (host: string | undefined, words?: string) => {
+  const startOn = (host: string | undefined, words?: string, to?: Picked) => {
+    // A starred model of this browser, pressed from an agent's conversation: the new one is asked with it.
+    if (!host && to?.model) pick(to.model);
     if (words) mine.keep("text:new", [mine.kept<string>("text:new"), words].filter(Boolean).join("\n\n"), "now");
     else if (open && !fresh) boxGoes(open);
     setReading(undefined);
