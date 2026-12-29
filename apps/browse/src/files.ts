@@ -362,6 +362,20 @@ export interface Facet {
 const say = (...labels: (string | false | undefined)[]): Choice[] => labels.flatMap((label) => (label ? [{ value: label, label }] : []));
 
 const KINDS = { location: "Locations", folder: "Folders", app: "Applications", draft: "App drafts", file: "Files" };
+/** The Default view's tabs, in order: a kind of thing each, by what a filter by kind calls it. */
+const TABS = [
+  { value: KINDS.location, label: "Locations" },
+  { value: KINDS.app, label: "Apps" },
+  { value: KINDS.file, label: "Files" },
+  { value: KINDS.folder, label: "Folders" },
+  { value: KINDS.draft, label: "Drafts" },
+];
+/** The tabs there is something for among `kinds`, a filter's words for them. */
+export const tabsOf = (kinds: string[]) => TABS.filter((t) => kinds.includes(t.value));
+/** Things under the tab each is in, in the tabs' order. */
+export const byTab = (entries: Entry[]) => TABS.map(({ value, label }) => ({ label, entries: entries.filter((e) => KINDS[e.kind] === value) })).filter((tab) => tab.entries.length);
+/** Whether a filter by these kinds lets it through. */
+export const ofKind = (kinds: string[], entry: Entry) => !kinds.length || kinds.includes(KINDS[entry.kind]);
 /** What an address asks Library to show (main.tsx askedAt): the shell's links to the person's apps, drafts and files. */
 export const ASKS: Record<string, Filter> = { apps: { kind: [KINDS.app] }, drafts: { kind: [KINDS.draft] }, files: { kind: [KINDS.file] }, recents: { kind: [KINDS.file] } };
 export const ROLES = { owner: "Owner", editor: "Can edit", viewer: "Can view" };

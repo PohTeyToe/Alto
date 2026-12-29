@@ -25,6 +25,7 @@ import {
   FolderExportIcon,
   GalleryThumbnailsIcon,
   GitForkIcon,
+  LayoutTopIcon,
   GridViewIcon,
   HardDriveIcon,
   Home01Icon,
@@ -63,15 +64,18 @@ import { chooses, useMarquee } from "alto-ui/marquee";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { radioKeys } from "alto-ui/keys";
 import { nameParts, shownExtension } from "alto-ui/file-kinds";
 import { canMove, canShare, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
+import { byTab, tabsOf, appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
 import { FilePreview } from "./file-preview";
 
-export type View = "icons" | "list" | "table" | "columns" | "gallery";
+/** `cards`: the Default view, with a tab for each kind of thing. */
+export type View = "cards" | "icons" | "list" | "table" | "columns" | "gallery";
 /** What needs a page wide enough: on a narrower one they are the list. */
 export const WIDE: View[] = ["table", "columns"];
 export const VIEWS: { value: View; label: string; icon: AnyIcon }[] = [
+  { value: "cards", label: "Default", icon: LayoutTopIcon },
   { value: "icons", label: "Icons", icon: GridViewIcon },
   { value: "list", label: "List", icon: ListViewIcon },
   { value: "table", label: "Table", icon: TableIcon },
@@ -561,8 +565,19 @@ export function SortItems() {
   );
 }
 
+/** What the Filter menu has on: in the Default view the kind is its tabs'. */
+export function filterOn({ view, filter }: Browse): Filter {
+  if (view !== "cards") return filter;
+  const { kind: _, ...rest } = filter;
+  return rest;
+}
+/** Takes off what the Filter menu has on, and the tab too when that is all there is. */
+const clearFilter = (b: Browse) => b.setFilter(b.view === "cards" && b.filter.kind && filters(filterOn(b)) ? { kind: b.filter.kind } : NO_FILTER);
+/** What the Filter menu has to offer. */
+const choicesOf = (b: Browse) => (b.view === "cards" ? b.choices.filter((c) => c.by !== "kind") : b.choices);
+
 /** Whether there is anything to filter by, or a filter to take off. */
-export const canFilter = ({ choices, filter }: Browse) => choices.some((c) => c.tells) || filters(filter);
+export const canFilter = (b: Browse) => choicesOf(b).some((c) => c.tells) || filters(filterOn(b));
 
 /** Whether filtering by it does anything here, or is done. */
 const offers = (b: Browse, { by, tells }: Choices) => tells || !!b.filter[by]?.length;
@@ -590,7 +605,7 @@ export function FilterItems() {
   const b = useBrowse();
   return (
     <>
-      {b.choices.map((of) => {
+      {choicesOf(b).map((of) => {
         const { by, label, choices } = of;
         const chosen = b.filter[by] ?? [];
         const [first, ...more] = choices.filter((c) => chosen.includes(c.value));
@@ -610,7 +625,7 @@ export function FilterItems() {
         );
       })}
       <Line />
-      <Item disabled={!filters(b.filter)} onSelect={() => b.setFilter(NO_FILTER)}>
+      <Item disabled={!filters(filterOn(b))} onSelect={() => clearFilter(b)}>
         Clear filter
       </Item>
     </>
@@ -998,6 +1013,88 @@ function Tile({ entry, lead }: { entry: Entry; lead: boolean }) {
       {where && <span className="tile-where">{where}</span>}
       <SharedMark entry={entry} brief />
     </div>
+  );
+}
+
+/** The Default view's tabs: everything, or one kind of thing. None where all there is is of one kind. */
+export function KindTabs() {
+  const b = useBrowse();
+  if (b.view !== "cards" || (!b.index && (b.failed || b.place.at !== "library"))) return null;
+  const chosen = b.filter.kind ?? [];
+  const here = tabsOf([...(b.choices.find((c) => c.by === "kind")?.choices.map((c) => c.value) ?? []), ...chosen]);
+  if (b.index && here.length < 2 && !chosen.length) return null;
+  const tabs = [{ value: "", label: "All" }, ...here];
+  const at = chosen.length === 1 ? chosen[0] : "";
+  return (
+    <ScrollFade x className="kind-tabs">
+      {b.index ? (
+        <div className="kind-row" role="radiogroup" aria-label="Show" onKeyDown={(e) => radioKeys(e, (i) => b.setFilter(kindOnly(b.filter, tabs[i]!.value)))}>
+          {tabs.map(({ value, label }) => (
+            <button key={value} type="button" role="radio" aria-checked={value === at && chosen.length < 2} tabIndex={value === at ? 0 : -1} onClick={() => b.setFilter(kindOnly(b.filter, value))}>
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="kind-row">
+          {[22, 60, 32, 30, 46].map((width, i) => (
+            <span key={i}>
+              <Skeleton width={width} />
+            </span>
+          ))}
+        </div>
+      )}
+    </ScrollFade>
+  );
+}
+/** The filter with this kind alone, or with any. */
+function kindOnly(filter: Filter, kind: string): Filter {
+  const { kind: _, ...rest } = filter;
+  return kind ? { ...rest, kind: [kind] } : rest;
+}
+
+/** A file is a sheet with its app's icon; anything else is its own picture. */
+function Card({ entry, lead }: { entry: Entry; lead: boolean }) {
+  const where = useBrowse().namesakes?.get(entry.id);
+  return (
+    <div className="tile big" {...useOption(entry, lead)}>
+      <span className="big-ground">
+        {entry.kind === "file" ? (
+          <span className="big-sheet">
+            <Glyph entry={entry} size={40} />
+          </span>
+        ) : (
+          <Glyph entry={entry} size={72} />
+        )}
+        <SharedMark entry={entry} brief />
+      </span>
+      <span className="tile-name">
+        <Name entry={entry} />
+      </span>
+      {where && <span className="tile-where">{where}</span>}
+    </div>
+  );
+}
+
+/** The Default view: large cards, each kind of thing under its name while all of them show. */
+function Cards() {
+  const b = useBrowse();
+  const tabs = byTab(b.entries);
+  const groups = b.query || tabs.length < 2 ? [{ label: "", entries: b.entries }] : tabs;
+  const lead = leadOf(groups.flatMap((g) => g.entries), b.selected);
+  return (
+    <ScrollFade className="pane-scroll">
+      <div className="tiles cards" role="listbox" aria-multiselectable aria-label={b.query ? "Found" : placeName(b.index, b.place)}>
+        {groups.map(({ label, entries }) => (
+          <div key={label} className="group" role={label ? "group" : undefined} aria-label={label || undefined}>
+            {label && <p aria-hidden>{label}</p>}
+            {entries.map((entry) => (
+              <Card key={entry.id} entry={entry} lead={entry.id === lead} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </ScrollFade>
   );
 }
 
@@ -1954,6 +2051,17 @@ function PaneSkeleton() {
     ) : (
       things
     );
+  if (view === "cards")
+    return (
+      <div className="tiles cards">
+        {n.map((i) => (
+          <div key={i} className="tile big">
+            <span className="big-ground" />
+            <Words width={wide(i, 56, 10)} />
+          </div>
+        ))}
+      </div>
+    );
   if (view === "icons")
     return (
       <div className="tiles">
@@ -2100,7 +2208,7 @@ function Nothing() {
     return (
       <>
         <p>Nothing here matches the filter. {missing}</p>
-        <button type="button" className="outline-btn" onClick={() => b.setFilter(NO_FILTER)}>
+        <button type="button" className="outline-btn" onClick={() => clearFilter(b)}>
           Clear filter
         </button>
       </>
@@ -2221,6 +2329,8 @@ export function Pane() {
                   <div className="alone">
                     <Nothing />
                   </div>
+                ) : b.view === "cards" ? (
+                  <Cards />
                 ) : b.view === "icons" ? (
                   <Tiles />
                 ) : b.view === "list" ? (

@@ -2,42 +2,44 @@
 @import "alto-ui/kit.css";
 @import "alto-ui/app-info.css";
 
-/* The bar: the kit's pills in the main panel's header, as far apart as in its bar. */
-.panels-title:has(> .pill) {
-  gap: 6px;
-}
-/* Its pills stand 64px clear of what is under them. The side panels' are as near to theirs as in every app. */
+/* The page's head: its name and a line about it, as Explore has them (workers/dashboard/explore/explore.css), and the kit's pills across from the name. */
 .panels-main > .panels-head {
-  height: 100px;
-  padding-bottom: 60px;
+  height: auto;
+  padding: 48px 24px 24px;
 }
-/* The app's name, and the folder that is open. What is after it goes to the other end. */
-.app-name {
-  flex: 0 1 auto;
+.page-head {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
   min-width: 0;
-  margin-right: auto;
-  gap: 4px;
-  padding: 0 10px 0 4px;
 }
-.app-name img {
-  flex: none;
-}
-.app-name > .tb {
-  padding: 0 6px;
-}
-.app-name > .tb:not(button) {
-  background: none;
-}
-.app-slash {
-  flex: none;
-  color: var(--ink-4);
-}
-.app-place {
+.page-head > h1 {
+  flex: 1 1 0;
   min-width: 0;
-  padding: 0 4px;
+  margin: 0;
   overflow: hidden;
+  font-size: 22px;
+  font-weight: 450;
+  letter-spacing: -0.02em;
+  line-height: 33px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.page-head > p {
+  flex: 0 0 100%;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 20px;
+}
+.page-head > p > button {
+  color: inherit;
+  font: inherit;
+}
+.page-head > p > button:is(:hover, :focus-visible) {
+  color: var(--ink);
 }
 /* Search, an icon that opens into the field. Open, it gives way before the name does. */
 .search {
@@ -218,6 +220,109 @@
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+/* The Default view's tabs, under the page's name: their words start where it does. */
+.kind-tabs {
+  flex: 0 0 100%;
+  min-width: 0;
+  margin-top: 16px;
+}
+.kind-row {
+  display: flex;
+  gap: 4px;
+  width: max-content;
+}
+.kind-row > * {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 14px;
+  transition:
+    background-color 80ms ease-out,
+    color 80ms ease-out;
+}
+.kind-row > button:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+.kind-row > button:focus-visible,
+.kind-row > [aria-checked="true"] {
+  background: var(--track);
+  color: var(--ink);
+}
+
+/* The Default view: a thing on a gray ground, its name under it. The ground is what takes the hover and pick tones. */
+.tiles.cards {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 24px 16px;
+  padding: 0 24px 32px;
+}
+.cards > .group > p {
+  padding: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  margin-bottom: -10px;
+}
+.cards > .group + .group > p {
+  padding-top: 16px;
+}
+.cards > .group > .tile[role="option"]:nth-child(n + 41) {
+  contain-intrinsic-block-size: auto 200px;
+}
+.tile.big {
+  gap: 10px;
+  padding: 0;
+  border-radius: 16px;
+}
+.tile.big:is(:hover, :focus-visible, [aria-selected="true"]) {
+  background: none;
+}
+.big-ground {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.4;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--track);
+  transition: background-color 80ms ease-out;
+}
+.big:is(:hover, :focus-visible) > .big-ground {
+  background: var(--press);
+}
+.big[aria-selected="true"] > .big-ground {
+  background: var(--pick);
+}
+.big-ground > .shared-mark {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+/* A letter's plate is the ground's own gray. */
+.big-ground > .is-plate {
+  background: var(--surface);
+}
+.big-sheet {
+  position: absolute;
+  inset: 15% 19% 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px 10px 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+@media (width < 560px) {
+  .tiles.cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
 }
 
 /* Where a found thing is, under a name another one has too: all of it, as its end is what differs. */

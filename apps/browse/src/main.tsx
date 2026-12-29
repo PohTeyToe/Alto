@@ -8,7 +8,7 @@
 // Nothing is kept here but how the person likes to look at it, and where they were. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, FilterIcon, Search01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, FilterIcon, Search01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type IndexedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
 import { composing, escapes } from "alto-ui/keys";
@@ -22,11 +22,11 @@ import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { readTools, canSay, customLimitText, askFor, onSaid, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
-import { addsLocations, allAnswered, appsOf, ASKS, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, namesakes, othersComing, filters, entrySearch, folderId, gathers, hostLabel, inOrder, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, unlisted, unlistedOf, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
+import { addsLocations, allAnswered, appsOf, ASKS, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, namesakes, ofKind, othersComing, filters, entrySearch, folderId, gathers, hostLabel, inOrder, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, unlisted, unlistedOf, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { Picture } from "alto-ui/app-info";
-import { BrowseContext, canFilter, COLUMNS, DRAG, dragged, FilterItems, NewItems, PAGE_SIZES, Pane, placeIcon, SortItems, TableFoot, useBrowse, ViewItems, VIEWS, WIDE, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
+import { BrowseContext, canFilter, filterOn, KindTabs, COLUMNS, DRAG, dragged, FilterItems, NewItems, PAGE_SIZES, Pane, placeIcon, SortItems, TableFoot, useBrowse, ViewItems, VIEWS, WIDE, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "from", "author", "category", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -88,12 +88,11 @@ function askedAt(): { filter: Filter; lately: boolean } | undefined {
 const addressOf = (place: Place) => (place.at === "library" ? "/" : `/?${new URLSearchParams({ host: place.host, folder: place.folder })}`);
 
 /**
- * What a reload comes back to, beside the address: what was gone through, selected, searched and filtered there, how far it
+ * What a reload comes back to, beside the address: what was selected, searched and filtered there, how far it
  * was scrolled, and the files open in the right panel, by their ids alone.
  */
 interface Visit {
-  places: Place[];
-  at: number;
+  place: Place;
   marked: string[];
   query: string;
   filter: Filter;
@@ -106,7 +105,7 @@ interface Visit {
   page: number;
 }
 /** By this version's name: a page that keeps something else under another one can't trip over it. */
-const VISIT = "visit:5";
+const VISIT = "visit:6";
 /** What a first visit is taken to have. */
 const HAD: Had = { here: 0, preview: false };
 /** What scrolls: the things here. */
@@ -136,8 +135,8 @@ type Ask = { n: number } & (
 );
 type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
 
-// --- The bar: the kit's pills, in the main panel's header, the same on every page. Left: going back and forward, then
-// the app's name, and the folder's. Right: New, how the page is shown, what of it is shown (its order and the filter), Search, then what is
+// --- The bar: the kit's pills, in the main panel's header, the same on every page. Left: the page's
+// name, as Explore has its own, over a line about it. Right: New, how the page is shown, what of it is shown (its order and the filter), Search, then what is
 // selected (More, and the Info panel's toggle). What a page can't do stays in its place, off, so nothing moves.
 
 /** An icon that opens into the field, in its pill; `whole`, the field alone, over a short bar. Left empty, it is the icon again. */
@@ -184,65 +183,49 @@ function Search({ box, open, whole, setOpen }: { box: RefObject<HTMLInputElement
   );
 }
 
-/** Where this is: Library, and the folder of it that is open, from which its name goes back to all of it. */
-function Where({ short }: { short: boolean }) {
+/** The line under the page's name: what Library is, or for a folder what it is in, which it leads to. */
+function About() {
   const { index, place, query, go } = useBrowse();
-  const name = (
-    <>
-      <img src="/icon.svg" alt="" width={18} height={18} draggable={false} />
-      {!(short && place.at === "folder") && <span>Library</span>}
-    </>
-  );
-  if (place.at === "library" && !query)
+  if (place.at === "library" || query) return <p>Your files, folders and apps, all in one place.</p>;
+  if (!index)
     return (
-      <div className="pill app-name">
-        <span className="tb">{name}</span>
-      </div>
+      <p>
+        <Skeleton width={96} />
+      </p>
     );
+  const parent: Place = place.folder ? { ...place, folder: index.folders.find((d) => d.host === place.host && d.id === place.folder)?.parent ?? "" } : { at: "library" };
   return (
-    <div className="pill app-name">
-      <button type="button" className="tb" aria-label="Library" onClick={() => go({ at: "library" })}>
-        {name}
+    <p>
+      In{" "}
+      <button type="button" onClick={() => go(parent, place.folder && folderId(place.host, place.folder))}>
+        {parent.at === "library" ? "Library" : placeName(index, parent)}
       </button>
-      {place.at === "folder" && (
-        <>
-          <span className="app-slash" aria-hidden>
-            /
-          </span>
-          <span className="app-place">{index ? placeName(index, place) : <Skeleton width={64} />}</span>
-        </>
-      )}
-    </div>
+    </p>
   );
 }
 
-function Bar({ trail, step, searching, setSearching, box }: { trail: { places: Place[]; at: number }; step: (by: number) => void; searching: boolean; setSearching: (on: boolean) => void; box: RefObject<HTMLInputElement | null> }) {
+function Bar({ searching, setSearching, box }: { searching: boolean; setSearching: (on: boolean) => void; box: RefObject<HTMLInputElement | null> }) {
   const b = useBrowse();
   const { isOpen } = usePanels();
   const narrow = useNarrow();
-  // With both panels open the bar may be short of room on a wide page too: what it holds goes by its own width.
-  const first = useRef<HTMLDivElement>(null);
-  const [fits, setFits] = useState<"words" | "icons" | "pill">(narrow ? "pill" : "words");
-  /** No room for words on buttons. */
-  const tight = fits !== "words";
+  // With the Info panel open the bar may be short of room on a wide page too: what it holds goes by its own width.
+  const head = useRef<HTMLDivElement>(null);
   /** One pill, with the order in the views' menu, and Search over the bar. */
-  const short = fits === "pill";
+  const [short, setShort] = useState(narrow);
   useLayoutEffect(() => {
-    const sizes = new ResizeObserver(([bar]) => setFits(bar!.contentRect.width < 590 ? "pill" : bar!.contentRect.width < 700 ? "icons" : "words"));
-    sizes.observe(first.current!.parentElement!);
+    const sizes = new ResizeObserver(([bar]) => setShort(bar!.contentRect.width < 560));
+    sizes.observe(head.current!);
     return () => sizes.disconnect();
   }, []);
   const search = <Search box={box} open={searching} whole={short && (searching || !!b.query)} setOpen={setSearching} />;
-  // On a short one it takes the whole bar while it is open.
-  if (short && (searching || b.query)) return search;
-  const filtered = filters(b.filter);
+  const filtered = filters(filterOn(b));
   const add = (
     <Menu
       label="New"
       align="end"
       width={160}
       trigger={
-        tight ? (
+        short ? (
           <IconButton icon={Add01Icon} label="New" />
         ) : (
           <button type="button" className="pill is-words">
@@ -268,48 +251,54 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
   );
   // An open panel has its toggle itself. A sheet's stays here, under it, for the focus to come back to.
   const right = (narrow || !isOpen("right")) && <PanelToggle side="right" />;
-  return (
+  const tools = short ? (
+    // With little room it is one pill, and the order is with the views.
+    <div className="pill">
+      {add}
+      {view(
+        <>
+          <ViewItems />
+          <Line />
+          <div role="group" aria-label="Sort">
+            <div className="menu-label" aria-hidden>
+              Sort
+            </div>
+            <SortItems />
+          </div>
+        </>,
+      )}
+      {filter}
+      {search}
+      {right}
+    </div>
+  ) : (
     <>
-      <div className="pill" ref={first}>
-        <IconButton icon={ArrowLeft02Icon} label="Back" shortcut="mod+[" disabled={trail.at === 0} onClick={() => step(-1)} />
-        {!short && <IconButton icon={ArrowRight02Icon} label="Forward" shortcut="mod+]" disabled={trail.at === trail.places.length - 1} onClick={() => step(1)} />}
+      {add}
+      <div className="pill tools">
+        {view(<ViewItems />)}
+        <Menu label="Sort" align="end" width={180} disabled={!!b.query} trigger={<IconButton icon={SortByDown02Icon} label="Sort" />}>
+          <SortItems />
+        </Menu>
+        {filter}
+        {search}
       </div>
-      <Where short={short} />
-      {short ? (
-        // With little room it is one pill, and the order is with the views.
-        <div className="pill">
-          {add}
-          {view(
-            <>
-              <ViewItems />
-              <Line />
-              <div role="group" aria-label="Sort">
-                <div className="menu-label" aria-hidden>
-                  Sort
-                </div>
-                <SortItems />
-              </div>
-            </>,
-          )}
-          {filter}
-          {search}
-          {right}
-        </div>
+      {right && <div className="pill">{right}</div>}
+    </>
+  );
+  return (
+    <div className="page-head" ref={head}>
+      {/* On a short one Search takes the whole of its row while it is open. */}
+      {short && (searching || b.query) ? (
+        search
       ) : (
         <>
-          {tight ? <div className="pill">{add}</div> : add}
-          <div className="pill tools">
-            {view(<ViewItems />)}
-            <Menu label="Sort" align="end" width={180} disabled={!!b.query} trigger={<IconButton icon={SortByDown02Icon} label="Sort" />}>
-              <SortItems />
-            </Menu>
-            {filter}
-            {search}
-          </div>
-          {right && <div className="pill">{right}</div>}
+          <h1>{b.place.at === "library" || b.query ? "Library" : b.index ? placeName(b.index, b.place) : <Skeleton width={120} />}</h1>
+          {tools}
         </>
       )}
-    </>
+      <About />
+      <KindTabs />
+    </div>
   );
 }
 
@@ -334,6 +323,8 @@ function PathBar() {
   }
   if (b.picked) crumbs.push({ label: b.picked.name });
   else delete crumbs.at(-1)!.to;
+  // The place alone is the page's name already.
+  if (crumbs.length === 1) crumbs.pop();
   return (
     <footer className="path">
       <ScrollFade x className="path-crumbs">
@@ -474,12 +465,12 @@ let said = 0;
 const following: Follow = { left: () => {}, known: () => {} };
 const theirs: Own = ownKept({ left: () => following.left(), known: (...had) => following.known(...had) });
 /** A visit that begins at `place`. */
-const visitAt = (place: Place): Visit => ({ places: [place], at: 0, marked: [], query: "", filter: NO_FILTER, lately: false, tabs: [], shown: [""], scrolled: {}, page: 0 });
+const visitAt = (place: Place): Visit => ({ place, marked: [], query: "", filter: NO_FILTER, lately: false, tabs: [], shown: [""], scrolled: {}, page: 0 });
 /** `visit` as this page can take it up: Alto may have opened it somewhere else since, and then only the right panel is as it was. */
 const takenUp = (visit: Visit | undefined): Visit => {
   const at = placeAt();
   const asked = askedAt();
-  if (visit && !asked && samePlace(visit.places[visit.at]!, at)) return visit;
+  if (visit && !asked && samePlace(visit.place, at)) return visit;
   return { ...visitAt(at), ...asked, ...(visit && { tabs: visit.tabs, shown: visit.shown }) };
 };
 
@@ -494,9 +485,11 @@ function App() {
     return { ...listed, files: listed.files.filter((f) => !gone.has(f.key)) };
   }, [listed, binned]);
   const [failed, setFailed] = useState<string>();
-  /** Where the person has been, for Back and Forward. */
   const [last] = useState(() => takenUp(theirs.kept<Visit>(VISIT)));
-  const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: last.places, at: last.at });
+  /** Where the person is. Where they have been is the page's own history, whose steps Alto's Back and Forward take. */
+  const [here, setHere] = useState(last.place);
+  /** Whether they have gone anywhere on this page. */
+  const travelled = useRef(false);
   /** The ids of what is selected: one thing, or several that a band touched or a press with Shift or ⌘ took in. */
   const [marked, setMarked] = useState<string[]>(last.marked);
   const setSelected = (id: string) => setMarked(id ? [id] : []);
@@ -507,7 +500,7 @@ function App() {
   const [missed, setMissed] = useState(false);
   const [query, setQuery] = useState(last.query);
   const [searching, setSearching] = useState(false);
-  const [view, setView] = useKept<View>("view", ["icons", "list", "table", "columns", "gallery"], "icons");
+  const [view, setView] = useKept<View>("view:2", ["cards", "icons", "list", "table", "columns", "gallery"], "cards");
   const [sort, setSort] = useKept<Kept>("sort", SORTS, "name");
   const [columns, setColumns] = useState(() => kept<TableColumns>("columns") ?? COLUMNS);
   const [perPage, setPerPage] = useKept<PageSize>("page-size", PAGE_SIZES, "10");
@@ -629,7 +622,6 @@ function App() {
   }
 
   // A host or folder that went away: the nearest place still there.
-  const here = trail.places[trail.at]!;
   const place = useMemo(() => (index ? nearest(index, here) : here), [index, here]);
   const chosen: Order = lately ? { by: "date", back: false } : orderFrom(sort);
   const held = useMemo(() => index ? entriesIn(index, place) : [], [index, place]);
@@ -656,24 +648,39 @@ function App() {
   const takes = own && own.id !== "device" ? own : keeps;
   const folderOn = (host: { id: string }) => (place.at === "folder" && host.id === place.host ? place.folder : "");
 
-  function go(next: Place, select = "") {
+  /** The Default view's tab each place was left on, by its address. */
+  const tabAt = useRef(new Map<string, string[]>());
+  /** Shows a place, with nothing searched or filtered there, on the tab it was left on unless what is to be selected isn't in that. */
+  function show(next: Place, select = "") {
+    if (view === "cards") tabAt.current.set(addressOf(here), filter.kind ?? []);
+    const kind = (view === "cards" && tabAt.current.get(addressOf(next))) || [];
+    const to = select && index ? entryOf(index, select) : undefined;
     setListed(settled);
-    setTrail((t) => (samePlace(t.places[t.at]!, next) ? t : { places: [...t.places.slice(0, t.at + 1), next], at: t.at + 1 }));
+    setHere((was) => (samePlace(was, next) ? was : next));
     setSelected(select);
     setQuery("");
-    setFilter(NO_FILTER);
+    setFilter(kind.length && (!select || (to && ofKind(kind, to))) ? { kind } : NO_FILTER);
     setLately(false);
     setSearching(false);
   }
-  // The address is the place's, and one that Alto gives a running Browse (a popstate, as Back's) is where it goes.
+  /** Goes to a place: a step in the page's history. */
+  function go(next: Place, select = "") {
+    if (!samePlace(here, next)) {
+      travelled.current = true;
+      history.pushState(null, "", addressOf(next));
+    }
+    show(next, select);
+  }
+  // The address is the place's, and one that comes to a running Browse (a popstate, as Back's, or a link of Alto's) is where it goes.
   useEffect(() => {
     if (askedAt() || addressOf(here) !== addressOf(placeAt())) history.replaceState(null, "", addressOf(here));
   }, [here]);
-  const follow = useRef(go);
-  follow.current = go;
+  const follow = useRef(show);
+  follow.current = show;
   useEffect(() => {
     const moved = () => {
       const asked = askedAt();
+      travelled.current = true;
       follow.current(placeAt());
       if (!asked) return;
       setFilter(asked.filter);
@@ -683,14 +690,6 @@ function App() {
     addEventListener("popstate", moved);
     return () => removeEventListener("popstate", moved);
   }, []);
-  function step(by: number) {
-    setListed(settled);
-    setTrail((t) => ({ ...t, at: Math.min(t.places.length - 1, Math.max(0, t.at + by)) }));
-    setSelected("");
-    setQuery("");
-    setFilter(NO_FILTER);
-    setLately(false);
-  }
 
   useEffect(() => {
     if (!index || !coming.length) return;
@@ -806,8 +805,7 @@ function App() {
   remember.current = () => {
     keep("had", { ...had.current, at: place.at });
     theirs.keep(VISIT, {
-      places: trail.places,
-      at: trail.at,
+      place: here,
       marked,
       query,
       filter,
@@ -822,8 +820,7 @@ function App() {
   const cameWith = useRef<number>(undefined);
   /** Puts a visit on the page, each part of it. */
   const put: { [Part in keyof Visit]: (to: Visit) => void } = {
-    places: ({ places, at }) => setTrail({ places, at }),
-    at: () => {},
+    place: ({ place }) => setHere(place),
     marked: ({ marked }) => setMarked(marked),
     query: ({ query }) => setQuery(query),
     filter: ({ filter }) => setFilter(filter),
@@ -833,21 +830,21 @@ function App() {
     scrolled: ({ scrolled }) => (toScroll.current = { ...scrolled }),
     page: ({ page }) => (cameWith.current = page),
   };
-  const show = (visit: Visit) => Object.values(put).forEach((part) => part(visit));
+  const takeUp = (visit: Visit) => Object.values(put).forEach((part) => part(visit));
   // Signed out in another tab: the page goes on, without what they looked for.
   following.left = () => {
-    show(visitAt(here));
+    takeUp(visitAt(here));
     theirs.keep(VISIT, undefined);
   };
   // Their last visit comes back, unless they have begun another one by now.
   following.known = (before) => {
     const visit = before<Visit>(VISIT);
-    const begun = trail.places.length > 1 || query || marked.length || filter !== NO_FILTER || beside.tabs.length || coming.length;
+    const begun = travelled.current || query || marked.length || filter !== NO_FILTER || beside.tabs.length || coming.length;
     if (!visit || begun) return remember.current();
-    show(takenUp(visit));
+    takeUp(takenUp(visit));
     theirs.keep(VISIT, visit);
   };
-  useEffect(() => remember.current(), [trail, marked, query, filter, lately, beside, coming, view, leaf, index]);
+  useEffect(() => remember.current(), [here, marked, query, filter, lately, beside, coming, view, leaf, index]);
   useEffect(() => {
     const scrolled = () => remember.current();
     // The person's own scroll is not taken back.
@@ -1312,7 +1309,7 @@ function App() {
         requestAnimationFrame(() => (box.current?.focus(), box.current?.select()));
       } else if (mod && (e.key === "[" || e.key === "]")) {
         e.preventDefault();
-        step(e.key === "[" ? -1 : 1);
+        history.go(e.key === "[" ? -1 : 1);
       } else if (mod && e.key === "ArrowUp") {
         e.preventDefault();
         up();
@@ -1338,7 +1335,7 @@ function App() {
   return (
     <BrowseContext value={b}>
       <Panels
-        headers={{ main: <Bar trail={trail} step={step} searching={searching} setSearching={setSearching} box={box} />, right: <SideTabs /> }}
+        headers={{ main: <Bar searching={searching} setSearching={setSearching} box={box} />, right: <SideTabs /> }}
         sizes={{ right: ["320px", "232px", "70%"] }}
         toggles={{ right: false }}
         keepAs="library"
