@@ -272,8 +272,10 @@ function encodeResponse({ status, headers, body }: Exchange): Uint8Array[] {
   return [encodeHead(4, 2), encodeHead(2, h.length), h, encodeHead(2, body.length), body];
 }
 
+const sizeOf = (parts: Uint8Array[]) => parts.reduce((n, p) => n + p.length, 0);
+
 const concat = (parts: Uint8Array[]) => {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  const out = new Uint8Array(sizeOf(parts));
   let at = 0;
   for (const p of parts) {
     out.set(p, at);
@@ -287,24 +289,21 @@ function compareBytes(a: Uint8Array, b: Uint8Array): number {
   return a.length - b.length;
 }
 
-/**
- * The whole file from its sections, each as its parts (the last, "responses", never copied whole first): the b2
- * envelope, the section table, and the total length at the end.
- */
-function assemble(sections: [string, Uint8Array[]][]): Uint8Array {
-  const size = (parts: Uint8Array[]) => parts.reduce((n, p) => n + p.length, 0);
-  const table = encodeCbor(sections.flatMap(([name, parts]) => [name, size(parts)]));
-  const head = [HEADER, encodeHead(2, table.length), table, encodeHead(4, sections.length)];
-  const total = size(head) + sections.reduce((n, [, parts]) => n + size(parts), 0) + 9;
-  const out = new Uint8Array(total);
-  let at = 0;
-  for (const p of [...head, ...sections.flatMap(([, parts]) => parts)]) {
-    out.set(p, at);
-    at += p.length;
-  }
-  out[at] = 0x48;
-  new DataView(out.buffer).setBigUint64(at + 1, BigInt(total));
-  return out;
+type Section = [string, Uint8Array];
+
+// Frame the responses without reading or copying them.
+function bundleEnvelope(sections: Section[], responses: number) {
+  const lengths: CborValue[] = [];
+  for (const [name, bytes] of sections) lengths.push(name, bytes.length);
+  lengths.push("responses", responses);
+  const table = encodeCbor(lengths);
+  const prefix = [HEADER, encodeHead(2, table.length), table, encodeHead(4, sections.length + 1)];
+  for (const [, bytes] of sections) prefix.push(bytes);
+  const size = sizeOf(prefix) + responses + 9;
+  const trailer = new Uint8Array(9);
+  trailer[0] = 0x48;
+  new DataView(trailer.buffer).setBigUint64(1, BigInt(size));
+  return { prefix, trailer, size };
 }
 
 /**
@@ -333,12 +332,11 @@ export function writeAppBundle(exchanges: Exchange[], primary?: string): Uint8Ar
   const listed = new Map<CborValue, CborValue>([["index", sha256Sync(indexBytes)]]);
   if (primaryBytes) listed.set("primary", sha256Sync(primaryBytes));
   const integrity = encodeCbor([listed, hashes]);
-  return assemble([
-    ...(primaryBytes ? ([["primary", [primaryBytes]]] as [string, Uint8Array[]][]) : []),
-    ["index", [indexBytes]],
-    ["integrity", [integrity]],
-    ["responses", [count, ...responses.flat()]],
-  ]);
+  const sections: Section[] = [];
+  if (primaryBytes) sections.push(["primary", primaryBytes]);
+  sections.push(["index", indexBytes], ["integrity", integrity]);
+  const { prefix, trailer } = bundleEnvelope(sections, offset);
+  return concat([...prefix, count, ...responses.flat(), trailer]);
 }
 
 /**
@@ -349,22 +347,16 @@ export function writeAppBundle(exchanges: Exchange[], primary?: string): Uint8Ar
 export function resignedLayout(head: Uint8Array, size: number, signatures: [string, Uint8Array][]): { head: Uint8Array; from: number; to: number; trailer: Uint8Array; size: number } {
   const parsed = parseAppBundle(head);
   if (!parsed) throw new FormatError("it has no integrity section");
-  const kept: [string, Uint8Array[]][] = [];
+  const kept: Section[] = [];
   for (const [name, { start, end }] of parsed.sections) {
     if (name === "signature" || name === "responses") continue;
-    kept.push([name, [head.subarray(start, end)]]);
+    kept.push([name, head.subarray(start, end)]);
   }
-  if (signatures.length) kept.push(["signature", [encodeCbor(signatures)]]);
+  if (signatures.length) kept.push(["signature", encodeCbor(signatures)]);
   const { start, end } = parsed.sections.get("responses")!;
   if (end + 9 !== size) throw new FormatError("the bundle's length doesn't match its sections");
-  // The responses' bytes stay where the caller has them: only their length goes in the table.
-  const table = encodeCbor([...kept.flatMap(([name, parts]) => [name, parts.reduce((n, p) => n + p.length, 0)]), "responses", end - start]);
-  const prefix = concat([HEADER, encodeHead(2, table.length), table, encodeHead(4, kept.length + 1), ...kept.flatMap(([, parts]) => parts)]);
-  const total = prefix.length + (end - start) + 9;
-  const trailer = new Uint8Array(9);
-  trailer[0] = 0x48;
-  new DataView(trailer.buffer).setBigUint64(1, BigInt(total));
-  return { head: prefix, from: start, to: end, trailer, size: total };
+  const { prefix, trailer, size: total } = bundleEnvelope(kept, end - start);
+  return { head: concat(prefix), from: start, to: end, trailer, size: total };
 }
 
 /** The whole bundle with its signature section set to `signatures` (none: unsigned). The build hash doesn't move. */
