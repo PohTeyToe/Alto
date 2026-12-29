@@ -28,7 +28,7 @@ import { GivenTexts } from "alto-ui/given-texts";
 import type { Once } from "alto-ui/once-host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, type Kind, type Problem } from "./kinds";
+import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, type Kind, type Problem } from "../../shared/kinds";
 
 /** The artifact as the page lists it. `at`: when it was last written. `version`: names this text of its HTML, and no other. */
 export type Artifact = { title: string; kind: Kind; at: number; version: string };

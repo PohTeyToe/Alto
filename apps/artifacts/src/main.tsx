@@ -28,7 +28,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import type { Artifact, Commands, Page as Html, State } from "../backend/src/host";
-import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, type Kind } from "../backend/src/kinds";
+import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, type Kind } from "../shared/kinds";
 
 
 /** Each kind as a person reads it: one of it, its tab, and its icon. */
