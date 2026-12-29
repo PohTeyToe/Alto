@@ -20,7 +20,11 @@ export function noteRefusedSignIn(request: Request, session: { accessToken: stri
  * it lets only members through (workers/cloud/identity/auth/auth.ts MEMBERS_ONLY), and with ALTO_DISCORD_GATE only those in Alto's
  * Discord (workers/cloud/integrations/discord.ts DISCORD_GATE) or named by ALTO_TEST_MEMBERS (DISCORD_GATE_LISTED).
  */
-export const gateHeaders = (env: Env): Record<string, string> => ({
-  ...(membersOnly(env) ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {}),
-  ...(discordGateOn(env) ? { [DISCORD_GATE]: "1", ...(env.ALTO_TEST_MEMBERS ? { [DISCORD_GATE_LISTED]: env.ALTO_TEST_MEMBERS } : {}) } : {}),
-});
+export const gateHeaders = (env: Env): Record<string, string> => {
+  // As a header's value: one line of plain characters, whatever the secret was typed as (a line break in it would throw).
+  const listed = (env.ALTO_TEST_MEMBERS ?? "").split(/[\s,]+/).filter((m) => /^[\x21-\x7e]+$/.test(m)).join(",");
+  return {
+    ...(membersOnly(env) ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {}),
+    ...(discordGateOn(env) ? { [DISCORD_GATE]: "1", ...(listed ? { [DISCORD_GATE_LISTED]: listed } : {}) } : {}),
+  };
+};
