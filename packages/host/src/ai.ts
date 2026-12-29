@@ -204,7 +204,7 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
 
 /**
  * Serves one call on the app's port, as Alto's shell does
- * (workers/dashboard/src/lib/capabilities/ai.ts): { op: "stream", options, model? } in;
+ * (workers/dashboard/src/runtime/capabilities/ai.ts): { op: "stream", options, model? } in;
  * { part } messages, then { done } or { error }, out. { op: "abort" } stops
  * it. `allowed` runs the permission check (and prompt) first, then `budget`
  * the app's spend limit. Returns a cleanup that aborts the call.

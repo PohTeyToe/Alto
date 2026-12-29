@@ -607,7 +607,7 @@ export async function permissionsOf(asked: string, pressed: boolean): Promise<{ 
   } else if (op) {
     if (!isCapability(cap)) throw new CloudError("bad-request", "Alto has no such permission.");
     // One listening now stops, as a Turn off in Settings does.
-    if (cap === "microphone") void import("../lib/capabilities/voice").then((voice) => voice.stopVoice(did));
+    if (cap === "microphone") void import("../runtime/capabilities/voice").then((voice) => voice.stopVoice(did));
     await setGrant(did, cap, op === "off" ? "denied" : undefined);
   }
   const [answers, roles] = await Promise.all([grantsOf(did), loadRoles()]);

@@ -9,10 +9,10 @@ import { RefusalError, answeredBody } from "./cloud-refusal";
 import { accountResource, decisionPut, type Clicked } from "./account-resource";
 import { moveSignedOutGrants } from "../permissions/permissions";
 import { flush } from "../permissions/grant-outbox";
-import { CapabilityError, OtherProviderError } from "./capabilities/errors";
-import { forgetAnthropicKey, loadAiSettings } from "./capabilities/settings";
+import { CapabilityError, OtherProviderError } from "../runtime/capabilities/errors";
+import { forgetAnthropicKey, loadAiSettings } from "../runtime/capabilities/settings";
 import { keyId } from "./key-id";
-import type { ShellModel } from "./capabilities/ai";
+import type { ShellModel } from "../runtime/capabilities/ai";
 
 export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "./ai-spend";
 import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi, type OtherProvider, type SpendLimit } from "./ai-spend";

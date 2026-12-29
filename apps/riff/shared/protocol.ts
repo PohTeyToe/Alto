@@ -81,7 +81,7 @@ export const DEFAULT_UPDATER_MODEL = UPDATER_MODELS[0].id;
 export const DEFAULT_VOCABULARY = ["Riff"];
 /**
  * The realtime transcriber's limits, which the shell enforces by cutting keyterms to them before it connects
- * (workers/dashboard/src/lib/capabilities/voice.ts). Riff checks them here only so the vocabulary dialog can say
+ * (workers/dashboard/src/runtime/capabilities/voice.ts). Riff checks them here only so the vocabulary dialog can say
  * what would be cut; on-device recognition ignores keyterms.
  */
 export const MAX_VOCABULARY_TERMS = 50;

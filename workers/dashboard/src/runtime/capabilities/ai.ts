@@ -11,12 +11,12 @@
 // (src/lib/ai-budget.ts), against the same limits and prices.
 import { CapabilityError, OtherProviderError } from "./errors";
 import { loadAiSettings } from "./settings";
-import { isUnread, loadAccount } from "../cloud";
-import { cloudModel } from "../ai-account";
-import { addLocalSpend, UNREACHABLE, limitOf, localSpent } from "../ai-budget";
-import { callMeter, claudeModel, DEFAULT_MODEL, fitOutput, holdSpend, limitMicros, onlyClaude, otherThanClaude, overLimitMessage, withCost } from "../ai-spend";
+import { isUnread, loadAccount } from "../../lib/cloud";
+import { cloudModel } from "../../lib/ai-account";
+import { addLocalSpend, UNREACHABLE, limitOf, localSpent } from "../../lib/ai-budget";
+import { callMeter, claudeModel, DEFAULT_MODEL, fitOutput, holdSpend, limitMicros, onlyClaude, otherThanClaude, overLimitMessage, withCost } from "../../lib/ai-spend";
 // The same option rules as every @alto-os/host shell.
-import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../ai-call";
+import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../../lib/ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */
 export interface ShellModel {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { closeVoiceNotice, currentVoiceNotice, onVoiceNotice } from "../lib/capabilities/voice";
+import { closeVoiceNotice, currentVoiceNotice, onVoiceNotice } from "../runtime/capabilities/voice";
 import { openSettings } from "../shell/settings/open";
 import { ghostButton } from "./Button";
 

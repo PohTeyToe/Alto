@@ -1,4 +1,4 @@
-import { ShellError } from "../shell-error";
+import { ShellError } from "../../lib/shell-error";
 
 /** An error an app sees from a shell capability; `code` is stable. */
 export class CapabilityError extends ShellError {

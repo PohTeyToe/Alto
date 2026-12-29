@@ -21,8 +21,8 @@ import {
   saveAiSettings,
   type AiSettings,
   type VoiceChoice,
-} from "../../lib/capabilities/settings";
-import { VOICE_PROVIDERS } from "../../lib/capabilities/voice";
+} from "../../runtime/capabilities/settings";
+import { VOICE_PROVIDERS } from "../../runtime/capabilities/voice";
 import { CAPABILITIES, PROVIDERS, type ProviderCapability } from "../../permissions/permissions";
 import {
   disconnect,

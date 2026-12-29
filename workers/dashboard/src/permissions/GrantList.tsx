@@ -4,7 +4,7 @@ import { useAiGateway } from "../components/useAiGateway";
 import { useArmed } from "../components/useArmed";
 import { ghostButton } from "../components/Button";
 import { settingsAside, settingsHint, settingsSaved } from "../components/looks";
-import { stopVoice } from "../lib/capabilities/voice";
+import { stopVoice } from "../runtime/capabilities/voice";
 import { loadCloudAi, onCloudAiChanged, putInstead } from "../lib/ai-account";
 import { BUILT_IN, type InsteadAnswers } from "../lib/ai-spend";
 import { onAccount } from "../lib/cloud";
