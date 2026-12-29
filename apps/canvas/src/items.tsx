@@ -4,6 +4,7 @@
 import { Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { escapes } from "alto-ui/keys";
 import { Base, lay, type Kept, type Save } from "alto-ui/lay";
+import { onPageAway } from "alto-ui/on-page-away";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Color, Dash, Fill, Font, Item, LineItem, NoteItem, PenItem, ShapeItem, TextItem } from "../shared/board";
 import { arrowPath, linePath, shapePath, strokePath, type Pt } from "../shared/geometry";
@@ -165,11 +166,8 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     at.base.heard(item.text);
     at.waits = undefined;
     at.given = at.text = written();
-    const hidden = () => document.visibilityState === "hidden" && latest.current("hidden");
-    const leave = () => latest.current("hidden");
-    // Before what else hears the page go (capture), which sends or keeps what the board has by then.
-    document.addEventListener("visibilitychange", hidden, true);
-    addEventListener("pagehide", leave, true);
+    // Before what else hears the page go, which sends or keeps what the board has by then.
+    const offAway = onPageAway(() => latest.current("hidden"), undefined, true);
     el.focus({ preventScroll: true });
     const resume = resumeAt.get(item.id);
     resumeAt.delete(item.id);
@@ -180,8 +178,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     if (resume !== undefined) setWords(el, at.text, [resume, resume]);
     return () => {
       clearTimeout(pause.current);
-      document.removeEventListener("visibilitychange", hidden, true);
-      removeEventListener("pagehide", leave, true);
+      offAway();
       // Gone from the board while it was written in: its words are given all the same (board.tsx keepWords).
       if (!node.current && at.typed) latest.current("hidden");
       at.open = false;

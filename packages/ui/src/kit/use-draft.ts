@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { onPageAway } from "../storage/on-page-away";
 
 /**
  * A field whose words are the file's: spread what it answers on an input or a textarea. They are saved as they are typed, or
@@ -31,17 +32,8 @@ export function useDraft(value: string, save: (text: string, leaving?: boolean) 
   // Gone with its panel: what is in it is saved first.
   useEffect(() => () => latest.current(), []);
   // So too as the page goes, when no pause and no blur comes any more, or is hidden, as a phone ends such a page without a
-  // word; before what sends or keeps the page's changes hears it (capture).
-  useEffect(() => {
-    const leave = () => latest.current(true);
-    const hidden = () => document.visibilityState === "hidden" && leave();
-    addEventListener("pagehide", leave, true);
-    document.addEventListener("visibilitychange", hidden, true);
-    return () => {
-      removeEventListener("pagehide", leave, true);
-      document.removeEventListener("visibilitychange", hidden, true);
-    };
-  }, []);
+  // word; before what sends or keeps the page's changes hears it.
+  useEffect(() => onPageAway(() => latest.current(true), undefined, true), []);
   return {
     value: draft && (draft.dirty || draft.text.trim() === value) ? draft.text : value,
     onChange: (e: { target: { value: string } }) => put({ text: e.target.value, dirty: true }),

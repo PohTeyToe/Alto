@@ -3,6 +3,7 @@
 // from, so the file can lay it together too.
 import { useEffect, useRef, useState, type ChangeEvent, type CompositionEvent, type FocusEvent } from "react";
 import { Base, lay, layInto, layOn, type Kept, type Save } from "./lay";
+import { onPageAway } from "./storage/on-page-away";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -98,13 +99,10 @@ export function useSharedDraft(value: string, save: (text: string, from: string)
   useEffect(() => {
     // Neither a pause nor the caret leaving comes when the tab is closed, reloaded or follows a link, or a phone puts it away.
     const away = () => (latest.current.settle(), void latest.current.commit(false, true));
-    const hidden = () => document.visibilityState === "hidden" && away();
-    // Before what else hears the page go (capture), which sends or keeps what the file has by then.
-    addEventListener("pagehide", away, true);
-    document.addEventListener("visibilitychange", hidden, true);
+    // Before what else hears the page go, which sends or keeps what the file has by then.
+    const offAway = onPageAway(away, undefined, true);
     return () => {
-      removeEventListener("pagehide", away, true);
-      document.removeEventListener("visibilitychange", hidden, true);
+      offAway();
       latest.current.settle();
       void latest.current.commit(!!at.field && at.typed, true);
     };

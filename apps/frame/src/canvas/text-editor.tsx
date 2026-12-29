@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { commitFirst, escapes } from "alto-ui/keys";
+import { onPageAway } from "alto-ui/on-page-away";
 import { FONT_STACKS, LINE_HEIGHT, multiply, worldMatrix } from "../model";
 import { useEditor, useEditorState } from "../state/editor";
 import { measureText } from "./measure";
@@ -31,14 +32,7 @@ function TextArea() {
   }, [editor, value]);
   useEffect(() => {
     // Before the page's own last save (app.tsx useAutosave), and what a shared file still sends.
-    const away = () => saveTextEdit(editor, written.current);
-    const hidden = () => document.visibilityState === "hidden" && away();
-    addEventListener("pagehide", away, true);
-    document.addEventListener("visibilitychange", hidden, true);
-    return () => {
-      removeEventListener("pagehide", away, true);
-      document.removeEventListener("visibilitychange", hidden, true);
-    };
+    return onPageAway(() => saveTextEdit(editor, written.current), undefined, true);
   }, [editor]);
   if (!textEdit) return null;
   const { node } = textEdit;
