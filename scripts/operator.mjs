@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { readJsonc } from "./jsonc.mjs";
+import { readJsonc } from "./deploy/jsonc.mjs";
 
 export async function operator({ local }) {
   const root = join(import.meta.dirname, "..");

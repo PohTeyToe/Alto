@@ -35,8 +35,8 @@
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { readJsonc } from "./jsonc.mjs";
-import { promote, uploadedVersion } from "./promote.mjs";
+import { readJsonc } from "./deploy/jsonc.mjs";
+import { promote, uploadedVersion } from "./deploy/promote.mjs";
 
 const [step, dirArg] = process.argv.slice(2);
 if (!["build", "pack", "sign", "deploy"].includes(step) || !dirArg) {

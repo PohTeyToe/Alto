@@ -26,8 +26,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { readJsonc } from "./jsonc.mjs";
-import { promote, uploadedVersion } from "./promote.mjs";
+import { readJsonc } from "./deploy/jsonc.mjs";
+import { promote, uploadedVersion } from "./deploy/promote.mjs";
 
 const [configPath, mode = "deploy", planPath] = process.argv.slice(2);
 if (!configPath || !["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !planPath)) {

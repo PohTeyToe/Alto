@@ -23,8 +23,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { promote, uploadedVersion } from "./promote.mjs";
-import { readJsonc } from "./jsonc.mjs";
+import { promote, uploadedVersion } from "./deploy/promote.mjs";
+import { readJsonc } from "./deploy/jsonc.mjs";
 import { newestBuild } from "./release/app-store.mjs";
 import { builtFiles, builtFilesBucket, keepBuiltFiles } from "./built-files.mjs";
 import { buildFloorFromDidDocument } from "../packages/app-bundle/src/swbn/identity.ts";

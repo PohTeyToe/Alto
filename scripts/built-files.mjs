@@ -18,7 +18,7 @@ import { createHash, createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { HASHED_FILE } from "../workers/dashboard/built-files.ts";
-import { readJsonc } from "./jsonc.mjs";
+import { readJsonc } from "./deploy/jsonc.mjs";
 
 const BUCKET = "alto-built-files";
 const INDEX = "index.json";
