@@ -864,7 +864,8 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
   if (op === "home") {
     // Add to Home: an icon there for a file (by its key) or a folder (by its host and id), which opens it
     // (HomePin). Home keeps its name and where it is, nothing of what is in it. `added`: false when it was there already.
-    if (typeof msg.id === "string") {
+    // By its key alone: every message has an id of its own, a folder's in its place.
+    if (msg.key === undefined && typeof msg.id === "string") {
       const host = str(msg.host) ?? CLOUD;
       const { hostFolders, unread } = await ownCloudFolders();
       if (unread) throw filesUnread([host]);
