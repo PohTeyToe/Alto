@@ -136,7 +136,7 @@ function straight(kind: Mark["kind"], [x, y]: [number, number], to: { x: number;
   return [x + long * Math.cos(turn), y + long * Math.sin(turn)];
 }
 
-export type Drawing = {
+type Drawing = {
   pen: Pen;
   marks: readonly Mark[];
   picked?: string;

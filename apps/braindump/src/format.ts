@@ -5,7 +5,7 @@ import type { Kind } from "../backend/src/host";
 import { ask, evaluationItems, OPTION_SEP, read, schema, system, tagged } from "./prompt";
 
 /** `note`: something the person should know about how it was made (local development only). */
-export type Formatted = { title: string; items: string[]; note?: string };
+type Formatted = { title: string; items: string[]; note?: string };
 
 /** A stand-in for local development, where no Alto shell is around the page to reach a model: a plain split. */
 function rough(kind: Kind, text: string, note: string): Formatted {

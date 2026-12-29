@@ -10,7 +10,7 @@ import { baseOfQuery, type Base } from "./compare";
 /** `once`: starts a run once, however often it is tried (alto-ui/once). */
 export type Client = ReturnType<typeof useStatewire<State | undefined, Commands>> & { once: ReturnType<typeof useOnce> };
 
-export type Place = { run?: number; output?: boolean; base?: Base };
+type Place = { run?: number; output?: boolean; base?: Base };
 export const placeOf = (path: string, search: string): Place => {
   const m = /^\/runs\/(\d+)(\/output)?$/.exec(path);
   if (!m) return {};

@@ -26,7 +26,7 @@ export type Wordy = ShapeItem | NoteItem | TextItem;
  * them. `text` is undefined when nothing was typed since they were last given: the board's own may be someone else's by
  * then. Answers whether the board took them; words it didn't are given again.
  */
-export type Given = "pause" | "hidden" | "left";
+type Given = "pause" | "hidden" | "left";
 /** `from`: the board's words these were changed from; `caret`: where the caret is in them. */
 export type OnText = (id: string, text: string | undefined, need: number, how: Given, from: string, caret: number) => Promise<Kept>;
 /** Where the caret goes in an item's words as they are next written in, by its id: all of them are picked else. */

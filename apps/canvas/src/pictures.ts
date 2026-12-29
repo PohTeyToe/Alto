@@ -3,7 +3,7 @@
 // it is shown at.
 import { MAX_IMAGE_CHARS } from "../shared/board";
 
-export type Picture = { data: string; w: number; h: number };
+type Picture = { data: string; w: number; h: number };
 
 /** The kinds a board keeps as they are, when small enough. Anything else the browser can show is drawn again as one of them. */
 const KEPT = /^image\/(png|jpeg|webp|gif)$/;

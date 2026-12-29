@@ -8,7 +8,7 @@ import type { Look, Mark, Size, Stroke, Thread } from "../shared/picture";
 import { SHAPES } from "./make";
 
 /** What the page hands it: the picture now, and, only for who can change it, what changes it. */
-export type Desk = {
+type Desk = {
   picture?: { name: string; look: Look; full: Size; strokes: Stroke[]; marks: Mark[]; threads: Thread[] };
   /** The picture as it shows, small, as a data: address. */
   look?: () => Promise<string | undefined>;

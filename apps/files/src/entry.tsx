@@ -2,10 +2,9 @@
 import { alto, type IndexedFile } from "@alto-os/sdk";
 import { Button, cn } from "alto-ui";
 import { nameParts } from "alto-ui/file-kinds";
-import { dropMoves } from "alto-ui/files";
+import { dropMoves, sharedHow } from "alto-ui/files";
 import { Cloud, Ellipsis, Folder, Monitor, Server, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { where } from "./group";
 import { getShown, openMenu, run, selectEntry, setOver, type Item } from "./state";
 
 const touch = matchMedia("(hover: none)").matches;
@@ -69,7 +68,7 @@ export const FolderIcon = () => <Folder aria-hidden strokeWidth={1.25} className
 
 export function SharedMark({ f }: { f: IndexedFile }) {
   if (!f.shared) return null;
-  const label = f.role && f.role !== "owner" ? "Shared with you" : where(f) === "shared by link" ? "Shared by link" : "Shared";
+  const label = f.role && f.role !== "owner" ? "Shared with you" : sharedHow(f) === "shared by link" ? "Shared by link" : "Shared";
   return (
     <span role="img" aria-label={label} title={label} className="inline-grid shrink-0 text-muted-foreground">
       <Users className="size-3.5" />

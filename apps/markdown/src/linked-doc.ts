@@ -77,7 +77,7 @@ export function createLinkedDoc(page: LinkedPage, deviceSaveMs: number) {
   }
 
   /** The cloud's text, someone else's, for a text here typed over `base`: what was typed since is laid over it, and sent. */
-  function hear(file: LiveText, theirs: string, base = sent ?? there) {
+  function hear(theirs: string, base = sent ?? there) {
     const text = page.text();
     const next = text === base ? theirs : lay(base, text, theirs).text;
     there = theirs;
@@ -94,7 +94,7 @@ export function createLinkedDoc(page: LinkedPage, deviceSaveMs: number) {
     // One at a time: what is typed until it is answered goes out over that answer (settle).
     if (reached() && !file.saving && page.text() !== there) {
       const mine = (sent = page.text());
-      void file.saveOver(mine).then((theirs) => theirs && hear(file, theirs.text, theirs.maybe ? over(theirs.text) : there));
+      void file.saveOver(mine).then((theirs) => theirs && hear(theirs.text, theirs.maybe ? over(theirs.text) : there));
     }
     copyHere();
     page.nameFile();
@@ -110,7 +110,7 @@ export function createLinkedDoc(page: LinkedPage, deviceSaveMs: number) {
     live = file;
     known = false;
     linkWaits();
-    file.onChange((theirs) => hear(file, theirs));
+    file.onChange((theirs) => hear(theirs));
     file.onStatus((s) => {
       if (s.state === "offline" || s.state === "error") page.say(s.state === "error" && unsent() ? `Not saved. ${s.message}` : s.message, 0);
       else if (s.state === "live" && page.message().startsWith("Can't reach")) page.say("Back online");
@@ -127,7 +127,7 @@ export function createLinkedDoc(page: LinkedPage, deviceSaveMs: number) {
     const came = file.loaded().then((theirs) => {
       known = true;
       if (page.message() === WAITING || page.message() === OPENING) page.say("");
-      hear(file, theirs, over(theirs));
+      hear(theirs, over(theirs));
     });
     const slow = new Promise<void>((r) => setTimeout(r, 1500));
     if (page.text().trim() || copy?.unsent) return Promise.race([came, slow]);

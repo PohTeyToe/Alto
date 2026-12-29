@@ -21,8 +21,8 @@ import type { Live } from "./wire";
 export const bare = (name: string) => name.replace(/\.[^.]+$/, "");
 const startOf = ({ prompt, shape }: Template): Start => ({ words: prompt, shape: shapeOf(shape) });
 
-export type Sending = { url: string; name: string; share: number; stop: () => void };
-export type Making = { words: string; ratio: string; change: boolean; stop: () => void };
+type Sending = { url: string; name: string; share: number; stop: () => void };
+type Making = { words: string; ratio: string; change: boolean; stop: () => void };
 
 type ArriveInput = {
   worker: LiveWorker;

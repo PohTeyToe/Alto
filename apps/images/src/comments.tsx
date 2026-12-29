@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import { at, MAX_TEXT, type Matrix, type Size, type Thread } from "../shared/picture";
 
 type Who = { name?: string; image?: string };
-export type Talk = {
+type Talk = {
   reply: (thread: string, text: string) => void;
   resolve: (thread: string, resolved: boolean) => void;
   react: (thread: string, note: string, emoji: string, on: boolean) => void;
