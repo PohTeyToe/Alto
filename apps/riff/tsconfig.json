@@ -16,5 +16,6 @@
     "types": ["vite/client"],
     "paths": { "@/*": ["./src/*"], "@shared/*": ["./shared/*"] }
   },
-  "include": ["src", "shared"]
+  "files": ["../../workers/cloud/cf.d.ts"],
+  "include": ["src", "shared", "backend"]
 }
