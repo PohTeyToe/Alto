@@ -1,5 +1,5 @@
 // The shell's calls for drafts made without an account, as the shell sends them and the cloud reads them (ShellEntry's
-// /guest routes, workers/cloud/files/guests/guest.ts): one type for both, so that neither changes alone.
+// /guest routes): one type for both, so that neither changes alone.
 
 /** POST /api/cloud/guest/drafts: a new draft. `once`: the same create sent again finds the first's. */
 export interface GuestMake {

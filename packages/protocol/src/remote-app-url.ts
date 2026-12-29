@@ -1,7 +1,7 @@
 // Apps from a URL: a server that serves a web app's frontend with a Web App
 // Manifest. The app runs in the same sandbox as bundles, on
 // <label>.apps.auiusercontent.com with label = labelIn(its normalized URL, the
-// page's origin) (AUI-856, workers/sandbox/src/frame-policy.md); its identity is
+// page's origin) (AUI-856); its identity is
 // that URL, shown as "Hosted by <host>". There is no
 // signature: its sandbox origin's service worker serves whatever that server
 // serves now, read straight from it in the browser (AUI-889: no proxy), so the
@@ -61,8 +61,8 @@ export function onAppServer(base: string, target: URL): boolean {
 
 /**
  * A GET of `url` on the app's server at `base`, in the browser: CORS, no cookies, no referrer, and not off that server
- * (a redirect elsewhere is refused). Alto reads the app's manifest with it (remote-apps.ts), and the app's service
- * worker each of its files (workers/sandbox/src/sw.ts). Rejects with a message that says what is wrong.
+ * (a redirect elsewhere is refused). Alto reads the app's manifest with it, and the app's service
+ * worker each of its files. Rejects with a message that says what is wrong.
  */
 export async function fetchOnAppServer(base: string, url: URL, accept?: string): Promise<Response> {
   const res = await fetch(url.href, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", ...(accept ? { headers: { accept } } : {}) }).catch(() => {

@@ -48,7 +48,7 @@ const drawn = (text: string) => undrawn(text.replace(/[^\S\ufeff]/g, " "), () =>
 const NOT_ALTO = " (not by Alto)";
 /** Alto's own apps, by their DIDs, old and new: on its own hosts, its maker's (the Board), and its Mint store's. */
 const ALTO_APP = /^did:web:(alto-os\.com:apps:|appos\.assistant-ui\.workers\.dev:(apps:|shell:|mint:assistant-ui:)|assistant-ui\.com:apps:)[a-z0-9-]+$/;
-/** What an eye takes for one of Alto's letters, in any script, by the letter it reads as (lookalikes.ts). */
+/** What an eye takes for one of Alto's letters, in any script, by the letter it reads as. */
 const ALIKE = new Map(Object.entries(LOOKALIKES).flatMap(([to, from]) => [...from].map((c) => [c, to] as const)));
 
 /** Whether a name's first word reads as Alto ("Alto", "AIto Security", "A l t o"): in Alto's own questions and notices it would pass for Alto. */

@@ -5,7 +5,7 @@
 // without queries, components' names in the code and the page's path: never what people wrote.
 //
 // The wire (POST /api/cloud/perf-reports): { app, version?, reports: [PerfReport] } at most MAX_PERF → 202 { kept }.
-// Pure but the sending: the cloud worker reads the wire with readPerfReports; the shell's sending is error-filing.ts.
+// Pure but the sending: the cloud worker reads the wire with readPerfReports; the shell's sending is its error filing's.
 
 /** One group of slow frames (or one vital) since the last batch, as nomOS's perf groups take it. */
 export interface PerfReport {
@@ -17,7 +17,7 @@ export interface PerfReport {
   count: number;
   /** Each frame's ms, longest first (CLS in thousandths). */
   durations: number[];
-  /** A long frame's: held up outside the page, whose thread was free for most of it (slow-spots.ts). A group of its own. */
+  /** A long frame's: held up outside the page, whose thread was free for most of it. A group of its own. */
   outside?: true;
   scripts?: { url: string; fn?: string; char?: number; invoker?: string; ms: number }[];
   blockingMs?: number;
@@ -31,14 +31,14 @@ export interface PerfReport {
   /** A long frame's: how many frames (iframes) the page held; the shell's are its apps'. */
   frames?: number;
   /**
-   * The shell's long frames and INP: what React committed in it (react-commits.ts), its commits, the components they
+   * The shell's long frames and INP: what React committed in it, its commits, the components they
    * rendered, the biggest updates by the component each started at and why ("mount", "props", "state 1,3",
    * "context"), and the components rendered most. Names in the code's words only.
    */
   react?: PerfReact;
   /** When each frame was (INP: its interaction began), oldest first. */
   times?: string[];
-  /** The device and the page's state in fixed words (slow-spots.ts): "desktop chromium 8 cores 8 GB on battery after hidden". */
+  /** The device and the page's state in fixed words: "desktop chromium 8 cores 8 GB on battery after hidden". */
   device?: string;
   at: string;
 }

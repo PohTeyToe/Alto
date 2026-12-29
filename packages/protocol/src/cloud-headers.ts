@@ -1,9 +1,9 @@
-// Headers the dashboard Worker, the shell and the cloud agree on (workers/dashboard/worker.ts, workers/cloud).
+// Headers the dashboard Worker, the shell and the cloud agree on.
 
 /** The client's IP, set by the dashboard Worker from CF-Connecting-IP (anything the client sent is dropped): for the cloud's per-IP limits. */
 export const CLIENT_IP_HEADER = "x-alto-client-ip";
 /**
- * Who has drafts here without an account (workers/cloud/files/guests/guest-id.ts): the dashboard Worker brings the guest cookie's value
+ * Who has drafts here without an account: the dashboard Worker brings the guest cookie's value
  * to the cloud (anything the client sent is dropped), and keeps the one the cloud answers ("": the cookie goes). It is
  * taken off the answer, since no page's script may read it.
  */
@@ -20,23 +20,23 @@ export const AI_SINCE_HEADER = "x-alto-ai-since";
 /**
  * A redirect of the app's server (its alto.server), for its own page: a browser hides one from a page's
  * `redirect: "manual"` fetch. @alto-os/sdk asks with it ("1"), and the cloud then answers 200 with
- * "<status> <address>" in it (workers/cloud/runtime/network/server-redirect.ts), which the SDK makes a redirect again (next/page.ts).
+ * "<status> <address>" in it, which the SDK makes a redirect again.
  * Unasked (an older SDK), the redirect goes out as it is.
  */
 export const SERVER_REDIRECT_HEADER = "x-alto-server-redirect";
 
 /**
- * On the shell's own calls to a LiveWorker (workers/dashboard/src/runtime/live-workers/calls.ts actorCall), never on an app frame's, whose x-alto-*
+ * On the shell's own calls to a LiveWorker (actorCall), never on an app frame's, whose x-alto-*
  * headers the shell drops: the cloud changes who a file is shared with, or joins a link, only on these (Call.shell).
  */
 export const SHELL_CALL_HEADER = "x-alto-shell";
 /**
  * A cookie the page reads: somebody signed in here, by whichever way (the page's own, or one a server began), and no page
- * has read yet who (workers/dashboard/src/account/sign-in/sign-in.ts signingIn). It says nothing of them, and goes once one has.
+ * has read yet who (signingIn). It says nothing of them, and goes once one has.
  */
 export const SIGNED_IN_COOKIE = "alto.signed-in";
 /**
- * On each change the shell's page makes to the account (workers/dashboard/src/account/identity/next-person.ts): the user id it is made for. The cloud
+ * On each change the shell's page makes to the account: the user id it is made for. The cloud
  * refuses it, "other-user", when someone else is signed in by then. Absent: a page from before this, or a CLI.
  */
 export const PERSON_HEADER = "x-alto-person";
@@ -50,7 +50,7 @@ export const MAX_UNSHARED_BYTES = 4096;
  * accounts' sign-in too. An address of its own, so that a server from before it answers 404 and has ended nothing.
  */
 export const END_SIGN_IN = "/api/auth/end-sign-in";
-/** On every call the shell makes to a LiveWorker in the cloud: which browser it is (workers/dashboard/src/account/account-resource.ts deviceId). */
+/** On every call the shell makes to a LiveWorker in the cloud: which browser it is (deviceId). */
 export const DEVICE_HEADER = "x-alto-device";
 
 /**
@@ -81,7 +81,7 @@ const FROM_PROXY = /^(?:forwarded|x-(?:original-)?forwarded-.*|x-real-ip|(?:true
 export const isProxyHeader = (name: string): boolean => FROM_PROXY.test(name);
 
 /**
- * Alto's app on a Mac (harness-sdk's apps/alto-desktop), from its main process. Browsers let no script set a header that
+ * Alto's app on a Mac (harness-sdk's alto-desktop), from its main process. Browsers let no script set a header that
  * starts with "Sec-", a page's or a service worker's, so a request with it isn't a page's.
  */
 export const DESKTOP_APP = "sec-alto-app";
