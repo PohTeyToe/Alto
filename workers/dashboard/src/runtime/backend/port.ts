@@ -10,26 +10,20 @@
 //   - "seen": what one of the app's own calls answered (its status, the role it says, an AI call refused), for the
 //     shell's notices; an AI refusal is checked with the cloud (aiRefusedSince), never taken on the app's word.
 //   - Data calls and sockets from an app built on @assistant-ui/appos 0.0.34 or older, before the direct calls, relayed as
-//     before (doSocket, deprecated: removed Jan 14, 2027).
+//     before (socket.ts).
 //
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
 
-import { CloudError } from "../../platform/cloud/request";
-import { parseLiveWorkerId } from "../../lib/live-workers/model";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_PARAM } from "../../../../../packages/protocol/src/cloud-headers";
-import { ensureUploaded } from "../../apps/install/cloud-bundles";
-import { type BackendApp, buildOf, uploadOf } from "./app";
-import { backendUrl, pathOf, checkSignedIn, token, signed } from "./cloud";
-import { aiRefusedSince, type Access, liveWorkerOf, accessOf, seen, type Seen } from "./access";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER } from "../../../../../packages/protocol/src/cloud-headers";
+import type { BackendApp } from "./app";
+import { aiRefusedSince, type Access, accessOf, seen, type Seen } from "./access";
 import { frameRequest, type FrameRequest } from "./requests";
+import { socketRelay, type SocketMessage } from "./socket";
 
 type Message =
   | FrameRequest
   | { op: "abort"; id: number }
-  /** @deprecated The socket relay, for apps on @assistant-ui/appos 0.0.34 and older; removed Jan 14, 2027 (doSocket). */
-  | { op: "ws"; id: number; path: string; protocols: string[] }
-  | { op: "ws-send"; id: number; data: string | ArrayBuffer }
-  | { op: "ws-close"; id: number; code?: number; reason?: string }
+  | SocketMessage
   | Seen;
 
 export interface BackendFrame {
@@ -47,10 +41,11 @@ export interface BackendFrame {
 }
 
 export function serveBackend(port: MessagePort, frame: BackendFrame): () => void {
-  const { current, onAiRefused, onAccess, cap } = frame;
+  const { current, onAiRefused, onAccess } = frame;
   const aborts = new Map<number, AbortController>();
-  const sockets = new Map<number, WebSocket>();
   const send = (m: unknown, transfer: Transferable[] = []) => port.postMessage(m, transfer);
+
+  const relay = socketRelay(frame, aborts, send);
 
   async function doFetch(m: FrameRequest) {
     const abort = new AbortController();
@@ -96,66 +91,6 @@ export function serveBackend(port: MessagePort, frame: BackendFrame): () => void
     }
   }
 
-  /**
-   * @deprecated The shell's relay of backend.connect, for apps built on @assistant-ui/appos 0.0.34 and older, whose sockets
-   * still come here; a newer client opens its socket straight to the host (@alto-os/sdk directSocket). Removed on
-   * Jan 14, 2027, a release after the direct calls.
-   */
-  async function doSocket(m: Extract<Message, { op: "ws" }>) {
-    const url = backendUrl(m.path);
-    const path = url ? pathOf(url) : "";
-    // A dial the app closes (or the frame leaving) aborts: its awaits cross tasks, and no socket is made after them.
-    const abort = new AbortController();
-    aborts.set(m.id, abort);
-    try {
-      if (!url) throw new CloudError("bad-path", "Not a backend path.");
-      const liveWorker = /^\/actor\/([^/?]+)/.exec(path);
-      if (liveWorker && parseLiveWorkerId(liveWorker[1])?.host !== "cloud") {
-        throw new CloudError("unsupported", "Live connections reach only live files in the cloud for now.");
-      }
-      const app = await current();
-      await checkSignedIn();
-      const [, hash] = await Promise.all([
-        token(app.did),
-        buildOf(app),
-        ensureUploaded(app.did, uploadOf(app)),
-      ]);
-      // The proof names the dial as an https request (its htu), so it is signed for the URL as it is here.
-      const dialed = new URL(url);
-      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      url.searchParams.set("alto_v", encodeURIComponent(app.version ?? "0"));
-      if (app.build !== undefined) url.searchParams.set("alto_b", String(app.build));
-      url.searchParams.set("alto_h", hash);
-      if (cap) url.searchParams.set(ROLE_CAP_PARAM, cap);
-      const own = (Array.isArray(m.protocols) ? m.protocols : []).filter(
-        (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("alto"),
-      );
-      // Signed last, after the upload: a proof lives a minute, and a big bundle on a slow link takes longer.
-      const { bearer, proof } = await signed(app.did, "GET", dialed);
-      if (abort.signal.aborted) return send({ op: "ws-close", id: m.id, code: 1000, reason: "", clean: true });
-      const ws = new WebSocket(url, ["alto", `alto.bearer.${bearer}`, `alto.dpop.${proof}`, ...own]);
-      ws.binaryType = "arraybuffer";
-      sockets.set(m.id, ws);
-      ws.onopen = () => {
-        const liveWorker = liveWorkerOf(path);
-        onAccess?.({ state: "ok", ...(liveWorker && { liveWorker }) });
-        send({ op: "ws-open", id: m.id, protocol: ws.protocol === "alto" ? "" : ws.protocol });
-      };
-      ws.onmessage = (e) => send({ op: "ws-message", id: m.id, data: e.data });
-      ws.onclose = (e) => {
-        sockets.delete(m.id);
-        send({ op: "ws-close", id: m.id, code: e.code, reason: e.reason, clean: e.wasClean });
-      };
-    } catch (e) {
-      const code = (e as { code?: string })?.code;
-      const liveWorker = liveWorkerOf(path);
-      if (code === "signed-out" || code === "unreachable") onAccess?.({ state: code, ...(liveWorker && { liveWorker }) });
-      send({ op: "error", id: m.id, code: code ?? "network", message: e instanceof Error ? e.message : String(e) });
-    } finally {
-      aborts.delete(m.id);
-    }
-  }
-
   port.onmessage = (e: MessageEvent<Message>) => {
     const m = e.data;
     if (m && typeof m === "object" && m.op === "seen") return void seen(m, frame);
@@ -168,31 +103,18 @@ export function serveBackend(port: MessagePort, frame: BackendFrame): () => void
         aborts.get(m.id)?.abort();
         aborts.delete(m.id);
         break;
-      // The deprecated socket relay (doSocket), until Jan 14, 2027.
       case "ws":
-        void doSocket(m);
-        break;
-      case "ws-send": {
-        const ws = sockets.get(m.id);
-        if (ws?.readyState === WebSocket.OPEN && (typeof m.data === "string" || m.data instanceof ArrayBuffer)) ws.send(m.data);
-        break;
-      }
+      case "ws-send":
       case "ws-close":
-        if (!sockets.has(m.id)) aborts.get(m.id)?.abort();
-        try {
-          sockets.get(m.id)?.close(typeof m.code === "number" ? m.code : undefined, typeof m.reason === "string" ? m.reason : undefined);
-        } catch {
-          sockets.get(m.id)?.close();
-        }
+        relay.handle(m);
         break;
     }
   };
   port.start();
   return () => {
     for (const a of aborts.values()) a.abort();
-    for (const ws of sockets.values()) ws.close();
     aborts.clear();
-    sockets.clear();
+    relay.close();
     port.close();
   };
 }
