@@ -36,6 +36,8 @@ async function keptOwnPage(event, page) {
   if (event.request.cache === "reload" || event.request.cache === "no-cache" || !LAZY.includes(page)) return undefined;
   const given = await caches.open(GIVEN);
   if (!(await given.match(page))) return undefined;
+  // Not while its files are still being fetched: a page from here that then can't load one, with no network, would be empty.
+  if (!(await filled())) return undefined;
   const kept = await caches.match(page, { cacheName: CACHE, ignoreVary: true });
   if (!kept) return undefined;
   event.waitUntil(Promise.resolve(event.preloadResponse).then((asked) => asked && noteOwnPage(page, asked), () => {}));
@@ -67,6 +69,9 @@ function offlineRequest(path) {
   return new Request(path, { cache: path.startsWith("/assets/") ? "default" : "reload", priority: "low" });
 }
 
+/** In this version's cache once every file of LAZY is there: the page of an app by itself is in LAZY, and so is what it loads. No built file has this path. */
+const FILLED = "/__filled";
+const filled = async () => !!(await caches.match(FILLED, { cacheName: CACHE }));
 let filling;
 async function fill(cache) {
   const present = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
@@ -75,6 +80,7 @@ async function fill(cache) {
     if (pause) await pause;
     await cache.addAll(queue.splice(0, 2).map(offlineRequest));
   }
+  await cache.put(FILLED, new Response(""));
 }
 
 // The end of an upgrade's install is what lets each open tab move to it (src/shell/pwa.ts), so only a first install,
@@ -154,7 +160,8 @@ self.addEventListener("fetch", (event) => {
           if (own) event.waitUntil(noteOwnPage(own, res));
           return res;
         } catch (error) {
-          const given = own && (await (await caches.open(GIVEN)).match(own));
+          // The app's own page only once all it loads is here (fill); before that, Alto's page, which is whole from the install on and has its words.
+          const given = own && (await filled()) && (await (await caches.open(GIVEN)).match(own));
           const cached = !networkOnly && (await caches.match(given ? own : INDEX, { cacheName: CACHE, ignoreVary: true }));
           if (cached) return cached;
           throw error;
