@@ -8,6 +8,10 @@ An installed Alto CLI updates itself only to a release that one of the keys in `
 
 Until `BACKUP_KEY` is filled in there is no backup, and CLIs trust the first key alone.
 
+The same keys sign Alto Agent Host's release (`alto agent-host`, `src/agent-host.ts`), in a domain of its own, so a
+signature for one never counts for the other. The CLI checks it with every key pinned here: a backup key made below
+counts for Alto Agent Host from the same release on, and a change of keys reaches it with the CLI.
+
 ## Making the backup key
 
 Do this yourself, on a computer no agent runs on (not the Mac that runs the deploys), with 1Password's `op` signed in to
