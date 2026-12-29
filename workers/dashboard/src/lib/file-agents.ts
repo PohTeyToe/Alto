@@ -10,7 +10,7 @@ import { getLiveFile, liveFileTitle, onLiveFilesChanged } from "./live-files";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { isBuiltinId } from "../tabs/tab-ids";
 import { attachPicked, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
-import { closeFile, tellLeft } from "./session-pair";
+import { closeFile, tellLeft } from "../agents/sessions/session-pair";
 import { isFile, lastPick, seen, type AgentsFile, type AppAgentSession } from "./agent-start";
 
 /** A tab's file that runs as a LiveWorker (on any host): its app and its LiveWorker. Sessions open only the cloud's (inCloud). */

@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import { firstPartyDids } from "../../app-moves";
-import { filesBeside, type BesideFile } from "../lib/agent-sessions";
-import { ownCloudTree, WHOLE } from "../lib/cloud";
-import { withoutTryFiles } from "../lib/try-list";
-import { loadFileTree } from "../lib/files";
-import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
-import { CLOUD, parseLiveWorkerId, type Role } from "../lib/live-workers/model";
-import { filesOnHost } from "../lib/live-workers/saved-hosts";
-import { openedInCloud, otherPlaces, inPlace, placeOf } from "../lib/session-pair";
-import { fileName } from "../lib/shown-name";
-import { ghostButton } from "./Button";
-import { agentsHint } from "./looks";
+import { firstPartyDids } from "../../../app-moves";
+import { filesBeside, type BesideFile } from "../../lib/agent-sessions";
+import { ownCloudTree, WHOLE } from "../../lib/cloud";
+import { withoutTryFiles } from "../../lib/try-list";
+import { loadFileTree } from "../../lib/files";
+import { liveWorkerHosts, type HostFile } from "../../lib/live-workers/hosts";
+import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
+import { filesOnHost } from "../../lib/live-workers/saved-hosts";
+import { openedInCloud, otherPlaces, inPlace, placeOf } from "./session-pair";
+import { fileName } from "../../lib/shown-name";
+import { ghostButton } from "../../components/Button";
+import { agentsHint } from "../../components/looks";
 
 /** A file another one lists (a workspace's board), as its own host names it to the person. Only what they tick is opened. */
 export interface Beside {

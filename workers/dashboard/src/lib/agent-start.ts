@@ -32,7 +32,7 @@ import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
 import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
 import { findLiveWorkerLiveFile, liveFileTitle } from "./live-files";
-import { closeFile, tellLeft } from "./session-pair";
+import { closeFile, tellLeft } from "../agents/sessions/session-pair";
 import { promptQueue } from "./prompt-queue";
 import { firstPartyDids } from "../../app-moves";
 import { shownName } from "./shown-name";

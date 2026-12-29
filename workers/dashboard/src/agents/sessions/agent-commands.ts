@@ -6,18 +6,18 @@
 // The number, the hash and the signed command are kept on this device in one step, under a lock all tabs share, before
 // anything is sent. A reload or another tab sends the same signed command again; no number is ever signed twice. What the
 // computer answered comes back through Alto, which could say so of a command it kept: the page words it that way.
-import { cleanText } from "./shown-name";
+import { cleanText } from "../../lib/shown-name";
 import { sign } from "@statewire/signature";
-import { randomId } from "../../../cloud/b64";
-import type { CommandAnswer } from "../../../cloud/agentbase";
-import { MESSAGE_MAX } from "../../../cloud/agent-sessions";
-import { limited, type Asked } from "./answer-limit";
-import { loadAccount } from "./cloud";
-import { connection } from "./db.ts";
-import { deviceCode, deviceKey } from "./device-key";
-import { nameFor } from "./storage-move";
-import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
-import { cloudWord } from "./live-workers/hosts";
+import { randomId } from "../../../../cloud/b64";
+import type { CommandAnswer } from "../../../../cloud/agentbase";
+import { MESSAGE_MAX } from "../../../../cloud/agent-sessions";
+import { limited, type Asked } from "../../lib/answer-limit";
+import { loadAccount } from "../../lib/cloud";
+import { connection } from "../../lib/db.ts";
+import { deviceCode, deviceKey } from "../../lib/device-key";
+import { nameFor } from "../../lib/storage-move";
+import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
+import { cloudWord } from "../../lib/live-workers/hosts";
 
 export interface CommandFile {
   id: string;

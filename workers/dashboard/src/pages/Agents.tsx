@@ -10,7 +10,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useCopy } from "alto-ui/use-copy";
 import { AppIcon } from "../components/AppIcon";
-import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../components/BesideFiles";
+import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../agents/sessions/BesideFiles";
 import { SignInAgain } from "../components/SignInAgain";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
@@ -22,7 +22,7 @@ import { withoutTryFiles } from "../lib/try-list";
 import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
-import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, useOther, whyNot, type Placed } from "../lib/session-pair";
+import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, useOther, whyNot, type Placed } from "../agents/sessions/session-pair";
 import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
@@ -73,8 +73,8 @@ import {
   type Switches,
   type Where,
 } from "../lib/agent-sessions";
-import { beginAgain, draftKey, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
-import { sawOf } from "../lib/agent-said";
+import { beginAgain, draftKey, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../agents/sessions/agent-commands";
+import { sawOf } from "../agents/sessions/agent-said";
 import { forgetKept, useKept } from "../lib/use-kept";
 import { maySetUp } from "../lib/passkey";
 import { deviceCode, makePasskey, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
@@ -1436,7 +1436,7 @@ const LOOK_MS = 3_000;
 const HELLO_MS = 5 * 60_000;
 
 /**
- * Words to an agent on a computer that takes only what this person's browser signed (lib/agent-commands.ts). Each of
+ * Words to an agent on a computer that takes only what this person's browser signed (agents/sessions/agent-commands.ts). Each of
  * the last ones says what became of it, with what the person can do.
  */
 function SignedComposer({ on, host, session }: { on: { id: string; host: string }; host: AgentbaseHostView; session: HostSessionView }) {

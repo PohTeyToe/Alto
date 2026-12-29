@@ -8,7 +8,7 @@ import { readRefusal } from "./cloud-refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { limited, type Asked } from "./answer-limit";
 import { hostSessionCall } from "./live-workers/saved-hosts";
-import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
+import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "../agents/sessions/agent-commands";
 import { signStart, thisDevice, type ThisDevice } from "./device-key";
 import type { AddedDevice } from "../../../cloud/agentbase";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
