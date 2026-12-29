@@ -71,11 +71,19 @@ interface Pending {
   state: StoredState;
 }
 
+/** Marks a call's own request on its way through the library, so send() knows whether it went out. Never sent on. */
+const CALL = "x-alto-call";
+
 /** One person's sign-in: @atcute's client over the account's two sealed rows. */
 function session(store: SessionStore, egress: typeof fetch): ProviderSession {
+  /** The calls whose request went out (CALL). */
+  const out = new Set<string>();
   /** Each request within its limit, its answer's body too: a call as any connection's, all else as part of a sign-in. */
   const f: typeof fetch = (input, init) => {
     const req = new Request(input, init);
+    const call = req.headers.get(CALL);
+    if (call) out.add(call);
+    req.headers.delete(CALL);
     const limit = AbortSignal.timeout(WRITES.test(new URL(req.url).pathname) ? ANSWER_MS : SIGN_IN_MS);
     return egress(req, { signal: AbortSignal.any([req.signal, limit]) });
   };
@@ -160,12 +168,17 @@ function session(store: SessionStore, egress: typeof fetch): ProviderSession {
       const k = await kept();
       if (!k) throw refusal("not-connected");
       let res: Response;
-      let sent = false;
+      const call = crypto.randomUUID();
+      const headers = new Headers(req.headers);
+      headers.set(CALL, call);
       try {
         const s = await client(k.origin).restore(k.session.tokenSet.sub);
-        sent = true;
-        res = await s.handle(req.url.pathname, { method: req.method, headers: req.headers, body: req.body });
+        res = await s.handle(req.url.pathname, { method: req.method, headers, body: req.body });
+        out.delete(call);
       } catch (e) {
+        // The library renews the sign-in in restore() and again in handle(), before the call goes out: only one that went
+        // out may have gone through.
+        const sent = out.delete(call);
         // The sign-in is over: it ran out, was revoked, or the account moved behind another authorization server
         // (the library's refresh refuses the old issuer with a plain TypeError and would on every call).
         const moved = e instanceof TypeError && e.message.startsWith("issuer mismatch");
