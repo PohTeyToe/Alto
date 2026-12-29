@@ -28,7 +28,7 @@ import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../../packages/
 import { loadAccount } from "../../account/session";
 import { signedIn } from "../../account/account-resource";
 import { notice } from "../../platform/browser/stale-chunks";
-import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../../packages/app-bundle/src/swbn/manifest";
+import { BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import type { Capability as AppCapability } from "@alto-os/sdk";
 /** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
 export type Capability = AppCapability | "notifications" | "agents" | "names";
@@ -510,12 +510,21 @@ export function requestPermission(app: Asker, cap: Capability, again = false): P
  * Whether the manifest's alto.apis (undefined: from before it) leaves `cap` to ask about: "ai", "microphone" and
  * "notifications" are among them, and "notifications" only where listed (declares).
  */
-export const mayAsk = (apis: readonly Api[] | undefined, cap: Capability): boolean => !Object.hasOwn(APIS, cap) || declares(apis, cap as Api);
+export const mayAsk = (apis: readonly Api[] | undefined, cap: Capability): boolean => {
+  if (!Object.hasOwn(API_OF, cap)) return false;
+  const api = API_OF[cap];
+  return api === null || declares(apis, api);
+};
+/**
+ * The alto.apis entry that declares each capability. Null: another field of the manifest declares it
+ * (alto.connections, alto.permissions), or none has to (names). Every capability has its row; a name without one is refused.
+ */
+const API_OF: { [C in Capability]: C extends Api ? C : null } = { ai: "ai", microphone: "microphone", notifications: "notifications", agents: "agents", github: null, atproto: null, clipboard: null, "local-network": null, names: null };
 
 /**
  * The allow attribute for an app's frame: copying and the wake lock (BASE_FRAME_ALLOW), the mic once granted (and
  * listed in alto.apis, for a manifest that has it), and what
- * the app declared (alto.permissions), those Alto asks about (ASKED_FRAME_PERMISSIONS: the clipboard, the local
+ * the app declared (alto.permissions), those Alto asks about (FRAME_PERMISSIONS: the clipboard, the local
  * network) only once granted. An iframe reads allow when it navigates, so a grant applies from the app's next launch: a
  * running app is reloaded for it only when it asks (alto.restart()).
  */

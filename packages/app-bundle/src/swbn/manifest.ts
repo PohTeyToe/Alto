@@ -189,7 +189,7 @@ export function parseApis(v: unknown): Api[] {
  * Whether an app whose manifest lists `apis` (undefined: from before alto.apis: every API but LISTED_ONLY's) may use
  * `api`.
  */
-export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => (apis ? apis.includes(api) : !LISTED_ONLY.includes(api));
+export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => Object.hasOwn(APIS, api) && (apis ? apis.includes(api) : !LISTED_ONLY.includes(api));
 /** The APIs an app has only by listing them, whatever its manifest is from. */
 const LISTED_ONLY: readonly Api[] = ["notifications", "agents", "drafts"];
 
@@ -197,9 +197,18 @@ const LISTED_ONLY: readonly Api[] = ["notifications", "agents", "drafts"];
 export const notDeclared = (api: Api): string =>
   `This app's manifest doesn't list "${api}" in alto.apis, so Alto refuses the call. Add "${api}" to alto.apis in its manifest.`;
 
-/** What alto.permissions may list, and the iframe allow feature each delegates. */
-const FRAME_PERMISSIONS = { "local-network": "local-network-access", "clipboard-read": "clipboard-read" } as const;
+/**
+ * What alto.permissions may list: the iframe allow feature each delegates (`allow`), and the capability the person
+ * allows the app first (`ask`, workers/dashboard/src/runtime/permissions/permissions.ts). Chrome keys a delegated
+ * permission on the top-level origin, so after one browser grant every frame whose allow names it would use it
+ * silently, whichever app runs there.
+ */
+const FRAME_PERMISSIONS = {
+  "local-network": { allow: "local-network-access", ask: "local-network" },
+  "clipboard-read": { allow: "clipboard-read", ask: "clipboard" },
+} as const;
 export type FramePermission = keyof typeof FRAME_PERMISSIONS;
+type AskedCapability = (typeof FRAME_PERMISSIONS)[FramePermission]["ask"];
 
 /** alto.permissions: the known names, once each; anything else is ignored (a newer Alto may know it). */
 function parsePermissions(v: unknown): FramePermission[] | undefined {
@@ -312,19 +321,9 @@ const EXTENSION_RE = /^[a-z0-9]{1,16}$/;
  */
 export const BASE_FRAME_ALLOW = ["clipboard-write", "screen-wake-lock"] as const;
 
-/**
- * Declared permissions the frame gets only once the user allows the app this capability (workers/dashboard/src/runtime/permissions/permissions.ts).
- * Chrome keys a delegated permission on the top-level origin, so after one browser grant every frame whose allow
- * names it would use it silently, whichever app runs there.
- */
-const ASKED_FRAME_PERMISSIONS = { "clipboard-read": "clipboard", "local-network": "local-network" } as const satisfies Partial<Record<FramePermission, string>>;
-type AskedCapability = (typeof ASKED_FRAME_PERMISSIONS)[keyof typeof ASKED_FRAME_PERMISSIONS];
-
-/** The allow features for an app's frame: what it declared (FRAME_PERMISSIONS), less what the user hasn't allowed. */
+/** The allow features for an app's frame: what it declared (FRAME_PERMISSIONS), once the person allowed each. A name that isn't in the table gets nothing. */
 export function frameAllow(permissions: readonly FramePermission[] | undefined, allowed: (cap: AskedCapability) => boolean): string[] {
-  return (permissions ?? [])
-    .filter((p) => !Object.hasOwn(ASKED_FRAME_PERMISSIONS, p) || allowed(ASKED_FRAME_PERMISSIONS[p as keyof typeof ASKED_FRAME_PERMISSIONS]))
-    .map((p) => FRAME_PERMISSIONS[p]);
+  return (permissions ?? []).flatMap((p) => (Object.hasOwn(FRAME_PERMISSIONS, p) && allowed(FRAME_PERMISSIONS[p].ask) ? [FRAME_PERMISSIONS[p].allow] : []));
 }
 
 const MODULE_PATH = /^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.m?js$/;

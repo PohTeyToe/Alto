@@ -11,7 +11,7 @@ import { randomId } from "../../b64.ts";
 import { cleanHandle } from "../../../dashboard/src/lib/handles.ts";
 import { isPublicHost } from "../../../../packages/app-bundle/src/swbn/identity.ts";
 import { fromBase64, toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys.ts";
-import type { Role } from "../../../../packages/protocol/src/live-workers.ts";
+import { isRole, type Role } from "../../../../packages/protocol/src/live-workers.ts";
 
 export const OAUTH = {
   /** Access tokens: as long as an app token. */
@@ -183,8 +183,9 @@ export const viaFor = (resource: ResourcePath, client: ClientInfo): Via => grant
 // --- Roles
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
-/** The lower of two roles: an agent's grant never does more than its person may now. */
+/** The lower of two roles: an agent's grant never does more than its person may now. A role Alto doesn't know is refused. */
 export function capRole(cap: Role, now: Role): Role {
+  if (!isRole(cap) || !isRole(now)) throw new TypeError("Unknown role.");
   return RANK[cap] <= RANK[now] ? cap : now;
 }
 
