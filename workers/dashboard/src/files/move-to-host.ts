@@ -38,12 +38,15 @@ export async function makeBegun(app: InstalledApp, id: string): Promise<string> 
     // Nobody could be told apart from the next visitor: said, not made for nobody.
     if (guest && !navigator.cookieEnabled) throw new CloudError("guest-cookies", "This browser blocks cookies, so Alto can't keep it. Allow them for this site, then reload.");
     // New's own create may have gone out under g.once and made a file whose answer was lost: the same one again.
-    const once = g.once ?? (await onceFor(g));
+    const own = await onceFor(g);
+    const once = g.once ?? own;
     // In the folder picked for it, as New makes it there: not a draft then.
     const draft = !g.folder && startsAsDraft(app);
+    const create = (under?: string) => newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), ...(app.home ? { home: "if-free" as const } : { draft }), ...(g.folder ? { folder: g.folder } : {}), ...(under && { once: under }) });
+    // The blank file New's create left may be in Trash since: then under the record's own id (madeUnder).
     const actor = guest
       ? await guestDraftOf(app.bundleId, cls, await buildOf(backendApp(app)), once)
-      : (await newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), ...(app.home ? { home: "if-free" as const } : { draft }), ...(g.folder ? { folder: g.folder } : {}), once })).id;
+      : (await madeUnder(create, ...new Set([once, own]))).id;
     noteUnsaved(id, false);
     noteDraft(id, guest || draft);
     await moveLiveFileTo(id, actor, guest);
@@ -62,6 +65,21 @@ export async function makeBegun(app: InstalledApp, id: string): Promise<string> 
 
 /** What a create is sent under so that the same one, sent again, finds the file the first made (the cloud's ?once=). */
 export const newOnce = (): Promise<string> => bytesHash(crypto.getRandomValues(new Uint8Array(32)));
+
+/**
+ * What `make` makes under the first of the ids `under` (the cloud's ?once=) that it isn't refused for: a file made under
+ * one before is in Trash since ("exists"), and stays there. Refused for each, it is made under none: another file.
+ */
+async function madeUnder<T>(make: (once?: string) => Promise<T>, ...under: string[]): Promise<T> {
+  for (const once of under) {
+    try {
+      return await make(once);
+    } catch (e) {
+      if (!(e instanceof CloudError) || e.code !== "exists") throw e;
+    }
+  }
+  return make();
+}
 
 /** A host that can't take a new file now: signed out, no cloud here, or it doesn't answer. */
 const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host", "no-answer"]);
@@ -93,9 +111,7 @@ export async function moveToHost(app: InstalledApp, id: string): Promise<string 
     const make = (once?: string) => newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), once });
     let actor: string;
     try {
-      const once = await onceFor(g);
-      // That LiveWorker is in Trash since: another one.
-      actor = (await make(once).catch((e) => (e instanceof CloudError && e.code === "exists" ? make() : Promise.reject(e)))).id;
+      actor = (await madeUnder(make, await onceFor(g))).id;
     } catch (e) {
       if (e instanceof CloudError && NO_HOST.has(e.code)) return undefined;
       throw e;
