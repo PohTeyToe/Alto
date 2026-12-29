@@ -11,7 +11,7 @@ The **shell** is what shows and runs apps. Alto’s own window is one, and your 
 
 ## AltoApp
 
-`AltoApp` takes `AltoAppProps`. Pass the options below, plus an optional `className` and `style` for the wrapper and `title` for the iframe. Give the wrapper a height. The title defaults to the app name once known.
+`AltoApp` takes `AltoAppProps`. Pass the options below, plus an optional `className` and `style` for the wrapper and `title` for the iframe. Give the wrapper a height. The title defaults to the app name once known. If the app can’t load, the frame says so and has a **Try again** button.
 
 ```jsx
 import { AltoApp } from "@alto-os/shell/react";
@@ -118,7 +118,7 @@ For a bundle, `app.release?.version` is a string (`"0"` when omitted). Compare b
 | `unsigned` | Does this source require a signed bundle? Is the unsigned URL on this page’s origin? |
 | `wrong-app`, `wrong-build` | Compare the deployment with the expected identity and build. Keep the check in place. |
 | `bad-signature`, `bad-identity` | Use a known good release and inspect the publisher’s packaging step. |
-| `no-sandbox` | Check your page’s own address first. It has to be on HTTPS, or on `http://localhost` or `http://127.0.0.1`. Then check connectivity and whether your page’s frame policy permits the sandbox. |
+| `no-sandbox` | Check your page’s own address first. It has to be on HTTPS, or on `http://localhost` or `http://127.0.0.1`. If your page’s frame policy blocks the sandbox, the message names the address to add. Otherwise check connectivity. |
 | `storage-blocked` | The browser gives the app’s frame no storage, as some do with third-party cookies blocked. The message tells the visitor how to allow it. `<AltoApp>` shows it. |
 | `not-kept` | The browser window doesn’t keep the app’s files, as some private windows do. Try a normal window. |
 | `not-opened` | The app was started four times and didn’t come up. Reload the page. If it stays, check the bundle and its signature. |

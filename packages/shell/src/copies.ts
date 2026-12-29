@@ -43,6 +43,9 @@ export function sandboxOrigin(template: string, key: string): string {
 /** The template this page uses: `sandbox`, else the one an app's own page runs in, else the hosted one. */
 const templateOf = (sandbox?: string) => sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX;
 
+/** What a page's Content-Security-Policy lists in frame-src to let it frame the sandbox. */
+export const frameSource = (sandbox?: string) => templateOf(sandbox).replace("{key}", "*");
+
 /**
  * Throws in a page the hosted sandbox lets frame nothing (its frame-ancestors, EMBEDDER_SOURCES):
  * all the page would see is a frame that never answers. Any other sandbox has rules of its own.

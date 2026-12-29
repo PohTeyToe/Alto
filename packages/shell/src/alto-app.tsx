@@ -43,6 +43,8 @@ export function AltoApp({ src, did, sandbox, salt, className, style, title, ...l
   const [app, setApp] = useState<EmbeddedApp>();
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<EmbedError>();
+  /** How often the person pressed Try again: each starts a new embed. */
+  const [tries, setTries] = useState(0);
   const [prompt, setPrompt] = useState<{ request: PermissionRequest; answer: (yes: boolean) => void }>();
   // Armed for one prompt: a prompt that replaces another starts its own delay, from its first render.
   const [armedFor, setArmedFor] = useState<typeof prompt>();
@@ -106,7 +108,7 @@ export function AltoApp({ src, did, sandbox, salt, className, style, title, ...l
       });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a URL or an app from a URL by what it names, not the object
-  }, [srcKey(src), did, sandbox, salt]);
+  }, [srcKey(src), did, sandbox, salt, tries]);
 
   const answer = (yes: boolean) => {
     prompt?.answer(yes);
@@ -131,9 +133,12 @@ export function AltoApp({ src, did, sandbox, salt, className, style, title, ...l
         </div>
       )}
       {error && (
-        <div role="alert" style={overlay}>
+        <div role="alert" style={{ ...overlay, flexDirection: "column", gap: 12 }}>
           {/* A browser setting the visitor can change: this package's own words for it. */}
           <p style={{ maxWidth: 420, margin: 0 }}>{error.code === STORAGE_BLOCKED ? STORAGE_BLOCKED_MESSAGE : "This app couldn't load."}</p>
+          <button type="button" onClick={() => setTries((n) => n + 1)}>
+            Try again
+          </button>
         </div>
       )}
       {prompt && (

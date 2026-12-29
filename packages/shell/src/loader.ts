@@ -41,7 +41,7 @@
 //   app  -> host  alto:location { path }, alto:restart (it opens again where it was)
 //   app  -> host  anything else: onMessage
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../app-bundle/src/swbn/identity.ts";
-import { browserTrustStore, checkPage, checkSalt, copyId, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, type TrustStore } from "./copies.ts";
+import { browserTrustStore, checkPage, checkSalt, copyId, copyOf, eraseCopy, frameSource, keepTrust, preconnectSandbox, readTrust, EmbedError, type TrustStore } from "./copies.ts";
 import { dropEmbedRecord, EMBED_CACHE_PREFIX, manifestKept, readEmbedCache, readEmbedKey, writeEmbedRecord, type EmbedCacheEntry } from "./embed-cache.ts";
 import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../app-bundle/src/swbn/integrity.ts";
 import { verifyHead } from "../../app-bundle/src/swbn/range.ts";
@@ -538,8 +538,18 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
   const bootTries = Math.max(1, options.bootTries ?? 1);
   let tries = 1;
   let bootOpen = false;
+  /** This page's own Content-Security-Policy blocked the frame: said once, at once, and nothing is waited for. */
+  let blocked = false;
+  const onBlocked = (e: SecurityPolicyViolationEvent) => {
+    if (blocked || destroyed || e.disposition !== "enforce" || !/^(?:frame|child|default)-src/.test(e.effectiveDirective)) return;
+    if (!frame.origin || !URL.canParse(e.blockedURI) || new URL(e.blockedURI).origin !== frame.origin) return;
+    blocked = true;
+    fail(new EmbedError("no-sandbox", `This page's Content-Security-Policy doesn't let it frame the app. Add ${frameSource(options.sandbox)} to its frame-src.`));
+  };
+  document.addEventListener("securitypolicyviolation", onBlocked);
   const armSilent = (origin: string) => {
     stopSilent?.();
+    if (blocked) return;
     // A sandbox that refuses to be framed (frame-ancestors) or is down never says so.
     stopSilent = watchBoot(timeoutMs, () => {
       if (destroyed) return;
@@ -940,6 +950,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       stopChecking?.();
       stopSilent?.();
       clearTimeout(paintWait);
+      document.removeEventListener("securitypolicyviolation", onBlocked);
       abort.abort();
       frame.clear(null);
       frame.dispose();

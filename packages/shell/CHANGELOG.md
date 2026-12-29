@@ -5,6 +5,12 @@ Versions up to 0.0.10 were published as `@alto-os/host`. Those below 0.0.1 (0.0.
 `/__appos/` paths. Their entries below use Alto's names for the same things. 0.0.1 still had `<AppOSApp>`
 (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## Unreleased
+
+- `<AltoApp>` has a **Try again** button when the app couldn't load. It opens the app anew.
+- When the page's own Content-Security-Policy blocks the sandbox, `onError` gets `"no-sandbox"` at once, and its message
+  names what to add to `frame-src`. It came after 15 seconds and named no reason.
+
 ## 0.0.12
 
 - Where the browser gives the app's frame no storage (third-party cookies blocked, in a browser that keeps nothing of
