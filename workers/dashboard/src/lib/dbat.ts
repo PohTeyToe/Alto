@@ -13,7 +13,7 @@ import { fileHost, onShellHost } from "../../../../packages/sdk/src/dbat";
 import { clientMetadata } from "../../client-metadata";
 import { REMOTE_BROKER_PATH } from "./broker-path";
 import { promptQueue } from "./prompt-queue";
-import { dbatSignInUrl, hostFrom, returnFrom, returnNote, stillHere, wordAfterSignIn } from "./connect-wait";
+import { dbatSignInUrl, hostFrom, returnFrom, returnNote, stillHere, wordAfterSignIn } from "../account/connections/connect-wait";
 import { wasSignedIn } from "./last-opened";
 
 /** The broker's frame name (dbat.ts BROKER_NAME). */

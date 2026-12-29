@@ -25,7 +25,7 @@ import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../install/instal
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../lib/network-question";
 import { answerPressPrompt, type PressPrompt } from "../lib/press-question";
 import { onAnyPrompt, shownPrompt, shownValue, type PromptKind } from "../lib/prompt-kinds";
-import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../lib/connections-account";
+import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../account/connections/connections-account";
 import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
 import { loadRoles } from "../lib/roles-account";

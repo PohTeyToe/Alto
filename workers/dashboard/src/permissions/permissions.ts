@@ -36,7 +36,7 @@ import type { Capability as AppCapability } from "@alto-os/sdk";
 export type Capability = AppCapability | "notifications" | "agents" | "names";
 import { promptQueue } from "../lib/prompt-queue";
 import { cloudWord } from "../lib/live-workers/hosts";
-/** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
+/** The capabilities that are a provider's connection (src/account/connections/connections-account.ts): the decision lives in the account. */
 export type ProviderCapability = "github" | "atproto";
 export type Grant = "granted" | "denied";
 /** What is kept of an app's answers, by capability: none for one never asked. */
@@ -138,7 +138,7 @@ const KEY = "permissions";
 
 /**
  * Signed in, the account is the one copy of each app's AI grant (with its limit, src/lib/ai-account.ts) and provider
- * grants (src/lib/connections-account.ts): they're read there with this device's waiting changes on top, and written
+ * grants (src/account/connections/connections-account.ts): they're read there with this device's waiting changes on top, and written
  * through the outbox (src/permissions/grant-outbox.ts), so a change on one device holds on every other. This device's copy is
  * used signed out; what was made signed out moves into the outbox at the next sign-in (moveSignedOutGrants).
  */
@@ -255,7 +255,7 @@ export async function allGrants(): Promise<Pick<AllAnswers, "known" | "unread">>
 /**
  * Each provider grant's scopes, by app and provider: the ones its prompt named as the person said yes (or the account's,
  * copied with its decision). A yes covers these and no others: an app that declares more is asked again, and only
- * these reach the account (src/lib/connections-account.ts).
+ * these reach the account (src/account/connections/connections-account.ts).
  */
 const SCOPES_KEY = "permission-scopes";
 export type GrantedScopes = Record<string, Partial<Record<ProviderCapability, string[]>>>;

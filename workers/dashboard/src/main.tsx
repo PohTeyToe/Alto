@@ -130,7 +130,7 @@ function start() {
               {/* An Alto admin confirms a change of who somebody's file or key is shared with, and makes the passkey they do it with. "admin" is a reserved handle. */}
               <Route path="admin/share/:id" element={<AdminShare />} />
               <Route path="admin/passkey" element={<AdminPasskey />} />
-              {/* Where a custom connection's server sends its sign-in window back (src/lib/connections-account.ts): no shell around it. */}
+              {/* Where a custom connection's server sends its sign-in window back (src/account/connections/connections-account.ts): no shell around it. */}
               <Route path="settings/connections" element={<ConnectionSignIn />} />
               {/* Where a host's DBCR sends the tab back after an app's sign-in (src/lib/dbcr.ts). */}
               <Route path="dbcr/callback" element={<DbcrCallback />} />

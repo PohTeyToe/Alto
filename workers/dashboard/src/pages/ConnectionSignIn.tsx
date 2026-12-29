@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
-import { finishSignIn } from "../lib/connections-account";
+import { finishSignIn } from "../account/connections/connections-account";
 import { settingsDialog, settingsHint } from "../components/looks";
 
 /**

@@ -20,7 +20,7 @@
 // own button, then dbat:ready, then ask again), login_required (sign in at dbat_signin_endpoint), consent_required
 // (the same page asks), temporarily_unavailable.
 import { cookieOf } from "../cloud/cookies";
-import { fetchCimd } from "./src/lib/cimd";
+import { fetchCimd } from "./src/account/connections/cimd";
 import { cleanText, shownName } from "./src/lib/shown-name";
 import { CLICK_ARMING_SCRIPT } from "./src/lib/click-arming";
 import { isChain, parseDid, provesOrigin } from "../../packages/app-bundle/src/swbn/identity";

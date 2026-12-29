@@ -8,7 +8,7 @@ import { currentDeletePrompt, onDeletePrompts } from "./delete-question";
 import { currentHomePrompt, onHomePrompts } from "./home-question";
 import { currentAddPrompt, onAddPrompts } from "../install/add-question";
 import { currentUrlInstallPrompt, onUrlInstallPrompts } from "../install/install-question";
-import { currentConnectionPrompt, onConnectionPrompts } from "./connections-account";
+import { currentConnectionPrompt, onConnectionPrompts } from "../account/connections/connections-account";
 import { currentLeavePrompt, onLeavePrompts } from "./dbcr";
 import { currentConnectPrompt, onConnectPrompts } from "./dbat";
 import { currentNetworkPrompt, onNetworkPrompts } from "./network-question";

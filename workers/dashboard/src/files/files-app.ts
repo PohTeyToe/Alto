@@ -37,7 +37,7 @@ import { loadCloudAi } from "../lib/ai-account";
 import { limitOf, localSpent, setLimit } from "../lib/ai-budget";
 import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "../lib/ai-spend";
 import { loadRoles } from "../lib/roles-account";
-import { loadCloudConnections } from "../lib/connections-account";
+import { loadCloudConnections } from "../account/connections/connections-account";
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../lib/other-apps";
 import { publisherLabel } from "../lib/publisher";
 import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";

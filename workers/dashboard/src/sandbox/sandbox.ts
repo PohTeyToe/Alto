@@ -74,7 +74,7 @@ import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, i
 import { declares, notDeclared, type Api } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { CapabilityError } from "../lib/capabilities/errors";
 import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, isShellAction } from "../lib/shell-actions";
-import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../lib/connections-account";
+import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../account/connections/connections-account";
 import { askInstead } from "../lib/ai-instead";
 import { serveAi } from "../lib/capabilities/ai";
 import { outage } from "../../../../packages/app-bundle/src/swbn/range";

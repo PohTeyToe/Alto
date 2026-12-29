@@ -35,7 +35,7 @@ import {
   type CloudProvider,
   type CustomConnection,
   type SharedConnection,
-} from "../lib/connections-account";
+} from "../account/connections/connections-account";
 import { appNamed, committedMoves } from "../lib/did-moves";
 import { CHAT_ENTRY, EXPLORE_ENTRY } from "../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../../../../packages/app-bundle/src/app-roles";

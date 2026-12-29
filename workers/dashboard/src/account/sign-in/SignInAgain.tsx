@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { renewSignIn } from "../../lib/connections-account";
+import { renewSignIn } from "../connections/connections-account";
 import { Button, ghostButton } from "../../components/Button";
 import { agentsError } from "../../components/looks";
 

@@ -123,7 +123,7 @@ async function accountPart(cap: AccountCap): Promise<{
       held: async (did) => reached(await m.loadCloudPush(true)).apps[did],
     };
   }
-  const m = await import("../lib/connections-account");
+  const m = await import("../account/connections/connections-account");
   return {
     take: (did, policy, as) => m.takePolicy(as, cap, did, policy as ConnectionPolicy | null),
     put: (did, policy, as, clicked) => m.pushPolicy(cap, did, policy as ConnectionPolicy | null, as, clicked),
@@ -215,7 +215,7 @@ export async function accountView(force = false): Promise<AccountView | undefine
   const account = await whose();
   if (!account) return undefined;
   const load = async () => {
-    const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("../lib/ai-account"), import("../lib/connections-account")]);
+    const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("../lib/ai-account"), import("../account/connections/connections-account")]);
     const wait = resourceLoaded("push") || Date.now() - pushMissedAt >= PUSH_AGAIN_MS;
     const pushes = wait ? import("../lib/push").then((m) => m.loadCloudPush(force), () => void (pushMissedAt = Date.now())) : undefined;
     return Promise.all([loadCloudAi(force), loadCloudConnections(force), pushes]);

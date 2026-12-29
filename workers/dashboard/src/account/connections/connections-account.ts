@@ -8,14 +8,14 @@
 //   and the app's LiveWorkers follow it.
 // - Custom connections: a server the person chose, added in Alto's own dialog (ConnectionDialog) when an app asks
 //   (alto.connections.add), removed in Settings.
-import { authorLine, type PublisherOf } from "./publisher";
-import { fileName as shownFile, shownName } from "./shown-name";
-import { accountResource, decisionPut, type Clicked, signedIn } from "./account-resource";
-import { limited } from "./answer-limit";
-import { answeredJson, noAnswer, RefusalError as ConnectionError, type Again } from "./cloud-refusal";
-import { type ProviderCapability } from "../permissions/permissions";
-import { parseCustomUrl, readAnswer, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
-import { type ConnectionsInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
+import { authorLine, type PublisherOf } from "../../lib/publisher";
+import { fileName as shownFile, shownName } from "../../lib/shown-name";
+import { accountResource, decisionPut, type Clicked, signedIn } from "../../lib/account-resource";
+import { limited } from "../../lib/answer-limit";
+import { answeredJson, noAnswer, RefusalError as ConnectionError, type Again } from "../../lib/cloud-refusal";
+import { type ProviderCapability } from "../../permissions/permissions";
+import { parseCustomUrl, readAnswer, type ConnectionAnswer, type ConnectionInfo } from "../../../../cloud/connections";
+import { type ConnectionsInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
 
 
 // The account's answer, as the cloud types it.
@@ -25,14 +25,14 @@ export type {
   CustomSummary as CustomConnection,
   SharedSummary as SharedConnection,
   ConnectionsSummary as CloudConnections,
-} from "../../../cloud/connections";
-import type { ConnectionPolicy, CustomSummary as CustomConnection, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../cloud/connections";
-import { promptQueue } from "./prompt-queue";
-import { answerAddPrompt } from "./shell-actions";
-import { standing } from "./ai-account";
-import { SIGN_IN_ENDED } from "./live-workers/model";
-import { hostSessionCall } from "./live-workers/saved-hosts";
-import { cloudWord } from "./live-workers/hosts";
+} from "../../../../cloud/connections";
+import type { ConnectionPolicy, CustomSummary as CustomConnection, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../../cloud/connections";
+import { promptQueue } from "../../lib/prompt-queue";
+import { answerAddPrompt } from "../../lib/shell-actions";
+import { standing } from "../../lib/ai-account";
+import { SIGN_IN_ENDED } from "../../lib/live-workers/model";
+import { hostSessionCall } from "../../lib/live-workers/saved-hosts";
+import { cloudWord } from "../../lib/live-workers/hosts";
 
 /** What every call here throws: the account's refusal or no answer (cloud-refusal.ts), or the shell's own no. */
 export { ConnectionError };
