@@ -26,7 +26,7 @@ import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../files/sharing/open-web";
 import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/blobs";
-import { launch, sandboxOrigin } from "../sandbox/sandbox";
+import { launch, sandboxOrigin } from "../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../permissions/permissions";
 import { sandboxed, sandboxFile } from "../files/picker/picker";
 import { appManifest, builtListing, servesMcp } from "../lib/hosted";

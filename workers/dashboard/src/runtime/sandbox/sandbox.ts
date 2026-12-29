@@ -1,12 +1,12 @@
-import { frameVisibility } from "../runtime/sandbox/frame-visibility";
-import { openSettings } from "../shell/settings/open";
-import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../lib/apps";
-import { authorLine } from "../lib/publisher";
-import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";
-import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "../lib/backend";
-import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../lib/hosted";
-import { checkLoadedBuild } from "../runtime/sandbox/loaded-build";
-import { hex, sha256, sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
+import { frameVisibility } from "./frame-visibility";
+import { openSettings } from "../../shell/settings/open";
+import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
+import { authorLine } from "../../lib/publisher";
+import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../../packages/app-bundle/src/swbn/identity";
+import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "../../lib/backend";
+import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../../lib/hosted";
+import { checkLoadedBuild } from "./loaded-build";
+import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
 import {
   accountNow,
   CloudError,
@@ -19,84 +19,84 @@ import {
   onSignIn,
   resolvePath,
   signInPage,
-} from "../lib/cloud";
-import { fileHost } from "../../../../packages/sdk/src/dbat.ts";
-import { cleanText } from "../lib/shown-name";
-import { CLOUD, parseLiveWorkerId, type Role } from "../lib/live-workers/model";
-import { NO_ANSWER, cloudWord, liveWorkerHost } from "../lib/live-workers/hosts";
-import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
-import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "../lib/live-files";
-import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, makeBegun, moveToHost, newOf, openHomeFile, signInFrom } from "../lib/files";
-import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../files/app-scope";
-import { saveTab } from "../files/drafts/drafts";
-import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "../files/picker/picker";
-import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "../files/library";
-import { ADD, addOthers, openedOther, openOther, OTHER } from "../apps/catalog/other-apps";
-import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "../lib/public-apps";
-import { watchAiGateway } from "../lib/roles-account";
-import { giveTold } from "../agents/assistant/told";
-import { onStoreShown, showFor, toldTo } from "../lib/store-shown";
-import { askOwner } from "../lib/owner-prompts";
-import { askGone } from "../lib/delete-question";
-import { requestOpenWeb } from "../files/sharing/open-web";
-import { addByDid, takeBundle, watchInstalled } from "../apps/install/app-install";
-import { openApp } from "../lib/files";
-import { tellRefused } from "../lib/guest";
-import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
-import { startWork } from "../lib/work";
-import { assistantNow, closeChat, toggleChat, type Front } from "../agents/assistant/assistant";
-import { requestStorage } from "../lib/storage";
-import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "../agents/sessions/agent-start";
-import { listDevApps } from "../developer/dev-store";
-import { modelAnswers } from "../apps/drafts/draft-writes";
-import { OPEN_DRAFT, type DraftShown } from "../lib/shell-actions";
-import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../files/livefile/protocol";
-import { serveLiveFile } from "../files/livefile/serve";
-import { logFromMessage, markRunning, pushLog } from "../lib/logs";
-import { appForLaunch, noteOpen, updateNow } from "../apps/updates/updates";
-import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../runtime/sandbox/upload-files";
-import { whenQuiet } from "../apps/updates/build-moves";
-import { externalUrl, openPage } from "../lib/external-link";
-import { linkedPage } from "../lib/shell-paths";
-import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../lib/first-open";
-import { keepOnBuild } from "../runtime/sandbox/frame-build";
-import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../lib/press-question";
-import { say } from "../lib/say";
-import { newTryFile, triedInCloud } from "../lib/try-files";
-import { isTryFile } from "../lib/try-list";
-import { alreadyOffered } from "../apps/install/offered";
-import { PRODUCT_NAME } from "../name";
-import { appVisible } from "../lib/pwa";
-import { PROVIDER_REFUSALS } from "../../../cloud/connections";
-import { UNREACHABLE } from "../lib/ai-budget";
-import { whose } from "../permissions/grant-outbox";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "../permissions/permissions";
-import { declares, notDeclared, type Api } from "../../../../packages/app-bundle/src/swbn/manifest";
-import { CapabilityError } from "../runtime/capabilities/errors";
-import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, isShellAction } from "../lib/shell-actions";
-import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../account/connections/connections-account";
-import { askInstead } from "../lib/ai-instead";
-import { serveAi } from "../runtime/capabilities/ai";
-import { outage } from "../../../../packages/app-bundle/src/swbn/range";
-import { identitySummary } from "../../../../packages/app-bundle/src/swbn/verify";
-import { onThemeChanged, theme } from "../lib/theme";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "../lib/sandbox-frame";
-import { takeStoreBoot, type StoreBoot } from "../lib/store-boot";
-import type { BlankError } from "../../../sandbox/src/blank";
-import { ask as askKept, askKey, forgetKept, keep, keepKey } from "../lib/kept";
-import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "../lib/origins";
-import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
-import { SDK_REQUESTS } from "../runtime/sandbox/sdk-requests";
-import { Signs, signWords } from "../runtime/sandbox/sign-words";
-import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "../lib/embeds";
-import { placeGoneIn } from "../apps/updates/place-gone";
-import { fileToEmbed } from "../lib/embed-file";
-import { addShellPart, askToLeave } from "../lib/dbcr";
-import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "../lib/dbat";
-import { loadHosts } from "../lib/live-workers/saved-hosts";
-import { onShellHost } from "../../../../packages/sdk/src/dbat";
-import { hostSignIn } from "../runtime/sandbox/sign-in-start";
-import { CHUNK_FAILED, waited } from "../lib/stale-chunks";
+} from "../../lib/cloud";
+import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
+import { cleanText } from "../../lib/shown-name";
+import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
+import { NO_ANSWER, cloudWord, liveWorkerHost } from "../../lib/live-workers/hosts";
+import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
+import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "../../lib/live-files";
+import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, makeBegun, moveToHost, newOf, openHomeFile, signInFrom } from "../../lib/files";
+import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../../files/app-scope";
+import { saveTab } from "../../files/drafts/drafts";
+import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "../../files/picker/picker";
+import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "../../files/library";
+import { ADD, addOthers, openedOther, openOther, OTHER } from "../../apps/catalog/other-apps";
+import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "../../lib/public-apps";
+import { watchAiGateway } from "../../lib/roles-account";
+import { giveTold } from "../../agents/assistant/told";
+import { onStoreShown, showFor, toldTo } from "../../lib/store-shown";
+import { askOwner } from "../../lib/owner-prompts";
+import { askGone } from "../../lib/delete-question";
+import { requestOpenWeb } from "../../files/sharing/open-web";
+import { addByDid, takeBundle, watchInstalled } from "../../apps/install/app-install";
+import { openApp } from "../../lib/files";
+import { tellRefused } from "../../lib/guest";
+import { DAY_OVER } from "../../../../../packages/protocol/src/guest-calls";
+import { startWork } from "../../lib/work";
+import { assistantNow, closeChat, toggleChat, type Front } from "../../agents/assistant/assistant";
+import { requestStorage } from "../../lib/storage";
+import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "../../agents/sessions/agent-start";
+import { listDevApps } from "../../developer/dev-store";
+import { modelAnswers } from "../../apps/drafts/draft-writes";
+import { OPEN_DRAFT, type DraftShown } from "../../lib/shell-actions";
+import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../../files/livefile/protocol";
+import { serveLiveFile } from "../../files/livefile/serve";
+import { logFromMessage, markRunning, pushLog } from "../../lib/logs";
+import { appForLaunch, noteOpen, updateNow } from "../../apps/updates/updates";
+import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "./upload-files";
+import { whenQuiet } from "../../apps/updates/build-moves";
+import { externalUrl, openPage } from "../../lib/external-link";
+import { linkedPage } from "../../lib/shell-paths";
+import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../../lib/first-open";
+import { keepOnBuild } from "./frame-build";
+import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../../lib/press-question";
+import { say } from "../../lib/say";
+import { newTryFile, triedInCloud } from "../../lib/try-files";
+import { isTryFile } from "../../lib/try-list";
+import { alreadyOffered } from "../../apps/install/offered";
+import { PRODUCT_NAME } from "../../name";
+import { appVisible } from "../../lib/pwa";
+import { PROVIDER_REFUSALS } from "../../../../cloud/connections";
+import { UNREACHABLE } from "../../lib/ai-budget";
+import { whose } from "../../permissions/grant-outbox";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "../../permissions/permissions";
+import { declares, notDeclared, type Api } from "../../../../../packages/app-bundle/src/swbn/manifest";
+import { CapabilityError } from "../capabilities/errors";
+import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, isShellAction } from "../../lib/shell-actions";
+import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../../account/connections/connections-account";
+import { askInstead } from "../../lib/ai-instead";
+import { serveAi } from "../capabilities/ai";
+import { outage } from "../../../../../packages/app-bundle/src/swbn/range";
+import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
+import { onThemeChanged, theme } from "../../lib/theme";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "../../lib/sandbox-frame";
+import { takeStoreBoot, type StoreBoot } from "../../lib/store-boot";
+import type { BlankError } from "../../../../sandbox/src/blank";
+import { ask as askKept, askKey, forgetKept, keep, keepKey } from "../../lib/kept";
+import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "../../lib/origins";
+import { ERASE_PATH, KEEP_LABEL } from "../../../../sandbox/src/config";
+import { SDK_REQUESTS } from "./sdk-requests";
+import { Signs, signWords } from "./sign-words";
+import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "../../lib/embeds";
+import { placeGoneIn } from "../../apps/updates/place-gone";
+import { fileToEmbed } from "../../lib/embed-file";
+import { addShellPart, askToLeave } from "../../lib/dbcr";
+import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "../../lib/dbat";
+import { loadHosts } from "../../lib/live-workers/saved-hosts";
+import { onShellHost } from "../../../../../packages/sdk/src/dbat";
+import { hostSignIn } from "./sign-in-start";
+import { CHUNK_FAILED, waited } from "../../lib/stale-chunks";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
@@ -436,9 +436,9 @@ async function cloudRequest(
     }
     // Alto's own Explore alone (store-lists.ts, which has everyone's list with it: read when it is asked for).
     case "alto:store-rows":
-      return { apps: await (await import("../apps/catalog/store-lists")).rowsFor(current) };
+      return { apps: await (await import("../../apps/catalog/store-lists")).rowsFor(current) };
     case "alto:store-tools":
-      return { tools: await (await import("../apps/catalog/store-lists")).toolsFor(current, msg.did) };
+      return { tools: await (await import("../../apps/catalog/store-lists")).toolsFor(current, msg.did) };
     case "alto:store-show":
       showFor(current, msg, liveFile?.id);
       return {};
@@ -466,7 +466,7 @@ async function cloudRequest(
     case "alto:drafts-logs":
       // alto.drafts: apps the person's assistant makes for them (src/apps/drafts/app-drafts.ts). Not from inside another app's page: a draft takes the shell's own page.
       if (embed) throw new CloudError("unavailable", "Drafts are made in the app itself, not in a page another app shows.");
-      return (await import("../apps/drafts/app-drafts")).draftsCall(current, msg, looking);
+      return (await import("../../apps/drafts/app-drafts")).draftsCall(current, msg, looking);
     case "alto:storage": {
       // alto.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
       // allows it in Alto's own prompt.
@@ -797,7 +797,7 @@ export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
  */
 export async function eraseAppData(given: Pick<InstalledApp, "id" | "name" | "install" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins" | "moving">, mark?: (step: EraseMark) => void): Promise<void> {
   // A move of it under way ends first, and none starts meanwhile: it would copy what is being erased.
-  const { moveLock } = await import("../lib/did-moves");
+  const { moveLock } = await import("../../lib/did-moves");
   if (!navigator.locks) return eraseAll(given, mark);
   return navigator.locks.request(moveLock(given.id), { mode: "shared" }, () => eraseAll(given, mark));
 }
@@ -1091,7 +1091,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
     ...(isBrowseApp(app.bundleId) && { most: 4 + PICTURES }),
     async find(did) {
       // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
-      const listed = (await (await import("../lib/did-moves")).movedApp(did)).app;
+      const listed = (await (await import("../../lib/did-moves")).movedApp(did)).app;
       return (listed && (await appForLaunch(listed.id))) ?? null;
     },
     async mount(box, target, path, embed, on) {
@@ -1119,7 +1119,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
         origin: location.origin,
         resolve: resolvePath,
         app: async (at) => {
-          const { appForLink } = await import("../pages/ShareOpen");
+          const { appForLink } = await import("../../pages/ShareOpen");
           const got = await appForLink(at.app, at.hash, address, alreadyOffered(at), true);
           return (await appForLaunch(got.id)) ?? null;
         },
@@ -1715,7 +1715,7 @@ export function launch(
   let linksQuiet = 0;
   let linkNos = 0;
   /** Chat's calls about the person's old conversations (old-chats.ts), in this launch. */
-  let chatsCall: ReturnType<typeof import("../lib/old-chats").oldChats> | undefined;
+  let chatsCall: ReturnType<typeof import("../../lib/old-chats").oldChats> | undefined;
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
   /** What may be signed of their words in it (sign-words.ts). */
   const signs = declares(app.apis, "agents") && !embed ? new Signs() : undefined;
@@ -1771,7 +1771,7 @@ export function launch(
       if (msg.type === "alto:old-chats") {
         // Whatever goes wrong is told: Chat waits for the answer, as a question to the person may stand long.
         try {
-          const { mayTakeChats, oldChats } = await import("../lib/old-chats");
+          const { mayTakeChats, oldChats } = await import("../../lib/old-chats");
           const home = mayTakeChats(app.bundleId) && liveFile ? await getLiveFile(liveFile.id) : undefined;
           if (embed || !home?.home) return reply({ error: "forbidden", message: "Only Chat takes Alto's conversations along." });
           const asked = (question: () => Promise<boolean>) => showing(question).catch(() => false);
@@ -2121,7 +2121,7 @@ export function launch(
         const port = event.ports[0];
         if (!port) break;
         await started();
-        const [a, voice] = await Promise.all([currentApp(), waited(import("../runtime/capabilities/voice")).catch(() => undefined)]);
+        const [a, voice] = await Promise.all([currentApp(), waited(import("../capabilities/voice")).catch(() => undefined)]);
         if (!voice) {
           port.postMessage({ event: "error", code: "unavailable", message: CHUNK_FAILED });
           port.postMessage({ event: "end" });
@@ -2527,7 +2527,7 @@ export function launch(
   // Placed first, as every boot of an installed app is (origins.ts bootTarget): after the cut, an app on an old label
   // opens on its new origin. An app this Alto is moving to another DID opens once that's done, as it then is
   // (did-moves.ts afterMove).
-  void import("../lib/did-moves")
+  void import("../../lib/did-moves")
     .then(({ afterMove }) => afterMove(app, getApp))
     .then((current) => bootTarget(current))
     .then(

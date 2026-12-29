@@ -36,7 +36,7 @@ import { AccountButton } from "./shell/header/HeaderMenus";
 import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./apps/NewApp";
-import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./sandbox/sandbox";
+import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./runtime/sandbox/sandbox";
 import { OPEN_SETTINGS } from "./shell/settings/open";
 import type { SettingsPane } from "./shell/settings/panes";
 import { OPEN_AGENT_SESSION } from "./agents/sessions/agent-start";

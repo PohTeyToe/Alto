@@ -1,5 +1,5 @@
 // The files Home shows as widgets (pages/Dashboard.tsx; lib/apps.ts HomePin), themselves: each is the file in its own
-// app, read-only, in a frame of its own (sandbox/sandbox.ts showFileIn), small, so a board or a page is seen whole.
+// app, read-only, in a frame of its own (runtime/sandbox/sandbox.ts showFileIn), small, so a board or a page is seen whole.
 //
 // The frames are laid over their widgets' cards, as a page one app shows of another's is laid over its slot (lib/embeds.ts),
 // and are not in the cards: a drag reorders Home's icons, and a frame moved in the document starts over. Nothing in
@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { accountNow, onAccount } from "../../lib/cloud";
 import type { LiveFile } from "../../lib/live-files";
-import { showFileIn } from "../../sandbox/sandbox";
+import { showFileIn } from "../../runtime/sandbox/sandbox";
 
 /** What a widget's card names its slot by: its icon's key on Home. */
 export const WIDGET_SLOT = "data-widget-slot";

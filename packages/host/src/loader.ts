@@ -21,7 +21,7 @@
 //                 keeps no identity for its copy, so it checks no keys while the app runs, every open goes through the
 //                 boot page, and none works offline
 //
-// Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/sandbox/sandbox.ts Alto's):
+// Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/runtime/sandbox/sandbox.ts Alto's):
 //   host -> frame a direct open of the app's page (directOpenUrl), when this page holds the bundle's hash and start
 //                 path from an earlier visit and the identity needs no fresh read; the service worker serves it
 //   frame -> host alto:empty   the direct open found nothing stored: the boot page below, from the source
@@ -641,7 +641,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       frame.post({ type: "alto:open", hash: bundle.hash, bundleHash: bundle.build, ...trusted(), ...keyed(), ...rechecked(), ...landing() });
       return;
     }
-    // As Alto opens an app its host serves (workers/dashboard/src/sandbox/sandbox.ts): pinned to the build this page read.
+    // As Alto opens an app its host serves (workers/dashboard/src/runtime/sandbox/sandbox.ts): pinned to the build this page read.
     frame.post({ type: "alto:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, trust, ...keyed(), ...rechecked(), ...landing() });
   };
 

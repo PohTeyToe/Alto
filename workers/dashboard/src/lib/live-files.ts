@@ -230,7 +230,7 @@ export async function draftsAside(ids: readonly string[]): Promise<void> {
 /** What pages of these files kept here of a person's that the files don't have goes: words that never got further. Where it can't be reached now, the app's next page clears it once it is a day old. */
 async function unsentGone(gone: readonly LiveFile[]): Promise<void> {
   if (!gone.length) return;
-  const [{ eraseUnsent }, apps] = await Promise.all([import("../sandbox/sandbox"), listApps()]);
+  const [{ eraseUnsent }, apps] = await Promise.all([import("../runtime/sandbox/sandbox"), listApps()]);
   await Promise.all(
     gone.map(async (g) => {
       const app = apps.find((a) => a.id === g.app);

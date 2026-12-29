@@ -19,7 +19,7 @@ import {
   type InstalledApp,
   type VerifiedSummary,
 } from "../lib/apps";
-import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../sandbox/sandbox";
+import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../runtime/sandbox/sandbox";
 import { openSettings } from "../shell/settings/open";
 import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame, opening } from "../runtime/sandbox/frame-focus";

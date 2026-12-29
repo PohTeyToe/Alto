@@ -14,7 +14,7 @@ import { findOrCreateLiveFile } from "../lib/live-files";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { loadHosts } from "../lib/live-workers/saved-hosts";
 import { pressedInAlto } from "../lib/first-open";
-import { launchLinks } from "../sandbox/sandbox";
+import { launchLinks } from "../runtime/sandbox/sandbox";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fromDidFeeds } from "../apps/install/app-source";
 import { movedApp } from "../lib/did-moves";

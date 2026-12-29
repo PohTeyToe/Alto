@@ -306,7 +306,7 @@ function sourceFor(url: string, hash: string): HttpRangeSource {
 
 /**
  * A bundle's reads, telling this origin's pages (inject.ts, then the shell) when its host no longer has the build: the
- * shell moves the app to its feed's newest (workers/dashboard/src/sandbox/sandbox.ts), as an open session two builds behind needs.
+ * shell moves the app to its feed's newest (workers/dashboard/src/runtime/sandbox/sandbox.ts), as an open session two builds behind needs.
  */
 function tellingGone(source: RangeSource): RangeSource {
   return {
@@ -860,7 +860,7 @@ async function saveFile(event: ExtendableMessageEvent, clientId: string, href: s
 }
 
 /**
- * A parent's quick open (workers/dashboard/src/sandbox/sandbox.ts), with no boot page: OPEN_PATH?bundle=<the build the
+ * A parent's quick open (workers/dashboard/src/runtime/sandbox/sandbox.ts), with no boot page: OPEN_PATH?bundle=<the build the
  * boot page last told it this origin serves>&path=<a page>. The page opens only if this origin serves that build, as
  * its signed head says (or an unsigned bundle's bytes, or an app from a URL's address), never as a stored record says:
  * the app writes those, and could keep the build it is running when the parent has moved on, or another app's. Else

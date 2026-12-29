@@ -5,7 +5,7 @@ import { Icon } from "../components/Icon";
 import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunState } from "../developer/dev-run";
 import { frameAllowFor, grantsOf } from "../permissions/permissions";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
-import { launch } from "../sandbox/sandbox";
+import { launch } from "../runtime/sandbox/sandbox";
 import { failed, say } from "../lib/say";
 import { ghostButton } from "../components/Button";
 import { appMessage, appStage, appFrame } from "../components/looks";

@@ -13,7 +13,7 @@ import { appWithBundleId, getApp, replaced, sameInstall, updateApp } from "./app
 import { firstPartyDids } from "../../app-moves";
 import { fileRemoveFailed, fileShellTiming } from "./error-filing";
 import { liveFilesOf, removeAppWithFiles } from "./live-files";
-import { eraseAppData, type EraseMark } from "../sandbox/sandbox";
+import { eraseAppData, type EraseMark } from "../runtime/sandbox/sandbox";
 import { assistantRole } from "../agents/assistant/assistant";
 import { storeRole } from "./store-role";
 import { say } from "./say";

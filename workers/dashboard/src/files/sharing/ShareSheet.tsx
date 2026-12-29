@@ -22,7 +22,7 @@ import { appHash } from "../../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../../lib/live-files";
 import { fileName } from "../../lib/shown-name";
 import { parseLiveWorkerId, type GrantRole, type Role } from "../../lib/live-workers/model";
-import { eraseAppData } from "../../sandbox/sandbox";
+import { eraseAppData } from "../../runtime/sandbox/sandbox";
 import { signIn } from "../../lib/sign-in";
 import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type ShareLinkRow } from "./link-access";
 import { AGENT_VIA, type AgentVia } from "../../lib/agent-scopes";

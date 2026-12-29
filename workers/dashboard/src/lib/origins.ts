@@ -25,7 +25,7 @@ import { getApp, movedFromOf, updateApp, type InstalledApp } from "./apps";
 import { META, done, req, transaction } from "./db";
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 import { copyKey, labelIn, labelInSalted, legacyCopyKey, legacyLabelInSalted, SALT_RE, takesSalt } from "../../../../packages/app-bundle/src/swbn/identity";
-import { sandboxOrigin } from "../sandbox/sandbox";
+import { sandboxOrigin } from "../runtime/sandbox/sandbox";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { BOOT_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 

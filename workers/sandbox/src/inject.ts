@@ -472,7 +472,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   });
   // The page's first contentful paint: the shell shows the frame then rather than waiting on slow subresources at
   // window.load. Sent only once DOMContentLoaded has run so startup module scripts calling alto.delayShow() queue
-  // their alto:hold message first (workers/dashboard/src/sandbox/sandbox.ts launch).
+  // their alto:hold message first (workers/dashboard/src/runtime/sandbox/sandbox.ts launch).
   const afterDomReady = (fn: () => void) => {
     if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", fn, { once: true });
     else fn();
