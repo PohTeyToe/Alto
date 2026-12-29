@@ -1,4 +1,4 @@
-// After Alto's AgentDots: two eyes that follow the pointer and blink.
+// They look like Alto's AgentDots, which hold still; these two eyes follow the pointer and blink.
 import { useEffect, useRef, type CSSProperties } from "react";
 import "./eyes.css";
 
