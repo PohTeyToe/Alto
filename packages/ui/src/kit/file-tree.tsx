@@ -1,5 +1,5 @@
 // Files as a tree, each with an icon in the color of its kind. An entry of its own, so an app without it doesn't load the
-// tree. Its styles are file-tree.css, which the kit's have, and Alto's shell loads with the sandbox's.
+// tree. Its stylesheet is included in the full kit, and Alto's shell loads it with the sandbox's.
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
 import { useMemo, useState, type ReactNode } from "react";

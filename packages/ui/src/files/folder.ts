@@ -1,5 +1,5 @@
 // A folder's picture: one drawing, in the color and with the icon the person gave it, for Browse and Alto's Home. It is
-// drawn as the marks of files and apps are (kit/file-marks, kit/app-marks): flat and pale, with the color itself only in the
+// drawn as the kit's file and app marks are: flat and pale, with the color itself only in the
 // icon. Its host's Drive keeps the two by the names below, so a name stays what it is once a folder has it; one not known
 // here is as none.
 import {

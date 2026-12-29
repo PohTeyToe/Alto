@@ -1,6 +1,6 @@
 // The icon of each kind of file, as code editors have them: a language's or a tool's own mark where there is one, else a shape
 // that says what it is and a color that says which. Filled, never outlined. An entry of its own, for a file named alone. Its
-// styles are in file-tree.css, which the kit's have, and Alto's shell loads with the sandbox's.
+// styles live with the file tree's, which the full kit includes and Alto's shell loads with the sandbox's.
 import { AndroidIcon, AudioWave01Icon, BinaryCodeIcon, BlendIcon, Book02Icon, BookOpen01Icon, Calendar03Icon, Camera01Icon, Clock01Icon, CloudIcon, Coffee01Icon, ContactIcon, CpuIcon, FlashIcon, FunctionIcon, GameController01Icon, HardDriveIcon, JavaIcon, Key01Icon, Legal01Icon, Mail01Icon, MapsIcon, MatrixIcon, MusicNote01Icon, Notebook01Icon, PlayIcon, Robot01Icon, Settings01Icon, SketchIcon, SourceCodeIcon, SquareLock01Icon, StarIcon, TestTube01Icon, Tick02Icon, WorkflowSquare01Icon, Wrench01Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import type { CSSProperties } from "react";
@@ -295,7 +295,7 @@ function kindOf(path: string): Kind {
   return named ?? (name.includes(".") ? BY_EXTENSION.get(name.split(".").at(-1)!.toLowerCase()) : undefined) ?? OTHER;
 }
 
-/** How large a file's icon and a folder's are drawn, as file-tree.css has them too. */
+/** How large a file's icon and a folder's are drawn, matching the file tree's styles. */
 export const FILE_ICON = 16;
 const AT = FILE_ICON / 20;
 /** Marks of 16 have a margin of one around them: with it they are as large as the shapes. */

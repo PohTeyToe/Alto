@@ -220,7 +220,7 @@ function heading(text: string): string {
   return h[3] ? `${where} · ${h[3]}` : where;
 }
 
-/** A line's tint and ink, nomOS's code block's (apps/web/src/components/code-block.tsx there). */
+/** A line's tint and ink, matching nomOS's code block. */
 const TINT = { add: "bg-emerald-500/[0.08] dark:bg-emerald-400/[0.09]", del: "bg-rose-500/[0.07] dark:bg-rose-400/[0.09]", same: "" };
 const INK = { add: "text-emerald-800 dark:text-emerald-200", del: "text-rose-800 dark:text-rose-200", same: "" };
 
