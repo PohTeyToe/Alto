@@ -1,6 +1,6 @@
 // A folder's Delete, from the sidebar and from Library: an empty one just goes. One that isn't asks first, with the files in it and
 // in its folders: the ticked ones go to Trash with it, and the others move to where the folder was.
-// Put back from Trash, a file brings its folder back (workers/cloud/files/drive/tree.ts).
+// Put back from Trash, a file brings its folder back.
 import { byName } from "alto-ui/files";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { sayWhile } from "../../shell/panels/say";

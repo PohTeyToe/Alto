@@ -1,8 +1,8 @@
-// alto.files.fork(key, { into }) for the Files app (files/library.ts): which copies of a file the shell offers and makes.
+// alto.files.fork(key, { into }) for the Files app: which copies of a file the shell offers and makes.
 // A duplicate stays with the file's app. A copy into another app goes only to a fork of the file's app that the person
 // made on this device, and only once Alto itself asked the file's owner, naming that app: the Files app only asks.
 //
-// Whose fork an app is comes from what this shell wrote down as it made the fork (AppSource.of, src/apps/fork/fork.ts), and
+// Whose fork an app is comes from what this shell wrote down as it made the fork (AppSource.of), and
 // the fork's key being one this device holds. A bundle's alto.heritage is credit anyone can write: an app that only
 // says it was forked from Mail is never offered Mail's files.
 import { movedFromOf, type InstalledApp } from "../apps/records/model";
@@ -18,7 +18,7 @@ export interface ForkApp {
   /** The did:key this device signed it with, when it did. */
   signedHere?: string;
   heritage?: Heritage[];
-  /** What it ran as before (apps/records/model.ts movedFromOf reads both): a fork made then names one of those DIDs. */
+  /** What it ran as before (movedFromOf reads both): a fork made then names one of those DIDs. */
   movedFrom?: InstalledApp["movedFrom"];
   formerOrigins?: InstalledApp["formerOrigins"];
 }

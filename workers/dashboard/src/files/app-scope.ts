@@ -1,11 +1,11 @@
-// An app's own files (apps/examples/gallery/api/frame-protocol.md, "Files & storage"): alto.files.list(), recent() and
+// An app's own files (the frame protocol, "Files & storage"): alto.files.list(), recent() and
 // open(address). An app may list the files of its own type (its DID) that the person can reach, on every host and
 // this device, and only what they are: name, folder, host, when it changed and was opened here, whether it is
 // shared, and its address. Never their data, and never a LiveWorker's id or a live file's id: the shell opens one,
 // given its address, after finding that address among this app's files the person can reach. Anything else
 // (another app's file, one they can't reach, an address that names nothing) gets the one answer "no-file", but while a
 // host that may have it doesn't answer: "unreachable". Other
-// apps' files reach an app only as names and links (linksFor), once the person allowed it that ("names", permissions.ts).
+// apps' files reach an app only as names and links (linksFor), once the person allowed it that ("names").
 import { byName, moveTargets } from "alto-ui/files";
 import { getApp, listApps } from "../apps/records/store";
 import type { AppSummary, InstalledApp } from "../apps/records/model";
@@ -52,7 +52,7 @@ const folderPath = (folders: readonly HostFolder[], id: string | undefined, host
 /**
  * The app's files the person can reach, from its Home files (appHomeFiles): its type (DID), and on a host only those a
  * host lists for them (a LiveWorker this device only remembers may be gone or no longer shared). No workspaces.
- * `known`: the app may know who the person is (first-open.ts); else their own files' addresses, which start with their
+ * `known`: the app may know who the person is; else their own files' addresses, which start with their
  * handle, are stand-ins.
  */
 async function ownFiles(did: string, known: boolean, files: readonly HomeFile[], folders: readonly HostFolder[], origin: string): Promise<Own[]> {
@@ -106,7 +106,7 @@ export function recentOwn(own: readonly Own[], limit: unknown = RECENT_LIMIT.def
 const START_RECENT = 8;
 
 /**
- * An app's start page (src/apps/start): Recent, the files opened on this device, newest first, at most START_RECENT; and
+ * An app's start page: Recent, the files opened on this device, newest first, at most START_RECENT; and
  * All files, by name. In each, a home file (alto.home) comes first.
  */
 export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {
@@ -126,7 +126,7 @@ export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {
 export async function linksFor(did: string): Promise<Linkable[]> {
   const [{ files, states }, apps] = await Promise.all([loadFileTree(), listApps()]);
   if (states.get(CLOUD) === "unreachable") throw filesUnread();
-  // Chat's one file is the person's conversations. A link opens one only in Chat itself (pages/chat-open.tsx).
+  // Chat's one file is the person's conversations. A link opens one only in Chat itself.
   const chat = assistantNow();
   const chats = chat?.own ? files.find((f) => f.app.bundleId === chat.did && f.liveWorker && f.role === "owner") : undefined;
   return [

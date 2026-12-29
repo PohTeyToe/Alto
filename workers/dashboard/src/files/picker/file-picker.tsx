@@ -70,7 +70,7 @@ interface Tree {
 }
 
 /**
- * The shell's Open and New dialogs (src/files/picker/picker.ts). One at a time. Open browses: the hosts (when there are
+ * The shell's Open and New dialogs. One at a time. Open browses: the hosts (when there are
  * several), a host's folders under breadcrumbs, and this app's files there, to pick one. New and Save are a few fields: the
  * app where there is a choice of it, the name, and where, a host and a folder (or a new one), each from a menu. The app
  * gets only what the user picked or made.
@@ -81,7 +81,7 @@ export function FilePicker() {
   const account = useAccount();
   if (!pick) return null;
   if (account.status === "signed-out" && newHosts().every((h) => h === CLOUD)) {
-    // The Files app's New (an app's own asks don't come this far, picker.ts mustHaveHosts): no host to make a file on.
+    // The Files app's New (an app's own asks don't come this far, mustHaveHosts): no host to make a file on.
     return <ConfirmDialog key={pick.id} title="New file" text="Files made here are kept in your account. Sign in or create one." action="Sign in" harmless onClose={() => answerPick(pick.id, null)} onConfirm={() => signIn()} />;
   }
   return <PickerDialog key={pick.id} pick={pick} />;

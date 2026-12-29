@@ -1,4 +1,4 @@
-// The shell's Open and New dialogs (apps/examples/gallery/api/frame-protocol.md, "Files & storage"): an app asks with
+// The shell's Open and New dialogs (the frame protocol, "Files & storage"): an app asks with
 // alto.files.open() or alto.files.create() (and alto.newLiveFile()); the shell shows its own dialog, so a
 // sandboxed app never sees the file tree. Open browses a host's folders and this app's files there (of `kind`,
 // one of the app's LiveWorker classes, when given); New picks a host, a folder (or makes one) and a name. Both
@@ -113,7 +113,7 @@ export function firstClass(app: InstalledApp): string | undefined {
 /** The class a file on this device becomes on a host, for an app whose files move there once the person is signed in; undefined for one whose files stay. */
 export const classMovedTo = (app: InstalledApp): string | undefined => (app.remote || !app.movesIn ? undefined : firstClass(app));
 
-/** What says how an app is tried: its record here, or its build's manifest for one that isn't here (files/library.ts sandboxOf). */
+/** What says how an app is tried: its record here, or its build's manifest for one that isn't here (sandboxOf). */
 export type Tried = Pick<InstalledApp, "bundleId" | "remote" | "movesIn" | "placement" | "manifest" | "bundle">;
 /**
  * Whether the app runs on a file on this device with no LiveWorker behind it: it has no LiveWorkers, or its build says
@@ -292,14 +292,14 @@ export async function createAnyFile(at: { host: string; folder: string }): Promi
 /** The name typed in New as the file's title on this device, so the app sees it (alto.liveFile()); none when it is the app's own. */
 const titled = (app: Pick<InstalledApp, "name">, name?: string): { title?: string } => (name && name !== app.name ? { title: name } : {});
 
-/** What an app that keeps its files on hosts alone (files/create.ts keepsFilesOnHosts) says to someone signed out, beside Sign in. */
+/** What an app that keeps its files on hosts alone (keepsFilesOnHosts) says to someone signed out, beside Sign in. */
 export const accountNeeded = (app: Pick<InstalledApp, "name">) =>
   liveWorkerHosts().length ? `${app.name} needs an ${CLOUD_NAME} account for this.` : `${app.name} keeps its files in your account. Sign in or create one.`;
 
 /** Whether the person has nowhere to have a file but this device: no account and no host. */
 export const noHosts = async (): Promise<boolean> => !liveWorkerHosts().length && (await loadAccount()).status === "signed-out";
 
-/** The dialogs are of hosts' files alone: with none there is nothing in them, and the app hears why (sandbox.ts tells the person). */
+/** The dialogs are of hosts' files alone: with none there is nothing in them, and the app hears why (the sandbox tells the person). */
 async function mustHaveHosts(app: InstalledApp) {
   if (await noHosts()) throw new CloudError("signed-out", accountNeeded(app));
 }

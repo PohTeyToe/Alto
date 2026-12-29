@@ -64,7 +64,7 @@ const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavail
 const onceFor = (g: LiveFile): Promise<string> => bytesHash(new TextEncoder().encode(`${deviceId()}\n${g.id}\n${g.createdAt}`));
 
 /**
- * A file on this device of an app with LiveWorkers moves to a host when it opens (sandbox.ts, at the app's hello): the
+ * A file on this device of an app with LiveWorkers moves to a host when it opens (at the app's hello): the
  * host new files go to (the person's default host; the app has no say). A LiveWorker of the app's first class is made
  * there, as New would have made it signed in, and the live file becomes it under the same id; an app that kept data
  * for the file in its frame moves it in (frame storage is only a cache: Safari wipes it at every quit). Answers the

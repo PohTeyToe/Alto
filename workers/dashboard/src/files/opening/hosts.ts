@@ -128,7 +128,7 @@ async function planFor(app: InstalledApp, { missing, other }: NotFound): Promise
 /**
  * What an app with no file on the hosts that answered does. `find`: what is known now, undefined once its file is found.
  * One question at most for an opening: it stays up while hosts are asked, says what is known now, and goes once there is
- * nothing to ask (host-question.ts). Answers how the app goes on, "found", or undefined on a no; throws when nothing can
+ * nothing to ask. Answers how the app goes on, "found", or undefined on a no; throws when nothing can
  * be done without a host that doesn't answer.
  */
 export async function goWithout(app: InstalledApp, hosts: Asking, find: () => Promise<NotFound | undefined>): Promise<({ host: string } & NotFound) | "found" | undefined> {

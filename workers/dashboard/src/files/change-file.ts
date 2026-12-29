@@ -1,5 +1,5 @@
 // What the shell's own pages do to a file from its menu (a start page's card, the sidebar's row): rename, move,
-// delete or share it, as the Files app does (files/library.ts).
+// delete or share it, as the Files app does.
 import type { FolderLook } from "alto-ui/folder";
 import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import { createAnyFile } from "./picker/picker";
@@ -24,7 +24,7 @@ export async function changeFile(f: HomeFile, op: "rename" | "move" | "delete" |
 /** Whether the person may put it in another folder: their own file in the cloud, the one host with folders. */
 export const canMove = (f: HomeFile) => !f.workspace && !!f.liveWorker && f.host === CLOUD && f.role === "owner";
 
-/** Deletes a folder of the cloud: one that isn't empty once the person said which of its files go with it (trash/delete-folder.ts). A no changes nothing. */
+/** Deletes a folder of the cloud: one that isn't empty once the person said which of its files go with it. A no changes nothing. */
 export const dropFolder = (id: string) =>
   deleteFolder(id, askFolderGone, eraseAppData).catch((e: unknown) => {
     if (!(e instanceof CloudError && e.code === "cancelled")) throw e;
@@ -43,5 +43,5 @@ export async function newFileIn(folder: string): Promise<string | undefined> {
   return made ? liveFileForLiveWorker(made.app, made.id, "new", made.title) : undefined;
 }
 
-/** Whether the person may rename it, as files/library.ts's rename has it: a file on this device, or their own in the cloud. */
+/** Whether the person may rename it, as the Files app's rename has it: a file on this device, or their own in the cloud. */
 export const canRename = (f: HomeFile) => !f.workspace && (f.liveWorker ? f.host === CLOUD && f.role === "owner" : !!f.liveFile);

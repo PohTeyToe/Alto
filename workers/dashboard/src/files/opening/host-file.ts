@@ -1,5 +1,5 @@
 // What a host says the file with a LiveWorker id is: whose app it is of, and its title. The one way from an id in an
-// address to a file here, for Alto's window (pages/live-worker-open.tsx) and an app by itself (mini/find.ts): an id alone
+// address to a file here, for Alto's window and an app by itself: an id alone
 // says nothing of the file, so no record of it is made on this device before its host has answered for it.
 import { CloudError } from "../../platform/cloud/request";
 import { cloudFile } from "../listing/cloud-tree";

@@ -1,4 +1,4 @@
-// Files as cards, as a new tab's page has the ones used last (shell/tabs/new-tab-pane.tsx): the file itself, live and only to
+// Files as cards, as a new tab's page has the ones used last: the file itself, live and only to
 // see, as a sheet of paper that comes up on its app's colors, over its name and when it was used. The file runs once its
 // card is in sight; until then, and where it can't be shown, the sheet has its app's icon.
 import { useEffect, useRef, useState } from "react";

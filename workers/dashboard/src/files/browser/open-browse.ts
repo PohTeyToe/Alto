@@ -13,7 +13,7 @@ import { looksUp } from "../../platform/telemetry/timing-watch";
 /** The path in Browse of a location, or of a folder in it. */
 export const browseAt = (host: string, folder = "") => `/?${new URLSearchParams({ host, folder })}`;
 
-/** Browse at `path`, to open as any file is (opening.ts openAt): adds Browse where it isn't here. Undefined as openApp has it. */
+/** Browse at `path`, to open as any file is (openAt): adds Browse where it isn't here. Undefined as openApp has it. */
 export async function openBrowse(path: string): Promise<OpenAt | undefined> {
   const found = looksUp();
   await untilRemoved(BROWSE_ENTRY.id);

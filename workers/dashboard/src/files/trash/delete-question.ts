@@ -1,6 +1,6 @@
-// Alto's own question before a file is deleted, in one place: what Delete does to each file (files/trash/actions.ts deleteKind), in
-// words. The start page asks it of the files selected there (src/apps/start/start-pane.tsx). The shell asks it when an app
-// deletes a file (alto.files.delete: the Files app any file, another app one of its own; src/files/library.ts), so no
+// Alto's own question before a file is deleted, in one place: what Delete does to each file (deleteKind), in
+// words. The start page asks it of the files selected there. The shell asks it when an app
+// deletes a file (alto.files.delete: the Files app any file, another app one of its own), so no
 // app has to know, or guess, whether Delete trashes a file, deletes it for good or only takes it off the person's list.
 
 import { deleteKind } from "./actions";
@@ -54,7 +54,7 @@ export const folderAsk = (name: string, files: InFolder[], folders: number, to: 
     ? { title: `Delete ${name}?`, text: `Ticked files go to Trash and are deleted for good after 30 days. The others move to ${to}.`, action: "Delete folder", files }
     : { title: `Delete ${name}?`, text: `${folders === 1 ? "The empty folder in it goes" : `The ${folders} empty folders in it go`} too.`, action: "Delete folder" };
 
-/** What Leave asks first, here and in the Share sheet (files/sharing/share-sheet.tsx). */
+/** What Leave asks first, here and in the Share sheet. */
 export const leaveAsk = (title: string) => ({
   title: title ? `Leave ${title}?` : "Leave this file?",
   text: "You lose access to it. To come back, the owner adds you again or sends you its link.",
@@ -62,7 +62,7 @@ export const leaveAsk = (title: string) => ({
 });
 
 /**
- * What the question said, sent with the delete (files/library.ts): what Delete does to the file and, for one on this
+ * What the question said, sent with the delete: what Delete does to the file and, for one on this
  * device, when it was last opened. When that's no longer so (shared or unshared meanwhile, or a new file took its id),
  * nothing is deleted and the shell says why.
  */
@@ -73,7 +73,7 @@ export interface Asker {
   appName: string;
   icon?: string;
   appKey: string;
-  /** Who the app is by, as Alto checked it (publisher.ts authorLine). */
+  /** Who the app is by, as Alto checked it (authorLine). */
   publisher: string;
 }
 
@@ -85,7 +85,7 @@ export interface DeletePrompt extends Partial<Asker> {
   action: string;
   /** When it is done without an answer (ms): the question counts down to it. */
   by?: number;
-  /** It is done as well where nobody can answer it (prompt-kinds.ts refuse): only for a sign-out, which nothing but the person's Cancel stops. */
+  /** It is done as well where nobody can answer it (refuse): only for a sign-out, which nothing but the person's Cancel stops. */
   goesOn?: true;
   /** The files in a folder that is deleted: `ticked` in the answer has the keys of those that go with it. */
   files?: InFolder[];

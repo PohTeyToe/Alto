@@ -1,7 +1,7 @@
-// The files Home shows as widgets (pages/dashboard.tsx; shell/home/layout.ts HomePin), themselves: each is the file in its own
-// app, read-only, in a frame of its own (runtime/sandbox/inline-frames.ts showFileIn), small, so a board or a page is seen whole.
+// The files Home shows as widgets (HomePin), themselves: each is the file in its own
+// app, read-only, in a frame of its own (showFileIn), small, so a board or a page is seen whole.
 //
-// The frames are laid over their widgets' cards, as a page one app shows of another's is laid over its slot (runtime/sandbox/embeds.ts),
+// The frames are laid over their widgets' cards, as a page one app shows of another's is laid over its slot,
 // and are not in the cards: a drag reorders Home's icons, and a frame moved in the document starts over. Nothing in
 // one takes a press: the widget under it opens the file, and a drag moves it. While icons are in hand the frames are
 // out of the way, and each is back over its card once they have settled.
@@ -14,13 +14,13 @@ import { showFileIn } from "../../runtime/sandbox/inline-frames";
 /** What a widget's card names its slot by: its icon's key on Home. */
 export const WIDGET_SLOT = "data-widget-slot";
 
-/** `shown`: its file is drawn. `still`: its app draws none (picture.ts drawn), so its icon stands for it. `failed`: it can't be (its app is gone, the file is, or its app says why). */
+/** `shown`: its file is drawn. `still`: its app draws none (drawn), so its icon stands for it. `failed`: it can't be (its app is gone, the file is, or its app says why). */
 export type WidgetState = "shown" | "still" | "failed";
 
 export interface FileWidget {
   /** Its icon's key on Home, which its card's slot carries. */
   key: string;
-  /** Its size (shell/home/layout.ts HomePin): a larger one shows the file larger. */
+  /** Its size (HomePin): a larger one shows the file larger. */
   size: "small" | "medium" | "large";
   /** What the frame runs: the file's app here, and the live file it runs as (none: the app's own start page, or with `path` that page of it). Rejects when the file can't be shown. */
   show: () => Promise<{ appId: string; liveFile?: LiveFile; path?: string }>;
@@ -28,7 +28,7 @@ export interface FileWidget {
 
 /** How much smaller than a page each size's frame is drawn (.widget-frame's --k). */
 export const WIDGET_SCALE = { small: 0.34, medium: 0.42, large: 0.5 };
-/** A widget's sizes, as its menu has them (menu-parts.tsx MenuChoices). */
+/** A widget's sizes, as its menu has them (MenuChoices). */
 export const WIDGET_SIZES = [
   { value: "small", label: "Small widget", icon: "square" },
   { value: "medium", label: "Medium widget", icon: "rectangular" },
@@ -104,7 +104,7 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
     const slot = document.querySelector<HTMLElement>(`[${WIDGET_SLOT}="${CSS.escape(widget.key)}"]`);
     const place = () => {
       const layer = el.parentElement!.getBoundingClientRect();
-      // In Home's own pixels: in all tabs it is on its card, scaled down (all-tabs.tsx).
+      // In Home's own pixels: in all tabs it is on its card, scaled down.
       const k = layer.width / el.parentElement!.offsetWidth || 1;
       const at = slot?.getBoundingClientRect();
       if (!at || !at.width || paused) return void (el.hidden = true);

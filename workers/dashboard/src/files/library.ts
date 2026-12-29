@@ -1,5 +1,5 @@
 // The Files app: a real app from
-// the App Store, and with Browse (apps/browse, the same files as a file manager
+// the App Store, and with Browse (the same files as a file manager
 // with a sidebar shows them) the only one that may list the user's files across
 // apps. It sees where each file is (host, folder, app, name, size, when),
 // never its data, which apps are here and what is on Home, and can ask the shell to open one in its own app, rename,
@@ -84,18 +84,18 @@ const APP = "app:";
 export const NEW_APP = "app:new";
 /** What Browse's New › Location opens, before the address typed there. `newLocation` in alto.files.all() says this shell has it. */
 export const NEW_LOCATION = "location:";
-/** An app on this device, as alto.files.all() lists it. Read by Browse alone (apps/browse/src/files.ts), in no SDK type yet. */
+/** An app on this device, as alto.files.all() lists it. Read by Browse alone, in no SDK type yet. */
 interface ListedApp {
   /** What alto.files.openInApp() opens it by. */
   key: string;
   did: string;
   name: string;
   icon?: string;
-  /** Who it is by, as App info says it (publisher.ts). */
+  /** Who it is by, as App info says it. */
   by: string;
   description?: string;
   version?: string;
-  /** Alto checked that its publisher signed it, and the publisher's name is proven (publisher.ts `check`). */
+  /** Alto checked that its publisher signed it, and the publisher's name is proven (the publisher's `check`). */
   verified?: true;
   /** The host its build is read from, for one that isn't kept here whole. */
   servedBy?: string;
@@ -108,13 +108,13 @@ interface ListedApp {
   added: number;
   /** It is on Home. A file or a folder that is says so too. */
   onHome?: true;
-  /** Home has no icon for it, and none can be put there (public-apps.ts neverOnHome). */
+  /** Home has no icon for it, and none can be put there (neverOnHome). */
   tucked?: true;
   /** What takes it away: `REMOVE`. A file says so too where that isn't Delete: "leave" is `LEAVE`, "remove" its delete from this device alone. */
   drop: "remove";
   /** It can be forked (`FORK`). */
   forkable?: true;
-  /** It works with an outside service, so its files' data can't be exported (workers/cloud/identity/accounts/export.ts). As the build here says; the file's own has the last word. */
+  /** It works with an outside service, so its files' data can't be exported. As the build here says; the file's own has the last word. */
   noExport?: true;
   /** Whether it opens on a start page, where a file is picked or made. */
   startPage: boolean;
@@ -126,7 +126,7 @@ type From = "catalog" | "repo" | "draft" | "dev" | "fork" | "file" | "link";
 /** Where an app that neither list has is from. */
 const FROM: Readonly<Record<NonNullable<AppSummary["source"]>["kind"], From>> = { file: "file", push: "dev", dev: "dev", fork: "fork", url: "link", did: "link" };
 
-/** What the key of a draft in alto.files.all() begins with, before its id: an app being made here (dev-store.ts). Its page opens it. */
+/** What the key of a draft in alto.files.all() begins with, before its id: an app being made here. Its page opens it. */
 export const DRAFT = "draft:";
 /** A draft, as alto.files.all() lists it. Read by Browse alone, in no SDK type yet. */
 interface ListedDraft {
@@ -167,7 +167,7 @@ function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<t
     source: sourceLabel(a),
     ...fromOf(a),
     added: a.addedAt,
-    // A file-based one opens on its start page, any other on its file or itself (files/opening/open-app.ts whereAppOpens).
+    // A file-based one opens on its start page, any other on its file or itself (whereAppOpens).
     startPage: !!a.extension,
     ...(on(a) ? { onHome: true as const } : neverOnHome(a) ? { tucked: true as const } : {}),
     drop: "remove" as const,
@@ -180,8 +180,8 @@ function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<t
 }
 
 /**
- * The app `did` as Library lists it, here or not: what the panel beside Explore is about
- * (apps/catalog/explore-info.tsx). `coming`: the lists that say more of it are still being read. With no `app`, nothing here tells of it.
+ * The app `did` as Library lists it, here or not: what the panel beside Explore is about.
+ * `coming`: the lists that say more of it are still being read. With no `app`, nothing here tells of it.
  */
 export async function appRow(did: string): Promise<{ app?: ListedApp | (OtherApp & { away: true }); coming: boolean }> {
   const [apps, home, others, drafts] = await Promise.all([listApps(), getHomeLayout(), otherLists(), listDevApps()]);
@@ -274,13 +274,13 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     opensHere: true,
     previews: true,
     pictures: true,
-    // Those two bring the app of a file of the person's own that isn't here (open-file.ts fileShown).
+    // Those two bring the app of a file of the person's own that isn't here (fileShown).
     brings: true,
-    // How each picture is doing is told as it changes (runtime/sandbox/embeds.ts alto:picture).
+    // How each picture is doing is told as it changes (alto:picture).
     picturesSay: true,
-    // And they can be behind Library's page (inline-frames.ts UNDER), so its cards' buttons are over them.
+    // And they can be behind Library's page (UNDER), so its cards' buttons are over them.
     picturesUnder: true,
-    // The apps, by DID, whose files have neither (picture.ts drawn).
+    // The apps, by DID, whose files have neither (drawn).
     ...(still.length ? { notDrawn: still } : {}),
     several: true,
     // The person's own files whose app isn't here can be renamed, moved, shared, copied and deleted (alto-ui/files ownsFile).
@@ -375,7 +375,7 @@ async function keepFavorites(): Promise<void> {
 
 /** What Browse's Leave opens, before the file's key. `drop: "leave"` on a file in alto.files.all() says it can be left. */
 export const LEAVE = "leave:";
-/** Alto's own question before something goes, naming the app that asks (delete-question.ts). */
+/** Alto's own question before something goes, naming the app that asks. */
 type Ask = (question: Pick<DeletePrompt, "title" | "text" | "action">) => Promise<boolean>;
 /** Leaves someone else's file, once the person says yes here: it is off their lists everywhere, and stays with its owner. */
 export async function leave(key: string, ask: Ask, erase: Eraser): Promise<void> {
@@ -434,10 +434,10 @@ export async function forkListed(key: string, flow: (app: AppSummary) => Promise
 
 /** What Browse's Export data opens, before the file's key. `downloads` in alto.files.all() says this shell has it. */
 export const DOWNLOAD = "download:";
-/** The exports under way, by their file's key: asked for again, a file's starts over, as its host does (app-runner.ts #exportCall). */
+/** The exports under way, by their file's key: asked for again, a file's starts over, as its host does (#exportCall). */
 const copying = new Map<string, AbortController>();
 /**
- * Saves the data of the person's own cloud file to this device, as a .zip that needs no Alto to read and that none opens as a file (workers/cloud/identity/accounts/export.ts).
+ * Saves the data of the person's own cloud file to this device, as a .zip that needs no Alto to read and that none opens as a file.
  * Answers once it is under way: a large one takes minutes, longer than Browse waits, so Alto itself says so meanwhile, and how it ended.
  */
 export async function downloadListed(key: string): Promise<void> {
@@ -459,8 +459,7 @@ async function saveCopy(did: string, id: string, title: string, stop: AbortContr
   try {
     const copy = await fileCopy(did, id, stop.signal);
     const zip = await copy.blob().catch(() => undefined);
-    // One cut off by a restart of the file's host ends like a whole one: only a whole .zip ends in its closing record
-    // (workers/cloud/platform/zip.ts).
+    // One cut off by a restart of the file's host ends like a whole one: only a whole .zip ends in its closing record.
     const end = zip && new DataView(await zip.slice(-22).arrayBuffer());
     if (stop.signal.aborted) return;
     if (!zip || !end || end.byteLength < 22 || end.getUint32(0) !== 0x504b0506) return say(`The export of ${title} was cut off. Try again.`, true);
@@ -795,7 +794,7 @@ type Did<O extends ShellRequestOp<"alto:files-do">> = ShellRequestOpReply<"alto:
 /**
  * alto.files.rename / move / delete / share / fork / trash / restore / emptyTrash / addToHome, and folders (mkdir, folder,
  * rmdir), for the Files app only. A file is named by the key alto.files.all() gave it. Throws a CloudError the app shows.
- * `own`: any other app, on one of its own files (src/runtime/sandbox/messages/sdk-handler.ts gives its key): rename, move, delete and share alone.
+ * `own`: any other app, on one of its own files (the SDK handler gives its key): rename, move, delete and share alone.
  */
 export async function filesChange(self: string, msg: Record<string, unknown>, ops: FilesOps, own = false): Promise<Record<string, unknown>> {
   const op = str(msg.op);
@@ -862,8 +861,8 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     return { folder: { ...r.folder, host: CLOUD } } satisfies Did<"mkdir">;
   }
   if (op === "home") {
-    // Add to Home: an icon there for a file (by its key) or a folder (by its host and id), which opens it (shell/home/layout.ts
-    // HomePin). Home keeps its name and where it is, nothing of what is in it. `added`: false when it was there already.
+    // Add to Home: an icon there for a file (by its key) or a folder (by its host and id), which opens it
+    // (HomePin). Home keeps its name and where it is, nothing of what is in it. `added`: false when it was there already.
     if (typeof msg.id === "string") {
       const host = str(msg.host) ?? CLOUD;
       const { hostFolders, unread } = await ownCloudFolders();
