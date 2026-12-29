@@ -230,6 +230,14 @@ export interface LaunchOptions {
   known?: Promise<boolean>;
   /** CSS px of the start of the app's top row that whoever shows the frame draws over (an app by itself: its mark, src/mini/main.tsx). The app hears it in its hello (alto.markSpace()). */
   markSpace?: number;
+  /**
+   * Under what the app may keep a copy of what the file shows on this device, and show that while the file can't be reached:
+   * asked as each hello is answered, and said in it (the file's `kept`, in no SDK type; an app's own kept copy reads it:
+   * apps/pages/src/kept-copy.ts). The app's storage is the same for everybody on this browser and can't tell who is here
+   * without network; whoever shows the frame can, and answers for it with a key that is this person's and this file's
+   * alone. Default, and undefined: no copy.
+   */
+  keptCopy?: () => Promise<string | undefined>;
 }
 
 /** What a frame may say before it is `known` whose it is: that it painted, which gives it nothing. */
@@ -263,7 +271,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onOffer, onDrawn, onBlank, onAssistantKey }: LaunchHandlers,
-  { startPath, persist = true, covers = false, liveFile, embed, picture = false, untouched = false, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve(), known, markSpace }: LaunchOptions = {},
+  { startPath, persist = true, covers = false, liveFile, embed, picture = false, untouched = false, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve(), known, markSpace, keptCopy }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
   let unseen = (_: Error) => {};
@@ -761,7 +769,10 @@ export function launch(
       const actor = shares ? await moveIn() : undefined;
       if (!actor) {
         const said = await cloudRequest(app, liveFile, msg, gate, embed, currentApp, onOpenFile, watches.agents, looked, press, picture);
-        return markSpace && msg.type === "alto:hello" ? { ...said, markSpace } : said;
+        if (msg.type !== "alto:hello") return said;
+        const file = said.grain as Record<string, unknown> | undefined;
+        const kept = file && (await keptCopy?.());
+        return { ...said, ...(markSpace && { markSpace }), ...(kept && { grain: { ...file, kept } }) };
       }
       await openShare(app, actor, liveFile && (liveFile.title || app.name));
       if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");

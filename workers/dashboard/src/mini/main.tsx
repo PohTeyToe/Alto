@@ -10,7 +10,7 @@ import { type Account, appToken, loadAccount, onSignIn, useAccount } from "../ac
 import { early } from "../account/early";
 import { startOverForNextPerson } from "../account/identity/next-person";
 import { finishSignOut, watchSignOut } from "../account/sign-in/sign-out";
-import { signOutNoted } from "../account/sign-in/signing-out";
+import { onSigningOut, signOutNoted } from "../account/sign-in/signing-out";
 import { resumeHandoff } from "../account/sign-in/sign-in";
 import { backFromSignIn } from "../account/sign-in/sign-in-problem";
 import { tellArrived } from "../account/sign-in/arrived";
@@ -40,7 +40,7 @@ import { startWork, workInFlight } from "../shell/tabs/work";
 import { failed } from "../shell/panels/say";
 import { cleanAppPath } from "../shell/tabs/navigation/location";
 import { miniAt, ownPage, readAddress, writeAddress } from "./apps";
-import { opensHere } from "./opens";
+import { keepsCopy, opensHere } from "./opens";
 import { keepLast, lastFile } from "./last";
 import { askServerNext, signInHere } from "./kept-page";
 import { chromeWanted, onChromeWanted, OPEN_HERE, wantMenu, watchWanted } from "./wanted";
@@ -58,6 +58,10 @@ type View = { open: Open } | { problem: string } | { none: true };
 /** Whether `was`, who was here last, is the one signed in now: what a frame started for them waits for. With nobody to ask (no network), it is them, as everywhere in Alto, unless another tab knows better by then. */
 const samePerson = (was: string): Promise<boolean> =>
   loadAccount().then((now) => (now.status === "signed-in" ? now.user.id === was : now.status === "unavailable" && !!now.unreachable && personHere() === was && !signOutNoted()));
+
+/** A sign-out begun in any tab, as this page hears of it (start). */
+const notedHeard = new Set<() => void>();
+const onNoted = (fn: () => void) => (notedHeard.add(fn), () => void notedHeard.delete(fn));
 
 /** `whose`: who was here last, for whom the page starts on `first` before it is read who is signed in, and `known`, whether that is them (samePerson): both once, as the page starts. A frame begun after somebody was read needs it no more: they are the owner then. */
 function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: Promise<boolean> }) {
@@ -100,7 +104,10 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
     return () => window.removeEventListener(OPEN_HERE, other);
   }, []);
   useEffect(() => void (document.title = title && title !== app.name ? `${title} · ${app.name}` : app.name), [title]);
-  const signedOut = account.status === "signed-out" || (account.status === "unavailable" && !account.unreachable);
+  // Without network nobody can be read as signed out, and a sign-out begun in another tab reaches this page only as its
+  // note (signing-out.ts): from then on nothing of theirs shows here, a page from a kept copy least of all.
+  const noted = useSyncExternalStore(onNoted, () => signOutNoted()?.user);
+  const signedOut = account.status === "signed-out" || (account.status === "unavailable" && (!account.unreachable || noted !== undefined));
   return (
     <div className="mini">
       <main className="mini-page">
@@ -256,7 +263,7 @@ function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open
           onRestart: again,
           onOpenFile: (id) => void import("./find").then((m) => m.openFile(app, id)),
         },
-        { startPath: page.current, liveFile, paints: true, covers: true, hold: startWork, known, markSpace: MARK_SPACE },
+        { startPath: page.current, liveFile, paints: true, covers: true, hold: startWork, known, markSpace: MARK_SPACE, keptCopy: () => keepsCopy(liveFile) },
       );
       // Not them after all: the frame goes, with nothing said to it, and this page starts as it would for anybody.
       void known?.then((theirs) => !theirs && !over && onOther());
@@ -315,6 +322,7 @@ function start() {
   pinViewport();
   warmSandbox();
   watchWanted();
+  onSigningOut(() => notedHeard.forEach((fn) => fn()));
   const at = readAddress(app, location);
   const was = lastFile(app);
   const id = at.file ?? was;

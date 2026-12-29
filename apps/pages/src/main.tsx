@@ -75,6 +75,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type LiveWorkerProfile } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { ago } from "alto-ui/ago";
 import { useAppName } from "alto-ui/app-name";
 import { inTime } from "alto-ui/in-time";
 import { ownKept } from "alto-ui/own-kept";
@@ -114,6 +115,7 @@ import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type 
 import { Peers, whereNow, type Cursor } from "./peers";
 import { useNamed } from "./named";
 import { Find } from "./find";
+import { dropCopy, keepCopy, keepsCopy, onLeft, readCopy, type Copy } from "./kept-copy";
 import { usePrefs, type Prefs } from "./prefs";
 import { Settings } from "./settings";
 import { reach } from "./reach";
@@ -2757,12 +2759,17 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
 }
 
 /** `onSettled`: the page has the file's state, or its word on why it can't come. */
-function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void }) {
+function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string; onSettled: () => void }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const [files] = useState(() => new PageFiles(worker));
   const { state: served, getState, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   // A file still served by a build from before pages had files, or could be skills, says none.
   const state = useMemo(() => served && { ...served, files: served.files ?? {}, skill: served.skill ?? null, look: served.look ?? {} }, [served]);
+  // The copy kept of the page (kept-copy.ts), where one may be: written as the file says what is on it, and gone once the
+  // file refuses the person for good. It shows when the file can't be reached as the page opens (App).
+  useEffect(() => void (keeps && state && keepCopy(keeps, { ...state, peers: [] })), [keeps, state]);
+  const refused = connection.degraded && connection.status === "stopped";
+  useEffect(() => void (keeps && refused && dropCopy(keeps)), [keeps, refused]);
   /** Where this page's person is in it, as last said to the file: said again only when it moves, a moment after it does. */
   const placed = useRef<{ where?: Where; timer?: ReturnType<typeof setTimeout> }>({});
   // This page says it is here as it attaches (the host's contextChanged): `tab` is its own name for itself, so it knows
@@ -2947,6 +2954,23 @@ function TemplatePage({ template, onSettled }: { template: Template; onSettled: 
   return <Sheet file={`template:${template.name}`} state={state} canEdit={false} owned={false} people={[]} away={[]} onMembers={none} cursors={[]} onWhere={none} who={(id) => ({ id, me: false })} self={{ id: "", me: true }} send={async () => false} onNamed={async () => false} onComment={none} onResolve={none} onUncomment={none} onRecomment={none} onReact={none} say={none} onDuplicate={none} onDelete={none} onMake={none} onChange={async () => {}} onShare={none} editor={editor} />;
 }
 
+/**
+ * The page from the copy kept on this device (kept-copy.ts), while its file can't be reached: only to read, and it says
+ * what it is and from when for as long as it shows. `onAgain`: asks the file again.
+ */
+function KeptPage({ file, copy, onAgain, onSettled }: { file: string; copy: Copy<State>; onAgain: () => void; onSettled: () => void }) {
+  const editor = useRef<Editor>(undefined);
+  useEffect(onSettled, [onSettled]);
+  const none = () => {};
+  const says = useMemo((): Toast[] => [{ id: copy.at, busy: true, text: "Offline: a copy kept on this device", detail: `From ${ago(copy.at)}. It can't be changed until Alto reaches the page.`, action: { label: "Try again", run: onAgain, stays: true } }], [copy.at, onAgain]);
+  return (
+    <>
+      <Sheet file={file} state={copy.value} canEdit={false} owned={false} people={[]} away={[]} onMembers={none} cursors={[]} onWhere={none} who={(id) => ({ id, me: false })} self={{ id: "", me: true }} send={async () => false} onNamed={async () => false} onComment={none} onResolve={none} onUncomment={none} onRecomment={none} onReact={none} say={none} onDuplicate={none} onDelete={none} onMake={none} onChange={async () => {}} onShare={none} editor={editor} />
+      <Toasts toasts={says} />
+    </>
+  );
+}
+
 /** The page's shape while it is on its way: what was over its title, its title and its blocks, each where it will be. */
 function Wait({ shape }: { shape?: Shape }) {
   const [prefs] = usePrefs();
@@ -3046,15 +3070,28 @@ function App() {
   const [shown, setShown] = useState<Awaited<ReturnType<typeof start>>>();
   const [settled, setSettled] = useState(false);
   const [shape, setShape] = useState<Shape>();
-  useEffect(() => void start((file) => setShape(shapeOf(file))).then(setShown), []);
+  /** Each time the file is asked for: as the page starts, and again while a kept copy shows in its place. */
+  const [turn, setTurn] = useState(0);
+  useEffect(() => void start((file) => setShape(shapeOf(file))).then(setShown), [turn]);
+  const again = useCallback(() => setTurn((n) => n + 1), []);
+  const away = !!shown?.copy;
+  useEffect(() => {
+    if (!away) return;
+    const asks = setInterval(again, AGAIN_MS);
+    addEventListener("online", again);
+    const off = onLeft(() => setShown((now) => now && { ...now, copy: undefined }));
+    return () => (clearInterval(asks), removeEventListener("online", again), off());
+  }, [away, again]);
   const settle = useCallback(() => setSettled(true), []);
   return (
     <div className="load">
       <SkeletonReveal loading={!shown?.problem && !settled} skeleton={<Wait shape={shape} />}>
         {shown?.worker ? (
-          <Page worker={shown.worker} onSettled={settle} />
+          <Page worker={shown.worker} keeps={shown.keeps} onSettled={settle} />
         ) : shown?.template ? (
           <TemplatePage template={shown.template} onSettled={settle} />
+        ) : shown?.copy ? (
+          <KeptPage file={shown.file!} copy={shown.copy} onAgain={again} onSettled={settle} />
         ) : (
           shown?.problem && (
             <div className="alone" role="alert">
@@ -3067,22 +3104,34 @@ function App() {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks; with none, in a card of Alto's, the template it asks to see. `onFile`: which it is, as soon as that is known. */
-async function start(onFile: (id: string) => void): Promise<{ worker?: LiveWorker; template?: Template; problem?: string }> {
+/** How often a file that can't be reached is asked again while its kept copy shows. */
+const AGAIN_MS = 10_000;
+/** What Alto says when it can't reach the file or the person's account now: it may well be there. Any other no is the file's own. */
+const awayNow = (e: unknown) => e instanceof CloudError && (e.code === "unreachable" || e.code === "no-answer");
+
+/**
+ * The file Alto opened the app on, or one the person picks; with none, in a card of Alto's, the template it asks to see. `onFile`: which it is, as soon as that is known.
+ * `keeps`: where a copy of the page may be kept (kept-copy.ts). `copy`, of `file`: the one to show, as the file can't be reached now.
+ */
+async function start(onFile: (id: string) => void): Promise<{ worker?: LiveWorker; keeps?: string; template?: Template; problem?: string; file?: string; copy?: Copy<State> }> {
   const template = await templateOnCard(templateNamed);
   if (template) return { template };
   let id: string | undefined;
+  let keeps: string | undefined;
   try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Pages" }))?.ids[0];
+    const file = await alto.liveFile();
+    keeps = keepsCopy(file);
+    id = file?.actor ?? (await alto.files.open({ kind: "Pages" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Pages from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open a page from Alto's Home." };
   onFile(id);
   try {
-    return { worker: await alto.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id), keeps };
   } catch (e) {
-    return { problem: errorText(e) };
+    if (keeps && !awayNow(e)) dropCopy(keeps);
+    return { problem: errorText(e), file: id, copy: keeps && awayNow(e) ? await readCopy<State>(keeps) : undefined };
   }
 }
 
