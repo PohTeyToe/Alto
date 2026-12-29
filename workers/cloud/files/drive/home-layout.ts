@@ -94,14 +94,15 @@ export class HomeRecords {
         if (refused.includes(`s|${iconOf(w.k)}`)) refused.push(w.k);
         continue;
       }
-      const held = this.#row(w.k) ?? gone;
+      const row = this.#row(w.k);
+      const held = row ?? gone;
       const by: By = { device, clock: w.clock };
       if (held && !stands({ at: w.at, by }, { at: Number(held.at), by: { device: String(held.device), clock: Number(held.clock) } }, 0)) continue;
       if (w.k.startsWith("s|") && w.v === GONE) {
         room += this.#remove(iconOf(w.k), w.at, rev);
         continue;
       }
-      if (!this.#row(w.k) && room-- <= 0) {
+      if (!row && room-- <= 0) {
         room = 0;
         refused.push(w.k);
         continue;
