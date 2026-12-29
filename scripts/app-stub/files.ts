@@ -5,11 +5,9 @@
 // editor, one of theirs shared with five people, one shared by link, and one of theirs whose app isn't here (install); with them the apps here, two drafts, what of it all is on Home, and New app. Open in its app, Share and New are the shell's own windows:
 // they stay refused, as outside Alto.
 import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../../packages/sdk/src/index.ts";
-import type { SpendLimit } from "../../packages/ai/src/limits.ts";
+import { LIMIT_PRESETS, formatLimit, type SpendLimit } from "../../packages/ai/src/limits.ts";
 import type { AppConnection, AppPermission, AppTool } from "alto-ui/app-info/says";
-import type { StubPage } from "./vite.ts";
 
-declare const __ALTO_STUB__: StubPage;
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -125,12 +123,12 @@ const updates: Record<string, { mode?: string; status?: string; error?: string; 
   index.apps.map((a) => [a.key, a.name === "Notes" ? {} : { mode: a.name === "Docs" ? "ask" : "auto", lastCheck: now - 2 * HOUR, channel: "stable", channels: a.name === "Docs" ? ["stable", "beta"] : ["stable"], feed: `https://alto-os.com/apps/${a.name.toLowerCase()}/feed.json`, ...(a.name === "Docs" ? { available: "0.0.19 (19)", status: "Update available: 0.0.19 (19)." } : { updated: { from: "0.0.8 (8)", to: `${a.version}`, at: now - 3 * DAY } }) }]),
 );
 updates["app:board"] = { ...updates["app:board"], status: "Couldn't reach example.com.", error: "Couldn't reach example.com." };
-const limitChoice = (limit: SpendLimit) => ({ limit, label: limit === null ? "No limit" : `$${Number.isInteger(limit) ? limit : limit.toFixed(2)}/day` });
+const limitChoice = (limit: SpendLimit) => ({ limit, label: formatLimit(limit) });
 /** What each app may use: Docs was allowed AI up to $20 a day, Slides refused it, Board asks for GitHub, and the others ask for nothing. */
 const AI = { cap: "ai", name: "AI", detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to about the daily limit you set. Alto estimates the cost, and each app has its own limit." };
 const permissions: Record<string, AppPermission[]> = {
   "app:docs": [
-    { ...AI, state: "granted", spend: { ...limitChoice(20), spent: "$0.42", choices: [...__ALTO_STUB__.limits, null].map(limitChoice) } },
+    { ...AI, state: "granted", spend: { ...limitChoice(20), spent: "$0.42", choices: [...LIMIT_PRESETS, null].map(limitChoice) } },
     { cap: "notifications", name: "Notifications", detail: "Its notices reach the devices where you turned notifications on, even with Alto closed, under its name.", state: "asks" },
   ],
   "app:slides": [{ ...AI, state: "denied" }],

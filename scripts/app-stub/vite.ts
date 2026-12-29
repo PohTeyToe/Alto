@@ -1,14 +1,13 @@
 import { join, resolve } from "node:path";
 import { createServer, normalizePath, type Plugin } from "vite";
 import { backendReactShim } from "../../apps/static-app.vite.ts";
-import { LIMIT_PRESETS } from "../../packages/ai/src/limits.ts";
 import type { backendModules } from "../../workers/cloud/runtime.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
 
-export type StubPage = { className?: string; startPage: boolean; limits: typeof LIMIT_PRESETS };
+export type StubPage = { className?: string; startPage: boolean };
 
-export async function stubServer(app: string, page: Omit<StubPage, "limits">, shellDoor: Plugin, doors: Plugin) {
+export async function stubServer(app: string, page: StubPage, shellDoor: Plugin, doors: Plugin) {
   // The platform's module (alto.js) around the app's (app.js), as backendModules() makes them.
   let modules: ReturnType<typeof backendModules>;
   const facetModules: Plugin = {
@@ -49,7 +48,7 @@ export function ask<T>(type: string, data: Record<string, unknown> = {}, timeout
     logLevel: "warn",
     server: { strictPort: false },
     resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub/client.ts") }] },
-    define: { __ALTO_STUB__: JSON.stringify({ ...page, limits: LIMIT_PRESETS } satisfies StubPage) },
+    define: { __ALTO_STUB__: JSON.stringify(page satisfies StubPage) },
     plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(page.className ? [doors] : [])],
   });
 
