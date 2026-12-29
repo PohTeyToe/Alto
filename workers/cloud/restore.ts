@@ -26,7 +26,8 @@ import { appRunner, storageDid, type StorageDid } from "./did-alias";
 import type { Deployed } from "./deploy";
 import { fileAt } from "./drive";
 import { instanceName } from "./routing";
-import { log, type Env } from "./worker";
+import { log } from "./platform/log";
+import type { Env } from "./platform/config";
 
 /** How far back Cloudflare keeps a Durable Object's history. */
 const HISTORY_MS = 30 * 86400_000;

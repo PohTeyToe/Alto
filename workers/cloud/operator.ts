@@ -28,7 +28,9 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./did-alias";
 import { fail, json } from "./answers";
-import { log, type Env, type Invite } from "./worker";
+import { log } from "./platform/log";
+import type { Env } from "./platform/config";
+import type { Invite } from "./files/sharing/inbox";
 import { notYet, type Closing } from "./closing";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { deleteSession, removeHost } from "./agentbase";

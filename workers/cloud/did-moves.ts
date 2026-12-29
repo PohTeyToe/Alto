@@ -50,7 +50,9 @@ import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDid
 import { setAside } from "./did-alias";
 import { MOVE_HOLD_MS } from "./move-times";
 import { countedFrom, firstPartyMove, type KnownHead, type LoggedEntry } from "./recovery-log";
-import { didFetcher, log, type Env } from "./worker";
+import { didFetcher } from "./identity/did/documents";
+import { log } from "./platform/log";
+import type { Env } from "./platform/config";
 
 /**
  * Whether a did:key's op begins a move here. Off since Dec 24, 2026: whoever has a copy of the key could take the app to an

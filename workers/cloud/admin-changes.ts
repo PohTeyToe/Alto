@@ -21,7 +21,10 @@
 import { appRunner, keptDid, publicDid, storageDid } from "./did-alias";
 import { fileAtAddress, type Sql } from "./drive";
 import { fail, json } from "./answers";
-import { jsonBody, log, shellOrigins, type Env, type Notice } from "./worker";
+import { jsonBody } from "./runtime/requests";
+import { log } from "./platform/log";
+import { shellOrigins, type Env } from "./platform/config";
+import type { Notice } from "./files/sharing/inbox";
 import { randomId } from "./b64";
 import { addressPath } from "../dashboard/src/lib/address";
 import { cleanHandle } from "../dashboard/src/lib/handles";

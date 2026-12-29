@@ -23,7 +23,9 @@ import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type Seal
 import { b64 } from "./b64";
 import { consistencyProof, inclusionProof, leafHash, openCheckpoint, rootOf, signCheckpoint, unb64, verifyConsistency, verifyInclusion, vkeyOf, type Hash } from "./tlog";
 import { SET_TIMES } from "./move-times";
-import { didFetcher, log, type Env } from "./worker";
+import { didFetcher } from "./identity/did/documents";
+import { log } from "./platform/log";
+import type { Env } from "./platform/config";
 
 /** The log's name: its checkpoints' origin and its key's name. */
 export const RECOVERY_LOG_ORIGIN = "alto-os.com/recovery-log";
