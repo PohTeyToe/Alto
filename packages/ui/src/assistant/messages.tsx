@@ -103,7 +103,7 @@ function useWriting(turns: Turn[]): boolean {
 }
 
 /** What draws Markdown is a good part of an app's code, so it comes once the chat is open. Until then, and without it, words are drawn as they were written. */
-const markdown = () => import("../markdown").then((m) => ({ default: m.Markdown }), () => ({ default: Plain }));
+const markdown = () => import("../markdown/markdown").then((m) => ({ default: m.Markdown }), () => ({ default: Plain }));
 const Markdown = lazy(markdown);
 const Plain = ({ text }: { text: string }) => (
   <div className="prose">

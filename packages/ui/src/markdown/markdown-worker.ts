@@ -4,7 +4,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { addressed, bounded } from "./markdown-limits";
-import { answers } from "./markdown/within";
+import { answers } from "./within";
 
 const reader = unified().use(remarkParse).use(remarkGfm).use(addressed).use(remarkRehype, { allowDangerousHtml: true }).use(bounded);
 answers((text: string) => reader.runSync(reader.parse(text)));

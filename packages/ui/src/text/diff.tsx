@@ -7,7 +7,7 @@ import { diffWordsWithSpace, structuredPatch } from "diff";
 import { memo, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../controls/cn";
 import { tooLargeToDiff } from "./diff-counts";
-import { hasMarks, MARKS_NOTE, showMarks } from "../hidden-marks";
+import { hasMarks, MARKS_NOTE, showMarks } from "../markdown/hidden-marks";
 
 export interface DiffLine {
   kind: "hunk" | "add" | "del" | "same";

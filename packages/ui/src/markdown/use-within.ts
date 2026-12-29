@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { within } from "./markdown/within";
+import { within } from "./within";
 
 /** What there is to show: `now`, made by the page itself, or what a worker is asked, and what the page makes of its answer as it comes. */
 export type Job<Made> = { now: Made | undefined } | { ask: unknown; made: (answer: never) => Made | undefined };

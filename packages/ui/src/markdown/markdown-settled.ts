@@ -2,7 +2,7 @@
 // closed in any order, and what a browser makes of that can take it minutes. So a parser that does as a browser does reads
 // it here, in the worker, and it goes to the page as what came of it: each tag closed, and no more than a page draws.
 import { defaultTreeAdapter, type DefaultTreeAdapterTypes, parseFragment, serialize } from "parse5";
-import { counting, HTML_MAX, shaped } from "../markdown-limits";
+import { counting, HTML_MAX, shaped } from "./markdown-limits";
 
 type Attrs = Parameters<typeof defaultTreeAdapter.createElement>[2];
 /** How many places a cell takes one way, as a browser reads it: `most` it is, and a row's "0" is all there are. */
