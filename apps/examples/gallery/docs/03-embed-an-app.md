@@ -25,7 +25,7 @@ If you already have a compatible site and a signed bundle, install `@alto-os/she
 
 ## 2. Write the app
 
-Save this as `hello/index.html`. This app has no framework, external assets or stored data.
+Save this as `hello/index.html`. This app has no framework or stored data.
 
 ```html hello/index.html
 <!doctype html>
@@ -51,14 +51,18 @@ Save this as `hello/index.html`. This app has no framework, external assets or s
     Guests
     <output aria-label="Guests">0</output>
     <button>Add guest</button>
-    <script>
-      const count = document.querySelector("output");
-      document.querySelector("button").onclick = () => {
-        count.value = String(Number(count.value) + 1);
-      };
-    </script>
+    <script type="module" src="counter.js"></script>
   </body>
 </html>
+```
+
+Save this as `hello/counter.js` beside it.
+
+```js hello/counter.js
+const count = document.querySelector("output");
+document.querySelector("button").onclick = () => {
+  count.value = String(Number(count.value) + 1);
+};
 ```
 
 ## 3. Pack it
@@ -206,14 +210,14 @@ This app imports the SDK by its package name, so a plain folder won’t do. Buil
 - **On your site:** when somebody else signs in or out, end the embed with `destroy()` and embed the app again.
 - **In the app:** what you send goes to whoever embeds the app, and what comes back is their word. Send nothing the person wouldn’t tell that website.
 
-In an app of your own, a Content-Security-Policy helps against code that loads something from elsewhere by mistake.
+In an app of your own, a Content-Security-Policy in the page’s `<head>` helps against code that loads something from elsewhere by mistake.
 
 ```html
 <meta http-equiv="Content-Security-Policy"
   content="default-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'">
 ```
 
-It blocks the page’s fetches, images, scripts and other loads from other servers, and forms sent to them. It isn’t a lock. A script in the app can still send data out by navigating its frame, with a link, a download or a new window, over WebRTC, or from a worker loaded from a file.
+It blocks the page’s fetches, images, scripts and other loads from other servers, and forms sent to them. It also blocks inline scripts, so keep the app’s scripts in files of their own. It isn’t a lock. A script in the app can still send data out by navigating its frame, with a link, a download or a new window, over WebRTC, or from a worker loaded from a file.
 
 ## Serve a signed bundle
 
