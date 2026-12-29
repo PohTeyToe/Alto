@@ -35,6 +35,8 @@ declare const __ALTO_STUB_START__: boolean;
 const opened = __ALTO_STUB_START__ || __ALTO_STUB_ACTOR__ ? new URLSearchParams(location.search).get("file") : null;
 const localId = new URLSearchParams(location.search).get("local");
 const signedOut = new URLSearchParams(location.search).has("signedout");
+// ?name=<name>: what the person called the stub's file as they made it, as in Alto's New file dialog.
+const calledIt = new URLSearchParams(location.search).get("name");
 const file: LiveFile = opened
   ? { id: opened, kind: "cloud", primary: false, actor: opened }
   : localId
@@ -42,7 +44,7 @@ const file: LiveFile = opened
     ? { id: localId, kind: "cloud", primary: true, actor: "stub" }
     : { id: localId, kind: "local", primary: true }
   : __ALTO_STUB_ACTOR__
-    ? { id: "stub", kind: "cloud", primary: true, actor: "stub" }
+    ? { id: "stub", kind: "cloud", primary: true, actor: "stub", ...(calledIt && { title: calledIt }) }
     : { id: "stub", kind: "local", primary: true };
 const stub = {
   embeds: [] as ({ app: string; path: string } | { address: string })[],
@@ -151,12 +153,19 @@ const go = (id: string) => {
   location.assign(to);
 };
 if (__ALTO_STUB_START__ || __ALTO_STUB_ACTOR__) {
+  let ownName = file.title ?? "Untitled";
   const entry = (id: string, name: string) => ({ name, folder: "", host: "Alto cloud", shared: false, address: id, actor: id });
   alto.files.list = async () => {
     const { files } = (await (await fetch("/__alto/actors")).json()) as { files: { id: string; title: string }[] };
     // The stub's own file is in no list of the server's: an app without a start page has it first.
-    return [...(__ALTO_STUB_START__ ? [] : [entry("stub", "Stub")]), ...files.map((f) => entry(f.id, f.title))];
+    return [...(__ALTO_STUB_START__ ? [] : [entry("stub", ownName)]), ...files.map((f) => entry(f.id, f.title))];
   };
+  if (!__ALTO_STUB_START__ && !opened) {
+    // As Alto: a person's name for the file (?name=, or a rename) stands over the one its page gives it.
+    let named = !!file.title;
+    alto.files.rename = async (_address, name) => ((named = true), (document.title = ownName = name));
+    alto.setTitle = async (title) => void (document.title = named ? ownName : (ownName = title));
+  }
   const pick = alto.files.open;
   alto.files.open = (async (address?: unknown) => (typeof address === "string" ? go(address) : __ALTO_STUB_START__ ? null : pick())) as typeof alto.files.open;
 }
