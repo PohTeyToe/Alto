@@ -33,7 +33,6 @@ export function fileIndex(
   states: ReadonlyMap<FileHost, ListingState> = new Map(),
   people: Record<string, FilePeople> = {},
 ): FileIndex {
-  const forksByApp = new Map<AppSummary, typeof apps>();
   const ids = [DEVICE, CLOUD, ...savedHosts];
   for (const f of files) if (!ids.includes(f.host)) ids.push(f.host);
   return {
@@ -41,14 +40,7 @@ export function fileIndex(
     folders: folders.map(({ id, host, name, parent, color, icon }) => ({ id, host, name, parent, ...(color ? { color } : {}), ...(icon ? { icon } : {}) })),
     files: files.map((f) => {
       const url = fileUrl(f, location.origin);
-      let forks: typeof apps | undefined;
-      if (mayFork(f)) {
-        forks = forksByApp.get(f.app);
-        if (!forks) {
-          forks = forksOf(f.app, apps);
-          forksByApp.set(f.app, forks);
-        }
-      }
+      const forks = mayFork(f) ? forksOf(f.app, apps) : [];
       return {
         key: f.key,
         title: f.title,

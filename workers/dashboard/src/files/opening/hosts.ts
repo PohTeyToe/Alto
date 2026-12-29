@@ -1,4 +1,5 @@
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { OPEN_LIVE_FILE } from "../../shell/shell-actions";
 import { signedOutOf } from "../../runtime/live-workers/saved-hosts";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import type { InstalledApp } from "../../apps/records/model";
@@ -186,7 +187,7 @@ export async function sayOther(app: InstalledApp, opened: string): Promise<void>
           const at = (actor: string | undefined) => hostInSentence(actor ? hostOf(actor) : DEVICE);
           if (await tellOther({ app, opens: at(now.actor), other: at(other) })) {
             const id = other ? await liveFileForLiveWorker(app, other) : g.id;
-            window.dispatchEvent(new CustomEvent("alto:open-live-file", { detail: id }));
+            window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id }));
           }
         }
         await updateLiveFile(g.id, { without: (await getLiveFile(g.id))?.without?.filter((h) => h !== host) });

@@ -35,7 +35,6 @@ const PROTOCOL_FILES = [
   // What an app's page hears through the kit: the shell names the account's changes from a variable (account/session.ts onSignIn).
   "packages/ui/src",
   "workers/dashboard/src/runtime/sandbox",
-  "workers/dashboard/src/shell/shell-actions.ts",
   "workers/dashboard/src/lib/did-moves.ts",
   "workers/dashboard/src/apps/updates/updates.ts",
   "workers/dashboard/src/lib/origins.ts",
@@ -45,12 +44,6 @@ const PROTOCOL_FILES = [
 // Internal strings used only for database names, dashboard events, Web Locks and localStorage keys.
 const NON_WIRE_STRINGS = new Set([
   "alto:asked",
-  "alto:open-agent-session",
-  "alto:open-draft",
-  "alto:open-live-file",
-  "alto:open-share",
-  "alto:open-start",
-  "alto:quick-open",
   "alto:running:",
   "alto:version",
 ]);

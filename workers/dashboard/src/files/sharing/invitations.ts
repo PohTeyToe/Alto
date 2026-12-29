@@ -1,21 +1,10 @@
+import type { Invite } from "../../../../cloud/files/sharing/inbox";
 import { noAnswer } from "../../platform/cloud/refusal";
 import { fileName } from "../../lib/shown-name";
 import { CloudError, cloudJson } from "../../platform/cloud/request";
 import { dropCloudTreeCache } from "../listing/cloud-cache";
 
-/** A file someone shared with this person that waits on their answer (workers/cloud/files/sharing/inbox.ts Invite). */
-export interface Invite {
-  app: string;
-  id: string;
-  role: "editor" | "viewer";
-  by: string;
-  /** The sender's handle, their verified account. */
-  byHandle?: string;
-  /** The file's name, as it shows. */
-  title?: string;
-  at: number;
-  expiresAt: number;
-}
+export type { Invite };
 
 /** The shares waiting on this person's answer: none where there is no cloud. */
 export async function invites(): Promise<Invite[]> {

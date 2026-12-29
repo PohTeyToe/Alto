@@ -3,7 +3,7 @@
 // The same calls an app's alto.agents makes (agent-start.ts), without its sheets: the person picks here, in Alto's own
 // menu. A session started or joined here has the file open as editor and its agent hears it (its channel), as
 // alto.agents.start and attach do.
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { getApp, onAppsChanged } from "../../apps/records/store";
 import type { InstalledApp } from "../../apps/records/model";
 import { guestOf, useAccount } from "../../account/session";
@@ -239,12 +239,18 @@ export function usePinnedAgents(signedIn: boolean, file: TabFile | null): Pinned
 }
 
 /** The person's live sessions in the Alto cloud, read again as `on` turns true: Search finds them by name. */
-export function useLiveSessions(on: boolean): { sessions: PlacedSession[]; /** They weren't read yet. */ coming: boolean; /** They can't be read now. */ failed: boolean } {
+export function useLiveSessions(on: boolean): { sessions: PlacedSession[]; /** They are being read. */ coming: boolean; /** They can't be read now. */ failed: boolean } {
   const { sessions } = useSyncExternalStore(on ? listen : noop, none, none);
+  // Whether the read this search began is over: one from before may lack a session made since, or have failed.
+  const [done, setDone] = useState(false);
   useEffect(() => {
-    if (on) void refresh();
+    if (!on) return;
+    let stale = false;
+    setDone(false);
+    void refresh().then(() => !stale && setDone(true));
+    return () => void (stale = true);
   }, [on]);
-  return { sessions: on ? sessions.filter((s) => s.ended === undefined && s.where === undefined) : [], coming: on && !read && !unread, failed: on && unread };
+  return { sessions: on ? sessions.filter((s) => s.ended === undefined && s.where === undefined) : [], coming: on && !done, failed: on && done && unread };
 }
 
 /** Session `id` pinned to the top bar, or not; the bar shows it once read again. */

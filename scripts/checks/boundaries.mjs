@@ -6,7 +6,7 @@ const ref = process.argv[2] ?? "HEAD";
 const kit = "packages/ui/src/kit";
 const protocol = "packages/protocol/src";
 const cloud = "workers/cloud";
-const dashboard = "workers/dashboard/src";
+const dashboard = "workers/dashboard";
 const appModule = /^apps\/([^/]+)\/(src|backend|shared)(?:\/|$)/;
 
 function targetOf(file, spec) {

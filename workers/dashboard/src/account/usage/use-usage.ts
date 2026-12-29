@@ -23,6 +23,8 @@ export interface Usage {
 const APPS = 3;
 const share = (used: number, limit: number) => Math.min(Math.max(1 - used / limit, 0), 1);
 
+/** Read again as the page is looked at again, when it was read longer ago than this: what was used since shows. */
+const OLD_MS = 5 * 60_000;
 let kept: { who: string; usage: Usage } | undefined;
 let reading: { who: string; done: Promise<void> } | undefined;
 const listeners = new Set<() => void>();
@@ -56,14 +58,25 @@ export function readUsage(fresh = false): Promise<void> {
 }
 
 const again = () => void readUsage().catch(() => {});
+let looked = 0;
+const lookedAt = () => {
+  if (document.visibilityState !== "visible" || Date.now() - looked < OLD_MS) return;
+  looked = Date.now();
+  void readUsage(true).catch(() => {});
+};
 let offAi: (() => void) | undefined;
 function listen(fn: () => void): () => void {
   listeners.add(fn);
-  offAi ??= onCloudAiChanged(again);
+  if (!offAi) {
+    offAi = onCloudAiChanged(again);
+    looked = Date.now();
+    document.addEventListener("visibilitychange", lookedAt);
+  }
   return () => {
     listeners.delete(fn);
     if (listeners.size) return;
     offAi?.();
+    document.removeEventListener("visibilitychange", lookedAt);
     offAi = undefined;
   };
 }

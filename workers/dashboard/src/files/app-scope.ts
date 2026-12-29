@@ -6,7 +6,7 @@
 // (another app's file, one they can't reach, an address that names nothing) gets the one answer "no-file", but while a
 // host that may have it doesn't answer: "unreachable". Other
 // apps' files reach an app only as names and links (linksFor), once the person allowed it that ("names", permissions.ts).
-import { byName } from "alto-ui/files";
+import { byName, moveTargets } from "alto-ui/files";
 import { getApp, listApps } from "../apps/records/store";
 import type { AppSummary, InstalledApp } from "../apps/records/model";
 import { assistantNow } from "../agents/assistant/assistant";
@@ -173,10 +173,10 @@ export async function ownFolderId(path: string): Promise<string | undefined> {
 export async function ownFolders(): Promise<{ id: string; path: string }[]> {
   const { hostFolders, unread } = await ownCloudFolders();
   if (unread) throw filesUnread();
-  return hostFolders
-    .filter((f) => f.host === CLOUD)
-    .map((f) => ({ id: f.id, path: folderPath(hostFolders, f.id) }))
-    .sort((a, b) => a.path.localeCompare(b.path));
+  // In the order Files and Library have them.
+  return moveTargets({ folders: hostFolders }, CLOUD)
+    .filter((f) => f.id)
+    .map((f) => ({ id: f.id, path: folderPath(hostFolders, f.id) }));
 }
 
 /**

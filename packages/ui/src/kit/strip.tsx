@@ -1,5 +1,5 @@
 import { Tabs, TabsList, TabsTab } from "@ui-sdk/react/tabs";
-import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cx } from "./cx";
 import { ScrollFade } from "./scroll-fade";
 
@@ -10,13 +10,11 @@ export interface StripItem {
   label?: string;
   end?: ReactNode;
   fixed?: boolean;
-  /** The surface shared by the tab and its Close. */
-  frame?: Pick<ComponentProps<"div">, "ref" | "className" | "onPointerMove">;
 }
 
 // An entry of its own, with strip.css, so Alto's shell loads it without the rest of the kit.
-/** The tabs of a TabStrip (tabs.tsx), and of the panels beside the shell's own pages. They get narrower as there are more, then scroll; `named`: each is as wide as its name. `add`: what is after the last one. */
-export function Strip({ label, tabs, value, onChange, named, add }: { label: string; tabs: StripItem[]; value: string; onChange: (id: string) => void; named?: boolean; add?: ReactNode }) {
+/** The tabs of a TabStrip (tabs.tsx), which get narrower as there are more, then scroll. `add`: what is after the last one. */
+export function Strip({ label, tabs, value, onChange, add }: { label: string; tabs: StripItem[]; value: string; onChange: (id: string) => void; add?: ReactNode }) {
   // The open one comes into sight. scrollIntoView would scroll what the strip is in too.
   const strip = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -27,12 +25,12 @@ export function Strip({ label, tabs, value, onChange, named, add }: { label: str
     scroller.scrollLeft += Math.min(0, tab.left - box.left) + Math.max(0, tab.right - box.right);
   }, [value, tabs.length]);
   return (
-    <div ref={strip} className={cx("tabstrip", named && "is-named")}>
+    <div ref={strip} className="tabstrip">
       <ScrollFade x>
         <Tabs value={value} onValueChange={(id: string | null) => id !== null && onChange(id)}>
           <TabsList aria-label={label}>
             {tabs.map((tab) => (
-              <div key={tab.id} {...tab.frame} role="presentation" className={cx("doctab", tab.fixed && "is-fixed", tab.frame?.className)} data-open={tab.id === value || undefined}>
+              <div key={tab.id} role="presentation" className={cx("doctab", tab.fixed && "is-fixed")} data-open={tab.id === value || undefined}>
                 <TabsTab value={tab.id} aria-label={tab.label}>
                   {tab.body}
                 </TabsTab>

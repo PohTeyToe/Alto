@@ -153,7 +153,7 @@ Some names you’ll see in the implementation are internal bookkeeping. Don’t 
 
 - `alto:boot` and `alto:link` are identifiers used for preliminary context and link handling. The boot process also uses a lock with the first name.
 - `alto:parent`, `alto:unchecked` and `alto:on-restart` concern the page’s parent check and restart handler.
-- `alto:open:` and `alto:embed:v1:` are prefixes for locks and host cache records. `alto:open-new-app` and `alto:open-fork` are events inside the shell.
+- `alto:open:` and `alto:embed:v1:` are prefixes for locks and host cache records.
 
 The shell also supports device-local storage on behalf of an app. `alto:keep` saves values. `alto:keep-ask` and `alto:keep-ask:reply` retrieve them. `alto:keep-key`, `alto:keep-key-ask` and `alto:keep-key-ask:reply` serve a device key for that app and signed-in person. These mechanisms don’t synchronize data between devices.
 
