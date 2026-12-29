@@ -396,19 +396,28 @@ function inlineHtml(b: Loose): string {
 /** Blocks as HTML: rows of a list in their `ul` or `ol`, one inside another where set in. */
 export function toHtml(blocks: Loose[]): string {
   let out = "";
-  /** The lists that are open, outermost first. */
-  const open: string[] = [];
-  const shut = (to: number) => {
-    while (open.length > to) out += `</${open.pop()}>`;
+  /** Each list keeps its last item open for nested lists. A selection can start at any indent. */
+  const open: { indent: number; tag: string }[] = [];
+  const shut = (indent: number, tag?: string) => {
+    while (open.length) {
+      const list = open.at(-1)!;
+      if (list.indent < indent) break;
+      out += "</li>";
+      if (list.indent === indent && list.tag === tag) break;
+      out += `</${list.tag}>`;
+      open.pop();
+    }
   };
   for (const b of blocks) {
     if (LISTS.includes(b.kind)) {
       const tag = b.kind === "number" ? "ol" : "ul";
-      const depth = (b.indent ?? 0) + 1;
-      shut(depth);
-      if (open.length === depth && open[depth - 1] !== tag) shut(depth - 1);
-      while (open.length < depth) out += `<${open[open.push(tag) - 1]}>`;
-      out += `<li>${b.kind === "todo" ? `<input type="checkbox"${b.checked ? " checked" : ""} disabled> ` : ""}${inlineHtml(b)}</li>`;
+      const indent = b.indent ?? 0;
+      shut(indent, tag);
+      if (open.at(-1)?.indent !== indent) {
+        open.push({ indent, tag });
+        out += `<${tag}>`;
+      }
+      out += `<li>${b.kind === "todo" ? `<input type="checkbox"${b.checked ? " checked" : ""} disabled> ` : ""}${inlineHtml(b)}`;
       continue;
     }
     shut(0);
