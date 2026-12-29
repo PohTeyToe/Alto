@@ -59,6 +59,8 @@ while read -r _ local_sha remote_ref remote_sha; do
   # The checks run side by side.
   node scripts/check-exports.mjs "$local_sha" &
   exports=$!
+  node scripts/checks/boundaries.mjs "$local_sha" &
+  boundaries=$!
   node packages/cli/scripts/sync-board.mjs --verify "$local_sha" &
   board=$!
   # The working tree's too: the Alto CLI packs as the deploy packs it (packages/cli/scripts/site.mjs), in a second or
@@ -202,6 +204,7 @@ while read -r _ local_sha remote_ref remote_sha; do
     status=1
   fi
   wait "$exports" || status=1
+  wait "$boundaries" || status=1
   wait "$board" || status=1
   wait "$pack" || status=1
   wait "$coverage" || status=1
