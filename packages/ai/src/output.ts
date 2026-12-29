@@ -3,7 +3,7 @@ import { tokenCount, isRecord } from "./usage.ts";
 /** What one AI call writes when it sets no maxOutputTokens, and what a running call is then held for. */
 export const DEFAULT_OUTPUT_TOKENS = 4096;
 
-/** The most output tokens Alto's cloud lets a call ask for: Claude's largest (128,000). The provider caps each model at its own. */
+/** The most output tokens a call may ask for: Claude's largest (128,000). The provider caps each model at its own. */
 export const MAX_OUTPUT_TOKENS = 128_000;
 
 /** Claude models that think adaptively only: thinking counts within max_tokens, and the AI SDK sends a named budget as adaptive. */
@@ -12,7 +12,7 @@ const ADAPTIVE_ONLY = /^claude-(?:(?:opus|sonnet|haiku)-5|fable-5|opus-4-[78])(?
 const ADAPTIVE = /^claude-(?:(?:opus|sonnet|haiku)-5|fable-5|opus-4-[678]|sonnet-4-6)(?!\d)/;
 /** The share of a model's most output the AI SDK gives `reasoning` as a thinking budget (mapReasoningToProviderBudget). */
 const REASONING_SHARE = new Map([["minimal", 0.02], ["low", 0.1], ["medium", 0.3], ["high", 0.6], ["xhigh", 0.9], ["max", 0.95]]);
-/** Anthropic's smallest thinking budget. */
+/** Anthropic's smallest thinking budget, and what the AI SDK gives thinking "enabled" without one. */
 const MIN_THINKING_BUDGET = 1024;
 
 /**
@@ -40,7 +40,8 @@ function thinkingBudget(options: OutputOptions, model: string): { tokens: number
   if (ADAPTIVE_ONLY.test(model)) return none;
   const thinking = anthropicOptionsOf(options)?.thinking;
   if (thinking !== undefined) {
-    return isRecord(thinking) && thinking.type === "enabled" ? { tokens: Math.min(Math.floor(tokenCount(thinking.budgetTokens)), MAX_OUTPUT_TOKENS), named: true } : none;
+    if (!isRecord(thinking) || thinking.type !== "enabled") return none;
+    return { tokens: Math.min(Math.floor(tokenCount(thinking.budgetTokens ?? MIN_THINKING_BUDGET)), MAX_OUTPUT_TOKENS), named: true };
   }
   const share = typeof options.reasoning === "string" ? REASONING_SHARE.get(options.reasoning) : undefined;
   return share === undefined || ADAPTIVE.test(model) ? none : { tokens: Math.round(mostOutput(model) * share), named: false };
@@ -66,9 +67,12 @@ export function holdsToolInput(options: OutputOptions & { tools?: unknown }): bo
   return Array.isArray(options.tools) && options.tools.some((t) => isRecord(t) && anthropicOptionsOf(t)?.eagerInputStreaming === false);
 }
 
-/** What a call may write at `model`: its answer (maxOutputTokens, else the default) and any thinking budget on top. */
+/** A call's answer in whole tokens: maxOutputTokens as asked, up to MAX_OUTPUT_TOKENS; unset or not a count, the default. */
+const answerTokens = (options: OutputOptions) => Math.floor(Math.min(tokenCount(Number(options.maxOutputTokens)), MAX_OUTPUT_TOKENS)) || DEFAULT_OUTPUT_TOKENS;
+
+/** What a call may write at `model`: its answer (answerTokens) and any thinking budget on top. */
 export function askedTokens(options: OutputOptions, model: string): number {
-  const answer = tokenCount(options.maxOutputTokens) || DEFAULT_OUTPUT_TOKENS;
+  const answer = answerTokens(options);
   const budget = thinkingBudget(options, model).tokens;
   return budget ? Math.min(answer + budget, mostOutput(model)) : answer;
 }
@@ -81,7 +85,7 @@ export function askedTokens(options: OutputOptions, model: string): number {
  */
 export function fitOutput(options: OutputOptions, model: string, total: number): void {
   const budget = thinkingBudget(options, model);
-  const answer = tokenCount(options.maxOutputTokens) || DEFAULT_OUTPUT_TOKENS;
+  const answer = answerTokens(options);
   if (!budget.tokens) {
     options.maxOutputTokens = total;
     return;

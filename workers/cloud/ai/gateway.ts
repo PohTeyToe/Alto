@@ -18,7 +18,7 @@ import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../da
 import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError as gatewayAnswer } from "../../../packages/protocol/src/ai-gateway";
 import { callMeter } from "../../../packages/ai/src/meter";
 import { claudeModel } from "../../../packages/ai/src/providers";
-import { DEFAULT_OUTPUT_TOKENS, fitOutput, MAX_OUTPUT_TOKENS } from "../../../packages/ai/src/output";
+import { fitOutput } from "../../../packages/ai/src/output";
 import type { CallCost } from "../../../packages/ai/src/limits";
 import { readRequestCapped } from "../platform/bodies";
 
@@ -106,9 +106,6 @@ export async function modelCall(
     return gatewayError(400, "invalid_request_error", plain(e).message);
   }
   const modelId = claudeModel(call.modelId);
-  const asked = Number(options.maxOutputTokens);
-  // As asked, up to the most any model writes (the provider lowers it to this model's most); unset, the default.
-  options.maxOutputTokens = Number.isFinite(asked) && asked > 0 ? Math.min(Math.floor(asked), MAX_OUTPUT_TOKENS) : DEFAULT_OUTPUT_TOKENS;
   const meter = callMeter(options);
   const auth = await budget.authorize(meter.costOf(modelId));
   if (!("apiKey" in auth)) return refusalResponse(auth);
