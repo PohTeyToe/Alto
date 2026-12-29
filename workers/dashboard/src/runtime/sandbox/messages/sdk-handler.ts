@@ -85,6 +85,8 @@ export async function cloudRequest(
   press?: Press,
   /** The frame only draws (picture.ts). */
   picture = false,
+  /** Before a request that only sometimes asks the person puts its sheet before them: sandbox.ts showing. */
+  shows: () => Promise<void> = async () => {},
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). What an app does by itself as it opens is let go quietly (picture.ts).
@@ -274,7 +276,7 @@ export async function cloudRequest(
       const actor = liveFile ? liveFile.actor : named;
       if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("no-file", "Agent sessions open files in the Alto cloud, and this page runs none.");
       if (!(await requestPermission(current, "agents"))) throw new CloudError("denied", `${current.name} isn't allowed to use your agent sessions. Allow it in Settings or App info.`);
-      return agentsCall(current, { lw: actor, ...(named ? { app: appDids(current) } : {}) }, msg, agents);
+      return agentsCall(current, { lw: actor, ...(named ? { app: appDids(current) } : {}) }, msg, agents, shows);
     }
     case "alto:drafts-create":
     case "alto:drafts-read":
@@ -460,7 +462,7 @@ export async function cloudRequest(
       // broker again. Only the shell's question and the host's own page: the app learns only whether to ask again.
       {
         const actor = await callActor(msg.to, liveFile?.actor);
-        const connected = await connectHost(actor);
+        const connected = await connectHost(actor, shows);
         // Out of reach for no reason the person can fix here: the app shows its plain offline state, not a sheet.
         return connected ? { connected } : { connected, ...((await hostOffline(actor)) ? { offline: true } : {}) };
       }

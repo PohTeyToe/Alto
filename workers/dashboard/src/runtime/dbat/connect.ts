@@ -66,9 +66,10 @@ function forgetReturn(): void {
  * For an app whose file is on another host whose broker refused this shell (login_required, consent_required): asks
  * the person to connect that host (ConnectPrompt), and Continue leaves for its sign-in (this page comes back after,
  * and the app asks again). True once the host hands out tokens; one question per host at a time; false when there is
- * nothing to connect or the person says no.
+ * nothing to connect or the person says no. `shows`: an app's call, which asks only once its person sees it and within
+ * its limit (sandbox.ts showing); the host is looked at again after that wait.
  */
-export function connectHost(actor: string | undefined): Promise<boolean> {
+export function connectHost(actor: string | undefined, shows?: () => Promise<void>): Promise<boolean> {
   if (onShellHost(actor)) return Promise.resolve(false);
   const host = fileHost(actor, location.origin);
   // A host found to have no broker at all: nothing the person can connect.
@@ -81,6 +82,7 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
     connecting.set(host, pending);
   }
   if (!pending) {
+    if (shows) return shows().then(() => connectHost(actor));
     pending = (async () => {
       const broker = remoteBroker(host);
       if (!broker) return false;

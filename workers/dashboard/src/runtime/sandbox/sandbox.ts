@@ -752,7 +752,7 @@ export function launch(
       const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
       const actor = shares ? await moveIn() : undefined;
       if (!actor) {
-        const said = await cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture);
+        const said = await cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture, () => showing(() => {}));
         return markSpace && msg.type === "alto:hello" ? { ...said, markSpace } : said;
       }
       await openShare(app, actor, liveFile && (liveFile.title || app.name));
