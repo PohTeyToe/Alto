@@ -135,7 +135,7 @@ export default defineConfig(() => ({
             // What an app by itself starts with too is a file of its own, which both pages have from the other's visit.
             { name: (id, graph) => (!/dashboard[\\/]src[\\/]mini[\\/](?!apps\.ts)/.test(id) && inMini(id, (of) => graph.getModuleInfo(of)) ? "core" : null), debugName: "core", tags: ["$initial"], priority: 3 },
             { name: "libs", test: /node_modules[\\/](?!.*@hugeicons[\\/]core)/, tags: ["$initial"], priority: 2 },
-            { name: "icons", test: /@hugeicons[\\/]core|dashboard[\\/]src[\\/]components[\\/]Icon\.tsx$|ui[\\/]src[\\/]kit[\\/]icons\.tsx$/, tags: ["$initial"], priority: 1 },
+            { name: "icons", test: /@hugeicons[\\/]core|dashboard[\\/]src[\\/]components[\\/]icon\.tsx$|ui[\\/]src[\\/]kit[\\/]icons\.tsx$/, tags: ["$initial"], priority: 1 },
             { name: "shell", tags: ["$initial"] },
           ],
         },
