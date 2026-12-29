@@ -9,7 +9,7 @@
 //   2026-12-29T16:00:00.000Z alto health: Home doesn't show for a visitor (nothing in 20 s; https://alto-os.com/)
 // and the same after "over: " once it shows again. While another host doesn't answer either, it's the network here, and
 // nothing is said. Each round that ran, that one too, writes health.json: when the check itself can't run (no Chromium, a
-// stopped container) the file gets old, and the deploy runner's watchdog on the Mac (infra/deploy-runner/watch.mjs) says so.
+// stopped container) the file gets old, and the deploy runner's watchdog on the Mac says so.
 // `node health.mjs --once` runs one round and says what it saw.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +20,7 @@ const LOGS = process.env.LOG_DIR ?? "/logs";
 const EVERY_MS = 10 * 60_000;
 const AGAIN_MS = Number(process.env.AGAIN_MS ?? 60_000);
 const SHOWN_MS = Number(process.env.SHOWN_MS ?? 20_000);
-/** The shell drew: Home in the page itself (scripts/build/first-home.ts) is there without it, and does nothing. */
+/** The shell drew: Home in the page itself is there without it, and does nothing. */
 const shell = (tab) => tab.evaluate(() => !!document.querySelector("#root")?.innerText.trim());
 /** Each page a visitor opens, and whether it shows. */
 const PAGES = {

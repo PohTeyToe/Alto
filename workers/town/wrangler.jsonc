@@ -13,7 +13,7 @@
     { "pattern": "www.alto.town", "custom_domain": true },
     { "pattern": "*.alto.town/*", "zone_name": "alto.town" }
   ],
-  // The one thing it can reach: what is public already (workers/cloud/town.ts). No secret, no store, no sign-in.
+  // The one thing it can reach: what is public already. No secret, no store, no sign-in.
   "services": [{ "binding": "TOWN", "service": "appos-cloud", "entrypoint": "TownEntry" }],
   // Reads that miss the cache, per client address.
   "ratelimits": [{ "name": "READ_LIMIT", "namespace_id": "4170204", "simple": { "limit": 300, "period": 60 } }],

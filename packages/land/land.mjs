@@ -1,5 +1,5 @@
-// pnpm land: puts a worktree's commits on main, for Alto (scripts/land.mjs) and every repo that lands the same way
-// (the Board pins this package from git and runs it from its own scripts/land.mjs). Each repo says what it checks;
+// pnpm land: puts a worktree's commits on main, for Alto and every repo that lands the same way
+// (the Board pins this package from git and runs it from its own land script). Each repo says what it checks;
 // the rest is the same everywhere:
 //   1. fetch main, and rebase onto it (HEAD moved during the fetch stops it; a conflict stops it, naming the files; the
 //      rebase is left for you to finish).

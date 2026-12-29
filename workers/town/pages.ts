@@ -16,7 +16,7 @@ type Value = string | Html | Html[] | undefined;
 const put = (v: Value): string => (v === undefined ? "" : v instanceof Html ? v.text : Array.isArray(v) ? v.map(put).join("") : v.replace(/[&<>"']/g, (c) => ESCAPES[c]!));
 const html = (parts: TemplateStringsArray, ...values: Value[]): Html => new Html(parts.reduce((out, part, i) => out + put(values[i - 1]) + part));
 
-// The shell's design (workers/dashboard/DESIGN.md) in the few rules these pages need.
+// The shell's design in the few rules these pages need.
 export const STYLE = `:root{color-scheme:light dark;--bg:#fff;--ink:#171717;--muted:#686868;--line:#eee;--fill:#f3f3f3;--solid:#303030;--on:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#0a0a0a;--ink:#ededed;--muted:#8f8f8f;--line:#262626;--fill:#1c1c1c;--solid:#ededed;--on:#0a0a0a}}
 *{box-sizing:border-box}

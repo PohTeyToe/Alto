@@ -1,7 +1,7 @@
 // alto.town: the public face of what people publish with Alto. <name>.alto.town lists a person's apps, /apps/<app> shows one, and /apps/<app>/did.json and /updates.json are its DID document and feed.
 //
 // All names are one site to a browser (alto.town isn't on the Public Suffix List), so nothing here is worth reaching
-// from a neighbour: only pages drawn here (pages.ts), and no file, markup or script of a person's, cookie, sign-in or
+// from a neighbour: only pages drawn here, and no file, markup or script of a person's, cookie, sign-in or
 // API. What it shows it reads from the cloud's TownEntry, which knows only what is public.
 //
 // alto.town and www.alto.town themselves lead to the same path on alto-os.com, for now. A 302, so no browser remembers
@@ -33,7 +33,7 @@ const HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "X-Content-Type-Options": "nosniff",
   // Any browser reads a DID document and a feed, and their 404 too: one it can't read counts as an outage
-  // (packages/app-bundle/src/swbn/identity.ts allowedKeys), and a taken down app would go on for days.
+  // (allowedKeys), and a taken down app would go on for days.
   "Access-Control-Allow-Origin": "*",
 };
 

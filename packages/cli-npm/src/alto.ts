@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * @alto-os/cli: the `alto` command from npm. It only leads to the Alto CLI (packages/cli): the first run installs the
+ * @alto-os/cli: the `alto` command from npm. It only leads to the Alto CLI: the first run installs the
  * release alto-os.com serves, once its signature verifies, and every run starts that one, which updates itself from then
- * on (packages/cli/src/self-update.ts). So this package needs a new version only when this file, the install steps
- * (install.ts) or the release keys change.
+ * on. So this package needs a new version only when this file, the install steps
+ * or the release keys change.
  * npm Publish puts it on npm when its version changes.
  *
  * A CLI trusts the keys it was built with, so one that never got a release with new keys can't get past the old ones. This
@@ -11,7 +11,7 @@
  *
  * The release goes in a folder of this account's own, laid out as the CLI's updater leaves an npm global prefix: each
  * release in a folder of its own, a link to the current one. A command still running from an older release keeps it, and
- * the updater removes that folder by its own rule (self-update.ts sweep), never this file.
+ * the updater removes that folder by its own rule (sweep), never this file.
  * npm's own global folder stays npm's: installing, updating or removing this package never meets a file the CLI wrote.
  */
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
@@ -22,10 +22,10 @@ import { cliIn, linkRelease, releasesDir, unpackRelease } from "../../cli/src/in
 import { RELEASE_KEYS, verifyRelease } from "../../cli/src/release.ts";
 
 const SITE = "https://alto-os.com";
-/** When the code this package was built from was committed, as a release's dist/stamp.json says it, in seconds (vite.config.ts). */
+/** When the code this package was built from was committed, as a release's dist/stamp.json says it, in seconds. */
 declare const __STAMP__: number;
 const home = join(process.env.XDG_DATA_HOME || join(homedir(), ".local/share"), "alto-cli");
-/** The CLI's command in `home`, which an update never leaves missing (install.ts pointAt). */
+/** The CLI's command in `home`, which an update never leaves missing (pointAt). */
 const command = join(home, "bin/alto");
 
 /** Whether the CLI in `home` is there and trusts the right keys: this package's, or a newer release's own. */
@@ -48,7 +48,7 @@ async function get(path: string): Promise<Response> {
   return response;
 }
 
-/** Installs the release the site serves beside those in `home`, then links to it, as the CLI's updater does (install.ts). */
+/** Installs the release the site serves beside those in `home`, then links to it, as the CLI's updater does. */
 async function install(): Promise<void> {
   const { version, stamp, build, signature } = await (await get("/alto-cli.json?names=alto-cli")).json();
   const bytes = new Uint8Array(await (await get("/alto-cli.tgz")).arrayBuffer());

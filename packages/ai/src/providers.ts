@@ -1,6 +1,6 @@
 /**
  * The person's AI gateway app has no key for the provider an app asks for, and another would answer, or Alto's built-in AI
- * would, which only has Claude: what Alto asks them (ai-instead.ts), as the gateway app or onlyClaude says it.
+ * would, which only has Claude: what Alto asks them, as the gateway app or onlyClaude says it.
  */
 export interface OtherProvider {
   /** The provider that would answer: its id, and its name. */

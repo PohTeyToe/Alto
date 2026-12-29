@@ -1,5 +1,5 @@
 // Builds dist/alto.js (`pnpm cli-npm:build`), the whole of @alto-os/cli in one file: src/alto.ts with the CLI's own
-// signature check and install steps (packages/cli/src/release.ts, install.ts) in it. npm Publish builds it before it packs.
+// signature check and install steps in it. npm Publish builds it before it packs.
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { cliStamp } from "../cli/scripts/stamp.mjs";

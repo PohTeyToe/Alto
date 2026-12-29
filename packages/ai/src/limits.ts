@@ -1,6 +1,6 @@
 import type { InsteadAnswers } from "./providers.ts";
 
-/** What a user decided for one app: allowed or not, and its daily limit (the account's, workers/cloud/ai/account.ts). */
+/** What a user decided for one app: allowed or not, and its daily limit (the account's). */
 export interface AppPolicy {
   allowed: boolean;
   limit: SpendLimit;
