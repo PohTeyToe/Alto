@@ -61,11 +61,6 @@ function parseArgs(argv, cmd) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--no-build") out.build = false;
-    else if (a === "--build") {
-      // A build number (sign, promote), not the build step --no-build skips.
-      if (argv[i + 1] === undefined) misuse("--build needs a value.", cmd);
-      out.buildNumber = argv[++i];
-    } else if (a.startsWith("--build=")) out.buildNumber = a.slice("--build=".length);
     else if (a === "--no-open") out.open = false;
     else if (a === "--json") out.json = true;
     else if (a === "--in-place" && cmd === "sign") out.inPlace = true;
@@ -75,7 +70,8 @@ function parseArgs(argv, cmd) {
       const [k, v] = a.includes("=") ? a.slice(2).split(/=(.*)/s) : [a.slice(2), argv[++i]];
       if (!VALUE_FLAGS.has(k)) misuse(`${cmd ? `${cmd} ` : ""}takes no --${k}.`, cmd);
       if (v === undefined) misuse(`--${k} needs a value.`, cmd);
-      out[k] = v;
+      // --build is the build number. --no-build skips the build step.
+      out[k === "build" ? "buildNumber" : k] = v;
     } else out._.push(a);
   }
   return out;
