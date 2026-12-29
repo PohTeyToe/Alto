@@ -25,14 +25,13 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { manifestRewriter, packFiles, withBuild } from "../../app-bundle/src/pack.ts";
-import { bundleMcpListingError } from "../../app-bundle/src/swbn/mcp-listing.ts";
 import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/build/pack-walk.ts";
 import { manifestPath } from "../../app-bundle/src/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../app-bundle/src/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../app-bundle/src/swbn/identity.ts";
 import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../app-bundle/src/swbn/integrity.ts";
 import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
-import { bundleModulesError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
+import { packedBundleError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../app-bundle/src/swbn/platform-key.ts";
 import { MINT_HOST, MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
 import { developerCommands, misuse } from "./arguments.mjs";
@@ -316,11 +315,10 @@ function devKey(path, variant) {
 // --- Builds: every bundle signed here has one (alto.build)
 
 /**
- * The manifest of a .wbn, as { path, json }: the file its primary page links (boot-manifest.ts manifestPath), the only
+ * The manifest of a .wbn, as { path, json }: the file its primary page links (manifestPath), the only
  * place Alto reads a new build's manifest from. Without one Alto can read, { why }: what a command that needs it says.
  */
-function readManifest(wbn) {
-  const wbnRead = readWbn(wbn);
+function readManifest(wbn, wbnRead = readWbn(wbn)) {
   const { primary } = wbnRead;
   const read = wbnText(wbnRead);
   const html = read(primary ?? "/") ?? read("/index.html");
@@ -340,8 +338,8 @@ function readManifest(wbn) {
 }
 
 /** readManifest's { path, json }, or undefined. */
-function wbnManifest(wbn) {
-  const found = readManifest(wbn);
+function wbnManifest(wbn, reader) {
+  const found = readManifest(wbn, reader);
   return found.why === undefined ? found : undefined;
 }
 
@@ -455,9 +453,10 @@ async function load(target, opts) {
   const root = (opts.build && build(path)) || appRoot(path);
   const bytes = pack(root, isBuildOutput(root, path));
   // Here and not in pack: `alto secrets` packs a build only to read its DID.
-  const wrong = bundleModulesError(bytes) ?? bundleMcpListingError(bytes);
+  const reader = readWbn(bytes);
+  const wrong = packedBundleError(reader);
   if (wrong) die(wrong);
-  const manifest = wbnManifest(bytes);
+  const manifest = wbnManifest(bytes, reader);
   return { path, bytes, slot: slotFor(path, manifest), declared: declaredDid(manifest), manifest };
 }
 

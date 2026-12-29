@@ -4,7 +4,7 @@
 // is the truth. Alto's own apps write it in their build from the server itself.
 //
 // The packers (the SDK's pack(), the CLI's, Mint's) refuse a build whose listing is missing or malformed
-// (bundleMcpListingError); nothing here can check it against the server. The shell reads it leniently (parseMcpListing).
+// (mcpListingError); nothing here can check it against the server. The shell reads it leniently (parseMcpListing).
 import { findManifestAt } from "./boot-manifest.ts";
 import { platformFields } from "./platform-key.ts";
 import { readWbn, wbnText } from "./wbn.ts";
@@ -82,7 +82,10 @@ export function parseMcpListing(text: string, path: string): McpListing | { erro
 export function bundleMcpListingError(wbn: Uint8Array): string | undefined {
   const reader = readWbn(wbn);
   const read = wbnText(reader);
-  const found = findManifestAt(read, reader.primary ?? "/");
+  return mcpListingError(read, findManifestAt(read, reader.primary ?? "/"));
+}
+
+export function mcpListingError(read: ReturnType<typeof wbnText>, found: ReturnType<typeof findManifestAt>): string | undefined {
   const alto = platformFields(found?.manifest);
   if (!found || !alto || !Object.hasOwn(alto, "mcpListing")) return undefined;
   const at = found.path.slice(1);

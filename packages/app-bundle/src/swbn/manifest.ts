@@ -34,11 +34,11 @@
 // "alto.movesIn": true says this build moves in what its frame kept for a file on this device, so the shell may move
 // such a file to a host (workers/dashboard/src/files/move-to-host.ts moveToHost). Without it the file stays on the device.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
-import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
+import { bootManifestInfo, findManifestAt, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
 import { parseRoles, type RoleName } from "../app-roles.ts";
 import { platformFields } from "./platform-key.ts";
-import { mcpListingPath } from "./mcp-listing.ts";
-import { readWbn } from "./wbn.ts";
+import { mcpListingError, mcpListingPath } from "./mcp-listing.ts";
+import { wbnText, type WbnReader } from "./wbn.ts";
 import { parseApis, parsePermissions, type Api, type FramePermission } from "./permissions.ts";
 
 export { manifestPath, manifestPaths } from "./boot-manifest.ts";
@@ -503,11 +503,13 @@ export function manifestModules({ backend, server }: Pick<ManifestInfo, "backend
   return [...(backend ? [{ field: "alto.actors", main: backend.main }] : []), ...(server ? [{ field: "alto.server", main: server.main }] : [])];
 }
 
-/** The first module the .wbn's manifest names and the bundle doesn't have, in words: no host deploys such an app. */
-export function bundleModulesError(wbn: Uint8Array): string | undefined {
-  const read = readWbn(wbn);
-  const missing = manifestModules(manifestInfo(findWbnManifest(wbn, read))).find(({ main }) => !read.byPath.has(`/${main}`));
-  return missing && `${missing.field} names ${missing.main}, and the bundle has no ${missing.main}. Build it into the folder first, or correct "main" in the manifest.`;
+/** A packed app needs the modules its manifest names and a valid MCP listing if it names one. */
+export function packedBundleError(reader: WbnReader): string | undefined {
+  const read = wbnText(reader);
+  const found = findManifestAt(read, reader.primary ?? "/");
+  const missing = manifestModules(manifestInfo(found?.manifest)).find(({ main }) => !reader.byPath.has(`/${main}`));
+  if (missing) return `${missing.field} names ${missing.main}, and the bundle has no ${missing.main}. Build it into the folder first, or correct "main" in the manifest.`;
+  return mcpListingError(read, found);
 }
 
 /** The manifest's alto.did, read from a .wbn. */
