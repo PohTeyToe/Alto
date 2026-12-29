@@ -177,9 +177,9 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
         if (isBrowseApp(app.bundleId) && address.startsWith(SEE)) {
           const f = await findFile(address.slice(SEE.length));
           if (!f) throw new CloudError("no-file", "That file is gone.");
-          const { appId, liveFile } = fileShown(f);
           // Its app's icon stays, which Browse has under it.
           if (!drawn(f.app.bundleId)) return () => {};
+          const { appId, liveFile } = await fileShown(f);
           // The cloud holds a file of its own to reading. One on this device alone is its app's to write, so a press never reaches it.
           box.inert = !liveFile.actor;
           return showFileIn(box, appId, liveFile, on, true);
@@ -297,7 +297,8 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
         const f = await findFile(key);
         if (gone) return;
         if (!f) return fail();
-        const { appId, liveFile } = fileShown(f);
+        const { appId, liveFile } = await fileShown(f);
+        if (gone) return;
         const off = await showFileIn(page, appId, liveFile, { loaded: say, fail });
         if (gone) off();
         else stop = off;

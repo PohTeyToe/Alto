@@ -652,10 +652,13 @@ const BY_LINK = "shared by link";
 /** Whether a link opens the file for whoever has it: one shared by link alone, or the person's own with a share link that works now (the shell's `link`, in no SDK type yet). */
 export const hasLink = (f: IndexedFile): boolean => sharedHow(f) === BY_LINK || (f as { link?: true }).link === true;
 
-/** Whether the shell draws the app's files at all (its `notDrawn`, in no SDK type yet): of the others there is nothing to see but the app's icon. */
-const isDrawn = (index: FileIndex, f: IndexedFile) => !f.install && !(index as { notDrawn?: string[] }).notDrawn?.includes(f.app.did);
+/**
+ * Whether the shell draws the app's files at all (its `notDrawn`, in no SDK type yet): of the others there is nothing to see but the app's icon.
+ * One whose app isn't here it draws where it is the person's own (its `brings`); opening someone else's is what brings that app.
+ */
+const isDrawn = (index: FileIndex, f: IndexedFile) => (!f.install || ((index as { brings?: true }).brings && f.role === "owner")) && !(index as { notDrawn?: string[] }).notDrawn?.includes(f.app.did);
 
-/** What the shell shows the file by, only to see (alto.embedFile; its `previews`, in no SDK type yet). None for one whose app isn't here: opening the file is what brings that. */
+/** What the shell shows the file by, only to see (alto.embedFile; its `previews`, in no SDK type yet). */
 export const seenAt = (index: FileIndex, f: IndexedFile): string | undefined => ((index as { previews?: true }).previews && isDrawn(index, f) ? `see:${f.key}` : undefined);
 
 /** The same, small, as one of many: a picture of the file as it is now, which no press reaches (its `pictures`). */
