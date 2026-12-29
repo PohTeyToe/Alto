@@ -1,4 +1,4 @@
-// Draws Home for a first visit (workers/dashboard/src/first-home.tsx, built by scripts/first-home.ts) and prints it.
+// Draws Home for a first visit (workers/dashboard/src/first-home.tsx, built by scripts/build/first-home.ts) and prints it.
 // A process of its own: the shell reads the window as it loads, so what stands in for the browser is set before, for one
 // look at a time. Usage: node first-home-draw.mjs <bundle> <width> <light|dark>
 import { pathToFileURL } from "node:url";

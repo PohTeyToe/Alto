@@ -8,7 +8,7 @@ import { altoAppIcons } from "../../scripts/apps/app-icons.ts";
 import { appKit } from "../../scripts/apps/app-kit.ts";
 import { altoPwa } from "../../scripts/pwa.ts";
 import { brotli } from "../../scripts/build/brotli.ts";
-import { firstHome } from "../../scripts/first-home.ts";
+import { firstHome } from "../../scripts/build/first-home.ts";
 import { reactRuntime, reactTemplate } from "../../scripts/build/react-runtime.ts";
 import { altoRelay } from "../../scripts/relay.ts";
 import { devBackend, devBackendProxy } from "../../scripts/dev-backend.ts";

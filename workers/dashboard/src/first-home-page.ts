@@ -1,5 +1,5 @@
 /**
- * Shows the Home the build drew into the page (scripts/first-home.ts), in this window's look. The page has this function
+ * Shows the Home the build drew into the page (scripts/build/first-home.ts), in this window's look. The page has this function
  * in it as it is written here, so it uses nothing but what it is handed. Only on a first visit: whoever was here before
  * may have arranged their Home, which only this browser knows, and the shell's scripts are here already.
  * `asked`: what Welcome over it keeps (welcome-page.ts), which says nothing of Home.

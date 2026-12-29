@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { brotliCompressSync } from "node:zlib";
 import postcss, { type AtRule } from "postcss";
-import { scriptHash } from "../workers/dashboard/csp.ts";
+import { scriptHash } from "../../workers/dashboard/csp.ts";
 import { build, type Plugin, type Rolldown } from "vite";
 
 const LOOKS = [

@@ -177,7 +177,7 @@ await Promise.all(
 );
 console.log(`verify: ${Object.keys(html).length} page(s) and ${assets.size} file(s) fetched in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 
-// A first visit's page has Home in it (scripts/first-home.ts), ten times as large as it is compressed: sent plain, a visitor
+// A first visit's page has Home in it (scripts/build/first-home.ts), ten times as large as it is compressed: sent plain, a visitor
 // on a slow line sees nothing for seconds longer (AUI-1305). Asked as a browser without a sign-in does; fetch() can't.
 const firstVisit = () =>
   new Promise((done) => {

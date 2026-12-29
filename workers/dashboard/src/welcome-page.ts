@@ -3,7 +3,7 @@ export const WELCOME_KEY = "alto:welcome";
 
 /**
  * Opens Welcome over Home, or takes it out of the page, before the page is first painted. The page has this
- * function in it as it is written here (scripts/first-home.ts), so it uses nothing but what it is handed. The Worker
+ * function in it as it is written here (scripts/build/first-home.ts), so it uses nothing but what it is handed. The Worker
  * sends it only to Home itself and a browser without a sign-in (worker.ts mayBeFirst). Of those it is for whoever has
  * nothing of Alto's here yet, or saw it and hasn't answered. Not for an installed Alto or Alto for Mac: they had it
  * from somewhere. Where storage is blocked nothing is known, and it shows each time.
