@@ -287,7 +287,8 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       answer([id], at.host === CLOUD ? named : undefined, true);
     } catch (e) {
       if (e instanceof CloudError && e.code === "name-taken") {
-        setRefused({ why: e.message, at: place });
+        // Where it was to go: the dialog may have moved there as this began (createOnServer).
+        setRefused({ why: e.message, at });
         shake(nameField.current!.parentElement!);
         nameField.current!.select();
       } else setError(why(e));
