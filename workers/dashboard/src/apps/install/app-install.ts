@@ -21,7 +21,7 @@ import { loadCatalog, newestBuild } from "../catalog/catalog";
 import { appNamed } from "../updates/identities";
 import { openApp } from "../../files/opening/open-app";
 import { addedByPerson, type Press } from "../../lib/first-open";
-import { installBuild, readBuild } from "../../lib/hosted";
+import { installBuild } from "../../lib/hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "../../lib/live-files";
 import { failed, say } from "../../lib/say";
@@ -34,6 +34,7 @@ import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../../../../packages/app-
 import { compareReleases } from "../../../../../packages/app-bundle/src/swbn/release";
 import { storeChecked } from "../updates/updates";
 import { installBundle } from "./install-bundle";
+import { readBuild } from "../bundles/hosted";
 
 /** The bytes an app hands over, as what their signed bundle says. Throws CloudError for anything that isn't a bundle signed by a key its DID lists. */
 async function handed(bytes: unknown): Promise<Found> {

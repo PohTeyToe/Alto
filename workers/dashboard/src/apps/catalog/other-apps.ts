@@ -7,7 +7,7 @@ import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, sto
 import { accountNow } from "../../account/session";
 import { CloudError } from "../../platform/cloud/request";
 import { addedByPerson } from "../../lib/first-open";
-import { readBuild } from "../../lib/hosted";
+import { readBuild } from "../bundles/hosted";
 import { publisherLabel } from "../../lib/publisher";
 import { parseDid, PublisherUnavailableError } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { BundleRangeError, outage } from "../../../../../packages/app-bundle/src/swbn/range";

@@ -15,12 +15,13 @@ import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "./remote";
 import { openingTags } from "../../../../packages/app-bundle/src/swbn/boot-manifest";
 import { checkUpdateUrl } from "../../../../packages/app-bundle/src/swbn/updates";
 import { labelForUrl, labelIn } from "../../../../packages/app-bundle/src/swbn/identity";
-import { readHosted, saveHosted } from "./hosted";
+import { saveHosted } from "./hosted";
 import { MAX_ICON_BYTES, iconDataUrl } from "./bundle-meta";
 import { cleanText } from "./shown-name";
 import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch";
 import { DEV_ORIGINS } from "../apps/updates/dev-origins";
 import { appToInstallOver } from "../apps/install/install-bundle";
+import { readHosted } from "../apps/bundles/hosted";
 
 /** A URL whose path ends in .wbn: a signed bundle to read by ranges, not a server. */
 function isBundleUrl(raw: string): boolean {

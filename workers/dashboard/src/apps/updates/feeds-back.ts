@@ -2,10 +2,11 @@
 import { listApps, type AppSummary } from "../../lib/apps";
 import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "../catalog/catalog";
 import { accountApps } from "../../shell/home/home-sync";
-import { readBuild, saveHosted } from "../../lib/hosted";
+import { saveHosted } from "../../lib/hosted";
 import { liveFilesOf } from "../../lib/live-files";
 import { FOR_EVERYONE } from "../../lib/public-apps";
 import { storeChecked } from "./updates";
+import { readBuild } from "../bundles/hosted";
 
 /**
  * Until Dec 27, 2026 one failed read of its feed left an app following its address for good (catalog.ts storeApp): it gets its feed

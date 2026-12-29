@@ -19,7 +19,7 @@ import { accountNow, loadAccount, useAccount } from "../../account/session";
 import { deviceStore } from "../../platform/storage/device-store";
 import { openApp } from "../../files/opening/open-app";
 import { addedByPerson } from "../../lib/first-open";
-import { installBuild, installHosted, servedFrom } from "../../lib/hosted";
+import { installBuild, installHosted } from "../../lib/hosted";
 import { appIcon, type HomeApp } from "../../shell/home/home-records";
 import { alreadyOffered, offered } from "../install/offered";
 import { getSalt } from "../../lib/origins";
@@ -40,6 +40,7 @@ import { storeChecked } from "../updates/updates";
 import { cloudWord } from "../../runtime/live-workers/hosts";
 import { appBytes } from "../bundles/bytes";
 import { hostedListing } from "../bundles/contents";
+import { servedFrom } from "../bundles/hosted";
 
 const CATALOG_URL = "/apps/catalog.json";
 const UNPUBLISHED_URL = "/apps/unpublished.json";

@@ -8,7 +8,7 @@ import { fetchBundle, listApps, type AppSummary, type InstalledApp } from "../..
 import { mine } from "../../lib/brought";
 import { readBundleMeta } from "../../lib/bundle-meta";
 import { addedByPerson } from "../../lib/first-open";
-import { installFrom, readHosted, servedFrom } from "../../lib/hosted";
+import { installFrom } from "../../lib/hosted";
 import { offered } from "./offered";
 import { FOR_EVERYONE } from "../../lib/public-apps";
 import { authorLine, publisherLabel, type PublisherOf } from "../../lib/publisher";
@@ -20,6 +20,7 @@ import { hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
 import { compareReleases, releaseLabel } from "../../../../../packages/app-bundle/src/swbn/release";
 import { appNamed, committedMoves } from "../updates/identities";
 import { installBundle, verifySigned } from "./install-bundle";
+import { readHosted, servedFrom } from "../bundles/hosted";
 
 /** What a signed bundle says it is, its keys checked against its DID. */
 export interface Found {

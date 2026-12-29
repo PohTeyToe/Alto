@@ -1,59 +1,17 @@
-// Apps their host serves (AUI-745): the App Store, the Alto cloud and personal hosts keep signed bundles and answer
-// GET and Range for them, so the shell opens an app there without keeping it whole. Its record keeps the bundle's URL,
-// hash and signed manifest. The sandbox streams the bundle on cold open, checks each file against the signed head
-// (packages/app-bundle/src/swbn/range.ts), and caches every verified file so the app opens offline once it has run.
-//
-// What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
-// the same URL and checked like an install (appBytes).
 import { addApp, broughtMarks, fetchBundle, getHomeLayout, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "./apps";
-import { bundleHash, verifyRangeHead } from "../../../../packages/app-bundle/src/swbn/verify";
-import { VerifyError } from "../../../../packages/app-bundle/src/swbn/verify-error";
+import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
 import { committed, req, store } from "./db";
-import { isStorePath } from "../../store";
-import { DEV_ORIGINS } from "../apps/updates/dev-origins";
 import { removalLock } from "./remove-app";
-import { prefetchDid } from "../../../../packages/app-bundle/src/swbn/did-fetch";
-import { labelForId, parseDid, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";
-import { checkUpdateUrl, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates";
+import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned, parseSignedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
-import { rangeHash, type KeptPart } from "../../../../packages/app-bundle/src/swbn/range";
-import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-hosted";
+import { rangeHash } from "../../../../packages/app-bundle/src/swbn/range";
+import type { BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "../apps/install/app-source";
 import type { movedApp } from "./did-moves";
 import { offered } from "../apps/install/offered";
 import { appToInstallOver, installBundle } from "../apps/install/install-bundle";
-
-/**
- * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
- * one of the App Store's members-only folders, which answer only the signed-in shell (their feeds list each build at
- * its public address by hash instead).
- */
-export function servedFrom(url: string): boolean {
-  const u = checkUpdateUrl(url, DEV_ORIGINS);
-  return typeof u !== "string" && !isStorePath(u.pathname);
-}
-
-/**
- * Reads the head, manifest, name, and icon of the signed bundle at `url` (readBundleAt), then checks the head as its
- * sandbox checks it (verifyRangeHead): every signature, alto.did, and a signer among the keys its DID lists. The
- * sandbox checks it all again (the DID's keys, rollback) before anything runs. `until`: the end of the opening it is
- * part of, which its own wait doesn't outlast.
- */
-export async function readHosted(url: string, didHint?: string, { trust, until }: { trust?: Trust; until?: AbortSignal } = {}): Promise<BundleAt> {
-  const fetcher = prefetchDid(didHint);
-  // An update host may be unreachable even when the device appears online. Keep the current version usable.
-  // A first one is waited for longer: there is nothing to open without it.
-  const signal = until ?? AbortSignal.timeout(trust ? 15_000 : OPENING_MS);
-  const read = await readBundleAt(url, {
-    fetcher: (input, init) => fetch(input, { ...init, signal }),
-  }).catch((error: unknown) => {
-    throw signal.aborted && !trust ? hostSilent(error) : error;
-  });
-  if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
-  await verifyRangeHead(read.head, read.manifest, { fetcher });
-  return read;
-}
+import { servedFrom, readHosted, checkExpectedBuild, type FeedBuild, keepRead } from "../apps/bundles/hosted";
 
 /**
  * The record of an app its host serves, made or moved to the build `read` names. Never to a release below the one here
@@ -141,12 +99,6 @@ export async function saveHosted(
   return existing && !updating ? removalLock(existing.id, write) : write();
 }
 
-/** A build got from `url` is the app `did` names and the build `hash` names, when they are given: else the one error. */
-function mustBe(url: string, want: { did?: string; hash?: string }, got: { did: string; hash: string | undefined }): void {
-  if (want.did && got.did !== want.did) throw new VerifyError(`${url} doesn't hold the expected app.`);
-  if (want.hash && want.hash !== got.hash) throw new VerifyError("The bundle does not match the published hash.");
-}
-
 /**
  * Adds the app whose signed bundle is at `url` as an app its host serves, without downloading it, or moves the one
  * here to that build: an app installed here from its bundle too, whose stored copy then goes (its data stays, on the
@@ -159,7 +111,7 @@ export async function installHosted(
   { followsUrl = false, expectedHash, allowed, opened, until }: { followsUrl?: boolean; expectedHash?: string; allowed: (did: string) => Promise<void>; opened?: Opened; until?: AbortSignal },
 ): Promise<AppSummary> {
   const read = await readHosted(url, did, { until });
-  mustBe(url, { did, hash: expectedHash }, read);
+  checkExpectedBuild(url, { did, hash: expectedHash }, read);
   await allowed(read.did);
   const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl, installing: true, opened });
   if (!followsUrl) keepRead(read);
@@ -169,7 +121,7 @@ export async function installHosted(
 /**
  * The one way an app is got from a URL: read by range where its host serves apps (installHosted), so nothing is
  * downloaded; else downloaded whole (`download`, fetchBundle by default) and installed. Either way it must be the app
- * `did` names and the build `hash` names, when they are given (mustBe). `fallBack`: a range
+ * `did` names and the build `hash` names, when they are given (checkExpectedBuild). `fallBack`: a range
  * read that fails is downloaded whole instead (else its error is the answer). `allowed`
  * throws for an app this person may not add, before anything is read where `did` says which it is, else before anything
  * is kept (offered.ts).
@@ -195,41 +147,14 @@ export async function installFrom(
   const bytes = await download();
   if (did || hash) {
     const signed = isSigned(new Uint8Array(bytes));
-    mustBe(url, { did, hash }, { did: signed ? parseSignedBundle(new Uint8Array(bytes)).did : "", hash: signed && hash ? await bundleHash(bytes) : undefined });
+    checkExpectedBuild(url, { did, hash }, { did: signed ? parseSignedBundle(new Uint8Array(bytes)).did : "", hash: signed && hash ? await bundleHash(bytes) : undefined });
   }
   if (isSigned(new Uint8Array(bytes))) await known(parseSignedBundle(new Uint8Array(bytes)).did);
   return installBundle(bytes, source, { opened });
 }
 
-/** What a feed says of one of its builds: where it is and, from most, which it is. */
-type Named = Pick<UpdateEntry, "src" | "hash">;
-
-/**
- * The build a feed names, read at its host before the person is asked about it or anything is kept. Throws when another
- * app is there, or another build than the feed's. Undefined for one Alto would have to download whole (servedFrom).
- */
-export async function readBuild(build: Named, did: string): Promise<BundleAt | undefined> {
-  if (!servedFrom(build.src)) return undefined;
-  const read = await readHosted(build.src, did);
-  mustBe(build.src, { did, hash: build.hash }, read);
-  return read;
-}
-
-/** What was read of a build as it was added, by its hash, for its first launch soon after (takeRead). */
-const lately = new Map<string, KeptPart[]>();
-function keepRead({ hash, parts }: BundleAt) {
-  lately.set(hash, parts);
-  setTimeout(() => lately.get(hash) === parts && lately.delete(hash), 60_000);
-}
-/** Hands a build's read bytes over once: its sandbox checks them as it would its own read of them (boot.ts loadRange). */
-export function takeRead(hash: string | undefined): KeptPart[] | undefined {
-  const parts = hash === undefined ? undefined : lately.get(hash);
-  if (hash !== undefined) lately.delete(hash);
-  return parts;
-}
-
 /** Adds the build a feed names (installFrom). Every feed's goes through here: its hash comes along, so none can leave it out. */
-export const installBuild = (build: Named, options: Omit<Parameters<typeof installFrom>[1], "hash" | "did"> & { did: string }): Promise<AppSummary> => installFrom(build.src, { ...options, hash: build.hash });
+export const installBuild = (build: FeedBuild, options: Omit<Parameters<typeof installFrom>[1], "hash" | "did"> & { did: string }): Promise<AppSummary> => installFrom(build.src, { ...options, hash: build.hash });
 
 /**
  * Adds the app whose bundle is at a URL (the App Store, install links, an agent's install). Its host serves it: read by

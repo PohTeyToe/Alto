@@ -34,7 +34,7 @@ import { runningApps } from "../../lib/logs";
 import { backendApp } from "../../runtime/backend/app";
 import { runningBuild } from "../../runtime/live-workers/files";
 import { bundleUrl } from "../../lib/bundle-url";
-import { readHosted, saveHosted, servedFrom } from "../../lib/hosted";
+import { saveHosted } from "../../lib/hosted";
 import { addedHosts, hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
 import { askNetworkUpdate } from "../../lib/network-question";
 import { shownName } from "../../lib/shown-name";
@@ -69,6 +69,7 @@ import { replaceBundle, verifySigned } from "../install/install-bundle";
 import { signedInFetch, CloudError } from "../../platform/cloud/request";
 import { latestCloudBundleOrThrow } from "../install/cloud-bundles";
 import { appHash, isHosted } from "../bundles/bytes";
+import { readHosted, servedFrom } from "../bundles/hosted";
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** How often the scheduler looks for apps that are due a check. */
