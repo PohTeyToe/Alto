@@ -5,6 +5,8 @@
 export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
   const event = `alto:${name}-changed`;
   let cached: Promise<T[]> | undefined;
+  // A newer read still supersedes an older one after it failed or was itself invalidated.
+  let latest: Promise<T[]>;
   let last: T[] | undefined;
   // A read still running when a write lands may hold old records: it is no longer kept, and its callers get the read that took its place, if there is one.
   const drop = () => {
@@ -24,17 +26,19 @@ export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
         if (cached === promise) cached = undefined;
         throw error;
       });
-      cached = promise;
+      cached = latest = promise;
     }
-    const reading = cached;
-    const superseded = () => cached !== undefined && cached !== reading;
-    const items = await reading.catch((error) => {
-      if (superseded()) return [];
-      throw error;
-    });
-    if (superseded()) return get();
-    if (cached === reading) last = items;
-    return items.slice();
+    let reading = cached;
+    for (;;) {
+      try {
+        const items = await reading;
+        if (cached === reading) last = items;
+        if (latest === reading) return items.slice();
+      } catch (error) {
+        if (latest === reading) throw error;
+      }
+      reading = latest;
+    }
   }
   return {
     get,
