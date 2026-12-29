@@ -202,11 +202,13 @@ function numbers(text: string) {
 
 const emailLocal = String.raw`(?<![\p{L}\p{N}._%+-]|[\p{L}\p{N}]['’])[\p{L}\p{N}._%+-]+(?:['’][\p{L}\p{N}._%+-]+)*`;
 const emailDomain = String.raw`(?:[\p{L}\p{N}-]+\.)+(?:\p{L}{2,}|[Xx][Nn]--[A-Za-z0-9-]*[A-Za-z0-9])`;
+const mentionName = String.raw`(?<![\p{L}\p{M}\p{N}_.@/])@[\p{L}\p{N}_]\p{M}*(?:[.-]*[\p{L}\p{N}_]\p{M}*)*`;
+const mentionLabel = String.raw`(?:[\p{L}\p{N}]\p{M}*|-)+`;
 const patterns = {
   // A period can end a sentence, but neither .xn in .xn--p1ai nor .com in .com.123 ends the address.
   emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!@|\.?[_-]*[\p{L}\p{M}\p{N}])`, "gu"),
-  tags: /(?<![\p{L}\p{N}_&/#?=])#[\p{L}_][\p{L}\p{N}_-]*/gu,
-  mentions: /(?<![\p{L}\p{N}_.@/])@[\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)?/gu,
+  tags: /(?<![\p{L}\p{M}\p{N}_&/#?=])#[\p{L}_]\p{M}*(?:[\p{L}\p{N}_]\p{M}*|-)*/gu,
+  mentions: new RegExp(String.raw`${mentionName}(?:@${mentionLabel}(?:\.${mentionLabel})+)?`, "gu"),
 };
 const none = {
   emails: "No email addresses found.",
