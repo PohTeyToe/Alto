@@ -7,12 +7,12 @@ export const STORE_NAME = "Explore";
 /** The examples gallery, the store's "Alto examples" (Mint store assistant-ui), opened by its DID; its Docs are
  * Alto's docs, a page at #/<slug>. */
 export const EXAMPLES_APP = "/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples";
-/** Alto's docs, readable signed out (explore/docs.tsx); agents read them from /llms.txt. */
+/** Alto's docs, readable signed out; agents read them from /llms.txt. */
 export const DOCS = "/docs";
 export const DOCS_NAME = "Docs";
 /** Alto's source: under Help, over the docs and at the foot of Explore. */
 export const SOURCE = "https://github.com/assistant-ui/alto";
-/** Alto's Discord server, by the address the cloud sends on to it (workers/cloud/integrations/discord.ts), and assistant-ui on X: under Help. */
+/** Alto's Discord server, by the address the cloud sends on to it, and assistant-ui on X: under Help. */
 export const DISCORD = "/discord";
 export const X = "https://x.com/assistantui";
 /** What Alto's daily AI limits hold, and what the provider bills. */

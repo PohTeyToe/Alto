@@ -106,7 +106,7 @@ function paneAt(pathname: string): SettingsPane | undefined {
 const NEW_TAB_KEY = "alt+t mod+t";
 const ALL_TABS_KEY = "alt+shift+t";
 
-/** Countermelody opens a file in a web view under a bar of its own, and names itself in the user agent (apps/ios-chat FileView): the shell draws no header there, nor its sidebar, whose toggle is in it. */
+/** Countermelody opens a file in a web view under a bar of its own, and names itself in the user agent (the iOS chat app's FileView): the shell draws no header there, nor its sidebar, whose toggle is in it. */
 const NATIVE_BAR = /\bAltoAgents\//.test(navigator.userAgent);
 
 /** The room the sidebar's toggle, Back, Forward and Home take before the tabs while the sidebar is shut, or on the page while the header is put away too, in px: the four, and 6 after them; and what Search takes among them then. */
@@ -125,7 +125,7 @@ function useWindowOf(px: number) {
   return useSyncExternalStore(watch, () => query.matches);
 }
 
-/** The draft whose page the route is (pages/dev.tsx), if any: what is in front there. */
+/** The draft whose page the route is, if any: what is in front there. */
 const draftAt = (pathname: string) => /^\/dev\/(dev-[^/]+)/.exec(pathname)?.[1];
 
 export function Layout() {
@@ -133,11 +133,11 @@ export function Layout() {
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
-  // Alto Desktop's own part is over this tab (pages/agents.tsx), the corner Alto's face is in too: it is in the header there.
+  // Alto Desktop's own part is over this tab, the corner Alto's face is in too: it is in the header there.
   const thisMac = onThisMac(location.pathname);
   // Home is the page, or behind Settings at one of its addresses: its wallpaper is behind the page.
   const onHome = location.pathname.replace(/\/+$/, "") === "" || paneAt(location.pathname) !== undefined;
-  // The windows (src/shell/windows/windows.ts): the route is the main window; on a wide
+  // The windows: the route is the main window; on a wide
   // screen, a file an app opened shows beside it.
   const windows = useWindows();
   const tabs = useTabs();
@@ -150,7 +150,7 @@ export function Layout() {
   phoneNow.current = sidebar.phone;
   const dockNow = useRef(sidebar.dock);
   dockNow.current = sidebar.dock;
-  // Alto's own sidebar, from the window's top at its start: where to go (nav-sidebar.tsx).
+  // Alto's own sidebar, from the window's top at its start: where to go.
   const nav = useNavSidebar(sidebar.phone, NATIVE_BAR);
   /** The assistant's button in the corner, whoever it is. */
   const face = { className: "p-0 border-0 outline-none", "aria-expanded": sidebar.popup, onClick: sidebar.toggle };
@@ -163,7 +163,7 @@ export function Layout() {
   }, []);
   const kept = sideId(windows);
   const side = wide && active && kept && kept !== active && tabs.includes(kept) ? kept : undefined;
-  // A draft the assistant made, beside the assistant's own tab and no other (pages/draft-beside.tsx), on any screen.
+  // A draft the assistant made, beside the assistant's own tab and no other, on any screen.
   const activeDid = useTabInfo(active ?? "")?.app?.did;
   const draftBeside = active && kept && isDraftId(kept) && assistant && activeDid === assistant.did ? kept : undefined;
   /** On a narrow screen, whether it is over the conversation, which shows first, also after a reload. */
@@ -178,7 +178,7 @@ export function Layout() {
     if (linked && !isDraftId(linked)) openTab(linked);
   }, []);
   useEffect(() => setMain(location.pathname), [location.pathname]);
-  /** The shell's page the person is on (shell/tabs/tab-ids.ts PAGE_PATHS), if it is one of those. */
+  /** The shell's page the person is on (PAGE_PATHS), if it is one of those. */
   const page = pageIdAt(location.pathname) ?? (onHome ? HOME_ID : undefined);
   // The person went elsewhere (another tab, a page) while a file was opening behind: it doesn't open over them.
   const where = active ?? location.pathname;
@@ -193,7 +193,7 @@ export function Layout() {
   useEffect(() => {
     const beside = side ?? draftBeside;
     if ((new URLSearchParams(location.search).get("side") ?? undefined) === beside) return;
-    // The app's own params stay as they were (src/shell/tabs/navigation/location.ts).
+    // The app's own params stay as they were.
     navigate({ pathname: location.pathname, search: withParam(location.search, "side", beside), hash: location.hash }, { replace: true });
   }, [side, draftBeside, location.pathname, location.search, location.hash, navigate]);
   // An app opened another file (alto.newLiveFile(), alto.files.openInApp(), a
@@ -242,7 +242,7 @@ export function Layout() {
       window.removeEventListener(OPEN_SHARE, share);
     };
   }, [navigate]);
-  // A tap on a pushed notice while Alto is open (src/sw.js): what it opens, opens here.
+  // A tap on a pushed notice while Alto is open (the service worker's): what it opens, opens here.
   useEffect(() => {
     const sw = serviceWorkers();
     if (!sw) return;
@@ -290,7 +290,7 @@ export function Layout() {
   // Going anywhere puts it away.
   useEffect(closeFinding, [location.key, closeFinding]);
   // ⌘. or Ctrl+.: the assistant's panel, and again to close it. One pressed in an app that does nothing with it comes from
-  // its frame (sandbox.ts alto:assistant-key). Until it is known who the assistant is, the key is the browser's.
+  // its frame (alto:assistant-key). Until it is known who the assistant is, the key is the browser's.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isAssistantKey(e) || e.defaultPrevented || !assistantNow() || document.querySelector("dialog:modal")) return;
@@ -300,8 +300,8 @@ export function Layout() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  // ⌘S or Ctrl+S while focus is in the shell over an open app tab: Save for its file (files/drafts/drafts.ts). One pressed in the
-  // app comes from its frame (sandbox.ts alto:save-key).
+  // ⌘S or Ctrl+S while focus is in the shell over an open app tab: Save for its file. One pressed in the
+  // app comes from its frame (alto:save-key).
   useEffect(() => {
     const onSaveKey = (e: KeyboardEvent) => {
       if ((e.key !== "s" && e.key !== "S") || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
@@ -345,7 +345,7 @@ export function Layout() {
   const prompting = useSyncExternalStore(onAnyPrompt, anyPrompt, anyPrompt);
   const [voiceShown, setVoiceShown] = useState(false);
   const [bridgeReady, setBridgeReady] = useState(false);
-  // The menus' code and Search's, once the shell is up and idle, so the first opens at once (components/menu.tsx, quick-open.tsx).
+  // The menus' code and Search's, once the shell is up and idle, so the first opens at once.
   useEffect(() => {
     const load = () => {
       void loadMenus().catch(() => {});
@@ -361,7 +361,7 @@ export function Layout() {
     window.addEventListener("alto:voice-notice", show, { once: true });
     return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
-  // All tabs (shell/tabs/all-tabs.tsx): put away as another tab or page comes to the front, but not as one takes the place of a tab closed there.
+  // All tabs: put away as another tab or page comes to the front, but not as one takes the place of a tab closed there.
   const [allTabs, setAllTabs] = useState(false);
   const zoom = useRef<AllTabsHandle>(null);
   const staying = useRef(false);
@@ -386,7 +386,7 @@ export function Layout() {
   const barH = NATIVE_BAR ? "0px" : titleBar ? "40px" : "calc(43px + var(--safe-top))";
   const headerGlass = clear.header;
   const sidebarFloating = useSyncExternalStore(onThemeChanged, sidebarFloats);
-  // More's panel (shell/panels/more-panel.tsx), before the docked chat, which its menu opens: it is there again after a reload, but on a phone, where it is a sheet, it never comes up by itself.
+  // More's panel, before the docked chat, which its menu opens: it is there again after a reload, but on a phone, where it is a sheet, it never comes up by itself.
   const [more, setMore] = useKept<{ open: boolean; view: MoreView }>("alto:more", { open: false, view: "tabs" });
   const [moreWidth, setMoreWidth] = useKept("alto:more-width", 296);
   const [moreSheet, setMoreSheet] = useState(false);
@@ -419,7 +419,7 @@ export function Layout() {
   const beside = { marginLeft: besideNav, marginRight: besideChat + moreTakes };
   // A new tab's page and an app's start page have the assistant in their corner too, but not with an app beside them, which has that corner. Their panels are their own.
   const [panePanels, setPanePanels] = useState<PanePanels>({ taken: 0, sheet: false });
-  // A panel of the shell's own page in front (Explore's, shell/panels/page-panels.tsx BesidePage): where it goes, and the room it takes.
+  // A panel of the shell's own page in front (Explore's, BesidePage): where it goes, and the room it takes.
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const [pageBeside, setPageBeside] = useState<PanePanels>({ taken: 0, sheet: false });
   const besidePage = useMemo(() => (place && !allTabs ? { place, tell: setPageBeside } : undefined), [place, allTabs]);
@@ -467,7 +467,7 @@ export function Layout() {
     <AddMenu value={add.acts}>
     <NavOpen value={nav.open || nav.peek || nav.sheet}>
     <div style={{ "--bar-h": barH, "--header-h": barHides ? "0px" : barH, "--nav-room": navOnPage ? `${navRoom}px` : "0px", "--beside": `${onPane ? panePanels.taken : pageBeside.taken}px`, "--more": `${more.open && !sidebar.phone ? moreWidth + 16 : 0}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${barPeek === "in" ? "[&_iframe]:pointer-events-none" : ""} ${inApp ? " in-app" : ""}`}>
-        {/* The sidebar that goes places (nav-sidebar.tsx) is the window's start, from its top to its foot. The header is the top of what is beside it, over the page and the panels that open at its end, the assistant's last (sidebar.tsx). */}
+        {/* The sidebar that goes places is the window's start, from its top to its foot. The header is the top of what is beside it, over the page and the panels that open at its end, the assistant's last. */}
         {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
         {(onHome || (active && isPagePane(active) && !panePanels.frame)) && <Wallpaper />}
         {/* What a phone's open menu covers (`nav.sheet`) is inert, all of it: these tabs, the page and its panels, the chat and its face. The header isn't: its button closes the menu. */}
@@ -479,15 +479,15 @@ export function Layout() {
            (--bar-surface, --bar-shadow). --bar-h is its height, with the status bar's inset, and --header-h the room it takes, none while it is put away: the page, an app's pane
            (.app-host) and the panels start under it. It starts where the open sidebar ends, and with that shut leaves room
            for the window's first buttons (.nav-bar). It is one row, of what is open: Back and Forward (while the sidebar is shut they are among those first buttons), the apps' and files' tabs, and after the last
-           one a new tab, whose page is where one goes from and searches (shell/tabs/new-tab-pane.tsx). The shell's own pages have no tab
+           one a new tab, whose page is where one goes from and searches. The shell's own pages have no tab
            here: the sidebar has them. At its end are, while there are any, Update (a new version waits), the agents pinned
-           to it (PinnedAgents) and Home's Tips; then Search while the sidebar is shut, all tabs (all-tabs.tsx) and More, a menu of panels (more-panel.tsx), as one group. It has,
-           with a keyboard, no button for the assistant: over an open app its keys open it (agents/assistant/assistant.ts);
+           to it (PinnedAgents) and Home's Tips; then Search while the sidebar is shut, all tabs and More, a menu of panels, as one group. It has,
+           with a keyboard, no button for the assistant: over an open app its keys open it;
            nor for the person, who is in the page's corner and the sidebar. A phone's is the same
-           made for a finger: first in it is a menu button (nav-sidebar.tsx NavMenu), which has the pages too, then Home, Search is at its end, and what is in the row is 36px. */}
+           made for a finger: first in it is a menu button (NavMenu), which has the pages too, then Home, Search is at its end, and what is in the row is 36px. */}
         {/* What the pointer rests on: under the bar once that is in, so the pointer never leaves both on the way. */}
         {barHides && <div className="top-edge absolute top-0 right-0 z-10 h-1.5" style={{ left: afterNav }} onPointerEnter={(e) => e.pointerType === "mouse" && onTop(true)} onPointerLeave={() => onTop(false)} aria-hidden />}
-        {/* The window's first buttons while the sidebar is shut, before the tabs: its toggle, Back and Forward (history-buttons.tsx) and Home, with its name, lit while that is where the person is; and Search (quick-open.tsx) while the header, which has it at its end, is one that is put away. The sidebar has its toggle, Home and Search itself (nav-sidebar.tsx), open or peeking in, and these are out of sight then; but till the pointer has left the toggle a press is still the toggle's, not one of what came in over it. A phone has its own, in the header. */}
+        {/* The window's first buttons while the sidebar is shut, before the tabs: its toggle, Back and Forward and Home, with its name, lit while that is where the person is; and Search while the header, which has it at its end, is one that is put away. The sidebar has its toggle, Home and Search itself, open or peeking in, and these are out of sight then; but till the pointer has left the toggle a press is still the toggle's, not one of what came in over it. A phone has its own, in the header. */}
         {!NATIVE_BAR && !sidebar.phone && (
           <div
             className={`nav-bar absolute top-0 left-0 z-11 h-[var(--bar-h)] pt-[var(--safe-top)] flex items-center ${nav.open || nav.peek ? "opacity-0" : "motion-safe:[transition:opacity_150ms_150ms_var(--kit-ease),translate_300ms_var(--kit-ease)]"} pl-[max(8px,env(titlebar-area-x,0px),var(--safe-left))] ${navAway ? "not-has-focus-visible:-translate-y-full" : ""} ${navOnPage && barOut && !nav.peek ? "" : barInPanel} ${titleBar ? windowDrag : ""}`}
@@ -559,11 +559,11 @@ export function Layout() {
         {/* A page that fills it to the edges (its root has `fills`), as an open app does, scrolls inside itself, so .main keeps no room for a scrollbar. */}
         {/* On a phone, Home pulls down to load again, drawn by Home itself (usePullToRefresh), so it
            works where the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces
-           anywhere. .main doesn't bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard,
-           pages/dashboard.tsx), not every .home: Agents has one too (pages/agents.tsx), and a pull
+           anywhere. .main doesn't bounce under Home either, so only the pull moves it. Only on Home
+           (.home-dashboard), not every .home: Agents has one too, and a pull
            there is its own. */}
         {/* Beside an open panel it keeps to the room that is left (`beside`), so the card covers none of it: it gives way as the card comes in, and keeps up with a drag of the card's edge with no easing between. */}
-        {/* Under all tabs it is inert, and lets the cards behind it be pressed: what is open lies over them (all-tabs.tsx). */}
+        {/* Under all tabs it is inert, and lets the cards behind it be pressed: what is open lies over them. */}
         <main ref={main} style={{ ...beside, marginRight: beside.marginRight + pageBeside.taken }} inert={allTabs || nav.sheet} data-all-tabs={allTabs || undefined} className={`main group/main data-all-tabs:overflow-hidden motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
           <ErrorBoundary
@@ -649,7 +649,7 @@ export function Layout() {
         <div className="contents" inert={nav.sheet}>
           <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? page} />
         </div>
-      {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's eyes or the app's icon, as high as the person's pill, which opens the app in its small panel over it (sidebar.tsx). Not over an open app, nor while the panel is docked. */}
+      {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's eyes or the app's icon, as high as the person's pill, which opens the app in its small panel over it. Not over an open app, nor while the panel is docked. */}
       {(!inApp || onPane) && !thisMac && !sidebar.panel && !allTabs && !(sidebar.phone && moreSheet) && !pageBeside.sheet && !(onPane && panePanels.sheet) && (
         <div className="chat-face fixed flex right-[calc(16px_+_var(--beside)_+_var(--more))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(18px_+_var(--safe-bottom))] z-30" inert={nav.sheet}>
           {/* Beside it: over it is the panel. */}
@@ -739,7 +739,7 @@ export function Layout() {
   );
 }
 
-/** Beside the route's page, so it is there once that is (its code loaded): the page has shown (platform/telemetry/timing-watch.ts). An app's pane tells for itself. */
+/** Beside the route's page, so it is there once that is (its code loaded): the page has shown. An app's pane tells for itself. */
 function RouteShown({ where, page }: { where: string; page: boolean }) {
   useEffect(() => {
     if (page) pageShown(where);
@@ -831,7 +831,7 @@ function TabStrip({ side, onPick }: { side: string | undefined; onPick?: (id: st
   }, [reorder.gridRef, active, names]);
   return (
     <>
-    {/* Open apps: the strip in the header, drawn as the kit's WebPreview has its tabs (packages/ui/src/kit/strip.css): 4px
+    {/* Open apps: the strip in the header, drawn as the kit's WebPreview has its tabs: 4px
        apart, narrower as there are more, and then it scrolls sideways.
        Its padding at its sides, which its margin takes back, is where tabs that scroll by fade out, so a press there
        is what is beside the strip's. */}
@@ -887,7 +887,7 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
     closeIt(id, active);
   };
   return (
-    // A tab as the kit's WebPreview has one (packages/ui/src/kit/strip.css .doctab): 28px high and 238px wide, narrower as
+    // A tab as the kit's WebPreview has one (.doctab): 28px high and 238px wide, narrower as
     // there are more, down to 88px, and then the strip scrolls. What is at its end is always there, each in its own
     // place after the name: its agent, and Close.
     <li

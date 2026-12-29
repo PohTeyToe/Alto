@@ -1,6 +1,6 @@
-// Home as somebody sees it on their first visit, for the build (scripts/build/first-home.ts): it draws this once for each look
+// Home as somebody sees it on their first visit, for the build: it draws this once for each look
 // and puts it into the page a browser without a sign-in gets, so Home is there before any of the scripts. The shell's
-// own components and lists draw it, and the shell draws over it with the same (shell/home/first-picture.ts).
+// own components and lists draw it, and the shell draws over it with the same.
 // Nothing here is in the shell's scripts.
 import { renderToString } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -12,7 +12,7 @@ import { showFirst } from "./first-home-page";
 import { WELCOME_KEY, showWelcome } from "./welcome-page";
 import { LEAVING_MS } from "./account/sign-in/sign-in";
 
-/** The page's markup, in the look the stand-ins of the browser's own say (scripts/build/first-home.ts). */
+/** The page's markup, in the look the stand-ins of the browser's own say (the build's). */
 export async function draw(): Promise<string> {
   // Nobody is signed in: the answer the build gives in place of the Worker's.
   await loadAccount(true);
