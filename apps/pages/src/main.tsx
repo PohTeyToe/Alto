@@ -87,7 +87,7 @@ import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
 import { nameMatch } from "alto-ui/find";
 import { shownInside } from "alto-ui/here";
-import { Avatar, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { Avatar, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Notice, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { Bg } from "alto-ui/kit/bg";
 import "alto-ui/kit/mark-space";
 import { BgChoice } from "alto-ui/kit/bg-choice";
@@ -2991,19 +2991,25 @@ function TemplatePage({ template, onSettled }: { template: Template; onSettled: 
 }
 
 /**
- * The page from the copy kept on this device (kept-copy.ts), while its file can't be reached: only to read, and it says
- * what it is and from when for as long as it shows. `onAgain`: asks the file again.
+ * The page from the copy kept on this device (kept-copy.ts), while its file can't be reached: only to read. A line of its
+ * own above the page says what it is and from when for as long as it shows, and the page is under it, with nothing of it
+ * covered: on a narrow window the line is one line high, and a press shows the rest. `onAgain`: asks the file again.
  */
 function KeptPage({ file, copy, onAgain, onSettled }: { file: string; copy: Copy<State>; onAgain: () => void; onSettled: () => void }) {
   const editor = useRef<Editor>(undefined);
   useEffect(onSettled, [onSettled]);
+  const [whole, setWhole] = useState(false);
   const none = () => {};
-  const says = useMemo((): Toast[] => [{ id: copy.at, busy: true, text: "Offline: a copy kept on this device", detail: `From ${ago(copy.at)}. It can't be changed until Alto reaches the page.`, action: { label: "Try again", run: onAgain, stays: true } }], [copy.at, onAgain]);
   return (
-    <>
-      <Sheet file={file} state={copy.value} canEdit={false} owned={false} people={[]} away={[]} onMembers={none} cursors={[]} onWhere={none} who={(id) => ({ id, me: false })} self={{ id: "", me: true }} send={async () => false} onNamed={async () => false} onComment={none} onResolve={none} onUncomment={none} onRecomment={none} onReact={none} say={none} onDuplicate={none} onDelete={none} onMake={none} onChange={async () => {}} onShare={none} editor={editor} />
-      <Toasts toasts={says} />
-    </>
+    <div className="kept-view">
+      {/* A press anywhere on it but its button. */}
+      <div className="kept-line" data-whole={whole || undefined} onClick={(e) => (e.target as Element).closest("button") || setWhole((w) => !w)}>
+        <Notice title={`Offline: a copy kept on this device, from ${ago(copy.at)}. It can't be changed until Alto reaches the page.`} action={{ label: "Try again", run: onAgain }} />
+      </div>
+      <div className="kept-under">
+        <Sheet file={file} state={copy.value} canEdit={false} owned={false} people={[]} away={[]} onMembers={none} cursors={[]} onWhere={none} who={(id) => ({ id, me: false })} self={{ id: "", me: true }} send={async () => false} onNamed={async () => false} onComment={none} onResolve={none} onUncomment={none} onRecomment={none} onReact={none} say={none} onDuplicate={none} onDelete={none} onMake={none} onChange={async () => {}} onShare={none} editor={editor} />
+      </div>
+    </div>
   );
 }
 

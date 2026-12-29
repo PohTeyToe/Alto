@@ -279,6 +279,40 @@
   overflow: hidden;
   cursor: default;
 }
+/* A page from its kept copy (KeptPage): the line that says so, and the page under it, which is as it always is in the
+   room that is left: its bar, its buttons and its panels are placed in that room, not in the window. The shell's mark,
+   where there is one, is over the start of the line, which keeps clear of it; the page's bar then starts at the edge. */
+.kept-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.kept-line {
+  flex: none;
+  min-height: 44px;
+  padding: 5px 8px 0 calc(8px + var(--mark-space, 0px));
+  cursor: default;
+}
+.kept-line .notice {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-block: 2px;
+}
+.kept-line .notice-words {
+  min-width: 0;
+}
+.kept-line:not([data-whole]) .notice-words > p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kept-under {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  contain: layout;
+  --mark-space: 0px;
+}
 /* The skeleton is the page's own elements with bars for words, so each is where it will be: the icon's room and the
    title's line as high as theirs, and a line of a block as high as a line of its words. */
 .wait-icon {
