@@ -48,17 +48,34 @@ const run = (cmd, args, env = {}) => {
   const r = spawnSync(cmd, args, { stdio: "inherit", env: { ...process.env, ...env } });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
-/** wrangler on each config at once; exits with the first failure once all have ended. */
-async function wranglerEach(args, env = () => ({})) {
+/**
+ * What a failed upload says when it is worth one more try: the network dropped under it, or wrangler's own retry of
+ * the assets used their completion token a second time (code 100312; Dec 29: main stayed undeployed until the next
+ * push). A refusal of what was sent is neither.
+ */
+const AGAIN = /\[code: 100312\]|A fetch request failed, likely due to a connectivity issue|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/;
+
+/**
+ * wrangler on each config at once; exits with the first failure once all have ended. `again`: one that fails for
+ * AGAIN runs once more, after `again(config)` (an upload puts nothing live, so a second one is safe).
+ */
+async function wranglerEach(args, env = () => ({}), again) {
+  const one = (config) =>
+    new Promise((done) => {
+      let said = "";
+      const child = spawn("wrangler", [...args, "-c", config, "--env="], { stdio: ["inherit", "pipe", "pipe"], env: { ...process.env, ...env(config) } });
+      child.stdout.on("data", (d) => (process.stdout.write(d), (said += d)));
+      child.stderr.on("data", (d) => (process.stderr.write(d), (said += d)));
+      child.on("error", (e) => (console.error(e.message), done({ code: 1, said }))).on("close", (code) => done({ code: code ?? 1, said }));
+    });
   const codes = await Promise.all(
-    CONFIGS.map(
-      (config) =>
-        new Promise((done) =>
-          spawn("wrangler", [...args, "-c", config, "--env="], { stdio: "inherit", env: { ...process.env, ...env(config) } })
-            .on("error", (e) => (console.error(e.message), done(1)))
-            .on("exit", (code) => done(code ?? 1)),
-        ),
-    ),
+    CONFIGS.map(async (config) => {
+      const first = await one(config);
+      if (first.code === 0 || !again || !AGAIN.test(first.said)) return first.code;
+      console.log(`deploy-dashboard: ${config}'s upload failed for the network or a used token; once more.`);
+      again(config);
+      return (await one(config)).code;
+    }),
   );
   const failed = codes.find((c) => c !== 0);
   if (failed !== undefined) process.exit(failed);
@@ -89,7 +106,7 @@ if (mode === "deploy") {
   mkdirSync(resolve(dirArg), { recursive: true });
   // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
   for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
-  await Promise.all([floors, kept, wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }))]);
+  await Promise.all([floors, kept, wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }), (config) => rmSync(versionFile(config), { force: true }))]);
 }
 
 /**
