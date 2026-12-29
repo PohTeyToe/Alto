@@ -1,4 +1,4 @@
-// Ask Alto over the components (assistant.ts): what to ask it first, and its "@", which names one of them.
+// Ask Alto over the components: what to ask it first, and its "@", which names one of them.
 import { ComponentIcon } from "@hugeicons/core-free-icons";
 import { AskAlto, type Offers } from "alto-ui/ask-alto";
 import { findByName, nameMatch } from "alto-ui/find";

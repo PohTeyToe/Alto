@@ -1,5 +1,5 @@
-// The kit as a shadcn registry: an item for each of its pieces (apps/kit/shared/pieces.ts) and of the widgets made of them
-// (src/widgets), which `npx shadcn add <url>` copies into a project. Made from their own source at each build, so it is
+// The kit as a shadcn registry: an item for each of its pieces and of the widgets made of them,
+// which `npx shadcn add <url>` copies into a project. Made from their own source at each build, so it is
 // never behind it.
 //
 // A piece's item has the example the page shows and needs the kit's modules it is made of, each an item of its own
@@ -94,7 +94,7 @@ const pictureName = (file: string) => (file.endsWith("/public/icon.svg") ? `${ba
 /** The pieces with CSS of their own, which their components import in the repo. Here it all lands in one pieces.css. */
 const PIECES = [...readFileSync(join(KIT, "all.css"), "utf8").matchAll(/@import "\.\/([\w-]+\.css)";/g)].map((m) => m[1]!).filter((name) => name !== "kit.css");
 
-/** What the kit's lists lack: a component's sheet all.css doesn't have, a sheet there no component brings, an example pieces.ts doesn't name. */
+/** What the kit's lists lack: a component's sheet all.css doesn't have, a sheet there no component brings, an example no piece names. */
 function unlisted(): string[] {
   const brought = new Set(readdirSync(KIT).filter((f) => f.endsWith(".tsx")).flatMap((f) => [...readFileSync(join(KIT, f), "utf8").matchAll(/^import "\.\/([\w-]+\.css)";$/gm)].map((m) => m[1]!)));
   const shown = new Set([...COMPONENTS, ...MOTION, ...DATA].map(([file]) => file));

@@ -1,4 +1,4 @@
-// How Alto's own components are made, for the assistant: their code (../kit-code.ts), and out of the page's own styles
+// How Alto's own components are made, for the assistant: their code, and out of the page's own styles
 // the rules their classes have and the values of the kit's tokens, in light and dark.
 import type { KitCode } from "../kit-code";
 
@@ -49,7 +49,7 @@ function cssOf(code: string): string {
   const named = new Set([...code.matchAll(/["'`]([^"'`\n]*)["'`]/g)].flatMap(([, text]) => text!.split(/[\s${}]+/)));
   const every = rules();
   const css = every.flatMap(({ rule, media }) => {
-    // Registry's own glass (styles.css) is no part of a piece.
+    // Registry's own glass is no part of a piece.
     if (rule instanceof CSSKeyframesRule || rule.selectorText.includes("[data-glass]")) return [];
     // What stands in brackets, as in :is(.a, .b), is a choice, or a no: it counts only where there is nothing else.
     let outside = rule.selectorText;

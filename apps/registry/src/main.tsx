@@ -1,4 +1,4 @@
-// Registry: components to install with shadcn's command. A file is a team's registry (team.tsx): what they added, over
+// Registry: components to install with shadcn's command. A file is a team's registry: what they added, over
 // Alto's own. The page that lists the registries is the shell's, as for any app with files.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";

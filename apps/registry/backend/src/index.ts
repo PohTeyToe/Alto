@@ -1,4 +1,4 @@
-// Registry's LiveWorker (alto.actors.Registry): one file is a team's registry, the components they added (host.ts).
+// Registry's LiveWorker (alto.actors.Registry): one file is a team's registry, the components they added.
 //
 //   /sw, /mcp            the page and agents, through Alto, signed in
 //   link(name)           the page's call: an address that installs one component, for an hour. The file is private, and

@@ -48,7 +48,7 @@ function Body({ component: { title, files }, code, running, dark, onRun, fill }:
   );
 }
 
-/** The one of them that is open over the whole page (full.tsx). */
+/** The one of them that is open over the whole page. */
 function TeamFull({ components, running, dark, onRun, onCopy }: { components: Component[]; running: boolean; dark: boolean; onRun: () => void; onCopy: (name: string) => Promise<boolean> }) {
   const { id, ...full } = useFull();
   const component = components.find((c) => c.id === id);
@@ -138,7 +138,7 @@ export function Team({ worker }: { worker: LiveWorker }) {
   const here = !editing && !!added && !!state?.components.some((c) => c.id === added);
   useEffect(() => {
     if (!here) return;
-    // Clearing a search scrolls to the top (kit.tsx), so that comes first.
+    // Clearing a search scrolls to the top, so that comes first.
     if (query) return setQuery("");
     setAdded(undefined);
     requestAnimationFrame(() => document.getElementById(added)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));

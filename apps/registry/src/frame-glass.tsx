@@ -1,5 +1,5 @@
-// Liquid glass inside a component's frame (view.tsx). The frame is sealed, so the page's own glass (glass.ts) can't reach
-// into it: this is built into what the frame runs on (vite.config.ts), and waits for the page to say that glass is on.
+// Liquid glass inside a component's frame. The frame is sealed, so the page's own glass can't reach
+// into it: this is built into what the frame runs on, and waits for the page to say that glass is on.
 // Then each surface that looks like the kit's is made as clear as the kit's, with the kit's orb behind its corner.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";

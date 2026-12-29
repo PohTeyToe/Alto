@@ -1,5 +1,5 @@
 // Alto's own components: every piece of the kit, live, and the widgets made of them (widgets/). The kit's pieces and how
-// all of them are shown are Kit's (apps/kit); what their commands fetch is made from the same files (../registry.ts).
+// all of them are shown are Kit's; what their commands fetch is made from the same files.
 import { copyText } from "alto-ui/clipboard";
 import { findByName } from "alto-ui/find";
 import { useLayoutEffect } from "react";
@@ -16,7 +16,7 @@ export const ALL = [...COMPONENTS, ...MOTION, ...DATA, ...WIDGETS];
 
 const install = (piece: string) => <Command start={ADD + HOME} end={`/${piece}.json`} onCopy={() => copyText(`${ADD}${HOME}/${piece}.json`).then(() => true, () => false)} />;
 
-/** The one of them that is open over the whole page (full.tsx). */
+/** The one of them that is open over the whole page. */
 export function KitFull() {
   const { id, ...full } = useFull();
   const glass = useGlass();

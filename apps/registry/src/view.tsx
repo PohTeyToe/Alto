@@ -1,5 +1,5 @@
 // A component somebody added, running from its files as they are given. It is code this app doesn't trust, so it runs in
-// the shared sandboxed frame (apps/shared/sandbox/frame.tsx), and only once a person asked for it.
+// the shared sandboxed frame, and only once a person asked for it.
 import { BENDS } from "alto-ui/kit";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import geistUrl from "../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";
@@ -9,7 +9,7 @@ import { EXAMPLE, type SandboxFile } from "../shared/item";
 import type { GlassNote } from "./frame-glass";
 import { useGlass } from "./glass";
 
-/** What it stands on and is written in, where it says nothing else: the kit's (kit.css), as its pieces beside it have. */
+/** What it stands on and is written in, where it says nothing else: the kit's, as its pieces beside it have. */
 const LOOK = "<style>html { background: light-dark(#fafafa, #181818); } body { font: 400 13px/18px Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: light-dark(#171717, #f3f3f3); }</style>";
 let font: Promise<string> | undefined;
 /** Geist, written into the page: the frame can load nothing. Without it the text is the system's. */
@@ -43,7 +43,7 @@ export function View({ files, dark, title, runs, fill }: { files: SandboxFile[];
   const [height, setHeight] = useState(144);
   const box = useRef<HTMLDivElement>(null);
   const glass = useGlass();
-  /** Tells the frame whether glass is on (frame-glass.tsx). */
+  /** Tells the frame whether glass is on. */
   const tell = useEffectEvent(() => {
     const look = getComputedStyle(document.documentElement);
     const note: GlassNote = { glass, bends: BENDS, surface: look.getPropertyValue("--kit-surface"), shadow: look.getPropertyValue("--shadow-glass") };

@@ -8,13 +8,13 @@ import { registry } from "./registry.ts";
 /** Styles aren't rendered, so each is empty. */
 const noStyles: Plugin = { name: "no-styles", enforce: "pre", resolveId: (id) => (id.endsWith(".css") ? "\0no-styles" : undefined), load: (id) => (id === "\0no-styles" ? "" : undefined) };
 
-/** The pieces a server can't render (render.tsx), and why. */
+/** The pieces a server can't render, and why. */
 async function unrendered(): Promise<string[]> {
   const { module } = await runnerImport<typeof import("./render.tsx")>(join(import.meta.dirname, "render.tsx"), { configFile: false, mode: "production", plugins: [noStyles] });
   return module.failed;
 }
 
-/** What is wrong with the pieces, for who lands them (check.ts). Not asked at a build: rendering them all takes most of a second of every deploy, and only a landing can do something about it. */
+/** What is wrong with the pieces, for who lands them. Not asked at a build: rendering them all takes most of a second of every deploy, and only a landing can do something about it. */
 export const problems = async (): Promise<string[]> => [...(await registry()).left, ...(await unrendered())];
 
 /** Loud, and no more: a piece must never hold back a deploy, which has everybody's fixes in it. */
@@ -28,7 +28,7 @@ export function altoRegistry(): Plugin {
     configResolved(config) {
       outDir = join(resolve(config.root, config.build.outDir), "r");
     },
-    // After the bundle, as the apps' icons are (scripts/apps/app-icons.ts): the service worker keeps none of it.
+    // After the bundle, as the apps' icons are: the service worker keeps none of it.
     async writeBundle() {
       try {
         await write();

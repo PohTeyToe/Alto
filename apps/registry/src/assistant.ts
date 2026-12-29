@@ -1,5 +1,5 @@
-// The assistant in Registry: Ask Alto (alto-ui/assistant), over the components. It reads the file's and Alto's own
-// (kit-code.ts), and for who can change the file it adds and changes components through the page's own commands. While
+// The assistant in Registry: Ask Alto (alto-ui/assistant), over the components. It reads the file's and Alto's own,
+// and for who can change the file it adds and changes components through the page's own commands. While
 // the person writes a component it writes there instead, in what they haven't saved. It can't remove one: that is gone
 // for everyone, so it stays the person's.
 import type { LanguageModelTool } from "@alto-os/sdk";
@@ -19,7 +19,7 @@ export type Desk = {
   commands?: ReturnType<typeof useStatewire<State | undefined, Commands>>["commands"];
   /** Hears of a component it added. */
   onAdded?: (id: string) => void;
-  /** The component the person is writing (editor.tsx). `name`: the one it changes; none for a new one. */
+  /** The component the person is writing. `name`: the one it changes; none for a new one. */
   open?: { name?: string; draft: Draft; write: (draft: Draft) => void };
 };
 

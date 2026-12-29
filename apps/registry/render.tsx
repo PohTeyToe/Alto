@@ -1,5 +1,5 @@
 // Every piece rendered as a server does, with no browser there: a Next.js page renders them so before a browser has them.
-// serve.ts runs this, before a landing (check.ts) and as the dashboard is built.
+// This runs before a landing and as the dashboard is built.
 import type { ComponentType } from "react";
 import { renderToString } from "react-dom/server";
 import { WIDGETS } from "./src/widgets/list.ts";

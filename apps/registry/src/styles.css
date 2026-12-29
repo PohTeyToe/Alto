@@ -1,5 +1,5 @@
-/* Registry's own parts. A piece's cell is Kit's (apps/kit/src/styles.css), the files and their code the shared editor's (apps/shared/sandbox/editor.css),
-   the rest the kit's (alto-ui/kit.css). */
+/* Registry's own parts. A piece's cell is Kit's, the files and their code the shared editor's,
+   the rest the kit's (alto-ui/kit). */
 @import "../../kit/src/styles.css";
 
 .lead > code {
@@ -19,7 +19,7 @@
   color: var(--ink-2);
   text-align: center;
 }
-/* Liquid glass (glass.ts): every background is clear, and each surface is a lens over what is behind it. Glass of the
+/* Liquid glass: every background is clear, and each surface is a lens over what is behind it. Glass of the
    kit's own is clear by itself. */
 @media not (prefers-reduced-transparency: reduce) {
   :root[data-glass] {
@@ -139,7 +139,7 @@
   text-align: center;
   text-wrap: pretty;
 }
-/* One over the whole page (full.tsx), Ask Alto's corner too, and under the toasts. */
+/* One over the whole page, Ask Alto's corner too, and under the toasts. */
 .full {
   position: fixed;
   inset: 0;

@@ -1,5 +1,5 @@
 // Registry: components to copy into a project with shadcn's command (did:web:alto-os.com:apps:registry). A static bundle
-// with one LiveWorker (backend/, a package), which keeps a team's own. The dashboard serves the kit's (serve.ts).
+// with one LiveWorker (backend/, a package), which keeps a team's own. The dashboard serves the kit's.
 import { resolve } from "node:path";
 import { mergeConfig } from "vite";
 import { sandboxPackages } from "../shared/sandbox/packages.ts";
