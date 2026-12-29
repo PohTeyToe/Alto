@@ -6,7 +6,7 @@ import type { Block } from "../shared/doc";
 import { usePlaced } from "./placed";
 import "./find.css";
 
-/** Where one is: a stretch of the page's text, or the field that has it (a grid's cells), which can't be marked in part. */
+/** Where one is: a stretch of the page's text, or the field that has it, which can't be marked in part. */
 type Place = Range | HTMLInputElement | HTMLTextAreaElement;
 const MARK = "pages-found";
 const MARK_ON = "pages-found-on";
@@ -14,7 +14,7 @@ const MARK_ON = "pages-found-on";
 const AROUND = 48;
 
 /** The words in a block, wherever they are in it, however they are marked, in small letters or capitals. */
-function inBlock(row: HTMLElement, words: RegExp): { place: Place; before: string; match: string; after: string }[] {
+function inBlock(row: HTMLElement, words: RegExp, fields = row): { place: Place; before: string; match: string; after: string }[] {
   const parts: { node: Node; from: number }[] = [];
   let text = "";
   const found: ReturnType<typeof inBlock> = [];
@@ -36,7 +36,7 @@ function inBlock(row: HTMLElement, words: RegExp): { place: Place; before: strin
     range.setEnd(end.node, to - end.from);
     return range;
   });
-  for (const field of row.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type]), input[type='text'], textarea")) look(field.value, () => field);
+  for (const field of fields.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type]), input[type='text'], textarea")) look(field.value, () => field);
   return found;
 }
 
@@ -56,9 +56,12 @@ export function Find({ root, blocks, el, onClose }: { root: { current: HTMLEleme
     places.current = [];
     if (asked) {
       const like = new RegExp(asked.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"), "giu");
+      // Tables and grids keep their fields over the editor's empty rows. Only the fields belong to the page.
+      const cells = new Map<string, HTMLElement>();
+      for (const box of root.current?.parentElement?.querySelectorAll<HTMLElement>(':scope > .drawn > [data-for]:is([data-kind="table"], [data-kind="grid"])') ?? []) cells.set(box.dataset.for!, box);
       blocks.forEach((block, i) => {
         const row = el(block.id);
-        if (row) inBlock(row, like).forEach(({ place, ...hit }, n) => (places.current.push(place), next.push({ ...hit, id: `${block.id} ${n}`, at: i / Math.max(1, blocks.length - 1) })));
+        if (row) inBlock(row, like, cells.get(block.id)).forEach(({ place, ...hit }, n) => (places.current.push(place), next.push({ ...hit, id: `${block.id} ${n}`, at: i / Math.max(1, blocks.length - 1) })));
       });
     }
     const on = places.current[Math.min(current, places.current.length - 1)];
