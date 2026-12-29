@@ -34,7 +34,7 @@ import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
 import { packedBundleError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../app-bundle/src/swbn/platform-key.ts";
 import { MINT_HOST, MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
-import { developerCommands, misuse } from "./arguments.mjs";
+import { developerCommands, die, keepWatchingOnError, misuse, pathArg, typedIn } from "./arguments.mjs";
 import { gitCredential } from "./git-credential.mjs";
 import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser } from "./loopback.mjs";
 import { readJson, writePrivate } from "./private-files.mjs";
@@ -59,22 +59,6 @@ const repo = (() => {
   const fromSource = file.split(sep).slice(-4).join("/") === "packages/cli/dev/commands.mjs";
   return resolve(dirname(file), fromSource ? "../../.." : "..");
 })();
-/** The folder the command was typed in: pnpm runs this script in the repo root and names that folder INIT_CWD. */
-const typedIn = process.env.INIT_CWD ?? process.cwd();
-/** A path argument, as typed in that folder. */
-const pathArg = (path) => resolve(typedIn, path);
-/** Set by `alto dev`: errors throw (and the watch goes on) instead of exiting. */
-let keepAlive = false;
-
-function keepWatchingOnError() {
-  keepAlive = true;
-}
-
-function die(message) {
-  if (keepAlive) throw new Error(message);
-  console.error(printable(message));
-  process.exit(1);
-}
 
 function serverLine(text) {
   console.log(process.stdout.isTTY && typeof text === "string" ? printable(text) : text);

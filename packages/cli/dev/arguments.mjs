@@ -1,4 +1,23 @@
+import { resolve } from "node:path";
 import { DEV_COMMANDS } from "../src/dev-tool.ts";
+import { printable } from "../src/remote.ts";
+
+/** The folder the command was typed in: pnpm runs this script in the repo root and names that folder INIT_CWD. */
+export const typedIn = process.env.INIT_CWD ?? process.cwd();
+/** A path argument, as typed in that folder. */
+export const pathArg = (path) => resolve(typedIn, path);
+/** Set by `alto dev`: errors throw (and the watch goes on) instead of exiting. */
+let keepAlive = false;
+
+export function keepWatchingOnError() {
+  keepAlive = true;
+}
+
+export function die(message) {
+  if (keepAlive) throw new Error(message);
+  console.error(printable(message));
+  process.exit(1);
+}
 
 /** What `--version` printed when these commands were a script of their own (scripts/alto.mjs): Alto's version. */
 const CLI_VERSION = "0.0.1";
