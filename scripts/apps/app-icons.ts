@@ -19,6 +19,10 @@ const FEEDS = "https://appos.assistant-ui.workers.dev/apps/";
 /** Listed with its feed here but public, not store-only (workers/dashboard/store.ts): Draw's links predate the store. */
 const PUBLIC_LISTED = new Set(["draw"]);
 
+type Catalog = { apps: { id: string; name: string; category: string; feed: string; bundle: string; icon?: string }[] };
+const readCatalog = (publicDir: string): Catalog => JSON.parse(readFileSync(join(publicDir, "apps/catalog.json"), "utf8"));
+const didFolders = (publicDir: string) => readdirSync(join(publicDir, "apps")).filter((name) => existsSync(join(publicDir, "apps", name, "did.json")));
+
 /**
  * Throws when public/apps/catalog.json disagrees with what it lists: an app in apps/ under another DID or feed than its
  * manifest's, an app this dashboard is the DID host of (on either host) without its DID document beside the catalog or at another feed,
@@ -27,7 +31,7 @@ const PUBLIC_LISTED = new Set(["draw"]);
  * an app under a category Explore doesn't have, a listed app hosted elsewhere that isn't store-only (workers/dashboard/store.ts STORE_ONLY_DIRS), or a store-only folder the catalog doesn't list.
  */
 export function checkCatalog(publicDir: string) {
-  const catalog = JSON.parse(readFileSync(join(publicDir, "apps/catalog.json"), "utf8")) as { apps: { id: string; name: string; category: string; feed: string; bundle: string }[] };
+  const catalog = readCatalog(publicDir);
   const wrong: string[] = [];
   const elsewhere = new Set<string>();
   const dirs = new Set<string>();
@@ -64,7 +68,7 @@ export function checkCatalog(publicDir: string) {
   for (const dir of STORE_ONLY_DIRS) if (!dirs.has(dir)) wrong.push(`STORE_ONLY_DIRS (workers/dashboard/store.ts) names ${dir}, which the catalog doesn't list.`);
   // The entries everyone gets are the catalog's own, word for word (workers/dashboard/src/apps/catalog/public-apps.ts).
   for (const own of FOR_EVERYONE) {
-    const listed = (catalog.apps as unknown as Record<string, unknown>[]).find((a) => a.id === own.id);
+    const listed: Record<string, unknown> | undefined = catalog.apps.find((a) => a.id === own.id);
     if (!listed) {
       wrong.push(`${own.name} (${own.id}) has an entry in workers/dashboard/src/apps/catalog/public-apps.ts, and none in catalog.json.`);
       continue;
@@ -77,11 +81,11 @@ export function checkCatalog(publicDir: string) {
         );
   }
   // Every app of ours, by its folder: what the cloud may log of where a time was taken (workers/dashboard/src/platform/telemetry/timings.ts).
-  const folders = readdirSync(join(publicDir, "apps")).filter((name) => existsSync(join(publicDir, "apps", name, "did.json")));
+  const folders = didFolders(publicDir);
   for (const name of folders) if (!OWN_APPS.includes(name)) wrong.push(`${name} isn't in workers/dashboard/own-apps.json: add it.`);
   for (const name of OWN_APPS) if (!folders.includes(name)) wrong.push(`workers/dashboard/own-apps.json names ${name}, which has no public/apps/${name}/did.json.`);
   // A guide named for an app (stickies, sheets-budget) is read by everybody, so its app is one everybody can add.
-  const hidden = new Set(unpublished(publicDir).map((a) => a.dir));
+  const hidden = new Set(unpublished(catalog).map((a) => a.dir));
   for (const file of readdirSync(join(APPS, "examples/gallery/docs"), { recursive: true }) as string[]) {
     const app = /(?:^|\/)(?:\d+-)?([a-z0-9]+)(?:-[a-z0-9-]+)?\.md$/.exec(file)?.[1];
     if (app && hidden.has(app)) wrong.push(`The guide apps/examples/gallery/docs/${file} is for ${app}, which the catalog doesn't list yet: everybody could read it, and only the team can add the app. Land the guide with the listing.`);
@@ -95,8 +99,7 @@ export function checkCatalog(publicDir: string) {
  * Explore lists them for members (/apps/unpublished.json, a store path: workers/dashboard/store.ts). An app leaves
  * when the catalog lists it. One it listed once and no longer offers (unlisted-apps.ts) isn't among them.
  */
-function unpublished(publicDir: string) {
-  const catalog = JSON.parse(readFileSync(join(publicDir, "apps/catalog.json"), "utf8")) as { apps: { id: string }[] };
+function unpublished(catalog: Catalog) {
   const listed = new Set([...catalog.apps, ...UNLISTED].map((a) => a.id));
   return readdirSync(APPS).flatMap((dir) => {
     const manifest = join(APPS, dir, "manifest.json");
@@ -108,23 +111,22 @@ function unpublished(publicDir: string) {
     return [{ id: fields.did, dir, name, category: UNPUBLISHED_CATEGORIES[dir], description, icon: `${dir}/icon.svg`, publisher, feed, bundle: `${dir}/${dir}.wbn` }];
   });
 }
+const unpublishedJson = (apps: ReturnType<typeof unpublished>) => JSON.stringify({ apps: apps.map(({ dir: _, ...a }) => a) });
 const UNPUBLISHED = "/apps/unpublished.json";
 const iconPath = (app: string) => `/apps/${app}/icon.svg`;
 
-/** Each icon's path on the site ("/apps/riff/icon.svg") and the file it is. */
-export function appIcons(publicDir: string): Map<string, string> {
-  const catalog = JSON.parse(readFileSync(join(publicDir, "apps/catalog.json"), "utf8")) as { apps: { icon?: string }[] };
-  const names = new Set([
-    ...catalog.apps.flatMap((a) => /^([a-z0-9-]+)\/icon\.svg$/.exec(a.icon ?? "")?.[1] ?? []),
-    ...readdirSync(join(publicDir, "apps")).filter((name) => existsSync(join(publicDir, "apps", name, "did.json"))),
-    ...unpublished(publicDir).map((a) => a.dir),
-  ]);
+function appAssets(publicDir: string) {
+  const catalog = readCatalog(publicDir);
+  const listed = catalog.apps.flatMap((a) => /^([a-z0-9-]+)\/icon\.svg$/.exec(a.icon ?? "")?.[1] ?? []);
+  const folders = didFolders(publicDir);
+  const unpublishedApps = unpublished(catalog);
+  const names = new Set([...listed, ...folders, ...unpublishedApps.map((a) => a.dir)]);
   const icons = new Map<string, string>();
   for (const name of names) {
     const icon = join(APPS, name, "public/icon.svg");
     if (existsSync(icon) && !existsSync(join(publicDir, "apps", name, "icon.svg"))) icons.set(iconPath(name), icon);
   }
-  return icons;
+  return { icons, unpublishedApps };
 }
 
 export function altoAppIcons(): Plugin {
@@ -142,7 +144,8 @@ export function altoAppIcons(): Plugin {
         const path = (req.url ?? "").split("?")[0]!;
         if (path === UNPUBLISHED) {
           res.setHeader("Content-Type", "application/json");
-          return res.end(JSON.stringify({ apps: unpublished(publicDir).map(({ dir: _, ...a }) => a) }));
+          const catalog = readCatalog(publicDir);
+          return res.end(unpublishedJson(unpublished(catalog)));
         }
         // A store app's builds are uploaded to production alone, so its feed is relayed from there: the store's apps
         // open here, and fork into App drafts, from the builds production lists. An app made on alto-os.com: its feed.json there.
@@ -162,7 +165,7 @@ export function altoAppIcons(): Plugin {
         }
         const app = path.split("/")[2];
         if (!app || path !== iconPath(app)) return next();
-        const icon = appIcons(publicDir).get(path);
+        const icon = appAssets(publicDir).icons.get(path);
         if (!icon) return next();
         res.setHeader("Content-Type", "image/svg+xml");
         res.end(readFileSync(icon));
@@ -171,13 +174,14 @@ export function altoAppIcons(): Plugin {
     // After the bundle is written, so the service worker (scripts/build/pwa.ts) neither precaches them nor changes with them,
     // as with the rest of workers/dashboard/public/apps/.
     writeBundle() {
-      for (const [path, icon] of appIcons(publicDir)) {
+      const { icons, unpublishedApps } = appAssets(publicDir);
+      for (const [path, icon] of icons) {
         const to = join(outDir, path);
         mkdirSync(dirname(to), { recursive: true });
         copyFileSync(icon, to);
       }
       mkdirSync(join(outDir, "apps"), { recursive: true });
-      writeFileSync(join(outDir, UNPUBLISHED), JSON.stringify({ apps: unpublished(publicDir).map(({ dir: _, ...a }) => a) }));
+      writeFileSync(join(outDir, UNPUBLISHED), unpublishedJson(unpublishedApps));
     },
   };
 }
