@@ -6,7 +6,7 @@ import type { LanguageModelTool } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, WHOLE, type Job, type Part, type Turn } from "alto-ui/assistant";
 import type { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
-import { draftOf, EXAMPLE, packagesOf, type Component, type Draft, type SandboxFile } from "../shared/item";
+import { draftOf, EXAMPLE, packagesOf, svgOf, type Component, type Draft, type SandboxFile } from "../shared/item";
 import { HOME } from "./home";
 import { ALL } from "./kit";
 import { readKit, tokensOf } from "./kit-inspector";
@@ -71,6 +71,7 @@ const codeGuide = () => `
 How to write a component:
 - TypeScript, in a .tsx file called what the component is, which exports it by name, with props that have sensible defaults. The file starts with "use client"; so that a Next.js page can import it. Its styles go in a .css file beside it, which it imports. Split it further only where that helps.
 - It can import react, react-dom, @ui-sdk/react/<part> (menus, dialogs, tabs and the like), @hugeicons/react (HugeiconsIcon, whose icon prop takes an icon), @hugeicons/core-free-icons, @paper-design/shaders-react (the moving color of Alto's Orb), and diagrammatic with diagrammatic/interactive (Alto's charts). Another package installs, but then it can't be shown here. No Tailwind.
+- An icon is one .svg file and nothing else. It shows as a picture with nothing to run, beside the other icons. It has a viewBox, and its colors are in it.
 - It stands by itself: it can't import Alto's components or another of the team's. To make one like them, or with one of them in it, read that one first and write what is needed of it, code and CSS, into the new files.
 - Start every class with the component's name, as other CSS is on the page too. Style nothing outside it.
 - ${EXAMPLE} shows it and isn't installed: only JSX, with no imports, that uses what the files export, such as <PriceCard plan="Pro" />. Add one where the component needs props or children to look like something, with believable content.
@@ -131,6 +132,11 @@ type Change = { title?: string; about?: string; files?: Record<string, string | 
 async function changed(was: Draft, { title = was.title, about = was.about, files = {} }: Change): Promise<Draft> {
   const all = { ...byPath(was.files), ...files };
   const draft = draftOf({ title, about, files: Object.entries(all).flatMap(([path, text]) => (text === null ? [] : [{ path, text }])) });
+  const svg = svgOf(draft.files);
+  if (svg) {
+    if (new DOMParser().parseFromString(svg.trim(), "image/svg+xml").querySelector("parsererror")) throw new Error("The SVG can't be read.");
+    return draft;
+  }
   const wrong = new DOMParser().parseFromString(await pageOf(draft.files), "text/html").querySelector("body > .sandbox-error");
   if (wrong) throw new Error(`The code can't be read. ${wrong.textContent}`);
   return draft;

@@ -12,6 +12,10 @@ export const MAX = { components: 200, code: 100_000, all: 2_000_000, title: 60, 
 export const EXAMPLE = "example.tsx";
 export const sizeOf = (files: readonly SandboxFile[]) => files.reduce((sum, f) => sum + f.text.length, 0);
 
+const SVG = /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i;
+/** The picture a component is, where all it has is one SVG: an icon. It is shown as it is, with nothing to run. */
+export const svgOf = (files: readonly SandboxFile[]): string | undefined => (files.length === 1 && SVG.test(files[0]!.text) ? files[0]!.text : undefined);
+
 const line = (value: unknown, most: number, what: string): string => {
   if (typeof value !== "string") throw new Error(`Send ${what} as text.`);
   const text = value.trim().replace(/\s+/g, " ");
@@ -33,6 +37,8 @@ export function draftOf(given: unknown): Draft {
     if (made.findIndex((other) => other.path === f.path) !== i) throw new Error(`There are two files at ${f.path}.`);
   }
   if (!made.some((f) => f.path !== EXAMPLE && f.text.trim())) throw new Error("Add the component's code first.");
+  // An SVG pasted over the file a new component starts with.
+  if (svgOf(made)) made[0]!.path = made[0]!.path.replace(/(\.\w+)?$/, ".svg").replace(/^component\.svg$/, "icon.svg");
   if (sizeOf(made) > MAX.code) throw new Error(`A component's code is at most ${MAX.code.toLocaleString("en-US")} characters.`);
   return { title: named, about: line(about, MAX.about, "the note"), files: made };
 }

@@ -70,7 +70,7 @@ const FIELDS = {
   about: { type: "string", description: `When to use it, up to ${MAX.about} characters.` },
   files: {
     type: "array",
-    description: `Its code: React, in TypeScript or JavaScript, with CSS files if it has any. Files import each other by relative paths. ${EXAMPLE} is optional and isn't installed: JSX that uses what the files export, such as <Button>Save</Button>, to show it.`,
+    description: `Its code: React, in TypeScript or JavaScript, with CSS files if it has any. Files import each other by relative paths. ${EXAMPLE} is optional and isn't installed: JSX that uses what the files export, such as <Button>Save</Button>, to show it. An icon is one .svg file by itself.`,
     items: { type: "object", properties: { path: { type: "string", description: "Such as button.tsx." }, text: { type: "string" } }, required: ["path", "text"] },
   },
 } as const;
@@ -141,7 +141,7 @@ const RegistryHost = resource((store: Store) => {
   };
   const mcp = useMcpServer({
     name: "registry",
-    instructions: "A team's React components, which people install with shadcn's command. list names them, read gives one's code, add adds one, save changes one, remove removes one for everyone.",
+    instructions: "A team's React components and icons, which people install with shadcn's command. list names them, read gives one's code, add adds one, save changes one, remove removes one for everyone.",
     tools: {
       list: tool({
         description: "The registry's components, without their code: read has it, and the version that save and remove ask for.",

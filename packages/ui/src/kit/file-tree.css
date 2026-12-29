@@ -5,8 +5,8 @@
 .file-kind {
   position: relative;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   color: light-dark(var(--kind), color-mix(in oklab, var(--kind) 72%, #fff));
 }
 .file-kind:has(.file-soft) {
@@ -90,8 +90,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   color: var(--kit-ink-3);
 }
 .file-folder > svg {

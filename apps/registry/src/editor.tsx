@@ -12,16 +12,19 @@ import type { useStatewire } from "statewire";
 import { SANDBOX } from "../../shared/sandbox/files";
 import { FileEditor } from "../../shared/sandbox/file-editor";
 import type { Commands, State } from "../backend/src/host";
-import { draftOf, EXAMPLE, MAX, type Component, type Draft, type SandboxFile } from "../shared/item";
+import { draftOf, EXAMPLE, MAX, svgOf, type Component, type Draft, type SandboxFile } from "../shared/item";
 import type { Desk } from "./assistant";
+import { Svg } from "./svg";
 import { View } from "./view";
 
 /** A new one. It installs into a folder of its name, so its file keeps this one: other files may import it. */
 const START: Draft = {
   title: "",
   about: "",
-  files: [{ path: "component.tsx", text: `// Paste a component here, or write one.\nexport function Hello() {\n  return <button type="button">Hello</button>;\n}\n` }],
+  files: [{ path: "component.tsx", text: `// Paste a component or an SVG here, or write one.\nexport function Hello() {\n  return <button type="button">Hello</button>;\n}\n` }],
 };
+/** What a new icon starts with: another SVG is pasted over it. */
+const ICON: SandboxFile[] = [{ path: "icon.svg", text: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n  <circle cx="12" cy="12" r="9" fill="currentColor" />\n</svg>\n` }];
 const plain = ({ title, about, files }: Draft): Draft => ({ title, about, files });
 const same = (a: Draft, b: Draft) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 
@@ -51,9 +54,11 @@ function merged(base: Draft, mine: Draft, theirs: Draft): { draft: Draft; clash:
   return { draft: { title, about, files }, clash };
 }
 
-export function Editor({ component: opened, components, commands, once, connection, onDraw, onClose }: {
+export function Editor({ component: opened, icon, components, commands, once, connection, onDraw, onClose }: {
   /** The one to change, as it was when it was opened; none for a new one. */
   component?: Component;
+  /** A new one is an icon. */
+  icon?: boolean;
   /** The file's, as they are now. */
   components: Component[];
   commands: ReturnType<typeof useStatewire<State | undefined, Commands>>["commands"];
@@ -67,7 +72,7 @@ export function Editor({ component: opened, components, commands, once, connecti
   const dark = useDark();
   const [component, setComponent] = useState(opened);
   const now = component && components.find((c) => c.id === component.id);
-  const [base, setBase] = useState<Draft & { version: number }>(component ?? { ...START, version: 0 });
+  const [base, setBase] = useState<Draft & { version: number }>(component ?? { ...START, ...(icon && { files: ICON }), version: 0 });
   const [draft, setDraft] = useState<Draft>(() => plain(base));
   /** Which new one this is, for `once`. */
   const [dialog] = useState(() => crypto.randomUUID());
@@ -130,6 +135,7 @@ export function Editor({ component: opened, components, commands, once, connecti
       setSaving(false);
     }
   };
+  const svg = svgOf(draft.files);
   const run = () => setRan((was) => ({ files: draft.files, runs: (was?.runs ?? 0) + 1 }));
   const remove = async () => {
     try {
@@ -144,10 +150,10 @@ export function Editor({ component: opened, components, commands, once, connecti
   return (
     <>
       <main className="page editor">
-        <h1 className="sr-only">{component ? `Edit ${component.title}` : "Add a component"}</h1>
+        <h1 className="sr-only">{component ? `Edit ${component.title}` : svg ? "Add an icon" : "Add a component"}</h1>
         <div className="editor-words">
           <Field label="Name" error={problem} tries={tries}>
-            <TextField autoComplete="off" autoFocus={!component} maxLength={MAX.title} placeholder="Price card" value={draft.title} onChange={(e) => (setProblem(undefined), setDraft({ ...draft, title: e.target.value }))} />
+            <TextField autoComplete="off" autoFocus={!component} maxLength={MAX.title} placeholder={svg ? "Star" : "Price card"} value={draft.title} onChange={(e) => (setProblem(undefined), setDraft({ ...draft, title: e.target.value }))} />
           </Field>
           <Field label="When to use it" optional>
             <TextField autoComplete="off" maxLength={MAX.about} value={draft.about} onChange={(e) => setDraft({ ...draft, about: e.target.value })} />
@@ -157,7 +163,9 @@ export function Editor({ component: opened, components, commands, once, connecti
           <FileEditor name="registry" files={draft.files} most={SANDBOX.files} canEdit dark={dark} onChange={(files) => (setDraft((d) => ({ ...d, files })), true)} onProblem={(text) => say({ text, problem: true })} />
         </div>
         <div className="editor-view">
-          {ran ? (
+          {svg ? (
+            <Svg svg={svg} title="Preview" dark={dark} />
+          ) : ran ? (
             <View files={ran.files} runs={ran.runs} dark={dark} title="Preview" />
           ) : (
             <button type="button" className="outline-btn" onClick={run}>
@@ -167,7 +175,13 @@ export function Editor({ component: opened, components, commands, once, connecti
           )}
         </div>
         <p className="about">
-          It can use React, UI SDK and Hugeicons here. To show it another way than by itself, add a file called <code>{EXAMPLE}</code>, such as <code>{"<Button>Save</Button>"}</code>.
+          {svg ? (
+            "One SVG by itself is an icon: it shows as a picture, and everyone here can copy it."
+          ) : (
+            <>
+              It can use React, UI SDK and Hugeicons here. To show it another way than by itself, add a file called <code>{EXAMPLE}</code>, such as <code>{"<Button>Save</Button>"}</code>. For an icon, paste its SVG alone.
+            </>
+          )}
         </p>
       </main>
       <Bar
@@ -178,12 +192,14 @@ export function Editor({ component: opened, components, commands, once, connecti
         }
         right={
           <>
-            <div className="pill">
-              <IconButton icon={PlayIcon} label={ran ? "Run again" : "Run"} onClick={run} />
-              {component && <IconButton icon={Delete02Icon} label="Remove" onClick={() => setAsking("remove")} />}
-            </div>
+            {(!svg || component) && (
+              <div className="pill">
+                {!svg && <IconButton icon={PlayIcon} label={ran ? "Run again" : "Run"} onClick={run} />}
+                {component && <IconButton icon={Delete02Icon} label="Remove" onClick={() => setAsking("remove")} />}
+              </div>
+            )}
             <button type="button" className="solid-btn" disabled={saving || (!!component && !dirty)} onClick={() => void save()}>
-              {component ? "Save" : "Add component"}
+              {component ? "Save" : svg ? "Add icon" : "Add component"}
             </button>
           </>
         }

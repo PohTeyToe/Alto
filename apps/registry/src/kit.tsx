@@ -29,12 +29,12 @@ export function KitFull() {
   );
 }
 
-/** Those the words typed find, or all. `quiet`: says nothing where it finds none, as something else was found. */
-export function Kit({ query, quiet }: { query: string; quiet: boolean }) {
+/** Those the words typed find, or all. `hidden`: none of them, as in a registry of icons. `quiet`: says nothing where it finds none, as something else was found. */
+export function Kit({ query, hidden, quiet }: { query: string; hidden: boolean; quiet: boolean }) {
   const glass = useGlass();
   // What is found starts at the top, and so does everything once the search is cleared.
   useLayoutEffect(() => void document.querySelector("main.page")!.scrollTo(0, 0), [query.trim()]);
-  const found = query.trim() ? findByName(ALL, query, ([, name]) => name) : ALL;
+  const found = hidden ? [] : query.trim() ? findByName(ALL, query, ([, name]) => name) : ALL;
   if (!found.length) return quiet ? null : <p className="registry-none">Nothing is called “{query.trim()}”.</p>;
   return (
     <>

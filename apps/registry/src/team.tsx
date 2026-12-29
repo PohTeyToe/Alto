@@ -1,5 +1,5 @@
 // A registry file: the components its people added, over Alto's own. Everyone on the file sees a change at once.
-import { Add01Icon, Note01Icon, PencilEdit02Icon, PlayIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Copy01Icon, Note01Icon, PencilEdit02Icon, PlayIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { copyText } from "alto-ui/clipboard";
@@ -13,7 +13,7 @@ import { useOnce } from "alto-ui/once";
 import { useEffect, useRef, useState } from "react";
 import { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
-import { EXAMPLE, type Component } from "../shared/item";
+import { EXAMPLE, svgOf, type Component } from "../shared/item";
 import { Ask } from "./ask";
 import { assistantOf } from "./assistant";
 import { AppBar } from "./bar";
@@ -21,14 +21,18 @@ import { ADD, Command } from "./command";
 import { Editor } from "./editor";
 import { Full, openFull, useFull } from "./full";
 import { Kit, KitFull } from "./kit";
+import { Svg } from "./svg";
 import { View } from "./view";
 
-/** What its open tab shows: the component, once somebody ran it, or its code. */
+/** What its open tab shows: an icon, or the component once somebody ran it, or its code. */
 function Body({ component: { title, files }, code, running, dark, onRun, fill }: { component: Component; code: boolean; running: boolean; dark: boolean; onRun: () => void; fill?: boolean }) {
+  const svg = svgOf(files);
   return (
     <div className="views">
       <div className="stage" inert={code}>
-        {running ? (
+        {svg ? (
+          <Svg svg={svg} title={title} dark={dark} />
+        ) : running ? (
           <View files={files} dark={dark} title={title} fill={fill} />
         ) : (
           <button type="button" className="outline-btn" onClick={onRun}>
@@ -85,6 +89,28 @@ function Cell({ component, running, dark, onRun, onEdit, onCopy }: { component: 
   );
 }
 
+/** An icon's box: the icon, its name, and on it what is done with it. */
+function IconCell({ component: { id, title, files }, svg, dark, onEdit, onProblem }: { component: Component; svg: string; dark: boolean; onEdit?: () => void; onProblem: (e: unknown) => void }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () =>
+    copyText(files[0]!.text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }, onProblem);
+  return (
+    <section id={id} className="cell is-svg" aria-label={title}>
+      <Svg svg={svg} title="" dark={dark} />
+      <h2>
+        <button type="button" className="cell-name" onClick={() => openFull(id)}>{title}</button>
+      </h2>
+      <div className="cell-end">
+        <IconButton swap icon={copied ? Tick02Icon : Copy01Icon} label={copied ? "Copied" : "Copy SVG"} onClick={() => void copy()} />
+        {onEdit && <IconButton icon={PencilEdit02Icon} label="Edit" onClick={onEdit} />}
+      </div>
+    </section>
+  );
+}
+
 export function Team({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
@@ -96,7 +122,7 @@ export function Team({ worker }: { worker: LiveWorker }) {
   /** One press runs them all: it says the person trusts who writes here. */
   const [running, setRunning] = useState(false);
   /** The component being written: one of the file's, or a new one. */
-  const [editing, setEditing] = useState<{ component?: Component }>();
+  const [editing, setEditing] = useState<{ component?: Component; icon?: boolean }>();
   const say = (toast: Omit<Toast, "id">) => {
     const id = Date.now();
     setToasts([{ ...toast, id }]);
@@ -151,6 +177,7 @@ export function Team({ worker }: { worker: LiveWorker }) {
         <Editor
           key={editing.component?.id ?? "new"}
           component={editing.component}
+          icon={editing.icon}
           components={state.components}
           commands={commands}
           once={once}
@@ -164,12 +191,20 @@ export function Team({ worker }: { worker: LiveWorker }) {
   if (!state && connection.degraded)
     return (
       <>
-        <AppBar />
+        <AppBar file={worker.id} />
         <Waiting connection={connection} worker={worker} what="components" />
       </>
     );
   const all = state?.components ?? [];
   const found = query.trim() ? findByName(all, query, (c) => c.title) : all;
+  const icons = found.flatMap((component) => {
+    const svg = svgOf(component.files);
+    return svg ? [{ component, svg }] : [];
+  });
+  const others = found.filter((c) => !svgOf(c.files));
+  /** A registry of icons: Alto's components aren't listed under them. */
+  const onlyIcons = all.length > 0 && all.every((c) => svgOf(c.files));
+  const edit = (component: Component) => (canEdit ? () => setEditing({ component }) : undefined);
   return (
     <>
       <main className="page is-kit">
@@ -177,25 +212,32 @@ export function Team({ worker }: { worker: LiveWorker }) {
         <SkeletonReveal loading={!state} skeleton={<Wait />}>
           {state && (
             <>
-              <h2 className="about lead">{all.length ? "Added here" : canEdit ? "Nothing added yet. What you add shows here for everyone on this file." : "Nothing added yet."}</h2>
-              {found.length > 0 && (
-                <div className="grid">
-                  {found.map((c) => (
-                    <Cell key={c.id} component={c} running={running} dark={dark} onRun={() => setRunning(true)} onEdit={canEdit ? () => setEditing({ component: c }) : undefined} onCopy={() => copy(c.name)} />
+              <h2 className="about lead">{onlyIcons ? `${all.length} ${all.length === 1 ? "icon" : "icons"}` : all.length ? "Added here" : canEdit ? "Nothing added yet. What you add shows here for everyone on this file." : "Nothing added yet."}</h2>
+              {icons.length > 0 && (
+                <div className="grid is-svgs">
+                  {icons.map(({ component, svg }) => (
+                    <IconCell key={component.id} component={component} svg={svg} dark={dark} onEdit={edit(component)} onProblem={(e) => say({ text: errorText(e), problem: true })} />
                   ))}
                 </div>
               )}
-              <Kit query={query} quiet={found.length > 0} />
+              {others.length > 0 && (
+                <div className="grid">
+                  {others.map((c) => (
+                    <Cell key={c.id} component={c} running={running} dark={dark} onRun={() => setRunning(true)} onEdit={edit(c)} onCopy={() => copy(c.name)} />
+                  ))}
+                </div>
+              )}
+              <Kit query={query} hidden={onlyIcons} quiet={found.length > 0} />
             </>
           )}
         </SkeletonReveal>
       </main>
       {state && <Ask assistant={assistant} mode={canEdit ? "add" : "read"} components={state.components} />}
-      <AppBar query={query} onQuery={setQuery} viewOnly={!!state && !canEdit} onShare={share}>
+      <AppBar file={worker.id} query={query} onQuery={setQuery} viewOnly={!!state && !canEdit} onShare={share}>
         {state && canEdit && (
-          <button type="button" className="pill is-words is-add" onClick={() => setEditing({})}>
+          <button type="button" className="pill is-words is-add" onClick={() => setEditing({ icon: onlyIcons })}>
             <Icon name={Add01Icon} />
-            <span>Add component</span>
+            <span>{onlyIcons ? "Add icon" : "Add component"}</span>
           </button>
         )}
       </AppBar>

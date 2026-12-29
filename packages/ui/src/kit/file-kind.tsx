@@ -295,6 +295,9 @@ function kindOf(path: string): Kind {
   return named ?? (name.includes(".") ? BY_EXTENSION.get(name.split(".").at(-1)!.toLowerCase()) : undefined) ?? OTHER;
 }
 
+/** How large a file's icon and a folder's are drawn, as file-tree.css has them too. */
+export const FILE_ICON = 16;
+const AT = FILE_ICON / 20;
 /** Marks of 16 have a margin of one around them: with it they are as large as the shapes. */
 const MARK = 23;
 /** The icon of a file's kind, which its name or its extension says. */
@@ -309,7 +312,7 @@ export function KindIcon({ path }: { path: string }) {
           <path d={dark} />
         </svg>
       )}
-      {on && <span style={{ top: middle, fontSize: typeof on === "string" && on.length === 3 ? text * 0.77 : text }}>{typeof on === "string" ? on : <Icon name={on} size={"w" in on && on.w === 16 ? MARK : icon} />}</span>}
+      {on && <span style={{ top: middle * AT, fontSize: (typeof on === "string" && on.length === 3 ? text * 0.77 : text) * AT }}>{typeof on === "string" ? on : <Icon name={on} size={("w" in on && on.w === 16 ? MARK : icon) * AT} />}</span>}
     </span>
   );
 }
@@ -317,7 +320,7 @@ export function KindIcon({ path }: { path: string }) {
 export function FolderIcon({ open }: { open: boolean }) {
   return (
     <span className="file-folder" aria-hidden>
-      <Icon name={open ? FolderOpenMark : FolderMark} size={20} />
+      <Icon name={open ? FolderOpenMark : FolderMark} size={FILE_ICON} />
     </span>
   );
 }

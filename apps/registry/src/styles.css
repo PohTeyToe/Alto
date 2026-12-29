@@ -16,6 +16,18 @@
   border-radius: 4px;
   background: var(--track);
 }
+/* The registry's name, beside the app's mark. */
+.kit-mark.is-named {
+  gap: 6px;
+  width: auto;
+  max-width: 200px;
+  padding: 0 12px 0 6px;
+}
+.registry-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .registry-find {
   width: 240px;
 }
@@ -127,6 +139,55 @@
 .command span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Icons: small boxes of one size, however many the last row has. */
+.grid.is-svgs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+}
+.cell.is-svg {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  min-height: 136px;
+  padding-top: 24px;
+}
+.svg-picture {
+  display: block;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.stage > .svg-picture,
+.editor-view > .svg-picture {
+  width: 96px;
+  height: 96px;
+}
+.full .stage > .svg-picture {
+  width: min(320px, 60vw);
+  height: min(320px, 60vw);
+}
+.cell.is-svg > h2 {
+  justify-content: center;
+  width: 100%;
+  padding: 0 12px;
+}
+/* The whole box opens it; what is on the box stays over that. */
+.is-svg .cell-name::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.cell.is-svg > .cell-end {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+}
+@media (hover: hover) {
+  .cell.is-svg:not(:hover, :focus-within) > .cell-end > .ib {
+    opacity: 0;
+  }
 }
 /* A component somebody added, in its frame: as high as what it draws. */
 .view,
@@ -250,6 +311,18 @@
   .editor-view {
     min-height: 200px;
   }
+  .kit-mark.is-named {
+    width: 32px;
+    padding: 0;
+  }
+  .registry-name,
+  .is-add > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .bar-side:has(> .registry-find) {
     flex: 0 1 auto;
     min-width: 0;
@@ -264,12 +337,5 @@
     justify-content: center;
     width: 32px;
     padding: 0;
-  }
-  .is-add > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }

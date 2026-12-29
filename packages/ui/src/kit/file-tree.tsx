@@ -3,7 +3,7 @@
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
 import { useMemo, useState, type ReactNode } from "react";
-import { KindIcon } from "./file-kind";
+import { FILE_ICON, KindIcon } from "./file-kind";
 import { FolderMark, FolderOpenMark } from "./file-marks";
 import { Icon } from "./icons";
 import { ScrollFade } from "./scroll-fade";
@@ -65,8 +65,8 @@ function Row({ id, name, children }: { id: string; name: string; children?: Reac
         </span>
         {children ? (
           <span className="file-folder" aria-hidden>
-            <Icon name={FolderMark} size={20} />
-            <Icon name={FolderOpenMark} size={20} />
+            <Icon name={FolderMark} size={FILE_ICON} />
+            <Icon name={FolderOpenMark} size={FILE_ICON} />
           </span>
         ) : (
           <KindIcon path={name} />
