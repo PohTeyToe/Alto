@@ -4,8 +4,8 @@ import type { Toast } from "alto-ui/kit";
 import { lay } from "alto-ui/lay";
 import { rebase } from "alto-ui/rebase";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import type { Item, Patch, Settings } from "../shared/board";
-import { R, type ById, type Pt } from "../shared/geometry";
+import type { Item } from "../shared/board";
+import type { ById } from "../shared/geometry";
 import type { Changed, Send, Step } from "./board";
 import type { Drawing } from "./draw";
 import { resumeAt, type OnText, type Wordy } from "./items";
@@ -18,17 +18,13 @@ export function useBoardWords({
   real,
   canEdit,
   send,
-  look,
   root,
   steps,
   touched,
-  gesture,
-  preview,
+  holding,
   drawingParts,
   run,
   top,
-  full,
-  setDraft,
   setSel,
   setToasts,
   movingOut,
@@ -37,17 +33,13 @@ export function useBoardWords({
   real: ById;
   canEdit: boolean;
   send: Send;
-  look: Pick<Settings, "textSize" | "font">;
   root: RefObject<HTMLDivElement | null>;
   steps: RefObject<Step[]>;
   touched: RefObject<Set<string>>;
-  gesture: RefObject<unknown>;
-  preview: ReadonlyMap<string, Patch> | undefined;
+  holding: () => boolean;
   drawingParts: Drawing["parts"];
   run: (op: Op, record?: boolean, before?: ById, onChanged?: Changed) => Promise<boolean>;
   top: () => number;
-  full: (adding?: number) => boolean;
-  setDraft: (item: Item | undefined) => void;
   setSel: (ids: string[]) => void;
   setToasts: (toasts: Toast[]) => void;
   movingOut?: () => boolean;
@@ -55,15 +47,6 @@ export function useBoardWords({
 }) {
   const [editing, setEditing] = useState<string>();
 
-  /** Puts words on the board at `p`, ready to be written. */
-  function addWords(p: Pt) {
-    if (full()) return;
-    const item: Item = { id: newId(), kind: "text", x: R(p.x), y: R(p.y - look.textSize * 0.7 - 4), w: 240, h: Math.round(look.textSize * 1.4) + 8, rot: 0, z: top() + 1, text: "", size: look.textSize, font: look.font, bold: false, italic: false, align: "left", color: "auto" };
-    setDraft(item);
-    run({ add: [item] });
-    setSel([item.id]);
-    setEditing(item.id);
-  }
   /**
    * The words being written, from when they were first given to the board until the caret leaves them. `text`, `h`: what the
    * item had before them, or what someone else gave it since; `set`: what this page gave it last; `step`: the one step of
@@ -148,10 +131,10 @@ export function useBoardWords({
    */
   const onFit = useEvent((item: Item, need: number) => {
     // Not one that is being drawn, that anyone has in hand, or that is on its way (Stage): only as the board has it.
-    if (!canEdit || gesture.current || preview || drawingParts.has(item.id) || real.get(item.id) !== item) return;
+    if (!canEdit || holding() || drawingParts.has(item.id) || real.get(item.id) !== item) return;
     if (Math.abs(need - item.h) < 1 || begun?.() === false) return;
     if (need > item.h || (item.kind === "text" && touched.current.has(item.id))) send.change([{ id: item.id, h: need }]).catch(() => {});
   });
 
-  return { editing, setEditing, addWords, onText, onFit };
+  return { editing, setEditing, onText, onFit };
 }

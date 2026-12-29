@@ -7,12 +7,12 @@ import { composing } from "alto-ui/keys";
 import { Confirm, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { useTemplateAsked } from "alto-ui/templates";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MAX_ITEMS, MAX_PRESENT, type Item, type Kind, type LiveBox, type Patch, type Presence, type Settings, type Shape, type State } from "../shared/board";
+import { MAX_ITEMS, MAX_PRESENT, type Item, type Kind, type LiveBox, type Presence, type Settings, type Shape, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
 import { R, align, boundsOf, clamp, distribute, union, type Box, type ById, type Edge, type Pt } from "../shared/geometry";
 import { GenerateDialog, useAiBoard } from "./ai-board";
 import { drawn, Drawer, NOTHING, still, type Drawing } from "./draw";
-import { useBoardGestures, type Gesture } from "./gestures";
+import { useBoardGestures } from "./gestures";
 import { sendEvery } from "./glide";
 import type { Pictures } from "./items";
 import { batches, copies, inverse, newId, removals, restack, sawIn, settle, type Op } from "./ops";
@@ -55,8 +55,13 @@ export type Step = { undo: Op; redo: Op };
 /** What the file says of a change: the items it changed, and those where somebody else's words stand above the first ones from here. */
 export type Changed = (ids: string[] | undefined, below: string[] | undefined) => void;
 
-const K_MIN = 0.05;
-const K_MAX = 8;
+export const K_MIN = 0.05;
+export const K_MAX = 8;
+/** A client point in the board's coordinates. */
+export const boardAt = (clientX: number, clientY: number, r: DOMRect, v: View): Pt => ({
+  x: (clientX - r.left - v.x) / v.k,
+  y: (clientY - r.top - v.y) / v.k,
+});
 /** Whether the keyboard is somewhere of its own: a field, words being written, a menu, a panel. */
 const elsewhere = (target: EventTarget | null) => target instanceof Element && !!target.closest("input, textarea, [contenteditable], [role='menu'], [role='dialog'], [popover], .panel");
 /** Whether a mouse's wheel zooms, on this device: a view setting, so this browser's storage is enough for it. */
@@ -107,10 +112,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [own, setOwn] = useState<Partial<Settings>>({});
   const look = useMemo(() => ({ ...settings, ...own }), [settings, own]);
   const [sel, setSel] = useState<string[]>([]);
-  /** The gesture in hand, over the board's state: changes to items, an item being drawn, strokes under the eraser. */
-  const [preview, setPreview] = useState<ReadonlyMap<string, Patch>>();
-  const [draft, setDraft] = useState<Item>();
-  const [faint, setFaint] = useState<ReadonlySet<string>>();
   const [space, setSpace] = useState(false);
   const [panel, setPanel] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -124,39 +125,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   /** What the AI's agent is drawing, over the board's state. */
   const [drawer] = useState(() => new Drawer(items));
   const [drawing, setDrawing] = useState<Drawing>(NOTHING);
-
-  // Other connected tabs/people: their live drags merge underneath our own local gesture preview so everything moves
-  // smoothly in real time (and connected arrows follow live too).
-  const shown = useMemo(() => {
-    let remoteLive: Map<string, LiveBox> | undefined;
-    for (const p of peers) {
-      if (!p.live) continue;
-      remoteLive ??= new Map();
-      for (const [id, box] of Object.entries(p.live)) remoteLive.set(id, box);
-    }
-    const all =
-      preview || remoteLive
-        ? items.map((item) => {
-            const mine = preview?.get(item.id);
-            if (mine) return { ...item, ...mine } as Item;
-            const theirs = remoteLive?.get(item.id);
-            if (theirs) return held(item, theirs);
-            return item;
-          })
-        : items;
-    const seen = all.some((item) => drawing.parts.has(item.id) || drawer.unseen(item.id))
-      ? all.flatMap((item) => {
-          const part = drawing.parts.get(item.id);
-          return part ? (drawn(item, part) ?? []) : drawer.unseen(item.id) ? [] : [item];
-        })
-      : all;
-    // What is being drawn by hand, here and by the others, until the board has it.
-    const begun = [draft, ...peers.map((p) => p.drawing)].filter((d) => d !== undefined && !items.some((i) => i.id === d.id)) as Item[];
-    return begun.length ? [...seen, ...begun] : seen;
-  }, [items, preview, peers, draft, drawing, drawer]);
-  const byId = useMemo(() => new Map(shown.map((item) => [item.id, item])), [shown]);
   const real = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
-  const picked = useMemo(() => sel.flatMap((id) => byId.get(id) ?? []), [sel, byId]);
 
   // What the others see of this page: a new selection goes at once, the cursor and what is in hand about 30 times a
   // second, and less often the more people hear it or the more items move.
@@ -181,31 +150,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   });
   useEffect(() => () => clearTimeout(presenceTimer.current), []);
   useEffect(() => pushPresence({ selection: sel.slice(0, MAX_PRESENT) }, true), [sel, !onPresence, pushPresence]);
-  useEffect(() => {
-    if (!preview?.size) {
-      if (presence.current.live) pushPresence({ live: undefined }, true);
-      return;
-    }
-    const live: Record<string, LiveBox> = {};
-    for (const [id, patch] of [...preview].slice(0, MAX_PRESENT)) {
-      const { x, y, w, h, rot, size, from, to } = { ...real.get(id), ...patch } as Partial<LiveBox>;
-      if (x === undefined || y === undefined) continue;
-      live[id] = { x, y, ...(patch.w !== undefined && { w }), ...(patch.h !== undefined && { h }), ...(patch.rot !== undefined && { rot }), ...(patch.size !== undefined && { size }), ...(patch.from !== undefined && { from }), ...(patch.to !== undefined && { to }) };
-    }
-    pushPresence({ live });
-  }, [preview, real, pushPresence]);
-  // What is being drawn, the pen's strokes aside: those come once they are done.
-  useEffect(() => {
-    if (draft ? draft.kind !== "pen" : presence.current.drawing) pushPresence({ drawing: draft }, !draft);
-  }, [draft, pushPresence]);
-  // Once the board has what a gesture made, the gesture's own copy goes: until then it stays, so nothing jumps back.
-  const gesture = useRef<Gesture>(undefined);
-  useEffect(() => {
-    if (gesture.current) return;
-    setPreview(undefined);
-    setDraft(undefined);
-    setFaint(undefined);
-  }, [items]);
 
   // Undo and redo: each step is what was done and what takes it back, as commands.
   const steps = useRef<Step[]>([]);
@@ -215,11 +159,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const touched = useRef(new Set<string>());
   /** When this page last changed each item itself: what it changed is there at once, where another's change glides. */
   const moved = useRef(new Map<string, number>());
-  const mine = useEvent((id: string) => {
-    // An item the agent draws has its size from the drawing in every frame.
-    if (drawing.parts.has(id)) moved.current.set(id, performance.now());
-    return !!preview?.has(id) || draft?.id === id || performance.now() - (moved.current.get(id) ?? -Infinity) < 1000;
-  });
   const sendOp = async (op: Op, onChanged?: Changed) => {
     for (const batch of batches(op.add ?? [])) await send.add(batch);
     if (op.change?.length) {
@@ -257,8 +196,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       return true;
     } catch (e) {
       // Refused: what the gesture left over the board goes, so nothing that isn't on it stays drawn.
-      setDraft(undefined);
-      setPreview(undefined);
+      gestures.clear();
       flash(errorText(e));
       // One still on its way as the connection ended is sent once it is back: it isn't given again.
       return carriedOut(e) === "no";
@@ -274,10 +212,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   // The view
 
   const rect = () => root.current!.getBoundingClientRect();
-  const toBoard = (clientX: number, clientY: number, v = view): Pt => {
-    const r = rect();
-    return { x: (clientX - r.left - v.x) / v.k, y: (clientY - r.top - v.y) / v.k };
-  };
+  const toBoard = (clientX: number, clientY: number, v = view): Pt => boardAt(clientX, clientY, rect(), v);
   /** Zooms to `k`, the board point under `at` (in the window, from the board's corner) staying under it. */
   const zoomAt = (k: number, at?: Pt) =>
     setView((v) => {
@@ -315,9 +250,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     };
     requestAnimationFrame(step);
   }
-  const boxes = (of: readonly Item[]) => of.map((item) => boundsOf(item, byId));
-  // A board opens on what is on it.
-  useLayoutEffect(() => fit(boxes(items), 1), []);
   // A template goes on a board with nothing on it, as one step of undo.
   useTemplateAsked(canEdit, (name) => {
     const made = items.length ? undefined : templateItems(name);
@@ -357,8 +289,66 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
 
   // Words and gestures
 
-  const { editing, setEditing, addWords, onText, onFit } = useBoardWords({ real, canEdit, send, look, root, steps, touched, gesture, preview, drawingParts: drawing.parts, run, top, full, setDraft, setSel, setToasts, movingOut, begun });
-  const { band, guides, joining, busy, drop, onPointerDown, onPointerMove, onPointerUp } = useBoardGestures({ items, byId, real, picked, sel, setSel, settings, look, tool, setTool, shape, canEdit, space, view, setView, minZoom: K_MIN, maxZoom: K_MAX, root, gesture, preview, setPreview, draft, setDraft, setFaint, editing, setEditing, addWords, rect, toBoard, boxes, pushPresence, run, top, full });
+  const { editing, setEditing, onText, onFit } = useBoardWords({ real, canEdit, send, root, steps, touched, holding: () => gestures.holding(), drawingParts: drawing.parts, run, top, setSel, setToasts, movingOut, begun });
+  const gestures = useBoardGestures({ items, real, byId: () => byId, sel, setSel, look, tool, setTool, shape, canEdit, space, view, setView, editing, setEditing, pushPresence, run, full });
+  const { preview, draft, faint, band, guides, joining, busy, panning, cancel, onPointerDown, onPointerMove, onPointerUp } = gestures;
+
+  // Other connected tabs/people: their live drags merge underneath our own local gesture preview so everything moves
+  // smoothly in real time (and connected arrows follow live too).
+  const shown = useMemo(() => {
+    let remoteLive: Map<string, LiveBox> | undefined;
+    for (const p of peers) {
+      if (!p.live) continue;
+      remoteLive ??= new Map();
+      for (const [id, box] of Object.entries(p.live)) remoteLive.set(id, box);
+    }
+    const all =
+      preview || remoteLive
+        ? items.map((item) => {
+            const mine = preview?.get(item.id);
+            if (mine) return { ...item, ...mine } as Item;
+            const theirs = remoteLive?.get(item.id);
+            if (theirs) return held(item, theirs);
+            return item;
+          })
+        : items;
+    const seen = all.some((item) => drawing.parts.has(item.id) || drawer.unseen(item.id))
+      ? all.flatMap((item) => {
+          const part = drawing.parts.get(item.id);
+          return part ? (drawn(item, part) ?? []) : drawer.unseen(item.id) ? [] : [item];
+        })
+      : all;
+    // What is being drawn by hand, here and by the others, until the board has it.
+    const begun = [draft, ...peers.map((p) => p.drawing)].filter((d) => d !== undefined && !items.some((i) => i.id === d.id)) as Item[];
+    return begun.length ? [...seen, ...begun] : seen;
+  }, [items, preview, peers, draft, drawing, drawer]);
+  const byId = useMemo(() => new Map(shown.map((item) => [item.id, item])), [shown]);
+  const picked = useMemo(() => sel.flatMap((id) => byId.get(id) ?? []), [sel, byId]);
+  const boxes = (of: readonly Item[]) => of.map((item) => boundsOf(item, byId));
+  // A board opens on what is on it.
+  useLayoutEffect(() => fit(boxes(items), 1), []);
+  useEffect(() => {
+    if (!preview?.size) {
+      if (presence.current.live) pushPresence({ live: undefined }, true);
+      return;
+    }
+    const live: Record<string, LiveBox> = {};
+    for (const [id, patch] of [...preview].slice(0, MAX_PRESENT)) {
+      const { x, y, w, h, rot, size, from, to } = { ...real.get(id), ...patch } as Partial<LiveBox>;
+      if (x === undefined || y === undefined) continue;
+      live[id] = { x, y, ...(patch.w !== undefined && { w }), ...(patch.h !== undefined && { h }), ...(patch.rot !== undefined && { rot }), ...(patch.size !== undefined && { size }), ...(patch.from !== undefined && { from }), ...(patch.to !== undefined && { to }) };
+    }
+    pushPresence({ live });
+  }, [preview, real, pushPresence]);
+  // What is being drawn, the pen's strokes aside: those come once they are done.
+  useEffect(() => {
+    if (draft ? draft.kind !== "pen" : presence.current.drawing) pushPresence({ drawing: draft }, !draft);
+  }, [draft, pushPresence]);
+  const mine = useEvent((id: string) => {
+    // An item the agent draws has its size from the drawing in every frame.
+    if (drawing.parts.has(id)) moved.current.set(id, performance.now());
+    return !!preview?.has(id) || draft?.id === id || performance.now() - (moved.current.get(id) ?? -Infinity) < 1000;
+  });
 
   // What is done to the selection
 
@@ -475,7 +465,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     if (!mod && (key === "=" || key === "+")) return done(), zoomAt(view.k * 1.25);
     if (!mod && key === "-") return done(), zoomAt(view.k / 1.25);
     if (mod && key === "a") return done(), setSel(items.filter((i) => !i.lock).map((i) => i.id));
-    if (key === "Escape") return gesture.current ? drop() : sel.length ? setSel([]) : setTool("select");
+    if (key === "Escape") return void (cancel() || (sel.length ? setSel([]) : setTool("select")));
     if (!canEdit) return;
     if (mod && key === "z") return done(), undo(!e.shiftKey);
     if (mod && key === "y") return done(), undo(false);
@@ -525,7 +515,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         data-refocus
         data-bg={settings.bg}
         data-pointer={pointer}
-        data-held={gesture.current?.kind === "pan" || undefined}
+        data-held={panning || undefined}
         tabIndex={-1}
         style={{ backgroundSize: `${step}px ${step}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
         onPointerDown={onPointerDown}

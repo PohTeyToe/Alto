@@ -1,11 +1,11 @@
 // Pointer gestures on the board: panning, pinching, moving, resizing, scaling, rotating, pulling a line's end,
 // rubber-band picking, drawing strokes, making items, and erasing. A gesture previews over the board's state and
 // becomes commands only when let go, as one step of undo.
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { MAX_POINTS, type Item, type LineItem, type Patch, type PenItem, type Settings, type Shape } from "../shared/board";
 import { R, around, boundsOf, clamp, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Guide, type Pt } from "../shared/geometry";
-import type { Tool, View } from "./board";
+import { boardAt, K_MAX, K_MIN, type Tool, type View } from "./board";
 import { newId, settle, type Op } from "./ops";
 import { useEvent } from "./use-event";
 import { hasWords } from "./words";
@@ -13,7 +13,7 @@ import { hasWords } from "./words";
 /** A turn kept between -180 and 180. */
 const upright = (deg: number) => R(((((deg + 180) % 360) + 360) % 360) - 180);
 
-export type Gesture =
+type Gesture =
   | { kind: "pan"; from: Pt; view: View }
   | { kind: "pinch"; dist: number; mid: Pt; view: View }
   | { kind: "move"; start: Pt; origin: readonly Item[]; box: Box; others: Box[]; moved: boolean; only?: string[] }
@@ -97,12 +97,10 @@ function made(g: Extract<Gesture, { kind: "make" }>, p: Pt, e: { shiftKey: boole
 
 export function useBoardGestures({
   items,
-  byId,
   real,
-  picked,
+  byId,
   sel,
   setSel,
-  settings,
   look,
   tool,
   setTool,
@@ -111,33 +109,17 @@ export function useBoardGestures({
   space,
   view,
   setView,
-  minZoom,
-  maxZoom,
-  root,
-  gesture,
-  preview,
-  setPreview,
-  draft,
-  setDraft,
-  setFaint,
   editing,
   setEditing,
-  addWords,
-  rect,
-  toBoard,
-  boxes,
   pushPresence,
   run,
-  top,
   full,
 }: {
   items: readonly Item[];
-  byId: ById;
   real: ById;
-  picked: readonly Item[];
+  byId: () => ById;
   sel: readonly string[];
   setSel: (ids: string[]) => void;
-  settings: Settings;
   look: Settings;
   tool: Tool;
   setTool: (tool: Tool) => void;
@@ -146,26 +128,16 @@ export function useBoardGestures({
   space: boolean;
   view: View;
   setView: (next: View | ((v: View) => View)) => void;
-  minZoom: number;
-  maxZoom: number;
-  root: RefObject<HTMLDivElement | null>;
-  gesture: RefObject<Gesture | undefined>;
-  preview: ReadonlyMap<string, Patch> | undefined;
-  setPreview: (next: ReadonlyMap<string, Patch> | undefined) => void;
-  draft: Item | undefined;
-  setDraft: (item: Item | undefined) => void;
-  setFaint: (ids: ReadonlySet<string> | undefined) => void;
   editing: string | undefined;
   setEditing: (id: string | undefined) => void;
-  addWords: (p: Pt) => void;
-  rect: () => DOMRect;
-  toBoard: (clientX: number, clientY: number) => Pt;
-  boxes: (of: readonly Item[]) => Box[];
   pushPresence: (patch: { cursor?: Pt }, immediate?: boolean) => void;
   run: (op: Op) => Promise<boolean>;
-  top: () => number;
   full: (adding?: number) => boolean;
 }) {
+  /** The gesture in hand, over the board's state: changes to items, an item being drawn, strokes under the eraser. */
+  const [preview, setPreview] = useState<ReadonlyMap<string, Patch>>();
+  const [draft, setDraft] = useState<Item>();
+  const [faint, setFaint] = useState<ReadonlySet<string>>();
   const [band, setBand] = useState<Box>();
   const [guides, setGuides] = useState<Guide[]>([]);
   /** The item a line's end would be joined to, if let go now. */
@@ -184,8 +156,12 @@ export function useBoardGestures({
     return all;
   }, [items]);
   const unit = (item: Item) => (item.group ? groups.get(item.group)! : [item.id]);
-  const snapped = (p: Pt, free: boolean): Pt => (settings.snap && !free ? { x: Math.round(p.x / settings.grid) * settings.grid, y: Math.round(p.y / settings.grid) * settings.grid } : p);
+  const snapped = (p: Pt, free: boolean): Pt => (look.snap && !free ? { x: Math.round(p.x / look.grid) * look.grid, y: Math.round(p.y / look.grid) * look.grid } : p);
+  const top = () => items.at(-1)?.z ?? 0;
+  const boxes = (of: readonly Item[], shown: ById) => of.map((item) => boundsOf(item, shown));
+  const toBoard = (e: ReactPointerEvent<HTMLDivElement>) => boardAt(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect(), view);
 
+  const gesture = useRef<Gesture>(undefined);
   const pointers = useRef(new Map<number, Pt>());
   const lastDown = useRef({ at: 0, x: 0, y: 0 });
   const pending = useRef<number>(undefined);
@@ -194,6 +170,23 @@ export function useBoardGestures({
     pending.current = undefined;
   };
   useLayoutEffect(() => stopPreview, []);
+  // Once the board has what a gesture made, the gesture's own copy goes: until then it stays, so nothing jumps back.
+  useEffect(() => {
+    if (gesture.current) return;
+    setPreview(undefined);
+    setDraft(undefined);
+    setFaint(undefined);
+  }, [items]);
+
+  /** Puts words on the board at `p`, ready to be written. */
+  function addWords(p: Pt) {
+    if (full()) return;
+    const item: Item = { id: newId(), kind: "text", x: R(p.x), y: R(p.y - look.textSize * 0.7 - 4), w: 240, h: Math.round(look.textSize * 1.4) + 8, rot: 0, z: top() + 1, text: "", size: look.textSize, font: look.font, bold: false, italic: false, align: "left", color: "auto" };
+    setDraft(item);
+    void run({ add: [item] });
+    setSel([item.id]);
+    setEditing(item.id);
+  }
 
   /** Lets go of the gesture in hand without keeping what it did. */
   function drop() {
@@ -214,10 +207,11 @@ export function useBoardGestures({
   };
 
   function pickBand(g: Extract<Gesture, { kind: "band" }>, box: Box) {
+    const shown = byId();
     const found = new Set(g.kept);
     const taken = new Set<string>();
     for (const item of items) {
-      if (item.lock || (item.group && taken.has(item.group)) || !touches(boundsOf(item, byId), box)) continue;
+      if (item.lock || (item.group && taken.has(item.group)) || !touches(boundsOf(item, shown), box)) continue;
       if (item.group) taken.add(item.group);
       for (const id of unit(item)) found.add(id);
     }
@@ -236,7 +230,7 @@ export function useBoardGestures({
     }
   });
 
-  function onPointerDown(e: ReactPointerEvent) {
+  function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button > 1) return;
     const target = e.target as Element;
     if (editing) {
@@ -245,38 +239,40 @@ export function useBoardGestures({
       (document.activeElement as HTMLElement | null)?.blur();
     }
     e.preventDefault();
-    root.current!.focus({ preventScroll: true });
-    root.current!.setPointerCapture(e.pointerId);
+    e.currentTarget.focus({ preventScroll: true });
+    e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 2) {
       // A second finger: whatever the first was doing, the two now pan and zoom.
       drop();
       const [a, b] = [...pointers.current.values()] as [Pt, Pt];
-      const r = rect();
+      const r = e.currentTarget.getBoundingClientRect();
       return begin({ kind: "pinch", dist: Math.hypot(b.x - a.x, b.y - a.y) || 1, mid: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }, view });
     }
     if (pointers.current.size > 2) return;
     const double = e.timeStamp - lastDown.current.at < 350 && Math.hypot(e.clientX - lastDown.current.x, e.clientY - lastDown.current.y) < 6;
     lastDown.current = { at: double ? 0 : e.timeStamp, x: e.clientX, y: e.clientY };
-    const p = toBoard(e.clientX, e.clientY);
+    const p = toBoard(e);
     const pan = () => begin({ kind: "pan", from: { x: e.clientX, y: e.clientY }, view });
     if (e.button === 1 || tool === "hand" || space || !canEdit) return pan();
     const free = e.metaKey || e.ctrlKey;
 
     if (tool === "select") {
+      const shown = byId();
+      const picked = sel.flatMap((id) => shown.get(id) ?? []);
       const handle = target.closest<HTMLElement>("[data-handle]")?.dataset.handle;
       const [one] = picked;
       if (handle && one) {
         if (handle === "rotate") {
-          const center = middle(union(boxes(picked)));
+          const center = middle(union(boxes(picked, shown)));
           return begin({ kind: "rotate", origin: picked, center, angle: (Math.atan2(p.y - center.y, p.x - center.x) * 180) / Math.PI });
         }
         if (one.kind === "line" && picked.length === 1) {
-          const { a, b } = endsOf(one, byId);
+          const { a, b } = endsOf(one, shown);
           return begin({ kind: "end", line: one, which: handle as "a" | "b", fixed: handle === "a" ? b : a });
         }
         if (picked.length === 1 && one.kind !== "line") return begin({ kind: "resize", handle, item: one });
-        return begin({ kind: "scale", handle, origin: picked, box: union(boxes(picked)) });
+        return begin({ kind: "scale", handle, origin: picked, box: union(boxes(picked, shown)) });
       }
       const id = target.closest<HTMLElement>("[data-id]")?.dataset.id;
       const item = id ? real.get(id) : undefined;
@@ -303,14 +299,14 @@ export function useBoardGestures({
       if (!already) setSel(ids);
       if (!moving.length) return;
       const still = new Set(moving.map((i) => i.id));
-      const r = rect();
+      const r = e.currentTarget.getBoundingClientRect();
       const seen = { x: -view.x / view.k, y: -view.y / view.k, w: r.width / view.k, h: r.height / view.k };
       return begin({
         kind: "move",
         start: p,
         origin: moving,
-        box: union(boxes(moving)),
-        others: items.filter((i) => !still.has(i.id) && i.kind !== "line" && i.kind !== "pen").map((i) => boundsOf(i, byId)).filter((b) => touches(b, seen)),
+        box: union(boxes(moving, shown)),
+        others: items.filter((i) => !still.has(i.id) && i.kind !== "line" && i.kind !== "pen").map((i) => boundsOf(i, shown)).filter((b) => touches(b, seen)),
         moved: false,
         only: already && sel.length > ids.length ? ids : undefined,
       });
@@ -326,8 +322,8 @@ export function useBoardGestures({
     begin({ kind: "make", id: newId(), start: snapped(p, free), from: tool === "line" || tool === "arrow" ? joinable(e.clientX, e.clientY, real) : undefined, z: top() + 1 });
   }
 
-  function move(e: ReactPointerEvent) {
-    const p = toBoard(e.clientX, e.clientY);
+  function move(e: ReactPointerEvent<HTMLDivElement>) {
+    const p = toBoard(e);
     if (e.pointerType !== "touch") pushPresence({ cursor: { x: R(p.x), y: R(p.y) } });
     const g = gesture.current;
     if (!g || !pointers.current.has(e.pointerId)) return;
@@ -337,8 +333,8 @@ export function useBoardGestures({
     if (g.kind === "pinch") {
       const [a, b] = [...pointers.current.values()] as [Pt, Pt];
       if (!b) return;
-      const r = rect();
-      const k = clamp((g.view.k * Math.hypot(b.x - a.x, b.y - a.y)) / g.dist, minZoom, maxZoom);
+      const r = e.currentTarget.getBoundingClientRect();
+      const k = clamp((g.view.k * Math.hypot(b.x - a.x, b.y - a.y)) / g.dist, K_MIN, K_MAX);
       const mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
       return setView({ k, x: mid.x - ((g.mid.x - g.view.x) / g.view.k) * k, y: mid.y - ((g.mid.y - g.view.y) / g.view.k) * k });
     }
@@ -382,7 +378,7 @@ export function useBoardGestures({
       if (plumb) dx = 0;
       let lines: Guide[] = [];
       if (!free) {
-        const near = snap({ ...g.box, x: g.box.x + dx, y: g.box.y + dy }, g.others, { near: 6 / view.k, grid: settings.snap ? settings.grid : undefined, guides: settings.guides });
+        const near = snap({ ...g.box, x: g.box.x + dx, y: g.box.y + dy }, g.others, { near: 6 / view.k, grid: look.snap ? look.grid : undefined, guides: look.guides });
         if (!plumb) dx += near.dx;
         if (!level) dy += near.dy;
         lines = near.lines.filter((l) => (l.axis === "x" ? !plumb : !level));
@@ -466,13 +462,13 @@ export function useBoardGestures({
   }
 
   // What is in hand is drawn in the frame its pointer moved in, not in a task React finds time for after it.
-  const onPointerMove = (e: ReactPointerEvent) => {
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g || g.kind === "band" || g.kind === "draw") move(e);
     else flushSync(() => move(e));
   };
 
-  function onPointerUp(e: ReactPointerEvent) {
+  function onPointerUp(e: ReactPointerEvent<HTMLDivElement>) {
     if (!pointers.current.delete(e.pointerId)) return;
     const g = gesture.current;
     if (!g) return;
@@ -489,7 +485,7 @@ export function useBoardGestures({
       return;
     }
     if (e.type === "pointercancel") return drop();
-    if (g.kind === "band" && g.end) return pickBand(g, around([g.start, toBoard(e.clientX, e.clientY)]));
+    if (g.kind === "band" && g.end) return pickBand(g, around([g.start, toBoard(e)]));
     if (g.kind === "move") {
       if (g.moved && preview) void run(settle({ change: [...preview.values()] }, items, real));
       else if (g.only) setSel(g.only);
@@ -520,5 +516,27 @@ export function useBoardGestures({
     }
   }
 
-  return { band, guides, joining, busy, drop, onPointerDown, onPointerMove, onPointerUp };
+  return {
+    preview,
+    draft,
+    faint,
+    band,
+    guides,
+    joining,
+    busy,
+    panning: gesture.current?.kind === "pan",
+    holding: () => !!gesture.current || !!preview,
+    cancel: () => {
+      if (!gesture.current) return false;
+      drop();
+      return true;
+    },
+    clear: () => {
+      setDraft(undefined);
+      setPreview(undefined);
+    },
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+  };
 }
