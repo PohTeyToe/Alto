@@ -206,6 +206,10 @@ interface StreamHandoff {
   fetch: boolean;
 }
 
+function storedBinding(meta: OriginBinding): OriginBinding {
+  return { parent: meta.parent, bound: meta.bound, chain: meta.chain };
+}
+
 function bindingDelta(origin: string, known?: OriginBinding): OriginBinding {
   return {
     ...(known?.parent !== origin ? { parent: origin } : {}),
@@ -528,7 +532,7 @@ async function loadRange(
     const meta = await readOriginMeta(db);
     const stored = meta.range;
     let ran = meta.ran;
-    const known: OriginBinding = { parent: meta.parent, bound: meta.bound, chain: meta.chain };
+    const known = storedBinding(meta);
     // What this origin holds from the same URL, if `previous` (the parent's, when it sent its own) signs it.
     const kept = stored?.url === url && previous ? stored : undefined;
     const reopen = async (why?: unknown) => {
@@ -783,7 +787,7 @@ async function handle(origin: string, message: unknown) {
       const meta = await readOriginMeta(db);
       const stored = meta.range;
       const ran = meta.ran;
-      const known: OriginBinding = { parent: meta.parent, bound: meta.bound, chain: meta.chain };
+      const known = storedBinding(meta);
       const previous = trust?.identity;
       // The build the parent runs: `hash` is only the label this origin stored it under, which the app's code can
       // write, so the stored head itself must be this build (keptBuild).
@@ -916,7 +920,7 @@ async function handle(origin: string, message: unknown) {
     db = opened;
     const originMeta = await readOriginMeta(db);
     let ran = originMeta.ran;
-    const known: OriginBinding = { parent: originMeta.parent, bound: originMeta.bound, chain: originMeta.chain };
+    const known = storedBinding(originMeta);
     // Verified every time, even when the bytes match what is stored: the DID's keys may have changed.
     const res = await verifyWholeSigned(bytes);
     const release = res.verified.release;
