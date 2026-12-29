@@ -116,7 +116,8 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 ];
 
 type Pos = { r: number; c: number };
-type UndoPress = { cancel: boolean; accepted: boolean };
+type Outcome = { accepted: boolean };
+type UndoPress = Outcome & { cancel: boolean };
 /** A key as the grid's key handling reads it: a real one, or one held while rows were on their way. */
 type Key = { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; preventDefault: () => void };
 /**
@@ -321,6 +322,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   drawn.current = state;
   /** The changes, undos and redos whose answers are still to come, one behind the other. */
   const turns = useRef<Promise<unknown>>(Promise.resolve());
+  /** An Undo that finds no step follows the latest unanswered change or Undo. */
+  const pendingOutcome = useRef<Outcome>(undefined);
   /** Redo takes the latest unanswered Undo that another Redo hasn't taken. */
   const pendingUndos = useRef<UndoPress[]>([]);
   /** Only an immediately following Redo can cancel a cell Undo before it starts. */
@@ -459,7 +462,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
    * Runs `work` once the file has answered everything sent before it, so the undo and redo lists change only by what
    * the file accepted, in the order it did: a change it refuses leaves both as they were.
    */
-  function inTurn(work: () => Promise<unknown> | undefined) {
+  function inTurn(outcome: Outcome | undefined, work: () => Promise<unknown> | undefined) {
+    if (outcome) pendingOutcome.current = outcome;
     waiting.current++;
     turns.current = turns.current
       .then(work)
@@ -468,6 +472,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         dropped.current = false;
       })
       .finally(() => {
+        if (pendingOutcome.current === outcome) pendingOutcome.current = undefined;
         waiting.current--;
         redraw();
       });
@@ -477,9 +482,11 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   /** Keeps the step a change sent just now answers, to undo, once the file has accepted it (`sent` is already on its way). */
   function track(sent: Promise<Step>) {
     queuedUndo.current = undefined;
+    const change = { accepted: false };
     sent.catch(() => undefined);
-    inTurn(() =>
+    inTurn(change, () =>
       sent.then((step) => {
+        change.accepted = true;
         undos.current.push(step);
         if (undos.current.length > UNDO_STEPS) undos.current.shift();
         redos.current = [];
@@ -511,11 +518,11 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function replay(back: boolean) {
     if (!canEdit || hold({ do: "replay", back }) || !commit()) return;
     const undo = back ? { cancel: false, accepted: false } : undefined;
-    const previous = pendingUndos.current.at(-1);
+    const previous = pendingOutcome.current;
     const pair = back ? undefined : pendingUndos.current.pop();
     if (pair && pair === queuedUndo.current) pair.cancel = true;
     queuedUndo.current = undo;
-    inTurn(() => {
+    inTurn(undo, () => {
       if (queuedUndo.current === undo) queuedUndo.current = undefined;
       if (pair && !pair.accepted) return undefined;
       const [from, to] = back ? [undos, redos] : [redos, undos];
@@ -524,7 +531,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       const sheet = getState();
       if (!sheet) return undefined;
       if (!step) {
-        // An extra Undo shouldn't swallow Redo or let it past a refused Undo.
+        // Let Redo through after an extra Undo, unless the file refused what it followed.
         if (undo) undo.accepted = previous?.accepted ?? true;
         return undefined;
       }
