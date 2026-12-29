@@ -58,7 +58,7 @@ const examples = docs.filter((d) => d.category === "examples").map(guideRow);
 const HOME = "/";
 
 /**
- * As a page of Alto's shell (../src/pages/Explore.tsx), which has the bar, who is signed in and the theme: no bar of its
+ * As a page of Alto's shell (../src/pages/explore.tsx), which has the bar, who is signed in and the theme: no bar of its
  * own, and its links go to the shell's pages without a page load.
  */
 export interface InShell {
@@ -151,7 +151,7 @@ export function Explore({ shell }: { shell?: InShell }) {
     setOwnLocation(new URL(location.href));
     if (!location.hash) scrollTo({ top: 0, behavior: "instant" });
   };
-  // Back on one of them. In the shell its page does this (src/pages/Explore.tsx), as it is what scrolls.
+  // Back on one of them. In the shell its page does this (src/pages/explore.tsx), as it is what scrolls.
   useLayoutEffect(() => {
     if (!shell) places.current?.goToPlace();
   }, [path, shell, places]);

@@ -1,6 +1,6 @@
-// The explore page's directory, after the design system's Explore and Catalog: a title, what Alto is for on wide cards (Featured.tsx), then every app the store lists
+// The explore page's directory, after the design system's Explore and Catalog: a title, what Alto is for on wide cards (featured.tsx), then every app the store lists
 // (./store-apps.ts) by name, as catalog rows under their categories. A press on one opens its details in a
-// sheet (AppDetails.tsx). Search is in the bar above (Explore.tsx).
+// sheet (app-details.tsx). Search is in the bar above (explore.tsx).
 import { useRef, type ReactNode } from "react";
 import type { App } from "./app-details";
 import { AppIcon } from "./app-icon";
@@ -15,7 +15,7 @@ export interface AppMenu {
   show: (app: App, button: HTMLElement) => void;
 }
 
-/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home; Explore.tsx open). `onDetails`: its row was pressed. `added`: whether an app is the person's already: its button has its menu, or with no `menu` is a tick, and opens it. */
+/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home; explore.tsx open). `onDetails`: its row was pressed. `added`: whether an app is the person's already: its button has its menu, or with no `menu` is a tick, and opens it. */
 type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added: (app: App) => boolean; /** An app is being added: its button waits. */ adding: (app: App) => boolean; /** An app's details open beside the page, and not over it: whose are, by its DID. */ beside?: { open?: string }; menu?: AppMenu };
 
 /**

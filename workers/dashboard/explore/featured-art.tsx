@@ -1,4 +1,4 @@
-// The pictures on Explore's big cards (Featured.tsx): Alto's own things, drawn small. Each stands on a stage of 42 by 22em,
+// The pictures on Explore's big cards (featured.tsx): Alto's own things, drawn small. Each stands on a stage of 42 by 22em,
 // which grows and shrinks with its card (featured.css .story-art). They say nothing to a screen reader, as the card's words do,
 // but for the apps', whose icons open what they are.
 import { DropletIcon, File02Icon, PencilEdit02Icon, Plant01Icon, Plant02Icon, Plant03Icon, Tick02Icon, TickDouble02Icon } from "@hugeicons/core-free-icons";

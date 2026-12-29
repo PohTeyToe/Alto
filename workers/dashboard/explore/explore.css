@@ -146,7 +146,7 @@ main {
   }
 }
 
-/* The directory (Apps.tsx), in the design system's Explore layout: a head with search, then sections of catalog rows. */
+/* The directory (apps.tsx), in the design system's Explore layout: a head with search, then sections of catalog rows. */
 .ex-explore {
   --ex-pad: var(--space-24);
   box-sizing: border-box;
@@ -201,7 +201,7 @@ main {
   color: var(--ink);
   text-decoration: underline;
 }
-/* The title and the line under it are set as the shell's Agents page has them (src/pages/Agents.tsx). */
+/* The title and the line under it are set as the shell's Agents page has them (src/pages/agents.tsx). */
 .ex-explore h1 {
   margin: 0;
   font-size: 22px;
@@ -234,7 +234,7 @@ main {
   line-height: 20px;
   font-weight: 500;
 }
-/* Apps under a heading (Apps.tsx), in rows as the kit's list row is (packages/ui/src/kit/list-row.css), two across where there is room. */
+/* Apps under a heading (apps.tsx), in rows as the kit's list row is (packages/ui/src/kit/list-row.css), two across where there is room. */
 .ex-rows {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -381,7 +381,7 @@ main {
 .hs-navbar-sticky {
   background: var(--ground);
 }
-/* Search (Explore.tsx): beside the results, what the one picked is (SearchPreview.tsx). What runs past the side fades out. */
+/* Search (explore.tsx): beside the results, what the one picked is (search-preview.tsx). What runs past the side fades out. */
 .ex-found {
   display: flex;
   flex-direction: column;
@@ -467,7 +467,7 @@ html:has(.ex-details[open], .hs-searchdlg, .hs-navbar[data-open]) {
 body {
   overflow: visible !important;
 }
-/* An app's details (AppDetails.tsx), in its sheet: its icon, name and button, what it is for, a
+/* An app's details (app-details.tsx), in its sheet: its icon, name and button, what it is for, a
    picture of it, then one fact a row. */
 .ex-app {
   display: flex;
@@ -628,7 +628,7 @@ body {
   }
 }
 
-/* What an address's #part goes to (Docs.tsx toHeading) stops under the bar over the page: the shell's header, or the landing page's own (ds NavBar). */
+/* What an address's #part goes to (docs.tsx toHeading) stops under the bar over the page: the shell's header, or the landing page's own (ds NavBar). */
 :is(.ex-explore, .ex-doc) [id] {
   scroll-margin-top: calc(var(--header-h, 60px) + var(--space-12));
 }
@@ -750,7 +750,7 @@ body {
     padding: var(--space-24) var(--space-20, 20px) var(--space-32);
   }
 }
-/* Alto for Mac (AltoForMac.tsx): its icon, name and words, the download, and its window under them. */
+/* Alto for Mac (alto-for-mac.tsx): its icon, name and words, the download, and its window under them. */
 .mac {
   box-sizing: border-box;
   display: flex;

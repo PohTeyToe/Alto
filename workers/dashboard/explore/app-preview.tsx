@@ -1,4 +1,4 @@
-// An app as the search dialog's second side shows it (SearchPreview.tsx, and the Explore app's own search, apps/explore): its
+// An app as the search dialog's second side shows it (search-preview.tsx, and the Explore app's own search, apps/explore): its
 // picture, icon, name and what it is for.
 import type { App } from "./app-details";
 import { picture } from "./picture";

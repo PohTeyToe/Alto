@@ -1,4 +1,4 @@
-/* The wide cards at Explore's top (Featured.tsx), in the kit's tokens. Of the kit's page styles, which .explore-top has as if it were a page, it is only a row here. */
+/* The wide cards at Explore's top (featured.tsx), in the kit's tokens. Of the kit's page styles, which .explore-top has as if it were a page, it is only a row here. */
 .ex-explore > .explore-top {
   /* The column's own width, as the rows under it: a card's edges are theirs. */
   --view-radius: 20px;
