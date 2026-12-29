@@ -217,8 +217,7 @@ export interface ClientInfo {
 /**
  * Alto's own clients, built in with fixed ids: the consent page shows them as Alto's, and Deny returns to them. Its
  * own hosts can't publish a metadata document (clientOf) or be another client's redirect URI (authorizeRequest), and
- * its own tools don't register themselves. The git credential helper (packages/cli/dev/commands.mjs) is a native
- * client on a loopback port.
+ * its own tools don't register themselves. The git credential helper is a native client on a loopback port.
  */
 export const ALTO_CLIENTS: Readonly<Record<string, ClientInfo>> = {
   "alto-git": {

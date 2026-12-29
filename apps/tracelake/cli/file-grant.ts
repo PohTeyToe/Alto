@@ -18,7 +18,7 @@
  * two imports at once renew once.
  *
  * Tracelake's CLI is its one user, so it lives beside it (the Alto CLI doesn't ship it). The git credential helper in
- * alto git-credential (packages/cli/dev/commands.mjs) keeps its own tokens the same way, for git.
+ * alto git-credential keeps its own tokens the same way, for git.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, openSync, closeSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
