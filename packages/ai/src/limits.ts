@@ -60,7 +60,9 @@ export function holdSpend(app: string, spent: number, limit: number, cost: CallC
     release: () => {
       if (released) return;
       released = true;
-      holds.set(app, (holds.get(app) ?? 0) - fit.held);
+      const remaining = (holds.get(app) ?? 0) - fit.held;
+      if (remaining === 0) holds.delete(app);
+      else holds.set(app, remaining);
     },
   };
 }
