@@ -1,13 +1,13 @@
 // The guides' pictures of Alto (gallery/docs/screens), wide and on a phone, taken from this checkout's own Alto with
 // made-up people and files, and where each place of a tour is on them (gallery/tour-boxes.json, read by gallery/tour.tsx).
 //
-//   node scripts/guide-shots.ts [guest] [walk] [--running]
+//   node scripts/guide-shots.ts [guest] [walk]
 //
 // guest: home, new-file, route, rename, library, location and notes, signed out. walk: the project folder's four, signed
 // in as Lee, whose account exists only here. Both without a name. It starts `pnpm dev` and `pnpm sandbox` on their ports,
-// with the cloud's data in a folder of its own, and stops them; --running uses the ones that run. Canvas, Pages and the
-// other apps are the published ones. Look at each picture before you commit it: a step that finds nothing stops the
-// script, a changed look doesn't. The others in that folder (chat, desk, skill, slides, review, tally, upload) are taken by hand.
+// with the cloud's data in a folder of its own, and stops them. Canvas, Pages and the other apps are the published ones.
+// Look at each picture before you commit it: a step that finds nothing stops the script, a changed look doesn't. The
+// others in that folder (chat, desk, skill, slides, review, tally, upload) are taken by hand.
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
@@ -20,17 +20,27 @@ const ROOT = join(import.meta.dirname, "../../..");
 const GALLERY = join(import.meta.dirname, "../gallery");
 const ALTO = "http://localhost:10031";
 const ISSUER = "http://localhost:10039";
-const args = process.argv.slice(2);
-const wanted = args.filter((a) => !a.startsWith("--"));
+const wanted = process.argv.slice(2);
 
 type Box = [x: number, y: number, width: number, height: number];
-type Boxes = Record<string, Record<string, { desktop: Box; phone: Box }>>;
+/** Each picture's size, [width, height, the phone's height], and the places on it. */
+type Boxes = Record<string, { size: readonly number[]; places: Record<string, { desktop: Box; phone: Box }> }>;
 const BOXES = join(GALLERY, "tour-boxes.json");
 const boxes = JSON.parse(readFileSync(BOXES, "utf8")) as Boxes;
 
 /** What stops what this started. */
 const stops: (() => void)[] = [];
-process.once("SIGINT", () => (stops.forEach((stop) => stop()), process.exit(130)));
+/** Each on its own: one that fails, as for a server that has ended already, leaves the others. */
+function stopAll() {
+  for (const stop of stops.splice(0)) {
+    try {
+      stop();
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ESRCH") console.error(e);
+    }
+  }
+}
+process.once("SIGINT", () => (stopAll(), process.exit(130)));
 
 /** Accounts for one person, Lee: whoever asks to sign in is them. */
 async function accounts() {
@@ -51,29 +61,29 @@ async function accounts() {
     const answer = await issuer.fetch(url.href, { method: q.method, headers: q.headers as Record<string, string>, ...(sent.length ? { body: sent } : {}) });
     r.writeHead(answer.status, Object.fromEntries(answer.headers)).end(Buffer.from(await answer.arrayBuffer()));
   });
-  await new Promise<void>((ready) => server.listen(10039, "localhost", ready));
+  await new Promise<void>((ready, no) => server.once("error", no).listen(10039, "localhost", ready));
   stops.push(() => server.close());
-}
-
-async function answers(url: string, seconds = 120) {
-  for (let i = 0; i < seconds; i++) {
-    if (await fetch(url).then((r) => r.status < 500, () => false)) return;
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  throw new Error(`${url} doesn't answer`);
 }
 
 async function serve() {
   const state = mkdtempSync(join(tmpdir(), "guide-shots-"));
   stops.push(() => rmSync(state, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   const env = { ...process.env, AUI_ISSUER: ISSUER, ALTO_DEV_STATE: join(state, "cloud"), WRANGLER_REGISTRY_PATH: join(state, "registry"), WRANGLER_SEND_METRICS: "false" };
+  /** A server that ended, or said why it can't start: with its last words. */
+  let failed: string | undefined;
+  const said: Record<string, string> = {};
   for (const script of ["dev", "sandbox"]) {
     // A group of its own, so that what pnpm starts stops with it.
-    const child: ChildProcess = spawn("pnpm", [script], { cwd: ROOT, env, stdio: "ignore", detached: true });
-    stops.unshift(() => child.pid && process.kill(-child.pid, "SIGTERM"));
+    const child: ChildProcess = spawn("pnpm", [script], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    for (const out of [child.stdout!, child.stderr!]) out.on("data", (text) => (said[script] = ((said[script] ?? "") + text).slice(-3000)));
+    child.once("exit", (code) => (failed ??= `pnpm ${script} ended (${code})`));
+    stops.unshift(() => process.kill(-child.pid!, "SIGTERM"));
   }
-  await answers("http://localhost:10032/");
-  await answers(`${ALTO}/api/auth/session`);
+  const waits = ["http://localhost:10032/", `${ALTO}/api/auth/session`];
+  for (const until = Date.now() + 120_000; waits.length; await new Promise((r) => setTimeout(r, 1000))) {
+    if (await fetch(waits[0]!).then((r) => r.status < 500, () => false)) waits.shift();
+    else if (failed || Date.now() > until) throw new Error(`${failed ?? `${waits[0]} doesn't answer`}. The servers' last words:\n${Object.entries(said).map(([script, words]) => `--- pnpm ${script}\n${words}`).join("\n")}`);
+  }
 }
 
 const SIZE = { home: [1056, 558, 568], "new-file": [1056, 558, 568], route: [1056, 558, 568], rename: [1056, 558, 568], notes: [1056, 558, 568], library: [1028, 1020, 840], location: [1028, 1020, 568], walk: [1056, 520, 600], "walk-folder": [1056, 520, 600], "walk-files": [1056, 520, 600], "walk-invite": [1056, 520, 600] } as const;
@@ -124,11 +134,12 @@ async function at(phone: boolean) {
   };
   /** Takes the picture, and notes where each of `places` is on it, 2 px around. */
   const take = async (picture: Picture, places: Record<string, Locator> = {}) => {
+    const on = (boxes[picture] = { size: SIZE[picture], places: boxes[picture]?.places ?? {} });
     for (const [name, place] of Object.entries(places)) {
       const b = await place.first().boundingBox();
       if (!b) throw new Error(`${picture}: ${name} isn't on it`);
       const now: Box = [Math.round(b.x) - 2, Math.round(b.y) - 2, Math.round(b.width) + 4, Math.round(b.height) + 4];
-      const of = ((boxes[picture] ??= {})[name] ??= { desktop: now, phone: now });
+      const of = (on.places[name] ??= { desktop: now, phone: now });
       of[phone ? "phone" : "desktop"] = now;
     }
     if (!phone) await page.mouse.move(1, 300);
@@ -353,13 +364,9 @@ async function folder(alto: Alto) {
 }
 
 try {
-  if (args.includes("--running")) await answers(ALTO, 5);
-  else {
-    for (const port of [10031, 10032]) if (await fetch(`http://localhost:${port}/`).then(() => true, () => false)) throw new Error(`Something runs on port ${port} already: stop it, or pass --running`);
-    await accounts();
-    await serve();
-  }
-
+  for (const port of [10031, 10032]) if (await fetch(`http://localhost:${port}/`).then(() => true, () => false)) throw new Error(`Something runs on port ${port} already: stop it first`);
+  await accounts();
+  await serve();
   if (!wanted.length || wanted.includes("walk")) {
     const wide = await lee(false);
     await project(wide);
@@ -388,7 +395,7 @@ try {
   }
   for (const phone of [false, true]) if (!wanted.length || wanted.includes("guest")) await guest(phone);
 } finally {
-  await browser.close();
-  for (const stop of stops) stop();
   writeFileSync(BOXES, JSON.stringify(boxes, null, 2).replace(/\[[^\]]+\]/g, (box) => box.replace(/\s+/g, " ")) + "\n");
+  await browser.close();
+  stopAll();
 }

@@ -1,10 +1,13 @@
-// The tours over the guides' pictures. Where each place is on a picture, in its pixels, wide and on a phone, is in
-// tour-boxes.json, which scripts/guide-shots.ts writes as it takes them; for a picture taken by hand it is here.
+// The tours over the guides' pictures. A picture's size and where each place is on it, in pixels, wide and on a phone, are in
+// tour-boxes.json, which scripts/guide-shots.ts writes as it takes them; for a picture taken by hand they are here.
 import { useState } from "react";
 import measured from "./tour-boxes.json";
 
 type Box = [x: number, y: number, width: number, height: number];
-type Place = { picture?: keyof typeof sizes; label: string; description: string; desktop?: Box; phone?: Box };
+type Place = { picture?: string; label: string; description: string; desktop?: Box; phone?: Box };
+/** [width, height, phone height]. All phone captures are 390 pixels wide. */
+type Size = [width: number, height: number, phone: number];
+const taken = measured as unknown as Record<string, { size: Size; places: Record<string, Record<"desktop" | "phone", Box>> } | undefined>;
 const home: Place[] = [
   { label: "Explore", description: "Start here: choose + beside an app to put it on Home. On a phone, open this menu first." },
   { label: "Canvas", description: "Start a blank board here. Right-click or touch and hold, then choose New file." },
@@ -56,8 +59,8 @@ const skill: Place[] = [
   { label: "Ask in Pages", description: "Owners and editors can ask the eyes at the bottom right to change this page. On a phone, the face beside + at the top opens Alto’s main assistant.", desktop: [912, 551, 48, 47], phone: [334, 504, 44, 44] },
 ];
 
-function boxOf(tour: string, { label, picture = tour as keyof typeof sizes, ...by }: Place, view: "desktop" | "phone"): Box {
-  const box = by[view] ?? (measured as unknown as Record<string, Record<string, Record<typeof view, Box>> | undefined>)[picture]?.[label]?.[view];
+function boxOf(tour: string, { label, picture = tour, ...by }: Place, view: "desktop" | "phone"): Box {
+  const box = by[view] ?? taken[picture]?.places[label]?.[view];
   if (!box) throw new Error(`No box for ${label} on ${picture}`);
   return box;
 }
@@ -95,14 +98,8 @@ function Highlight({ tour, size, places, index, select, mobile }: {
   );
 }
 
-// [width, height, phone height]. All phone captures are 390 pixels wide.
-const walkSize = [1056, 520, 600] as const;
-const sizes = {
-  skill: [970, 608, 560], "skill-save": [970, 608, 560],
-  walk: walkSize, "walk-folder": walkSize, "walk-files": walkSize, "walk-invite": walkSize,
-  desk: [624, 324, 324], chat: [540, 273, 273], library: [1028, 1020, 840], location: [1028, 1020, 568],
-  home: [1056, 558, 568], route: [1056, 558, 568], "new-file": [1056, 558, 568], rename: [1056, 558, 568],
-} as const;
+/** The sizes of the pictures taken by hand. */
+const sizes: Record<string, Size> = { skill: [970, 608, 560], "skill-save": [970, 608, 560], desk: [624, 324, 324], chat: [540, 273, 273] };
 
 export function Tour({ screen }: { screen: HTMLImageElement }) {
   const tour = screen.dataset.tour as keyof typeof tours;
@@ -110,7 +107,7 @@ export function Tour({ screen }: { screen: HTMLImageElement }) {
   const [index, setIndex] = useState(start);
   const current = places[index];
   const view = current.picture ?? tour;
-  const [width, height, mobileHeight] = sizes[view];
+  const [width, height, mobileHeight] = taken[view]?.size ?? sizes[view];
   return (
     <figure className="doc-tour" data-guide={tour}>
       <div className="tour-view">
