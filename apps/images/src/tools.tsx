@@ -5,7 +5,7 @@ import { radioKeys } from "alto-ui/keys";
 import { ColorPicker, Icon, IconButton, Item, Menu, NumberField, Pop, Scrubber, Segments, Switch, Tip, useNarrow, type AnyIcon } from "alto-ui/kit";
 import { keep, kept } from "alto-ui/kept";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { INKS, MAX_PIXELS, MAX_SIDE, natural, PLAIN_COLOR, type Color, type Cut, type Ink, type Look, type Mark, type Size, type Stroke } from "../shared/picture";
+import { fitted, INKS, MAX_PIXELS, MAX_SIDE, natural, PLAIN_COLOR, type Color, type Cut, type Ink, type Look, type Mark, type Size, type Stroke } from "../shared/picture";
 import type { Pen } from "./marks";
 import type { Shown } from "./picture";
 import { canvasOf, compose, type Painted } from "./render";
@@ -279,10 +279,7 @@ export function ResizeOptions({ look, full, size, onSize, onDone, onCancel }: { 
   const [locked, setLocked] = useState(true);
   const is = natural(look, full);
   /** No larger than a picture may be, with its shape kept where it is locked. */
-  const put = (to: Size) => {
-    const by = Math.min(1, MAX_SIDE / Math.max(to.w, to.h), Math.sqrt(MAX_PIXELS / (to.w * to.h)));
-    onSize({ w: Math.max(1, Math.floor(to.w * by + 1e-6)), h: Math.max(1, Math.floor(to.h * by + 1e-6)) });
-  };
+  const put = (to: Size) => onSize(fitted(to));
   return (
     <>
       <div className="dock-number">

@@ -30,6 +30,11 @@ export type Thread = { id: string; x: number; y: number; w?: number; h?: number;
 /** The most pixels a picture has, as it is put here and as it goes out: what every phone still draws. */
 export const MAX_PIXELS = 16_000_000;
 export const MAX_SIDE = 8192;
+/** A size no larger than a picture may be, with its shape kept. */
+export function fitted({ w, h }: Size): Size {
+  const by = Math.min(1, MAX_SIDE / Math.max(w, h), Math.sqrt(MAX_PIXELS / (w * h)));
+  return { w: Math.max(1, Math.floor(w * by + 1e-6)), h: Math.max(1, Math.floor(h * by + 1e-6)) };
+}
 /** The most characters of a comment and of words on the picture. */
 export const MAX_TEXT = 2000;
 export const MAX_WORDS = 500;
@@ -89,14 +94,14 @@ export function backTo(matrix: Matrix, { x, y, w, h }: Rect): Rect {
   return { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
 }
 
-/** The look with another crop or turn, which keeps how much larger or smaller the picture was made. */
+/** The look with another crop or turn, which keeps how much larger or smaller the picture was made, up to as large as one may be. */
 export function placed(look: Look, full: Size, next: Partial<Pick<Look, "crop" | "turn" | "flip">>): Pick<Look, "crop" | "turn" | "flip" | "size"> {
   const to = { crop: look.crop, turn: look.turn, flip: look.flip, ...next };
   if (!look.size) return { ...to, size: null };
   const [was, is] = [natural(look, full), natural(to, full)];
   const [x, y] = [look.size.w / was.w, look.size.h / was.h];
   const swapped = (look.turn + to.turn) % 2 === 1;
-  return { ...to, size: { w: Math.max(1, Math.round(is.w * (swapped ? y : x))), h: Math.max(1, Math.round(is.h * (swapped ? x : y))) } };
+  return { ...to, size: fitted({ w: Math.max(1, Math.round(is.w * (swapped ? y : x))), h: Math.max(1, Math.round(is.h * (swapped ? x : y))) }) };
 }
 /** Turned a quarter to the right as it shows. */
 export const turned = (look: Pick<Look, "turn">, by: 1 | 2 | 3 = 1) => ({ turn: ((look.turn + by) % 4) as Look["turn"] });
