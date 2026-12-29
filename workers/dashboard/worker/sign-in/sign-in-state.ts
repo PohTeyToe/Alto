@@ -1,5 +1,5 @@
-// Whether a request's sign-in is known (workers/dashboard/worker.ts). Only a definite answer may end a DBAT broker's
-// sign-in (dbat.ts) or say "signed out", and a sign-in that merely couldn't be renewed now isn't one.
+// Whether a request's sign-in is known. Only a definite answer may end a DBAT broker's
+// sign-in or say "signed out", and a sign-in that merely couldn't be renewed now isn't one.
 
 /**
  * Whether the request has no web session, but not for certain: it carries the sign-in's token cookies, accounts

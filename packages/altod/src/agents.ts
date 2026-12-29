@@ -72,7 +72,7 @@ const answer = (body: unknown, status = 200) => Response.json(body, { status, he
 const fail = (status: number, error: string, message: string) => answer({ error, message }, status);
 const oauthError = (error: string, status = 400) => answer({ error, error_description: error }, status);
 
-/** Sent by a browser: an Origin, fetch metadata or a cookie. An agent sends none, so no page can use its sign-in (the cloud's rule, workers/dashboard/worker.ts). */
+/** Sent by a browser: an Origin, fetch metadata or a cookie. An agent sends none, so no page can use its sign-in (the cloud's rule, as the dashboard Worker's fromBrowser). */
 const fromBrowser = ({ headers }: Request) => ["origin", "sec-fetch-site", "cookie"].some((h) => headers.has(h));
 /** An agent's request once its sign-in is over. */
 export const signInEnded = () => fail(401, "bad-token", "This sign-in has ended.");
