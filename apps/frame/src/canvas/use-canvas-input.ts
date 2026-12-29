@@ -65,11 +65,9 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       lastDown = { time: isDouble ? 0 : now, at: screen };
       const world = toWorld(editor, screen);
       switch (state.tool) {
-        case "move": {
-          const next = pointerDownMove(editor, e, screen, isDouble);
-          if (next) gesture = next;
+        case "move":
+          gesture = pointerDownMove(editor, e, screen, isDouble);
           return;
-        }
         case "pen":
           gesture = pointerDownPen(editor, e, screen);
           return;
