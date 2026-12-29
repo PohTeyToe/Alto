@@ -202,8 +202,18 @@ This app imports the SDK by its package name, so a plain folder won’t do. Buil
 
 `await shop.tools()` lists what the site offers. In Alto, or on a site that offers nothing, the list is empty and a call fails with the code `not-offered`.
 
-- **On your site:** when somebody else signs in or out, end the embed with `destroy()` and embed the app again. An app can pass on what you give it, so offer data only to one you trust. In an app of your own, `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">` stops its requests to other servers. Links still open.
+- **Offer data only to an app you trust.** An app can send on what you give it, and no setting stops that completely.
+- **On your site:** when somebody else signs in or out, end the embed with `destroy()` and embed the app again.
 - **In the app:** what you send goes to whoever embeds the app, and what comes back is their word. Send nothing the person wouldn’t tell that website.
+
+In an app of your own, a Content-Security-Policy helps against code that loads something from elsewhere by mistake.
+
+```html
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'">
+```
+
+It blocks the page’s fetches, images, scripts and other loads from other servers, and forms sent to them. It isn’t a lock. A script in the app can still send data out by navigating its frame, with a link, a download or a new window, over WebRTC, or from a worker loaded from a file.
 
 ## Serve a signed bundle
 
