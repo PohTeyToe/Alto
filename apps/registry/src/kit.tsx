@@ -30,7 +30,7 @@ export function KitFull() {
 }
 
 /** Those the words typed find, or all. `quiet`: says nothing where it finds none, as something else was found. */
-export function Kit({ query, title, quiet }: { query: string; title?: string; quiet?: boolean }) {
+export function Kit({ query, quiet }: { query: string; quiet: boolean }) {
   const glass = useGlass();
   // What is found starts at the top, and so does everything once the search is cleared.
   useLayoutEffect(() => void document.querySelector("main.page")!.scrollTo(0, 0), [query.trim()]);
@@ -38,7 +38,9 @@ export function Kit({ query, title, quiet }: { query: string; title?: string; qu
   if (!found.length) return quiet ? null : <p className="registry-none">Nothing is called “{query.trim()}”.</p>;
   return (
     <>
-      {title && <h2 className="about lead">{title}</h2>}
+      <h2 className="about lead">
+        From Alto. Run a component’s command in a React project, and its code is yours, in <code>components/alto</code>.
+      </h2>
       {glass && <Behind />}
       <Grid pieces={found} own={DRAWN} onName={openFull} behind={glass && <OrbCopy />} foot={install} />
     </>

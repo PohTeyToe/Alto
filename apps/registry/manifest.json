@@ -15,7 +15,6 @@
     "apis": ["files", "ai", "microphone"],
     "did": "did:web:alto-os.com:apps:registry",
     "extension": "registry",
-    "startPage": true,
     "update": "https://alto-os.com/apps/registry/feed.json",
     "openWeb": true,
     "actors": {

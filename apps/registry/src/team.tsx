@@ -185,7 +185,7 @@ export function Team({ worker }: { worker: LiveWorker }) {
                   ))}
                 </div>
               )}
-              <Kit query={query} title="From Alto" quiet={found.length > 0} />
+              <Kit query={query} quiet={found.length > 0} />
             </>
           )}
         </SkeletonReveal>

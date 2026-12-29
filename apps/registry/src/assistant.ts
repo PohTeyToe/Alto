@@ -14,8 +14,8 @@ import { pageOf } from "./view";
 
 /** What the assistant works on, as the page has it now: the page says, each time it draws. */
 export type Desk = {
-  /** The file's components, and what changes them for who can. Neither is there with no file open (main.tsx's Start). */
-  components?: Component[];
+  /** The file's components, and what changes them for who can. */
+  components: Component[];
   commands?: ReturnType<typeof useStatewire<State | undefined, Commands>>["commands"];
   /** Hears of a component it added. */
   onAdded?: (id: string) => void;
@@ -24,10 +24,10 @@ export type Desk = {
 };
 
 class RegistryAssistant extends Assistant {
-  desk: Desk = {};
+  desk: Desk = { components: [] };
   protected async job(turn: Turn, did: (part: Part) => void): Promise<Job> {
-    const { components, commands, open } = this.desk;
-    const does = open ? WRITES : commands ? ADDS : components ? READS : ALONE;
+    const { commands, open } = this.desk;
+    const does = open ? WRITES : commands ? ADDS : READS;
     /** The version of each component the model has seen since the message: what it saves is a change to that one. */
     const seen = new Map<string, number>();
     return { system: `${SYSTEM}${commands ? `${does}\n${codeGuide()}` : does}`, input: await inputOf(this.desk, turn, seen), tools: toolsOf(() => this.desk, seen, did) };
@@ -36,8 +36,8 @@ class RegistryAssistant extends Assistant {
 export type { RegistryAssistant };
 
 const assistants = new Map<string, RegistryAssistant>();
-/** A file's assistant, or with no file the start page's: one for as long as the app's page lives. */
-export function assistantOf(file = ""): RegistryAssistant {
+/** A file's assistant: one for as long as the app's page lives. */
+export function assistantOf(file: string): RegistryAssistant {
   let assistant = assistants.get(file);
   if (!assistant) assistants.set(file, (assistant = new RegistryAssistant(file)));
   return assistant;
@@ -55,8 +55,6 @@ const SYSTEM = `You are the assistant in Registry, an app of React components th
 Alto's components, each as "name: title. note":
 ${ALL.map(([name, title, about]) => `${name}: ${title}. ${about}`).join("\n")}
 `;
-const ALONE = `
-- No registry is open, only Alto's components, so there is nowhere to add one. To add components they make a team registry first, with the button at the top, and ask you there.`;
 const READS = `
 - They can look at this registry and not change it, and so can you. When they ask for a change, say that only its owner and editors can make one, and offer the code here in the chat instead.`;
 const ADDS = `
@@ -98,7 +96,7 @@ function namedIn(words: string, components: readonly Component[]) {
 
 /** A message as the model gets it: what the team has, what the person is writing, the components they name, and their words. */
 async function inputOf({ components, open }: Desk, { words, files }: Turn, seen: Map<string, number>): Promise<string> {
-  const { team, alto } = namedIn(words, components ?? []);
+  const { team, alto } = namedIn(words, components);
   const named = [
     ...team.map((c) => ({ of: c, text: tagged("component", JSON.stringify({ from: "team", name: c.name, title: c.title, about: c.about, files: byPath(c.files) })) })),
     ...(await Promise.all(alto.map(async ([name, title]) => ({ of: undefined, text: tagged("component", JSON.stringify({ from: "alto", title, ...(await readKit(name)) })) })))),
@@ -108,7 +106,7 @@ async function inputOf({ components, open }: Desk, { words, files }: Turn, seen:
   // One that doesn't fit here it hasn't seen.
   for (const { of } of whole) if (of) seen.set(of.id, of.version);
   return [
-    components && (components.length ? tagged("registry", components.map(listed).join("\n")) : "The team has added no components yet."),
+    components.length ? tagged("registry", components.map(listed).join("\n")) : "The team has added no components yet.",
     open && tagged("editor", JSON.stringify({ ...(open.name ? { name: open.name } : { new: true }), title: open.draft.title, about: open.draft.about, files: byPath(open.draft.files) })),
     ...whole.map(({ text }) => text),
     whole.length < named.length && "They named more components than fit here. read gives the others.",
@@ -155,7 +153,7 @@ function toolsOf(desk: () => Desk, seen: Map<string, number>, did: (part: Part) 
     }
   };
   const mine = (name: unknown): Component => {
-    const found = desk().components?.find((c) => c.name === name);
+    const found = desk().components.find((c) => c.name === name);
     if (!found) throw new Error(`The team has no component called ${String(name)}.`);
     return found;
   };
