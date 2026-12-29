@@ -1,17 +1,19 @@
 // Where a message to an assistant is written, with all that goes with it: files, tools, dictation, and a tray for what it
 // is asked with. After Agentbase's. For one line at the foot of a page there is AskBar.
 import { Add01Icon, ArrowUp02Icon, AudioWave01Icon, File01Icon, Mic01Icon, StopIcon } from "@hugeicons/core-free-icons";
-import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type DragEvent, type FormEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type DragEvent, type FormEvent, type ReactNode, type Ref } from "react";
 import { commitFirst, composing } from "../keys";
+import { ComposerTools, Remove, type ComposerTool } from "./composer-tools";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
 import { IconButton } from "./index";
 import { keep } from "./keep";
 import "./composer.css";
 
+export { ComposerTools, type ComposerTool };
+
 /** `image`: the address of a picture, to show it small. `waiting`: it is on its way, and nothing is sent until it is there. `problem`: why it couldn't be added. */
 export type ComposerFile = { id: string; name: string; icon?: AnyIcon; image?: string; waiting?: boolean; problem?: string };
-export type ComposerTool = { id: string; label: string; icon: AnyIcon; color?: string };
 
 /**
  * The app keeps the `text`, so that dictation can write in it too. Enter sends, Shift Enter starts a line. `hints`: what an
@@ -135,18 +137,6 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
     </form>
   );
 }
-/** What a message is asked with, each in its color. */
-export const ComposerTools = ({ tools, onRemove }: { tools: ComposerTool[]; onRemove?: (id: string) => void }) => (
-  <div className="composer-tools">
-    {tools.map((tool) => (
-      <span key={tool.id} style={tool.color ? ({ "--color": tool.color } as CSSProperties) : undefined}>
-        <Icon name={tool.icon} size={14} />
-        {tool.label}
-        {onRemove && <Remove name={tool.label} onClick={() => onRemove(tool.id)} />}
-      </span>
-    ))}
-  </div>
-);
 /** What goes with a message, each small, by its name. `onRemove`: while it isn't sent. */
 export const ComposerFiles = ({ files, onRemove }: { files: ComposerFile[]; onRemove?: (id: string) => void }) => (
   <ul className="composer-files" aria-label="Files">
@@ -162,12 +152,6 @@ export const ComposerFiles = ({ files, onRemove }: { files: ComposerFile[]; onRe
 );
 const NO_HINTS: string[] = [];
 const LISTENING = ["Listening"];
-
-const Remove = ({ name, onClick }: { name: string; onClick: () => void }) => (
-  <button type="button" className="composer-remove" aria-label={`Remove ${name}`} onMouseDown={keep} onClick={onClick}>
-    <Icon name="close" size={9} />
-  </button>
-);
 
 function Hint({ hints }: { hints: string[] }) {
   const [at, setAt] = useState(0);

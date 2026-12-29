@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { copyOf } from "../../app-moves";
 import { getHomeLayout, type AppSummary } from "./apps";
 import { useAssistant } from "./assistant";
-import { catalogEntry, openStoreApp, storeApp } from "./catalog";
+import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "./catalog";
 import { useAccount } from "./cloud";
 import { addedByPerson } from "./first-open";
 import type { OpenAt } from "./opening";
@@ -24,15 +24,16 @@ export interface Other {
 
 /**
  * The ones that aren't among `apps`: what the store lists for this person and what their other devices have, as in Library, or signed out the ones that work so. Not one with no build yet, nor the store itself or the assistant (useApps).
- * Read once `apps` are, and while `on`; `coming`: not all are read yet.
+ * Read once `apps` are, and while `on`; `coming`: not all are read yet. `failed`: the store's couldn't be, which the person may have.
  */
-export function useOthers(apps: AppSummary[] | undefined, on = true): { others: Other[]; coming: boolean } {
+export function useOthers(apps: AppSummary[] | undefined, on = true): { others: Other[]; coming: boolean; failed: boolean } {
   const account = useAccount().status;
   const guest = account === "signed-out" || account === "unavailable";
   const store = useStorePlace().did;
   const assistant = useAssistant()?.did;
+  const may = useStoreAccess();
   const [others, setOthers] = useState<Other[]>([]);
-  const [read, setRead] = useState(false);
+  const [read, setRead] = useState<boolean | "failed">(false);
   useEffect(() => {
     if (!on || !apps || account === "loading") return;
     if (guest) {
@@ -50,10 +51,10 @@ export function useOthers(apps: AppSummary[] | undefined, on = true): { others: 
           soon || did === store || did === assistant || isExploreApp(did) ? [] : [{ did, name, icon, description, open: () => openOther(key), add: () => addOthers(JSON.stringify([key])) }],
         ),
       );
-      setRead(!coming);
+      setRead(coming ? false : lists ? true : "failed");
       if (coming) timer = window.setTimeout(tell, 500);
     };
-    const tell = () => void ask().catch(() => !stale && setRead(true));
+    const tell = () => void ask().catch(() => !stale && setRead("failed"));
     tell();
     return () => {
       stale = true;
@@ -61,5 +62,5 @@ export function useOthers(apps: AppSummary[] | undefined, on = true): { others: 
     };
   }, [on, apps, account, guest, store, assistant]);
   // One added since they were read is the person's.
-  return { others: useMemo(() => others.filter((o) => !copyOf(apps ?? [], o.did)), [others, apps]), coming: on && !!apps && !read };
+  return { others: useMemo(() => others.filter((o) => !copyOf(apps ?? [], o.did)), [others, apps]), coming: on && !!apps && !read, failed: on && may && read === "failed" };
 }

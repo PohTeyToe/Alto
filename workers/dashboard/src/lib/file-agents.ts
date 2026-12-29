@@ -91,6 +91,8 @@ interface Known {
 let known: Known = { sessions: [], hosts: [] };
 /** Whether they were read since the page loaded: the pinned agents read them once at the start. */
 let read = false;
+/** The last read of them didn't end well. */
+let unread = false;
 const listeners = new Set<() => void>();
 let stopWatch: (() => void) | undefined;
 /** What watches the sessions now: each tab with a file in the Alto cloud shown, and the pinned agents while any are. */
@@ -109,9 +111,13 @@ export function refresh(): Promise<void> {
       const [{ sessions }, { hosts, mayAdd }] = await Promise.all([listSessions(), readHosts()]);
       known = { sessions, hosts, mayAdd };
       read = true;
+      unread = false;
       for (const l of listeners) l();
     } catch {
       // Unread now (signed out, offline): the next change or the slow read tells it.
+      unread = true;
+      known = { ...known };
+      for (const l of listeners) l();
     } finally {
       reading = undefined;
       if (again) {
@@ -229,12 +235,12 @@ export function usePinnedAgents(signedIn: boolean, file: TabFile | null): Pinned
 }
 
 /** The person's live sessions in the Alto cloud, read again as `on` turns true: Search finds them by name. */
-export function useLiveSessions(on: boolean): PlacedSession[] {
+export function useLiveSessions(on: boolean): { sessions: PlacedSession[]; /** They weren't read yet. */ coming: boolean; /** They can't be read now. */ failed: boolean } {
   const { sessions } = useSyncExternalStore(on ? listen : noop, none, none);
   useEffect(() => {
     if (on) void refresh();
   }, [on]);
-  return on ? sessions.filter((s) => s.ended === undefined && s.where === undefined) : [];
+  return { sessions: on ? sessions.filter((s) => s.ended === undefined && s.where === undefined) : [], coming: on && !read && !unread, failed: on && unread };
 }
 
 /** Session `id` pinned to the top bar, or not; the bar shows it once read again. */

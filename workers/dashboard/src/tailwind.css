@@ -26,6 +26,7 @@
 @import "alto-ui/kit/controls.css";
 @import "alto-ui/kit/glass.css";
 @import "alto-ui/kit/agent-dots.css";
+@import "alto-ui/kit/composer-tools.css";
 /* The kit's dropdown menu and its hover preview, on Radix (alto-ui/dropdown-menu, alto-ui/hover-preview): their utilities are made here, on the shell's tokens. */
 @import "alto-ui/radix.css";
 @source "../../../packages/ui/src/dropdown-menu.tsx";

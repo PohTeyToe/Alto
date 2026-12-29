@@ -62,19 +62,19 @@ export function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean })
 }
 
 /** Help's guides and examples, by title: read with the first name typed, as the docs' index is a file of its own. */
-function useGuides(on: boolean): Doc[] {
-  const [guides, setGuides] = useState<Doc[]>([]);
+function useGuides(on: boolean): { guides: Doc[]; coming: boolean; failed: boolean } {
+  const [guides, setGuides] = useState<Doc[] | "failed">();
   useEffect(() => {
-    if (on) void import("virtual:docs").then((m) => setGuides(m.default), () => {});
+    if (on) void import("virtual:docs").then((m) => setGuides(m.default), () => setGuides("failed"));
   }, [on]);
-  return guides;
+  return { guides: Array.isArray(guides) ? guides : [], coming: on && !guides, failed: on && guides === "failed" };
 }
 
 /**
  * Everything a name finds (all there is, for none typed): by kind, in the order the list has them, each kind's best
  * match first. Search lists it, and so does a new tab's page (start/NewTabPane.tsx), under its own field.
- * With it, what there is to say of the files and apps that couldn't be listed (`missing`), and whether what is found is all
- * there is: files may still be on their way (`waiting`), or not listed (`partly`).
+ * With it, what there is to say of what couldn't be listed (`missing`), and whether what is found is all
+ * there is: some may still be on its way (`waiting`), or not listed (`partly`).
  */
 export function useFound(query: string | undefined, tree: ReturnType<typeof useFiles>) {
   const signedIn = useAccount().status === "signed-in";
@@ -84,9 +84,9 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
   const typed = query?.trim() ?? "";
   // What only a name typed finds is read once one is.
-  const { others, coming } = useOthers(apps instanceof Error ? undefined : apps, !!typed);
-  const sessions = useLiveSessions(signedIn && !!typed);
-  const guides = useGuides(!!typed);
+  const { others, ...store } = useOthers(apps instanceof Error ? undefined : apps, !!typed);
+  const { sessions, ...agents } = useLiveSessions(signedIn && !!typed);
+  const { guides, ...help } = useGuides(!!typed);
   useEffect(() => {
     let stale = false;
     // Apps are on this device and come first. Read again as they change: a new tab's page stays as long as its tab.
@@ -151,9 +151,12 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
   const found = kinds.flatMap((kind) => (typed ? findByName<Hit>(kind, typed, (h) => h.finds ?? h.name, (h) => h.ext && `.${h.ext}`) : kind));
   const missing = [
     apps instanceof Error && `Couldn't list your apps: ${apps.message}`,
+    store.failed && "Couldn't list the apps you haven't added.",
+    agents.failed && "Couldn't list your agent sessions.",
+    help.failed && "Couldn't list the guides.",
     tree instanceof Error ? `Couldn't list your files: ${tree.message}` : unlisted(loaded) && `Some files aren't here: ${unlisted(loaded)}`,
   ].filter((text) => typeof text === "string");
-  return { found, typed, missing, waiting: coming || !tree || hostsThat(loaded, "loading").length > 0, partly: !loaded || !!unlisted(loaded) };
+  return { found, typed, missing, waiting: store.coming || agents.coming || help.coming || !tree || hostsThat(loaded, "loading").length > 0, partly: !loaded || !!unlisted(loaded) || store.failed || agents.failed || help.failed };
 }
 
 /** Goes where a pick goes: a pane of Settings, a page of the shell, or a tab. */
@@ -163,7 +166,7 @@ export function goTo(to: Exclude<Where, { customize: true }>, navigate: ReturnTy
   else openAt(typeof to.tab === "string" ? { id: to.tab } : to.tab, navigate);
 }
 
-/** The words where a name finds nothing: none while files are on their way, which may yet have it. */
+/** The words where a name finds nothing: none while something is on its way, which may yet have it. */
 export function NothingFound({ search: { typed, waiting, partly } }: { search: Pick<ReturnType<typeof useFound>, "typed" | "waiting" | "partly"> }) {
   if (waiting) return null;
   return partly ? <p>Nothing found so far for “{typed}”.</p> : <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>;

@@ -7,6 +7,9 @@
 // (StartPane.tsx). At its top right is Apps, as on Home (components/PagePanels.tsx), and Customize, in More (components/MorePanel.tsx), also says
 // which of its parts the page has.
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Message01Icon, Search01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { ComposerTools } from "alto-ui/kit/composer-tools";
+import type { AnyIcon } from "alto-ui/kit/icons";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { folderPicture } from "alto-ui/folder";
@@ -60,13 +63,13 @@ const KINDS: { name: string; icon: IconName; groups: string[] }[] = [
   { name: "Settings", icon: "settings-01", groups: ["Settings"] },
 ];
 
-/** What the field does with what is written, picked behind the plus. `hint`: in the empty field. `go`: its button's name. `chat`: it is said to Chat, in this mode of it. */
-type Use = { name: string; icon: IconName; color: string; hint: string; go: string; chat?: Told["mode"] };
-const SEARCH: Use = { name: "Search", icon: "search-01", color: "#2f6fe0", hint: "Search", go: "Open" };
+/** What the field does with what is written, picked behind the plus. `hint`: in the empty field. `go`: its button's name. `mark`: its icon, as the kit takes one. `chat`: it is said to Chat, in this mode of it. */
+type Use = { name: string; icon: IconName; mark: AnyIcon; color: string; hint: string; go: string; chat?: Told["mode"] };
+const SEARCH: Use = { name: "Search", icon: "search-01", mark: Search01Icon, color: "#2f6fe0", hint: "Search", go: "Open" };
 const USES: Use[] = [
   SEARCH,
-  { name: "Create", icon: "sparkles", color: "#7c4dcf", hint: "Describe an app", go: "Create", chat: "build" },
-  { name: "Ask", icon: "message-01", color: "#d9730d", hint: "Ask a question", go: "Ask", chat: "ask" },
+  { name: "Create", icon: "sparkles", mark: SparklesIcon, color: "#7c4dcf", hint: "Describe an app", go: "Create", chat: "build" },
+  { name: "Ask", icon: "message-01", mark: Message01Icon, color: "#d9730d", hint: "Ask a question", go: "Ask", chat: "ask" },
 ];
 
 /** A search is one line, whatever was pasted. */
@@ -279,7 +282,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       {side && <Wallpaper still={!active} />}
       {/* Beside the open panel the page keeps to the room that is left, as beside the shell's own (Layout.tsx .main). */}
       <div
-        className="absolute inset-0 overflow-y-auto [overscroll-behavior:contain] pt-[var(--header-h)] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
+        className="absolute inset-0 overflow-y-auto [overscroll-behavior:contain] pt-[var(--header-h)] [scroll-padding-block:calc(var(--header-h)_+_8px)_16px] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
         style={{ right: panels.taken }}
       >
       <div className="w-full max-w-160 my-0 mx-auto pt-[min(14vh,120px)] px-4 pb-[calc(var(--corner-room)_+_var(--safe-bottom))] flex flex-col gap-8" role="region" aria-label="New tab">
@@ -326,24 +329,10 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                   </Menu>
                 )}
                 {use && (
-                  // As a tool picked in the kit's Composer (composer.css .composer-tools), in its color.
-                  <span
-                    key={use.name}
-                    className="flex items-center gap-[5px] flex-none h-7 my-0.5 pl-[9px] pr-[5px] rounded-full bg-[color-mix(in_srgb,var(--color)_9%,transparent)] text-[color-mix(in_oklab,var(--color)_78%,var(--kit-ink))] text-ui leading-ui whitespace-nowrap motion-safe:[animation:badge-in_200ms_ease-out]"
-                    style={{ "--color": use.color } as CSSProperties}
-                  >
-                    <Icon name={use.icon} size={14} />
-                    {use.name}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${use.name}`}
-                      className="relative grid place-items-center flex-none size-4.5 p-0 border-0 rounded-full bg-transparent text-inherit opacity-70 outline-none [&:is(:hover,:focus-visible)]:bg-[color-mix(in_srgb,currentColor_12%,transparent)] [&:is(:hover,:focus-visible)]:opacity-100 [@media(pointer:coarse)]:before:content-[''] [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-2"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => pickUse()}
-                    >
-                      <Icon name="cancel-01" size={10} />
-                    </button>
-                  </span>
+                  // The field takes the room that is left.
+                  <div className="flex-none flex my-0.5">
+                    <ComposerTools key={use.name} tools={[{ id: use.name, label: use.name, icon: use.mark, color: use.color }]} onRemove={() => pickUse()} />
+                  </div>
                 )}
                 <textarea
                   ref={field}
