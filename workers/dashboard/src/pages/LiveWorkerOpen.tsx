@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router";
 import { listApps, openedHere } from "../lib/apps";
 import { CloudError, cloudFile, loadAccount } from "../lib/cloud";
 import { signIn } from "../account/sign-in/sign-in";
-import { liveFileForLiveWorker } from "../lib/files";
+import { liveFileForLiveWorker } from "../files/opening/open-file";
 import { listLiveFiles } from "../lib/live-files";
 import type { HostFile } from "../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";

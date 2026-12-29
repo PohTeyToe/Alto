@@ -11,7 +11,7 @@ import { getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } f
 import { loadCatalog, loadUnpublished, useStoreAccess, useUnpublishedAccess, type CatalogApp } from "../apps/catalog/catalog";
 import { setTabInfo } from "../shell/tabs/tabs";
 import { createDevApp, forkToDraft, zipToDraft } from "../developer/dev-apps";
-import { newFile, openHomeFile } from "../lib/files";
+import { newFile } from "../lib/files";
 import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
 import { openQuickOpen } from "../shell/shell-actions";
@@ -22,6 +22,7 @@ import { AGENTS_DOCS } from "../name";
 import { devLook } from "../components/looks";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogsHead, DevLogsPanel, DevPreview, useDevApp, useDraftMenu, useLogs } from "./DevWorkspace";
 import { downloadApp } from "../apps/install/bundle-file";
+import { openHomeFile } from "../files/opening/open-file";
 
 /** A menu under the button that opened it: Add's or an installed app's. */
 type DevMenu = { anchor: HTMLElement } & ({ kind: "add" } | { kind: "home"; id: string });

@@ -34,7 +34,7 @@ import type { AppSummary } from "../../lib/apps";
 import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
 import { tellAssistant, type Told } from "../../agents/assistant/told";
 import { openMore } from "../panels/more";
-import { openHomeFile } from "../../lib/files";
+import { openHomeFile } from "../../files/opening/open-file";
 import { isAppItself } from "../../lib/live-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { folderPin, pinnedThings, usePinned } from "../../lib/pinned";

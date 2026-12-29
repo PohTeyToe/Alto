@@ -20,7 +20,7 @@ import { isAppItself } from "../../lib/live-files";
 import { NEW_TAB_ID, startId } from "../tabs/tab-ids";
 import { isUnread } from "../../lib/cloud";
 import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
-import { openHomeFile } from "../../lib/files";
+import { openHomeFile } from "../../files/opening/open-file";
 import { MAC_PAGE, onMac, useMacApp } from "../../lib/mac-app";
 import { altoDesktop } from "../../lib/alto-desktop";
 import { useHomeView } from "../home/home-view";

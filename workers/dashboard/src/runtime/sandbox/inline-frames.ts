@@ -3,7 +3,7 @@ import { noteShown, type InstalledApp } from "../../lib/apps";
 import { CloudError, resolvePath } from "../../lib/cloud";
 import { cleanText } from "../../lib/shown-name";
 import { getLiveFile, liveFilesOf, liveFileTitle, type LiveFile } from "../../lib/live-files";
-import { fileShown, findFile, openApp } from "../../lib/files";
+import { findFile, openApp } from "../../lib/files";
 import { sandboxed, sandboxFile } from "../../files/picker/picker";
 import { liveFileToOpen, listedApp } from "../../files/library";
 import { openedOther, OTHER } from "../../apps/catalog/other-apps";
@@ -23,6 +23,7 @@ import { placeGoneIn } from "../../apps/updates/place-gone";
 import { fileToEmbed } from "./embed-file";
 import { told } from "./messages/sdk-handler";
 import type { LaunchHandlers, AccessProblem, LaunchOptions } from "./sandbox";
+import { fileShown } from "../../files/opening/open-file";
 
 export function inlineFrames(launch: typeof import("./sandbox").launch) {
   /**

@@ -16,7 +16,7 @@ import { signIn } from "../account/sign-in/sign-in";
 import { FileCards } from "../files/browser/FileCards";
 import { hostsThat, useFiles } from "../files/use-files";
 import { CloudError, personAt, UNREAD_WORDS, useAccount } from "../lib/cloud";
-import { openHomeFile } from "../lib/files";
+import { openHomeFile } from "../files/opening/open-file";
 import { CLOUD } from "../lib/live-workers/model";
 import { failed, say } from "../lib/say";
 import { useOpenApp } from "../lib/use-open-app";

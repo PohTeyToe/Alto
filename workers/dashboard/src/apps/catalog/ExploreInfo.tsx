@@ -18,7 +18,7 @@ import { picture } from "../../../explore/picture";
 import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
 import { onAppsChanged } from "../../lib/apps";
 import { CloudError, useAccount } from "../../lib/cloud";
-import { openHomeFile, stillComing, type FileTree } from "../../lib/files";
+import { stillComing, type FileTree } from "../../lib/files";
 import { appOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../../files/library";
 import { openOther, OTHER } from "./other-apps";
 import { usePinned } from "../../lib/pinned";
@@ -35,6 +35,7 @@ import { placeGoneText } from "../updates/place-gone";
 import { OPEN_FORK, type ForkAsk } from "../../shell/shell-actions";
 import { hostLabel } from "../../files/location";
 import type { HomeFile } from "../../files/listing/entries";
+import { openHomeFile } from "../../files/opening/open-file";
 
 answerWith(async (key) => {
   const said = await appSays(key, true);

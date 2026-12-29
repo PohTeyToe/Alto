@@ -3,7 +3,7 @@
 // folder its icon, on the icon's own colors. A page and a file are drawn once their row is pointed at, over their icon,
 // and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/TabPreview.tsx).
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { fileShown } from "../../lib/files";
+import { fileShown } from "../../files/opening/open-file";
 import { HOME_TAB_ID, pageTabAt } from "../tabs/tab-ids";
 import { WIDGET_SCALE, useLiveFile } from "../../files/browser/FileWidgets";
 import { AppIcon } from "../../components/AppIcon";
