@@ -5,8 +5,8 @@
 
 import { markOf } from "alto-ui/as-seen";
 import { tooMuch } from "alto-ui/markdown-limits";
-import { characterEntities } from "character-entities";
-import { Lexer, Parser, TextRenderer, type Token, type Tokens } from "marked";
+import { Lexer, type Token, type Tokens } from "marked";
+import { headingWords } from "../../shared/heading-words";
 
 interface Slide {
   /** The slide's Markdown, without the blank lines around it. */
@@ -174,31 +174,12 @@ export function slideAt(slides: readonly Slide[], offset: number): number {
   return index;
 }
 
-const parser = new Parser();
-/** marked leaves character references as written. Use the table directly because the LiveWorker has no document. */
-const named = (text: string) =>
-  text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w+));/gi, (as, ten?: string, hex?: string, name?: string) => {
-    if (name) return Object.hasOwn(characterEntities, name) ? characterEntities[name]! : as;
-    const code = ten ? Number(ten) : parseInt(hex!, 16);
-    return code && code <= 0x10ffff ? String.fromCodePoint(code) : as;
-  });
-/** A heading's words, without its marks. In code a character's name stays as it is written. */
-class Words extends TextRenderer {
-  text({ text }: { text: string }) {
-    return named(text);
-  }
-  br() {
-    return " ";
-  }
-}
-const words = new Words();
-
 /** The slide's first heading, as plain text, or undefined. */
 export function titleOf(slide: string): string | undefined {
   const { reader, blocks } = blocksOf(slide);
   const heading = blocks.find((block): block is Tokens.Heading => block.type === "heading" && !!block.text);
   if (!heading) return undefined;
-  return parser.parseInline(reader.inlineTokens(heading.text.slice(0, 500)), words).replace(/\s+/g, " ").trim() || undefined;
+  return headingWords(reader.inlineTokens(heading.text.slice(0, 500))) || undefined;
 }
 
 /**

@@ -2,9 +2,10 @@
 // HTML shows as text and only http(s), mailto and #anchor links stay links.
 // A remote image would tell its host who read the document and when, so it
 // shows as a link to it; only data: images show inline.
-import { Lexer, Marked, type Token, type Tokens } from "marked";
+import { Lexer, Marked, type Tokens } from "marked";
 import { htmlTooMuch, isQuick } from "alto-ui/markdown-limits";
 import { withoutPictures } from "alto-ui/markdown-pictures";
+import { headingWords } from "../../shared/heading-words";
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -88,20 +89,9 @@ export function titleOf(source: string): string | undefined {
   try {
     const lexer = new Lexer({ gfm: true });
     const h1 = lexer.blockTokens(read.replace(/\r\n?/g, "\n")).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
-    const title = h1 && plain(lexer.inlineTokens(h1.text)).replace(/\s+/g, " ").trim();
+    const title = h1 && headingWords(lexer.inlineTokens(h1.text));
     return title || undefined;
   } catch {
     return undefined;
   }
-}
-
-function plain(tokens: Token[]): string {
-  return tokens
-    .map((t) => ("tokens" in t && t.tokens ? plain(t.tokens) : "text" in t ? String(t.text) : ""))
-    .join("")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
 }
