@@ -6,7 +6,7 @@ import { AppIcon } from "../../components/AppIcon";
 import { IconButton } from "../../components/Button";
 import { floatBar } from "../../components/looks";
 import { glassParts, onThemeChanged } from "../../lib/theme";
-import { useKept } from "../../lib/use-kept";
+import { useKept } from "../../platform/storage/use-kept";
 import { TOGGLE_CHAT, askName, pickedApp, recheckAssistant, toggleChat, useAssistant } from "../../agents/assistant/assistant";
 
 const AssistantPanel = lazy(() => import("../../agents/assistant/AssistantPanel"));

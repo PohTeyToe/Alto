@@ -44,7 +44,7 @@ import { DOCS, DOCS_NAME } from "../../name";
 import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "./tab-ids";
 import { closeTab, replaceTab, setTabInfo } from "./tabs";
 import { useFiles } from "../../files/use-files";
-import { useKept } from "../../lib/use-kept";
+import { useKept } from "../../platform/storage/use-kept";
 import { become } from "../../apps/start/become";
 
 /** The most files used last: two rows of cards on a wide screen. */

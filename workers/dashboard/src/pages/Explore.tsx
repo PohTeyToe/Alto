@@ -29,7 +29,7 @@ import { ExploreMenu } from "../apps/catalog/ExploreMenu";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { BesidePage } from "../shell/panels/PagePanels";
 import { NARROW } from "../components/Panels";
-import { useKept } from "../lib/use-kept";
+import { useKept } from "../platform/storage/use-kept";
 import { shown } from "../lib/timing-watch";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 import { useCloudSignIn } from "../lib/accounts";

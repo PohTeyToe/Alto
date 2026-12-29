@@ -76,7 +76,7 @@ import {
 } from "../agents/sessions/session-client";
 import { beginAgain, draftKey, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../agents/sessions/agent-commands";
 import { sawOf } from "../agents/sessions/agent-said";
-import { forgetKept, useKept } from "../lib/use-kept";
+import { forgetKept, useKept } from "../platform/storage/use-kept";
 import { maySetUp } from "../account/identity/passkey";
 import { deviceCode, makePasskey, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../account/identity/device-key";
 import { pin } from "../agents/sessions/file-agents";

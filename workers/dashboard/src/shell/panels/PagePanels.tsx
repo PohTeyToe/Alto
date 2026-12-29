@@ -17,7 +17,7 @@ import { removeSaid, useRemovals } from "../../lib/remove-app";
 import { failed, say } from "../../lib/say";
 import { useStorePlace } from "../../lib/store-role";
 import { glassParts, onThemeChanged, panelsFloat } from "../../lib/theme";
-import { useKept } from "../../lib/use-kept";
+import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../lib/use-open-app";
 import { useOthers, type Other } from "../../apps/catalog/use-others";
 import { usePeek } from "alto-ui/kit/peek";

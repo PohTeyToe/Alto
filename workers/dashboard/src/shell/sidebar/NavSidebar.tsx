@@ -29,7 +29,7 @@ import { failed } from "../../lib/say";
 import { signIn } from "../../lib/sign-in";
 import { useFiles } from "../../files/use-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
-import { useKept } from "../../lib/use-kept";
+import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../lib/use-open-app";
 import { useStorePlace } from "../../lib/store-role";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";

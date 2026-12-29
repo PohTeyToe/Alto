@@ -8,7 +8,7 @@ import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity"
 import { readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
 import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
 import { endGrants } from "../runtime/permissions/permissions";
-import { forgetKept } from "../lib/use-kept";
+import { forgetKept } from "../platform/storage/use-kept";
 import { platformFields } from "../../../../packages/app-bundle/src/swbn/platform-key.ts";
 
 /** The most a .zip may unpack to: an app file's limit (swbn/updates.ts BUNDLE_MAX_BYTES). */

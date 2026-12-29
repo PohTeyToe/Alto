@@ -12,7 +12,7 @@ import { Menu, MenuItem } from "../components/Menu";
 import { devLook, panelHandle } from "../components/looks";
 import { devIcon, type DevApp } from "../developer/dev-store";
 import { say } from "../lib/say";
-import { useKept } from "../lib/use-kept";
+import { useKept } from "../platform/storage/use-kept";
 import { closeSide } from "../shell/windows/windows";
 import { DevLogs, DevPreview, useDevApp, useDraftMenu, useLogs } from "./DevWorkspace";
 

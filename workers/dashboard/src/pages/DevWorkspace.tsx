@@ -26,7 +26,7 @@ import { startId } from "../shell/tabs/tab-ids";
 import { StartPane } from "../apps/start/StartPane";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { promoteDevApp } from "../agents/tools/tools";
-import { useKept } from "../lib/use-kept";
+import { useKept } from "../platform/storage/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { devCount, errorLine, panelTitle, appLoading, appStage, appFrame } from "../components/looks";
 

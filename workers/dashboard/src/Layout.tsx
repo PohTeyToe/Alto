@@ -50,7 +50,7 @@ import { currentPick, onPicks } from "./files/picker/picker";
 import { saveTab } from "./files/drafts/drafts";
 import { Said } from "./shell/panels/Said";
 import { useShortcut } from "./lib/use-shortcut";
-import { useKept } from "./lib/use-kept";
+import { useKept } from "./platform/storage/use-kept";
 import { MORE_VIEWS, OPEN_MORE, openMore, type MoreView } from "./shell/panels/more";
 import { HOME_TAB_ID, LIBRARY_PATH, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPageId, isPagePane, pageTabAt } from "./shell/tabs/tab-ids";
 import { accountNow, guestOf, useAccount } from "./lib/cloud";
