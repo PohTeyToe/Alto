@@ -23,7 +23,7 @@ import { listLiveFiles } from "./lib/live-files";
 import { startHomeSync } from "./shell/home/home-sync";
 import { noteEarly } from "./lib/person-here";
 import { accountNow, finishSignOut, loadAccount, onPerson, watchSignOut } from "./lib/cloud";
-import { readGuestDrafts } from "./lib/files";
+import { readGuestDrafts } from "./files/drafts/guest-files";
 import { resumeHandoff } from "./account/sign-in/sign-in";
 import { signOutNoted } from "./account/sign-in/signing-out";
 import { tellArrived } from "./lib/arrived";

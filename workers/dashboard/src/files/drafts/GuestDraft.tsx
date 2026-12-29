@@ -4,7 +4,7 @@ import { KEEP } from "./drafts";
 import { DRAFT_GONE, DRAFT_LASTS, GUEST_REFUSED, type Refused } from "../../lib/guest";
 import { liveFileTitle, type LiveFile } from "../../lib/live-files";
 import type { InstalledApp } from "../../lib/apps";
-import { draftGone, signInFrom } from "../../lib/files";
+import { draftGone, signInFrom } from "./guest-files";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { Icon } from "../../components/Icon";
 import { ghostButton } from "../../components/Button";
