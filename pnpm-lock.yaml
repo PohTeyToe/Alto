@@ -1404,9 +1404,6 @@ importers:
       '@cloudflare/workers-types':
         specifier: '>=4'
         version: 5.20261217.1
-      frame:
-        specifier: link:..
-        version: link:..
       statewire:
         specifier: 0.38.5
         version: 0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1)
