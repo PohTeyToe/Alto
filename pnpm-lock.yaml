@@ -112,8 +112,8 @@ importers:
         specifier: 0.38.4
         version: 0.38.4(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1)
       trajectory-next:
-        specifier: file:apps/chat/vendor/trajectory-3a41c4e749.tgz
-        version: '@assistant-ui/trajectory@file:apps/chat/vendor/trajectory-3a41c4e749.tgz(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.4(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)'
+        specifier: file:apps/chat/vendor/trajectory-73d7c13b9b.tgz
+        version: '@assistant-ui/trajectory@file:apps/chat/vendor/trajectory-73d7c13b9b.tgz(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.4(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)'
       wbn:
         specifier: 0.0.10
         version: 0.0.10
@@ -2026,9 +2026,9 @@ packages:
       statewire:
         optional: true
 
-  '@assistant-ui/trajectory@file:apps/chat/vendor/trajectory-3a41c4e749.tgz':
-    resolution: {integrity: sha512-OO1rsv8489c5W9TRzzDuimWiCLosTcebDlsiSk/RyjZtZhn1GWD+Q2ksF4QRHTzrJzckZcysxMznkKCYUwz/hQ==, tarball: file:apps/chat/vendor/trajectory-3a41c4e749.tgz}
-    version: 0.0.0-3a41c4e749
+  '@assistant-ui/trajectory@file:apps/chat/vendor/trajectory-73d7c13b9b.tgz':
+    resolution: {integrity: sha512-BBSmg/MUyAaJa3EoM+zcCgNXxlR99Oqh1Hys0a+dZH+rJi860cGm1sulrocKH4KJPUkLzhBpCT0G7+tjr9+uBw==, tarball: file:apps/chat/vendor/trajectory-73d7c13b9b.tgz}
+    version: 0.0.0-73d7c13b9b
     peerDependencies:
       '@types/react': '*'
       react: ^18 || ^19
@@ -6028,7 +6028,7 @@ snapshots:
       - date-fns
       - supports-color
 
-  '@assistant-ui/trajectory@file:apps/chat/vendor/trajectory-3a41c4e749.tgz(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.4(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)':
+  '@assistant-ui/trajectory@file:apps/chat/vendor/trajectory-73d7c13b9b.tgz(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.4(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)':
     dependencies:
       '@base-ui/react': 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/hast': 3.0.5

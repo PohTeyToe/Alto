@@ -9,18 +9,18 @@ import { alto } from "@alto-os/sdk";
 import { TrajectoryMessage, TrajectoryMessages, type MessageTree } from "trajectory-next/react/tree";
 import type { MouseEvent, ReactNode } from "react";
 
-/** A link opens in the person's browser, through Alto: the page itself goes nowhere. */
-const follow = (e: MouseEvent) => {
+/** A link opens in the person's browser, through Alto, which opens https pages and little else: the page itself goes nowhere. */
+const follow = (e: MouseEvent, onProblem: (problem: string) => void) => {
   const link = (e.target as Element).closest?.<HTMLAnchorElement>("a[href]");
   if (!link) return;
   e.preventDefault();
-  void alto.openExternal(link.href).catch(() => {});
+  void alto.openExternal(link.href).catch(() => onProblem("Alto can't open this link. You can copy its address instead."));
 };
 
 /** Round the list of `messages`, for what they say of each other. `scroller`: what scrolls them. */
-export const Transcript = ({ messages, scroller, children }: { messages: MessageTree[]; scroller: HTMLElement | null; children: ReactNode }) => (
+export const Transcript = ({ messages, scroller, onProblem, children }: { messages: MessageTree[]; scroller: HTMLElement | null; onProblem: (problem: string) => void; children: ReactNode }) => (
   <TrajectoryMessages messages={messages} scroller={scroller}>
-    <div className="chat-transcript" onClick={follow}>{children}</div>
+    <div className="chat-transcript" onClick={(e) => follow(e, onProblem)}>{children}</div>
   </TrajectoryMessages>
 );
 

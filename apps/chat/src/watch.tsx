@@ -49,13 +49,16 @@ const Said = (said: { message: Message; drawing: Drawing }) => (
     <Row {...said} />
   </Boundary>
 );
+/** Whether the person said it: what a channel brought is theirs only where the host checked that they signed it, whatever name it gives. */
+const isTheirs = ({ role, from }: Message) => role === "user" && (!from || from.signed === true);
 function Row({ message, drawing: { Drawn } }: { message: Message; drawing: Drawing }) {
-  if (message.role === "user") return <li className="chat-asked">{message.children.map((part, i) => part.type === "root" && <Typed key={i} part={part} />)}<More message={message} /></li>;
+  if (isTheirs(message)) return <li className="chat-asked">{message.children.map((part, i) => part.type === "root" && <Typed key={i} part={part} />)}<More message={message} /></li>;
   const last = message.children.at(-1);
   // Words that grow and a call that runs show by themselves that it works.
   const shows = last?.type === "root" ? last.data.part === "text" : last?.type === "call" && last.status === "running";
   return (
     <li className="chat-answer">
+      {message.role === "user" && <small>{`From ${[message.from?.name, message.from?.channel].filter(Boolean).join(", over ") || "somebody else"}`}</small>}
       {message.children.length > 0 && <Drawn message={message} />}
       {message.status === "streaming" && !shows && <span role="status"><ShimmerText>Thinking</ShimmerText></span>}
       <More message={message} />
@@ -203,7 +206,7 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
     <div className="chat-scroll" style={{ overflowAnchor: data?.older ? "none" : undefined }} ref={box} {...foot.handlers}>
       <SkeletonReveal loading={!there} skeleton={<Wait />}>
         {data && drawing && (
-          <drawing.Transcript messages={data.messages} scroller={box.current}>
+          <drawing.Transcript messages={data.messages} scroller={box.current} onProblem={onProblem}>
           <ol className="chat-messages" aria-label={data.title}>
             {data.messages.flatMap((m) => [...(data.older ?? []).filter((o) => o.before === m.id).map((o) => <Earlier key={`before ${m.id}`} older={o} root={box} />), <Said key={m.id} message={m} drawing={drawing} />])}
             {data.queued.map((w) => <li key={w.id} className="chat-asked"><p>{w.text}</p>{data.status === "running" && <small>The agent reads it after this turn</small>}</li>)}
