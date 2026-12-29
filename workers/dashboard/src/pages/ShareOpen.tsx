@@ -59,7 +59,7 @@ const JUST_NOW_MS = 60_000;
 
 /**
  * The app by its DID (app-source.ts fromDidFeeds): the highest build its document's AltoUpdates feeds list, the next
- * feed's when one's can't be got, read by range from its URL where it can be (src/lib/hosted.ts), else downloaded
+ * feed's when one's can't be got, read by range from its URL where it can be (src/apps/install/install-hosted.ts), else downloaded
  * straight from its host (which must send CORS).
  */
 function fromFeed(did: string, link: string, allowed: Allowed): Promise<AppSummary | undefined> {

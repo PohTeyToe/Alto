@@ -1,4 +1,4 @@
-// Whether the person may add an app to this shell: asked by every way one is got (hosted.ts installFrom's `allowed`),
+// Whether the person may add an app to this shell: asked by every way one is got (install-hosted.ts installFrom's `allowed`),
 // before anything of it is kept.
 import { copyOf } from "../../../app-moves";
 import { isTeamOnly } from "../../../team-apps";

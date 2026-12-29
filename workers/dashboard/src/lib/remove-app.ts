@@ -78,7 +78,7 @@ function forget(id: string) {
 /**
  * The app `id`'s own lock across this browser's tabs. A removal holds it from when it is asked for (its turn to erase may
  * be a while off) until it ends, so another tab goes on with it only once the tab that asked is gone. An install over
- * the app holds it as it writes the record (hosted.ts, install-bundle.ts), so none lands between a removal's check and its erase.
+ * the app holds it as it writes the record (install-hosted.ts, install-bundle.ts), so none lands between a removal's check and its erase.
  */
 export const removalLock = <T>(id: string, fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(`${KEPT}${id}`, fn) : fn());
 

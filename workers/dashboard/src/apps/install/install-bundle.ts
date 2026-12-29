@@ -314,7 +314,7 @@ export async function alreadyHere(bytes: ArrayBuffer): Promise<InstalledApp | un
 }
 
 /**
- * The app here with this DID, for an install that goes over it (installBundle, hosted.ts saveHosted, remote-apps.ts
+ * The app here with this DID, for an install that goes over it (installBundle, install-hosted.ts saveHosted, remote-apps.ts
  * openRemoteApp); by its id, appStillHere. One being removed (Home's Remove) is erased and then deleted, with whatever is written over it
  * meanwhile: its removal ends first, and the app is looked up again, gone or back where the removal failed.
  */

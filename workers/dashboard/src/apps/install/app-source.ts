@@ -119,7 +119,7 @@ export function keepPin(prev: AppSource | undefined, next: AppSource): AppSource
 }
 
 /**
- * A build read from a URL going in over the app `prev` (hosted.ts saveHosted), asked to follow that URL or not:
+ * A build read from a URL going in over the app `prev` (install-hosted.ts saveHosted), asked to follow that URL or not:
  * throws when the app is pinned and its key didn't sign the build, however it was opened; else whether the app
  * follows the URL from now on. A pinned app never does: what a URL serves next reaches its copy before this shell
  * could refuse it, so it takes this one build and stays pinned to it.

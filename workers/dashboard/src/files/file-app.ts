@@ -11,7 +11,7 @@ const bundlePath = (url: string) => /(\.wbn|\/bundles\/[^/]+\/[0-9a-f]{64})$/i.t
 
 /**
  * Gets the app a host named for one of its files: the build the host keeps, its bundle, or the newest build its update
- * feed lists. Read by range where it is served (src/lib/hosted.ts), so nothing is downloaded; else installed whole.
+ * feed lists. Read by range where it is served (src/apps/install/install-hosted.ts), so nothing is downloaded; else installed whole.
  * `opened`: a link or a file someone shared brings it here, so it isn't one the person added (first-open.ts).
  */
 export async function installRef(ref: AppRef, opened: Opened | undefined): Promise<AppSummary> {

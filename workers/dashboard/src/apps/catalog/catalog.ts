@@ -1,7 +1,7 @@
 // The App Store's catalog: apps published for Alto, as a static file the
 // dashboard serves (public/apps/catalog.json). The store's page adds from
 // it (src/pages/Explore.tsx). Adding one adds it to your apps, served by
-// the store's host (storeApp, src/lib/hosted.ts): nothing is downloaded, and
+// the store's host (storeApp, src/apps/install/install-hosted.ts): nothing is downloaded, and
 // it is signed, verified against its DID, and follows its manifest's update
 // feed like any app. Its sandbox keeps what it checked, so it opens offline
 // from then on.
@@ -207,7 +207,7 @@ export const awayEntry = (app: HomeApp, catalog?: readonly CatalogApp[]): Catalo
 });
 
 /**
- * The App Store's Open: the app, served by the store's host (src/lib/hosted.ts), so nothing is downloaded. It is the
+ * The App Store's Open: the app, served by the store's host (src/apps/install/install-hosted.ts), so nothing is downloaded. It is the
  * newest build the app's feed lists, which then updates it like any app; with no feed, the catalog's bundle, followed
  * as it changes. A members-only app's feed lists its builds at their public address by hash (workers/dashboard/store-uploads.ts
  * uploadsFeed), so it opens the same way. Downloaded and installed whole only when the build is on a host that
@@ -245,7 +245,7 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
       return hosted;
     }
   }
-  // Asked beside the feed, for the install that follows (hosted.ts installFrom).
+  // Asked beside the feed, for the install that follows (install-hosted.ts installFrom).
   const moved = import("../../lib/did-moves").then((m) => m.movedApp(c.id));
   moved.catch(() => {});
   const build = await newestBuild(c);
