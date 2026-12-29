@@ -7,7 +7,7 @@
 // when its bearer is a DBAT token. Whether the token is good, for that app, and from the origin it was handed to, is
 // the cloud's to say. Cookies never come along (no Access-Control-Allow-Credentials), and the app reads only its
 // backend's own headers, never the platform's (x-alto-*), but for those its page's client reads (KEPT).
-import { DBAT_TOKEN_TYPE } from "../cloud/dbat-record";
+import { DBAT_TOKEN_TYPE } from "../cloud/identity/auth/dbat-record";
 import { bearerOf } from "../cloud/routing";
 import { peekTokenType } from "../cloud/token";
 import { SERVER_REDIRECT_HEADER, isPlatformHeader } from "../../packages/protocol/src/cloud-headers";

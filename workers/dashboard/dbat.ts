@@ -1,4 +1,4 @@
-// DBAT's broker and its routes on this host (the spec's Section 4; workers/cloud/dbat.ts keeps the record and signs).
+// DBAT's broker and its routes on this host (the spec's Section 4; workers/cloud/identity/auth/dbat.ts keeps the record and signs).
 // Apps and shells get short tokens from the host here without the shell ever holding one of an app's:
 //
 //   GET  /.well-known/openid-configuration   issuer, jwks_uri, dbat_frame_endpoint, dbat_signin_endpoint
@@ -27,7 +27,7 @@ import { isChain, parseDid, provesOrigin } from "../../packages/app-bundle/src/s
 import { isGuestApp } from "./src/lib/guest";
 import { loopback, webOrigin } from "../../packages/protocol/src/web-origin";
 import { guestCookie, type GuestCloud } from "./guest";
-import { BROKER_RENEW_MS, parseBrokerCookie, parseRefreshCookie, sidTag, type MintResult, type Requester } from "../cloud/dbat-record";
+import { BROKER_RENEW_MS, parseBrokerCookie, parseRefreshCookie, sidTag, type MintResult, type Requester } from "../cloud/identity/auth/dbat-record";
 
 export const BROKER_COOKIE = "__Host-dbat_session";
 export const REFRESH_COOKIE = "__Host-dbat_refresh";
@@ -109,7 +109,7 @@ export async function syncBrokerCookie(request: Request, session: DbatSession | 
     return [brokerCookie("", 0)];
   }
   if (held && held.tag === (await sidTag(session.sid)) && Date.now() - held.iat * 1000 < BROKER_RENEW_MS) {
-    // The sign-in proved live by this visit: brokers in other sites' shells go on (workers/cloud/dbat-sessions.ts).
+    // The sign-in proved live by this visit: brokers in other sites' shells go on (workers/cloud/identity/auth/dbat-sessions.ts).
     await cloud.dbatSeen?.(session.accessToken, session.sid, members).catch(() => {});
     return [];
   }

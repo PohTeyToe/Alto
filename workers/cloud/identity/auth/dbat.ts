@@ -1,7 +1,7 @@
-// DBAT's record in the cloud (workers/cloud/dbat-record.ts has the record and the tokens, which the host kit carries
+// DBAT's record in the cloud (workers/cloud/identity/auth/dbat-record.ts has the record and the tokens, which the host kit carries
 // to other hosts): one DbatStore per person (by sub), and the key tokens verify with.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { importVerifyingKey, type VerifyingKey } from "./token";
+import { importVerifyingKey, type VerifyingKey } from "../../token";
 import { BROKER_MS, DBAT_TABLES, DbatRecord, type MintError } from "./dbat-record";
 
 export * from "./dbat-record";

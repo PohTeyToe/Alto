@@ -1,4 +1,4 @@
-// The cloud's check of the sign-in behind each DBAT token (workers/cloud/dbat.ts DbatStore, ShellEntry.dbatMint): the
+// The cloud's check of the sign-in behind each DBAT token (workers/cloud/identity/auth/dbat.ts DbatStore, ShellEntry.dbatMint): the
 // kit's checkingSessions, with what the cloud can know of an accounts session.
 import { checkingSessions, type DbatStoreLike } from "./dbat-record.ts";
 

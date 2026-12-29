@@ -44,7 +44,7 @@ import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEven
 import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/platform/telemetry/timings";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/platform/telemetry/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
-import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./dbat";
+import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./identity/auth/dbat";
 import { DECIDED_AGE_MAX_MS, type By } from "./decided";
 import type { AppStore } from "./app-store";
 import type { AppPerson } from "./people";
@@ -572,7 +572,7 @@ const claimsIn = (accessToken: string) => JSON.parse(new TextDecoder().decode(fr
 type StoreCalls<K extends keyof AppStore> = { [M in K]: AppStore[M] extends (...args: infer A) => infer R ? (...args: A) => Promise<Awaited<R>> : never };
 
 export class ShellEntry extends WorkerEntrypoint<Env> {
-  // --- DBAT (workers/cloud/dbat.ts): the dashboard's broker routes (workers/dashboard/dbat.ts) call these.
+  // --- DBAT (workers/cloud/identity/auth/dbat.ts): the dashboard's broker routes (workers/dashboard/dbat.ts) call these.
 
   async #dbatKey(): Promise<{ signing: SigningKey; jwk: JsonWebKey }> {
     if (dbatKeyCache) return dbatKeyCache;
@@ -630,7 +630,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return true;
   }
 
-  /** A top-level visit proved the sign-in `sid` live (workers/cloud/dbat-sessions.ts DBAT_SEEN_MS). */
+  /** A top-level visit proved the sign-in `sid` live (workers/cloud/identity/auth/dbat-sessions.ts DBAT_SEEN_MS). */
   async dbatSeen(accessToken: string, sid: string, members?: string): Promise<void> {
     const sub = await this.#dbatPerson(accessToken, members).catch(() => undefined);
     if (sub) await this.#dbatStore(sub).seen(sid);
@@ -642,7 +642,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * A token for a requester the dashboard checked, from a refresh or broker cookie (workers/cloud/dbat.ts mintFor), each
+   * A token for a requester the dashboard checked, from a refresh or broker cookie (workers/cloud/identity/auth/dbat.ts mintFor), each
    * checking the sign-in it came from (cloudDbatStore): `current` is the sign-in the request carried in this host's own
    * shell (null: none), undefined in another site's.
    */

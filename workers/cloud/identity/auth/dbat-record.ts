@@ -1,6 +1,6 @@
 // DBAT (DID-Bound App Tokens), the host's side: the record of each person's broker cookies and refresh cookies, and
 // the short tokens the broker hands to apps and shells (workers/dashboard/dbat.ts serves the broker and its routes).
-// No platform imports: the host kit (packages/host-kit) carries it to hosts on Node (nomOS), and workers/cloud/dbat.ts
+// No platform imports: the host kit (packages/host-kit) carries it to hosts on Node (nomOS), and workers/cloud/identity/auth/dbat.ts
 // keeps it in a Durable Object per person.
 //
 // Two cookies, neither of them the sign-in, which stays HttpOnly and SameSite=Lax:
@@ -21,9 +21,9 @@
 //
 // An app presents its token to this host's app backends itself (verifyDbatToken; workers/cloud/app-entry.ts), from the
 // origin it was handed to, so its calls never pass through the shell.
-import { toBase64Url, fromBase64 } from "../../packages/app-bundle/src/swbn/keys.ts";
-import { parseDid } from "../../packages/app-bundle/src/swbn/identity.ts";
-import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "./token.ts";
+import { toBase64Url, fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys.ts";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
+import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "../../token.ts";
 
 export const DBAT_TOKEN_TYPE = "alto-dbat+jwt";
 /** A token's lifetime: at most 10 minutes (the spec's cap). */

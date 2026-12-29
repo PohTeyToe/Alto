@@ -9,7 +9,7 @@
 import { cookieOf } from "../cloud/cookies";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { GUEST_ID_HEADER, GUEST_SET_HEADER } from "../../packages/protocol/src/cloud-headers";
-import type { Requester } from "../cloud/dbat-record";
+import type { Requester } from "../cloud/identity/auth/dbat-record";
 
 const GUEST_COOKIE = "__Host-alto_guest";
 /** As long as the cloud takes its value (GUEST.cookieS), renewed long before. */

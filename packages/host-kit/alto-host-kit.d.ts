@@ -760,7 +760,7 @@ export declare function committedMove(
   options: { keys: readonly string[]; load?: typeof globalThis.fetch; moves?: string },
 ): Promise<string | undefined>;
 
-// --- DBAT (workers/cloud/dbat-record.ts, workers/dashboard/dbat.ts, app-direct.ts): a host's broker and app tokens. Kit 21; sessions checked at each mint, kit 22.
+// --- DBAT (workers/cloud/identity/auth/dbat-record.ts, workers/dashboard/dbat.ts, app-direct.ts): a host's broker and app tokens. Kit 21; sessions checked at each mint, kit 22.
 export declare const DBAT_TOKEN_TYPE: "alto-dbat+jwt";
 /** A token's lifetime (s): at most 10 minutes. */
 export declare const DBAT_TOKEN_S: number;
