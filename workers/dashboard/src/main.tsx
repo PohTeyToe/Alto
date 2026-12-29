@@ -82,49 +82,76 @@ const Trash = lazy(() => import("./pages/trash").then((m) => ({ default: m.Trash
  * is unmounted. What is said of it is a page of its own, which nothing of the one that failed can touch or bring back: it is there
  * until the person reloads.
  *
- * React ends a failure in one of two ways. In a state update, it tries once more by itself, then shows the fallback (Stop). In a
- * navigation (a transition), or as a lazy page first comes, it would wait for the answer with the old screen, or an empty one,
- * and say nothing. So the answer first comes at once, which has React try again, and a new failure then stops Alto (Stays).
+ * Only a failure that lasts does that: one that is gone at the next try goes by unseen. React would try once more by itself, but
+ * not where the boundary waits for an answer. So the answer first comes at once, which has React try again, TRIES times (Stays).
+ * Meanwhile React shows the fallback (Stop) in a state update; in a navigation (a transition), or as a lazy page first comes, it
+ * keeps the old screen, or an empty one, and would say nothing.
  */
 let failed: Failure | undefined;
-/** One capture of the boundary's, a new one each time: a lazy page whose file is gone throws the same error at every try. */
-type Failure = { error: unknown };
-/** The one more try after `failure`: its answer, and when that came (never, once Alto stopped). */
-let again: { failure: Failure; repeats: number; answer: Promise<void>; came?: number } | undefined;
-/** A failure this long after a try is another one, with a try of its own. */
-const AGAIN_MS = 10_000;
-/** React may first ask Stays alone again, as it was: then the answer comes anew, a little later each time, and not for ever. */
-const REPEATS = 20;
-const NEVER = new Promise<never>(() => {});
-function Stays({ failure }: { failure: Failure }) {
-  failed = failure;
-  const came = again?.came;
-  const repeats = came === undefined || again!.failure !== failure ? 0 : again!.repeats + 1;
-  if (repeats > REPEATS || (came !== undefined && !repeats && performance.now() - came < AGAIN_MS)) {
-    // Not while React renders.
-    setTimeout(() => stop(failure.error));
-    return use(NEVER);
-  }
-  if (again && came === undefined) again.failure = failure;
-  else {
-    const it: typeof again & object = {
-      failure,
-      repeats,
-      answer: new Promise((answer) =>
-        setTimeout(() => {
-          if (stopping) return;
-          it.came = performance.now();
-          answer();
-        }, 10 * repeats),
-      ),
-    };
-    again = it;
-  }
-  return use(again!.answer) as never;
+/**
+ * One capture of the boundary's, a new one each time: a lazy page whose file is gone throws the same error at every try. `answers`:
+ * what Stays waited for and waits for now; the first `came` of them came. React may ask Stays alone again, as it was, and then
+ * goes by the promises it had, in their order (`use`): so the next one is added after them. Without it Stays would end, and React
+ * put nothing in Alto's place.
+ */
+interface Failure {
+  error: unknown;
+  answers: Promise<void>[];
+  came: number;
 }
-/** In the place of what failed: React gave up. It tells a boundary of a failure only with its answer, so it is filed here. */
+/** So many tries in a row, and it lasts. Whether one between them went well isn't known here, so a few brief failures soon after each other aren't the end. */
+const TRIES = 5;
+/** A failure this long after a try is another one, with tries of its own. */
+const AGAIN_MS = 10_000;
+/** How often React may ask Stays alone again, the answer each time a little later. */
+const REPEATS = 20;
+/** The tries that failed in a row; whether there was one since the last failure, and when. */
+let tries = 0;
+let tried = false;
+let triedAt = -Infinity;
+const NEVER = new Promise<never>(() => {});
+function Stays({ failure }: { failure: Failure }): null {
+  failed = failure;
+  const { answers, came } = failure;
+  if (!answers.length) {
+    if (performance.now() - triedAt > AGAIN_MS) tries = 0;
+    else if (tried) tries++;
+    tried = false;
+  }
+  if (answers.length === came) {
+    const lasts = tries >= TRIES || came > REPEATS;
+    // Not while React renders.
+    if (lasts) setTimeout(() => stop(failure.error));
+    answers.push(
+      lasts || stopping
+        ? NEVER
+        : new Promise((answer) =>
+            setTimeout(() => {
+              if (stopping) return;
+              failure.came++;
+              tried = true;
+              triedAt = performance.now();
+              answer();
+            }, 10 * came),
+          ),
+    );
+  }
+  for (const answer of answers) use(answer);
+  return null;
+}
+/** How long React has to take the fallback back. */
+const BACK_MS = 1000;
+/**
+ * In the place of what failed, for the moment of the tries: React takes it away again when one goes well. What React hid for it is
+ * shown on, before the browser draws, so that neither the screen blinks nor an app loses the keyboard. It tells a boundary of a
+ * failure only with its answer, so it is filed as Alto stops.
+ */
 function Stop() {
-  useLayoutEffect(() => void (failed && stop(failed.error)), []);
+  useLayoutEffect(() => {
+    if (!stopping) for (const it of document.getElementById("root")!.children) (it as HTMLElement).style.removeProperty("display");
+    const timer = setTimeout(() => failed && stop(failed.error), BACK_MS);
+    return () => clearTimeout(timer);
+  }, []);
   return null;
 }
 /** All of Alto, until it fails. */
@@ -135,7 +162,7 @@ const Whole = ({ children }: { children: ReactNode }) => (
 );
 class Fails extends Component<{ children: ReactNode }, { failure?: Failure }> {
   state: { failure?: Failure } = {};
-  static getDerivedStateFromError = (error: unknown) => ({ failure: { error } });
+  static getDerivedStateFromError = (error: unknown): { failure: Failure } => ({ failure: { error, answers: [], came: 0 } });
   render() {
     return this.state.failure ? <Stays failure={this.state.failure} /> : this.props.children;
   }
