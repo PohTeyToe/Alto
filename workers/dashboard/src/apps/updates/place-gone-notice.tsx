@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { placesCaret } from "./build-moves";
 import { letGo } from "../../runtime/sandbox/frame-focus";
 import { placeGoneText, whilePlaceGone } from "./place-gone";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/icon";
 import { ghostButton } from "../../components/button";
 import { frameNotice } from "../../components/looks";
 

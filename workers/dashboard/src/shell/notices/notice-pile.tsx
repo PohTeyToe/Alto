@@ -13,7 +13,7 @@ import { requestPermission } from "../../runtime/permissions/permissions";
 import type { useUpdate } from "../../apps/updates/update";
 import { AppIcon } from "../../components/AppIcon";
 import { Button, IconButton } from "../../components/button";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/icon";
 import { useArmed } from "../../components/useArmed";
 
 /** Its buttons plain, as an app has them, an outlined one's line seen on a card in the dark too, and an app's picture as big as the pile's icon. */

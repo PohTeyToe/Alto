@@ -28,7 +28,7 @@ import { useAppActs, type Opens } from "../../apps/catalog/app-acts";
 import { AppIcon } from "../../components/AppIcon";
 import { IconButton } from "../../components/button";
 import { ConfirmDialog } from "../../components/HomeSheets";
-import { Icon, type IconName } from "../../components/Icon";
+import { Icon, type IconName } from "../../components/icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { UnderPanel, useIsMobile } from "../../components/Panels";
 import type { Where } from "../search/results";

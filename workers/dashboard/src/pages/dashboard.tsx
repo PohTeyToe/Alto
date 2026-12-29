@@ -25,7 +25,7 @@ import { usePullToRefresh } from "../components/usePullToRefresh";
 import { SelectBar, selectAct, selectCount, selectLine } from "../shell/home/select-bar";
 import { choosesAll, useMarquee } from "alto-ui/marquee";
 import { Button, IconButton } from "../components/button";
-import { Icon } from "../components/Icon";
+import { Icon } from "../components/icon";
 import { findOpen, openApp } from "../files/opening/open-app";
 import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../shell/tabs/tabs";

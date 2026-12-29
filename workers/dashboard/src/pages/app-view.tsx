@@ -75,7 +75,7 @@ import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../apps/fork/fork-button";
 import { Button, ghostButton, pillButton } from "../components/button";
 import { accountNeeded } from "../files/picker/picker";
-import { Icon } from "../components/Icon";
+import { Icon } from "../components/icon";
 import { PlaceGoneNotice, usePlaceGone } from "../apps/updates/place-gone-notice";
 import { background } from "../lib/stale-chunks";
 import { OpenedBar } from "../apps/catalog/opened-bar";

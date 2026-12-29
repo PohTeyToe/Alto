@@ -13,7 +13,7 @@ import { AppIcon } from "../components/AppIcon";
 import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../agents/sessions/beside-files";
 import { SignInAgain } from "../account/sign-in/sign-in-again";
 import { Button, IconButton, ghostButton } from "../components/button";
-import { Icon } from "../components/Icon";
+import { Icon } from "../components/icon";
 import { Menu, MenuItem, MenuWords } from "../components/Menu";
 import { PinItem } from "../components/PinButton";
 import { Tabs } from "../components/Tabs";

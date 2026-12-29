@@ -11,7 +11,7 @@ import { LIBRARY_PATH, PAGE_TABS, STORE_PATH } from "../tabs/tab-ids";
 import { useTabInfo } from "../tabs/tabs";
 import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/AppIcon";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/icon";
 
 type Page = { href: string; name: string; media: ReactNode; selected: boolean; badge?: string };
 

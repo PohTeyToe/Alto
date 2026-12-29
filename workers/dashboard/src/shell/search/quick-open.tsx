@@ -9,7 +9,7 @@ import { FileName } from "../../components/FileName";
 import { IconButton } from "../../components/button";
 import { Dialog } from "../../components/Dialog";
 import { FoundPreview } from "./found-preview";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/icon";
 import { useIsMobile } from "../../components/Panels";
 import { useFiles } from "../../files/listing/use-files";
 import { openMore } from "../panels/more";

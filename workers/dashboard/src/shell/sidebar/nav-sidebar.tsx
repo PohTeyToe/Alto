@@ -48,7 +48,7 @@ import { ConfirmDialog } from "../../components/HomeSheets";
 import { useAppActs } from "../../apps/catalog/app-acts";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";
 import { useHelp } from "../../components/Help";
-import { Icon, IconSwap } from "../../components/Icon";
+import { Icon, IconSwap } from "../../components/icon";
 import { UnderPanel } from "../../components/Panels";
 import { PinItem } from "../../components/PinButton";
 import { AppPicture, FilePicture, IconPicture, PagePicture } from "./row-picture";

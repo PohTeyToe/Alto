@@ -21,7 +21,7 @@ import { cn } from "alto-ui/cn";
 import { Icon as KitIcon, type AnyIcon } from "alto-ui/kit/icons";
 import { formatShortcut } from "@ui-sdk/core";
 import { tabAt } from "../shell/tabs/navigation/addresses";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "./icon";
 
 /** The kit's glass, corners and type (--kit-*), at least as wide as its button. */
 const panel = "z-30 w-max min-w-[min(max(180px,var(--radix-dropdown-menu-trigger-width)),100vw_-_16px)] max-w-[calc(100vw_-_16px)] max-h-[min(var(--radix-dropdown-menu-content-available-height),calc(100dvh_-_16px_-_var(--safe-top)))] p-1.5 rounded-[var(--kit-menu-radius)] bg-(color:--kit-glass) [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] text-ink text-[length:var(--text-ui)] leading-(--leading-ui) shadow-kit-menu ring-0 outline-none [scrollbar-width:none] motion-reduce:[--tw-animation-duration:0s]";

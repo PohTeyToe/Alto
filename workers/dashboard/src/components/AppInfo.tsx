@@ -9,7 +9,7 @@ import { FileName, extOf } from "./FileName";
 import { LazyPart } from "./ErrorBoundary";
 import { AppIcon } from "./AppIcon";
 import { IconButton, ghostButton } from "./button";
-import { Icon } from "./Icon";
+import { Icon } from "./icon";
 import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";
 import { HoverPreview } from "alto-ui/hover-preview";

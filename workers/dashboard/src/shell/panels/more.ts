@@ -1,4 +1,4 @@
-import type { IconName } from "../../components/Icon";
+import type { IconName } from "../../components/icon";
 
 /** What More's menu has (Layout.tsx), each a panel of its own (shell/panels/MorePanel.tsx). `tools` is for a tab whose file has them. */
 export const MORE_VIEWS = [

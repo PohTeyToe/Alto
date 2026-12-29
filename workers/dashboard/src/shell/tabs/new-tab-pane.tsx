@@ -25,7 +25,7 @@ import { isIdea, someIdeas } from "../../../../../apps/chat/src/ideas";
 import { MODES, type Mode } from "../../../../../apps/chat/src/modes";
 import { AppIcon } from "../../components/AppIcon";
 import { AccountButton } from "../header/header-menus";
-import { Icon, IconSwap } from "../../components/Icon";
+import { Icon, IconSwap } from "../../components/icon";
 import { NavOpen } from "../sidebar/nav-sidebar";
 import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../panels/page-panels";
 import { Tooltip } from "../../components/Tooltip";

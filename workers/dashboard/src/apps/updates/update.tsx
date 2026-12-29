@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/icon";
 import { useAppUpdate } from "../../lib/alto-desktop";
 import { applyUpdate, dismissUpdate, usePwa } from "../../lib/pwa";
 

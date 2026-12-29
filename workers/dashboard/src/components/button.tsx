@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "./icon";
 import { Tooltip } from "./Tooltip";
 
 /** The ink pill; with className "secondary", the quiet one. The native buttons in a dialog's footer share it (Dialog.tsx), and a link that is one (Welcome.tsx). */

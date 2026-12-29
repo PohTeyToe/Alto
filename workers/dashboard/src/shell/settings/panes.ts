@@ -1,4 +1,4 @@
-import type { IconName } from "../../components/Icon";
+import type { IconName } from "../../components/icon";
 import { PUSH_READY } from "../../lib/push";
 import { ROLES } from "../../../../../packages/app-bundle/src/app-roles";
 

@@ -9,7 +9,7 @@ import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type Pan
 import { Wallpaper } from "../../shell/home/wallpaper";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";
 import { HostIcon } from "../../components/Glyph";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/icon";
 import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
 import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../files/browser/file-widgets";
 import { ago } from "alto-ui/ago";

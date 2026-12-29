@@ -5,7 +5,7 @@ import { FileName } from "./FileName";
 import { IconButton, ghostButton } from "./button";
 import { Dialog, dialogActions } from "./Dialog";
 import { AppIcon } from "./AppIcon";
-import { Icon } from "./Icon";
+import { Icon } from "./icon";
 import { Skeleton } from "./SkeletonReveal";
 import { WIDGET_SLOT } from "../files/browser/file-widgets";
 import type { HomeDrag } from "../shell/home/use-home-drag";

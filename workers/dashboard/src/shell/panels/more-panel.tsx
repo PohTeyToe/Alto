@@ -21,7 +21,7 @@ import { useTabInfo } from "../tabs/tabs";
 import { Backgrounds } from "../home/background-choice";
 import { Button, IconButton } from "../../components/button";
 import { FileTools } from "../../components/FileTools";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/icon";
 import { Choice, PanelHead, SwitchRow, panelBody, sectionName } from "./page-panels";
 import { UnderPanel, useIsMobile } from "../../components/Panels";
 

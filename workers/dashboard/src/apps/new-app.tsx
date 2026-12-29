@@ -9,7 +9,7 @@ import { AGENTS_DOCS } from "../name";
 import { useAccount } from "../account/session";
 import { signIn } from "../account/sign-in/sign-in";
 import { useAppFilePicker } from "./install/drop-to-install";
-import type { IconName } from "../components/Icon";
+import type { IconName } from "../components/icon";
 import { useForkFlow } from "./fork/fork-flow";
 
 const CreateAppDialog = lazy(() => import("./create-app-dialog"));

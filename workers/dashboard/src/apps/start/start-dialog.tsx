@@ -9,7 +9,7 @@ import { forkRefusal } from "../fork/fork";
 import { AppIcon } from "../../components/AppIcon";
 import { IconButton } from "../../components/button";
 import { Dialog } from "../../components/Dialog";
-import { Icon, type IconName } from "../../components/Icon";
+import { Icon, type IconName } from "../../components/icon";
 import { newApp, newAppCard, newAppCards, newAppClose, newAppHead, newAppProblem, newAppScroll } from "../../components/looks";
 
 export default function StartDialog({ onClose, onScratch, onAssistant, onCopy, more }: {

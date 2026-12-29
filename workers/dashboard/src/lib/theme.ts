@@ -5,7 +5,7 @@
 // shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing @alto-os/host
 // ships may import it.
 import { BACKGROUND_KEY, THEME_KEY } from "../../startup";
-import type { IconName } from "../components/Icon";
+import type { IconName } from "../components/icon";
 import type { ColorScheme } from "./color-scheme";
 
 export type Theme = ColorScheme | "system";

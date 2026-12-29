@@ -8,7 +8,7 @@ import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMe
 import { IconButton } from "./button";
 import { besideDialog } from "../lib/beside-dialog";
 import { useKept } from "../platform/storage/use-kept";
-import { IconSwap, type IconName } from "./Icon";
+import { IconSwap, type IconName } from "./icon";
 import { glass, panelHandle, panelTitle } from "./looks";
 
 const panelLook = "panel flex flex-col relative h-full bg-background";

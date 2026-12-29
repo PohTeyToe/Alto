@@ -4,7 +4,7 @@ import { TabSelection, useTabSlide } from "./components/Tabs";
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AppIcon } from "./components/AppIcon";
-import { Icon } from "./components/Icon";
+import { Icon } from "./components/icon";
 import { IconButton } from "./components/button";
 import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./apps/install/drop-to-install";

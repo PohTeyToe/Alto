@@ -4,7 +4,7 @@ import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
 import { findByName } from "alto-ui/find";
 import { AppIcon } from "../../components/AppIcon";
-import { Icon, type IconName } from "../../components/Icon";
+import { Icon, type IconName } from "../../components/icon";
 import { useIsMobile } from "../../components/Panels";
 import { listApps, onAppsChanged } from "../../apps/records/store";
 import type { AppSummary } from "../../apps/records/model";

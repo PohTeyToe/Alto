@@ -34,7 +34,7 @@ import { Avatar } from "../../components/Avatar";
 import { Dialog, dialogActions } from "../../components/Dialog";
 import { HandOverDialog } from "./hand-over-dialogs";
 import { ConfirmDialog } from "../../components/HomeSheets";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { pageSkeletonLines, pageSkeletonRow } from "../../components/looks";
 import { useCloudSignIn } from "../../account/identity/host-accounts";

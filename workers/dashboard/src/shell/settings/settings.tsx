@@ -45,7 +45,7 @@ import { NoticesHere } from "../notices/notices";
 import { type SettingsPane, SETTINGS_FINDS, type SettingsFind } from "./panes";
 import { seekIn } from "./seek";
 import { AI_BILLING_DOCS } from "../../name";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../../lib/push";
 import type { PushDeviceSummary } from "../../../../cloud/push";
 import { ghostButton } from "../../components/button";
