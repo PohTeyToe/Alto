@@ -1024,9 +1024,9 @@ function List({ old, chats, loading, open, hosts, watched, onWatch, running, onO
   // Experimental (agents.ts): the conversations of agents on the person's computers stand among their own, by time, each
   // as a row of the same kind with its computer's name beside it. None for everybody else.
   const remote = useRemote(hosts);
-  const away = new Map(remote.map((r) => [`on ${r.host.id} ${r.thread?.id ?? ""}`, r]));
+  const away = new Map(remote.map((r) => [`on ${r.host.id} ${r.thread.id}`, r]));
   // One without a time of its own stands after those that have one, never under a made-up date.
-  chats = [...chats, ...[...away].map(([id, { host, thread }]): Head => ({ id, title: thread ? thread.title || "Conversation" : host.name, at: (thread?.at && Date.parse(thread.at)) || 0, rev: 0 }))];
+  chats = [...chats, ...[...away].map(([id, { thread }]): Head => ({ id, title: thread.title || "Conversation", at: (thread.at && Date.parse(thread.at)) || 0, rev: 0 }))];
   const pins = chats.filter((c) => c.pinned);
   const pinned = view.off === "pinned" ? [] : pins;
   // With nothing pinned Recents always is: one of the two has the buttons.
@@ -1052,11 +1052,11 @@ function List({ old, chats, loading, open, hosts, watched, onWatch, running, onO
   const add = onNew && <IconButton icon={PencilEdit02Icon} label="New conversation" onClick={() => (onNew(), closeSheet())} />;
   /** One on a computer: what it does now where that matters, else where it is. */
   const far = (id: string, { host, thread, newest }: Remote) => {
-    // The newest of a computer is opened as that, and is the computer's one row; a computer that can't be read opens the page that says why.
-    const one = thread && !newest ? thread.id : undefined;
+    // The newest of a computer is opened as that, and is the computer's one row.
+    const one = newest ? undefined : thread.id;
     return (
-      <SidebarItem key={id} selected={watched?.host === host.id && watched.thread === one} note={!thread ? "Can't be read" : thread.status === "running" ? "…" : thread.status === "waiting" && !thread.waitsUntil ? "Needs you" : host.name} onClick={() => (onWatch(host.id, one), closeSheet())}>
-        {thread ? thread.title || "Conversation" : host.name}
+      <SidebarItem key={id} selected={watched?.host === host.id && watched.thread === one} note={thread.status === "running" ? "…" : thread.status === "waiting" && !thread.waitsUntil ? "Needs you" : host.name} onClick={() => (onWatch(host.id, one), closeSheet())}>
+        {thread.title || "Conversation"}
       </SidebarItem>
     );
   };

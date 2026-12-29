@@ -190,18 +190,11 @@ const reading = new Map<string, Reading>();
 function readThread(s: Source, host: string, id: string | undefined, hear: (now: Watched) => void): () => void {
   // A source without a list has one conversation a computer, whatever it is asked for.
   const key = `${host} ${s.threads ? (id ?? "") : ""}`;
-  const ask = (all: Reading) => (all.end = s.thread(host, (now) => ((all.now = now), all.hear.forEach((h) => h(now))), id));
   let all = reading.get(key);
   if (!all) {
     const made: Reading = { hear: new Set(), end: () => {} };
     reading.set(key, (all = made));
-    ask(made);
-  } else if (all.now?.status === "ended") {
-    // It ended for good, and what ended it may be put right since (reading allowed on the computer): a new reader asks
-    // again, for everybody who listens.
-    all.end();
-    all.now = undefined;
-    ask(all);
+    made.end = s.thread(host, (now) => ((made.now = now), made.hear.forEach((h) => h(now))), id);
   }
   const mine = all;
   mine.hear.add(hear);
@@ -215,18 +208,18 @@ function readThread(s: Source, host: string, id: string | undefined, hear: (now:
 export const useThread = (host: string, id?: string): Watched => useAnswer<Thread>((s, tell) => readThread(s, host, id, tell), `${host} ${id}`);
 
 /**
- * A row for the list of all conversations: a conversation on a computer, or, without one, a computer that can't be read:
- * its page reads why itself, and says what to do about it. `newest`: the source has no list, so this is whichever
- * conversation is the computer's newest, and is opened as that.
+ * A row for the list of all conversations: a conversation on a computer. `newest`: the source has no list, so this is
+ * whichever conversation is the computer's newest, and is opened as that.
  */
 export interface Remote {
   host: Host;
-  thread?: ThreadHead;
+  thread: ThreadHead;
   newest?: true;
 }
 /**
  * The conversations of the agents on the computers that are online, to stand among the person's own: all of them where
- * the source lists them, else the newest of each computer. A computer without one adds nothing. Each computer is read
+ * the source lists them, else the newest of each computer. The list has conversations alone: a computer without one,
+ * or one that can't be read, whatever the reason, adds nothing. Each computer is read
  * on its own: one that comes or goes leaves the others' rows as they are.
  */
 export function useRemote(hosts: Host[]): Remote[] {
@@ -247,16 +240,15 @@ export function useRemote(hosts: Host[]): Remote[] {
       for (const id of ids) {
         if (lines.has(id)) continue;
         const put = (rows: Omit<Remote, "host">[]) => setAll((now) => ({ ...now, [id]: rows }));
-        const refused = (now: Answer<unknown>) => (now.status === "ended" ? [{}] : []);
         // While it is asked, again too, the rows stay as they were.
-        if (s.threads) lines.set(id, s.threads(id, (now) => now.status === "loading" || put(now.data ? now.data.threads.map((thread) => ({ thread })) : refused(now))));
+        if (s.threads) lines.set(id, s.threads(id, (now) => now.status === "loading" || put(now.data ? now.data.threads.map((thread) => ({ thread })) : [])));
         else
           lines.set(
             id,
             readThread(s, id, undefined, (now) => {
               const { data } = now;
               if (now.status === "loading") return;
-              if (!data?.id) return put(refused(now));
+              if (!data?.id) return put([]);
               // Its time is its newest message's, where the computer says one: never the moment this page saw it.
               put([{ newest: true, thread: { id: data.id, title: data.title, harness: data.harness, status: data.status, at: data.messages.findLast((m) => m.at)?.at } }]);
             }),
