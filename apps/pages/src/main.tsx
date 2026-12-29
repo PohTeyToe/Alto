@@ -568,18 +568,30 @@ async function listPages(): Promise<Listed[]> {
  */
 function tree(pages: Listed[]): (Listed & { depth: number })[] {
   const ids = new Set(pages.map((p) => p.file.actor));
-  const parentOf = (p: Listed) => (p.parent && p.parent !== p.file.actor && ids.has(p.parent) ? p.parent : "");
+  const children = new Map<string, Listed[]>();
+  for (const p of pages) {
+    const parent = p.parent && p.parent !== p.file.actor && ids.has(p.parent) ? p.parent : "";
+    const group = children.get(parent);
+    if (group) group.push(p);
+    else children.set(parent, [p]);
+  }
   const out: (Listed & { depth: number })[] = [];
   const seen = new Set<Listed>();
-  const walk = (parent: string, depth: number) => {
-    for (const p of pages) {
-      if (seen.has(p) || parentOf(p) !== parent) continue;
-      seen.add(p);
-      out.push({ ...p, depth });
-      if (p.file.actor) walk(p.file.actor, depth + 1);
-    }
+  const stack: { page: Listed; depth: number }[] = [];
+  const add = (parent: string, depth: number) => {
+    const group = children.get(parent);
+    if (!group) return;
+    children.delete(parent);
+    for (let i = group.length - 1; i >= 0; i--) stack.push({ page: group[i]!, depth });
   };
-  walk("", 0);
+  add("", 0);
+  while (stack.length) {
+    const { page, depth } = stack.pop()!;
+    if (seen.has(page)) continue;
+    seen.add(page);
+    out.push({ ...page, depth });
+    if (page.file.actor) add(page.file.actor, depth + 1);
+  }
   // Pages that are each other's parents are under nothing that was reached: they are listed all the same.
   for (const p of pages) if (!seen.has(p)) out.push({ ...p, depth: 0 });
   return out;
