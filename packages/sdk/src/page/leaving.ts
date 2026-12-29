@@ -1,5 +1,5 @@
 // Whether this page is going (pagehide). backend.fetch then sends what still has to get out with keepalive, as long as
-// nothing is waited for before it (index.ts lastCall). No export of the package.
+// nothing is waited for before it (backend-direct.ts lastCall). No export of the package.
 
 export const leaving = { /** From pagehide on, until the page is shown again. */ now: false };
 
