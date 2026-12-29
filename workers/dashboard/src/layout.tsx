@@ -805,7 +805,8 @@ function TabStrip({ side, onPick }: { side: string | undefined; onPick?: (id: st
       }, 100);
   };
   useEffect(() => () => clearTimeout(peekTimer.current), []);
-  const peeked = peek && !onPick && !menu && peek.id !== active && peek.id !== side && tabs.includes(peek.id) ? peek : undefined;
+  // A tab that closed under the pointer and is open again has another element.
+  const peeked = peek?.tab.isConnected && !onPick && !menu && peek.id !== active && peek.id !== side && tabs.includes(peek.id) ? peek : undefined;
   const reorder = useReorder<string>({
     items: tabs,
     getId: (id) => id,
