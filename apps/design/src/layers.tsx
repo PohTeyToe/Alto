@@ -1,4 +1,4 @@
-import { MoreHorizontalIcon, ArrowDown01Icon, ArrowRight01Icon, Image01Icon, Layers01Icon, Search01Icon, SquareLock01Icon, SquareUnlock01Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowDown01Icon, ArrowRight01Icon, ArtboardIcon, File01Icon, Image01Icon, Layers01Icon, MoreHorizontalIcon, Search01Icon, SquareIcon, SquareLock01Icon, SquareUnlock01Icon, TextFontIcon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 import { nameMatch } from "alto-ui/find";
 import { Confirm, Dialog, Item, Menu, Icon, IconButton, Panel, Segments, TextField, useNarrow } from "alto-ui/kit";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -44,14 +44,14 @@ function Pages({ pageScroll, pages, page, manage, choose }: PagesProps) {
       <button className="tb" type="button" aria-expanded={!folded} onClick={() => fold(!folded)}>
         <Icon name={folded ? ArrowRight01Icon : ArrowDown01Icon} /><span>{folded ? active.name : "Pages"}</span>
       </button>
-      {manage && <IconButton label="New page" icon="plus" onClick={() => setDraft({ id: page, type: "create", name: "Page " + (pages.length + 1) })} />}
+      {manage && <IconButton label="New page" icon={Add01Icon} onClick={() => setDraft({ id: page, type: "create", name: "Page " + (pages.length + 1) })} />}
     </div>
     {!folded && <div className="design-page-list" ref={list} onScroll={(e) => { pageScroll.current = e.currentTarget.scrollTop; }}>
       {pages.map((p, i) => <div key={p.id} className="design-branch" data-chosen={p.id === page || undefined}>
         <button className="design-row" type="button" aria-current={p.id === page ? "page" : undefined} onClick={() => choose(p.id)}>
-          <Icon name="rail" /><span>{p.name}</span>
+          <Icon name={File01Icon} /><span>{p.name}</span>
         </button>
-        {manage && <Menu label={"Options for " + p.name} trigger={<button type="button" className="ib" aria-label={"Options for " + p.name}><Icon name={MoreHorizontalIcon} /></button>}>
+        {manage && <Menu label={"Options for " + p.name} trigger={<IconButton icon={MoreHorizontalIcon} label={"Options for " + p.name} />}>
           <Item onSelect={() => setDraft({ id: p.id, type: "rename", name: p.name })}>Rename page…</Item>
           <Item onSelect={() => void manage(p.id, { type: "create", name: p.name.slice(0, 95) + " copy", copy: true })}>Duplicate page</Item>
           {!!i && <Item onSelect={() => void manage(p.id, { type: "reorder", index: i - 1 })}>Move up</Item>}
@@ -157,7 +157,7 @@ export function LayerList({ doc, chosen, width, size, pick, close, edit, library
       const closed = !needle && isClosed(n.id);
       const children = !closed ? rows(n.children, depth + 1, locked || n.locked) : [];
       if (needle && !matches(n) && !children.length) return [];
-      const icon = n.kind === "text" ? "text" : n.kind === "image" ? Image01Icon : n.frame ? "rail" : n.component || n.source ? Layers01Icon : "shape-rectangle";
+      const icon = n.kind === "text" ? TextFontIcon : n.kind === "image" ? Image01Icon : n.frame ? ArtboardIcon : n.component || n.source ? Layers01Icon : SquareIcon;
       const label = n.kind === "text" && n.name === "Text" ? n.text || n.name : n.name;
       const set = (fields: { locked?: boolean; hidden?: boolean }) => void edit?.([{ type: "set", id: n.id, fields }]);
       return [<li key={n.id}>

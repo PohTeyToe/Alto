@@ -1,10 +1,10 @@
 import { composing, escapes } from "alto-ui/keys";
-import { ArtboardIcon, CircleIcon, ComputerIcon, Cursor01Icon, Download01Icon, HandIcon, Image01Icon, Layers01Icon, MinusSignIcon, SmartPhone01Icon, SourceCodeIcon, SquareIcon, Tablet01Icon, TextFontIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArtboardIcon, CircleIcon, ComputerIcon, Cursor01Icon, Download01Icon, HandIcon, Image01Icon, Layers01Icon, MinusSignIcon, PlayIcon, Redo02Icon, SidebarRightIcon, SmartPhone01Icon, SourceCodeIcon, SquareIcon, Tablet01Icon, TextFontIcon, Undo02Icon } from "@hugeicons/core-free-icons";
 import type { LiveWorker } from "@alto-os/sdk";
 import { pictureOf } from "alto-ui/attach";
 import { FileBar } from "alto-ui/file-bar";
 import type { HerePerson } from "alto-ui/here";
-import { Confirm, CreateTiles, Dialog, FileInput, Icon, IconButton, Item, Line, Menu, Sub, useNarrow } from "alto-ui/kit";
+import { Confirm, CreateTiles, Dialog, FileInput, IconButton, Item, Line, Menu, Sub, useNarrow } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Viewport } from "../../shared/viewport";
@@ -264,7 +264,7 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
   const library = (section: LibrarySection) => { if (narrow) showLayers(false); open({ kind: "library", section }); };
   const presets = sizes.map((s) => <Item key={s.name} icon={s.icon} onSelect={() => create(s)}>{s.name}</Item>);
   const geometry = shapes.map((s, i) => <Item icon={s.icon} key={s.name} onSelect={() => shape(i)}>{s.name}</Item>);
-  const insert = <Menu label="Insert" tip="Insert" trigger={<button type="button" className="ib" aria-label="Insert"><Icon name="plus" /></button>}>
+  const insert = <Menu label="Insert" trigger={<IconButton icon={Add01Icon} label="Insert" />}>
     <Sub label="Artboard">{presets}</Sub>
     <Line />
     {items.slice(0, 2).map((item, i) => <Item key={item.kind} onSelect={() => insertItem(i)}>{item.name}</Item>)}
@@ -289,8 +289,8 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
     <FileBar open={{ file: worker.id, people, canEdit, run, items: () => <Item icon={Download01Icon} onSelect={backup}>Download design</Item> }}
       left={<>
         {canEdit && (board || undo || redo) && <div className="pill design-history">
-          <IconButton icon="undo" shortcut="⌘Z" label="Undo" disabled={!undo} onClick={() => void edit("undo")} />
-          <IconButton icon="redo" shortcut="⇧⌘Z" label="Redo" disabled={!redo} onClick={() => void edit("redo")} />
+          <IconButton icon={Undo02Icon} shortcut="⌘Z" label="Undo" disabled={!undo} onClick={() => void edit("undo")} />
+          <IconButton icon={Redo02Icon} shortcut="⇧⌘Z" label="Redo" disabled={!redo} onClick={() => void edit("redo")} />
         </div>}
         <div className="pill">
           <IconButton icon={Layers01Icon} label="Layers" shortcut="⌘B" on={left} onClick={toggleLayers} />
@@ -298,8 +298,8 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
         </div>
       </>}
       right={board && <div className="pill">
-        {selected && <IconButton icon="panel-right" label="Properties" shortcut="⌘I" on={properties} onClick={() => inspect(!properties)} />}
-        <IconButton icon="play" label="Preview" onClick={() => open({ kind: "preview" })} />
+        {selected && <IconButton icon={SidebarRightIcon} label="Properties" shortcut="⌘I" on={properties} onClick={() => inspect(!properties)} />}
+        <IconButton icon={PlayIcon} label="Preview" onClick={() => open({ kind: "preview" })} />
         <IconButton icon={SourceCodeIcon} label="Export code" onClick={() => open({ kind: "code" })} />
       </div>} />
     {board && <div className="pill design-tools" role="toolbar" aria-label="Canvas tools">
@@ -307,9 +307,9 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
       <IconButton label="Pan canvas" icon={HandIcon} on={hand || space} shortcut="H" onClick={() => pan(!hand)} />
       {canEdit && <>
         <span className="pill-line" />
-        <Menu label="Add artboard" tip="Add artboard" side="top" trigger={<button type="button" className="ib" aria-label="Add artboard"><Icon name={ArtboardIcon} /></button>}>{presets}</Menu>
+        <Menu label="Add artboard" side="top" trigger={<IconButton icon={ArtboardIcon} label="Add artboard" />}>{presets}</Menu>
         <IconButton label="Add container" icon={Layers01Icon} shortcut="F" onClick={() => insertItem(0)} />
-        <Menu label="Shapes" tip="Shapes" side="top" trigger={<button type="button" className="ib" aria-label="Shapes"><Icon name={SquareIcon} /></button>}>{geometry}</Menu>
+        <Menu label="Shapes" side="top" trigger={<IconButton icon={SquareIcon} label="Shapes" />}>{geometry}</Menu>
         <IconButton label="Add text" icon={TextFontIcon} shortcut="T" onClick={() => insertItem(1)} />
         <IconButton label="Insert image" icon={Image01Icon} onClick={() => chooseImage()} />
       </>}

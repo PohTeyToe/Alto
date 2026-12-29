@@ -1,6 +1,6 @@
 import { composing, commitFirst } from "alto-ui/keys";
-import { ArrowDown02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, TextBoldIcon, TextItalicIcon, TextUnderlineIcon } from "@hugeicons/core-free-icons";
-import { ChoiceField, ColorPicker, Field, Fold, Icon, IconButton, Item, Menu, useNarrow, NumberField, Panel, Segments, SettingsRow, SettingsSection, Switch, TextField, useDraft } from "alto-ui/kit";
+import { ArrowDown01Icon, ArrowDown02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, TextBoldIcon, TextItalicIcon, TextUnderlineIcon } from "@hugeicons/core-free-icons";
+import { ChoiceField, ColorPicker, Field, Fold, IconButton, Item, Menu, useNarrow, NumberField, Panel, Segments, SettingsRow, SettingsSection, Switch, TextField, useDraft } from "alto-ui/kit";
 import { useSharedDraft } from "alto-ui/shared-draft";
 import { useRef, useState } from "react";
 import { resolve } from "../shared/output";
@@ -136,7 +136,7 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
     const value = style[key];
     return <SettingsRow label={label}>
       <Value name={label} value={multi(key) ? "" : String(value ?? "")} placeholder={multi(key) ? "Mixed" : "Auto"} save={(v) => paint(key, !v ? null : /^\d+(\.\d+)?$/.test(v) ? Number(v) : v)} />
-      <Menu label={label + " sizing"} tip={label + " sizing"} side="left" trigger={<button type="button" className="ib" aria-label={label + " sizing"}><Icon name="chevron-down" /></button>}>
+      <Menu label={label + " sizing"} side="left" trigger={<IconButton icon={ArrowDown01Icon} label={label + " sizing"} />}>
         <Item onSelect={() => void paint(key, null)}>Auto</Item>
         <Item onSelect={() => void paint(key, "100%")}>Fill parent</Item>
         <Item onSelect={() => void paint(key, "fit-content")}>Fit content</Item>

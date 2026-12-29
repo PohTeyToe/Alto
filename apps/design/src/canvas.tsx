@@ -1,3 +1,4 @@
+import { Add01Icon, CenterFocusIcon, MinusSignIcon } from "@hugeicons/core-free-icons";
 import { IconButton, PEOPLE_COLORS, PersonBox, Tip } from "alto-ui/kit";
 import type { HerePerson } from "alto-ui/here";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
@@ -264,11 +265,11 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
         {drop && <div className="design-drop" style={where(drop.box)} />}
       </div>
       <div className="pill design-zoom">
-        <IconButton icon="minus" label="Zoom out" onClick={() => zoom(0.8)} />
+        <IconButton icon={MinusSignIcon} label="Zoom out" onClick={() => zoom(0.8)} />
         <Tip label="Fit all artboards"><button type="button" className="tb" onClick={() => fit([])}>{Math.round(view.zoom * 100)}%</button></Tip>
-        <IconButton icon="plus" label="Zoom in" onClick={() => zoom(1.25)} />
+        <IconButton icon={Add01Icon} label="Zoom in" onClick={() => zoom(1.25)} />
         <Tip label="Actual size"><button type="button" className="tb design-actual" onClick={() => zoom(1 / view.zoom)}>1:1</button></Tip>
-        {selected && <IconButton icon="snap" label="Fit selected artboard" onClick={() => fit([locate(doc, selected.id).board.id], 2)} />}
+        {selected && <IconButton icon={CenterFocusIcon} label="Fit selected artboard" onClick={() => fit([locate(doc, selected.id).board.id], 2)} />}
       </div>
     </>
   );
