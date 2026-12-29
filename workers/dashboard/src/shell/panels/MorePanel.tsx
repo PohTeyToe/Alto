@@ -11,14 +11,14 @@ import { setHomeView, useHomeView } from "../home/home-view";
 import { MORE_VIEWS, type MoreView } from "./more";
 import type { TabFile } from "../../agents/sessions/file-agents";
 import { failed } from "../../lib/say";
-import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, panelsFloat, setBackgroundMotion, setGlass, setPanelsFloat, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../../lib/theme";
+import { GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, panelsFloat, setBackgroundMotion, setGlass, setPanelsFloat, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../../lib/theme";
 import { useTopBarCanHide } from "../header/top-bar";
 import { openSettings } from "../settings/open";
 import { SETTINGS_FINDS } from "../settings/panes";
 import { HOME_TAB_ID } from "../tabs/tab-ids";
 import { TabIcon, useCloseTab } from "../tabs/TabParts";
 import { useTabInfo } from "../tabs/tabs";
-import { BackgroundChoice } from "../home/BackgroundChoice";
+import { Backgrounds } from "../home/BackgroundChoice";
 import { Button, IconButton } from "../../components/Button";
 import { FileTools } from "../../components/FileTools";
 import { Icon } from "../../components/Icon";
@@ -160,11 +160,7 @@ function Customize({ children }: { children?: ReactNode }) {
       <Choice label="Theme" value={shown} options={THEMES} onChange={setTheme} />
       <section className="flex flex-col gap-2" aria-labelledby={group}>
         <h3 id={group} className={sectionName}>Background, on Home and new tabs</h3>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-3 p-px" role="radiogroup" aria-labelledby={group}>
-          {BACKGROUNDS.map((b) => (
-            <BackgroundChoice key={b.value} choice={b} group={group} />
-          ))}
-        </div>
+        <Backgrounds labelledBy={group} />
         <SwitchRow label="Motion" on={motion} onChange={setBackgroundMotion} />
       </section>
       {canHide && (

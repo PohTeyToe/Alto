@@ -18,23 +18,24 @@ export const THEMES: { value: Theme; label: string; icon: IconName }[] = [
 ];
 
 /**
- * Home's backgrounds: the kit's wallpapers by their names (alto-ui/kit/bg-colors), colour that flows slowly, the
- * muted ones after the others, and none. shell/home/Wallpaper.tsx draws the one picked.
+ * Home's backgrounds: the kit's wallpapers by their names (alto-ui/kit/bg-colors), colour that flows slowly, and none.
+ * In the order Customize has them, three in sight at first: the default, a blue one and none; then the others, the muted
+ * ones last. shell/home/Wallpaper.tsx draws the one picked.
  */
 export const BACKGROUNDS = [
-  { value: "dawn", label: "Dawn" },
+  { value: "graphite", label: "Graphite" },
   { value: "sky", label: "Sky" },
+  { value: "none", label: "None" },
+  { value: "dawn", label: "Dawn" },
   { value: "meadow", label: "Meadow" },
   { value: "dusk", label: "Dusk" },
   { value: "lagoon", label: "Lagoon" },
   { value: "ember", label: "Ember" },
   { value: "mist", label: "Mist" },
-  { value: "graphite", label: "Graphite" },
   { value: "slate", label: "Slate" },
   { value: "sage", label: "Sage" },
   { value: "sand", label: "Sand" },
   { value: "mauve", label: "Mauve" },
-  { value: "none", label: "None" },
 ] as const;
 
 export type Background = (typeof BACKGROUNDS)[number]["value"];
@@ -43,16 +44,16 @@ const DEFAULT_BACKGROUND: Background = "graphite";
 
 /** Where the shell keeps that Home's background holds still; none is that it moves. */
 const MOTION_KEY = "alto:background-motion";
-/** What can be of glass, which what is behind it shows through, or solid, and whether it is glass until the person says. */
+/** What can be of glass, which what is behind it shows through, or solid. All of it is glass until the person says. */
 export const GLASS = [
-  { value: "header", label: "Top bar", glass: true },
-  { value: "sidebar", label: "Sidebar", glass: true },
-  { value: "chat", label: "Chat", glass: false },
-  { value: "panels", label: "Panels", glass: false },
-  { value: "ask", label: "Ask Alto", glass: false },
+  { value: "header", label: "Top bar" },
+  { value: "sidebar", label: "Sidebar" },
+  { value: "chat", label: "Chat" },
+  { value: "panels", label: "Panels" },
+  { value: "ask", label: "Ask Alto" },
 ] as const;
 export type GlassPart = (typeof GLASS)[number]["value"];
-/** Where it keeps the choice for each: "on" or "off", none being what it starts as. */
+/** Where it keeps that one is solid ("off"); none is that it is glass. */
 const glassKey = (part: GlassPart) => `alto:${part}-glass`;
 /** Where it keeps that the open sidebar floats; none is that it is flat. */
 const FLOATS_KEY = "alto:sidebar-floats";
@@ -61,7 +62,7 @@ const PANELS_KEY = "alto:panels-flat";
 /** Where it keeps that the top bar hides; none is that it is always there. */
 const BAR_KEY = "alto:top-bar-hides";
 
-const glassAtFirst = () => Object.fromEntries(GLASS.map((g) => [g.value, g.glass])) as Record<GlassPart, boolean>;
+const allGlass = () => Object.fromEntries(GLASS.map((g) => [g.value, true])) as Record<GlassPart, boolean>;
 
 const DARK = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();
@@ -70,16 +71,13 @@ function kept(): { theme: Theme; background: Background; motion: boolean; glass:
   let theme: Theme = "system";
   let background: Background = DEFAULT_BACKGROUND;
   let motion = true;
-  const glass = glassAtFirst();
+  const glass = allGlass();
   let floats = false;
   let panelsFloat = true;
   let barHides = false;
   try {
     motion = localStorage.getItem(MOTION_KEY) !== "off";
-    for (const { value } of GLASS) {
-      const choice = localStorage.getItem(glassKey(value));
-      if (choice) glass[value] = choice === "on";
-    }
+    for (const { value } of GLASS) glass[value] = localStorage.getItem(glassKey(value)) !== "off";
     floats = localStorage.getItem(FLOATS_KEY) === "on";
     panelsFloat = localStorage.getItem(PANELS_KEY) !== "on";
     barHides = localStorage.getItem(BAR_KEY) === "on";
@@ -93,7 +91,7 @@ function kept(): { theme: Theme; background: Background; motion: boolean; glass:
   return { theme, background, motion, glass, floats, panelsFloat, barHides };
 }
 
-let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true, glass: glassAtFirst(), floats: false, panelsFloat: true, barHides: false } : kept();
+let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true, glass: allGlass(), floats: false, panelsFloat: true, barHides: false } : kept();
 
 export function theme(): Theme {
   return current.theme;
@@ -193,7 +191,7 @@ export function setBackgroundMotion(next: boolean): void {
 }
 
 export function setGlass(part: GlassPart, next: boolean): void {
-  keep(glassKey(part), next === glassAtFirst()[part] ? null : next ? "on" : "off");
+  keep(glassKey(part), next ? null : "off");
   current = { ...current, glass: { ...current.glass, [part]: next } };
   apply();
 }

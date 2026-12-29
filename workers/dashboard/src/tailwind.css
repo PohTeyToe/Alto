@@ -33,6 +33,8 @@
 @import "alto-ui/kit/suggestions.css";
 @import "alto-ui/kit/usage-ring.css";
 @import "alto-ui/kit/usage-meter.css";
+/* The backgrounds, in Customize (BackgroundChoice.tsx). */
+@import "alto-ui/kit/carousel.css";
 /* The kit's dropdown menu and its hover preview, on Radix (alto-ui/dropdown-menu, alto-ui/hover-preview): their utilities are made here, on the shell's tokens. */
 @import "alto-ui/radix.css";
 @source "../../../packages/ui/src/dropdown-menu.tsx";
