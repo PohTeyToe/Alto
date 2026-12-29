@@ -8,7 +8,7 @@ export const NOTES = [
   { fill: "yellow-soft", text: "Move me\n\nDrag this note. The arrow follows." },
   { fill: "blue-soft", text: "Add a note\n\nPress N, or choose Sticky note below, then click an empty spot." },
   { fill: "green-soft", text: "Start your own\n\nOn Home, right-click Canvas and choose New file." },
-  { fill: "pink-soft", text: "Find it again\n\nLibrary, on Home, lists what you make." },
+  { fill: "pink-soft", text: "Find it again\n\nLibrary, in the sidebar, lists what you make." },
 ] as const;
 /** The last note where the board begins in its page and is a draft from the first change on (alto-ui/begun): Alto's Home and this app both go by lib/guest.ts's switch. */
 const DRAFT = "Yours to keep\n\nOnce you change this board it's a draft, deleted 24 hours after it was last open. Sign in to keep it, and to share it.";
@@ -16,6 +16,7 @@ const DRAFT = "Yours to keep\n\nOnce you change this board it's a draft, deleted
 export const notes = (draft: boolean) => NOTES.map((note) => ({ ...note, text: draft && note.fill === "pink-soft" ? DRAFT : note.text }));
 /** What the board said in earlier builds, for a board one of them kept in a browser. */
 export const EARLIER: readonly string[] = [
+  "Find it again\n\nLibrary, on Home, lists what you make.",
   "Welcome to Alto",
   "Apps here are simple screens over files you own. This board is one of those files: move things around, draw on it, or clear it and start your own.",
   "Apps\n\nHome holds your apps. Click one to open it. Right-click one, or the ground between them, for more.",

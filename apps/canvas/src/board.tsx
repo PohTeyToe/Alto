@@ -25,6 +25,7 @@ import { paint } from "./pickers";
 import { pictureOf } from "./pictures";
 import { SettingsPanel } from "./settings";
 import { StyleBar } from "./style-bar";
+import { templateAsked } from "./templates";
 import { Toolbar } from "./tools";
 
 /** The board's commands, as the page sends them: the file's, or this browser's own. */
@@ -364,6 +365,22 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const boxes = (of: readonly Item[]) => of.map((item) => boundsOf(item, byId));
   // A board opens on what is on it.
   useLayoutEffect(() => fit(boxes(items), 1), []);
+  // Opened from Alto's start page to begin from a template (the manifest's alto.templates), a board with nothing on it is
+  // filled once it can be changed, as one step of undo. The address forgets it first, so a board emptied later isn't filled again as it reloads.
+  useEffect(() => {
+    const asked = () => {
+      if (!canEdit || !new URLSearchParams(location.search).has("template")) return;
+      const made = templateAsked();
+      history.replaceState(history.state, "", location.pathname);
+      if (!made || items.length) return;
+      void run({ add: made });
+      const all: ById = new Map(made.map((item) => [item.id, item]));
+      fit(made.map((item) => boundsOf(item, all)), 1);
+    };
+    asked();
+    addEventListener("popstate", asked);
+    return () => removeEventListener("popstate", asked);
+  });
 
   const onWheel = useEvent((e: WheelEvent) => {
     e.preventDefault();

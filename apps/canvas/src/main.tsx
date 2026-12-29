@@ -32,6 +32,7 @@ import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, ty
 import { endsOf } from "../shared/geometry";
 import { batches, newId } from "./ops";
 import { LinkDialog } from "./share";
+import { templateAsked } from "./templates";
 import { isWelcome, welcome, WELCOME_FILE } from "./welcome";
 
 // Shown inside another page (Alto's Home shows a file as a widget; another app shows one with alto.embedFile): the
@@ -590,7 +591,14 @@ function LinkBoard({ live }: { live: LiveText }) {
   );
 }
 
-type Shown = BoardFile | { link: LiveText };
+const nothing = async () => null;
+/** A template as the board it makes, for a card of it on Alto's start page: only to look at, and no file's. */
+function TemplateBoard({ items }: { items: Item[] }) {
+  const [state] = useState<State>(() => ({ items, settings: DEFAULTS }));
+  return <Board state={state} send={{ add: nothing, change: nothing, remove: nothing, settings: nothing, image: nothing }} canEdit={false} connection={HERE} pictures={nothing} keepPicture={nothing} onShare={nothing} />;
+}
+
+type Shown = BoardFile | { link: LiveText } | { template: Item[] };
 
 function Page() {
   const [shown, setShown] = useState<Shown>();
@@ -598,6 +606,7 @@ function Page() {
   if (!shown) return <Opening />;
   if ("worker" in shown) return <LiveBoard {...shown} />;
   if ("link" in shown) return <LinkBoard live={shown.link} />;
+  if ("template" in shown) return <TemplateBoard items={shown.template} />;
   if ("local" in shown) return <LocalBoard key={shown.local} storage={shown.local} first={shown.id === WELCOME_FILE ? welcome : undefined} />;
   return (
     <>
@@ -613,6 +622,9 @@ async function start(): Promise<Shown> {
   // A shared link has no host and would otherwise look like a device file.
   const link = await alto.liveText().catch(() => undefined);
   if (link) return { link };
+  // A page inside another with no file: a card of Alto's start page, which shows a template (the manifest's alto.templates).
+  const template = shownInside() && !(await alto.liveFile().catch(() => undefined)) && templateAsked();
+  if (template) return { template };
   return (await openBoard("Canvas", {
     localKey,
     hasKept(id) {

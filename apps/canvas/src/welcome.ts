@@ -2,6 +2,7 @@
 // under one id (workers/dashboard/src/shell/home/layout.ts WELCOME_FILE), and the first time that file opens in a browser that has nothing
 // kept for it, this is the board. It gives someone who has just arrived a few things to try, in the board's own items, so
 // every part of it can be moved, changed or removed: after that it is the person's board as any other.
+// It is also the first of the boards to start from (templates.ts).
 import { addItems, DEFAULTS, itemOf, type Item, type State } from "../shared/board";
 import { ABOUT, EARLIER, NOTES, notes, ROW, SIDE, STEP, TITLE, WIDE } from "./welcome-words";
 
