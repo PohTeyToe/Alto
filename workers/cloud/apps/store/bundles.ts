@@ -111,7 +111,7 @@ async function readFeed(env: Env, exports: any, feed: string): Promise<UpdateEnt
 }
 
 /** What one feed said: its entries, or why it couldn't be read. */
-export interface FeedRead {
+interface FeedRead {
   feed: string;
   entries?: UpdateEntry[];
   failed?: unknown;

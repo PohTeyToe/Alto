@@ -20,7 +20,7 @@
 export const namesPrivate = (code: string): boolean => /_private_/i.test(code);
 
 /** One table of a dump: how to make it, and what its rows hold. */
-export interface CopyTable {
+interface CopyTable {
   name: string;
   /** Its CREATE statement. */
   sql: string;
@@ -28,7 +28,7 @@ export interface CopyTable {
   values: { to: string; read: string; coded: boolean }[];
 }
 
-export interface CopySchema {
+interface CopySchema {
   tables: CopyTable[];
   /** Indexes, triggers and views, made once the rows are in. */
   after: string[];
@@ -37,7 +37,7 @@ export interface CopySchema {
 }
 
 /** A page of rows (each a table's values) or KV entries, and which comes next; none: that was the last. */
-export interface CopyPage<T> {
+interface CopyPage<T> {
   items: T[];
   next?: number | string;
 }
@@ -63,7 +63,7 @@ export interface CopierStub {
 }
 
 /** What a copy is read from, and what it goes into (copyDatabase). */
-export type CopySource = Pick<CopierStub, "schema" | "rows" | "entries">;
+type CopySource = Pick<CopierStub, "schema" | "rows" | "entries">;
 export type CopySink = Pick<CopierStub, "create" | "write" | "put" | "finish">;
 
 /** The copier's class name in COPIER. */
