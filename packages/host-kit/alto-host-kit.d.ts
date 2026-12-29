@@ -1103,9 +1103,15 @@ export declare class SessionCore {
     at: number;
     url: string;
     ended?: number;
+    why?: "restarted";
+    trashed?: number;
     agentsOpen: boolean;
     /** Kit 68. The host supports choosing tools when opening a file or connection. */
     toolAccess?: true;
+    channel?: string[];
+    startedBy?: { app: string; lw: string };
+    pinned?: number;
+    pair?: { host: string; id: string; as?: string };
     logCount: number;
     files: {
       alias: string;
