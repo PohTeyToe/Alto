@@ -6,7 +6,7 @@
 // what the app sees of what is in front (the glance, agents/assistant/assistant.ts), always, so no page can pass one of its own for it,
 // and has the one press that lets the assistant's agent into the file in front.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { AgentDots } from "./AgentDots";
+import { AgentDots } from "./agent-dots";
 import { AltoFace } from "../../components/AltoFace";
 import { AppIcon } from "../../components/AppIcon";
 import { Button, ghostButton, IconButton } from "../../components/Button";
@@ -18,7 +18,7 @@ import { alone, appLoading, appMessage, panelTitle } from "../../components/look
 import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/place-gone-notice";
 import { addRoleApp } from "../../apps/catalog/catalog";
 import { CHAT_ENTRY } from "../../lib/public-apps";
-import { HistoryButton } from "./HistoryButton";
+import { HistoryButton } from "./history-button";
 import { front as newFront, useGlance, type Assistant, type Glance } from "./assistant";
 import { useAccount } from "../../account/session";
 import type { AppAgentSession } from "../sessions/agent-start";

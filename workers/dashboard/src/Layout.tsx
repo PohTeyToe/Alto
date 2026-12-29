@@ -25,8 +25,8 @@ import { TabIcon, tabHref, useCloseTab } from "./shell/tabs/TabParts";
 import { AllTabs, type AllTabsHandle } from "./shell/tabs/AllTabs";
 import { useLeftPages } from "./shell/tabs/LiveTab";
 import { PEEK_OUT_MS, TabPreview, type Peek } from "./shell/tabs/TabPreview";
-import { AgentDots as AgentMark } from "./agents/assistant/AgentDots";
-import { PinnedAgents } from "./agents/sessions/PinnedAgents";
+import { AgentDots as AgentMark } from "./agents/assistant/agent-dots";
+import { PinnedAgents } from "./agents/sessions/pinned-agents";
 import { useFileAgents, useTabFile } from "./agents/sessions/file-agents";
 import { AssistantButton, ChatPanel, useSidebar } from "./shell/sidebar/Sidebar";
 import { HistoryButtons } from "./shell/header/HistoryButtons";
@@ -78,14 +78,14 @@ const StoreInfo = lazy(() => import("./apps/catalog/StoreInfo").then((m) => ({ d
 const FilePicker = lazy(() => import("./files/picker/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./files/sharing/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./account/sign-in/sign-in-problem-dialog").then((m) => ({ default: m.SignInProblem })));
-const PermissionPrompts = lazy(() => import("./runtime/permissions/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
+const PermissionPrompts = lazy(() => import("./runtime/permissions/permission-prompts").then((m) => ({ default: m.PermissionPrompts })));
 const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));
-const AgentBridge = lazy(() => import("./agents/tools/AgentBridge").then((m) => ({ default: m.AgentBridge })));
+const AgentBridge = lazy(() => import("./agents/tools/agent-bridge").then((m) => ({ default: m.AgentBridge })));
 const loadQuickOpen = () => import("./shell/search/QuickOpen");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));
 const loadMore = () => import("./shell/panels/MorePanel");
 const MorePanel = lazy(() => loadMore().then((m) => ({ default: m.MorePanel })));
-const AccountsDialog = lazy(() => import("./account/identity/Accounts").then((m) => ({ default: m.AccountsDialog })));
+const AccountsDialog = lazy(() => import("./account/identity/accounts").then((m) => ({ default: m.AccountsDialog })));
 const SettingsDialog = lazy(() => import("./shell/settings/Settings").then((m) => ({ default: m.SettingsDialog })));
 
 /**

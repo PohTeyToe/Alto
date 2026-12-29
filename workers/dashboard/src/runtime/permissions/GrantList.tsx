@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { AiSpendRow } from "./SpendLimit";
+import { AiSpendRow } from "./spend-limit";
 import { useAiGateway } from "../../components/useAiGateway";
 import { useArmed } from "../../components/useArmed";
 import { ghostButton } from "../../components/Button";

@@ -7,7 +7,7 @@
 // app shown, Unpin.
 import { useRef, useState, type MouseEvent } from "react";
 import { useLocation } from "react-router";
-import { AgentDots } from "../assistant/AgentDots";
+import { AgentDots } from "../assistant/agent-dots";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { showAgent } from "../../shell/tabs/TabMenu";
 import { barButton, barWords, headerBar } from "../../components/looks";
