@@ -85,7 +85,7 @@ export interface DeletePrompt extends Partial<Asker> {
   action: string;
   /** When it is done without an answer (ms): the question counts down to it. */
   by?: number;
-  /** It is done as well where nobody can answer it (prompt-kinds.ts refuseAll): only for a sign-out, which nothing but the person's Cancel stops. */
+  /** It is done as well where nobody can answer it (prompt-kinds.ts refuse): only for a sign-out, which nothing but the person's Cancel stops. */
   goesOn?: true;
   /** The files in a folder that is deleted: `ticked` in the answer has the keys of those that go with it. */
   files?: InFolder[];

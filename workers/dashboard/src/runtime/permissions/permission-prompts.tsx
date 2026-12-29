@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Checkbox } from "alto-ui/kit";
 import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { Dialog, dialogActions } from "../../components/dialog";
+import { LazyPart } from "../../components/error-boundary";
 import { AppIcon } from "../../components/app-icon";
 import {
   AI_GATEWAY_DETAIL,
@@ -9,7 +10,10 @@ import {
   GITHUB_WRITE_DETAIL,
   atprotoDetail,
   answerPrompt,
+  currentLimitNotice,
+  dismissLimitNotice,
   dismissSetupNotice,
+  onPrompts,
   PROVIDERS,
   type Prompt,
   type SetupNotice,
@@ -26,7 +30,7 @@ import { answerAddPrompt, type AddPrompt } from "../../apps/install/add-question
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../../apps/install/install-question";
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../../lib/network-question";
 import { answerPressPrompt, type PressPrompt } from "../../lib/press-question";
-import { onAnyPrompt, shownPrompt, shownValue, type PromptKind } from "../../lib/prompt-kinds";
+import { onAnyPrompt, refuse, shownPrompt, shownValue, type PromptKind } from "../../lib/prompt-kinds";
 import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../../account/connections/connections-account";
 import { gb } from "../../../../cloud/files/storage/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../../../../../packages/ai/src/limits";
@@ -66,11 +70,21 @@ export function PermissionPrompts() {
   useSyncExternalStore(onAnyPrompt, shownValue, shownValue);
   // The questions that wait for this layer know it is here (network-question.ts).
   useEffect(() => promptLayerMounted(), []);
+  const limit = useSyncExternalStore(onPrompts, currentLimitNotice, currentLimitNotice);
   const shown = shownPrompt();
   return (
     <>
-      {shown && <ShownDialog {...shown} />}
-      <LimitNoticeBar />
+      {shown && (
+        // Each question is its own part: one whose dialog fails is a no, and the next one shows.
+        <LazyPart key={`${shown.kind} ${(shown.value as { id?: number }).id ?? ""}`} name="question" title="Alto's question" onFail={() => refuse(shown)}>
+          <ShownDialog {...shown} />
+        </LazyPart>
+      )}
+      {limit && (
+        <LazyPart key={limit.did} name="limit" title="A notice" onFail={dismissLimitNotice}>
+          <LimitNoticeBar />
+        </LazyPart>
+      )}
     </>
   );
 }

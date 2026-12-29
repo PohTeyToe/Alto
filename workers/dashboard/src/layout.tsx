@@ -10,6 +10,7 @@ import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/e
 import { DropToInstall } from "./apps/install/drop-to-install";
 import { InstallLink } from "./apps/install/install-link";
 import { AllowSheet, useAllowWanted } from "./runtime/dbat/allow";
+import { allowNotNow } from "./runtime/dbat/remote";
 import { DbatBroker } from "./runtime/dbat/shell";
 import { serviceWorkers } from "../../sandbox/src/service-worker";
 import { signInProblem } from "./account/sign-in/sign-in-problem";
@@ -41,7 +42,7 @@ import { Notices, NoticesCorner } from "./shell/notices/notices";
 import { OPEN_SETTINGS, SETTINGS_KEY, openSettings } from "./shell/settings/open";
 import type { SettingsPane } from "./shell/settings/panes";
 import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_FORK, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./shell/shell-actions";
-import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
+import { anyPrompt, onAnyPrompt, refuseAll } from "./lib/prompt-kinds";
 import { glassParts, onThemeChanged, panelsFloat, sidebarFloats, toggleTheme, topBarHides } from "./lib/theme";
 import { useTopBarCanHide } from "./shell/header/top-bar";
 import { usePeek } from "alto-ui/kit/peek";
@@ -667,9 +668,11 @@ export function Layout() {
       </LazyPart>
       <InstallLink />
       <DbatBroker />
-      <AllowSheet />
+      <LazyPart name="allow" title="Alto's question" resetOn={allowWanted} onFail={allowNotNow}>
+        <AllowSheet />
+      </LazyPart>
       {prompting && (
-        <LazyPart>
+        <LazyPart name="questions" title="Alto's question" onFail={refuseAll}>
           <PermissionPrompts />
         </LazyPart>
       )}

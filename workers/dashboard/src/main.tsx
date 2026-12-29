@@ -14,6 +14,7 @@ import { warmSandbox } from "./runtime/sandbox/origin";
 import { tryFiles } from "./lib/try-list";
 import { resumeRemovals } from "./lib/remove-app";
 import { db, storageBlocked } from "./lib/db";
+import { isStaleChunk } from "./lib/chunk-retry";
 import { notice } from "./lib/stale-chunks";
 import { listApps } from "./apps/records/store";
 import { watchBrought } from "./lib/brought";
@@ -37,6 +38,7 @@ import { errorText } from "./components/error-boundary";
 import { onAnyPrompt, refuseAll } from "./lib/prompt-kinds";
 import { LINGER_MS, goWithoutFrames, leaveFrame } from "./runtime/sandbox/leave-frame";
 import { quietApps } from "./runtime/sandbox/sandbox";
+import { reportMessage } from "./platform/telemetry/error-reports";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";
@@ -85,7 +87,9 @@ const Trash = lazy(() => import("./pages/trash").then((m) => ({ default: m.Trash
  * Only a failure that lasts does that: one that is gone at the next try goes by unseen. React would try once more by itself, but
  * not where the boundary waits for an answer. So the answer first comes at once, which has React try again, TRIES times (Stays).
  * Meanwhile React shows the fallback (Stop) in a state update; in a navigation (a transition), or as a lazy page first comes, it
- * keeps the old screen, or an empty one, and would say nothing.
+ * keeps the old screen, or an empty one, and would say nothing. One in an effect
+ * stops Alto, also a brief one: React doesn't draw that again, and all of Alto made anew would throw the open apps' frames away,
+ * where a stop lets them save.
  */
 let failed: Failure | undefined;
 /**
@@ -105,10 +109,14 @@ const TRIES = 5;
 const AGAIN_MS = 10_000;
 /** How often React may ask Stays alone again, the answer each time a little later. */
 const REPEATS = 20;
+/** How long React has to take the fallback back, on a slow phone too: a failure that lasts stops Alto well before (Stays). */
+const BACK_MS = 5000;
 /** The tries that failed in a row; whether there was one since the last failure, and when. */
 let tries = 0;
 let tried = false;
 let triedAt = -Infinity;
+/** Files the first failure of a row Alto gets over, once it has; one that lasts is filed as it stops Alto. */
+let gotOver: ReturnType<typeof setTimeout> | undefined;
 const NEVER = new Promise<never>(() => {});
 function Stays({ failure }: { failure: Failure }): null {
   failed = failure;
@@ -117,6 +125,8 @@ function Stays({ failure }: { failure: Failure }): null {
     if (performance.now() - triedAt > AGAIN_MS) tries = 0;
     else if (tried) tries++;
     tried = false;
+    // A file that didn't load is filed by stale-chunks.ts.
+    if (!tries && !isStaleChunk(failure.error)) gotOver ??= setTimeout(() => ((gotOver = undefined), fileShellError("recovered", reportMessage(failure.error))), BACK_MS + 1000);
   }
   if (answers.length === came) {
     const lasts = tries >= TRIES || came > REPEATS;
@@ -139,8 +149,6 @@ function Stays({ failure }: { failure: Failure }): null {
   for (const answer of answers) use(answer);
   return null;
 }
-/** How long React has to take the fallback back. */
-const BACK_MS = 1000;
 /**
  * In the place of what failed, for the moment of the tries: React takes it away again when one goes well. What React hid for it is
  * shown on, before the browser draws, so that neither the screen blinks nor an app loses the keyboard. It tells a boundary of a
@@ -172,6 +180,7 @@ let stopping = false;
 function stop(error: unknown): void {
   if (stopping) return;
   stopping = true;
+  clearTimeout(gotOver);
   reportError(error);
   quietApps();
   // The questions first, by their own no; then what else is open over the page, which would keep the person from Reload.

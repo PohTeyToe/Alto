@@ -37,10 +37,14 @@ export interface ErrorDest {
 export const SHELL_APP = "alto-shell";
 /**
  * The codes the shell files: its pages' (workers/sandbox/src/page-reports.ts PageCode) and its own (fileShellError
- * takes a ShellCode, so a new one fails the typecheck until it is here).
+ * takes a ShellCode, so a new one fails the typecheck until it is here). "recovered": a failure of all of Alto's that was gone at
+ * the next try, so that nobody saw it (main.tsx).
  */
-export const SHELL_CODES = ["uncaught", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "chunk-gone", "shell-css", "open-failed", "move-failed", "remove-failed", "storage-move", "key-move", "service-worker", "storage-blocked", "entry-retry", "not-kept", "not-opened/none", "not-opened/unverified", "not-opened/other-build", "not-opened/unreadable", "not-opened/parent", "not-opened/unknown"] as const;
-export type ShellCode = (typeof SHELL_CODES)[number];
+export const SHELL_CODES = ["uncaught", "recovered", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "chunk-gone", "shell-css", "open-failed", "move-failed", "remove-failed", "storage-move", "key-move", "service-worker", "storage-blocked", "entry-retry", "not-kept", "not-opened/none", "not-opened/unverified", "not-opened/other-build", "not-opened/unreadable", "not-opened/parent", "not-opened/unknown"] as const;
+/** The parts of the shell that fail alone (components/error-boundary.tsx LazyPart), each filed as "part/<name>". */
+const PARTS = ["question", "questions", "limit", "allow"] as const;
+export type PartName = (typeof PARTS)[number];
+export type ShellCode = (typeof SHELL_CODES)[number] | `part/${PartName}`;
 /**
  * What the shell counts, no error: they come the same way, and are logged as "shell-count", apart from the errors
  * (reportEvent). The apps on a key from before Dec 19, 2026 (device-moves.ts), once a day per browser: installed, moved to
@@ -54,7 +58,7 @@ export type ShellCode = (typeof SHELL_CODES)[number];
 export const COUNT_CODES = ["store/gave-up", "install-press/safari-heard", "install-press/safari-unsure", "install-press/firefox-heard", "install-press/firefox-unsure", "old-key-apps/installed", "old-key-apps/moved", "old-key-apps/no-key", "old-key-apps/cloud", "old-key-apps/failed", "moved-twice/apps", "app-key/told", "app-key/old"] as const;
 export type CountCode = (typeof COUNT_CODES)[number];
 const isCount = (code: unknown) => (COUNT_CODES as readonly unknown[]).includes(code);
-const isShellCode = (code: string): boolean => (SHELL_CODES as readonly string[]).includes(code) || isCount(code);
+const isShellCode = (code: string): boolean => (SHELL_CODES as readonly string[]).includes(code) || isCount(code) || PARTS.some((name) => code === `part/${name}`);
 /** The log event of one of errorReportLines' lines. */
 export const reportEvent = (line: Record<string, unknown>): "shell-count" | "client-error" => (line.app === SHELL_APP && isCount(line.code) ? "shell-count" : "client-error");
 /** A shell build as index.html names it (error-filing.ts shellBuild): a commit's first 12 hex digits, or "dev". */

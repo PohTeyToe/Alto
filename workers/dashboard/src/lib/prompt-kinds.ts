@@ -16,7 +16,7 @@ import { answerPressPrompt, currentPressPrompt, onPressPrompts } from "./press-q
 import { answerAgentAttachPrompt, answerAgentStartPrompt, currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../agents/sessions/agent-start";
 
 /**
- * In the order they show. `no`: what Escape answers, for a question nobody can answer any more (refuseAll). But "Sign out
+ * In the order they show. `no`: what Escape answers, for a question nobody can answer any more (refuse, refuseAll). But "Sign out
  * without saving?" (`goesOn`) is done then: only the person's Cancel stops a sign-out.
  */
 export const PROMPT_KINDS = [
@@ -48,12 +48,14 @@ export function shownPrompt(): { kind: PromptKind; value: object } | undefined {
   return undefined;
 }
 
-/** Its kind's no to every question that waits, as if the person had closed each: Alto stopped (main.tsx), or signs out (sign-out.ts). */
+/** Its kind's no to a question whose dialog failed, as if the person had closed it. One already answered is left be (prompt-queue.ts answer). */
+export function refuse({ kind, value }: { kind: PromptKind; value: object }): void {
+  PROMPT_KINDS.find((k) => k.kind === kind)!.no((value as { id: number }).id, value);
+}
+
+/** And to every question that waits: Alto stopped (main.tsx) or signs out (sign-out.ts), or the dialogs' code failed or didn't load. */
 export function refuseAll(): void {
-  for (let shown = shownPrompt(); shown; shown = shownPrompt()) {
-    const { kind, value } = shown;
-    PROMPT_KINDS.find((k) => k.kind === kind)!.no((value as { id: number }).id, value);
-  }
+  for (let shown = shownPrompt(); shown; shown = shownPrompt()) refuse(shown);
   if (currentLimitNotice()) dismissLimitNotice();
 }
 

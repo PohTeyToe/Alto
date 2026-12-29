@@ -1,6 +1,9 @@
 import { Component, Suspense, useEffect, useState, type ReactNode } from "react";
 import { isStaleChunk } from "../lib/chunk-retry";
-import { CHUNK_FAILED, CHUNK_GONE, OPEN_CURRENT, chunkGone, offerCurrent, openCurrent } from "../lib/stale-chunks";
+import { fileShellError } from "../lib/error-filing";
+import { CHUNK_FAILED, CHUNK_GONE, OPEN_CURRENT, chunkGone, notice, offerCurrent, openCurrent } from "../lib/stale-chunks";
+import { reportMessage, type PartName } from "../platform/telemetry/error-reports";
+import { keepsFocus } from "../runtime/sandbox/frame-focus";
 
 /**
  * Keeps one part of the shell's failure to itself: a render that throws shows `fallback` instead of taking the whole
@@ -12,6 +15,8 @@ export class ErrorBoundary extends Component<
     children: ReactNode;
     /** A failure shown here clears when this changes (the page's path): what is mounted stays mounted otherwise. */
     resetOn?: unknown;
+    /** Hears the failure once it is out of the page, in place of the reports. */
+    onError?: (error: unknown) => void;
   },
   { error: unknown; failed: boolean }
 > {
@@ -26,6 +31,7 @@ export class ErrorBoundary extends Component<
   }
 
   componentDidCatch(error: unknown) {
+    if (this.props.onError) return this.props.onError(error);
     // A lazy part whose chunk failed to load: lib/stale-chunks.ts files it if it should be; the fallback says so.
     if (isStaleChunk(error)) return;
     reportError(error);
@@ -77,9 +83,12 @@ function OfferReload({ error, onFail }: { error: unknown; onFail?: () => void })
 /**
  * A part of the shell whose code comes when it is first shown: nothing until then, or `loading`. When that code doesn't load, the
  * rest of the shell runs on, and the person, who asked for the part, is offered a reload; not for one in the
- * `background`, which nobody asked for. `onFail` then puts away what opened it. Any other failure is the boundary's above.
+ * `background`, which nobody asked for. `onFail` then puts away what opened it. Any other failure is the boundary's above,
+ * unless the part has a `name`: then it goes alone, whatever failed.
  */
-export function LazyPart({ background, loading = null, onFail, children }: { background?: boolean; loading?: ReactNode; onFail?: () => void; children: ReactNode }) {
+export function LazyPart({ background, loading = null, onFail, children, ...alone }: { background?: boolean; loading?: ReactNode; onFail?: () => void; children: ReactNode } & (Alone | { name?: undefined })) {
+  const part = <Suspense fallback={loading}>{children}</Suspense>;
+  if (alone.name) return <PartAlone {...alone} onFail={onFail}>{part}</PartAlone>;
   return (
     <ErrorBoundary
       fallback={(error) => {
@@ -87,7 +96,33 @@ export function LazyPart({ background, loading = null, onFail, children }: { bac
         return background ? null : <OfferReload error={error} onFail={onFail} />;
       }}
     >
-      <Suspense fallback={loading}>{children}</Suspense>
+      {part}
+    </ErrorBoundary>
+  );
+}
+
+/** What a part that goes alone is filed as ("part/<name>") and called to the person, and what brings it back (`resetOn`, as the boundary's) where it is always mounted. */
+interface Alone {
+  name: PartName;
+  title: string;
+  resetOn?: unknown;
+}
+/**
+ * A failure takes this part away and nothing else: the open apps stay as they are, a notice says that `title` closed, and `onFail`
+ * is where a question gets its no. It isn't drawn again by itself, so it can't fail in a loop: only as it is mounted anew, or
+ * `resetOn` changes. What the person typed in it isn't the app's under it, so the keyboard goes to nobody.
+ */
+function PartAlone({ name, title, resetOn, onFail, children }: Alone & { onFail?: () => void; children: ReactNode }) {
+  const failed = (error: unknown) => {
+    keepsFocus();
+    onFail?.();
+    if (isStaleChunk(error)) return void offerCurrent(error);
+    fileShellError(`part/${name}`, reportMessage(error));
+    notice(`${title} closed because something went wrong.`, { label: "OK", run: () => {} });
+  };
+  return (
+    <ErrorBoundary resetOn={resetOn} fallback={() => null} onError={failed}>
+      {children}
     </ErrorBoundary>
   );
 }

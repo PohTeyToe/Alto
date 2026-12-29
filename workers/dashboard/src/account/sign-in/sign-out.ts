@@ -25,11 +25,10 @@ export function signOut() {
   // Until a page has read that they are (watchSignOut): this may find no network.
   const user = personNow();
   leaves = true;
+  // Before all else: whatever fails after this, the next page or another tab goes on with it.
+  if (user) noteSigningOut({ user, by: Date.now() });
   cover();
-  if (user) {
-    noteSigningOut({ user, by: Date.now() });
-    forgetLeftDrafts(user);
-  }
+  if (user) forgetLeftDrafts(user);
   // The apps' device keys go with the sign-in (kept.ts): one small IndexedDB clear, in long before the logout's answer
   // replaces this page. Each is kept by person besides, so a key never reaches someone else's sign-in either way.
   void forgetKeys();

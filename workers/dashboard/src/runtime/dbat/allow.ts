@@ -1,5 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore, createElement } from "react";
-import { remoteBroker, currentAllow, onAllow, allowNeeded } from "./remote";
+import { remoteBroker, currentAllow, onAllow, allowNotNow } from "./remote";
 
 /** Whether a host's broker waits for its Allow tap: Layout steps Settings aside meanwhile, as a modal keeps the tap out. */
 export function useAllowWanted(): boolean {
@@ -37,7 +37,7 @@ export function AllowSheet() {
       "div",
       { className: "flex items-center gap-3 py-2 px-4" },
       createElement("p", { className: "m-0 flex-1 min-w-0 wrap-anywhere" }, `${browserName()} needs your OK for Alto to reach ${host}.`),
-      createElement("button", { type: "button", className: "secondary", onClick: () => allowNeeded(want.host, false) }, "Not now"),
+      createElement("button", { type: "button", className: "secondary", onClick: allowNotNow }, "Not now"),
     ),
     createElement("p", { className: "m-0 py-1 px-4 border-t border-t-line text-muted-foreground wrap-anywhere" }, `Below is a page of ${host}, not Alto's:`),
   );

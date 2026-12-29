@@ -69,6 +69,9 @@ export function allowNeeded(host: string, on: boolean): void {
   allowListeners.forEach((f) => f());
 }
 
+/** The Allow sheet's Not now, also where the sheet itself failed. */
+export const allowNotNow = () => allowing && allowNeeded(allowing.host, false);
+
 /** Frames the broker of `host` here, keeping what it says (connectHost reads it). */
 export function frameRemote(host: string): HostBroker | undefined {
   const current = remoteBroker(host);

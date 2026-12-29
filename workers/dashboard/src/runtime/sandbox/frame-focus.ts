@@ -22,6 +22,8 @@
 /** How often something was opened: a dialog that closes compares it (components/dialog.tsx). */
 let opened = 0;
 export const openings = () => opened;
+/** A dialog that goes by failing gives the keyboard back to nobody: the rest of what the person types there would be the app's. */
+export const keepsFocus = () => (opened++, void waiting?.stop());
 
 /** The person opens something whose frame may take a while: what has the keyboard lets go, or it would hear what they type for the new one. */
 export function opening(): void {
