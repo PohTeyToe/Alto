@@ -190,12 +190,13 @@ async function take({ upload, file, host, folder }: Upload) {
 }
 (alto.files.openInApp as (key: string | Upload) => Promise<unknown>) = async (key) => {
   if (typeof key === "object") return await take(key);
-  if (key.startsWith("uploading:")) return { share: going.get(key.slice("uploading:".length))?.share ?? 0 };
-  if (key.startsWith("stop-upload:")) return void (going.get(key.slice("stop-upload:".length))!.stopped = true);
+  const argument = () => key.slice(key.indexOf(":") + 1);
+  if (key.startsWith("uploading:")) return { share: going.get(argument())?.share ?? 0 };
+  if (key.startsWith("stop-upload:")) return void (going.get(argument())!.stopped = true);
   if (key.startsWith("sandbox:")) return key === "sandbox:app:board" ? { preview: false } : key !== "sandbox:app:docs" ? { preview: true } : index.account ? { preview: true, cloud: true } : { preview: false, signIn: true };
   if (key.startsWith("code:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return codeOf(key.slice("code:".length));
+    return codeOf(argument());
   }
   // Mail's doesn't check out.
   if (key.startsWith("publisher:")) {
@@ -204,11 +205,11 @@ async function take({ upload, file, host, folder }: Upload) {
   }
   if (key.startsWith("dependencies:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { dependencies: dependencies[key.slice("dependencies:".length)] };
+    return { dependencies: dependencies[argument()] };
   }
   if (key.startsWith("connections:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { connections: connections[key.slice("connections:".length)] ?? [] };
+    return { connections: connections[argument()] ?? [] };
   }
   const permission = /^permissions:(?:read|brief|(off|ask|limit)=([^:]+)):(.+)$/.exec(key);
   if (permission) {
@@ -242,7 +243,7 @@ async function take({ upload, file, host, folder }: Upload) {
   }
   if (key.startsWith("tools:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { tools: TOOLS[key.slice("tools:".length)] ?? [], events: key === "tools:app:slides" ? [{ name: "deckChanged", description: "The deck was written, on the page or by an agent." }] : [] };
+    return { tools: TOOLS[argument()] ?? [], events: key === "tools:app:slides" ? [{ name: "deckChanged", description: "The deck was written, on the page or by an agent." }] : [] };
   }
   const favorite = /^(un)?favorite:(.+)$/.exec(key);
   if (favorite) {
@@ -251,24 +252,24 @@ async function take({ upload, file, host, folder }: Upload) {
   }
   // Alto asks first; here it is a yes.
   if (key.startsWith("leave:")) {
-    const f = fileOf(key.slice("leave:".length));
+    const f = fileOf(argument());
     index.files = index.files.filter((x) => x !== f);
     return;
   }
   if (key.startsWith("remove:")) {
-    index.apps = index.apps.filter((a) => a.key !== key.slice("remove:".length));
+    index.apps = index.apps.filter((a) => a.key !== argument());
     return;
   }
   // Alto saves it and says so; here nothing is saved.
   if (key.startsWith("download:")) return;
   if (key.startsWith("drop:")) {
-    const keys = JSON.parse(key.slice("drop:".length)) as string[];
+    const keys = JSON.parse(argument()) as string[];
     index.apps = index.apps.filter((a) => !keys.includes(a.key));
     for (const f of index.files.filter((x) => keys.includes(x.key))) await alto.files.delete(f.key);
     return;
   }
   if (key.startsWith("fork:")) {
-    const of = index.apps.find((a) => a.key === key.slice("fork:".length))!;
+    const of = index.apps.find((a) => a.key === argument())!;
     index.apps.push({ ...of, key: `${of.key}-fork-${++made}`, did: `did:key:zStubFork${made}`, name: `${of.name} fork`, by: "Made on this device", added: Date.now() });
     return;
   }
@@ -288,7 +289,7 @@ async function take({ upload, file, host, folder }: Upload) {
   }
   if (!key.startsWith("location:")) return openInApp(key);
   await new Promise((r) => setTimeout(r, 400));
-  const id = key.slice("location:".length);
+  const id = argument();
   if (!/^[\w-]+(\.[\w-]+)+(:\d+)?$/.test(id)) throw new Error("Type the server's address, like home.example.com.");
   if (index.hosts.some((h) => h.id === id)) throw new Error(`${id} is already one of your locations.`);
   index.hosts.push({ id, label: id });
