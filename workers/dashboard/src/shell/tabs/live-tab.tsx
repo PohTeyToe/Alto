@@ -4,7 +4,6 @@
 // shell that isn't in front is shown as it was when it was left, or, not opened since Alto loaded, drawn for the picture.
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Route, Routes, useParams } from "react-router";
-import { altoDesktop } from "../../lib/alto-desktop";
 import { HOME_ID, NEW_TAB_ID, PAGE_PATHS, pageIdAt } from "./tab-ids";
 import { onPersonHere } from "../../lib/person-here";
 import { ErrorBoundary } from "../../components/error-boundary";
@@ -12,7 +11,6 @@ import { PageSkeleton, SkeletonReveal } from "../../components/skeleton-reveal";
 import { Wallpaper } from "../home/wallpaper";
 
 const Apps = lazy(() => import("../../pages/apps").then((m) => ({ default: m.Apps })));
-const Agents = lazy(() => import("../../pages/agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("../../pages/explore").then((m) => ({ default: m.Explore })));
 const Trash = lazy(() => import("../../pages/trash").then((m) => ({ default: m.Trash })));
 const NewTabPane = lazy(() => import("./new-tab-pane").then((m) => ({ default: m.NewTabPane })));
@@ -67,9 +65,8 @@ function LeftPage({ page }: { page: HTMLElement }) {
 }
 
 /**
- * The shell's page `id`, filling what it is in; a skeleton while its code is on its way. `icon` for one that
- * isn't only drawn, until it was opened: Agents in Alto Desktop, where the app draws a part of
- * its own over the page. Home is over its wallpaper, and until it was opened is that and its icon. `front`: the page's own
+ * The shell's page `id`, filling what it is in; a skeleton while its code is on its way. `icon` if
+ * it can't be drawn. Home is over its wallpaper, and until it was opened is that and its icon. `front`: the page's own
  * element, where it is the one in front, to show as it is now.
  */
 export function TabPage({ id, icon, front }: { id: string; icon: ReactNode; front?: HTMLElement }) {
@@ -81,7 +78,6 @@ export function TabPage({ id, icon, front }: { id: string; icon: ReactNode; fron
         {page ? <ScaledPage clear><LeftPage page={page} /></ScaledPage> : <span className="relative">{icon}</span>}
       </div>
     );
-  if (!page && id === "page-agents" && altoDesktop()) return icon;
   return <DrawnPage at={PAGE_PATHS[id]!} icon={icon} page={page} />;
 }
 
@@ -104,7 +100,6 @@ export function DrawnPage({ at, icon, page }: { at: string; icon: ReactNode; pag
                 {/* Explore itself, not its route's StoreOpen, which goes to the person's store. */}
                 <Route path="explore" element={draw(<Explore />)} />
                 <Route path="apps" element={draw(<Apps />)} />
-                <Route path="agents" element={draw(<Agents />)} />
                 <Route path="docs/:slug?" element={draw(<Explore />)} />
                 <Route path="trash" element={draw(<Trash />)} />
                 {/* Not in front, so its pane is out of sight but for this, and it takes no focus. */}
