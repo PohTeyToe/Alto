@@ -56,10 +56,6 @@ export const MOVE_WORDS: MoveWords = {
   elsewhere: { text: "Part of a dump you made signed out may still be only on this device", detail: "To finish, open the file it was moving into in this browser." },
 };
 
-/** Where a file on this device keeps its dump: all of the app's files share this browser's storage, so each has its own key. */
-const LOCAL_KEY = "braindump";
-export const localKey = (file?: string) => (file ? `${LOCAL_KEY}:${file}` : LOCAL_KEY);
-
 /** The dump in a kept text, with the results that are as they were in `was` the same ones; undefined when it holds none. */
 function dumpIn(text: string, was?: State): State | undefined {
   try {

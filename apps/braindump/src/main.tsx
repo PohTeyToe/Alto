@@ -3,8 +3,9 @@
 // everyone on the file. Speech comes as text from Alto (alto.voice), and the formatting from Alto's AI.
 // Drawn with alto-ui, as the other apps are. A prototype.
 import "./styles.css";
-import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
+import type { LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { openBoard, type BoardFile } from "../../shared/board-file";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn, confirm } from "alto-ui";
 import { leftOf } from "alto-ui/as-seen";
@@ -21,7 +22,7 @@ import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import type { Commands, Kind, State } from "../backend/src/host";
 import { format } from "./format";
-import { localKey, MAX_CHARS, MOVE_WORDS, moveOf, type Source, useLocalDump } from "./local";
+import { MAX_CHARS, MOVE_WORDS, moveOf, type Source, useLocalDump } from "./local";
 import { Result } from "./results";
 import { useDumpSync } from "./use-dump-sync";
 import { useVoice } from "./voice";
@@ -312,63 +313,23 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   );
 }
 
-function Page({
-  worker,
-  local,
-  problem,
-  moveIn,
-}: {
-  worker?: LiveWorker;
-  local?: string;
-  problem?: string;
-  moveIn?: string[];
-}) {
-  if (worker) return <LiveDump worker={worker} moveIn={moveIn} />;
-  if (local) return <LocalDump key={local} storage={local} />;
+function Page(shown: BoardFile) {
+  if ("worker" in shown) return <LiveDump worker={shown.worker} moveIn={shown.moveIn} />;
+  if ("local" in shown) return <LocalDump key={shown.local} storage={shown.local} />;
   return (
     <p className="px-gutter pt-[12vh] text-center text-body text-muted-foreground">
-      {problem}
+      {shown.problem}
     </p>
   );
 }
 
-/**
- * The file Alto opened the app on, or one the person picks; signed out with no file, a dump kept in this browser.
- * This browser's storage is only a cache (Safari wipes it at every quit): Alto moves a file on this device to the
- * person's host as soon as one takes it, and what this browser kept moves into the file.
- */
-async function start(): Promise<{
-  worker?: LiveWorker;
-  local?: string;
-  problem?: string;
-  moveIn?: string[];
-}> {
-  const signedOut = (e: unknown) =>
-    e instanceof CloudError && e.code === "signed-out";
-  let id: string | undefined;
-  let file: LiveFile | undefined;
-  try {
-    file = await alto.liveFile();
-    // A file kept on this device (signed out of the cloud) has no LiveWorker behind it: Alto moves it to the person's
-    // host when one takes it, and its dump goes with it (below). Until then its dump stays in this browser.
-    if (file && !file.actor) return { local: localKey(file.id) };
-    id = file?.actor ?? (await alto.files.open({ kind: "BrainDump" }))?.ids[0];
-  } catch (e) {
-    if (signedOut(e)) return { local: localKey() };
-    return { problem: `Open Brain Dump from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open a Brain Dump file from Alto's Home." };
-  try {
-    const worker = await alto.liveWorkers.open(id);
-    // Only into the person's own file, never one shared with them: what the file kept here while it was on this device,
-    // then the dump made signed out with no file.
-    const keys = worker.roles.includes("owner") ? [...(file ? [localKey(file.id)] : []), localKey()] : [];
-    return { worker, moveIn: keys.filter((key) => localStorage.getItem(key)) };
-  } catch (e) {
-    // Signed out too: a dump kept here in its place would pass for the file. In a tab Alto says so over the page, with
-    // Sign in.
-    return { problem: errorText(e) };
-  }
+async function start(): Promise<BoardFile> {
+  return (
+    (await openBoard("BrainDump", {
+      storageKey: "braindump",
+      hasKept: (key) => !!localStorage.getItem(key),
+    })) ?? { problem: "Open a Brain Dump file from Alto's Home." }
+  );
 }
 
 void start().then((shown) =>
