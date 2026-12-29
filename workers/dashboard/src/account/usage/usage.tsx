@@ -2,7 +2,7 @@ import { UsageRingButton } from "alto-ui/kit/usage-ring";
 import { lazy, useRef, useState } from "react";
 import { useAccount } from "../session";
 import { LazyPart } from "../../components/error-boundary";
-import { Tooltip } from "../../components/Tooltip";
+import { Tooltip } from "../../components/tooltip";
 import { useUsage } from "./use-usage";
 
 const loadPanel = () => import("./usage-panel");

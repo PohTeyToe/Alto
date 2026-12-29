@@ -50,9 +50,9 @@ import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { useHelp } from "../../components/Help";
 import { Icon, IconSwap } from "../../components/icon";
 import { UnderPanel } from "../../components/panels";
-import { PinItem } from "../../components/PinButton";
+import { PinItem } from "../../components/pin-button";
 import { AppPicture, FilePicture, IconPicture, PagePicture } from "./row-picture";
-import { Tooltip } from "../../components/Tooltip";
+import { Tooltip } from "../../components/tooltip";
 import { flatBar } from "../../components/looks";
 import type { HomeFile } from "../../files/listing/entries";
 

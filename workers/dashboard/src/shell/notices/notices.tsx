@@ -6,7 +6,7 @@ import { sawUpdate } from "../../lib/pwa";
 import { useUpdate } from "../../apps/updates/update";
 import { closeNotices, loadNotices, lookedAtNotices, toggleNotices, useNotices, useNoticesOpen } from "./use-notices";
 import { LazyPart } from "../../components/error-boundary";
-import { Tooltip } from "../../components/Tooltip";
+import { Tooltip } from "../../components/tooltip";
 
 const loadPile = () => import("./notice-pile");
 const NoticePile = lazy(() => loadPile().then((m) => ({ default: m.NoticePile })));

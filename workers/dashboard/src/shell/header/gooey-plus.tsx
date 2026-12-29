@@ -6,7 +6,7 @@
 // (`onClose(true)`: the account's button); a press elsewhere leaves it where that press put it.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon, type IconName } from "../../components/icon";
-import { Tooltip } from "../../components/Tooltip";
+import { Tooltip } from "../../components/tooltip";
 
 export interface GooeyAction {
   icon: IconName;

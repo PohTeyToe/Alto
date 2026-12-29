@@ -28,7 +28,7 @@ import { AccountButton } from "../header/header-menus";
 import { Icon, IconSwap } from "../../components/icon";
 import { NavOpen } from "../sidebar/nav-sidebar";
 import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../panels/page-panels";
-import { Tooltip } from "../../components/Tooltip";
+import { Tooltip } from "../../components/tooltip";
 import { Wallpaper } from "../home/wallpaper";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "../search/results";
 import { alone, appPane } from "../../components/looks";

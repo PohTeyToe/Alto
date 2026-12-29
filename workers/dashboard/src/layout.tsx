@@ -19,7 +19,7 @@ import { appManifest } from "./apps/bundles/manifest";
 import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./shell/panels/page-panels";
 import { Menu, MenuItem, loadMenus } from "./components/menu";
 import { AgentDots } from "alto-ui/kit/agent-dots";
-import { Tooltip } from "./components/Tooltip";
+import { Tooltip } from "./components/tooltip";
 import { TabMenu, showAgent } from "./shell/tabs/tab-menu";
 import { TabIcon, tabHref, useCloseTab } from "./shell/tabs/tab-parts";
 import { AllTabs, type AllTabsHandle } from "./shell/tabs/all-tabs";

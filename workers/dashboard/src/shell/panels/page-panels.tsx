@@ -34,7 +34,7 @@ import { UnderPanel, useIsMobile } from "../../components/panels";
 import type { Where } from "../search/results";
 import { useHomeDrag } from "../home/use-home-drag";
 import { barFocus, barInPanel, flatBar, floatBar, iconLift, switchToggle } from "../../components/looks";
-import { Tooltip } from "../../components/Tooltip";
+import { Tooltip } from "../../components/tooltip";
 
 export type Thing = { key: string; name: string; /** A file's, shown after its name (FileName.tsx). */ ext?: string; picture: ReactNode; open: () => Promise<Where | undefined> };
 

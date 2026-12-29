@@ -15,7 +15,7 @@ import { SignInAgain } from "../account/sign-in/sign-in-again";
 import { Button, IconButton, ghostButton } from "../components/button";
 import { Icon } from "../components/icon";
 import { Menu, MenuItem, MenuWords } from "../components/menu";
-import { PinItem } from "../components/PinButton";
+import { PinItem } from "../components/pin-button";
 import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged } from "../apps/records/store";
 import type { AppSummary } from "../apps/records/model";

@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Icon, type IconName } from "./icon";
-import { Tooltip } from "./Tooltip";
+import { Tooltip } from "./tooltip";
 
 /** The ink pill; with className "secondary", the quiet one. The native buttons in a dialog's footer share it (Dialog.tsx), and a link that is one (Welcome.tsx). */
 export const pillButton = "button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book bg-solid text-background flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground [&.secondary]:bg-muted [&.secondary]:text-inherit [&.secondary:hover:not(:disabled)]:bg-muted [&.secondary:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!";

@@ -26,7 +26,7 @@ import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/select-bar";
-import { PinButton } from "../../components/PinButton";
+import { PinButton } from "../../components/pin-button";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { noteAppOpened } from "../../lib/opened-apps";
 import { onLiveFilesChanged, type LiveFile } from "../../files/livefile/records";
