@@ -161,7 +161,7 @@ export function useHosts(): Host[] {
   useEffect(() => {
     let end: (() => void) | undefined;
     let gone = false;
-    void source?.then((s) => !gone && (end = s.hosts(setHosts)));
+    void source?.then((s) => !gone && (end = s.hosts((hosts) => ((onlineNow = new Set(hosts.flatMap((h) => (h.online ? [h.id] : [])))), setHosts(hosts)))));
     return () => ((gone = true), end?.());
   }, []);
   return hosts;
@@ -222,20 +222,40 @@ function refuse(host: string, why?: string) {
   refusedHeard.forEach((hear) => hear());
 }
 export const useRefused = (): Record<string, string> => useSyncExternalStore((hear) => (refusedHeard.add(hear), () => void refusedHeard.delete(hear)), () => refusals);
-/** Asks those again, as the menu opens: what made one refuse may be put right since. */
+/** The computers that are online now, as the list of them said last: only those are asked again. */
+let onlineNow = new Set<string>();
+/** Those being asked again: one ask at a time for each. */
+const asking = new Set<string>();
+/** Who else looks again when the person does: the list, for a conversation whose line ended. */
+const againHeard = new Set<() => void>();
+/** How long an ask may go without an answer before it is let go: a computer that doesn't answer is dialed again and again. */
+const ASK_MS = 15_000;
+/**
+ * Looks again, as the menu opens or the person comes back: what made a computer refuse may be put right since. Only
+ * what can start there decides whether it refuses (the "agents" query): a conversation that can't be read, such as one
+ * too big to pass on, says nothing about the computer.
+ */
 export function askRefusedAgain() {
+  againHeard.forEach((hear) => hear());
   void source?.then((s) => {
     for (const host of Object.keys(refusals)) {
+      if (!onlineNow.has(host) || asking.has(host)) continue;
+      asking.add(host);
       let done = false;
       let end: (() => void) | undefined;
-      end = s.agents(host, (now) => {
-        if (now.status === "loading" || done) return;
+      const over = () => {
         done = true;
-        refuse(host, now.status === "ended" ? (now.message ?? "") : undefined);
+        clearTimeout(late);
+        asking.delete(host);
         // Its answer may come before `agents` has given what ends it.
         queueMicrotask(() => end?.());
+      };
+      const late = setTimeout(() => done || over(), ASK_MS);
+      end = s.agents(host, (now) => {
+        if (now.status === "loading" || done) return;
+        refuse(host, now.status === "ended" ? (now.message ?? "") : undefined);
+        over();
       });
-      if (done) end();
     }
   });
 }
@@ -261,10 +281,15 @@ export interface Remote {
 export function useRemote(hosts: Host[]): Remote[] {
   const [all, setAll] = useState<Record<string, Omit<Remote, "host">[]>>({});
   const lines = useRef(new Map<string, () => void>()).current;
-  /** Those whose line ended for good: asked again once they no longer refuse (useRefused), so one that was updated or allowed comes back by itself. */
+  /** Those whose line ended for good: read again when the person looks again (askRefusedAgain), so one that can be read since comes back by itself. */
   const ended = useRef(new Set<string>()).current;
   const online = hosts.filter((h) => h.online).map((h) => h.id).join(" ");
-  const refusing = Object.keys(useRefused()).sort().join(" ");
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    const hear = () => ended.size && setAgain((n) => n + 1);
+    againHeard.add(hear);
+    return () => void againHeard.delete(hear);
+  }, []);
   // What made one refuse may be put right while the person was away.
   useEffect(() => {
     const back = () => document.visibilityState === "visible" && askRefusedAgain();
@@ -277,9 +302,8 @@ export function useRemote(hosts: Host[]): Remote[] {
     void source?.then((s) => {
       if (gone) return;
       const ids = online.split(" ").filter(Boolean);
-      const still = refusing.split(" ");
       for (const [id, end] of [...lines]) {
-        if (ids.includes(id) && !(ended.has(id) && !still.includes(id))) continue;
+        if (ids.includes(id) && !ended.has(id)) continue;
         ended.delete(id);
         end();
         lines.delete(id);
@@ -288,8 +312,8 @@ export function useRemote(hosts: Host[]): Remote[] {
       for (const id of ids) {
         if (lines.has(id)) continue;
         const put = (rows: Omit<Remote, "host">[]) => setAll((now) => ({ ...now, [id]: rows }));
-        /** It ended for good: the menu has it grey with why, and it is asked again from there. */
-        const over = (now: Answer<unknown>) => now.status === "ended" && (ended.add(id), refuse(id, now.message ?? ""));
+        /** It ended for good. That is this conversation's, or this list's: whether the computer can start an agent is not said by it. */
+        const over = (now: Answer<unknown>) => now.status === "ended" && ended.add(id);
         // While it is asked, again too, the rows stay as they were.
         if (s.threads) lines.set(id, s.threads(id, (now) => now.status === "loading" || (over(now), put(now.data ? now.data.threads.map((thread) => ({ thread })) : []))));
         else
@@ -307,7 +331,7 @@ export function useRemote(hosts: Host[]): Remote[] {
       }
     });
     return () => void (gone = true);
-  }, [online, refusing]);
+  }, [online, again]);
   useEffect(() => () => (lines.forEach((end) => end()), lines.clear()), []);
   return hosts.flatMap((host) => (all[host.id] ?? []).map((row) => ({ host, ...row })));
 }
