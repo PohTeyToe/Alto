@@ -12,6 +12,7 @@ import { alto, type LiveText } from "@alto-os/sdk";
 import { openBoard, type BoardFile, type LiveBoardFile } from "../../shared/board-file";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useLiveBoard } from "../../shared/use-live-board";
+import { onPageAway } from "alto-ui/on-page-away";
 import { useAppName } from "alto-ui/app-name";
 import { PARTS, type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
@@ -546,15 +547,12 @@ function LinkBoard({ live }: { live: LiveText }) {
       writing.current = undefined;
       live.save(textOf(now.current));
     };
-    const hidden = () => document.visibilityState === "hidden" && leave();
-    addEventListener("pagehide", leave);
-    document.addEventListener("visibilitychange", hidden);
+    const offAway = onPageAway(leave);
     return () => {
       dead = true;
       offChange();
       offStatus();
-      removeEventListener("pagehide", leave);
-      document.removeEventListener("visibilitychange", hidden);
+      offAway();
     };
   }, [live]);
   const [send] = useState<Send>(() => {

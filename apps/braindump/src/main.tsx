@@ -5,6 +5,7 @@
 import "./styles.css";
 import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { onPageAway } from "alto-ui/on-page-away";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn, confirm } from "alto-ui";
 import { leftOf } from "alto-ui/as-seen";
@@ -521,13 +522,7 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   useEffect(() => {
     // No time to ask about one without an answer first: over the text it was written on, as it is.
     const leave = () => void (unsure.current && !saving.current ? commands.write(latest.current, base.current.rev, page, ++count.current).catch(() => {}) : saveNow.current());
-    const hidden = () => document.visibilityState === "hidden" && void saveNow.current();
-    addEventListener("pagehide", leave);
-    document.addEventListener("visibilitychange", hidden);
-    return () => {
-      removeEventListener("pagehide", leave);
-      document.removeEventListener("visibilitychange", hidden);
-    };
+    return onPageAway(() => void saveNow.current(), leave);
   }, [commands, page]);
 
   /** The box was changed here: saved a moment after the last change. */

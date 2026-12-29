@@ -8,6 +8,7 @@ import "./styles.css";
 import { Add01Icon, Delete02Icon, Edit02Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { onPageAway } from "alto-ui/on-page-away";
 import { AppName } from "alto-ui/app-name";
 import { markOf } from "alto-ui/as-seen";
 import { copyText } from "alto-ui/clipboard";
@@ -316,17 +317,12 @@ function Project({ worker }: { worker: LiveWorker }) {
       const { key, metaKey, ctrlKey } = e;
       void edits.flush().then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey, ctrlKey, bubbles: true, cancelable: true })));
     };
-    const leave = () => void edits.flush();
-    // A phone ends a hidden page without a word.
-    const hidden = () => document.visibilityState === "hidden" && leave();
     document.addEventListener("keydown", onKey);
-    addEventListener("pagehide", leave);
-    document.addEventListener("visibilitychange", hidden);
+    const offAway = onPageAway(() => void edits.flush());
     const stop = alto.onRestart(async () => (await edits.flush()) && !edits.waiting() && !edits.coming() && !loose.size);
     return () => {
       document.removeEventListener("keydown", onKey);
-      removeEventListener("pagehide", leave);
-      document.removeEventListener("visibilitychange", hidden);
+      offAway();
       stop();
     };
   }, [edits]);

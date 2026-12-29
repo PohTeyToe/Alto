@@ -83,6 +83,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { asText, formatSize, imageType, imageUrl } from "./content";
+import { onPageAway } from "alto-ui/on-page-away";
 import { DiffRows, LineCounts } from "alto-ui/diff";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { openAtFirst } from "alto-ui/diff-counts";
@@ -346,8 +347,7 @@ function draftSoon(ms = 0) {
 }
 // Nothing staged waits for a page that goes.
 const saveNow = () => void (started && !isNothing(since(kept, { changes, bases, message })) && saveStaged().catch(() => {}));
-addEventListener("pagehide", () => started && part(slot(), THIS_PAGE, since(kept, { changes, bases, message })));
-document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveNow());
+onPageAway(saveNow, () => started && part(slot(), THIS_PAGE, since(kept, { changes, bases, message })));
 
 /** Keeps what the page changed, and takes what another window did meanwhile: whether there was any. `committed`: as staged.ts has it. */
 function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boolean> {

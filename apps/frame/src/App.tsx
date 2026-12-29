@@ -1,3 +1,4 @@
+import { onPageAway } from "alto-ui/on-page-away";
 import { AppName } from "alto-ui/app-name";
 import { Toasts } from "alto-ui/kit/toasts";
 import { useUnkeptNote } from "alto-ui/shared-kept";
@@ -132,20 +133,16 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept, onGone: () =>
       drawn = now.nodes !== saved.nodes;
       timer = setTimeout(() => void flush(), !drawn ? SAVE_DEBOUNCE_MS : Math.min(SAVE_DEBOUNCE_MS, Math.max(EDIT_SAVE_MS, cost * 20)));
     });
-    const onHide = () => document.visibilityState === "hidden" && void flush();
-    const onLeave = () => void flush(true);
-    window.addEventListener("pagehide", onLeave);
+    const offAway = onPageAway(() => void flush(), () => void flush(true));
     const offRestart = alto.onRestart(async () => {
       await flush();
       return !sameKept(confirmed, kept(editor.getState())) ? false : typing() ? undefined : true;
     });
-    document.addEventListener("visibilitychange", onHide);
     return () => {
       void flush();
       offRestart();
       unsubscribe();
-      window.removeEventListener("pagehide", onLeave);
-      document.removeEventListener("visibilitychange", onHide);
+      offAway();
     };
   }, [editor, storage, kept]);
   return saveError;
