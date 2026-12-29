@@ -147,8 +147,13 @@ function withoutMarkers(items: string[]) {
 /** "1,5", "1,200" and "1.234,56": digits with commas that can be one number. "1,2,3" and "2,3.50" can't, so they are a list. */
 const oneNumber = /^(?:\d+,\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:\.\d{3})+,\d+)$/;
 function splitCommas(text: string) {
-  const held = text.replace(/\d+(?:[.,]\d+)+/g, (digits) => (oneNumber.test(digits) ? digits.replaceAll(",", "\0") : digits));
-  return held.split(/[,\n]/).map((part) => part.replaceAll("\0", ","));
+  const parts = [""];
+  for (const chunk of text.split(/(\d+(?:[.,]\d+)+)/)) {
+    const [first, ...rest] = oneNumber.test(chunk) ? [chunk] : chunk.split(/[,\n]/);
+    parts[parts.length - 1] += first;
+    for (const part of rest) parts.push(part);
+  }
+  return parts;
 }
 
 /**
