@@ -40,6 +40,20 @@ export function deleteAsk(files: readonly HomeFile[]): { title: string; text: st
   return { title: `Delete ${what}?`, text: text.filter(Boolean).join(" "), action: "Delete" };
 }
 
+/** A file in a folder that is deleted, in the list of its question. `inside`: the folder in that one it is in. */
+export interface InFolder {
+  key: string;
+  title: string;
+  app: HomeFile["app"];
+  inside?: string;
+}
+
+/** What a folder's Delete asks first, when it isn't empty: with its files, each ticked to go with it (`files`), or with only empty folders in it. `to`: where the files that stay move. */
+export const folderAsk = (name: string, files: InFolder[], folders: number, to: string): Pick<DeletePrompt, "title" | "text" | "action" | "files"> =>
+  files.length
+    ? { title: `Delete ${name}?`, text: `Ticked files go to Trash and are deleted for good after 30 days. The others move to ${to}.`, action: "Delete folder", files }
+    : { title: `Delete ${name}?`, text: `${folders === 1 ? "The empty folder in it goes" : `The ${folders} empty folders in it go`} too.`, action: "Delete folder" };
+
 /** What Leave asks first, here and in the Share sheet (files/sharing/share-sheet.tsx). */
 export const leaveAsk = (title: string) => ({
   title: title ? `Leave ${title}?` : "Leave this file?",
@@ -73,7 +87,9 @@ export interface DeletePrompt extends Partial<Asker> {
   by?: number;
   /** It is done as well where nobody can answer it (prompt-kinds.ts refuseAll): only for a sign-out, which nothing but the person's Cancel stops. */
   goesOn?: true;
-  answer: (yes: boolean) => void;
+  /** The files in a folder that is deleted: `ticked` in the answer has the keys of those that go with it. */
+  files?: InFolder[];
+  answer: (yes: boolean, ticked?: string[]) => void;
 }
 
 const prompts = promptQueue<DeletePrompt>();
@@ -89,4 +105,11 @@ export const askSure = async (question: Pick<DeletePrompt, "title" | "text" | "a
 export async function askGone({ title, text, action }: Pick<DeletePrompt, "title" | "text" | "action">, { did, ...by }: Asker & { did: string }): Promise<boolean> {
   const [yes] = await prompts.ask({ title, text, action, ...by, appName: shownName(by.appName, did) });
   return yes;
+}
+
+/** Asks folderAsk's question, for the app `by` or as Alto's own: the keys of the files that go with the folder, or undefined for a no. */
+export async function askFolderGone(question: Pick<DeletePrompt, "title" | "text" | "action" | "files">, by?: Asker & { did: string }): Promise<string[] | undefined> {
+  const { did, ...asker } = by ?? {};
+  const [yes, ticked = []] = await prompts.ask({ ...question, ...asker, ...(by && { appName: shownName(by.appName, did!) }) });
+  return yes ? ticked : undefined;
 }

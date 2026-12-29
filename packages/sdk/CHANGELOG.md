@@ -8,6 +8,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- `alto.files.folders.delete`: a folder that isn't empty is no longer refused. Alto asks the person which of its files go
+  to Trash with it, and moves the others to where the folder was. A no is a CloudError "cancelled".
 - `statewireFile`: a page that falls far behind its file loads the file afresh, by itself, instead of working through all it
   missed. What it hadn't sent yet goes out once it is back, each command once.
 - `backend.fetch` and `liveWorker.fetch`: an answer without a body (204, 205, 304) arrives as one. For a person signed in to

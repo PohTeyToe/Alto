@@ -7,21 +7,30 @@ import { notifyLiveFilesChanged } from "./livefile/records";
 import { liveFileForLiveWorker } from "./opening/open-file";
 import { filesChange } from "./library";
 import type { HomeFile } from "./listing/entries";
+import { deleteFolder } from "./trash/delete-folder";
+import { askFolderGone } from "./trash/delete-question";
 import { openShare } from "./sharing/open-share";
+import { CloudError } from "../platform/cloud/request";
 import { eraseAppData } from "../runtime/sandbox/erase";
 
 /**
  * Renames, moves, deletes or shares the file. The page asked before a delete already, and says so (deleteGuards).
  */
 export async function changeFile(f: HomeFile, op: "rename" | "move" | "delete" | "share", more: Record<string, unknown> = {}) {
-  await filesChange(f.app.bundleId, { op, key: f.key, from: f.title, ...more }, { erase: eraseAppData, share: openShare, open: () => {}, askFork: async () => false, askGone: async () => true }, true);
+  await filesChange(f.app.bundleId, { op, key: f.key, from: f.title, ...more }, { erase: eraseAppData, share: openShare, open: () => {}, askFork: async () => false, askGone: async () => true, askFolder: async () => undefined }, true);
 }
 
 /** Whether the person may put it in another folder: their own file in the cloud, the one host with folders. */
 export const canMove = (f: HomeFile) => !f.workspace && !!f.liveWorker && f.host === CLOUD && f.role === "owner";
 
-/** One change to the person's folders in the cloud: a new one, another name or place for one, or an empty one gone (workers/cloud/files/drive/tree.ts, which refuses the rest). Every list is read again. */
-export async function changeFolder(op: { op: "mkdir"; name: string; parent: string } | { op: "folder"; id: string; name?: string; parent?: string } | { op: "rmdir"; id: string }) {
+/** Deletes a folder of the cloud: one that isn't empty once the person said which of its files go with it (trash/delete-folder.ts). A no changes nothing. */
+export const dropFolder = (id: string) =>
+  deleteFolder(id, askFolderGone, eraseAppData).catch((e: unknown) => {
+    if (!(e instanceof CloudError && e.code === "cancelled")) throw e;
+  });
+
+/** One change to the person's folders in the cloud: a new one, or another name or place for one. Every list is read again. */
+export async function changeFolder(op: { op: "mkdir"; name: string; parent: string } | { op: "folder"; id: string; name?: string; parent?: string }) {
   const { folder } = await driveChange(op);
   notifyLiveFilesChanged();
   return folder;

@@ -3,7 +3,7 @@
  * The kit's tokens Alto's shell draws with too (its header's bars and menus, Home's picked apps and their toolbar, and
  * the kit's toasts: toasts.css; the tips' light bulb, lit), under --kit-* so they never clash with the shell's own names. kit.css takes its
  * --surface, --glass, --icon, --hover, --press, --shadow-pill, --shadow-menu, --shadow-float, --ink, --ink-2, --ink-3, --track, --blue, --tint,
- * --tint-2, --on-tint, --danger-soft, --danger-ink and --ease from here: one value of each,
+ * --tint-2, --on-tint, --solid, --on-solid, --danger-soft, --danger-ink and --ease from here: one value of each,
  * wherever it shows. Dark follows the device (an app) or the shell's choice (data-theme on its <html>).
  */
 :root {
@@ -39,6 +39,8 @@
   --kit-tint-ink: #2b67c5;
   --kit-danger-soft: #e5484d0f;
   --kit-danger-ink: #701315;
+  --kit-solid: #171717;
+  --kit-on-solid: #ffffff;
   --kit-problem-ground: #f9eff0;
   --kit-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -65,6 +67,8 @@
     --kit-tint-ink: #9dc0ff;
     --kit-danger-soft: #ff636912;
     --kit-danger-ink: #ffb4ab;
+    --kit-solid: #f3f3f3;
+    --kit-on-solid: #171717;
     --kit-problem-ground: #281d1e;
   }
 }
@@ -90,5 +94,7 @@
   --kit-tint-ink: #9dc0ff;
   --kit-danger-soft: #ff636912;
   --kit-danger-ink: #ffb4ab;
+  --kit-solid: #f3f3f3;
+  --kit-on-solid: #171717;
   --kit-problem-ground: #281d1e;
 }

@@ -10,7 +10,7 @@ import { LazyPart } from "../../components/error-boundary";
 import { Icon } from "../../components/icon";
 import { MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { PinItem } from "../../components/pin-button";
-import { canMove, changeFile, changeFolder } from "../../files/change-file";
+import { canMove, changeFile, changeFolder, dropFolder } from "../../files/change-file";
 import type { HomeFile, HostFolder } from "../../files/listing/entries";
 import { notifyLiveFilesChanged } from "../../files/livefile/records";
 import { CLOUD } from "../../lib/live-workers/model";
@@ -28,6 +28,21 @@ const OPENS_MS = 600;
 const TOP = "";
 
 export const folderKey = (d: Pick<HostFolder, "host" | "id">) => folderPin(d.host, d.id);
+
+/** A folder's picture, whose front tips toward you, on its lower edge, while the folder is open. */
+const FolderPicture = ({ color, open }: { color?: string; open: boolean }) => (
+  <span className="grid *:[grid-area:1/1]">
+    <img src={folderPicture({ color }, "back")} alt="" width={16} height={16} draggable={false} />
+    <img
+      className={`origin-[50%_88%] motion-safe:[transition:transform_200ms_var(--kit-ease)] ${open ? "[transform:skewX(-18deg)_scaleY(0.74)]" : ""}`}
+      src={folderPicture({ color }, "front")}
+      alt=""
+      width={16}
+      height={16}
+      draggable={false}
+    />
+  </span>
+);
 
 /** Puts the file in a folder of the cloud ("" its top). */
 export const moveFile = (file: HomeFile, folder: string) => void changeFile(file, "move", { folder }).then(notifyLiveFilesChanged, failed);
@@ -138,7 +153,7 @@ export function FileTree({ files, folders, coming, sort, changed, open, onOpen, 
         key={key}
         id={key}
         label={d.name}
-        media={<img src={folderPicture({ color: d.color })} alt="" width={16} height={16} draggable={false} />}
+        media={<FolderPicture color={d.color} open={open.includes(key)} />}
         open={open.includes(key)}
         over={over === key}
         onFold={() => onOpen(key, !open.includes(key))}
@@ -163,8 +178,7 @@ export function FileTree({ files, folders, coming, sort, changed, open, onOpen, 
                   </MenuItem>
                   <MoveTo folders={folders} at={d.parent} except={d.id} onPick={(parent) => void changeFolder({ op: "folder", id: d.id, parent }).catch(failed)} />
                   <MenuSeparator />
-                  {/* Only an empty one goes: the cloud refuses any other, and says why. */}
-                  <MenuItem icon="delete-02" danger onClick={() => void changeFolder({ op: "rmdir", id: d.id }).catch(failed)}>
+                  <MenuItem icon="delete-02" danger onClick={() => void dropFolder(d.id).catch(failed)}>
                     Delete
                   </MenuItem>
                 </>

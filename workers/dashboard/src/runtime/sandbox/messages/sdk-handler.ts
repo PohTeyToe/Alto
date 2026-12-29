@@ -22,7 +22,7 @@ import { ADD, addOthers, openOther, OTHER } from "../../../apps/catalog/other-ap
 import { isBrowseApp, mayListFiles } from "../../../lib/public-apps";
 import { showFor } from "../../../lib/store-shown";
 import { askOwner } from "../../../lib/owner-prompts";
-import { askGone } from "../../../files/trash/delete-question";
+import { askFolderGone, askGone } from "../../../files/trash/delete-question";
 import { requestOpenWeb } from "../../../files/sharing/open-web";
 import { addByDid, takeBundle } from "../../../apps/install/app-install";
 import { requestStorage } from "../../../lib/storage";
@@ -321,6 +321,7 @@ export async function cloudRequest(
         open: (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
         askFork: (fork, fileName) => askOwner({ did: fork.bundleId, appName: fork.name, icon: fork.icon, appKey: fork.key, publisher: authorLine(fork), fileName, fork: true }),
         askGone: (question) => askGone(question, askerOf(current)),
+        askFolder: (question) => askFolderGone(question, askerOf(current)),
       }, !files);
     }
     case "alto:files-all":

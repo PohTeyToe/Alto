@@ -41,6 +41,8 @@ export interface HomeFile {
   link?: true;
   /** The folder it is in on its host, by id (at the top when absent). */
   folder?: string;
+  /** Its host hasn't said where it is, or what it is called: this is what the device knows of it. */
+  unplaced?: true;
   /** Its address on its host, /<owner's handle>/<folders>/<name>. */
   path?: string;
   /** Unsaved draft: exists on its host, not placed in Drive yet. */
@@ -90,7 +92,7 @@ export function homeFiles(
     const had = out.get(key);
     if (had && (had.at ?? 0) >= at) continue;
     // A draft made without an account: only this browser knows of it (guest.ts), so what its host would say is said here.
-    out.set(key, { key, app, ...titled(g.title, app), host, ...(g.actor ? { liveWorker: g.actor } : {}), ...(g.guest ? { role: "owner" as const, draft: true as const } : {}), ...(g.actors ? { workspace: g.actors } : {}), liveFile: g, at });
+    out.set(key, { key, app, ...titled(g.title, app), host, ...(g.actor ? { liveWorker: g.actor, ...(g.guest ? {} : { unplaced: true as const }) } : {}), ...(g.guest ? { role: "owner" as const, draft: true as const } : {}), ...(g.actors ? { workspace: g.actors } : {}), liveFile: g, at });
   }
   for (const [appId, entries] of liveWorkers) {
     const app = byId.get(appId);
@@ -111,7 +113,7 @@ export function homeFiles(
         // Its host keeps the mark of an app that has no home file any more.
         ...(e.home && app.home ? { home: true as const } : {}),
         ...hostFacts(e),
-        ...placed(n ?? {}),
+        ...(n ? placed(n) : { unplaced: true as const }),
       });
     }
   }

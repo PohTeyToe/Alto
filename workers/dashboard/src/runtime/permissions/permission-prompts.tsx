@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Checkbox } from "alto-ui/kit";
+import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { Dialog, dialogActions } from "../../components/dialog";
 import { AppIcon } from "../../components/app-icon";
 import {
@@ -45,6 +47,11 @@ import { CLOUD_NAME } from "../../lib/live-workers/model";
 
 /** An address. As tall as the longest host (253 characters) needs on a small phone: its end, which says whose it is, is never below the fold. */
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[18em] overflow-y-auto";
+
+/** A line of the files in a folder that is deleted. */
+const folderRow = "flex items-center gap-2.5 min-h-8 cursor-pointer";
+/** As the kit's Confirm is. */
+const confirm = "[--dialog-width:400px] [--dialog-gutter:20px] rounded-[20px] text-ui leading-ui [&_h2]:text-[length:15px] [&_h2]:leading-5 [&_h2]:font-medium [&_.notice]:mt-2 [&_button]:outline-none!";
 
 const promptNote = "notice text-muted-foreground m-0";
 
@@ -388,12 +395,17 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
 /**
  * "Delete Plan?": an app deletes a file (alto.files.delete: the Files app any file, another app one of its own). Alto
  * asks, in the start page's words for what Delete does to that file, under the app that asked. Escape or Cancel: no.
+ * A folder that isn't empty has its files listed, each ticked to go with it.
  */
 function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
   const armed = useArmed();
+  const files = prompt.files ?? [];
+  const [kept, setKept] = useState<string[]>([]);
+  const all = kept.length === 0;
   return (
     <Dialog
       role="alertdialog"
+      className={confirm}
       onClose={() => answerDeletePrompt(prompt.id, false)}
       heading={prompt.title}
       {...(prompt.appName !== undefined &&
@@ -408,12 +420,36 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
     >
       <p className={noticeLine}>{prompt.text}</p>
       {prompt.by !== undefined && <SignedOutIn by={prompt.by} />}
+      {files.length > 0 && (
+        <fieldset className="m-0 mt-3 p-0 border-0 min-w-0">
+          <legend className="sr-only">Files that go with it</legend>
+          {files.length > 1 && (
+            <label className={`${folderRow} text-muted-foreground`}>
+              <Checkbox checked={all} mixed={!all && kept.length < files.length} onChange={() => setKept(all ? files.map((f) => f.key) : [])} />
+              {files.length - kept.length} of {files.length} files
+            </label>
+          )}
+          <ScrollFade className="max-h-[min(280px,40dvh)] -mx-1.5 px-1.5">
+            {files.map((f) => (
+              <label key={f.key} className={folderRow}>
+                <Checkbox checked={!kept.includes(f.key)} onChange={(on) => setKept(on ? kept.filter((k) => k !== f.key) : [...kept, f.key])} />
+                <span className="flex-none inline-flex [--icon:20px] [&_.icon-tile]:rounded-xs">
+                  <AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />
+                </span>
+                <span className="min-w-0 truncate">{f.title}</span>
+                {f.inside && <span className="flex-none max-w-[40%] ml-auto truncate text-muted-foreground text-caption">{f.inside}</span>}
+              </label>
+            ))}
+          </ScrollFade>
+        </fieldset>
+      )}
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answerDeletePrompt(prompt.id, false)}>
           Cancel
         </button>
-        <button type="button" className="danger" disabled={!armed} onClick={() => answerDeletePrompt(prompt.id, true)}>
+        <button type="button" className="danger" disabled={!armed} onClick={() => answerDeletePrompt(prompt.id, true, files.flatMap((f) => (kept.includes(f.key) ? [] : [f.key])))}>
           {prompt.action}
+          {files.length > kept.length && ` and ${files.length - kept.length} ${files.length - kept.length === 1 ? "file" : "files"}`}
         </button>
       </div>
     </Dialog>

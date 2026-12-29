@@ -731,7 +731,7 @@ function PinItem({ entry }: { entry: Entry }) {
   );
 }
 
-/** Takes it away, in the word for it. Alto asks first, or Library for what is in Trash; an empty folder just goes. */
+/** Takes it away, in the word for it. Alto asks first, or Library for what is in Trash; an empty folder just goes, and for any other Alto asks. */
 function DropItem({ entry }: { entry: Entry }) {
   const b = useBrowse();
   const word = dropWord(entry);

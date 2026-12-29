@@ -86,10 +86,22 @@ export async function filesSoFar(parts = true, wait?: number): Promise<FileTree>
 /** Whether an app's files on a host are still being asked for. */
 export const stillComing = (tree: Missing, host: FileHost, did: string): boolean => tree.states.get(host) === "loading" && (host !== CLOUD || !tree.late || tree.late.has(did));
 
-/** `next`, with what was listed before (`was`) and is still being asked for again: it stays until its host or its app's store has answered or been given up on, unless it went from here since. */
+/** Whether an app's files on a host couldn't be read: the host or the app's store didn't answer. */
+const unanswered = (tree: Missing, host: FileHost, did: string): boolean => tree.states.get(host) === "unreachable" && (host !== CLOUD || !tree.silent || tree.silent.has(did));
+
+/**
+ * `next`, with what was listed before (`was`) and isn't in it, being asked for again or unanswered: it stays where it was, by its name
+ * and in its folder, until its host says otherwise, unless it went from here since. What this device knows of it is the newer.
+ */
 export function keepingFiles(next: FileTree, was: FileTree | undefined): FileTree {
-  const files = (was?.files ?? []).filter((f) => stillComing(next, f.host, f.app.bundleId) && !wentFromHere(f.liveWorker));
-  const folders = (was?.folders ?? []).filter((d) => next.states.get(d.host) === "loading" && !(d.host === CLOUD && next.late));
+  const now = new Map(next.files.map((f) => [f.key, f]));
+  const files = (was?.files ?? []).flatMap((f): HomeFile[] => {
+    const did = f.app.bundleId;
+    const here = now.get(f.key);
+    if ((here && !here.unplaced) || wentFromHere(f.liveWorker) || !(stillComing(next, f.host, did) || unanswered(next, f.host, did))) return [];
+    return [here ? { ...f, app: here.app, install: here.install, liveFile: here.liveFile, at: here.at } : f];
+  });
+  const folders = (was?.folders ?? []).filter((d) => ["loading", "unreachable"].includes(next.states.get(d.host) ?? "") && !(d.host === CLOUD && next.late));
   if (!files.length && !folders.length) return next;
   const kept = new Set(files.map((f) => f.key));
   return { ...next, files: [...next.files.filter((f) => !kept.has(f.key)), ...files].sort(lastOpenedFirst), folders: [...next.folders, ...folders] };

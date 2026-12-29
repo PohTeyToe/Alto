@@ -2405,9 +2405,10 @@ export const alto = {
       async move(host: string, id: string, parent: string): Promise<IndexedFolder> {
         return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "folder", host, id, parent }, 60_000)).folder;
       },
-      /** An empty folder only (CloudError "not-empty" otherwise). */
+      /** An empty folder goes at once. For any other Alto asks first, with the files in it (CloudError "cancelled" after a no): the ones the person picks go to Trash, and the others move to where the folder was. */
       async delete(host: string, id: string): Promise<void> {
-        await ask("alto:files-do", { op: "rmdir", host, id }, 60_000);
+        // The person takes their time over Alto's question: no timeout to speak of.
+        await ask("alto:files-do", { op: "rmdir", host, id }, 24 * 3600_000);
       },
     },
   },

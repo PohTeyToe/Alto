@@ -120,9 +120,9 @@ export function drivePicture(icon?: IconSvgElement): string {
   pictures.set(key, picture);
   return picture;
 }
-/** A folder's picture, as an image's address. Its icon shows from about 32 pixels up: leave it out of a smaller one. */
-export function folderPicture({ color = "", icon = "" }: FolderLook = {}): string {
-  const key = `${color} ${icon}`;
+/** A folder's picture, as an image's address. Its icon shows from about 32 pixels up: leave it out of a smaller one. `part`: its front alone, or what is behind that, for one that opens. */
+export function folderPicture({ color = "", icon = "" }: FolderLook = {}, part?: "back" | "front"): string {
+  const key = `${color} ${icon} ${part ?? ""}`;
   const had = pictures.get(key);
   if (had) return had;
   const { tones } = FOLDER_COLORS.find((c) => c.value === color) ?? FOLDER_COLORS[0];
@@ -130,10 +130,12 @@ export function folderPicture({ color = "", icon = "" }: FolderLook = {}): strin
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs>${fade("b", tones.slice(0, 2))}${fade("f", tones.slice(2))}</defs>` +
     // The back with its tab, a sheet of paper, and the front over them.
-    `<path d="M18 66Q18 34 50 34H88Q102 34 112 44L120 52Q130 62 144 62H206Q238 62 238 94V190H18Z" fill="url(#b)"/>` +
-    `<rect x="40" y="80" width="176" height="90" rx="18" fill="#fff" opacity="0.92"/>` +
-    `<rect x="18" y="102" width="220" height="124" rx="32" fill="url(#f)"/>` +
-    (mark ? `<g transform="translate(80 116) scale(4)" color="#fff" fill="none">${drawn(mark.icon)}</g>` : "") +
+    (part === "front"
+      ? ""
+      : `<path d="M18 66Q18 34 50 34H88Q102 34 112 44L120 52Q130 62 144 62H206Q238 62 238 94V190H18Z" fill="url(#b)"/>` +
+        `<rect x="40" y="80" width="176" height="90" rx="18" fill="#fff" opacity="0.92"/>`) +
+    (part === "back" ? "" : `<rect x="18" y="102" width="220" height="124" rx="32" fill="url(#f)"/>`) +
+    (mark && part !== "back" ? `<g transform="translate(80 116) scale(4)" color="#fff" fill="none">${drawn(mark.icon)}</g>` : "") +
     `</svg>`;
   const picture = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   pictures.set(key, picture);

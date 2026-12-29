@@ -61,6 +61,7 @@ import { savedName, type HomeFile } from "./listing/entries";
 import { fileIndex } from "./listing/file-index";
 import { liveFileForLiveWorker, openHomeFile } from "./opening/open-file";
 import type { TrashFile } from "./trash/entries";
+import { deleteFolder, type AskFolder } from "./trash/delete-folder";
 import { canLeave, deleteFile, deleteKind, leaveFile, purgeFiles, restoreFile } from "./trash/actions";
 import { filesSoFar, findFile, hostsOf, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer } from "./listing/tree";
 import { filesUnread } from "./listing/unread";
@@ -793,6 +794,8 @@ interface FilesOps {
   askFork(fork: AppSummary, fileName: string): Promise<boolean>;
   /** Alto's own question before the app's delete of a file. */
   askGone: Ask;
+  /** And of a folder that isn't empty, with the files in it. */
+  askFolder: AskFolder;
 }
 
 /** A cloud file the user owns, which their Drive names and places; or the reason it isn't. */
@@ -858,13 +861,15 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
   }
   if (op === "mkdir" || op === "folder" || op === "rmdir") {
     if (msg.host !== CLOUD) throw new CloudError("unsupported", "Only the Alto cloud keeps folders yet.");
+    if (op === "rmdir") {
+      await deleteFolder(str(msg.id) ?? "", ops.askFolder, ops.erase);
+      return {};
+    }
     const look = { ...(str(msg.color) !== undefined ? { color: msg.color } : {}), ...(str(msg.icon) !== undefined ? { icon: msg.icon } : {}) };
     const r = await driveChange(
       op === "mkdir"
         ? { op, name: msg.name, parent: str(msg.parent) ?? "", ...look }
-        : op === "folder"
-          ? { op, id: msg.id, ...(msg.name !== undefined ? { name: msg.name } : {}), ...(str(msg.parent) !== undefined ? { parent: msg.parent } : {}), ...look }
-          : { op, id: msg.id },
+        : { op, id: msg.id, ...(msg.name !== undefined ? { name: msg.name } : {}), ...(str(msg.parent) !== undefined ? { parent: msg.parent } : {}), ...look },
     );
     return r.folder ? { folder: { ...r.folder, host: CLOUD } } : {};
   }

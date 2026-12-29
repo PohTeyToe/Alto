@@ -30,6 +30,7 @@ import { altoDesktop, useTitleBar, windowDrag } from "../../lib/alto-desktop";
 import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
+import { stillComing } from "../../files/listing/tree";
 import { useFiles } from "../../files/listing/use-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { CLOUD } from "../../lib/live-workers/model";
@@ -436,6 +437,8 @@ function GetMac() {
  * the top. A file on this device alone has no time of its last change: it stays where it came in.
  */
 const changed = (f: HomeFile) => Math.max(f.updated ?? 0, f.liveFile?.createdAt ?? f.at ?? 0);
+/** The same for Files and an app's files, which are all there before one is opened: its first opening here doesn't move it either. */
+const saved = (f: HomeFile) => f.updated ?? changed(f);
 
 /** One of Recents: a file opened here, an app opened here, or a draft. */
 type Recent = {
@@ -629,7 +632,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
           app,
           files: its
             .filter((f) => !isApp(f) && !pins.includes(f.key))
-            .sort((a, b) => changed(b) - changed(a))
+            .sort((a, b) => saved(b) - saved(a))
             .slice(0, OF_APP),
           used: Math.max(opened[app.id]?.last ?? 0, added[app.id] ?? 0, ...its.map((f) => f.at ?? 0)),
         };
@@ -649,7 +652,11 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
 
   /** Files: all of them but an app itself, and the folders. */
   const folders = tree && !(tree instanceof Error) ? tree.folders : none;
-  const inTree = useMemo(() => files.filter((f) => !isApp(f)), [files, isApp]);
+  // One whose folder its host has yet to say comes in with it, not at the top first.
+  const inTree = useMemo(
+    () => files.filter((f) => !isApp(f) && !(f.unplaced && tree && !(tree instanceof Error) && stillComing(tree, f.host, f.app.bundleId))),
+    [files, isApp, tree],
+  );
   /** The folders that are open, by their keys. */
   const [openFolders, setOpenFolders] = useKept<string[]>("alto:open-folders", []);
   const openFolder = (key: string, open: boolean) => setOpenFolders((was) => (was.includes(key) === open ? was : flip(was, key)));
@@ -869,7 +876,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
             folders={folders}
             coming={!tree || tree instanceof Error || tree.states.has(CLOUD)}
             sort={filesView.sort}
-            changed={changed}
+            changed={saved}
             open={openFolders}
             onOpen={openFolder}
             row={(file, drag) => fileRow(file, false, drag)}

@@ -1050,7 +1050,7 @@ function App() {
       // The deepest first, so one goes before the one it is in.
       const folders = entries.flatMap((e) => (e.kind === "folder" ? [e.folder] : [])).sort((a, c) => pathTo(index, c.host, c.id).length - pathTo(index, a.host, a.id).length);
       const gone = async () => {
-        // Alto asks once for them all; folders go only when they are empty, so after what may be in them.
+        // Alto asks once for them all; folders after what may be in them, as for one that isn't empty then Alto asks again.
         let still: unknown[] = [];
         if (keys.length)
           await alto.files.openInApp(`drop:${JSON.stringify(keys)}`).catch((e: unknown) => {
