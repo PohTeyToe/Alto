@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import type { Plugin } from "vite";
+import { minifySync, type Plugin } from "vite";
 
 type OutputBundle = Record<string, { type: string; source?: string | Uint8Array }>;
 
@@ -40,9 +40,13 @@ function serviceWorker(bundle: OutputBundle, publicDir: string): string {
     const path = "/" + f.replace(/^(app\/[^/]+\/)index\.html$/, "$1");
     (html.includes(path) ? precache : lazy).push(path);
   }
+  // The worker without its comments, as the build's printer writes it again, nothing renamed or folded: every visitor's
+  // browser fetches it at each visit, and a comment is no reason for a new version.
+  const printed = minifySync("sw.js", readFileSync(SW_SOURCE, "utf8"), { compress: false, mangle: false, codegen: { removeWhitespace: false } });
+  if (printed.errors.length) throw new Error(`pwa: ${SW_SOURCE} doesn't parse: ${printed.errors[0]!.message}`);
+  const source = printed.code;
   // Changes whenever anything precached does: the hashed names, index.html
-  // (its asset links), the public files' contents and the worker itself.
-  const source = readFileSync(SW_SOURCE, "utf8");
+  // (its asset links, and the commit it names), the public files' contents and the worker itself.
   const hash = createHash("sha256").update(source).update(JSON.stringify([precache, lazy])).update(index);
   for (const f of publicFiles) hash.update(readFileSync(join(publicDir, f)));
   const version = hash.digest("hex").slice(0, 12);

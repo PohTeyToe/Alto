@@ -15,6 +15,7 @@ import { altoRelay } from "../../scripts/dev/relay.ts";
 import { devBackend, devBackendProxy } from "../../scripts/dev/dev-backend.ts";
 import { STARTUP } from "./startup.ts";
 import { fileRetry } from "../../scripts/build/file-retry.ts";
+import { noHtmlComments } from "../../scripts/build/html-comments.ts";
 import { clientMetadata } from "./client-metadata.ts";
 import { BUNDLES_ORIGIN } from "../../packages/protocol/src/bundle-url.ts";
 import { storeApps } from "./explore/store-apps.ts";
@@ -119,6 +120,7 @@ export default defineConfig(() => ({
       name: "alto-build",
       transformIndexHtml: () => [{ tag: "meta", attrs: { name: "alto-build", content: (process.env.ALTO_DEPLOY_SHA ?? "dev").slice(0, 12) }, injectTo: "head" }],
     },
+    noHtmlComments,
   ],
   // Zod probes for eval (`Function("")`) when a z.object() is made, and the page's CSP (csp.ts) blocks and reports it:
   // every chunk turns the probe off before any of its code runs, as an app's does (apps/static-app.vite.ts).
