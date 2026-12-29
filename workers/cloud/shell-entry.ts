@@ -1406,14 +1406,17 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const [files, builds] = await Promise.all([theirs.storage(user, "files"), theirs.storage(user, "builds").catch(() => undefined)]);
       return json({ ...files, builds });
     }
-    if (path === "/me/handle" && request.method === "PUT") {
+    // Both say whether somebody has a handle.
+    const who = request.method === "GET" ? /^\/people\/([^/]+)$/.exec(path) : null;
+    const taking = path === "/me/handle" && request.method === "PUT";
+    if ((who || taking) && this.env.HANDLES_LIMIT && !(await this.env.HANDLES_LIMIT.limit({ key: user })).success) return fail("too-many", "Too many handles at once. Try again in a minute.", 429);
+    if (taking) {
       const body = (await jsonBody(request)) as { handle?: unknown } | null;
       const r: { handle?: string; error?: { code: string; message: string; status: number } } = await this.ctx.exports.Directory.getByName("all").set(user, body?.handle);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json({ handle: r.handle });
     }
     if (path === "/publish") return this.#publish(request, user);
-    const who = /^\/people\/([^/]+)$/.exec(path);
-    if (who && request.method === "GET") {
+    if (who) {
       // Invite by handle: the person it names, with what Alto shows of them. Never an email. ?past, for a person's page
       // (workers/dashboard/src/pages/Person.tsx): one they had before too, answered with the one they have, if they made
       // that one public (handles.ts confirm) or ask themselves. To anyone else it is one nobody has.
