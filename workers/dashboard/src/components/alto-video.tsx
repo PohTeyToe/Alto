@@ -8,7 +8,7 @@ import { clock, useFilm } from "./use-film";
 import { ALTO_VIDEO } from "../name";
 
 /**
- * Alto's video (Help's Video, components/Help.tsx) alone in a dialog, playing as it opens: the press that opened it lets it play with its sound. Its controls
+ * Alto's video (Help's Video, components/help.tsx) alone in a dialog, playing as it opens: the press that opened it lets it play with its sound. Its controls
  * are Alto's own, glass over the picture. Playing, one bar floats at its foot, there
  * while the pointer moved a moment ago or the keyboard is in it. Paused, the bar is gone and one round Play is in the
  * middle.
@@ -18,7 +18,7 @@ export function VideoDialog({ onClose }: { onClose: () => void }) {
   const [ready, setReady] = useState(false);
 
   return (
-    // Alto's video (components/AltoVideo.tsx, from Help's Video): the video alone, to the dialog's edges, as wide as
+    // Alto's video (components/alto-video.tsx, from Help's Video): the video alone, to the dialog's edges, as wide as
     // the window and its height let 16:9 be.
     <Dialog className="video-dialog [&.dialog]:w-[min(960px,100vw_-_32px,(var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))_*_16_/_9)] [&.dialog]:p-0 overflow-hidden" aria-label="Alto, the video" dismissOnBackdrop onClose={onClose}>
       <SkeletonReveal loading={!ready} skeleton={<Skeleton width="100%" height="100%" radius={0} />}>

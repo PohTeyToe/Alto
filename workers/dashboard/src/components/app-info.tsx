@@ -1,5 +1,5 @@
 // App info: an app's dialog, after aiellie.apps' Apps (apps/apps/src/files.tsx and info.tsx), in the dialog New app
-// has here (StartDialog.tsx). At its head the app: its icon, its name, who it is by, Download and Open. Under it one
+// has here (start-dialog.tsx). At its head the app: its icon, its name, who it is by, Download and Open. Under it one
 // page, each part under its heading: what the app is in its own words; everything that can be done with this app, on
 // a card lit by its own icon; its files, for an app the person keeps files in; its sandbox, the app itself to try
 // where it can run in one, and its code; and what is known of it, a fact a line. Then, where the app has them: what it
@@ -130,7 +130,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, onPublish, files }: { ap
     ...(onFork ? [[`Fork ${app.name} into an app of your own`, onFork] as [string, () => void]] : []),
   ];
   return (
-    // * New app (apps/start/StartDialog.tsx), as aiellie.apps' Apps draws it (apps/apps/src/start.css): 800 by 560,
+    // * New app (apps/start/start-dialog.tsx), as aiellie.apps' Apps draws it (apps/apps/src/start.css): 800 by 560,
     // gray like * glass, its tiles and cards a shade apart from it. A phone gets it as a sheet from the bottom, two
     // cards a row.
     <Dialog className={`${newApp} ${appInfo}`} dismissOnBackdrop onClose={onClose} aria-labelledby={title}>
@@ -195,7 +195,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, onPublish, files }: { ap
 }
 
 /**
- * App info in a panel beside the app's start page (apps/start/StartPane.tsx): what the app is and what it may do. What the
+ * App info in a panel beside the app's start page (apps/start/start-pane.tsx): what the app is and what it may do. What the
  * page has itself, the files, New, Download and Fork, isn't here, nor Updates and Tools, which have panels of their own
  * (below); nor its sandbox and code, which a panel is too narrow for.
  */
@@ -425,7 +425,7 @@ function Sandbox({ app }: { app: InstalledApp }) {
         ) : (
           seen && (
             <>
-              {/* Developer's view of an app's code (DevWorkspace.tsx AppCode), to read; it comes the first time it is asked for. As Developer's page holds it (.dev), where its styles are. */}
+              {/* Developer's view of an app's code (dev-workspace.tsx AppCode), to read; it comes the first time it is asked for. As Developer's page holds it (.dev), where its styles are. */}
               <div className={`${aboutSandbox} about-code [&&.about-code]:[&_.reveal-content]:flex`}>
                 <div className="dev relative flex-1 min-w-0 min-h-0 flex text-ui leading-ui [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:h-auto [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:p-0 [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[border:none] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[background:none] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-inherit [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-family:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-[length:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-weight:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-style:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:leading-[inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-left [&_:is(.dev-card,_.dev-file)>.icon-button]:absolute [&_:is(.dev-card,_.dev-file)>.icon-button]:top-1/2 [&_:is(.dev-card,_.dev-file)>.icon-button]:right-[3px] [&_:is(.dev-card,_.dev-file)>.icon-button]:[transform:translateY(-50%)] [&_:is(.dev-card,_.dev-file)>.icon-button]:opacity-0 [&_:is(.dev-card,_.dev-file):is(:hover,_:focus-within)>.icon-button]:opacity-100 [&&_:is(.dev-card,_.dev-file)>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&_:is(.dev-card,_.dev-file)>.icon-button]:opacity-100 [&_.panel-header-title>.icon-tile]:[--icon:20px] [&_.panel-header-title>.icon-tile]:my-0 [&_.panel-header-title>.icon-tile]:mx-1 [&_.panel-header-title>.icon-tile]:rounded-sm [.about-code>&]:h-full [&>*]:flex-1 [&>*]:min-w-0">
                   <SkeletonReveal loading={read !== build} skeleton={<PageSkeleton />}>

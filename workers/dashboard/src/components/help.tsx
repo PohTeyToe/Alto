@@ -17,8 +17,8 @@ export interface HelpRow {
 }
 
 /**
- * What Help has, as rows under Help in Alto's menu (HeaderMenus.tsx): what tells how Alto works. Docs is Alto's docs (/docs, readable signed out),
- * and Set up your phone its page on that; Video plays Alto's video in a dialog, `video`, to be rendered. Tips turns Home's tour on (shell/home/Tips.tsx), and is
+ * What Help has, as rows under Help in Alto's menu (header-menus.tsx): what tells how Alto works. Docs is Alto's docs (/docs, readable signed out),
+ * and Set up your phone its page on that; Video plays Alto's video in a dialog, `video`, to be rendered. Tips turns Home's tour on (shell/home/tips.tsx), and is
  * left out away from Home (`tips`) and while they are on, when it is out in the header (TipsBar).
  */
 export function useHelp({ tips = true }: { tips?: boolean } = {}) {
