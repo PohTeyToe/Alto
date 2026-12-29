@@ -12,8 +12,8 @@ import { loggedAlarm } from "../alarm-error";
 import { keyHint, openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "../ai-keys";
 import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "../decided";
 import { keyId } from "../../dashboard/src/lib/key-id";
-import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type InsteadAnswers, type SpendLimit } from "../../dashboard/src/lib/ai-spend";
-
+import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../../../packages/ai/src/limits";
+import type { InsteadAnswers } from "../../../packages/ai/src/providers";
 
 /** The longest a call's hold counts without its end(): past any call the gateway serves. */
 const HOLD_MS = 30 * 60_000;
@@ -32,7 +32,6 @@ interface Instead {
 interface StoredKey extends Sealed {
   hint: string;
 }
-
 
 export class AiAccount extends DurableObject<SealingEnv> {
   /** Deletes all of it: the account is being deleted (operator.ts). */

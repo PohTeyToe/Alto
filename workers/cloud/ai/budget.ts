@@ -1,7 +1,8 @@
 import type { CallBudget, Refusal } from "./gateway";
 import { storageDid } from "../identity/did/did-alias";
 import type { AiGrant } from "../roles";
-import { NO_KEY_MESSAGE, overLimitMessage, type InsteadAnswers } from "../../dashboard/src/lib/ai-spend";
+import { NO_KEY_MESSAGE, overLimitMessage } from "../../../packages/ai/src/limits";
+import type { InsteadAnswers } from "../../../packages/ai/src/providers";
 
 const REFUSALS: Record<string, (limit?: number | null, spent?: number) => Refusal> = {
   ask: () => ({ status: 403, type: "invalid_request_error", code: "ask", message: "The user hasn't allowed AI for this app yet. Alto is asking them." }),

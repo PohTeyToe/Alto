@@ -32,7 +32,7 @@ import { membersOnly, parseConnectionPolicy, type CustomInput } from "./integrat
 import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode, type StreamedResult } from "./integrations/connections/connections";
 import { providerOf } from "./integrations/connections/providers";
 import { parseConnections } from "../../packages/app-bundle/src/swbn/manifest";
-import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
+import type { AiDecision, AiSummary, SpendLimit } from "../../packages/ai/src/limits";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./apps/deployment/secrets";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { ROOT, fileAtAddress, filesOnceAt } from "./files/drive/tree";
