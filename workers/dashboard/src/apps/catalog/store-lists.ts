@@ -3,13 +3,13 @@
 // files serve agents. The shell's page (pages/Explore.tsx) draws both, and the Explore app is handed them (sandbox.ts
 // alto:store-rows, alto:store-tools): rows and tools, never who the person is or why they get them.
 import apps from "virtual:store-apps";
-import { copyOf } from "../../app-moves";
-import type { App, Tool } from "../../explore/AppDetails";
-import { listApps, type AppSummary, type InstalledApp } from "./apps";
-import { loadCatalog, loadUnpublished, storeTools, type CatalogApp } from "./catalog";
-import { CloudError } from "./cloud";
-import { isExploreApp } from "./public-apps";
-import { storeRole } from "./store-role";
+import { copyOf } from "../../../app-moves";
+import type { App, Tool } from "../../../explore/AppDetails";
+import { listApps, type AppSummary, type InstalledApp } from "../../lib/apps";
+import { loadCatalog, loadUnpublished, storeTools, type CatalogApp } from "../../lib/catalog";
+import { CloudError } from "../../lib/cloud";
+import { isExploreApp } from "../../lib/public-apps";
+import { storeRole } from "../../lib/store-role";
 
 /** The rows that aren't in everyone's list. `here`: the person's apps. */
 export function rowsBeside(catalog: readonly CatalogApp[], unpublished: readonly CatalogApp[], here: readonly AppSummary[]): App[] {

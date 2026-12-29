@@ -16,7 +16,7 @@ import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile 
 import { useLiveSessions } from "../../agents/sessions/file-agents";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { openAt, type OpenAt } from "../../lib/opening";
-import { useOthers } from "../../lib/use-others";
+import { useOthers } from "../../apps/catalog/use-others";
 import { hostsThat, type useFiles } from "../../files/use-files";
 import { docPath, type Doc } from "../../../explore/doc-list";
 import { searchName } from "../../../former-names";

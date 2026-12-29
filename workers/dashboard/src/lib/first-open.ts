@@ -12,7 +12,7 @@
 // Who the person is waits for more than a press: their name, picture and handle reach an app's backend only after
 // their yes for that app, which the cloud keeps (workers/cloud/people.ts). Adding the app is one, told from here
 // (backend.ts tellAgreed).
-import { noteAppAdded } from "./added-apps";
+import { noteAppAdded } from "../apps/catalog/added-apps";
 import { getApp, onAppsChanged, showOnHome, updateApp, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { mayListFiles } from "./public-apps";

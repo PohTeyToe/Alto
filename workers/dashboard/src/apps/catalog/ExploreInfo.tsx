@@ -20,7 +20,7 @@ import { onAppsChanged } from "../../lib/apps";
 import { CloudError, useAccount } from "../../lib/cloud";
 import { hostLabel, openHomeFile, stillComing, type FileTree, type HomeFile } from "../../lib/files";
 import { appOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../../files/library";
-import { openOther, OTHER } from "../../lib/other-apps";
+import { openOther, OTHER } from "./other-apps";
 import { usePinned } from "../../lib/pinned";
 import { OPEN_FORK, tryApp, type ForkAsk } from "../../sandbox/sandbox";
 import { say } from "../../lib/say";

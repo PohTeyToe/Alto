@@ -1,15 +1,15 @@
 // The store's apps and the repository's, as Library's Applications shows them among the person's own: read for whoever
 // the server lets read each list (catalog.ts), kept while the shell runs, and added or opened from there.
-import { copyOf } from "../../app-moves";
-import { CATEGORIES, OTHER_CATEGORY } from "../../explore/categories";
-import { getApp, getHomeLayout, hideFromHome, listApps, showOnHome, type AppSummary, type InstalledApp, type SavedHome } from "./apps";
-import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
-import { accountNow, CloudError } from "./cloud";
-import { addedByPerson } from "./first-open";
-import { hostedListing, readBuild } from "./hosted";
-import { publisherLabel } from "./publisher";
-import { parseDid, PublisherUnavailableError } from "../../../../packages/app-bundle/src/swbn/identity";
-import { BundleRangeError, outage } from "../../../../packages/app-bundle/src/swbn/range";
+import { copyOf } from "../../../app-moves";
+import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
+import { getApp, getHomeLayout, hideFromHome, listApps, showOnHome, type AppSummary, type InstalledApp, type SavedHome } from "../../lib/apps";
+import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "../../lib/catalog";
+import { accountNow, CloudError } from "../../lib/cloud";
+import { addedByPerson } from "../../lib/first-open";
+import { hostedListing, readBuild } from "../../lib/hosted";
+import { publisherLabel } from "../../lib/publisher";
+import { parseDid, PublisherUnavailableError } from "../../../../../packages/app-bundle/src/swbn/identity";
+import { BundleRangeError, outage } from "../../../../../packages/app-bundle/src/swbn/range";
 
 /** The store's category for it, in Explore's words: null for one not published yet that has none. */
 const categoryOf = ({ category }: CatalogApp, from: From) => (category && Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : from === "catalog" ? OTHER_CATEGORY : null);

@@ -22,7 +22,7 @@ import { useAccount } from "../lib/cloud";
 import { standInKeys } from "../lib/public-apps";
 import { failed } from "../lib/say";
 import { signIn } from "../lib/sign-in";
-import { useStore } from "../lib/use-store";
+import { useStore } from "../apps/catalog/use-store";
 import type { Shown } from "../apps/catalog/ExploreInfo";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ConfirmDialog } from "../components/HomeSheets";

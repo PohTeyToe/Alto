@@ -1,20 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { copyOf } from "../../app-moves";
-import type { InShell } from "../../explore/Explore";
-import type { App } from "../../explore/AppDetails";
-import { listApps, onAppsChanged, type AppSummary } from "./apps";
-import { mine as added } from "./brought";
-import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "./catalog";
-import { useAccount } from "./cloud";
-import { addedByPerson } from "./first-open";
-import { failed, say } from "./say";
+import { copyOf } from "../../../app-moves";
+import type { InShell } from "../../../explore/Explore";
+import type { App } from "../../../explore/AppDetails";
+import { listApps, onAppsChanged, type AppSummary } from "../../lib/apps";
+import { mine as added } from "../../lib/brought";
+import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "../../lib/catalog";
+import { useAccount } from "../../lib/cloud";
+import { addedByPerson } from "../../lib/first-open";
+import { failed, say } from "../../lib/say";
 import { rowsBeside } from "./store-lists";
-import { useOpenApp } from "./use-open-app";
+import { useOpenApp } from "../../lib/use-open-app";
 
 /**
  * The store behind the page's list, signed in: an app's + adds it to the person's apps, right there, and says so; one that
  * is here has a tick, which opens it. Undefined for a guest, whose + goes to Home or to sign-in as on the landing page.
- * The page's own list is everyone's. What only the team sees is among it for whoever may read it, marked (lib/store-lists.ts).
+ * The page's own list is everyone's. What only the team sees is among it for whoever may read it, marked (apps/catalog/store-lists.ts).
  */
 export function useStore(): InShell["store"] {
   const signedIn = useAccount().status === "signed-in";

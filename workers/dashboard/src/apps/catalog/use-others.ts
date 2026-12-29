@@ -1,16 +1,16 @@
 // The apps a person hasn't added, as the shell lists them beside their own: the Apps panel (shell/panels/PagePanels.tsx) and
 // Search (shell/search/results.tsx).
 import { useEffect, useMemo, useState } from "react";
-import { copyOf } from "../../app-moves";
-import { getHomeLayout, type AppSummary } from "./apps";
-import { useAssistant } from "../agents/assistant/assistant";
-import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "./catalog";
-import { useAccount } from "./cloud";
-import { addedByPerson } from "./first-open";
-import type { OpenAt } from "./opening";
+import { copyOf } from "../../../app-moves";
+import { getHomeLayout, type AppSummary } from "../../lib/apps";
+import { useAssistant } from "../../agents/assistant/assistant";
+import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "../../lib/catalog";
+import { useAccount } from "../../lib/cloud";
+import { addedByPerson } from "../../lib/first-open";
+import type { OpenAt } from "../../lib/opening";
 import { addOthers, openOther, otherLists, othersOf } from "./other-apps";
-import { STARTERS, isExploreApp } from "./public-apps";
-import { useStorePlace } from "./store-role";
+import { STARTERS, isExploreApp } from "../../lib/public-apps";
+import { useStorePlace } from "../../lib/store-role";
 
 /** An app that isn't the person's yet: the first open adds it, as Home's and Library's do. */
 export interface Other {

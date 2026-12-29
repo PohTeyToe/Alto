@@ -13,7 +13,7 @@ import { useAssistant } from "../../agents/assistant/assistant";
 import { isBrowseApp } from "../../lib/public-apps";
 import { listApps, onAppsChanged, type AppSummary } from "../../lib/apps";
 import { glassParts, onThemeChanged, sidebarFloats } from "../../lib/theme";
-import { useAddedApps } from "../../lib/added-apps";
+import { useAddedApps } from "../../apps/catalog/added-apps";
 import { useOpenedApps } from "../../lib/opened-apps";
 import { useRemovals } from "../../lib/remove-app";
 import { isAppItself } from "../../lib/live-files";

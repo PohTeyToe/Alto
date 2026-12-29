@@ -31,7 +31,7 @@ import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } 
 import { saveTab } from "../files/drafts/drafts";
 import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "../files/picker/picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "../files/library";
-import { ADD, addOthers, openedOther, openOther, OTHER } from "../lib/other-apps";
+import { ADD, addOthers, openedOther, openOther, OTHER } from "../apps/catalog/other-apps";
 import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "../lib/public-apps";
 import { watchAiGateway } from "../lib/roles-account";
 import { giveTold } from "../agents/assistant/told";
@@ -436,9 +436,9 @@ async function cloudRequest(
     }
     // Alto's own Explore alone (store-lists.ts, which has everyone's list with it: read when it is asked for).
     case "alto:store-rows":
-      return { apps: await (await import("../lib/store-lists")).rowsFor(current) };
+      return { apps: await (await import("../apps/catalog/store-lists")).rowsFor(current) };
     case "alto:store-tools":
-      return { tools: await (await import("../lib/store-lists")).toolsFor(current, msg.did) };
+      return { tools: await (await import("../apps/catalog/store-lists")).toolsFor(current, msg.did) };
     case "alto:store-show":
       showFor(current, msg, liveFile?.id);
       return {};
