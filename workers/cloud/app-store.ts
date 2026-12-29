@@ -37,7 +37,11 @@ import { fail, json } from "./answers";
 import { mintBundlesInUse } from "./mint";
 import { SecretsError, verifySecrets } from "./secrets";
 import { STORE_CATALOG } from "./names";
-import { BUNDLE_HTTP, type Env, LIMITS, bundleKey, didFetcher, feedFailure, jsonBody, listedKey, log, logFeedFailure, readFeeds } from "./worker";
+import { BUNDLE_HTTP, bundleKey, feedFailure, listedKey, logFeedFailure, readFeeds } from "./apps/store/bundles";
+import { type Env, LIMITS } from "./platform/config";
+import { didFetcher } from "./identity/did/documents";
+import { jsonBody } from "./runtime/requests";
+import { log } from "./platform/log";
 
 /** How long an upload in parts stays open with no part coming (AppStore.beginParts), and at most, from its start. */
 const UPLOAD_IDLE_MS = 30 * 60_000;

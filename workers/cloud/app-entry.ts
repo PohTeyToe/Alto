@@ -36,7 +36,10 @@ import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id"
 import { DAY_OVER } from "../../packages/protocol/src/guest-calls";
 import { guestApp } from "./guest";
 import { readableRedirect } from "./server-redirect";
-import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
+import { type Call, appHeaders, safeDecode, signedOut, withoutParams, withoutPlatformHeaders } from "./runtime/requests";
+import { type Env, LIMITS, shellOrigins } from "./platform/config";
+import { log } from "./platform/log";
+import { platformKeys, urlKey } from "./identity/keys";
 
 /**
  * A file's address, refused (AppEntry #atAddress): the one answer for an address that names nothing and for every

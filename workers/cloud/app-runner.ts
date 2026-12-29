@@ -60,7 +60,14 @@ import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from 
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
 import type { AppPerson } from "./people";
-import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, inviteNoticeKey, isAgentCall, jsonBody, feedFailure, listedKey, log, logFeedFailure, overFiles, readFeeds, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
+import { LIMITS, shellOrigins, type Env, type R2BucketLike } from "./platform/config";
+import { TooBig, getPublic, feedFailure, listedKey, logFeedFailure, readFeeds } from "./apps/store/bundles";
+import { appHeaders, isAgentCall, jsonBody, signedOut, withoutPlatformHeaders, type Call } from "./runtime/requests";
+import { didFetcher } from "./identity/did/documents";
+import { inviteNoticeKey, type Invite, type Notice, type Profile } from "./files/sharing/inbox";
+import { log } from "./platform/log";
+import { overFiles } from "./platform/quota";
+import { urlKey } from "./identity/keys";
 
 /** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
 function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
