@@ -80,7 +80,7 @@ export function readEdit(input: unknown, doc: Doc): Edit {
   const e = (typeof input === "object" && input ? input : {}) as { [K in keyof Edit]?: unknown };
   const edit: Edit = {};
   if (e.title !== undefined) {
-    if (typeof e.title !== "string" || e.title.length > MAX.title || e.title.includes("\n")) throw new Error(`A title is one line of at most ${MAX.title} characters.`);
+    if (typeof e.title !== "string" || e.title.length > MAX.title || /[\r\n\u2028\u2029]/.test(e.title)) throw new Error(`A title is one line of at most ${MAX.title} characters.`);
     edit.title = e.title;
   }
   const put = list(e.put, "put").map(block);
