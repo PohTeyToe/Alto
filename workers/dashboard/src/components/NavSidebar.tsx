@@ -10,6 +10,7 @@ import { Sidebar, SidebarAccount, SidebarFold, SidebarGroup, SidebarItem, Sideba
 import { usePeek } from "alto-ui/kit/peek";
 import { useAccounts, useCloudSignIn } from "../lib/accounts";
 import { useAssistant } from "../lib/assistant";
+import { isBrowseApp } from "../lib/public-apps";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { glassParts, onThemeChanged, sidebarFloats } from "../lib/theme";
 import { useOpenedApps } from "../lib/opened-apps";
@@ -486,7 +487,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
   const { removing } = useRemovals();
   const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);
   const opened = useOpenedApps();
-  // The apps the rows above are: the assistant's and the store's.
+  // The apps the rows above are: the assistant's and the store's, and Library.
   const assistant = useAssistant()?.did;
   const store = useStorePlace().did;
   useEffect(() => {
@@ -533,7 +534,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
       ...apps.flatMap((app): Recent[] => {
         const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity);
         const its = files.filter((f) => f.app.id === app.id && f.at);
-        if (app.bundleId === store || app.bundleId === assistant) return [];
+        if (app.bundleId === store || app.bundleId === assistant || isBrowseApp(app.bundleId)) return [];
         const opensFile = !app.extension && its.length > 0 && !its.some(isApp);
         return at < Infinity && !opensFile && !pins.includes(appPin(app.id)) ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0), name: app.name, app }] : [];
       }),

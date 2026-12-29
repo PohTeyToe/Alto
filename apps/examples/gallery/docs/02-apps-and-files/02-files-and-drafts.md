@@ -15,9 +15,9 @@ Some apps ask for a name up front. Others, like Stickies, take you back to one b
 
 ## Find an unnamed draft
 
-In Alto cloud, a new document can already be keeping changes before you choose a name and folder. Look in **Recents** or **Library → Files** for the app’s name or *Untitled*. A draft is marked **Draft**. Open it and use **Save**, or choose **Move to…** in its menu and pick a folder. Sharing a draft also asks you to save it.
+In Alto cloud, a new document can already be keeping changes before you choose a name and folder. Look in **Recents** or **Library** for the app’s name or *Untitled*. A draft is marked **Draft**. Open it and use **Save**, or choose **Move to…** in its menu and pick a folder. Sharing a draft also asks you to save it.
 
-The **App drafts** section in Library is for **apps you’re building**. Your document drafts are among your files.
+**App drafts** in Library are **apps you’re building**. To see only those, choose **Filter → Kind → App drafts**. Your document drafts are among your files.
 
 ## Check the location
 
@@ -43,4 +43,4 @@ In **Library → Alto cloud**, choose **New → Folder**. Use a file’s menu to
 
 Choose **Add to Home** on a file or folder for a shortcut. [Keep a board, PDF and checklist in one folder](07-project-folder.md) and share just the list.
 
-**Shared** lists files you share and ones shared with you. [Upload a file](05-upload.md), [choose who can edit](03-sharing.md) or [keep a separate copy](04-copies-and-trash.md#make-a-working-copy).
+Files you share and ones shared with you are in **Library** too. [Upload a file](05-upload.md), [choose who can edit](03-sharing.md) or [keep a separate copy](04-copies-and-trash.md#make-a-working-copy).

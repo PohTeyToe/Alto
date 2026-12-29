@@ -23,7 +23,7 @@ You share [individual files](07-project-folder.md#share-just-the-list). People c
 
 [Sign in](../01-start-here/02-sign-in.md) with the account the owner invited. On **Home**, check who invited you and whether you can view or edit. Choose **Accept** to open the file or **Decline** to dismiss the invitation.
 
-If you already have access, look in **Library → Shared**. If a file **isn’t shared with you**, check the account on screen. Choose **Switch account** if needed, or give the owner your [handle](../01-start-here/05-accounts.md#give-someone-your-handle) and ask for an invitation.
+If you already have access, look in **Library**. If a file **isn’t shared with you**, check the account on screen. Choose **Switch account** if needed, or give the owner your [handle](../01-start-here/05-accounts.md#give-someone-your-handle) and ask for an invitation.
 
 If you expect to [lose your connection](../01-start-here/04-devices.md#if-you-go-offline), accept the invitation and open the file while you’re online.
 

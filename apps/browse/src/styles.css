@@ -11,25 +11,33 @@
   height: 100px;
   padding-bottom: 60px;
 }
-/* The app's name, a menu, and Alto's, over the sidebar or before the app's. What is after it goes to the other end. */
+/* The app's name, and the folder that is open. What is after it goes to the other end. */
 .app-name {
   flex: 0 1 auto;
   min-width: 0;
   margin-right: auto;
-}
-button.app-name {
-  padding: 0 10px 0 8px;
+  gap: 4px;
+  padding: 0 10px 0 4px;
 }
 .app-name img {
   flex: none;
 }
-.app-name > .tb:last-child {
-  flex: 0 1 auto;
-  min-width: 0;
+.app-name > .tb {
+  padding: 0 6px;
+}
+.app-name > .tb:not(button) {
+  background: none;
 }
 .app-slash {
   flex: none;
   color: var(--ink-4);
+}
+.app-place {
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Search, an icon that opens into the field. Open, it gives way before the name does. */
 .search {
@@ -68,25 +76,6 @@ button.app-name {
   }
 }
 
-/* Its shape while it is read. */
-.you-wait {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 8px;
-}
-/* The sidebar's rows, before they are known. */
-.place-wait {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px;
-}
-.place-wait + .place-wait {
-  margin-top: 2px;
-}
 /* An item's menu button, and a gallery's Open. */
 .more-wait {
   display: grid;
@@ -131,16 +120,6 @@ button.app-name {
 .columns {
   flex: 1;
 }
-/* What the pane says above its things: Trash without the agent sessions that couldn't be read. */
-.pane-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 8px 16px;
-  color: var(--ink-2);
-}
-
 /* One thing: gray under the pointer and the keyboard, the selected one on the pick ground. */
 .tile,
 .item,
@@ -169,7 +148,7 @@ button.app-name {
   pointer-events: none;
 }
 /* What a dragged file would go into has the outline of what is selected. */
-:is(.tile, .item, .row, .column-row, .thumb, .column, .tree-row, .path-crumb > *)[data-over] {
+:is(.tile, .item, .row, .column-row, .thumb, .column, .path-crumb > *)[data-over] {
   box-shadow: inset 0 0 0 1.5px var(--navy);
 }
 /* The whole page is no one thing to outline: its ground takes the hover tone. */
@@ -421,7 +400,7 @@ wbr {
   mask-image: linear-gradient(to right, transparent, #000 20px);
   pointer-events: none;
 }
-/* A row is the sidebar's, in a table and in the columns. */
+/* A row is as high as a sidebar's, in a table and in the columns. */
 .row,
 .column-row {
   height: 32px;
@@ -588,20 +567,13 @@ wbr {
 .rows[data-line] .row {
   height: 48px;
 }
-/* In Trash: who gets in again with Put back, whole, on lines of its own. */
-.row-again {
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 16px;
-  text-wrap: pretty;
-}
-/* A row grows for that, and for all of where a found namesake is. */
-.rows .row:is(:has(.row-again), [data-namesake]) {
+/* A row grows for all of where a found namesake is. */
+.rows .row[data-namesake] {
   height: auto;
   min-height: 32px;
 }
 /* The room is in what grows it, so the row's ends stay as tall as it, over the columns under them. */
-.rows .row:is(:has(.row-again), [data-namesake]) > :not(.row-end) {
+.rows .row[data-namesake] > :not(.row-end) {
   padding-block: 6px;
 }
 .rows[data-line] .row-meta {

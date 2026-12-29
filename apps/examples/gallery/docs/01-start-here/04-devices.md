@@ -11,10 +11,10 @@ Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer.
 | Comes with your Alto account | Stays in the original browser |
 | --- | --- |
 | Files in **Alto cloud** and files shared with you there | Files under **This device** |
-| Your Home layout | [Editable apps](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) in **Library → App drafts** |
+| Your Home layout | [Editable apps](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) in **Library** |
 | The built-in AI key you saved to your account | A key you only saved on that device |
 
-Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library → Alto cloud** and **Shared**. Alto can’t recover a file that only existed on the old device.
+Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library**. Alto can’t recover a file that only existed on the old device.
 
 Once you’ve checked the change, you can put the first device away. A [coding agent running on your Mac](../03-ai-and-agents/05-agents.md#start-from-a-phone-or-browser) needs the Mac online if you want to reach it from your phone.
 

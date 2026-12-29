@@ -45,7 +45,7 @@ export const BROWSE_ENTRY = {
   id: "did:web:alto-os.com:apps:browse",
   name: "Library",
   category: "files",
-  description: "Your files on every host, as a file manager shows them: places in a sidebar, folders, search, Trash.",
+  description: "Your files, folders and apps on every host, on one page, with search and filters.",
   icon: "browse/icon.svg",
   publisher: "alto-os.com",
   feed: "browse/feed.json",

@@ -65,7 +65,7 @@ Choose **Show logs** to see each change. If a button does nothing, compare its `
 
 ## Put it on Home
 
-Choose **More → Add to home screen**. Go to **Home** and choose **Pocket tally** to try the installed copy. The draft is still in **Library → App drafts** in this browser.
+Choose **More → Add to home screen**. Go to **Home** and choose **Pocket tally** to try the installed copy. The draft is still in **Library** in this browser.
 
 For a second version, change the label to *Add two* and `points + 1` to `points + 2`. Check the preview, then choose **More → Update home screen app**. Until you do, the Home copy still adds one.
 

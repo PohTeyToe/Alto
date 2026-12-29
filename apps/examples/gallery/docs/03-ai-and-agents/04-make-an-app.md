@@ -24,7 +24,7 @@ Choose **Plan** to think through the next change first. Use **Edit** to apply it
 
 Open the draft’s **More** menu and choose **Add to home screen**. Later, choose **Update home screen app** to replace that copy with the edited version. Go to **Home** and open the app there to compare it with the draft.
 
-**The conversation can follow you to another device. The editable draft stays in this browser.** If the app card says **Deleted, or made in another browser**, look in **Library → App drafts** where you made it.
+**The conversation can follow you to another device. The editable draft stays in this browser.** If the app card says **Deleted, or made in another browser**, look in **Library** where you made it.
 
 ## Take the scorekeeper with you
 

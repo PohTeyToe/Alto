@@ -20,7 +20,7 @@ In a desktop browser, open developer tools. Use the frame selector in the consol
 Choose **Reload** in the app. If it fails again, note the error and its location.
 
 1. **Check the installed code.** On Home, right-click the app or touch and hold it. Choose **App info**, scroll to **Sandbox → Code** and open the file named in the error. The draft may already be different.
-2. **Fix the draft.** Open **Library → App drafts**, choose the app and compare the first error in **Show logs** with **Show code**.
+2. **Fix the draft.** Open **Library**, choose the app and compare the first error in **Show logs** with **Show code**.
 3. **Test the preview.** When it works, choose **More → Update home screen app**. Reopen the copy on Home to check it.
 
 **No error message?** Check these common causes.

@@ -9,17 +9,13 @@ import {
   ArrowUp02Icon,
   ArrowUpRight01Icon,
   Cancel01Icon,
-  Clock01Icon,
   CloudIcon,
-  Add01Icon,
   Copy01Icon,
   CursorRectangleSelection01Icon,
-  DashboardSquare01Icon,
   DashboardSquareAddIcon,
   Delete02Icon,
   Download01Icon,
   Edit02Icon,
-  PencilRulerIcon,
   PinIcon,
   FileAddIcon,
   Files01Icon,
@@ -47,8 +43,6 @@ import {
   SortByDown02Icon,
   SquareLock02Icon,
   TableIcon,
-  DiscoverCircleIcon,
-  Undo02Icon,
   UserAdd01Icon,
   UserMultipleIcon,
   ViewOffIcon,
@@ -56,12 +50,12 @@ import {
   Upload04Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
-import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
+import { alto, type FileIndex, type IndexedFile, type IndexedFolder } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
 import { channelName, AppInfo, AppInfoSkeleton, AppPicture, DOES, Fact, Facts, Part, PartSkeleton, Picture, Plate, STATES, SandboxSkeleton, Source, type Thing, Things, Tools, Verified, When, Words, connectsBy, mayIcon, sentence } from "alto-ui/app-info";
 import { logoOf } from "alto-ui/app-info/logos";
-import { FROMS, startsOn, toolCount, toolName, toolsKnown, eventsKnown, canSay, saidOf, isVerified, type AppConnection, type AppPermission, type ListedApp, type Told } from "alto-ui/app-info/says";
+import { startsOn, toolCount, toolName, toolsKnown, eventsKnown, canSay, saidOf, isVerified, type AppConnection, type AppPermission, type ListedApp, type Told } from "alto-ui/app-info/says";
 import { eventIcon, toolIcon } from "alto-ui/app-info/tool-icons";
 import { Avatar, AvatarGroup, Checkbox, cx, Icon, IconButton, Item, LikeButton, Line, ScrollFade, Menu, MODAL, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon, type Face } from "alto-ui/kit";
 import { drivePicture, folderPicture } from "alto-ui/folder";
@@ -70,10 +64,9 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { nameParts, shownExtension } from "alto-ui/file-kinds";
-import { canMove, canShare, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
+import { canMove, canShare, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
 import { FilePreview } from "./file-preview";
-import { STORE_NAME } from "../../../workers/dashboard/src/name";
 
 export type View = "icons" | "list" | "table" | "columns" | "gallery";
 /** What needs a page wide enough: on a narrower one they are the list. */
@@ -89,25 +82,19 @@ export const VIEWS: { value: View; label: string; icon: AnyIcon }[] = [
 /** A tap opens on a touch screen, where there is no double press. */
 export const touch = matchMedia("(hover: none)").matches;
 
-const LISTS = { library: LibraryIcon, recents: Clock01Icon, apps: DashboardSquare01Icon, drafts: PencilRulerIcon, home: Home01Icon, files: Files01Icon, shared: UserMultipleIcon, trash: Delete02Icon };
-/** What a place is: a list of its own, or a host (the device in the person's hands, the cloud, a computer of someone's) and its folders. */
+/** What a place is: Library, or a host (the device in the person's hands, the cloud, a computer of someone's) and its folders. */
 export function placeIcon(place: Place): AnyIcon {
-  if (place.at !== "folder") return LISTS[place.at];
+  if (place.at !== "folder") return LibraryIcon;
   if (place.folder) return Folder01Icon;
   return place.host === "device" ? (touch ? SmartPhone01Icon : LaptopIcon) : place.host === "cloud" ? CloudIcon : ServerStack01Icon;
 }
 
 /** How many there are of what loads (Browse `had`). `preview` and `sandbox`: whether what was selected had one. */
-export type Had = { here: number; pinned: number; hosts: number; apps: number; preview: boolean; sandbox?: boolean };
+export type Had = { here: number; preview: boolean; sandbox?: boolean };
 
 /** What the page is showing, and what can be done with it. */
 export interface Browse {
   index: FileIndex | undefined;
-  trash: TrashedFile[];
-  /** False while Trash is still being read. */
-  trashRead: boolean;
-  /** Trash couldn't be read. */
-  trashFailed: boolean;
   /** Why the files couldn't be listed. */
   failed: string | undefined;
   place: Place;
@@ -175,14 +162,11 @@ export interface Browse {
   /** The same for several at once. */
   moveAll: (entries: Entry[]) => void;
   removeAll: (entries: Entry[]) => void;
-  putBackAll: (entries: Entry[]) => void;
   /** Puts them all on Home, or takes them off it. */
   homeAll: (entries: Entry[], on: boolean) => void;
   forkAll: (files: IndexedFile[]) => void;
   downloadAll: (files: IndexedFile[]) => void;
   copyLinks: (files: IndexedFile[]) => void;
-  /** Adds apps that aren't here, and opens none. */
-  addApps: (apps: ListedApp[]) => void;
   /** Makes an app the person's own, as another one: Alto asks first, and opens it. */
   forkApp: (app: ListedApp) => void;
   share: (file: IndexedFile) => void;
@@ -190,14 +174,13 @@ export interface Browse {
   fork: (file: IndexedFile, into?: string) => void;
   download: (file: IndexedFile) => void;
   closeWeb: (file: IndexedFile) => void;
-  putBack: (file: TrashedFile) => void;
   /** Puts a file or a folder on Alto's Home, as an icon among the apps' that opens it. */
   addToHome: (entry: Entry) => void;
   /** Takes it off: it stays where it is. */
   offHome: (entry: Entry) => void;
-  /** Puts it in the sidebar's Pinned, here and in Alto's own, or takes it out. */
+  /** Puts it in the Pinned of Alto's sidebar, or takes it out. */
   pin: (entry: Entry, on: boolean) => void;
-  /** How many there were here, and of each part of the sidebar, when the page was last whole: for the shape of what is on its way. */
+  /** How many there were here when the page was last whole: for the shape of what is on its way. */
   had: Had;
   /** The files that were open in the right panel before a reload, by their ids, until they are listed. */
   coming: string[];
@@ -208,13 +191,6 @@ export interface Browse {
   showTab: (id: string) => void;
   openHere: (entry: FileEntry) => void;
   closeTab: (id: string) => void;
-  emptyTrash: () => void;
-  /** Opens Alto's Settings, over Browse. */
-  openSettings: () => void;
-  /** Alto's own pages, by the keys the shell opens them by: the menu under its name. */
-  openPage: (key: string, name: string) => void;
-  /** Opens Alto's store, from Applications, for a person who has it. */
-  openStore: (() => void) | undefined;
   /** Asks for a feed of the person's own for an app's updates. `done` throws why it can't be. */
   askFeed: (app: ListedApp, value: string, done: (url: string) => Promise<void>) => void;
   /** Asks for the dollars a day it may spend on AI. */
@@ -306,14 +282,10 @@ function EventGroup({ app, lead }: { app: ListedApp; lead?: boolean }) {
   );
 }
 
-/** Whether an app has a start page. One that isn't here says so with its tools. */
+/** Whether an app has a start page. */
 function StartPage({ app }: { app: ListedApp }) {
   const has = startsOn(app);
-  return (
-    <SkeletonReveal loading={has === undefined && !!app.away && !app.soon && toolCount(app) === undefined} skeleton={<Words width={24} />}>
-      {has === undefined ? null : has ? "Yes" : "No"}
-    </SkeletonReveal>
-  );
+  return has === undefined ? null : has ? "Yes" : "No";
 }
 /** A few faces or icons, on their way. */
 const GroupWait = () => <Skeleton width={54} height={20} radius={10} />;
@@ -385,11 +357,10 @@ function SharedMark({ entry, brief, lead }: { entry: Entry; brief?: boolean; lea
   );
 }
 
-const kindOf = (entry: Entry) => (entry.kind === "location" ? "Location" : entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "draft" ? "Draft app" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
+const kindOf = (entry: Entry) => (entry.kind === "location" ? "Location" : entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "draft" ? "Draft app" : fileKind(entry.file));
 /** The same for Details, where the app a file is of has a row of its own. */
-const typeOf = (entry: Entry) => (entry.kind === "file" && isDraft(entry.file) ? "Draft" : "file" in entry && !opensInTrash(entry) ? "File" : kindOf(entry));
-const addedOf = ({ added }: ListedApp) => (added === undefined ? "not added" : ago(added));
-const openedOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.away ? addedOf(entry.app) : `added ${addedOf(entry.app)}`) : entry.kind === "draft" ? `edited ${ago(entry.draft.edited)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
+const typeOf = (entry: Entry) => (entry.kind === "file" && isDraft(entry.file) ? "Draft" : entry.kind === "file" ? "File" : kindOf(entry));
+const openedOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.added === undefined ? "not added" : `added ${ago(entry.app.added)}`) : entry.kind === "draft" ? `edited ${ago(entry.draft.edited)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
 /** A file's size, or how much there is in a folder or of an app: nothing while there may be more. */
 function sizeOf(index: FileIndex, entry: Entry): string {
   if ("folder" in entry) return !isCounted(index, entry.folder.host) ? "" : items(countIn(index, entry.folder));
@@ -400,7 +371,6 @@ function sizeOf(index: FileIndex, entry: Entry): string {
 /** What a list in the Info panel says at a thing's end: how large it is and when it last changed, else was opened, as far as that is known, or else where it is. */
 function endOf(index: FileIndex, entry: Entry): string {
   if (entry.kind === "app" || entry.kind === "draft") return sentence(openedOf(entry));
-  if (entry.kind === "trashed") return `Deleted ${ago(entry.file.deleted)}`;
   const at = entry.kind === "file" ? (changedAt(entry.file) ?? entry.file.at) : undefined;
   const known = [sizeOf(index, entry), at === undefined ? "" : ago(at)].filter(Boolean).join(" · ");
   if (known) return sentence(known);
@@ -408,28 +378,19 @@ function endOf(index: FileIndex, entry: Entry): string {
   const holder = holderOf(index, entry);
   return holder ? whereIs(index, holder) : "";
 }
-const leftOf = (file: TrashedFile) => {
-  const days = daysLeft(file.purgeAt);
-  return `${days} ${days === 1 ? "day" : "days"}`;
-};
-
-/** Whether this is Applications, where every thing is one, so each says what it does instead. */
-const inApps = (b: Browse) => b.place.at === "apps" && !b.query;
-const inDrafts = (b: Browse) => b.place.at === "drafts" && !b.query;
 const whereOf = (b: Browse, entry: Entry) => {
   const at = b.gathered && holderOf(b.index!, entry);
   return at ? whereIs(b.index!, at) : undefined;
 };
 /** What a thing is, or where it is in a place that gathers them. */
-const whatOf = (b: Browse, entry: Entry) =>
-  entry.kind === "app" ? (inApps(b) && entry.app.description) || (b.gathered ? "Applications" : kindOf(entry)) : entry.kind === "draft" ? (entry.draft.added ? "In your apps" : inDrafts(b) || inApps(b) ? "Not in your apps yet" : kindOf(entry)) : whereOf(b, entry) ?? kindOf(entry);
+const whatOf = (b: Browse, entry: Entry) => (b.gathered && entry.kind === "app" ? "Applications" : entry.kind === "draft" && entry.draft.added ? "In your apps" : (whereOf(b, entry) ?? kindOf(entry)));
 
 // --- A table's columns
 
-type ColumnId = "from" | "what" | "about" | "author" | "category" | "people" | "link" | "start" | "tools" | "events" | "permissions" | "limit" | "connections" | "dependencies" | "size" | "date" | "version" | "updates" | "channel" | "served" | "source" | "did" | "left";
+type ColumnId = "from" | "what" | "about" | "author" | "category" | "people" | "link" | "start" | "tools" | "events" | "permissions" | "limit" | "connections" | "dependencies" | "size" | "date" | "version" | "updates" | "channel" | "served" | "source" | "did";
 /** How the person likes a table's columns: in which order, and without which. The name is always first. */
 export type TableColumns = { order: ColumnId[]; off: ColumnId[] };
-export const COLUMNS: TableColumns = { order: ["from", "what", "about", "author", "category", "people", "link", "start", "tools", "events", "permissions", "limit", "connections", "dependencies", "size", "date", "version", "updates", "channel", "served", "source", "did", "left"], off: [] };
+export const COLUMNS: TableColumns = { order: ["from", "what", "about", "author", "category", "people", "link", "start", "tools", "events", "permissions", "limit", "connections", "dependencies", "size", "date", "version", "updates", "channel", "served", "source", "did"], off: [] };
 
 /** How many things a table may have on a page. "all" is one page of everything. */
 export const PAGE_SIZES = ["10", "25", "50", "100", "all"] as const;
@@ -458,15 +419,11 @@ function orderOf({ columns }: Browse): ColumnId[] {
 
 /** Every column there is to have here, in the person's order, after the name. */
 function columnsOf(b: Browse): Column[] {
-  const trash = b.place.at === "trash" && !b.query;
   const { sorts } = b;
   const sort = (by: SortBy) => sorts.find((s) => s.value === by);
-  // Where a thing is, and what an app does, take more room than a kind.
-  const more = b.gathered || inApps(b) || inDrafts(b);
   const listed = listsApps(b.place, b.query);
-  // Where apps are listed, once the shell says which have a start page. One that isn't here says so with its tools.
-  const others = b.entries.some((e) => e.kind === "app" && e.app.away) || (inApps(b) && !!b.index && othersComing(b.index));
-  const apps = listed && (!b.index || others || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
+  // Once the shell says which have a start page.
+  const apps = listed && (!b.index || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
   /** What Info says of an app, a column each, wherever apps are listed. */
   const ofApp = (id: ColumnId, label: string, least: number, cell: (app: ListedApp, entry: Entry, lead?: boolean) => ReactNode, more?: Partial<Column>): Column => ({ id, label, least, track: `${least}px`, cell: (entry, lead) => entry.kind === "app" && cell(entry.app, entry, lead), ...more });
   const told = (what: Told, ...columns: Column[]) => (!b.index || says(what, b.index) ? columns : []);
@@ -474,8 +431,7 @@ function columnsOf(b: Browse): Column[] {
     !listed
       ? []
       : [
-          // In Applications it is what a row says first.
-          ...(inApps(b) ? [] : [ofApp("about", "About", 240, (app) => app.description)]),
+          ofApp("about", "About", 240, (app) => app.description),
           ofApp("author", "Author", 144, () => "", { sort: sort("author"), filter: ["author"], cell: (entry) => <Author entry={entry} /> }),
           ofApp("category", "Category", 112, (app) => app.category, { sort: sort("category"), filter: ["category"] }),
           ...(!b.index || saysTools(b.index) ? [ofApp("events", "Events", 112, (app, _, lead) => <EventGroup app={app} lead={lead} />)] : []),
@@ -492,7 +448,7 @@ function columnsOf(b: Browse): Column[] {
             ofApp("updates", "Updates", 112, (app) => <Says what="updates" app={app} width={64}>{updateWord}</Says>, { filter: ["updates"] }),
             ofApp("channel", "Channel", 88, (app) => <Says what="updates" app={app}>{(u) => u.channel && channelName(u.channel)}</Says>),
           ),
-          ofApp("served", "Served by", 208, (app) => app.servedBy ?? (app.source !== undefined && !app.away ? "This device" : "")),
+          ofApp("served", "Served by", 208, (app) => app.servedBy ?? (app.source !== undefined ? "This device" : "")),
           ofApp("source", "Source DID", 264, (app) => app.source),
           ofApp("did", "App ID", 264, (app) => app.did),
         ];
@@ -501,36 +457,32 @@ function columnsOf(b: Browse): Column[] {
     listed && (!b.index || saysFrom(b.index, b.entries)) ? { id: "from", label: "Source", sort: sort("from"), filter: ["from"], least: 80, track: "80px", cell: (entry) => <Source from={fromOf(entry)!} /> } : undefined,
     {
       id: "what",
-      label: inApps(b) ? "About" : inDrafts(b) ? "Status" : b.gathered ? "Where" : "Kind",
+      label: b.gathered ? "Where" : "Kind",
       sort: sort("kind"),
-      filter: inApps(b) || inDrafts(b) ? undefined : b.gathered ? ["host"] : ["kind", "app"],
-      least: inApps(b) ? 240 : more ? 140 : 132,
-      track: more ? "minmax(0, 0.8fr)" : "132px",
-      cell: (entry) => (trash ? kindOf(entry) : whatOf(b, entry)),
+      filter: b.gathered ? ["host"] : ["kind", "app"],
+      least: b.gathered ? 140 : 132,
+      track: b.gathered ? "minmax(0, 0.8fr)" : "132px",
+      cell: (entry) => whatOf(b, entry),
     },
-    ...(trash || inApps(b) || inDrafts(b)
-      ? []
-      : [
-          { id: "people" as const, label: "People", filter: ["people" as const, "sharing" as const], least: 104, track: "104px", cell: (entry: Entry, lead?: boolean) => <SharedWith entry={entry} lead={lead} /> },
-          {
-            id: "link" as const,
-            label: "Link",
-            least: 72,
-            track: "72px",
-            cell: (entry: Entry) =>
-              entry.kind === "file" &&
-              hasLink(entry.file) && (
-                <Tip label="Anyone with the link can open it" side="top">
-                  <span className="by-link">
-                    <Icon name={Link01Icon} size={14} />
-                    Anyone
-                  </span>
-                </Tip>
-              ),
-          },
-        ]),
+    { id: "people", label: "People", filter: ["people", "sharing"], least: 104, track: "104px", cell: (entry: Entry, lead?: boolean) => <SharedWith entry={entry} lead={lead} /> },
+    {
+      id: "link",
+      label: "Link",
+      least: 72,
+      track: "72px",
+      cell: (entry: Entry) =>
+        entry.kind === "file" &&
+        hasLink(entry.file) && (
+          <Tip label="Anyone with the link can open it" side="top">
+            <span className="by-link">
+              <Icon name={Link01Icon} size={14} />
+              Anyone
+            </span>
+          </Tip>
+        ),
+    },
     apps ? { id: "start", label: "Start page", filter: ["start"], least: 72, track: "72px", cell: (entry) => entry.kind === "app" && <StartPage app={entry.app} /> } : undefined,
-    listed && (!b.index || (saysTools(b.index) && (others || !!appsOf(b.index)?.length))) ? { id: "tools", label: "Tools", filter: ["tools"], least: 112, track: "112px", cell: (entry, lead) => entry.kind === "app" && <ToolGroup app={entry.app} lead={lead} /> } : undefined,
+    listed && (!b.index || (saysTools(b.index) && !!appsOf(b.index)?.length)) ? { id: "tools", label: "Tools", filter: ["tools"], least: 112, track: "112px", cell: (entry, lead) => entry.kind === "app" && <ToolGroup app={entry.app} lead={lead} /> } : undefined,
     sort("size") && { id: "size", label: sort("size")!.label, sort: sort("size"), filter: ["size"], least: 72, track: "72px", cell: (entry) => sizeOf(b.index!, entry) },
     {
       id: "date",
@@ -539,9 +491,8 @@ function columnsOf(b: Browse): Column[] {
       filter: ["date"],
       least: 128,
       track: "128px",
-      cell: (entry) => sentence(entry.kind === "trashed" ? ago(entry.file.deleted) : entry.kind === "app" && inApps(b) ? addedOf(entry.app) : entry.kind === "draft" && inDrafts(b) ? ago(entry.draft.edited) : openedOf(entry)),
+      cell: (entry) => sentence(openedOf(entry)),
     },
-    trash ? { id: "left", label: "Gone for good in", least: 128, track: "128px", cell: (entry) => (entry.kind === "trashed" ? leftOf(entry.file) : "") } : undefined,
   ];
   return orderOf(b).flatMap((id) => all.find((c) => c?.id === id) ?? []);
 }
@@ -568,8 +519,7 @@ function useColumns(b: Browse, table: RefObject<HTMLElement | null>) {
 }
 
 /** The same in one line, where there are no columns: in the list, a table with little room, and the gallery. */
-const lineOf = (b: Browse, entry: Entry): string =>
-  (inApps(b) ? [fromOf(entry) && FROMS[fromOf(entry)!], whatOf(b, entry), entry.kind === "draft" && openedOf(entry)] : entry.kind === "trashed" ? [kindOf(entry), `deleted ${ago(entry.file.deleted)}`, `${leftOf(entry.file)} left`] : [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)]).filter(Boolean).join(" · ");
+const lineOf = (b: Browse, entry: Entry): string => [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)].filter(Boolean).join(" · ");
 
 // --- The menus. The bar has each of them, and a right press on the page all of them; a right press on a thing, and the
 // "…" at the end of its row, have what can be done with it.
@@ -712,7 +662,7 @@ function HomeItem({ entry, thing }: { entry: Entry; thing: object }) {
 }
 
 /** Whether it can be pinned: a file, a folder or an app, with a shell that keeps them. */
-const canPin = (index: FileIndex, entry: Entry) => !!pinsIn(index) && (entry.kind === "file" || entry.kind === "folder" || (entry.kind === "app" && !entry.app.away));
+const canPin = (index: FileIndex, entry: Entry) => !!pinsIn(index) && (entry.kind === "file" || entry.kind === "folder" || entry.kind === "app");
 
 function PinItem({ entry }: { entry: Entry }) {
   const b = useBrowse();
@@ -725,7 +675,7 @@ function PinItem({ entry }: { entry: Entry }) {
   );
 }
 
-/** Takes it away, in the word for it. Alto asks first, or Browse for what is in Trash; an empty folder just goes. */
+/** Takes it away, in the word for it. Alto asks first; an empty folder just goes. */
 function DropItem({ entry }: { entry: Entry }) {
   const b = useBrowse();
   const word = dropWord(entry);
@@ -740,25 +690,9 @@ function DropItem({ entry }: { entry: Entry }) {
 }
 const dropIcon = (word: string) => (word === "Leave" ? Logout03Icon : Delete02Icon);
 
-/** Under Put back in a menu: who it lets in again. */
-function Back({ entries }: { entries: Entry[] }) {
-  const again = backTo(entries);
-  return again ? <p className="menu-label">{again}</p> : null;
-}
-
 function EntryItems({ entry }: { entry: Entry }) {
   const b = useBrowse();
   const index = b.index!;
-  if (entry.kind === "trashed")
-    return (
-      <>
-        {opensInTrash(entry) && <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>}
-        <Item icon={Undo02Icon} onSelect={() => b.putBack(entry.file)}>Put back</Item>
-        <Back entries={[entry]} />
-        <InfoItem select={entry.id} />
-        <DropItem entry={entry} />
-      </>
-    );
   if (entry.kind === "location")
     return (
       <>
@@ -783,7 +717,6 @@ function EntryItems({ entry }: { entry: Entry }) {
     return (
       <>
         <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
-        {!inDrafts(b) && <Item icon={placeIcon({ at: "drafts" })} onSelect={() => b.go({ at: "drafts" }, entry.id)}>Show in App drafts</Item>}
         <InfoItem select={entry.id} />
       </>
     );
@@ -791,8 +724,6 @@ function EntryItems({ entry }: { entry: Entry }) {
     return (
       <>
         <Item icon={ArrowUpRight01Icon} shortcut="enter" disabled={entry.app.soon} end={entry.app.soon && "No build yet"} onSelect={() => b.open(entry)}>Open</Item>
-        {entry.app.away && !entry.app.soon && <Item icon={Add01Icon} onSelect={() => b.addApps([entry.app])}>Add to your apps</Item>}
-        {!inApps(b) && <Item icon={DashboardSquare01Icon} onSelect={() => b.go({ at: "apps" }, entry.id)}>Show in Applications</Item>}
         <InfoItem select={entry.id} />
         <HomeItem entry={entry} thing={entry.app} />
         <PinItem entry={entry} />
@@ -837,7 +768,6 @@ function PlaceItems() {
   return (
     <>
       <NewItems named />
-      {b.openStore && <Item icon={DiscoverCircleIcon} onSelect={b.openStore}>Open {STORE_NAME}</Item>}
       <Line />
       <Sub icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" width={180}>
         <ViewItems />
@@ -856,12 +786,6 @@ function PlaceItems() {
       <Line />
       <InfoItem select="" />
       {b.view !== "gallery" && b.entries.length > 1 && <Item icon={CursorRectangleSelection01Icon} shortcut="mod+a" onSelect={() => b.mark(b.entries.map((e) => e.id))}>Select all</Item>}
-      {b.place.at === "trash" && b.trash.length > 0 && (
-        <>
-          <Line />
-          <Item icon={Delete02Icon} danger onSelect={b.emptyTrash}>Empty Trash…</Item>
-        </>
-      )}
     </>
   );
 }
@@ -892,21 +816,14 @@ function useDoings(entries: Entry[]): Doing[] {
     danger: true,
     run: () => (only ? b.remove(only) : b.removeAll(entries)),
   };
-  if (entries.every((e) => e.kind === "trashed")) return [{ icon: Undo02Icon, label: "Put back", word: "Put back", run: () => b.putBackAll(entries) }, dropping];
   const kept = pinsIn(index);
   const pinnable = entries.filter((e) => canPin(index, e));
   const on = pinnable.length > 0 && pinnable.every((e) => kept!.includes(e.id));
-  // In Applications nothing moves, and what isn't here can be added.
-  const apps = entries.flatMap((e) => (e.kind === "app" ? [e.app] : []));
-  const adding = apps.filter((a) => a.away && !a.soon);
-  const adds = b.place.at === "apps" && entries.every((e) => e.kind === "app" || e.kind === "draft");
   return [
     ...(kept
       ? [{ icon: PinIcon, label: on ? "Unpin" : "Pin", word: on ? "Unpin" : "Pin", not: pinnable.length ? undefined : "Only files, folders and apps can be pinned", run: () => pinnable.forEach((e) => kept.includes(e.id) === on && b.pin(e, !on)) }]
       : []),
-    adds
-      ? { icon: Add01Icon, label: "Add to your apps", word: "Add", not: adding.length ? undefined : apps.some((a) => a.soon) ? "It has no build yet" : apps.length ? "Already in your apps" : "A draft is added from its own page", run: () => b.addApps(adding) }
-      : { icon: FolderExportIcon, label: "Move to…", word: "Move", not: sharedTargets(index, entries) ? undefined : movesNot(index, entries), run: () => (only ? b.move(only) : b.moveAll(entries)) },
+    { icon: FolderExportIcon, label: "Move to…", word: "Move", not: sharedTargets(index, entries) ? undefined : movesNot(index, entries), run: () => (only ? b.move(only) : b.moveAll(entries)) },
     dropping,
   ];
 }
@@ -932,7 +849,6 @@ function SeveralItems({ entries }: { entries: Entry[] }) {
       {!panels.isOpen("right") && <Item icon={InformationCircleIcon} onSelect={() => (b.showTab(""), panels.toggle("right"))}>Get info</Item>}
       {homes.length > 0 && <Item icon={Home01Icon} end={part(homes)} onSelect={() => b.homeAll(homes, !off)}>{off ? "Remove from Home" : "Add to Home"}</Item>}
       {doings.map((d) => !d.danger && !d.not && <Item key={d.label} icon={d.icon} end={d.icon === PinIcon ? part(entries.filter((e) => canPin(index, e))) : undefined} onSelect={d.run}>{d.label}</Item>)}
-      <Back entries={entries} />
       {mine.length > 0 && <Item icon={Copy01Icon} end={part(mine)} onSelect={() => b.forkAll(mine)}>Duplicate</Item>}
       {mine.length > 0 && downloadsFiles(index) && <Item icon={Download01Icon} disabled={!exported.length} end={exported.length ? part(exported) : NO_EXPORT} onSelect={() => b.downloadAll(exported)}>Export data (.zip)</Item>}
       {linked.length > 0 && <Item icon={Link01Icon} end={part(linked)} onSelect={() => b.copyLinks(linked)}>{linked.length > 1 ? "Copy file addresses" : "Copy file address"}</Item>}
@@ -970,7 +886,7 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
   const narrow = useNarrow();
   const on = b.markedIds.has(entry.id);
   /** Whether a press opens it at once: a tap, on a touch screen. */
-  const taps = touch && !tapPicks && entry.kind !== "trashed";
+  const taps = touch && !tapPicks;
   /** Whether a press takes it in among the selected, or lets it go: with Shift or ⌘, and not in the gallery, which shows one. */
   const turns = (e: MouseEvent) => chooses(e) && b.view !== "gallery" && b.entries.includes(entry);
   const pick = () => {
@@ -1130,7 +1046,6 @@ function MoreButton({ entry, lead, option }: { entry: Entry; lead: boolean; opti
 function ListItem({ entry, lead }: { entry: Entry; lead: boolean }) {
   const b = useBrowse();
   const option = useRef<HTMLDivElement>(null);
-  const again = backTo([entry]);
   return (
     <div className="item" data-namesake={b.namesakes?.has(entry.id) || undefined} ref={option} {...useOption(entry, lead)}>
       <Glyph entry={entry} size={36} />
@@ -1141,8 +1056,7 @@ function ListItem({ entry, lead }: { entry: Entry; lead: boolean }) {
           </span>
           <SharedMark entry={entry} lead={lead} />
         </span>
-        <span className="item-line">{(!inApps(b) && entry.kind === "app" && entry.app.description) || lineOf(b, entry)}</span>
-        {again && <span className="row-again">{again}</span>}
+        <span className="item-line">{(entry.kind === "app" && entry.app.description) || lineOf(b, entry)}</span>
       </span>
       <MoreButton entry={entry} lead={lead} option={option} />
     </div>
@@ -1169,7 +1083,6 @@ function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; colu
   const b = useBrowse();
   const option = useRef<HTMLDivElement>(null);
   const on = b.markedIds.has(entry.id);
-  const again = backTo([entry]);
   return (
     <div className="row" data-namesake={b.namesakes?.has(entry.id) || undefined} ref={option} {...useOption(entry, lead)}>
       <span className="row-start">
@@ -1188,7 +1101,6 @@ function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; colu
             {line && <SharedMark entry={entry} lead={lead} />}
           </span>
           <span className="row-meta">{lineOf(b, entry)}</span>
-          {again && <span className="row-again">{again}</span>}
         </span>
       </span>
       </span>
@@ -1438,7 +1350,7 @@ function ColumnRow({ entry, lead, column, open }: { entry: Entry; lead: boolean;
 
 /**
  * Columns: the host's top, then each folder on the way down to this one, then what the selected thing holds: a folder's
- * things. A list of its own (Library, Recents, what Search found) is one column, and a folder selected in it the next.
+ * things. A list of its own (Library, what Search found) is one column, and a folder selected in it the next.
  */
 function Columns() {
   const b = useBrowse();
@@ -1498,12 +1410,12 @@ function Thumb({ entry, lead, shown }: { entry: Entry; lead: boolean; shown: boo
   );
 }
 
-/** What a double press does, or the way out of Trash. */
+/** What a double press does. */
 function MainButton({ entry, className }: { entry: Entry; className: string }) {
   const b = useBrowse();
   return (
-    <button type="button" className={className} disabled={entry.kind === "app" && entry.app.soon} onClick={() => (entry.kind === "trashed" ? b.putBack(entry.file) : b.open(entry))}>
-      {entry.kind === "trashed" ? "Put back" : "Open"}
+    <button type="button" className={className} disabled={entry.kind === "app" && entry.app.soon} onClick={() => b.open(entry)}>
+      Open
     </button>
   );
 }
@@ -1543,7 +1455,6 @@ function Gallery() {
           <SharedMark entry={shown} lead />
         </span>
         <MainButton entry={shown} className="outline-btn" />
-        {backTo([shown]) && <p>{backTo([shown])}</p>}
       </div>
       <div className="gallery-strip" ref={strip}>
         <ScrollFade x>
@@ -1608,7 +1519,7 @@ export function LiveFile({ address, away = false }: { address: string; away?: bo
   return <div ref={slot} className="preview-live" data-aside={aside || undefined} />;
 }
 
-/** Whether it is in the sidebar's Pinned, and a press away from it. */
+/** Whether it is in the Pinned of Alto's sidebar, and a press away from it. */
 function PinToggle({ entry }: { entry: Entry }) {
   const b = useBrowse();
   const on = pinsIn(b.index!)!.includes(entry.id);
@@ -1719,11 +1630,10 @@ function InfoOfApp({ entry }: { entry: Extract<Entry, { kind: "app" }> }) {
       live={(away) => <LiveFile address={`try:${app.key}`} away={away} />}
       open={() => b.open(entry)}
       pin={canPin(index, entry) ? { on: pinsIn(index)!.includes(entry.id), set: (on) => b.pin(entry, on) } : undefined}
-      home={(!app.away || app.otherDevice) && !app.tucked ? { on: onHome(app), set: movesAppsHome(index) ? (on) => (on ? b.addToHome(entry) : b.offHome(entry)) : undefined } : undefined}
-      add={app.away && !app.soon ? () => b.addApps([app]) : undefined}
+      home={!app.tucked ? { on: onHome(app), set: movesAppsHome(index) ? (on) => (on ? b.addToHome(entry) : b.offHome(entry)) : undefined } : undefined}
       fork={app.forkable && (() => b.forkApp(app))}
       remove={app.drop && (() => b.remove(entry))}
-      onApp={(key) => (b.go({ at: "apps" }, key), closeSheet())}
+      onApp={(key) => (b.go({ at: "library" }, key), closeSheet())}
       askLimit={(value, done) => b.askLimit(app, value, done)}
       askFeed={(value, done) => b.askFeed(app, value, done)}
       onInstalled={b.load}
@@ -1821,7 +1731,6 @@ function SeveralInfo({ entries }: { entries: Entry[] }) {
         <div>
           <h3>{items(entries.length)} selected</h3>
           <p>{countOf(entries)}</p>
-          {backTo(entries) && <p>{backTo(entries)}</p>}
         </div>
       </header>
       <ScrollFade className="info-about">
@@ -1863,7 +1772,7 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
     );
   /** What its double press does. With nothing picked it is the place that is open already. */
   const main = picked && (
-    <Fact name={entry.kind === "trashed" ? "Take out of Trash" : entry.kind === "file" ? `Open in ${entry.file.app.name}` : `Open ${entry.kind}`} note={backTo([entry])}>
+    <Fact name={entry.kind === "file" ? `Open in ${entry.file.app.name}` : `Open ${entry.kind}`}>
       <MainButton entry={entry} className="outline-btn" />
     </Fact>
   );
@@ -1872,37 +1781,12 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
     const here = appsOf(index)?.find((a) => a.did === of.did);
     return (
       <Fact name="App" note={note}>
-        <Goes icon={<AppPicture app={of} size={16} />} onClick={here && (() => b.go({ at: "apps" }, here.key))}>
+        <Goes icon={<AppPicture app={of} size={16} />} onClick={here && (() => b.go({ at: "library" }, here.key))}>
           {of.name}
         </Goes>
       </Fact>
     );
   };
-  if (entry.kind === "trashed") {
-    const f = entry.file;
-    return (
-      <>
-        {picked && (
-          <Facts label="Actions">
-            {main}
-            {opensInTrash(entry) && (
-              <Fact name="Read it in Agents">
-                <button type="button" className="outline-btn" onClick={() => b.open(entry)}>
-                  Open
-                </button>
-              </Fact>
-            )}
-          </Facts>
-        )}
-        <Facts label="Details">
-          {type}
-          {!opensInTrash(entry) && app(f.app)}
-          <When name="Deleted" at={f.deleted} />
-          <Fact name="Gone for good">In {leftOf(f)}</Fact>
-        </Facts>
-      </>
-    );
-  }
   if (entry.kind === "location") {
     const { host } = entry.folder;
     const you = accountOn(index, host);
@@ -2194,7 +2078,7 @@ function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, lea
               {shown.map(({ id }, at) => (
                 <span key={id} className="row-cell">
                   {/* Few files are shared, so few rows have anything there. */}
-                  {id === "from" ? <Skeleton width={i % 3 ? 56 : 44} height={20} radius={6} /> : GROUPED.includes(id) ? (id === "people" ? i % 4 === 1 : id !== "tools" || inApps(b) || i % 3 === 0) && <GroupWait /> : id === "link" ? i % 4 === 1 && <Words width={62} /> : id === "start" ? (inApps(b) || i % 3 === 0) && <Words width={20} /> : <Words width={NARROW.includes(id) ? 40 : wide(i + at, 60, 10)} />}
+                  {id === "from" ? <Skeleton width={i % 3 ? 56 : 44} height={20} radius={6} /> : GROUPED.includes(id) ? (id === "people" ? i % 4 === 1 : id !== "tools" || i % 3 === 0) && <GroupWait /> : id === "link" ? i % 4 === 1 && <Words width={62} /> : id === "start" ? i % 3 === 0 && <Words width={20} /> : <Words width={NARROW.includes(id) ? 40 : wide(i + at, 60, 10)} />}
                 </span>
               ))}
               {more}
@@ -2211,7 +2095,7 @@ function Nothing() {
   const b = useBrowse();
   const place = b.place;
   const index = b.index!;
-  const missing = unlisted(index, place, b.query) ?? (place.at === "trash" && !b.query ? (b.trashFailed ? `Couldn't list the files on ${hostLabel(index, "cloud")}.` : trashUnread(b.trash)) : undefined);
+  const missing = unlisted(index, place, b.query);
   if (b.total)
     return (
       <>
@@ -2235,35 +2119,9 @@ function Nothing() {
       </>
     );
   if (b.query) return <p>Nothing matches “{b.query.trim()}”. Search looks at names, not at what is in files.</p>;
-  if (place.at === "apps")
-    return (
-      <>
-        <p>Apps you add to Alto show up here.</p>
-        {b.openStore && (
-          <button type="button" className="outline-btn" onClick={b.openStore}>
-            Open {STORE_NAME}
-          </button>
-        )}
-      </>
-    );
-  if (place.at === "drafts")
-    return (
-      <>
-        <p>Apps you're making show up here.</p>
-        {makesApps(b.index!) && (
-          <button type="button" className="outline-btn" onClick={b.newApp}>
-            New app
-          </button>
-        )}
-      </>
-    );
-  if (place.at === "home") return <p>Nothing is on Home. Add to Home, in the menu of a file, a folder or an app, puts it here.</p>;
-  if (place.at === "recents") return <p>Files you open show up here.</p>;
-  if (place.at === "shared") return <p>Files shared with you, and the ones you share, show up here.</p>;
-  if (place.at === "trash") return <p>Trash is empty.</p>;
   return (
     <>
-      <p>{place.at === "library" || place.at === "files" ? "No files yet." : place.folder ? "This folder is empty." : `No files on ${placeName(b.index, place)} yet.`}</p>
+      <p>{place.at === "library" ? "No files yet." : place.folder ? "This folder is empty." : `No files on ${placeName(b.index, place)} yet.`}</p>
       {b.newFile && (
         <button type="button" className="outline-btn" onClick={b.newFile}>
           New file
@@ -2359,14 +2217,6 @@ export function Pane() {
                 onClick={(e: MouseEvent) => void ((e.target as Element).closest("[data-id], button, a") || b.select(""))}
                 {...(here && b.view !== "columns" ? b.dropOn("pane", here.host, here.folder) : {})}
               >
-                {b.entries.length > 0 && b.place.at === "trash" && !b.query && trashUnread(b.trash) && (
-                  <p className="pane-note" role="status">
-                    {trashUnread(b.trash)}{" "}
-                    <button type="button" className="outline-btn" onClick={b.load}>
-                      Try again
-                    </button>
-                  </p>
-                )}
                 {!b.entries.length && (b.total > 0 || !(here && b.view === "columns")) ? (
                   <div className="alone">
                     <Nothing />

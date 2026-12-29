@@ -1,15 +1,14 @@
-// What Browse shows, from alto.files.all(): the places in its sidebar (Library, Recents, Applications, App drafts, Home,
-// Files, Shared, Trash, and each host), and what is in one of them. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
-import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
+// What Browse shows, from alto.files.all(): Library, which is everything the person has, or a folder of it. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
+import { alto, type FileIndex, type IndexedFile, type IndexedFolder } from "@alto-os/sdk";
 import { shownEnding } from "alto-ui/file-kinds";
 import { findByName } from "alto-ui/find";
-import { byName, canMove, folderOf, moveTargets as targetsOn, pathTo, sharedHow, sharesAgain, type BackTo } from "alto-ui/files";
+import { byName, canMove, folderOf, moveTargets as targetsOn, pathTo, sharedHow } from "alto-ui/files";
 import { answerWith, FROMS, saidOf, startsOn, toolCount, type AppUpdates, type From, type ListedApp, type Said, type Told } from "alto-ui/app-info/says";
 
 answerWith((key) => alto.files.openInApp(key));
 
-/** Where the pane is: one of the sidebar's lists, or a folder on a host ("" is the host's top). Library is everything, Home what is on Alto's Home, and Files every host's top as one. */
-export type Place = { at: "library" } | { at: "recents" } | { at: "apps" } | { at: "drafts" } | { at: "home" } | { at: "files" } | { at: "shared" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
+/** Where the pane is: Library, which is everything, or a folder on a host ("" is the host's top). */
+export type Place = { at: "library" } | { at: "folder"; host: string; folder: string };
 export type FolderPlace = Extract<Place, { at: "folder" }>;
 export type SortBy = "name" | "kind" | "from" | "author" | "category" | "size" | "date";
 /** What things are in order of. Sizes and dates run from the largest and the newest; `back`: the other way. */
@@ -21,14 +20,12 @@ export interface Order {
 /** The apps here. Undefined from an older shell, which says neither them nor what is on Home. */
 export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).apps;
 export const fromOf = (entry: Entry): From | undefined => (entry.kind === "draft" ? "draft" : entry.kind === "app" ? entry.app.from : undefined);
-/** The store's and the repository's apps, and those on the person's Home from other devices, that aren't here. */
-const otherApps = (index: FileIndex) => ((index as { otherApps?: ListedApp[] }).otherApps ?? []).map((app): ListedApp => ({ ...app, away: true }));
-/** Whether the lists of them are still being read (the shell's `otherAppsComing`): the ones they bring go after what is there (joining). */
+/** Whether the lists that say where the apps here are from are still being read (the shell's `otherAppsComing`). */
 export const othersComing = (index: FileIndex) => (index as { otherAppsComing?: true }).otherAppsComing === true;
-/** Whether any of these says where it is from, or may yet: the same lists say it of the apps here. */
+/** Whether any of these says where it is from, or may yet. */
 export const saysFrom = (index: FileIndex, entries: Entry[]) => !entries.length || othersComing(index) || entries.some(fromOf);
 /** Whether an app's icon can be put on Home, or taken off. */
-export const homeable = (index: FileIndex, app: ListedApp) => movesAppsHome(index) && !app.tucked && (!app.away || !!app.otherDevice);
+export const homeable = (index: FileIndex, app: ListedApp) => movesAppsHome(index) && !app.tucked;
 /** An app being made here (the shell's `drafts`, in no SDK type yet). */
 export interface ListedDraft {
   /** What alto.files.openInApp() opens it by. */
@@ -42,10 +39,6 @@ export interface ListedDraft {
 }
 /** The drafts here. Undefined from an older shell, which doesn't say. */
 export const draftsOf = (index: FileIndex) => (index as { drafts?: ListedDraft[] }).drafts;
-/** Whether the person has the store (the shell's `store`, in no SDK type yet). */
-export const hasStore = (index: FileIndex) => (index as { store?: true }).store === true;
-/** Whether Alto's own pages open from here (the shell's `pages`, in no SDK type yet): an older shell has no way to them. */
-export const opensPages = (index: FileIndex) => (index as { pages?: true }).pages === true;
 /** Whether files from the person's computer can be put here (its `uploads`, in no SDK type yet). */
 export const takesUploads = (index: FileIndex) => (index as { uploads?: true }).uploads === true;
 /** Puts one there, under `id`, which the two below ask about while it goes. Answers its key. */
@@ -59,7 +52,7 @@ export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newA
  * The account the person is in Alto with, and the host it is on: the Alto cloud's, else the first other host's, whose
  * name may be just that host's address. Null for a guest, undefined while the shell can't say (its `account`, in no SDK type yet).
  */
-export const accountIn = (index: FileIndex) => (index as { account?: { name: string; image?: string; host?: string } | null }).account;
+const accountIn = (index: FileIndex) => (index as { account?: { name: string; image?: string; host?: string } | null }).account;
 /** The same, where it is `host`'s. */
 export const accountOn = (index: FileIndex, host: string) => {
   const account = accountIn(index);
@@ -97,8 +90,7 @@ export type Entry =
   | { id: string; kind: "folder"; name: string; folder: IndexedFolder }
   | { id: string; kind: "app"; name: string; app: ListedApp }
   | { id: string; kind: "draft"; name: string; draft: ListedDraft }
-  | { id: string; kind: "file"; name: string; file: IndexedFile }
-  | { id: string; kind: "trashed"; name: string; file: TrashedFile };
+  | { id: string; kind: "file"; name: string; file: IndexedFile };
 
 export type FileEntry = Extract<Entry, { kind: "file" }>;
 
@@ -119,9 +111,9 @@ export const hostsThat = (index: FileIndex, state: "loading" | "unreachable") =>
 /** Whether who is in the shared files is still being asked (the shell's `peopleComing`, in no SDK type yet): the files are all here. */
 export const peopleComing = (index: FileIndex) => (index as { peopleComing?: true }).peopleComing === true;
 
-/** The same for what a place, or a search, shows: a folder's host alone, else every host. Recents, the apps and the drafts are this device's own. */
+/** The same for what a place, or a search, shows: a folder's host alone, else every host.  */
 export const missingFrom = (index: FileIndex, place: Place, query: string, state: "loading" | "unreachable") => hostsThat(index, state).filter((h) => shows(place, query, h.id));
-const shows = (place: Place, query: string, host: string) => !!query || (place.at === "folder" ? host === place.host : place.at === "trash" ? host === "cloud" : place.at !== "recents" && place.at !== "apps" && place.at !== "drafts");
+const shows = (place: Place, query: string, host: string) => !!query || place.at === "library" || host === place.host;
 
 /**
  * What of the Alto cloud isn't in the index while the rest is (the shell's, in no SDK type yet): the apps, by DID, whose store
@@ -151,13 +143,10 @@ export function isCounted(index: FileIndex, host: string): boolean {
   return !awaited(index, place, "").length && !unlisted(index, place, "");
 }
 
-/** What the shell says with what is in Trash when some of it couldn't be read (on the array itself, in no SDK type yet). */
-export const trashUnread = (trash: TrashedFile[]) => (trash as { sessionsUnread?: string }).sessionsUnread;
-
 /** What to say of the files that couldn't be listed of what a place, or a search, shows. Undefined when none. */
 export function unlisted(index: FileIndex, place: Place, query: string): string | undefined {
   const hosts = missingFrom(index, place, query, "unreachable").map((h) => h.label);
-  const apps = shows(place, query, "cloud") && place.at !== "trash" ? silentApps(index) : undefined;
+  const apps = shows(place, query, "cloud") ? silentApps(index) : undefined;
   if (!hosts.length) return apps && `Couldn't list the files of ${apps}.`;
   return `Couldn't list the files on ${new Intl.ListFormat("en").format(hosts)}${apps ? `, nor those of ${apps}` : ""}.`;
 }
@@ -221,14 +210,13 @@ export const unlistedOf = (made: Made, index: FileIndex): Made => ({
 
 /**
  * `next`, which knows what of it came late: a file or folder whose own host, or app's store, wasn't in what the person looks at
- * (`was`), and the apps that aren't here, while their lists were still being read. Those go after what is there already, whatever the order (inOrder), so nothing on the page moves, and stay there
+ * (`was`). Those go after what is there already, whatever the order (inOrder), so nothing on the page moves, and stay there
  * until the list is put in order again (settled). Anything else new goes to its place at once.
  */
 export function joining(next: FileIndex, was: FileIndex | undefined, made: Made): FileIndex {
   if (!was) return next;
-  const seen = new Set([...otherApps(was).map((a) => a.key), ...was.folders.map((d) => folderId(d.host, d.id)), ...was.files.map((f) => `file:${f.key}`)]);
+  const seen = new Set([...was.folders.map((d) => folderId(d.host, d.id)), ...was.files.map((f) => `file:${f.key}`)]);
   const late = [
-    ...(othersComing(was) ? otherApps(next).map((a) => a.key) : []),
     ...next.folders.filter((d) => lacked(was, d.host)).map((d) => folderId(d.host, d.id)),
     ...next.files.filter((f) => lacked(was, f.host, f.app.did) && !made.copies.some((c) => isCopy(f, c)) && !((f.at ?? 0) >= made.since)).map((f) => `file:${f.key}`),
   ].filter((id) => !seen.has(id) && !made.ids.includes(id));
@@ -247,15 +235,10 @@ export function settled(index: FileIndex | undefined): FileIndex | undefined {
 /** Whether a host keeps a folder's color and icon (the shell's `looks`, in no SDK type yet): an older shell drops them. */
 export const keepsLooks = (index: FileIndex, host: string) => (index.hosts.find((h) => h.id === host) as { looks?: true } | undefined)?.looks === true;
 
-/** Whether it is an app that isn't here. */
-export const isAway = (entry: Entry): boolean => entry.kind === "app" && !!entry.app.away;
 const fileEntry = (file: IndexedFile): Entry => ({ id: `file:${file.key}`, kind: "file", name: file.title, file });
 const appEntry = (app: ListedApp): Entry => ({ id: app.key, kind: "app", name: app.name, app });
 /** The apps here. */
 export const appEntries = (index: FileIndex) => (appsOf(index) ?? []).map(appEntry);
-const otherEntries = (index: FileIndex) => otherApps(index).map(appEntry);
-/** Every app there is: the ones here, the drafts not among them, and the rest of the store's and the repository's. */
-const everyApp = (index: FileIndex) => [...appEntries(index), ...draftEntries(index).filter((e) => e.kind === "draft" && !e.draft.added), ...otherEntries(index)];
 const draftEntries = (index: FileIndex) => (draftsOf(index) ?? []).map((draft): Entry => ({ id: draft.key, kind: "draft", name: draft.name, draft }));
 const counts = new WeakMap<FileIndex, Map<string, number>>();
 function count(index: FileIndex, key: string) {
@@ -286,18 +269,9 @@ const folderEntries = (index: FileIndex, host: string, folder: string): Entry[] 
 ];
 export const folderInOrder = (index: FileIndex, host: string, folder: string, order: Order) => inOrder(index, folderEntries(index, host, folder), order);
 
-/** What a place holds, in no order (inOrder). Library is every location, folder, app, draft and file, wherever each is. Recents are the last 50 opened here. */
-export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place): Entry[] {
-  if (place.at === "folder") return folderEntries(index, place.host, place.folder);
-  if (place.at === "library") return [...locationEntries(index), ...index.folders.map(folderEntry), ...appEntries(index), ...draftEntries(index), ...index.files.map(fileEntry)];
-  if (place.at === "apps") return everyApp(index);
-  if (place.at === "drafts") return draftEntries(index);
-  if (place.at === "home") return [...index.folders.filter(onHome).map(folderEntry), ...[...(appsOf(index) ?? []), ...otherApps(index)].filter(onHome).map(appEntry), ...index.files.filter(onHome).map(fileEntry)];
-  if (place.at === "files") return [...index.folders.filter((d) => !d.parent).map(folderEntry), ...index.files.filter((f) => !folderOf(index, f)).map(fileEntry)];
-  if (place.at === "trash") return trash.map((file) => ({ id: `trash:${file.key}`, kind: "trashed", name: file.title, file }));
-  if (place.at === "recents") return index.files.filter((f) => f.at !== undefined).sort((a, b) => b.at! - a.at!).slice(0, 50).map(fileEntry);
-  return index.files.filter((f) => f.shared).map(fileEntry);
-}
+/** What a place holds, in no order (inOrder). Library is every location, folder, app, draft and file, wherever each is. */
+export const entriesIn = (index: FileIndex, place: Place): Entry[] =>
+  place.at === "folder" ? folderEntries(index, place.host, place.folder) : [...locationEntries(index), ...index.folders.map(folderEntry), ...appEntries(index), ...draftEntries(index), ...index.files.map(fileEntry)];
 
 // --- Their order
 
@@ -305,7 +279,7 @@ export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place):
 const mixes = (entries: Entry[]) => entries.some((e) => !("file" in e));
 
 /** Whether apps are listed there, so a table has a column for what is said of them. */
-export const listsApps = (place: Place, query: string) => !!query || place.at === "library" || place.at === "home" || place.at === "apps";
+export const listsApps = (place: Place, query: string) => !!query || place.at === "library";
 
 /** The orders to choose from in a place, or for what a search found, by the words its list has over its columns, and which way each runs. `entries`: everything in the place, before any filter, or a filter could take the order in use out of the menu. */
 export function sortsOf(index: FileIndex | undefined, place: Place, query: string, entries: Entry[]): { value: SortBy; label: string; ways: [string, string] }[] {
@@ -321,16 +295,10 @@ export function sortsOf(index: FileIndex | undefined, place: Place, query: strin
         { value: "category" as const, label: "Category", ways: AZ },
       ]
     : [];
-  if (place.at === "apps" && !query) return [name, ...ofApps, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
-  if (place.at === "drafts" && !query) return [name, { value: "date", label: "Edited", ways: DATES }];
-  if (place.at === "trash" && !query) return [name, kind, { value: "date", label: "Deleted", ways: DATES }];
   return [name, kind, ...ofApps, { value: "size", label: "Size", ways: ["Largest first", "Smallest first"] }, { value: "date", label: "Opened", ways: DATES }];
 }
 const AZ: [string, string] = ["A to Z", "Z to A"];
 const DATES: [string, string] = ["Newest first", "Oldest first"];
-
-/** The places that are about what was last, so they start from the newest and keep an order of their own. */
-export const isTimed = (place: Place) => place.at === "recents" || place.at === "drafts" || place.at === "trash";
 
 /** Who an app is by, without Alto's ✓. */
 export const authorIn = (entry: Entry) => (entry.kind === "app" ? entry.app.by?.replace(/^by /, "").replace(/ ✓$/, "") : entry.kind === "draft" ? "You" : undefined);
@@ -338,11 +306,11 @@ export const categoryOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.c
 /** How an app stands with its updates, in a word or two. */
 export const updateWord = (u: AppUpdates) => (u.address ? "Follows its address" : !u.mode ? "None" : u.available ? "Update ready" : u.error ? "Check failed" : u.status || u.lastCheck ? "Up to date" : "Not checked yet");
 
-const RANK = { location: 0, folder: 1, app: 2, draft: 3, file: 4, trashed: 4 };
+const RANK = { location: 0, folder: 1, app: 2, draft: 3, file: 4 };
 /** What a thing's order goes by, where that is a number: its size, how much it holds, or when. Undefined when nothing says. */
 function amountOf(index: FileIndex, entry: Entry, by: SortBy): number | undefined {
   if (by === "size") return "folder" in entry ? countIn(index, entry.folder) : entry.kind === "app" ? filesOf(index, entry.app) : entry.kind === "file" ? entry.file.size : undefined;
-  if (by === "date") return entry.kind === "app" ? entry.app.added : entry.kind === "draft" ? entry.draft.edited : entry.kind === "file" ? entry.file.at : entry.kind === "trashed" ? entry.file.deleted : undefined;
+  if (by === "date") return entry.kind === "app" ? entry.app.added : entry.kind === "draft" ? entry.draft.edited : entry.kind === "file" ? entry.file.at : undefined;
   return undefined;
 }
 /**
@@ -359,7 +327,7 @@ export function inOrder(index: FileIndex, entries: Entry[], { by, back }: Order)
   const word = (e: Entry) => (by === "author" ? authorIn(e) : by === "category" ? categoryOf(e) : undefined);
   /** By something of its own: what has none is last either way. */
   const known = <T>(a: T | undefined, b: T | undefined, compare: (a: T, b: T) => number) => (a === b ? 0 : a === undefined ? 1 : b === undefined ? -1 : compare(a, b) * way);
-  const kind = (e: Entry) => (by === "kind" && (e.kind === "file" || e.kind === "trashed") ? e.file.app.name : "");
+  const kind = (e: Entry) => (by === "kind" && e.kind === "file" ? e.file.app.name : "");
   return entries
     .map((entry) => ({ entry, amount: amountOf(index, entry, by) }))
     .sort(({ entry: a, amount: x }, { entry: b, amount: y }) => {
@@ -393,7 +361,9 @@ export interface Facet {
 }
 const say = (...labels: (string | false | undefined)[]): Choice[] => labels.flatMap((label) => (label ? [{ value: label, label }] : []));
 
-const KINDS = { location: "Locations", folder: "Folders", app: "Applications", draft: "App drafts", file: "Files", trashed: "Files" };
+const KINDS = { location: "Locations", folder: "Folders", app: "Applications", draft: "App drafts", file: "Files" };
+/** What an address asks Library to show (main.tsx askedAt): the shell's links to the person's apps, drafts and files. */
+export const ASKS: Record<string, Filter> = { apps: { kind: [KINDS.app] }, drafts: { kind: [KINDS.draft] }, files: { kind: [KINDS.file] }, recents: { kind: [KINDS.file] } };
 export const ROLES = { owner: "Owner", editor: "Can edit", viewer: "Can view" };
 const SHARING = { none: "Only you", people: "Shared with people", link: "Shared by link", web: "Open to the web" };
 const SIZES = ["Under 10 KB", "10 to 100 KB", "100 KB to 1 MB", "Over 1 MB"];
@@ -419,9 +389,8 @@ export const sharingUnknown = (index: FileIndex, f: IndexedFile) =>
 const sharerOf = (f: IndexedFile) => peopleIn(f)?.people.find((p) => p.role === "owner" && !p.you)?.name;
 const sizeIn = (bytes: number) => SIZES[bytes < 10 * 1024 ? 0 : bytes < 100 * 1024 ? 1 : bytes < 1024 * 1024 ? 2 : 3];
 
-/** All there is to filter by, the same in every place, in the order it is shown. Only the date is another: when an app was added, a draft edited, or a file deleted. */
+/** All there is to filter by, the same in every place, in the order it is shown. */
 export function facetsOf(index: FileIndex, place: Place, query: string): Facet[] {
-  const at = query ? "library" : place.at;
   const apps = listsApps(place, query);
   const ofFile = (what: (f: IndexedFile) => Choice[]) => (e: Entry) => (e.kind === "file" ? what(e.file) : []);
   const ofApp =
@@ -439,7 +408,7 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
     { by: "permissions", label: "Permissions", of: ofApp("permissions", (all) => names(all, "No permissions")) },
     { by: "connections", label: "Connections", of: ofApp("connections", (all) => names(all, "No connections")) },
     { by: "updates", label: "Updates", of: ofApp("updates", (u) => say(updateWord(u))) },
-    { by: "app", label: "App", of: (e) => (e.kind === "file" || e.kind === "trashed" ? [{ value: e.file.app.did, label: e.file.app.name, icon: e.file.app.icon }] : []) },
+    { by: "app", label: "App", of: (e) => (e.kind === "file" ? [{ value: e.file.app.did, label: e.file.app.name, icon: e.file.app.icon }] : []) },
     {
       by: "host",
       label: "Location",
@@ -450,7 +419,7 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
         return host === undefined ? [] : [{ value: host, label: hostLabel(index, host) }];
       },
     },
-    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || e.kind === "draft" || (e.kind === "app" && e.app.away && !e.app.otherDevice) || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
+    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "location" || e.kind === "draft" || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
     { by: "start", label: "Start page", order: START, of: (e) => (e.kind === "app" && startsOn(e.app) !== undefined ? say(START[startsOn(e.app) ? 0 : 1]) : []) },
     { by: "tools", label: "Tools", order: TOOLS, of: (e) => (e.kind === "app" && typeof toolCount(e.app) === "number" ? say(TOOLS[toolCount(e.app) ? 0 : 1]) : []) },
     // The folders listed are the person's own.
@@ -459,12 +428,7 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
     { by: "people", label: "People", of: ofFile((f) => (peopleIn(f)?.people ?? []).map(({ name, image, you }) => ({ value: name, label: you ? `${name} (you)` : name, person: { name, image } }))) },
     { by: "sharing", label: "Sharing", order: Object.values(SHARING), of: ofFile(sharingOf) },
     { by: "by", label: "Shared by", of: ofFile((f) => say(sharerOf(f))) },
-    {
-      by: "date",
-      label: at === "apps" ? "Added" : at === "drafts" ? "Edited" : at === "trash" ? "Deleted" : "Opened",
-      order: DAYS,
-      of: (e) => (e.kind === "file" ? say(daysOf(e.file.at)) : e.kind === "trashed" ? say(daysOf(e.file.deleted)) : e.kind === "app" && at === "apps" ? say(e.app.added === undefined ? NOT_ADDED : daysOf(e.app.added)) : e.kind === "draft" && at === "drafts" ? say(daysOf(e.draft.edited)) : []),
-    },
+    { by: "date", label: "Opened", order: DAYS, of: ofFile((f) => say(daysOf(f.at))) },
     { by: "size", label: "Size", order: SIZES, of: ofFile((f) => (f.size === undefined ? [] : say(sizeIn(f.size)))) },
   ];
 }
@@ -494,11 +458,10 @@ export function choicesIn(facets: Facet[], entries: Entry[]): Choices[] {
 }
 
 /** Whether what is shown comes from folders everywhere, so where each file is says more than what it is. */
-export const gathers = (place: Place, query: string) => !!query || place.at === "library" || place.at === "recents" || place.at === "shared";
+export const gathers = (place: Place, query: string) => !!query || place.at === "library";
 
 const NEVER = "Not opened on this device";
-const NOT_ADDED = "Not added";
-const DAYS = ["Today", "Previous 7 days", "Previous 30 days", "Earlier", NEVER, NOT_ADDED];
+const DAYS = ["Today", "Previous 7 days", "Previous 30 days", "Earlier", NEVER];
 /** The days a date is in, by the calendar. No "Yesterday": ago() counts hours, and would say it of another day at times. */
 function daysOf(at: number | undefined): string {
   if (at === undefined) return NEVER;
@@ -513,7 +476,7 @@ export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { labe
   const mixed = mixes(entries);
   for (const entry of entries) {
     const at = amountOf(index, entry, "date");
-    const label = by === "from" ? (fromOf(entry) ? FROMS[fromOf(entry)!] : entry.kind === "app" ? "Not known" : KINDS[entry.kind]) : by === "date" ? (isAway(entry) ? NOT_ADDED : at === undefined ? "No date" : daysOf(at)) : mixed || !("file" in entry) ? KINDS[entry.kind] : entry.file.app.name;
+    const label = by === "from" ? (fromOf(entry) ? FROMS[fromOf(entry)!] : entry.kind === "app" ? "Not known" : KINDS[entry.kind]) : by === "date" ? (at === undefined ? "No date" : daysOf(at)) : mixed || !("file" in entry) ? KINDS[entry.kind] : entry.file.app.name;
     const group = groups.get(label);
     if (group) group.push(entry);
     else groups.set(label, [entry]);
@@ -523,9 +486,9 @@ export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { labe
   return [...groups].map(([label, entries]) => ({ label, entries }));
 }
 
-/** Search: the apps and drafts here, and the person's own folders and the files on every host, whose name has `query` in it, best match first. Names only, a file's with its ending or without. From Applications it finds every app there is. */
-export function entrySearch(index: FileIndex, place: Place) {
-  const entries = [...(place.at === "apps" ? everyApp(index) : [...appEntries(index), ...draftEntries(index)]), ...index.folders.map(folderEntry), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name));
+/** Search: the apps and drafts here, and the person's own folders and the files on every host, whose name has `query` in it, best match first. Names only, a file's with its ending or without. */
+export function entrySearch(index: FileIndex) {
+  const entries = [...appEntries(index), ...draftEntries(index), ...index.folders.map(folderEntry), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name));
   return (query: string) => findByName(entries, query, (e) => e.name, (e) => (e.kind === "file" ? shownEnding(e.file.app, e.name) : undefined));
 }
 
@@ -551,29 +514,18 @@ const wasKey = (f: IndexedFile) => (f as { was?: string }).was;
 export const entryOf = (index: FileIndex, id: string): Entry | undefined => {
   const folder = index.folders.find((d) => folderId(d.host, d.id) === id);
   const file = index.files.find((f) => fileEntry(f).id === id || (wasKey(f) && `file:${wasKey(f)}` === id));
-  return folder ? folderEntry(folder) : file ? fileEntry(file) : [...locationEntries(index), ...appEntries(index), ...draftEntries(index), ...otherEntries(index)].find((e) => e.id === id);
+  return folder ? folderEntry(folder) : file ? fileEntry(file) : [...locationEntries(index), ...appEntries(index), ...draftEntries(index)].find((e) => e.id === id);
 };
 
-const NAMES = { library: "Library", recents: "Recents", apps: "Applications", drafts: "App drafts", home: "Home", files: "Files", shared: "Shared", trash: "Trash" };
 /** A place's name: the folder's, or its host's at the top. */
 export function placeName(index: FileIndex | undefined, place: Place): string {
-  if (place.at !== "folder") return NAMES[place.at];
+  if (place.at !== "folder") return "Library";
   if (!index) return "";
   return place.folder ? (index.folders.find((d) => d.host === place.host && d.id === place.folder)?.name ?? "") : hostLabel(index, place.host);
 }
 
-/** Where a press on a thing in the sidebar goes: into a folder, else to where the thing is, with it selected. */
-export const wayTo = (index: FileIndex, entry: Entry): [Place, string?] =>
-  "folder" in entry ? [{ at: "folder", host: entry.folder.host, folder: entry.folder.id }] : [entry.kind === "file" ? placeOf(index, entry.file) : { at: entry.kind === "app" ? "apps" : entry.kind === "draft" ? "drafts" : "trash" }, entry.id];
-
-/** What Put back does besides, for these things in Trash (sharesAgain): the shell says who each lets in, in no SDK type. */
-export const backTo = (entries: Entry[]): string | undefined => sharesAgain(entries.flatMap((e) => (e.kind === "trashed" ? [e.file as BackTo] : [])));
-/** Whether a thing in Trash can be opened there, to read (the shell's `opens`, in no SDK type yet): an agent session. No file can. */
-export const opensInTrash = (entry: Entry): boolean => entry.kind === "trashed" && (entry.file as { opens?: true }).opens === true;
-
 /** What takes a thing away, in the word Alto's own question has for it. Undefined for what isn't taken away here: a location, a draft, or an app with an older shell. */
-export function dropWord(entry: Entry): "Delete" | "Delete forever" | "Leave" | "Remove" | undefined {
-  if (entry.kind === "trashed") return "Delete forever";
+export function dropWord(entry: Entry): "Delete" | "Leave" | "Remove" | undefined {
   if (entry.kind === "folder") return "Delete";
   if (entry.kind === "location" || entry.kind === "draft") return undefined;
   // Someone else's file is left, or goes from this device's lists alone (the shell's `drop`, in no SDK type yet).
@@ -590,10 +542,8 @@ export const holderOf = (index: FileIndex, entry: Entry): FolderPlace | undefine
 /** A folder, as a path of names: "Alto cloud › Work › Plans". */
 export const whereIs = (index: FileIndex, { host, folder }: FolderPlace) => [hostLabel(index, host), ...pathTo(index, host, folder).map((d) => d.name)].join(" › ");
 
-/** A place that went away (its host signed out, its folder deleted), or that an older shell doesn't list: the nearest one still there. A host still being asked may have it yet. */
+/** A place that went away (its host signed out, its folder deleted): the nearest one still there. A host still being asked may have it yet. */
 export function nearest(index: FileIndex, place: Place): Place {
-  if ((place.at === "apps" || place.at === "home") && !appsOf(index)) return { at: "library" };
-  if (place.at === "drafts" && !draftsOf(index)) return { at: "library" };
   if (place.at !== "folder") return place;
   if (!index.hosts.some((h) => h.id === place.host)) return { at: "library" };
   return place.folder && stateOf(index, place.host) !== "loading" && !index.folders.some((d) => d.host === place.host && d.id === place.folder) ? { ...place, folder: "" } : place;
@@ -601,7 +551,7 @@ export function nearest(index: FileIndex, place: Place): Place {
 
 
 /** The same for several things: the one word they share, where they go together. Leaving is one file at a time, and apps go apart from files. */
-export function dropWordOf(index: FileIndex, entries: Entry[]): "Delete" | "Delete forever" | "Remove" | undefined {
+export function dropWordOf(index: FileIndex, entries: Entry[]): "Delete" | "Remove" | undefined {
   const [word, ...others] = new Set(entries.map(dropWord));
   if (!word || others.length || word === "Leave") return undefined;
   const kinds = new Set(entries.map((e) => e.kind));
@@ -614,7 +564,6 @@ export function dropsNot(entries: Entry[]): string {
   if (entries.some((e) => e.kind === "location")) return "A location can't be deleted here";
   if (entries.some((e) => e.kind === "draft")) return "A draft app can't be deleted here";
   if (entries.length > 1 && entries.some((e) => dropWord(e) === "Leave")) return "One of these is someone else's: leave it on its own";
-  if (entries.some(isAway)) return entries.length > 1 ? "Some of these aren't added" : "This app isn't added";
   const apps = entries.filter((e) => e.kind === "app").length;
   if (apps && apps < entries.length) return "Apps and files are deleted separately";
   return entries.length > 1 ? "These can't be deleted together" : "This can't be deleted";
@@ -654,11 +603,10 @@ export function going<T extends { kind: "file" | "folder"; key: string }>(index:
 
 /** "2 files, 1 folder". */
 export const countOf = (entries: Entry[]) =>
-  (["app", "draft", "folder", "file", "trashed", "location"] as const)
+  (["app", "draft", "folder", "file", "location"] as const)
     .flatMap((kind) => {
       const n = entries.filter((e) => e.kind === kind).length;
-      const word = kind === "trashed" ? "file" : kind;
-      return n ? [`${n} ${n === 1 ? word : `${word}s`}`] : [];
+      return n ? [`${n} ${n === 1 ? kind : `${kind}s`}`] : [];
     })
     .join(", ");
 
@@ -698,7 +646,7 @@ export function authorOf(index: FileIndex, entry: Entry): string | undefined {
   const file = entry.kind === "file" ? entry.file : undefined;
   const owner = file && peopleIn(file)?.people.find((p) => p.role === "owner")?.name;
   if (owner) return `by ${owner}`;
-  // The folders listed, and what is in Trash, are the person's own.
+  // The folders listed are the person's own.
   const role = file ? roleOf(file) : "owner";
   if (role !== "owner") return role && "shared with you";
   // On this device they go by the Alto cloud's name.
@@ -706,9 +654,9 @@ export function authorOf(index: FileIndex, entry: Entry): string | undefined {
   return `by ${accountOn(index, host === "device" ? "cloud" : host)?.name ?? "you"}`;
 }
 
-/** The name of the host a file, a folder or what is in Trash is on. Undefined for what is on none, and for a host itself. */
+/** The name of the host a file or a folder is on. Undefined for what is on none, and for a host itself. */
 export const hostOf = (index: FileIndex, entry: Entry): string | undefined =>
-  entry.kind === "folder" ? hostLabel(index, entry.folder.host) : entry.kind === "file" || entry.kind === "trashed" ? hostLabel(index, entry.file.host) : undefined;
+  entry.kind === "folder" ? hostLabel(index, entry.folder.host) : entry.kind === "file" ? hostLabel(index, entry.file.host) : undefined;
 
 /** How many things a folder holds. */
 export function countIn(index: FileIndex, d: IndexedFolder): number {

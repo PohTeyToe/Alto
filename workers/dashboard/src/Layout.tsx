@@ -52,10 +52,10 @@ import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { useKept } from "./lib/use-kept";
 import { MORE_VIEWS, OPEN_MORE, openMore, type MoreView } from "./lib/more";
-import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPageId, isPagePane, pageTabAt } from "./tabs/tab-ids";
+import { HOME_TAB_ID, LIBRARY_PATH, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPageId, isPagePane, pageTabAt } from "./tabs/tab-ids";
 import { accountNow, guestOf, useAccount } from "./lib/cloud";
 import { useBrought } from "./lib/brought";
-import { EXPLORE_ENTRY, isExploreApp } from "./lib/public-apps";
+import { EXPLORE_ENTRY, isBrowseApp, isExploreApp } from "./lib/public-apps";
 import { storeRole, useStorePlace } from "./lib/store-role";
 import { AppHost, markOpened } from "./pages/AppView";
 import { activeAppId } from "./tabs/navigation/addresses";
@@ -473,6 +473,9 @@ export function Layout() {
   const goPage = (href: string) => {
     const id = href === "/" ? HOME_TAB_ID : pageTabAt(href);
     if (allTabs && id && allOpen.includes(id)) return zoom.current?.leave(id);
+    // Library is an app: its tab, when it is open, as it was left there.
+    const library = href === LIBRARY_PATH && tabs.find((tab) => isBrowseApp(getTabInfo(tab)?.app?.did) && !getTabInfo(tab)?.file);
+    if (library) return goTab(library);
     navigate(href, { replace: href === location.pathname });
   };
   /** The tab of what is in front, if it has one. */

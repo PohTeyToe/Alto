@@ -18,7 +18,7 @@ Others on the file can see your name, handle and picture. Alto leaves out your a
 - **Invitation to your @handle** — [Sign in and check Home](03-sharing.md#open-an-invitation). Check the person and your role, then choose **Accept** or **Decline**.
 - **File address** — It only works if you already have access. Otherwise, ask the owner for an invitation. You may see folder names in the address, but you can’t browse the folder.
 
-To find the file again, open **Library → Shared**.
+To find the file again, open **Library**.
 
 **Can you edit a board without signing in?** An [older Canvas link](03-sharing.md#older-links-made-without-an-account) opens the board directly. Anyone with that link can edit it.
 

@@ -24,4 +24,4 @@ You share one file at a time. Moving a file keeps its existing permissions. If y
 
 1. In *Saturday walk*, open the menu for *Packing list.pages*. Choose **Share…**. Leave **Link access** on **Only people added**.
 2. Enter your friend’s **@handle**, choose **Editor** and select **Invite**. They can change the whole list, including the text.
-3. Ask them to **Accept** on Home if prompted, then tick off the mug. They’ll find the list in **Library → Shared**. Open it from *Saturday walk* to see the checkmark.
+3. Ask them to **Accept** on Home if prompted, then tick off the mug. They’ll find the list in **Library**. Open it from *Saturday walk* to see the checkmark.

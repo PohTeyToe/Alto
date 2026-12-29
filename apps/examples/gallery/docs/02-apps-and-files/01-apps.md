@@ -44,7 +44,7 @@ When you see **Update ready**, save your work, close the app’s tab and open it
 
 On **Home**, right-click the app or touch and hold it. Check which action you want before you confirm.
 
-- **Hide from Home** clears the icon. To bring it back, open **Library → Applications**, open the app’s menu and choose **Add to Home**.
+- **Hide from Home** clears the icon. To bring it back, find the app in **Library**, open its menu and choose **Add to Home**.
 - **Remove** deletes the app and its data on this device, including device-only files. Read the confirmation for the files involved. Signed in, the app also leaves Home on your other devices. Files on hosts stay there.
 
 Removing an app doesn’t stop other people opening a file you shared. [Change access in Share](03-sharing.md#stop-sharing) first if that’s your goal.
@@ -53,4 +53,4 @@ Removing an app doesn’t stop other people opening a file you shared. [Change a
 
 **Keep the original draft if you’ll send updates.** A [downloaded ZIP](../05-building-apps/01-build-in-alto.md#keep-the-source) saves the code but leaves out the signing key. Without the draft, you can’t update other people’s copies.
 
-In **Library → App drafts**, open the draft. Choose **More → Delete** and check the app name. Confirming **Delete** permanently removes the draft, including its code and assets. You can’t restore it from Trash. Copies you’ve sent stay with their recipients.
+In **Library**, open the draft. Choose **More → Delete** and check the app name. Confirming **Delete** permanently removes the draft, including its code and assets. You can’t restore it from Trash. Copies you’ve sent stay with their recipients.

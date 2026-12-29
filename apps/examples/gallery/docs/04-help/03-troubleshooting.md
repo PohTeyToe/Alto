@@ -19,7 +19,7 @@ If the file is open but you deleted something inside it, [try Undo before closin
 
 1. Check **Recents**. In **Library**, choose **Search** and enter part of the file or folder name. Open a matching folder to see the files inside. For an unnamed file, look for *Untitled* or [a draft](../02-apps-and-files/02-files-and-drafts.md#find-an-unnamed-draft). If all you remember is drawing a board, open **Canvas** and check its **Files**.
 2. In **Manage accounts**, check the account and host. If you made the file signed out, try the original device, browser and profile. On an iPhone or iPad, [the Home Screen icon and Safari keep separate local files](../01-start-here/04-devices.md#add-alto-to-an-iphone-or-ipad).
-3. Check **Library → Shared** for someone else’s file. If it’s gone, ask the owner whether you still have access.
+3. Check **Library** for someone else’s file. If it’s gone, ask the owner whether you still have access.
 4. For a file you own, look in **Trash** and choose [**Put back**](../02-apps-and-files/04-copies-and-trash.md#restore-from-trash). Alto cloud keeps deleted files for 30 days.
 
 If you quit Safari, closed a private window or cleared site data, a file saved only in that browser may be gone. Check for a copy in **Library → Alto cloud** or in your device’s Downloads folder.
@@ -28,7 +28,7 @@ If only the Home icon is missing, open the file’s menu in Library and choose *
 
 ## An app disappeared from Home
 
-Look in **Library → Applications**. Open the app’s menu and choose **Add to Home**. If you only tried the app, find it in **Explore** and choose **Add**.
+Find the app in **Library**. Open the app’s menu and choose **Add to Home**. If you only tried the app, find it in **Explore** and choose **Add**.
 
 If you chose **Remove**, adding the app again won’t bring back device-only files it deleted. Check **Library → Alto cloud** for files in your account. [What hiding and removing do](../02-apps-and-files/01-apps.md#hide-or-remove-an-app).
 
