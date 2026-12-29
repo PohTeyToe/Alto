@@ -5,7 +5,7 @@ import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { byTab, choicesIn, facetsOf, filters, inOrder, NO_FILTER, ofKind, passes, sortsOf, type Order } from "./facets";
 import { allAnswered, entriesIn, entryOf, entrySearch, folderId, gathers, isComing, namesakes, nearest, samePlace, seenAt, settled, trashSearch, type FileEntry, type Place } from "./files";
-import { PAGE_SIZES, type Had, type PageSize, type TableColumns, type View } from "./browse-context";
+import { PAGE_SIZES, VIEWS, type Had, type PageSize, type TableColumns, type View } from "./browse-context";
 import { COLUMNS } from "./table-columns";
 import { kindOnly } from "./view-menus";
 import { orderFrom, SORTS, TRASH_SORTS, useKept, type Kept } from "./kept-looks";
@@ -51,7 +51,7 @@ export function useBrowseVisit({
   /** Some are where a host or an app didn't answer: they are kept, unseen, for when it does. */
   const [missed, setMissed] = useState(false);
   const [query, setQuery] = useState(last.query);
-  const [view, setView] = useKept<View>("view:2", ["cards", "icons", "list", "table", "columns", "gallery"], "cards");
+  const [view, setView] = useKept<View>("view:2", VIEWS.map((v) => v.value), "cards");
   const [sort, setSort] = useKept<Kept>("sort", SORTS, "name");
   const [trashSort, setTrashSort] = useKept("trash-sort", TRASH_SORTS, "date");
   const [columns, setColumns] = useState(() => kept<TableColumns>("columns") ?? COLUMNS);

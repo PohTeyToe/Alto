@@ -47,7 +47,7 @@ const categoryOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.category
 /** How an app stands with its updates, in a word or two. */
 export const updateWord = (u: AppUpdates) => (u.address ? "Follows its address" : !u.mode ? "None" : u.available ? "Update ready" : u.error ? "Check failed" : u.status || u.lastCheck ? "Up to date" : "Not checked yet");
 
-const RANK = { location: 0, folder: 1, app: 2, draft: 3, file: 4, trashed: 4 };
+const RANK = { location: 0, folder: 1, app: 2, draft: 3, file: 4, trashed: 4 } satisfies Record<Entry["kind"], number>;
 /** What a thing's order goes by, where that is a number: its size, how much it holds, or when. Undefined when nothing says. */
 function amountOf(index: FileIndex, entry: Entry, by: SortBy): number | undefined {
   if (by === "size") return "folder" in entry ? countIn(index, entry.folder) : entry.kind === "app" ? filesOf(index, entry.app) : entry.kind === "file" ? entry.file.size : undefined;
@@ -102,7 +102,7 @@ interface Facet {
 }
 const say = (...labels: (string | false | undefined)[]): Choice[] => labels.flatMap((label) => (label ? [{ value: label, label }] : []));
 
-const KINDS = { location: "Locations", folder: "Folders", app: "Applications", draft: "App drafts", file: "Files", trashed: "Files" };
+const KINDS = { location: "Locations", folder: "Folders", app: "Applications", draft: "App drafts", file: "Files", trashed: "Files" } satisfies Record<Entry["kind"], string>;
 /** How the Default view draws a kind of thing. */
 export type Shape = "icons" | "list" | "cards";
 /** The Default view's tabs, in order: a kind of thing each, by what a filter by kind calls it. */

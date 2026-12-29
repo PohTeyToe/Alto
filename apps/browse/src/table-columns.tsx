@@ -7,12 +7,12 @@ import { useLayoutEffect, useState, type CSSProperties, type ReactNode, type Ref
 import { daysLeft } from "alto-ui/files";
 import { updateWord, type FilterBy, type SortBy } from "./facets";
 import { appsOf, fromOf, hasLink, saysFrom, saysTools, says, type Entry, listsApps } from "./files";
-import type { Browse, ColumnId, TableColumns } from "./browse-context";
+import { COLUMN_IDS, type Browse, type ColumnId, type TableColumns } from "./browse-context";
 import { SharedWith, ToolGroup, EventGroup, StartPage, Says, Packages, Connected, Permitted, Author, openedOf, sizeOf, whatOf } from "./entry-parts";
 
 // --- A table's columns
 
-export const COLUMNS: TableColumns = { order: ["from", "what", "about", "author", "category", "people", "link", "start", "tools", "events", "permissions", "limit", "connections", "dependencies", "size", "date", "left", "version", "updates", "channel", "served", "source", "did"], off: [] };
+export const COLUMNS: TableColumns = { order: [...COLUMN_IDS], off: [] };
 
 export interface Column {
   id: ColumnId | "name";

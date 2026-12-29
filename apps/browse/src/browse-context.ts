@@ -20,7 +20,8 @@ import { createContext, useContext, type HTMLAttributes } from "react";
 import type { Choices, Filter, Order, Shape, sortsOf } from "./facets";
 import type { Entry, FileEntry, Place } from "./files";
 
-export type ColumnId = "from" | "what" | "about" | "author" | "category" | "people" | "link" | "start" | "tools" | "events" | "permissions" | "limit" | "connections" | "dependencies" | "size" | "date" | "left" | "version" | "updates" | "channel" | "served" | "source" | "did";
+export const COLUMN_IDS = ["from", "what", "about", "author", "category", "people", "link", "start", "tools", "events", "permissions", "limit", "connections", "dependencies", "size", "date", "left", "version", "updates", "channel", "served", "source", "did"] as const;
+export type ColumnId = (typeof COLUMN_IDS)[number];
 
 /** How the person likes a table's columns: in which order, and without which. The name is always first. */
 export type TableColumns = { order: ColumnId[]; off: ColumnId[] };
@@ -30,19 +31,19 @@ export const PAGE_SIZES = ["10", "25", "50", "100", "all"] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
 
 /** `cards`: the Default view, with a tab for each kind of thing. */
-export type View = "cards" | "icons" | "list" | "table" | "columns" | "gallery";
-
-/** What needs a page wide enough: on a narrower one they are the list. */
-export const WIDE: View[] = ["table", "columns"];
-
-export const VIEWS: { value: View; label: string; icon: AnyIcon }[] = [
+export const VIEWS = [
   { value: "cards", label: "Default", icon: LayoutTopIcon },
   { value: "icons", label: "Icons", icon: GridViewIcon },
   { value: "list", label: "List", icon: ListViewIcon },
   { value: "table", label: "Table", icon: TableIcon },
   { value: "columns", label: "Columns", icon: LayoutThreeColumnIcon },
   { value: "gallery", label: "Gallery", icon: GalleryThumbnailsIcon },
-];
+] as const satisfies readonly { value: string; label: string; icon: AnyIcon }[];
+
+export type View = (typeof VIEWS)[number]["value"];
+
+/** What needs a page wide enough: on a narrower one they are the list. */
+export const WIDE: View[] = ["table", "columns"];
 
 /** A tap opens on a touch screen, where there is no double press. */
 export const touch = matchMedia("(hover: none)").matches;
