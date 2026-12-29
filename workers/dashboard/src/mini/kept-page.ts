@@ -1,5 +1,5 @@
 // The browser opens an app by itself from its own copy of the page (sw.js keptOwnPage). After a sign-in or a sign-out the next
-// one comes from the server, which looks at who it is for and sets the token broker's cookie with it (worker.ts miniPage).
+// one comes from the server, which looks at who it is for and sets the token broker's cookie with it (the Worker's miniPage).
 import { signIn } from "../account/sign-in/sign-in";
 
 /** sw.js GIVEN. */

@@ -21,8 +21,8 @@
 // While the gate is off these work all the same and nothing asks for them: someone sent to /start connects ahead of it, and is
 // never asked once it is on.
 //
-// Pages and the shell's API calls are gated here (worker.ts shellFile, cloud); CLIs, agents and Agentbase hosts by the
-// cloud, which the dashboard tells with DISCORD_GATE (worker.ts gateHeaders). An installed Safari app keeps its cookies
+// Pages and the shell's API calls are gated here (the Worker's shellFile and cloud); CLIs, agents and Agentbase hosts by the
+// cloud, which the dashboard tells with DISCORD_GATE (the Worker's gateHeaders). An installed Safari app keeps its cookies
 // apart from Safari's, and Discord's page may open in Safari: the flow's state lives in the cloud, so it finishes in
 // whichever browser comes back, once that browser is signed in as the same account. The installed app then passes on its
 // next load (its page looks again when it is shown).

@@ -416,7 +416,7 @@ body {
   background: var(--bg);
   color: var(--fg);
 }
-/* The docs in the shell's noscript fallback (worker.ts withWords) have no .main to scroll them. */
+/* The docs in the shell's noscript fallback (the Worker's withWords) have no .main to scroll them. */
 noscript > .ex-static {
   box-sizing: border-box;
   max-width: 744px;

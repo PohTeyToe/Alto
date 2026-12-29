@@ -132,7 +132,7 @@ export async function cloudBundleInfo(did: string, hash: string): Promise<{ vers
 
 /**
  * The newest build of an app the cloud holds (anyone who ran it uploaded it), if any. None for a store-only app asked
- * about by someone who isn't a member: the answer has no hash (workers/dashboard/worker.ts storeOnlyLatest).
+ * about by someone who isn't a member: the answer has no hash (the Worker's storeOnlyLatest).
  */
 export async function latestCloudBundle(did: string): Promise<{ version: string; build?: number; hash: string; did?: string } | undefined> {
   return latestCloudBundleOrThrow(did).catch(() => undefined);

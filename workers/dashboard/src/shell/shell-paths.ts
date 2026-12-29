@@ -1,5 +1,5 @@
 // Which addresses of the shell name something, for the shell (src/pages/path-open.tsx) and the worker that answers the
-// others with a 404 (worker.ts shellFile). Pure.
+// others with a 404 (the Worker's shellFile). Pure.
 import { cleanHandle } from "../lib/handles.ts";
 import { miniAt } from "../mini/apps.ts";
 import { GUEST_PAGES, LINKED, PAGE_NAMES } from "./pages.ts";

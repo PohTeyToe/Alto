@@ -100,7 +100,7 @@ export default defineConfig(() => ({
     // Explore, the privacy policy and the terms are pages of the shell (src/pages/explore.tsx), drawn by the landing
     // page's own code (explore/), with its styles kept to that page (explore/scoped-css.ts). What it lists are modules:
     // the store's apps, made from the catalog (explore/store-apps.ts), the docs and the two texts. The landing page
-    // itself, which the worker serves whoever may not have the shell (worker.ts shellFile), is /explore/index.html here.
+    // itself, which the worker serves whoever may not have the shell (the Worker's shellFile), is /explore/index.html here.
     storeApps(),
     docs(false),
     legal(),

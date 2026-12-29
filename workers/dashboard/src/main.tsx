@@ -97,7 +97,7 @@ const WhatsNew = lazy(() => import("./pages/whats-new").then((m) => ({ default: 
 type Paths = Record<string, ReactElement>;
 /**
  * Each page's routes, by what follows its name in the address ("" is the page itself): `bare` with no shell around them,
- * `layout` inside it. Sign-ins' ways back and the consent pages stay on an origin the shell moved from (worker.ts STAYS): list a new one there.
+ * `layout` inside it. Sign-ins' ways back and the consent pages stay on an origin the shell moved from (the Worker's STAYS): list a new one there.
  */
 const ROUTES: Record<PageName, { bare: Paths; layout?: Paths } | { bare?: Paths; layout: Paths }> = {
   a: { layout: { ":did/:id": <ShareOpen />, ":did": <ShareOpen /> } },

@@ -1,7 +1,7 @@
 // Keeps the site's built files (dist/assets, dist/explore/assets: named by their contents' hash, never a page) in the R2
 // bucket BUCKET too, before the version that names them goes live. A Worker version serves only the files it was
 // uploaded with, and for some seconds after a promote some of Cloudflare's machines still run the version before: that
-// one answers for a file it doesn't have from this bucket (workers/dashboard/worker.ts keptFile), as every version does
+// one answers for a file it doesn't have from this bucket (the Worker's keptFile), as every version does
 // for a tab older than the files it carries. scripts/deploy-dashboard.mjs runs it with the version's upload; when it
 // fails the deploy stops, nothing live.
 //

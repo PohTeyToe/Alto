@@ -1,4 +1,4 @@
-// Who sees the App Store (workers/dashboard/worker.ts storeFile). With open sign-up (ALTO_MEMBERS_ONLY off), everyone
+// Who sees the App Store (the Worker's storeFile). With open sign-up (ALTO_MEMBERS_ONLY off), everyone
 // signed in, and its apps' feeds and builds are for anyone. While Alto is for members only: people signed in with a
 // verified @assistant-ui.com email or one the worker's STORE_EXTRA_MEMBERS
 // lists, and accounts' staff.
@@ -8,7 +8,7 @@
 // (https://bundles.cdn.auiusercontent.com/<did>/<hash>, the cloud's): their feeds list
 // them there, so they open by range like the others (AUI-745). The hash is what opens a build, so only members are
 // told one: the feed and the catalog list them, and the cloud's newest build of such an app (/api/cloud/bundles/<DID>/latest)
-// names its hash to members alone (worker.ts storeOnlyLatest).
+// names its hash to members alone (the Worker's storeOnlyLatest).
 import type { Session } from "aui-auth";
 
 /** Where the store was a tab until Dec 24, 2026: the shell goes on to its page (src/main.tsx). */

@@ -1,5 +1,5 @@
 // Alto's landing page: Explore, the privacy policy and the terms for whoever may not have the shell, where they are
-// pages of its own (workers/dashboard/worker.ts shellFile, ../src/pages/explore.tsx). Its own build, at /explore/ in
+// pages of its own (the Worker's shellFile, ../src/pages/explore.tsx). Its own build, at /explore/ in
 // the dashboard's dist, so it shares no chunk with the shell, whose files are for members and guests only.
 // The root is the dashboard's, so /explore/index.html is the same page under pnpm dev.
 import { defineConfig } from "vite";

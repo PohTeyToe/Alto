@@ -1,7 +1,7 @@
 // Alto for members only (workers/dashboard/wrangler.jsonc ALTO_MEMBERS_ONLY, "1" for on; AUI-602): signing
 // in and the signed-in cloud routes are for App Store members (workers/dashboard/store.ts). Someone signed out is a
 // guest: Home (/), Explore (/explore), the docs (/docs), the privacy policy, the terms and the pages of what is on the device
-// (src/shell/pages.ts GUEST_PAGES) are the shell as it is with no account, with the code it runs on (worker.ts shellFile). Any other page of the shell offers a guest sign-in, and someone signed in who is
+// (src/shell/pages.ts GUEST_PAGES) are the shell as it is with no account, with the code it runs on (the Worker's shellFile). Any other page of the shell offers a guest sign-in, and someone signed in who is
 // no member gets a page that says so (and at those addresses the landing page's own), or 403 for a file. A CLI's sign-in is checked by the cloud, which the dashboard asks to (worker.ts
 // membersOnly): 403 not-a-member.
 //
@@ -25,7 +25,7 @@ export function isProgramFile(pathname: string): boolean {
 
 /**
  * The landing page and its files (workers/dashboard/explore/, built to dist/explore/), for anyone: it is what whoever
- * may not have the shell gets at /explore (worker.ts shellFile), where the shell has the same as a page of its own.
+ * may not have the shell gets at /explore (the Worker's shellFile), where the shell has the same as a page of its own.
  * "explore" is a reserved handle, so no file's address is under it.
  */
 export const EXPLORE = "/explore/";
@@ -45,7 +45,7 @@ export const SIGN_IN_SCRIPT = `${EXPLORE}members-only.js`;
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
- * The refusal as a page of its own, in place of the shell's page (worker.ts shellFile) and on dbat.ts's routes. Drawn
+ * The refusal as a page of its own, in place of the shell's page (the Worker's shellFile) and on dbat.ts's routes. Drawn
  * as the empty states are (the shell's .home-empty): in the middle, Alto's name, a line in the muted ink, and the ways on
  * as outlined pills. Installed apps' sign-in hand-off (handoff.ts) and the Discord gate (discord-gate.ts) draw their pages with it too. `title` is text,
  * escaped here.

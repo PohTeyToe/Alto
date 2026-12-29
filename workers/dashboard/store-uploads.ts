@@ -23,7 +23,7 @@ const LISTED = [...catalog.apps, ...UNLISTED].filter((a) => !/^[a-z]+:/i.test(a.
  * An app this dashboard is the DID host of, by its folder: did:web:appos.assistant-ui.workers.dev:apps:<name>, whose
  * DID document is public/apps/<name>/did.json. Its feed is <name>/updates.json and its bundle <name>/<name>.wbn,
  * listed in the catalog or not. `pnpm app:new` now makes did:web:alto-os.com:apps:<name> instead, its feed
- * and its files on alto-os.com (worker.ts appFile reads that from its did.json).
+ * and its files on alto-os.com (the Worker's appFile reads that from its did.json).
  */
 const OWN_APP = /^did:web:appos\.assistant-ui\.workers\.dev:apps:([a-z0-9][a-z0-9-]{0,62})$/;
 
@@ -51,7 +51,7 @@ export function appFileAt(pathname: string, host?: string): AppFile | undefined 
   const moved = host === NEW_HOST ? /^\/apps\/([a-z0-9][a-z0-9-]{0,62})\/feed\.json$/.exec(p)?.[1] : undefined;
   if (moved) return { did: newDid(moved), kind: "feed", own: moved };
   // A listed app's bundle at .swbn too: the address before Alto bundles (AUI-846), in links and installs from before.
-  // Remove on Jan 12, 2027, with the build-number route (worker.ts buildHashes).
+  // Remove on Jan 12, 2027, with the build-number route (the Worker's buildHashes).
   const listed = files.get(p) ?? (p.endsWith(".swbn") ? files.get(`${p.slice(0, -".swbn".length)}.wbn`) : undefined);
   if (listed) return listed;
   const m = /^(.*)\/([^/]+)$/.exec(p);

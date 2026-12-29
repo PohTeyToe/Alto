@@ -33,7 +33,7 @@ export function AltoForMac({ dark }: { dark: boolean }) {
 /** The download where it runs, and elsewhere the way to it. */
 function Get() {
   const app = useMacApp();
-  /** What the person took: the steps are that file's, whatever is out by the time they come back. The image's address leads to the zip while a new build has no image (worker.ts macDownload), so for it the site says at the press which it was. */
+  /** What the person took: the steps are that file's, whatever is out by the time they come back. The image's address leads to the zip while a new build has no image (the Worker's macDownload), so for it the site says at the press which it was. */
   const [started, setStarted] = useState<MacApp>();
   const { said, copy } = useCopy(LINK);
   if (altoDesktop()) return <p className="mac-get">You have it: this is Alto for Mac.</p>;

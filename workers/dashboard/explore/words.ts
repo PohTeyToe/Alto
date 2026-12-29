@@ -1,6 +1,6 @@
 // A page of its own with its words already in it, beside the landing page's (explore/index.html): for whoever reads it
 // without running scripts, as a search engine or a provider's review of a sign-in may. The worker serves it, or puts its
-// words in the shell's page (../worker.ts landingPage, withWords). The privacy policy and the terms (legal.ts) and the
+// words in the shell's page (the Worker's landingPage, withWords). The privacy policy and the terms (legal.ts) and the
 // docs (guides.ts) are made with it when the landing page is built.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

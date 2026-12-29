@@ -19,7 +19,7 @@ const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(scriptHash))).join(
  * issuer's origin is listed; nothing else is, but on the sign-in page that posts to Alto Desktop (`formTo`: a port of
  * this computer's, handoff.ts).
  *
- * `scripts`: the hashes of more inline scripts the build made (worker.ts loadFirstPage).
+ * `scripts`: the hashes of more inline scripts the build made (the Worker's loadFirstPage).
  *
  * `broker`: this host's DBAT broker (dbat.ts, /dbat/frame), the one page of its own the shell frames.
  *

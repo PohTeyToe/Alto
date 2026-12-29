@@ -37,7 +37,7 @@ export const devBackendProxy: Record<string, ProxyOptions> = {
   ...Object.fromEntries(
     ["/api/", "/dbat/", "/dbcr/", "^/agents/as_[A-Za-z0-9_-]{22}/mcp", "^/\\.well-known/oauth-"].map((path) => [path, { target: `http://localhost:${DASHBOARD_PORT}`, ws: true }]),
   ),
-  // The site's videos are only in the live site's bucket (workers/dashboard/worker.ts siteVideo). Without this browser's cookies.
+  // The site's videos are only in the live site's bucket (the Worker's siteVideo). Without this browser's cookies.
   "/static/video/": { target: "https://alto-os.com", changeOrigin: true, headers: { cookie: "" } },
 };
 
