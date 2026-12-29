@@ -230,6 +230,8 @@ interface Round {
   at: unknown[];
   cloud: Part<CloudListed> & { now(): CloudListed | undefined };
   hosts: Part<Listed>[];
+  first?: Promise<void>;
+  whole: Promise<unknown>;
   ended?: number;
 }
 let round: Round | undefined;
@@ -249,13 +251,29 @@ export function currentRound(apps: AppSummary[]): Round {
   const had = goingRound(at);
   if (had) return had;
   const hosts = liveWorkerHosts();
+  let ready: () => void;
+  const first = new Promise<void>((resolve) => (ready = resolve));
+  const heard = (listed?: Listed) => {
+    if (!r.first) return;
+    const now = listed ?? cloud.now();
+    if (!now?.files.length && !now?.actors.some(([, files]) => files.length)) return;
+    // Only the first files wake a waiting page early. Its next read waits for the rest.
+    r.first = undefined;
+    ready();
+  };
   const part = <T extends Listed>(host: FileHost, answer: Promise<T>): Part<T> => {
     const p: Part<T> = { host, answer };
-    answer.then((value) => (p.value = value)).catch(() => {}).finally(() => (p.over = true));
+    answer.then((value) => {
+      p.value = value;
+      p.over = true;
+      heard(value);
+    }, () => (p.over = true));
     return p;
   };
-  const cloud = askCloud(apps);
-  const r: Round = { at, cloud: Object.assign(part(CLOUD, cloud.answer), { now: cloud.now }), hosts: hosts.map((h) => part(h.id, listHost(h, apps))) };
-  void Promise.allSettled([r.cloud.answer, ...r.hosts.map((h) => h.answer)]).then(() => (r.ended = Date.now()));
+  const cloud = askCloud(apps, heard);
+  const others = hosts.map((h) => part(h.id, listHost(h, apps)));
+  const whole = Promise.allSettled([cloud.answer, ...others.map((h) => h.answer)]);
+  const r: Round = { at, cloud: Object.assign(part(CLOUD, cloud.answer), { now: cloud.now }), hosts: others, first, whole };
+  void whole.then(() => (r.ended = Date.now()));
   return (round = r);
 }
