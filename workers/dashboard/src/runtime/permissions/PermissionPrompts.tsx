@@ -28,7 +28,7 @@ import { onAnyPrompt, shownPrompt, shownValue, type PromptKind } from "../../lib
 import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../../account/connections/connections-account";
 import { gb } from "../../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../../lib/ai-spend";
-import { loadRoles } from "../../lib/roles-account";
+import { loadRoles } from "../../account/roles-account";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
 import { useArmed } from "../../components/useArmed";
 import { answerLeavePrompt, type LeavePrompt } from "../../lib/dbcr";

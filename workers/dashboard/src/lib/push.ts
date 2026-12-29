@@ -13,7 +13,7 @@
 //   pushes show nothing. The shell closes the notifications whose notice is gone as it opens or comes back into view.
 import { useEffect, useState } from "react";
 import { serviceWorkers } from "../../../sandbox/src/service-worker";
-import { accountResource, decisionPut, type Clicked } from "./account-resource";
+import { accountResource, decisionPut, type Clicked } from "../account/account-resource";
 import { loadAccount, notifications, onAccount } from "./cloud";
 import { META, committed, req, store } from "./db";
 import { isIos, isStandalone } from "./pwa";

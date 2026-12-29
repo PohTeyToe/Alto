@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { aiGatewayName } from "../lib/ai-instead";
 import { onAppsChanged } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
-import { onRolesChanged } from "../lib/roles-account";
+import { onRolesChanged } from "../account/roles-account";
 
 /** Its name; null when Alto serves the calls itself (signed out always); undefined while that isn't known. */
 export function useAiGateway(): string | null | undefined {

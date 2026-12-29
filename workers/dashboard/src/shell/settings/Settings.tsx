@@ -39,7 +39,7 @@ import {
 import { appNamed, committedMoves } from "../../lib/did-moves";
 import { CHAT_ENTRY, EXPLORE_ENTRY } from "../../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../../../../../packages/app-bundle/src/app-roles";
-import { loadRoles, onRolesChanged, setRoleHolder } from "../../lib/roles-account";
+import { loadRoles, onRolesChanged, setRoleHolder } from "../../account/roles-account";
 import { shownName } from "../../lib/shown-name";
 import { type SettingsPane, SETTINGS_FINDS, type SettingsFind } from "./panes";
 import { AI_BILLING_DOCS } from "../../name";

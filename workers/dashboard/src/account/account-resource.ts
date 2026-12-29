@@ -7,9 +7,9 @@
 // again; an answer still on its way for the person before is dropped as it comes. They hear so too once a sign-in that
 // couldn't be read is. So a reader only loads and listens, and checks nobody itself.
 import { DOUBT_MS } from "../../../cloud/decided";
-import { accountNow, isUnread, loadAccount, onAccountChanged, personChanges, personNow } from "./cloud";
-import { limited } from "./answer-limit";
-import { RefusalError, answered, answeredJson, noAnswer, type Again } from "./cloud-refusal";
+import { accountNow, isUnread, loadAccount, onAccountChanged, personChanges, personNow } from "../lib/cloud";
+import { limited } from "../lib/answer-limit";
+import { RefusalError, answered, answeredJson, noAnswer, type Again } from "../lib/cloud-refusal";
 
 export const signedIn = async (): Promise<boolean> => (await loadAccount()).status === "signed-in";
 

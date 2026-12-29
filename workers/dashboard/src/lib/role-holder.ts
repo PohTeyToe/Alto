@@ -9,7 +9,7 @@ import { isUnread, loadAccount } from "./cloud";
 import { appNamed, committedMoves } from "./did-moves";
 import type { BROWSE_ENTRY } from "./public-apps";
 import { canHoldRole, type RoleName } from "../../../../packages/app-bundle/src/app-roles";
-import { loadRoles, onRolesChanged, setRoleHolder } from "./roles-account";
+import { loadRoles, onRolesChanged, setRoleHolder } from "../account/roles-account";
 import { shownName } from "./shown-name";
 
 export interface Holder {

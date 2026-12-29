@@ -10,7 +10,7 @@
 //   (alto.connections.add), removed in Settings.
 import { authorLine, type PublisherOf } from "../../lib/publisher";
 import { fileName as shownFile, shownName } from "../../lib/shown-name";
-import { accountResource, decisionPut, type Clicked, signedIn } from "../../lib/account-resource";
+import { accountResource, decisionPut, type Clicked, signedIn } from "../account-resource";
 import { limited } from "../../lib/answer-limit";
 import { answeredJson, noAnswer, RefusalError as ConnectionError, type Again } from "../../lib/cloud-refusal";
 import { type ProviderCapability } from "../../runtime/permissions/permissions";

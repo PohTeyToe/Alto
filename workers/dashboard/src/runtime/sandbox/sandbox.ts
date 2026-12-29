@@ -33,7 +33,7 @@ import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, 
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "../../files/library";
 import { ADD, addOthers, openedOther, openOther, OTHER } from "../../apps/catalog/other-apps";
 import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "../../lib/public-apps";
-import { watchAiGateway } from "../../lib/roles-account";
+import { watchAiGateway } from "../../account/roles-account";
 import { giveTold } from "../../agents/assistant/told";
 import { onStoreShown, showFor, toldTo } from "../../lib/store-shown";
 import { askOwner } from "../../lib/owner-prompts";

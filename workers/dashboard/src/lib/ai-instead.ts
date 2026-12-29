@@ -11,7 +11,7 @@ import { appNamed, committedMoves } from "./did-moves";
 import { grantsOf, insteadNotNow } from "../runtime/permissions/permissions";
 import { promptQueue } from "./prompt-queue";
 import { authorLine } from "./publisher";
-import { loadRoles } from "./roles-account";
+import { loadRoles } from "../account/roles-account";
 import { shownName } from "./shown-name";
 import { notice } from "./stale-chunks";
 

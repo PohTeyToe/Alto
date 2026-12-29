@@ -6,7 +6,7 @@
 // on this device and meters locally (src/lib/ai-budget.ts).
 import { loadAccount } from "./cloud";
 import { RefusalError, answeredBody } from "./cloud-refusal";
-import { accountResource, decisionPut, type Clicked } from "./account-resource";
+import { accountResource, decisionPut, type Clicked } from "../account/account-resource";
 import { moveSignedOutGrants } from "../runtime/permissions/permissions";
 import { flush } from "../runtime/permissions/grant-outbox";
 import { CapabilityError, OtherProviderError } from "../runtime/capabilities/errors";

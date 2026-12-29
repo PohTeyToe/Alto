@@ -12,7 +12,7 @@ import { DEFAULT_LIMIT, type SpendLimit } from "../../lib/ai-spend";
 import type { AiDecision, AppPolicy } from "../../lib/ai-spend";
 import type { ConnectionPolicy } from "../../../../cloud/connections";
 import type { PushPolicy } from "../../../../cloud/push";
-import { resourceLoaded, type Clicked } from "../../lib/account-resource";
+import { resourceLoaded, type Clicked } from "../../account/account-resource";
 import { background } from "../../lib/stale-chunks";
 
 export type AccountCap = "ai" | "github" | "atproto" | "notifications";

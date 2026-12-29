@@ -9,7 +9,7 @@
 //
 // Signed out, the copy stays, but for what came from the account and isn't on this device. Another account that signs in
 // here gets its own copy, and this one's waits for its person.
-import { deviceId } from "../../lib/account-resource";
+import { deviceId } from "../../account/account-resource";
 import { WELCOME_FILE, fromOtherDevice, invalidateApps, pinKey, listApps, movedFromOf, notifyAppsChanged, onAppsChanged, readHome, writeHome, type AppSummary, type HomePin, type SavedHome } from "../../lib/apps";
 import { accountNow, loadAccount, onAccountChanged } from "../../lib/cloud";
 import { APPS, LIVE_FILES, META, done, req, transaction } from "../../lib/db";

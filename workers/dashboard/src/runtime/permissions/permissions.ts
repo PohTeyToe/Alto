@@ -26,7 +26,7 @@ import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "../../
 import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "./grant-outbox";
 import { DEFAULT_LIMIT } from "../../lib/ai-spend";
 import { loadAccount } from "../../lib/cloud";
-import { signedIn } from "../../lib/account-resource";
+import { signedIn } from "../../account/account-resource";
 import { notice } from "../../lib/stale-chunks";
 import { utcDay, type SpendLimit } from "../../lib/ai-spend";
 import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../../packages/app-bundle/src/swbn/manifest";

@@ -22,7 +22,7 @@ import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { cloudWord, createLiveWorker, listOnHosts, liveWorkerHost, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "../runtime/live-workers/hosts";
-import { deviceId } from "./account-resource";
+import { deviceId } from "../account/account-resource";
 import { limited, maybeStill } from "./answer-limit";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "../../../../packages/protocol/src/cloud-headers";
 import { noteHostApps, rememberHome } from "./live-files";

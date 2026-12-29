@@ -36,7 +36,7 @@ import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, gr
 import { loadCloudAi } from "../lib/ai-account";
 import { limitOf, localSpent, setLimit } from "../lib/ai-budget";
 import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "../lib/ai-spend";
-import { loadRoles } from "../lib/roles-account";
+import { loadRoles } from "../account/roles-account";
 import { loadCloudConnections } from "../account/connections/connections-account";
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../apps/catalog/other-apps";
 import { publisherLabel } from "../lib/publisher";
