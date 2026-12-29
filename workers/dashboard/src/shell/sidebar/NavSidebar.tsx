@@ -596,7 +596,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
     },
   });
   const openFile = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
-  // What a file's menu does to it, as its card on a start page does (start/StartPane.tsx): Rename for who may (their
+  // What a file's menu does to it, as its card on a start page does (apps/start/StartPane.tsx): Rename for who may (their
   // own file), Share, and Delete, which asks first.
   const [renaming, setRenaming] = useState<HomeFile>();
   const [trashing, setTrashing] = useState<HomeFile>();

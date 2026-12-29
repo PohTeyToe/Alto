@@ -706,7 +706,7 @@ export function findOpen(appId: string): Promise<string | undefined> {
 
 /**
  * Whether opening the app makes a file when it has none: here (whereAppOpens), for any app but a file-based one, or on
- * the start page a file-based one opens on, which goes straight to a new draft (start/StartPane.tsx).
+ * the start page a file-based one opens on, which goes straight to a new draft (apps/start/StartPane.tsx).
  */
 export const openMakesFile = (app: InstalledApp): boolean => !app.extension || (!app.startPage && startsAsDraft(app));
 
@@ -976,7 +976,7 @@ async function homeOf(app: InstalledApp): Promise<string | undefined> {
 /**
  * Whether the app has nowhere to keep a file without an account: its files are LiveWorkers, and it moves none in that
  * its frame kept on this device (alto.movesIn), so a file there would hold nothing. Signed out, such an app opens on its
- * start page, which says so (start/StartPane.tsx).
+ * start page, which says so (apps/start/StartPane.tsx).
  */
 export const keepsFilesOnHosts = (app: InstalledApp): boolean => !app.remote && !app.movesIn && !!firstClass(app);
 
@@ -1170,7 +1170,7 @@ export interface NewFileAt {
   name: string;
 }
 
-/** New with the place and the name given already (start/NewFilePanel.tsx), so nothing is asked. With neither a name nor a folder it is newOf's, a draft where it makes one. The live file id, as newOf's. */
+/** New with the place and the name given already (apps/start/NewFilePanel.tsx), so nothing is asked. With neither a name nor a folder it is newOf's, a draft where it makes one. The live file id, as newOf's. */
 export async function makeFile(app: InstalledApp, { host, folder, name }: NewFileAt): Promise<string | null> {
   const found = looksUp();
   if (host === DEVICE) {

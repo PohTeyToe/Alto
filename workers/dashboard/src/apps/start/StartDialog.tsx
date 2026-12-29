@@ -2,14 +2,14 @@
 // From scratch (Create app's name and icon), with the assistant (Chat), or as a copy of an app this device
 // has (a fork, fork/fork.ts). The other ways in, a URL, an app file and agents, are a row under them.
 import { useEffect, useState } from "react";
-import { listApps, type AppSummary } from "../lib/apps";
-import { mine } from "../lib/brought";
-import { forkRefusal } from "../fork/fork";
-import { AppIcon } from "./AppIcon";
-import { IconButton } from "./Button";
-import { Dialog } from "./Dialog";
-import { Icon, type IconName } from "./Icon";
-import { newApp, newAppCard, newAppCards, newAppClose, newAppHead, newAppProblem, newAppScroll } from "./looks";
+import { listApps, type AppSummary } from "../../lib/apps";
+import { mine } from "../../lib/brought";
+import { forkRefusal } from "../../fork/fork";
+import { AppIcon } from "../../components/AppIcon";
+import { IconButton } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
+import { Icon, type IconName } from "../../components/Icon";
+import { newApp, newAppCard, newAppCards, newAppClose, newAppHead, newAppProblem, newAppScroll } from "../../components/looks";
 
 
 export default function StartDialog({ onClose, onScratch, onAssistant, onCopy, more }: {

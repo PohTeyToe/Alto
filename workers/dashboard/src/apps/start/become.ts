@@ -1,12 +1,12 @@
 // A start page or the new tab's page becoming what was picked on it (StartPane.tsx, NewTabPane.tsx): the same tab, in its
 // place in the strip, and a step of its own in the history, so Back is the page again and Forward what was picked.
 import type { NavigateFunction } from "react-router";
-import { tabAt } from "../tabs/navigation/addresses";
-import { appUrl } from "../tabs/navigation/location";
-import type { OpenAt } from "../lib/opening";
-import { markOpenStart } from "../sandbox/sandbox";
-import { getTabs, isHeld, replaceTab } from "../tabs/tabs";
-import { renameScreen } from "../lib/windows";
+import { tabAt } from "../../tabs/navigation/addresses";
+import { appUrl } from "../../tabs/navigation/location";
+import type { OpenAt } from "../../lib/opening";
+import { markOpenStart } from "../../sandbox/sandbox";
+import { getTabs, isHeld, replaceTab } from "../../tabs/tabs";
+import { renameScreen } from "../../lib/windows";
 
 /** What the two steps say of each other, in their state: the page's, the tab it became; that tab's, the page it was; and both, whether the tab was open already (`own`). They name tabs, not steps: every new tab has the one id. */
 type Step = { became?: string; own?: boolean; was?: string } | null;

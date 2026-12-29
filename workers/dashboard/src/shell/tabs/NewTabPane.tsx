@@ -45,7 +45,7 @@ import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../../tabs/tab-ids";
 import { closeTab, replaceTab, setTabInfo } from "../../tabs/tabs";
 import { useFiles } from "../../files/use-files";
 import { useKept } from "../../lib/use-kept";
-import { become } from "../../start/become";
+import { become } from "../../apps/start/become";
 
 /** The most files used last: two rows of cards on a wide screen. */
 const RECENTS = 6;

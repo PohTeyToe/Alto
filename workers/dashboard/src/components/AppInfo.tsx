@@ -127,7 +127,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, onPublish, files }: { ap
     ...(onFork ? [[`Fork ${app.name} into an app of your own`, onFork] as [string, () => void]] : []),
   ];
   return (
-    // * New app (components/StartDialog.tsx), as aiellie.apps' Apps draws it (apps/apps/src/start.css): 800 by 560,
+    // * New app (apps/start/StartDialog.tsx), as aiellie.apps' Apps draws it (apps/apps/src/start.css): 800 by 560,
     // gray like * glass, its tiles and cards a shade apart from it. A phone gets it as a sheet from the bottom, two
     // cards a row.
     <Dialog className={`${newApp} ${appInfo}`} dismissOnBackdrop onClose={onClose} aria-labelledby={title}>
@@ -192,7 +192,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, onPublish, files }: { ap
 }
 
 /**
- * App info in a panel beside the app's start page (start/StartPane.tsx): what the app is and what it may do. What the
+ * App info in a panel beside the app's start page (apps/start/StartPane.tsx): what the app is and what it may do. What the
  * page has itself, the files, New, Download and Fork, isn't here, nor Updates and Tools, which have panels of their own
  * (below); nor its sandbox and code, which a panel is too narrow for.
  */

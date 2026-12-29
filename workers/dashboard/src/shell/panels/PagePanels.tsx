@@ -1,4 +1,4 @@
-// What a page over Home's wallpaper has at its top right, Home (Layout.tsx), a new tab's page (shell/tabs/NewTabPane.tsx) and an app's start page (start/StartPane.tsx):
+// What a page over Home's wallpaper has at its top right, Home (Layout.tsx), a new tab's page (shell/tabs/NewTabPane.tsx) and an app's start page (apps/start/StartPane.tsx):
 // Apps' button, whose panel is beside the page, as Pages has its own (Panels.tsx UnderPanel), and has every app there is. An app's start page has
 // panels of its own too, which share the card. On a phone the card is a sheet over the page. Search and Customize are in
 // the top bar (Layout.tsx, MorePanel.tsx).
@@ -80,7 +80,7 @@ const PAGE_LEAST = 320;
 const PANELS = [
   { id: "apps", label: "Apps", icon: "grid-view" },
 ] as const satisfies { id: string; label: string; icon: IconName }[];
-/** It, and a start page's own (start/StartPane.tsx). */
+/** It, and a start page's own (apps/start/StartPane.tsx). */
 export type PanelId = (typeof PANELS)[number]["id"] | "info" | "updates" | "tools" | "new";
 
 /**
