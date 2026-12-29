@@ -1,6 +1,6 @@
 // Shiplog's page: a repository's commits, drawn as GitHub's commit list is (a timeline, a dot per commit, grouped by
 // day, subject over person and how long ago), newest or oldest first, everyone's or one person's. It opens on the
-// index in the person's home file (backend/index.ts) and brings it up to date from GitHub (src/sync.ts), through
+// index in the person's home file (backend/index.ts) and brings it up to date from GitHub (shared/sync.ts), through
 // Alto's GitHub service: the person connects GitHub once in Alto Settings, and this app never holds a token.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
@@ -9,8 +9,8 @@ import { Button, Select } from "alto-ui";
 import { ago } from "alto-ui/ago";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { byDay, fromGithub, people, shown, type Commit, type GithubCommit, type Order } from "./commits";
-import { INDEX_PAGE, PER_PAGE, sync, type Github, type Index, type IndexStore } from "./sync";
+import { byDay, fromGithub, people, shown, type Commit, type GithubCommit, type Order } from "../shared/commits";
+import { INDEX_PAGE, PER_PAGE, sync, type Github, type Index, type IndexStore } from "../shared/sync";
 
 const REPO = "assistant-ui/alto";
 /** Where each person's index of it is kept: the repo's name when the index was made, before the rename (Dec 17). A stored key never changes. */
