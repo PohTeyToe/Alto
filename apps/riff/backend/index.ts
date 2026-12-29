@@ -1,7 +1,7 @@
 // Riff's LiveWorker (alto.actors.Recording): one recording. Its state (transcript, map, agent runs) is kept as items:
 // each transcript line by its index, each run by its id, and the rest ("head": the map and settings) as one text, each
 // item cut into parts small enough for a request (a request to the file is at most 1 MB). The page saves only what
-// changed since its last save (src/engine/file-state.ts): a new line, the run that moved, the map when it changed.
+// changed since its last save (shared/file-state.ts): a new line, the run that moved, the map when it changed.
 // A save may take several requests: its batches wait under its version and apply together with the last one, so a
 // reader never sees half of one. A save is made from one revision of the recording and is refused once there is a newer
 // one: another device or editor saved since, and its ops (whole items, line and run lists) would undo that save. The
@@ -18,7 +18,7 @@ import { DurableObject } from "cloudflare:workers";
 import { tool } from "statewire/mcp";
 import { mcpTools } from "../../shared/mcp.ts";
 import type { SessionState } from "../shared/protocol.ts";
-import { assemble, diff, type Op, toItems } from "../src/engine/file-state.ts";
+import { assemble, diff, type Op, toItems } from "../shared/file-state.ts";
 
 /** The most text one part carries; the page cuts parts by bytes, well under this. */
 const PART_CHARS = 800_000;

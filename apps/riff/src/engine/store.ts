@@ -15,7 +15,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isRetryable } from "alto-ui/retry";
 import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
-import { assemble, batches, diff, fromItems, type Items, toItems } from "./file-state";
+import { assemble, batches, diff, fromItems, type Items, toItems } from "../../shared/file-state";
 import type { Segment, SessionState, Utterance } from "@shared/protocol";
 import { restoreSessionState, Session } from "./session.ts";
 
