@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject
 import { cx } from "./cx";
 import { Glass } from "./glass";
 import { Icon, type AnyIcon } from "./icons";
-import { Tip } from "./index";
+import { Tip } from "./overlays/tip";
 import "./tab-bar.css";
 
 /**

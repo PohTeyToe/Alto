@@ -2,7 +2,9 @@ import { Share08Icon } from "@hugeicons/core-free-icons";
 import type { ButtonHTMLAttributes, Ref } from "react";
 import { Avatar } from "./avatar";
 import { Icon, type AnyIcon } from "./icons";
-import { Pop, Tip, useNarrow } from "./index";
+import { Pop } from "./overlays/menu";
+import { Tip } from "./overlays/tip";
+import { useNarrow } from "./overlays/panel";
 
 /** The app's own mark, first in a bar. A press shows what the app is. */
 export function AppPill({ name, icon, on, onClick }: { name: string; icon: string; on?: boolean; onClick: () => void }) {

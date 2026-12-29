@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 import { Glass } from "./glass";
 import { Icon, type AnyIcon } from "./icons";
-import { Menu, Tip } from "./index";
+import { Menu } from "./overlays/menu";
+import { Tip } from "./overlays/tip";
 import "./glass-bar.css";
 
 /** A button on glass of its own, over a picture, a map or what scrolls. With no words it is round, and `label` names it. `main`: the one main thing here, tinted. Two tinted ones beside each other are none. */
