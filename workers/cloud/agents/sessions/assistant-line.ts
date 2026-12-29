@@ -1,0 +1,72 @@
+// Experimental and private: the chat app a person chose (the "assistant" role, roles.ts) reads the agents on that person's
+// own computers. Switched off for everyone ALTO_ASSISTANT_HOSTS doesn't name.
+//
+//   GET /agents/assistant?app=<DID>                   { hosts: [{ id, name, online }] }
+//   GET /agents/hosts/<id>/assistant?app=<DID>&client=<Statewire client id>   a WebSocket to that computer
+//                                                     (agentbase.ts AgentbaseHost, "assistant")
+//
+// The shell alone asks, for a frame it knows runs `app`. The cloud checks again, on what it has itself: the app holds the
+// person's role now, and the computer is theirs. Another app picked ends every connection, on every device (endLines).
+//
+// Statewire frames go through, for reading alone: one with a command in it ends the connection (readOnly). Nothing is
+// signed by the person's browser, so a computer mustn't act on what comes this way either. Nothing of it is kept here.
+import { json, fail } from "../../answers";
+import { log } from "../../platform/log";
+import { storageDid } from "../../identity/did/did-alias";
+import { rolesOf } from "../../roles";
+import { OWN_ASSISTANT } from "../../../../packages/app-bundle/src/app-roles";
+import { HOST_ID, LINE_APP, LINE_CLIENT, LINE_ID, LINE_URL, WATCH_OWNER, errorKind, hostViews, twice } from "./agentbase";
+import { randomId } from "../../b64";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
+
+/** Whether it is switched on for `user`: accounts' ids with spaces between, "*" for everyone; nobody without it. */
+export const linesOn = (env: { ALTO_ASSISTANT_HOSTS?: string }, user: string): boolean => {
+  const on = (env.ALTO_ASSISTANT_HOSTS ?? "").split(/\s+/);
+  return on.includes("*") || on.includes(user);
+};
+
+/** Why `app` may not read this person's agents now; undefined: it may. */
+async function refused(exports: any, user: string, app: string): Promise<Response | undefined> {
+  const holder = (await rolesOf(exports, user)).holders.assistant ?? OWN_ASSISTANT;
+  const [asks, holds, own] = await Promise.all([app, holder, OWN_ASSISTANT].map((did) => storageDid(exports, did)));
+  if (asks !== holds) return fail("not-assistant", "Only the app you chose as your assistant can read your agents.", 403);
+  // While it is experimental: Alto doesn't ask the person about another app yet.
+  if (asks !== own) return fail("not-open-yet", "For now, only Alto's own Chat can read your agents.", 403);
+  return undefined;
+}
+
+/** Statewire's own rule for a client's id. */
+const CLIENT_ID = /^[A-Za-z0-9._~-]{1,256}$/;
+
+/** The two calls above; undefined for any other path. */
+export async function lineRoute(request: Request, path: string, user: string, deps: { exports: any; env: { ALTO_ASSISTANT_HOSTS?: string } }): Promise<Response | undefined> {
+  const { exports, env } = deps;
+  const host = /^\/agents\/hosts\/([^/]+)\/assistant$/.exec(path)?.[1];
+  if ((host === undefined && path !== "/agents/assistant") || request.method !== "GET") return undefined;
+  if (!linesOn(env, user)) return fail("unavailable", "This isn't switched on.", 404);
+  const q = new URL(request.url).searchParams;
+  const app = q.get("app") ?? "";
+  if (!parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
+  const no = await refused(exports, user, app);
+  if (no) return no;
+  if (host === undefined) return json({ hosts: (await hostViews(exports, user)).map(({ id, name, online }) => ({ id, name, online })) });
+  if (!HOST_ID.test(host)) return fail("no-host", "No such host.", 404);
+  const client = q.get("client") ?? "";
+  if (!CLIENT_ID.test(client)) return fail("bad-request", "Send client: the Statewire client's id.", 400);
+  const stub = exports.AgentbaseHost.getByName(host);
+  const id = randomId(16);
+  const res: Response = await stub.fetch(new Request(LINE_URL, { headers: { upgrade: request.headers.get("upgrade") ?? "", [WATCH_OWNER]: user, [LINE_APP]: app, [LINE_CLIENT]: client, [LINE_ID]: id } }));
+  if (res.status !== 101) return res;
+  // Another app may have been picked meanwhile, its endLines done before this one was there to end.
+  const since = await refused(exports, user, app).catch(() => fail("try-again", "Try again.", 503));
+  if (since) await stub.endLines(user, id);
+  return since ?? res;
+}
+
+/** The person's assistant changed: every connection there is ends now, whichever device or window it is from. One that couldn't be told ends by its age (agentbase.ts LINE_LIFE_MS). */
+export async function endLines(exports: any, env: { ALTO_ASSISTANT_HOSTS?: string }, user: string): Promise<void> {
+  if (!linesOn(env, user)) return;
+  const failed = (e: unknown) => log("assistant-line-end-failed", { error: errorKind(e) });
+  const ids: string[] = await twice<string[]>(() => exports.Workspace.getByName(user).agentbaseHosts()).catch((e: unknown) => (failed(e), []));
+  await Promise.all(ids.map((id) => twice(() => exports.AgentbaseHost.getByName(id).endLines(user)).catch(failed)));
+}

@@ -57,6 +57,12 @@
 // session.take-back { id, writer, signature }; from it, session.question { id, question? }, approver.check { check? } and
 // session.answered { id, what, counted }.
 //
+// The person's chat app may read the agents here, experimentally (assistant-line.ts, which checks who asks): each of its
+// connections is a socket tagged "assistant", passed on by its id. To the host: assistant.open { c, app, client }
+// (Statewire's client id), assistant.frame { c, data } and assistant.close { c }; from it: assistant.frame { c, data } and
+// assistant.close { c }. Only to a host whose hello says `assistant`. `data` is one Statewire frame as text; the page's
+// never has a command in it (readOnly). Nothing of it is kept, and all end when the host's own socket does.
+//
 // The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, sessions/routes.ts): a socket tagged
 // "watch" that only hears `{"t":"changed"}` each time a session's state here changes (an ended one once Alto ended it),
 // and the same ping answer. It says nothing else, and nothing it sends is read: the page reads the sessions again.
@@ -83,6 +89,38 @@ export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
 const WATCH = "watch";
 export const WATCH_URL = "https://agentbase.internal/watch";
 export const WATCH_OWNER = "x-alto-watch-owner";
+/** A chat app's connection: the tag of its socket, the URL only assistant-line.ts asks for, and the headers naming its app and it. */
+const LINE = "assistant";
+export const LINE_URL = "https://agentbase.internal/assistant";
+export const LINE_APP = "x-alto-assistant-app";
+export const LINE_CLIENT = "x-alto-assistant-client";
+export const LINE_ID = "x-alto-assistant-line";
+/** How old one gets before it has to be asked for anew, which checks everything again. */
+const LINE_LIFE_MS = 15 * 60_000;
+/** One frame at most, in characters: a page's, which only asks, and a host's (Statewire's own limit). And how many a host has at once. */
+const LINE_ASK_MAX = 256 * 1024;
+const LINE_FRAME_MAX = 8 * 1024 * 1024;
+const LINES_MAX = 16;
+/** Why one closed, for the shell: ended for good, it sent what may not go through, the computer is away, or ask again. */
+export const LINE_CLOSED = { ended: 4403, refused: 4400, offline: 4503, again: 4408 } as const;
+/**
+ * A page's Statewire frame when it only reads: its attach (`headers`), what it wants to see (`ctx`) and what it has (`res`), never
+ * a command (`cmd`) nor anything not known here. Written anew, so the host reads what was checked. Of the headers, Statewire's own.
+ */
+export function readOnly(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || raw.length > LINE_ASK_MAX) return undefined;
+  let frame: unknown;
+  try {
+    frame = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (!frame || typeof frame !== "object" || Array.isArray(frame) || Object.keys(frame).some((k) => k !== "headers" && k !== "ctx" && k !== "res")) return undefined;
+  const { headers, ...rest } = frame as { headers?: unknown };
+  if (headers === undefined) return JSON.stringify(rest);
+  if (!headers || typeof headers !== "object") return undefined;
+  return JSON.stringify({ headers: Object.fromEntries(Object.entries(headers).filter(([k]) => /^statewire-/i.test(k))), ...rest });
+}
 const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
 /** A host is online while its socket is open and it was heard from within this long (its pings come every 30 s). */
 const ONLINE_MS = 60_000;
@@ -175,6 +213,8 @@ export interface Hello {
   approvers?: string[];
   /** What a person sends an agent goes there signed, and it takes nothing else in their name. */
   signs?: true;
+  /** It answers a chat app's connections (assistant.open). */
+  assistant?: true;
   /** It starts an agent on the model and effort asked for. One from before would leave them out unsaid, so it is never sent any. */
   choices?: true;
   /** The agents it starts, by provider; none: Claude Code alone. alto-launcher lists only what is installed, here and in `providers`. */
@@ -263,12 +303,60 @@ export class AgentbaseHost extends DurableObject<Env> {
   #pending() {
     return this.#kv.get<Pending[]>("pending") ?? [];
   }
-  /** The daemon's socket: the newest that isn't a page's watch. */
+  /** The daemon's socket: the newest that isn't a page's. */
   #socket(): WebSocket | undefined {
     return this.#daemons().at(-1);
   }
   #daemons(): WebSocket[] {
-    return this.ctx.getWebSockets().filter((ws) => !this.ctx.getTags(ws).includes(WATCH));
+    return this.ctx.getWebSockets().filter((ws) => !this.ctx.getTags(ws).length);
+  }
+
+  /** A chat app's connection, as its socket keeps it. */
+  #line(ws: WebSocket): { c: string; at: number } | undefined {
+    return this.ctx.getTags(ws).includes(LINE) ? (ws.deserializeAttachment() as { c: string; at: number }) : undefined;
+  }
+  /** Those that are open: one that is closing is listed till its page has answered. */
+  #lines(): WebSocket[] {
+    return this.ctx.getWebSockets(LINE).filter((ws) => ws.readyState === WebSocket.OPEN);
+  }
+  /** Ends one, and tells the host unless it is what went away. */
+  #endLine(ws: WebSocket, why: keyof typeof LINE_CLOSED) {
+    const line = this.#line(ws);
+    const daemon = this.#socket();
+    if (line && daemon && why !== "offline") this.#send(daemon, { t: "assistant.close", c: line.c });
+    try {
+      ws.close(LINE_CLOSED[why], why);
+    } catch {
+      // Already closing.
+    }
+  }
+  /** Ends the chat apps' connections, or the one named: the person picked another app. */
+  endLines(owner: string, c?: string): void {
+    if (this.#host()?.owner !== owner) return;
+    for (const ws of this.#lines()) if (c === undefined || this.#line(ws)?.c === c) this.#endLine(ws, "ended");
+  }
+  #linesOffline() {
+    for (const ws of this.#lines()) this.#endLine(ws, "offline");
+  }
+  /** Whether one may pass `data` on; one that may not ends. */
+  #passes(ws: WebSocket, data: string | undefined): data is string {
+    const why = !this.#connected() ? "offline" : data === undefined ? "refused" : Date.now() - this.#line(ws)!.at > LINE_LIFE_MS ? "again" : undefined;
+    if (why) this.#endLine(ws, why);
+    return !why;
+  }
+  #openLine(request: Request): Response {
+    const h = this.#host();
+    if (!h || h.owner !== request.headers.get(WATCH_OWNER)) return fail("no-host", "No such host.", 404);
+    const daemon = this.#socket();
+    if (!daemon || !this.#connected()) return fail("host-offline", `${h.name} is offline.`, 409);
+    if (!this.#kv.get<Hello>("hello")?.assistant) return fail("needs-update", `${h.name} can't be read by a chat app yet. Update ${appsOn({ hello: this.#kv.get<Hello>("hello") })} on it.`, 409);
+    if (this.#lines().length >= LINES_MAX) return fail("too-many", `${h.name} has too many connections open already.`, 409);
+    const [c, app, client] = [LINE_ID, LINE_APP, LINE_CLIENT].map((name) => request.headers.get(name)!);
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], [LINE]);
+    pair[1].serializeAttachment({ c, at: Date.now() });
+    this.#send(daemon, { t: "assistant.open", c, app, client });
+    return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }
 
   /** Tells the owner's pages that watch this host that a session's state changed. */
@@ -496,6 +584,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       this.ctx.acceptWebSocket(pair[1], [WATCH]);
       return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
     }
+    if (request.url === LINE_URL) return this.#openLine(request);
     const token = parseToken(request);
     const h = this.#host();
     if (token && !h) {
@@ -513,6 +602,8 @@ export class AgentbaseHost extends DurableObject<Env> {
         // Already closing.
       }
     }
+    // The new one knows none of them.
+    this.#linesOffline();
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
@@ -523,8 +614,16 @@ export class AgentbaseHost extends DurableObject<Env> {
   }
 
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    const line = this.#line(ws);
+    if (line) {
+      const data = readOnly(raw);
+      if (this.#passes(ws, data)) this.#send(this.#socket()!, { t: "assistant.frame", c: line.c, data });
+      return;
+    }
     // A page's watch only listens.
-    if (typeof raw !== "string" || raw.length > 256 * 1024 || this.ctx.getTags(ws).includes(WATCH)) return;
+    if (typeof raw !== "string" || this.ctx.getTags(ws).includes(WATCH)) return;
+    if (raw.startsWith('{"t":"assistant.')) return this.#fromLine(raw);
+    if (raw.length > 256 * 1024) return;
     let m: Record<string, unknown>;
     try {
       m = JSON.parse(raw) as Record<string, unknown>;
@@ -539,7 +638,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       const added = addedOf(m.added);
       const approvers = Array.isArray(m.approvers) ? m.approvers.slice(0, APPROVERS_KEPT).flatMap((a) => (typeof a === "string" ? [a.slice(0, 32)] : [])) : undefined;
       const runs = Array.isArray(m.runs) ? m.runs.slice(0, 8).filter(isProvider) : undefined;
-      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(approvers ? { approvers } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
+      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(approvers ? { approvers } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.assistant === true ? { assistant: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
       this.#kv.put("hello", hello);
       // What waits comes after this, each question anew.
       this.#kv.delete("questions");
@@ -596,10 +695,37 @@ export class AgentbaseHost extends DurableObject<Env> {
     }
   }
 
+  /** What the host says on a chat app's connection. */
+  #fromLine(raw: string) {
+    let m: { t?: unknown; c?: unknown; data?: unknown };
+    try {
+      m = JSON.parse(raw) as typeof m;
+    } catch {
+      return;
+    }
+    const ws = this.#lines().find((one) => this.#line(one)?.c === m.c);
+    if (!ws) return;
+    if (m.t === "assistant.close") return this.#endLine(ws, "again");
+    const data = typeof m.data === "string" && m.data.length <= LINE_FRAME_MAX ? m.data : undefined;
+    if (m.t !== "assistant.frame" || !this.#passes(ws, data)) return;
+    try {
+      ws.send(data);
+    } catch {
+      // Closing.
+    }
+  }
+
   /** The daemon went away. It dials again within seconds after a dropped connection or a deploy here, so its computer reads as offline, and the pages that watch hear so, only once it stays away (alarm). */
   webSocketClose(ws: WebSocket) {
+    const line = this.#line(ws);
+    if (line) {
+      const daemon = this.#socket();
+      if (daemon) this.#send(daemon, { t: "assistant.close", c: line.c });
+      return;
+    }
     // A removed host's: nothing is kept of it.
     if (!this.#host() || this.ctx.getTags(ws).includes(WATCH) || this.#daemons().some((d) => d !== ws)) return;
+    this.#linesOffline();
     // Away from now on, or since it was last heard when that is long ago: a sleeping computer's connection closes late.
     const heard = Math.max(this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0, this.#kv.get<number>("seen") ?? 0);
     if (heard) this.#kv.put("seen", heard);

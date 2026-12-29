@@ -42,6 +42,7 @@
 //                                           (each of these carries DESKTOP_APP)
 //   GET    /agents/hosts/<id>/watch         a WebSocket that hears {"t":"changed"} each time one of its sessions' state
 //                                           changes (agentbase.ts): the shell's alto.agents.watch reads the sessions then
+//   GET    /agents/assistant, /agents/hosts/<id>/assistant   the person's chat app reading their agents (assistant-line.ts)
 //   POST   /agents { host, provider?, folder?, prompt?, model?, effort?, name?, open?, id?, signature?, confirmation? }   a new session whose agent the
 //                                           host starts (online only). id: the session's, made by who asks, so that
 //                                           what they sign (signature, device-key.ts) or allow on the computer names it.
@@ -65,6 +66,7 @@ import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./protocol";
 import { fileToOpen, type FileAsk } from "./open-file";
 import { askBeside } from "./agent-session";
+import { lineRoute } from "./assistant-line";
 import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
@@ -76,12 +78,14 @@ const COMMAND_ID = /^[A-Za-z0-9_-]{10,64}$/;
 /** The default name of a session: "Session, Dec 15". */
 const defaultName = () => `Session, ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })}`;
 
-export async function agentsRoute(request: Request, path: string, user: string, cli: boolean, deps: { origin: string; exports: any; env: { ALTO_HOST_OWNERS?: string } }): Promise<Response> {
+export async function agentsRoute(request: Request, path: string, user: string, cli: boolean, deps: { origin: string; exports: any; env: { ALTO_HOST_OWNERS?: string; ALTO_ASSISTANT_HOSTS?: string } }): Promise<Response> {
   const { exports, origin } = deps;
   const ws = exports.Workspace.getByName(user);
   const session = (id: string) => exports.AgentSession.getByName(id);
   /** The person's handle, which a file they open names as who opened it (session.file.opened); none when they have none. */
   const handle = async (): Promise<string | undefined> => ((await exports.Directory.getByName("all").handleOf(user)) as string | null) ?? undefined;
+  const line = cli ? undefined : await lineRoute(request, path, user, deps);
+  if (line) return line;
   if (path === "/agents/beside" && request.method === "GET") {
     if (cli) return browserOnly();
     const q = new URL(request.url).searchParams;

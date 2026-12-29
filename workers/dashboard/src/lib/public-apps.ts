@@ -2,6 +2,7 @@
 // for word as the catalog lists it, which scripts/apps/app-icons.ts checkCatalog holds them to at build. And the apps Home
 // has an icon for before the person has them (SLOTS), each of which can be removed as any app can.
 import { copyOf, firstPartyDids } from "../../app-moves.ts";
+import { OWN_ASSISTANT } from "../../../../packages/app-bundle/src/app-roles.ts";
 
 /** Stickies: its folder is public, as every app's this dashboard is the DID host of. */
 export const STICKIES_ENTRY = {
@@ -62,7 +63,7 @@ export const STARTERS = [CANVAS_ENTRY, STICKIES_ENTRY];
  * Chat, the app that is everyone's assistant until they pick another (assistant.ts): added by its first open, as Browse is.
  */
 export const CHAT_ENTRY = {
-  id: "did:web:alto-os.com:apps:chat",
+  id: OWN_ASSISTANT,
   name: "Chat",
   category: "agents",
   description: "Say what you want to make, and it makes the app. Ask for a change, and it changes it.",

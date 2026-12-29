@@ -67,6 +67,12 @@ declare module "cloudflare:workers" {
   }
 }
 
+interface WebSocket {
+  /** What a hibernated socket of a Durable Object's keeps with it, 16 KB at most. */
+  serializeAttachment(value: unknown): void;
+  deserializeAttachment(): unknown;
+}
+
 interface WorkerLoader {
   get(id: string, code: () => Promise<unknown>): {
     getEntrypoint(name?: string | null, options?: unknown): any;

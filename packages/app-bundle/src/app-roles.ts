@@ -39,6 +39,9 @@ export const ROLES = {
   },
 } as const;
 
+/** Alto's own assistant, Chat, by its DID: it serves the role while no app holds it (public-apps.ts CHAT_ENTRY). */
+export const OWN_ASSISTANT = "did:web:alto-os.com:apps:chat";
+
 export type RoleName = keyof typeof ROLES;
 
 export const isRole = (v: unknown): v is RoleName => typeof v === "string" && Object.hasOwn(ROLES, v);

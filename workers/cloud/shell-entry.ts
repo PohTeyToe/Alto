@@ -23,6 +23,7 @@ import { modelCall } from "./ai/gateway";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parseLimitAlone, parsePolicy } from "./ai/account";
 import { aiByRole, builtInRefuses, insteadOf, pickHolder } from "./roles";
+import { endLines } from "./agents/sessions/assistant-line";
 import { adminRoute } from "./identity/accounts/admin-changes";
 import { mintOrigin, mintPublic } from "./identity/did/documents";
 import { mintCall, mintDeploy, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./apps/publishing/mint";
@@ -354,7 +355,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
  * { role, app } (app null: Alto's own). No app reaches these: an app's origin has no path to ShellEntry, so a role
  * changes only in Settings.
  */
-async function rolesRoute(request: Request, user: string, exports: any): Promise<Response> {
+async function rolesRoute(request: Request, user: string, env: Env, exports: any): Promise<Response> {
   const workspace = exports.Workspace.getByName(user);
   if (request.method === "GET") return json(await workspace.roles());
   if (request.method !== "PUT") return fail("not-found", "Not found", 404);
@@ -366,6 +367,8 @@ async function rolesRoute(request: Request, user: string, exports: any): Promise
   }
   const r = await pickHolder(exports, user, body.role, body.app ?? null);
   if (r instanceof Response) return r;
+  // The app that was the assistant reads no agent from here on.
+  if (body.role === "assistant") await endLines(exports, env, user);
   log("role-set", { role: body.role, app: body.app ?? null });
   return json(r);
 }
@@ -1525,7 +1528,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     // An admin of Alto's changes for someone else (admin-changes.ts).
     if (/^(\/cli)?\/admin\//.test(path)) return adminRoute(request, path, user, this.env, this.ctx.exports);
-    if (path === "/roles") return rolesRoute(request, user, this.ctx.exports);
+    if (path === "/roles") return rolesRoute(request, user, this.env, this.ctx.exports);
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/push" || path.startsWith("/push/")) return pushRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
