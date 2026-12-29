@@ -17,8 +17,12 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   as `\--- | ---` so a line like `Name | Age` above it stays text.
   Import and multiline plain-text paste remove the escape and keep each
   nonblank line as a separate paragraph.
-  They also read `2026\. 12. 29.` as `2026. 12. 29.`. To keep a literal
-  backslash, write `2026\\. 12. 29.`.
+- **Escaped numbers.** Import and multiline plain-text paste read
+  `1986\. A year` as `1986. A year` and `2026\. 12. 29.` as `2026. 12. 29.`.
+  This works at the start of a paragraph, heading, list item or to-do, and
+  on each line of a quote or callout, including after `[!NOTE]`. To keep a
+  literal backslash, write `1986\\. A year`. Pages does this for you when
+  you copy or download Markdown.
 - **Markdown lists and quotes.** When you copy or download Markdown, Pages
   indents each extra line of a list's item to stand under its text: two spaces
   after `- `, three after `1. `. Import and paste keep those lines in the same

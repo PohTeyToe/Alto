@@ -105,7 +105,11 @@ const space = (ch: string | undefined) => ch === undefined || /\s/.test(ch);
 /** A color's tag at the start of what is given: its start, with one of the names, or its end. */
 const TAG = new RegExp(`^<(?:(/)(color|bg)|(?:(color|bg) (${COLORS.join("|")})))>`);
 
-function tokens(md: string): Token[] {
+/** Only a block read from Markdown treats the dot in "1986\. A year" as escaped. Stored words keep the backslash. */
+export const ESCAPED_NUMBER = /^([^\S\n]*\d+)\\\.(?=\s|$)/;
+type NumberEscapes = "first" | "each";
+
+function tokens(md: string, numbers?: NumberEscapes): Token[] {
   const out: Token[] = [];
   const text = (s: string) => {
     const last = out.at(-1);
@@ -114,7 +118,15 @@ function tokens(md: string): Token[] {
   };
   for (let i = 0; i < md.length; ) {
     const ch = md[i]!;
-    if (ch === "\\" && i + 1 < md.length && "\\*~`[]<=".includes(md[i + 1]!)) {
+    // A code span can run across quoted lines. Let its reader below take those lines whole.
+    const number =
+      numbers &&
+      (i === 0 || (numbers === "each" && md[i - 1] === "\n")) &&
+      ESCAPED_NUMBER.exec(md.slice(i));
+    if (number) {
+      text(number[1] + ".");
+      i += number[0].length;
+    } else if (ch === "\\" && i + 1 < md.length && "\\*~`[]<=".includes(md[i + 1]!)) {
       text(md[i + 1]!);
       i += 2;
     } else if (ch === "`") {
@@ -168,8 +180,8 @@ function tokens(md: string): Token[] {
 }
 
 /** A block's inline Markdown as runs. A mark with no end is the characters it was written with. */
-export function fromMarkdown(md: string): Run[] {
-  const all = tokens(md);
+export function fromMarkdown(md: string, numbers?: NumberEscapes): Run[] {
+  const all = tokens(md, numbers);
   const runs: Run[] = [];
   let marks = 0;
   let href: string | undefined;

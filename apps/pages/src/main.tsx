@@ -1973,7 +1973,15 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   /** What the page is called where a file of it is saved. */
   const named = state.title || "Untitled";
   /** The page as Markdown. A skill's is a SKILL.md: its name, and what it does and when to use it, over its writing. */
-  const markdown = (title = named) => (state.skill === null ? (title ? `# ${title}\n\n` : "") : `---\nname: ${skillName(state.title)}\ndescription: ${JSON.stringify(state.skill)}\n---\n\n# ${named}\n\n`) + toText(blocks);
+  const markdown = (title = named) => {
+    const front =
+      state.skill === null
+        ? ""
+        : `---\nname: ${skillName(state.title)}\ndescription: ${JSON.stringify(state.skill)}\n---\n\n`;
+    const heading = state.skill === null ? title : named;
+    const first = heading ? toText([{ kind: "h1", text: heading }]) + "\n\n" : "";
+    return front + first + toText(blocks);
+  };
   /** Nothing is written on the page: there is nothing to clear. */
   const blank = blocks.every((b) => b.kind === "text" && !b.text);
   const asks = !canEdit ? "read" : blank ? "blank" : chosen && !chosen.collapsed ? "selected" : "written";
