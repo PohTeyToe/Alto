@@ -4,9 +4,10 @@ import { copyOf } from "../../../app-moves";
 import { isTeamOnly } from "../../../team-apps";
 import { listApps } from "../../lib/apps";
 import type { CatalogApp } from "../catalog/catalog";
-import { CloudError, askOffered, ownCloudFile, type Invite } from "../../lib/cloud";
+import { CloudError, ownCloudFile, type Invite } from "../../lib/cloud";
 import type { FileAt } from "../../runtime/sandbox/embed-file";
 import { cloudWord, type AppRef } from "../../runtime/live-workers/hosts";
+import { cloudJson } from "../../platform/cloud/request";
 
 /** Throws for an app offered to the team alone (team-apps.ts) that isn't here, unless the cloud says it is this person's to add (workers/cloud/apps/store/offers.ts). */
 export async function offered(did: string): Promise<void> {
@@ -31,3 +32,6 @@ export const offeredWith = (file: string) => async (did: string): Promise<void> 
  * A link's own word is none of these, nor that of a file whose link alone opens it (/f/): anyone signed in can make one, for any app.
  */
 export const alreadyOffered = (_by: CatalogApp | AppRef | Invite | FileAt) => async (): Promise<void> => {};
+
+/** Whether this person may add the app (workers/cloud/apps/store/offers.ts): a CloudError when not. */
+const askOffered = (did: string): Promise<unknown> => cloudJson(`/offers?${new URLSearchParams({ app: did })}`);

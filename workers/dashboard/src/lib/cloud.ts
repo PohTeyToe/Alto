@@ -395,9 +395,6 @@ export const finishSignOut = (): void => {
 /** Alto has just said who is signed in, or that nobody is: not so without a network, or on one that answers for it (a hotel's sign-in page). */
 const inReach = () => navigator.onLine && (account.status === "signed-in" || account.status === "signed-out");
 
-/** Whether this person may add the app (workers/cloud/apps/store/offers.ts): a CloudError when not. */
-export const askOffered = (did: string): Promise<unknown> => cloudJson(`/offers?${new URLSearchParams({ app: did })}`);
-
 // Keyed by app and hash, as the cloud keeps bundles: two apps can share one hash.
 const uploaded = new Set<string>();
 /** What the cloud said to an upload of a build it won't take, by app and hash, and when: this page doesn't send it again for REFUSED_MS. */
