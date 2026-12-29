@@ -246,7 +246,7 @@ export class SheetError {
 export type Value = number | string | boolean | null | SheetError;
 
 // Multiplying or dividing by 100 can move a decimal tie just below halfway (0.205 / 100 falls short of 0.00205).
-function shiftDecimal(n: number, places: number): number {
+export function shiftDecimal(n: number, places: number): number {
   if (n === 0) return n;
   const [mantissa, exponent] = n.toExponential().split("e");
   return Number(`${mantissa}e${Number(exponent) + places}`);

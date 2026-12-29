@@ -21,6 +21,10 @@ Select any cost and open **Sort**. The menu names what moves, such as *A2:B4, by
 
 To add an item, select a cell in row 3 and choose **Rows → Insert a row above**. A range takes in a row inserted inside it, so the total’s `=SUM(B2:B4)` becomes `=SUM(B2:B5)` and moves to B6. Deleting a row shrinks the range again. ⌘Z or Ctrl+Z undoes either.
 
+## Try other numbers
+
+What if the picnic costs more? Select its cost and choose **Try numbers** (the sliders at the top). Drag the slider: the total goes along, with the change beside it. Only you see this. **Keep** writes the number into the sheet, and one Undo takes it back. **Back** leaves the sheet as it was.
+
 ## Share the sheet
 
 [Invite the others](../02-apps-and-files/03-sharing.md) as editors so they can add their costs. Everyone sees each change as it’s made. Two people changing different cells both keep their changes. Viewers can read the sheet and export it, but can’t change it.

@@ -19,6 +19,7 @@ import {
   InsertRowUpIcon,
   Redo02Icon,
   RowInsertIcon,
+  SlidersHorizontalIcon,
   SortByDown02Icon,
   TextBoldIcon,
   Undo02Icon,
@@ -28,7 +29,7 @@ import { errorText } from "alto-ui/error-text";
 import { FileBar } from "alto-ui/file-bar";
 import { useHere } from "alto-ui/here";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { cx, Icon, IconButton, Item, Menu, Toasts, Waiting } from "alto-ui/kit";
+import { cx, Icon, IconButton, Item, Menu, Toasts, useNarrow, Waiting } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import {
   memo,
@@ -93,6 +94,7 @@ import {
 } from "../shared/sheet";
 import { asText, formatRows, parseRows } from "./csv";
 import { replaying, type Step } from "./history";
+import { TryPanel, useTrying } from "./try";
 
 /** A row's height, the column letters' row, and the row numbers' column, in CSS pixels. */
 const ROW_H = 28;
@@ -252,6 +254,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const widths = state?.widths;
   const moves = state?.moves ?? NO_MOVES;
   const values = useMemo(() => evaluate(cells), [cells]);
+  /** The numbers being tried (try.tsx), and the sheet with them in it: what is drawn. Changes, undo and the file go by `cells`. */
+  const trial = useTrying(cells, values, moves);
+  const narrow = useNarrow();
 
   const [active, setActive] = useState<Pos>({ r: 0, c: 0 });
   const [corner, setCorner] = useState<Pos>({ r: 0, c: 0 });
@@ -335,9 +340,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     () =>
       alto.onRestart(() => {
         const edit = editingRef.current;
-        if (outbox.entries.length || (edit && edit.text !== edit.initial)) return false;
+        if (outbox.entries.length || trial.changed || (edit && edit.text !== edit.initial)) return false;
       }),
-    [outbox],
+    [outbox, trial.changed],
   );
 
   async function run(work: () => Promise<unknown>) {
@@ -395,7 +400,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const right = lefts[p.c + 1]!;
     if (left < s.scrollLeft) s.scrollLeft = left;
     else if (right > s.scrollLeft + s.clientWidth) s.scrollLeft = right - s.clientWidth;
-  }, [active, corner, lefts, editing]);
+  }, [active, corner, lefts, editing, !trial.trying]);
 
   // Rows somebody else moved take the selection and an open edit with them.
   useLayoutEffect(() => {
@@ -506,6 +511,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       after[key] = next ?? null;
     }
     if (!Object.keys(after).length) return;
+    trial.wrote(changes);
     // The step's addresses are right for the count it was sent at, wherever the file then made it.
     const n = moves.n;
     track(commands.write(changes, undefined, n).then((): Step => ({ kind: "cells", before, after, n })));
@@ -576,7 +582,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
     // Textareas use LF for both the value and caret offsets. An unchanged edit must leave the stored line endings alone.
-    const initial = (cells[activeKey]?.input ?? "").replace(/\r\n?/g, "\n");
+    const initial = (trial.cells[activeKey]?.input ?? "").replace(/\r\n?/g, "\n");
     return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from };
   }
 
@@ -817,11 +823,11 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   /** Keep formula-like text literal in other spreadsheets while leaving negative numbers alone. */
-  function exportCellText(r: number, c: number) {
+  function exportCellText(r: number, c: number, from: { cells: Cells; values: Values } = { cells, values }) {
     const key = addr(r, c);
-    const cell = cells[key];
+    const cell = from.cells[key];
     if (!cell) return "";
-    const v = values(key);
+    const v = from.values(key);
     const text = display(cell, v);
     return typeof v === "string" ? asText(text) : text;
   }
@@ -837,10 +843,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const block: (Cell | undefined)[][] = [];
     for (let r = g.r1; r <= g.r2; r++) {
       const row: (Cell | undefined)[] = [];
-      for (let c = g.c1; c <= g.c2; c++) row.push(cells[addr(r, c)]);
+      for (let c = g.c1; c <= g.c2; c++) row.push(trial.cells[addr(r, c)]);
       block.push(row);
     }
-    const text = formatRows(block.map((row, i) => row.map((_, j) => exportCellText(g.r1 + i, g.c1 + j))), "\t");
+    const text = formatRows(block.map((row, i) => row.map((_, j) => exportCellText(g.r1 + i, g.c1 + j, trial))), "\t");
     if (!e.clipboardData) return;
     // A later plain-text copy can have the same displayed value as a formula.
     const id = crypto.randomUUID();
@@ -1102,6 +1108,24 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     focusGrid();
   }
 
+  /** Opens Try numbers on the numbers selected, or closes it and forgets what was tried. */
+  function tryNumbers() {
+    if (trial.trying) return stopTrying();
+    if (!commit()) return;
+    follow.current = active;
+    trial.start([...each(inUse(sel, cells))].map((p) => addr(p.r, p.c)));
+  }
+  function stopTrying() {
+    trial.stop();
+    focusGrid();
+  }
+  function keepTried() {
+    const [problem] = checkChanges(cells, trial.changes).problems;
+    if (problem) return setProblem(problem);
+    perform(trial.changes);
+    stopTrying();
+  }
+
   function cellAt(target: EventTarget): Pos | undefined {
     const td = (target as Element).closest?.("td");
     const tr = td?.parentElement;
@@ -1220,13 +1244,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   if (!state) return <Waiting connection={connection} worker={worker} what="sheet" />;
 
-  const activeCell = cells[activeKey];
-  const activeValue = values(activeKey);
+  const activeCell = trial.cells[activeKey];
+  const activeValue = trial.values(activeKey);
   const activeError = activeValue instanceof SheetError ? activeValue : undefined;
   const activeFormat: Format | "auto" = activeCell?.format ?? "auto";
   const toSort = sortArea(cells, sel, active.c);
   /** The rows selected, which the rows menu inserts as many of. */
   const picked = sel.r2 - sel.r1 + 1;
+  const tryButton = <IconButton icon={SlidersHorizontalIcon} label="Try numbers" on={!!trial.trying} onClick={tryNumbers} />;
   /** What the grid's field holds: nothing, and it is unseen, until text comes. */
   const fieldText = composed ?? (editing?.from === "cell" ? editing.text : "");
   const inCell = !!composed || editing?.from === "cell";
@@ -1234,7 +1259,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const editorWidth = Math.min(480, Math.max(widthOf(active.c), longestLine * 7.5 + 16));
 
   return (
-    <main className="sheet-page">
+    <main className={cx("sheet-page", trial.trying && (narrow ? "is-over-sheet" : "is-beside-panel"))}>
       <FileBar
         open={{
           file: worker.id,
@@ -1263,8 +1288,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           )
         }
         right={
-          canEdit && (
+          canEdit ? (
             <div className="pill">
+              {tryButton}
               <IconButton icon={TextBoldIcon} label="Bold" shortcut="mod+b" on={!!activeCell?.bold} onClick={() => (format({ bold: !activeCell?.bold }), focusGrid())} />
               <Menu
                 tip="Number format"
@@ -1325,6 +1351,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                 </Item>
               </Menu>
             </div>
+          ) : (
+            <div className="pill">{tryButton}</div>
           )
         }
       />
@@ -1428,10 +1456,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                 ))}
               </tr>
             </thead>
-            <Rows first={first} last={last} cells={cells} values={values} on={rowsOn} />
+            <Rows first={first} last={last} cells={trial.cells} values={trial.values} on={rowsOn} />
           </table>
           {(sel.r1 !== sel.r2 || sel.c1 !== sel.c2) && <div className="sheet-sel" style={rectOf(sel)} />}
           <div className="sheet-active" style={rectOf({ r1: active.r, c1: active.c, r2: active.r, c2: active.c })} />
+          {trial.trying?.nums.map((num) => {
+            const p = parseAddr(trial.here(num) ?? "");
+            return p && <div key={`${num.key} ${num.n}`} className="sheet-try" style={rectOf(span(p, p))} />;
+          })}
           {editing?.pointing && <div className="sheet-point" style={rectOf(editing.pointing.g)} />}
           <textarea
             rows={1}
@@ -1470,6 +1502,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           </footer>
         )
       )}
+      {trial.trying && <TryPanel trial={trial} cells={cells} values={values} active={activeKey} canEdit={canEdit} onKeep={keepTried} onBack={stopTrying} />}
       <Toasts connection={connection} canEdit={canEdit} />
     </main>
   );
