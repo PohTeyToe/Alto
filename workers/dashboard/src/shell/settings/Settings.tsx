@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { SecretInput } from "../../components/SecretInput";
 import { useLocation, useNavigate } from "react-router";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { findByName } from "alto-ui/find";
@@ -833,10 +834,8 @@ function KeyField({
           </span>
         ) : (
           <span className={settingsSaved}>
-            <input
+            <SecretInput
               id={field}
-              type="password"
-              autoComplete="off"
               spellCheck={false}
               placeholder={placeholder}
               value={draft}

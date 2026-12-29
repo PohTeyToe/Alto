@@ -4,6 +4,7 @@
 // the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
 // person's messages and the channel the agent hears (the session's events, or some open files'). A host is a Mac running
 // Alto (harness-sdk's apps/alto-desktop) or Agentbase (apps/agentbase-desktop). GetMacApp offers Alto once it is out.
+import { SecretInput } from "../components/SecretInput";
 import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -1910,7 +1911,7 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
         <input aria-label="Server URL" placeholder="https://mcp.example.com/mcp" value={url} required disabled={!!probe} onChange={(e) => setUrl(e.target.value)} />
         <input aria-label="Name" placeholder="Name" value={label} maxLength={60} disabled={!!probe} onChange={(e) => setLabel(e.target.value)} />
         <input aria-label="Alias" placeholder={aliasFrom(label || hostOf(url) || "alias")} value={alias} onChange={(e) => setAlias(e.target.value)} />
-        {probe && !probe.oauth && <input aria-label="Key" type="password" placeholder="Key (optional)" value={key} onChange={(e) => setKey(e.target.value)} />}
+        {probe && !probe.oauth && <SecretInput aria-label="Key" placeholder="Key (optional)" value={key} onChange={(e) => setKey(e.target.value)} />}
         {probe?.oauth ? (
           <Button
             disabled={busy}
