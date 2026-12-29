@@ -22,8 +22,8 @@ import { loggedAlarm } from "../../alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, backendModules, configVersion, isUnattached, noMethod } from "../../runtime";
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "../schedules/schedules";
 import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "../../files/guests/guest-id";
+import { refusedNoticeKey, storageNoticeKey } from "../../files/storage/storage-warning";
 import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
-import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "../../files/storage/storage-warning";
 import { HAND_OVER, HOLDS_KEYS, NO_ASK, NOT_ASKED, NOT_LEFT, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, leftNotice, no, stoppedNotice, tookBackNotice, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type Left, type No } from "../../files/sharing/hand-over";
 import { appNoticeKey, noticeRecipient, noticeText } from "../../push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "../../identity/accounts/admin-changes";
@@ -33,7 +33,7 @@ import { RunnerCallerLinks } from "./runner-caller-links";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, isOldObject, isRestart, resetAnswer } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped } from "../../platform/bodies";
 import { MAX_AI_REQUEST } from "../../../../packages/protocol/src/ai-call";
-import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } from "../../files/storage/person-storage";
+import { OWNER_FULL, amount, fileKey, ownerFull, type StorageUse } from "../../files/storage/person-storage";
 import { BLOB_LIMITS, Blobs, deleteAllUnder, r2Objects, type BlobInfo } from "../../files/storage/blobs";
 import { mintCall } from "../../apps/publishing/mint";
 import { MintError } from "../../apps/publishing/mint-core";
@@ -52,6 +52,7 @@ import { forkAsk, forkCaller, forkTarget } from "../../apps/store/fork";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { FileGone } from "./runner-errors";
+import { RunnerStorage } from "./runner-storage";
 import { RunnerBlobs } from "./runner-blobs";
 import { RunnerExport } from "./runner-export";
 import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "../../apps/store/fork-copy";
@@ -225,11 +226,6 @@ export interface Purged {
   stays?: string;
 }
 
-/** How long until Alto tells someone again that a write in this file was refused (platformRefused). */
-const REFUSED_AGAIN_MS = 20_000;
-/** `before`: the database's size once a scheduled write was refused and its transaction had ended (sealCtx). Attachments and older runtimes leave only `true`. */
-type RefusalMarker = true | { before: number };
-
 /** The most blob parts one _fork call copies (each a read and a write of up to 1 MB): the call after goes on. */
 const FORK_PARTS = 100;
 /** A fork left unfinished this long is deleted. */
@@ -262,8 +258,6 @@ const GUEST_CALL_MS = 30_000;
 const GUEST_PAY_ROWS = 3;
 /** How long a draft's facet has for saying what it counted, or whether it is open, before it is ended. */
 const GUEST_ANSWER_MS = 5_000;
-/** What its guest's other drafts hold is asked again after this, when it didn't grow itself. */
-const GUEST_ROOM_MS = 5_000;
 const today = () => Math.floor(Date.now() / 86_400_000);
 /** A guest's use of their draft is written down this often at most. */
 const GUEST_SEEN_MS = 10 * 60_000;
@@ -305,7 +299,6 @@ export class AppRunner extends DurableObject<Env> {
     else this.#kv.delete("facet-hash");
   }
   #attached = false;
-  #writes = 0;
   readonly #upgrades = new RunnerUpgrades({
     kv: () => this.#kv,
     meta: () => this.#meta(),
@@ -1427,9 +1420,6 @@ export class AppRunner extends DurableObject<Env> {
     this.#guestWrote(...counts);
     return counts[1];
   }
-  /** When it last asked what the guest's other drafts leave it. */
-  #guestMeasured = 0;
-
   /** Asks what the guest's other drafts leave this one: one of them went, or a write here was refused. */
   async platformGuestRoom(): Promise<void> {
     if (isGuest(this.#meta()?.owner ?? "")) await this.#tellStored({ again: true });
@@ -1474,7 +1464,7 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (this.#meta()?.owner !== to) throw new Error("This draft is someone else's.");
     const size = this.#kv.get<number>("size");
-    await (size === undefined ? this.#tellStored({ again: true }) : this.#sized(size));
+    await (size === undefined ? this.#tellStored({ again: true }) : this.#fileStorage.sized(size));
     return true;
   }
 
@@ -1755,7 +1745,7 @@ export class AppRunner extends DurableObject<Env> {
         });
     if (stays) return { notEnded, stays };
     await this.#tellStored({ gone: meta });
-    this.#saved("attachment", "database");
+    this.#fileStorage.saved("attachment", "database");
     this.#blobStore = undefined;
     try {
       this.ctx.facets.delete("app");
@@ -2656,7 +2646,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#budget.charge();
     try {
       await this.#withFacet((facet) => facet.__altoSize());
-      if (this.#kv.get("stored-full")) void this.#recheckFull();
+      if (this.#kv.get("stored-full")) void this.#fileStorage.recheckFull();
       return true;
     } catch (e) {
       if (!(e instanceof FileGone || e instanceof BuildRefused || e instanceof FileRestoring)) throw e;
@@ -2736,7 +2726,7 @@ export class AppRunner extends DurableObject<Env> {
   /** Measures the file with no app code running, and sets `running`'s room by that before anything starts it. */
   #measureForUpdate(running: Deployed): Promise<void> {
     return this.#asCopier(async (copier) => {
-      void this.#sized(await copier.size());
+      void this.#fileStorage.sized(await copier.size());
       this.#updateRoom(running);
     });
   }
@@ -2758,7 +2748,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Measures the file after a try at an update, which may leave it over its quota (#sized). Never through #withFacet,
+   * Measures the file after a try at an update, which may leave it over its quota (RunnerStorage.sized). Never through #withFacet,
    * which waits for the update. After one that `failed` with no facet to answer (its constructor threw, or it broke), the
    * copier reads the size.
    */
@@ -2771,7 +2761,7 @@ export class AppRunner extends DurableObject<Env> {
     }
     try {
       if (typeof size !== "number" && failed) size = await this.#asCopier((copier) => copier.size());
-      if (typeof size === "number") void this.#sized(size);
+      if (typeof size === "number") void this.#fileStorage.sized(size);
     } catch (e) {
       log("measure-error", { message: e instanceof Error ? e.message : String(e) });
     }
@@ -2939,43 +2929,26 @@ export class AppRunner extends DurableObject<Env> {
       .catch(() => {});
   }
 
-  /**
-   * Measures the file on the first write request of each wake and every 25th after (#writes is this instance's; an
-   * update is measured as it ends, #measureUpdate). __altoSize runs in its facet, on a prototype app code can't change
-   * (wrap). The quota itself is the facet's (sealCtx), which app code can't reach: over it,
-   * only writes that grow the file are refused, so a full file can still be opened and cleaned up
-   * (assistant-ui/alto#69).
-   */
-  async #measure() {
-    if (this.#running() && isGuest(this.#meta()?.owner ?? "")) {
-      // At every write: how big it may get depends on what the guest's other drafts hold now.
-      const size = Number(await this.#withFacet((facet) => facet.__altoSize()));
-      const grew = size !== this.#kv.get<number>("size");
-      if (grew) this.#kv.put("size", size);
-      else if (Date.now() - this.#guestMeasured < GUEST_ROOM_MS) return;
-      this.#guestMeasured = Date.now();
-      return void (await this.#tellStored({ again: true }));
-    }
-    if (this.#kv.get("stored-full")) await this.#recheckFull();
-    if (this.#writes++ % 25 === 0 && this.#running()) {
-      await this.#sized(Number(await this.#withFacet((facet) => facet.__altoSize())));
-    }
-  }
+  readonly #fileStorage = new RunnerStorage({
+    kv: () => this.#kv,
+    meta: () => this.#meta(),
+    running: () => this.#running(),
+    size: () => this.#withFacet((facet) => facet.__altoSize()),
+    store: (app) => this.#store(app),
+    tellStored: (options) => this.#tellStored(options),
+    id: (meta) => this.#id(meta),
+    named: (meta) => this.#named(meta),
+    addressPath: (meta) => this.#addressPath(meta),
+    userOf: (caller) => this.#userOf(caller),
+    guestRoom: () => this.platformGuestRoom(),
+    refusedTold: () => this.#refusedTold,
+    inbox: (user) => this.ctx.exports.Inbox.getByName(user),
+    drive: (user) => this.ctx.exports.Drive.getByName(user),
+    waitUntil: (work) => this.ctx.waitUntil(work),
+  });
 
-  /** What the file holds, just measured: kept for its next update's room (#updateRoom), and told to the Files app and, once it fills up, its owner (best effort). */
-  async #sized(size: number) {
-    const meta = this.#meta();
-    if (!meta) return;
-    // Growth since the last measurement may have happened before the refused write.
-    const refused = this.#kv.get<RefusalMarker>("refused:database");
-    if (refused) {
-      const changed = refused === true ? size > (this.#kv.get<number>("size") ?? size) : size !== refused.before;
-      if (changed) this.#saved("database");
-    }
-    this.#kv.put("size", size);
-    await this.#store(meta.app).setSize(meta.className, meta.name, size).catch(() => {});
-    await this.#storageWarning(meta, size).catch(() => {});
-    await this.#tellStored();
+  #measure() {
+    return this.#fileStorage.measure();
   }
 
   // --- What it counts for in its owner's storage (person-storage.ts)
@@ -3020,7 +2993,7 @@ export class AppRunner extends DurableObject<Env> {
         if (full) this.#kv.put("stored-full", full);
         else {
           this.#kv.delete("stored-full");
-          this.#saved("attachment", "database");
+          this.#fileStorage.saved("attachment", "database");
         }
         // Not while it starts: its attach says it (#attach).
         if (this.#attached) void this.#withFacet((facet) => facet.__altoFull(full)).catch(() => {});
@@ -3036,81 +3009,16 @@ export class AppRunner extends DurableObject<Env> {
     this.#telling = told;
     return told;
   }
-  #fullChecked = 0;
-  /** While its owner's storage is full: whether it still is, asked every 10 seconds at most. */
-  async #recheckFull(): Promise<void> {
-    if (Date.now() - this.#fullChecked < 10_000) return;
-    this.#fullChecked = Date.now();
-    await this.#tellStored({ again: true });
-  }
-  /** A write of that kind was saved, or there is room again: the notice that a schedule's wasn't goes (platformRefused). */
-  #saved(...kinds: RefusedKind[]) {
-    const meta = this.#meta();
-    for (const kind of kinds) {
-      if (!meta || !this.#kv.get(`refused:${kind}`)) continue;
-      this.#kv.delete(`refused:${kind}`);
-      this.ctx.waitUntil(this.ctx.exports.Inbox.getByName(meta.owner).remove(refusedNoticeKey(meta.app, this.#id(meta), kind)).catch(() => {}));
-    }
-  }
-  /** Whom Alto told last that a write was refused, and when: each once in REFUSED_AGAIN_MS. */
+
+  /** Whom Alto told last that a write was refused, and when. */
   #refusedTold = new Map<string, number>();
-  /** The runtime's word (sayFull) that a write of `caller`'s was refused: Alto says why in their open pages. */
-  async platformRefused(what: unknown, caller: unknown, scheduled = false, attachment = false, before?: unknown): Promise<void> {
-    const meta = this.#meta();
-    // A guest has no Home that hears it, nor an Inbox: their app says it. Their other drafts may hold less by now.
-    if (meta && isGuest(meta.owner)) {
-      if (Date.now() - this.#guestMeasured < 1000) return;
-      this.#guestMeasured = Date.now();
-      return this.platformGuestRoom();
-    }
-    if (!meta || (what !== "owner" && what !== "file")) return;
-    const user = await this.#userOf(caller);
-    const now = Date.now();
-    if (!user) return;
-    // A schedule's, with nobody there to see it, and perhaps again every minute: one notice, kept until #saved.
-    if (scheduled) {
-      const kind: RefusedKind = attachment ? "attachment" : "database";
-      const key = `refused:${kind}`;
-      const pending = this.#kv.get<RefusalMarker>(key);
-      const baseline = !attachment && typeof before === "number" && Number.isSafeInteger(before) && before >= 0 ? { before } : undefined;
-      if (pending) {
-        if (baseline && (pending === true || pending.before !== baseline.before)) this.#kv.put(key, baseline);
-        return;
-      }
-      const [named, path] = await Promise.all([this.#named(meta), this.#addressPath(meta)]);
-      await this.ctx.exports.Inbox.getByName(meta.owner).add(refusedNotice({ app: meta.app, id: this.#id(meta), name: named?.name, path }, kind, refusedText(what, true), now));
-      this.#kv.put(key, baseline ?? true);
-      return;
-    }
-    if (now - (this.#refusedTold.get(user) ?? 0) < REFUSED_AGAIN_MS) return;
-    if (this.#refusedTold.size > 1000) this.#refusedTold.clear();
-    this.#refusedTold.set(user, now);
-    await this.ctx.exports.Drive.getByName(user).say(refusedText(what, user === meta.owner));
+  platformRefused(what: unknown, caller: unknown, scheduled = false, attachment = false, before?: unknown): Promise<void> {
+    return this.#fileStorage.refused(what, caller, scheduled, attachment, before);
   }
+
   /** The count of all its owner has (Workspace #count): tells what it holds, whatever it said last. */
   async platformStored(owner: string): Promise<void> {
     if (this.#meta()?.owner === owner) await this.#tellStored({ again: true });
-  }
-
-  /**
-   * A file filling up is told before it refuses writes (workers/cloud/files/storage/storage-warning.ts): at STORAGE_WARN of
-   * LIMITS.storageBytes its owner gets one notice in their Alto Inbox, naming the file and opening it when tapped, and
-   * the log has a `storage-warning` line; the notice goes once the file is back under STORAGE_WARN_CLEAR, and only then
-   * can it come again.
-   */
-  async #storageWarning(meta: Meta, size: number) {
-    const next = storageWarning(size, LIMITS.storageBytes, this.#kv.get<boolean>("storage-warned") === true);
-    const inbox = this.ctx.exports.Inbox.getByName(meta.owner);
-    if (next === "clear") {
-      this.#kv.delete("storage-warned");
-      this.#saved("database");
-      await inbox.remove(storageNoticeKey(meta.app, this.#id(meta)));
-    }
-    if (next !== "warn") return;
-    this.#kv.put("storage-warned", true);
-    log("storage-warning", { app: meta.app, className: meta.className, name: meta.name, size, limit: LIMITS.storageBytes });
-    const [named, path] = await Promise.all([this.#named(meta), this.#addressPath(meta)]);
-    await inbox.add(storageNotice({ app: meta.app, id: this.#id(meta), name: named?.name, path }, size, LIMITS.storageBytes, Date.now()));
   }
 
   // --- Sharing (workers/cloud/files/sharing/acl.ts): grants, the link each came by, share links, and what the app hears
@@ -4574,7 +4482,7 @@ export class AppRunner extends DurableObject<Env> {
     purging: () => this.#meta()?.purging,
     storage: () => this.#running()?.storage,
     indexRoom: (meta) => this.#index(meta, "room"),
-    saved: () => this.#saved("attachment"),
+    saved: () => this.#fileStorage.saved("attachment"),
     tellStored: () => this.#tellStored(),
   });
 
