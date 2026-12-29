@@ -61,7 +61,7 @@ export function Welcome() {
       <div className={videoSide}>
         <button type="button" data-video aria-label={`Play the video about Alto, ${ALTO_VIDEO_LENGTH}`} className="block w-full h-full p-0 border-0 rounded-none bg-muted aria-busy:opacity-50">
           <img src={ALTO_VIDEO_POSTER} alt="" className="block w-full h-full object-cover" />
-          {/* As Explore's first card has it (explore/Film.tsx), whose player comes in its place. */}
+          {/* As Explore's first card has it (explore/film.tsx), whose player comes in its place. */}
           <span className="film-over film-play">
             <Glass className="film-glass film-round">
               <span className="film-face">

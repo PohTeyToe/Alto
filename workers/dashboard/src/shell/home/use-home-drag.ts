@@ -229,5 +229,5 @@ export function useHomeDrag(options: Options) {
   return api;
 }
 
-/** What AppGrid needs of the drag (components/HomeSheets.tsx). */
+/** What AppGrid needs of the drag (components/home-sheets.tsx). */
 export type HomeDrag = Pick<ReturnType<typeof useHomeDrag>, "onPointerDown" | "consumeClick">;

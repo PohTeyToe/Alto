@@ -1,7 +1,7 @@
-// What a page over Home's wallpaper has at its top right, Home (Layout.tsx), a new tab's page (shell/tabs/NewTabPane.tsx) and an app's start page (apps/start/StartPane.tsx):
-// Apps' button, whose panel is beside the page, as Pages has its own (Panels.tsx UnderPanel), and has every app there is. An app's start page has
+// What a page over Home's wallpaper has at its top right, Home (layout.tsx), a new tab's page (shell/tabs/new-tab-pane.tsx) and an app's start page (apps/start/start-pane.tsx):
+// Apps' button, whose panel is beside the page, as Pages has its own (panels.tsx UnderPanel), and has every app there is. An app's start page has
 // panels of its own too, which share the card. On a phone the card is a sheet over the page. Search and Customize are in
-// the top bar (Layout.tsx, MorePanel.tsx).
+// the top bar (layout.tsx, more-panel.tsx).
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { FileName } from "../../components/file-name";
@@ -36,7 +36,7 @@ import { useHomeDrag } from "../home/use-home-drag";
 import { barFocus, barInPanel, flatBar, floatBar, iconLift, switchToggle } from "../../components/looks";
 import { Tooltip } from "../../components/tooltip";
 
-export type Thing = { key: string; name: string; /** A file's, shown after its name (FileName.tsx). */ ext?: string; picture: ReactNode; open: () => Promise<Where | undefined> };
+export type Thing = { key: string; name: string; /** A file's, shown after its name (file-name.tsx). */ ext?: string; picture: ReactNode; open: () => Promise<Where | undefined> };
 
 export const appThing = (app: AppSummary): Thing => ({
   key: appPin(app.id),
@@ -83,12 +83,12 @@ const PAGE_LEAST = 320;
 const PANELS = [
   { id: "apps", label: "Apps", icon: "grid-view" },
 ] as const satisfies { id: string; label: string; icon: IconName }[];
-/** It, and a start page's own (apps/start/StartPane.tsx). */
+/** It, and a start page's own (apps/start/start-pane.tsx). */
 export type PanelId = (typeof PANELS)[number]["id"] | "info" | "updates" | "tools" | "new";
 
 /**
  * Apps floats in over the page while the pointer rests on its button, as Alto's sidebar does on its toggle
- * (NavSidebar.tsx), until it has left both; a press keeps it open, and the page moves over. `on`: no panel is open to stay.
+ * (nav-sidebar.tsx), until it has left both; a press keeps it open, and the page moves over. `on`: no panel is open to stay.
  */
 function usePanelPeek(on: boolean) {
   const [shut, setShut] = useState(false);
@@ -430,13 +430,13 @@ export interface PanePanels {
   sheet: boolean;
   frame?: boolean;
 }
-/** That page says it here as it changes, so the assistant's button in the corner keeps clear of them (Layout.tsx). */
+/** That page says it here as it changes, so the assistant's button in the corner keeps clear of them (layout.tsx). */
 export const TellPanePanels = createContext<(now: PanePanels) => void>(() => {});
 
 /**
  * The place beside the shell's own page in front, for a panel of that page's (BesidePage): over the window from Alto's sidebar to
- * the assistant's panel, and what tells the shell (Layout.tsx) how much room the panel takes there. Undefined for a page
- * that isn't in front: a tab's picture (LiveTab.tsx), or under all tabs.
+ * the assistant's panel, and what tells the shell (layout.tsx) how much room the panel takes there. Undefined for a page
+ * that isn't in front: a tab's picture (live-tab.tsx), or under all tabs.
  */
 export const BesidePageContext = createContext<{ place: HTMLElement; tell: (now: PanePanels) => void } | undefined>(undefined);
 
@@ -506,10 +506,10 @@ export function BesidePage({ name, title, label, open, onClose, onOpen, children
   );
 }
 
-/** Where Customize has what is of the page in front (MorePanel.tsx), for a page that draws that itself (shell/tabs/NewTabPane.tsx); undefined while Customize isn't open. */
+/** Where Customize has what is of the page in front (more-panel.tsx), for a page that draws that itself (shell/tabs/new-tab-pane.tsx); undefined while Customize isn't open. */
 export const CustomizeSlot = createContext<HTMLElement | null>(null);
 
-/** Home's bar and panels, in the layer over the page (Layout.tsx). */
+/** Home's bar and panels, in the layer over the page (layout.tsx). */
 export function HomeBar({ panels, bar }: { panels: OfPage; /** Not in all tabs, where the open panel is on its way out. */ bar: boolean }) {
   const { goFromHere } = useOpenApp(failed);
   return (

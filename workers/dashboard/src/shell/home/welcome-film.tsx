@@ -1,4 +1,4 @@
-// Alto's video in Welcome (Welcome.tsx), in the player Explore's first card has (../../../explore/Film.tsx). The page has
+// Alto's video in Welcome (welcome.tsx), in the player Explore's first card has (../../../explore/film.tsx). The page has
 // Welcome in it before any of the scripts, so the shell puts the player in its button's place as that is pressed, or as
 // this is here for one that was pressed before.
 import "alto-ui/kit/shared.css?scoped=welcome-film";

@@ -1,4 +1,4 @@
-// Home's tips, while they are on (Help's Tips, from the account's menu: components/Help.tsx; shell/home/home-view.ts): a tour of how to get around
+// Home's tips, while they are on (Help's Tips, from the account's menu: components/help.tsx; shell/home/home-view.ts): a tour of how to get around
 // Alto. Each tip is a card, and the cards are a pile laid as the kit's CardStack lays three
 // (packages/ui/src/kit/motion.css .card-stack): the top one straight, one leaning out behind it at each side, the rest
 // under them. The pile sits beside what its top tip is about, which has a ring around it, and the card has a small
@@ -28,7 +28,7 @@ const all = (selector: string) => [...document.querySelectorAll(selector)];
 /** Home's icons, as the grid has them. */
 const icons = () => all(".home-grid > li");
 
-/** An app's icon in a picture: a tile in one of the hues a monogram has (AppIcon.tsx). */
+/** An app's icon in a picture: a tile in one of the hues a monogram has (app-icon.tsx). */
 const Tile = ({ hue, className, children }: { hue: number; className?: string; children?: ReactNode }) => (
   <i className={className ? `${tipTile} ${className}` : tipTile} style={{ "--hue": hue } as CSSProperties}>
     {children}
@@ -43,7 +43,7 @@ const Tile = ({ hue, className, children }: { hue: number; className?: string; c
 type Tip = { title: string; text: string; art: ReactNode; at: () => Element[]; round?: boolean; above?: boolean; shows?: "drop" };
 export type TipShows = Tip["shows"];
 
-/** What Home does, as Dashboard.tsx has it: a finger's words and a finger in the pictures on a phone, a mouse's elsewhere. Picking several needs a mouse. */
+/** What Home does, as dashboard.tsx has it: a finger's words and a finger in the pictures on a phone, a mouse's elsewhere. Picking several needs a mouse. */
 function tips(touch: boolean): Tip[] {
   const pointer = <span className="tip-pointer absolute z-1 flex [&_svg]:fill-kit-surface [&_i]:w-4 [&_i]:h-4 [&_i]:-m-1.5 [&_i]:rounded-[50%] [&_i]:bg-[color-mix(in_srgb,var(--ink)_28%,transparent)] [&_i]:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--ink)_40%,transparent)] [.tip-open>&]:left-[calc(50%_-_46px)] [.tip-open>&]:top-9 [&&.tip-pointer]:[.tip-moved>&]:left-3 [&&.tip-pointer]:[.tip-moved>&]:top-3 [&&.tip-pointer.tip-pointer]:[.tip-more>&]:left-[calc(50%_-_60px)] [&&.tip-pointer.tip-pointer]:[.tip-more>&]:top-9.5 [&&.tip-pointer.tip-pointer.tip-pointer]:[.tip-band>&]:left-[calc(100%_-_3px)] [&&.tip-pointer.tip-pointer.tip-pointer]:[.tip-band>&]:top-[calc(100%_-_3px)] [&&.tip-pointer.tip-pointer.tip-pointer.tip-pointer]:[.tip-file>&]:left-[13px] [&&.tip-pointer.tip-pointer.tip-pointer.tip-pointer]:[.tip-file>&]:top-[15px] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[--from-t:44px_20px] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[animation:tip-in_500ms_var(--kit-ease)_400ms_both] [&.tip-pointer]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-more>&]:[--from-t:40px_22px] [&.tip-pointer]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-more>&]:[animation:tip-in_500ms_var(--kit-ease)_400ms_both]">{touch ? <i /> : <Icon name="cursor-02" />}</span>;
   return [
@@ -151,7 +151,7 @@ function tips(touch: boolean): Tip[] {
     {
       title: "Drop an app file",
       text: "Drag an app file onto Alto from your computer to add and open the app.",
-      // A file comes in, in hand, and the window says what a drop does (DropToInstall.tsx).
+      // A file comes in, in hand, and the window says what a drop does (drop-to-install.tsx).
       art: (
         <span className={`${tipArt} ${tipDrop}`}>
           {/* Drop an app file: a file comes in, in hand, and the dashed line of a drop (.drop-overlay) shows with its
@@ -202,7 +202,7 @@ function tips(touch: boolean): Tip[] {
     {
       title: "Help is in your menu",
       text: "Your menu has Help: these tips, Alto's docs and a video.",
-      // Help's actions come out from the account, one after another (components/Help.tsx).
+      // Help's actions come out from the account, one after another (components/help.tsx).
       art: (
         // Help is in your menu: the account's face, and Help's actions out beside it.
         <span className={`${tipArt} tip-help gap-1.5`}>
@@ -233,7 +233,7 @@ const EDGE = 20;
 /** How long the pile and the ring take from one tip's place to the next (is-going). */
 const GO_MS = 400;
 
-/** How many tips are left, the top one too: what the badge on the header's lit bulb counts down (components/Help.tsx). */
+/** How many tips are left, the top one too: what the badge on the header's lit bulb counts down (components/help.tsx). */
 let left = 0;
 const leftListeners = new Set<() => void>();
 export const useTipsLeft = () =>
@@ -329,7 +329,7 @@ export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) 
       {/* The ring around what the tip is about, in the blue of what is picked. */}
       <span ref={ring} className={going ? `${homeTipsRing} is-going [&&.is-going]:[&.home-tips-ring[data-on]]:[transition:opacity_150ms_var(--kit-ease),left_400ms_var(--kit-ease),top_400ms_var(--kit-ease),width_400ms_var(--kit-ease),height_400ms_var(--kit-ease),border-radius_400ms_var(--kit-ease)]` : homeTipsRing} data-on={on || undefined} aria-hidden />
       {/* Home's tips, while the light bulb in the bottom left corner is lit: a tour, a card a tip, in a pile beside
-         what its top tip is about, which has a ring around it (Tips.tsx places both, over the header too: they are the
+         what its top tip is about, which has a ring around it (tips.tsx places both, over the header too: they are the
          page's own, not Home's). The pile is the kit's CardStack of three (packages/ui/src/kit/motion.css
          .card-stack): the top card straight, one leaning out behind it at each side, the rest under them. The whole
          pile is one button: a press puts the next card on top, and the pile and the ring glide to its place

@@ -1,4 +1,4 @@
-// The person's notifications, as the button beside their name has them (Notices.tsx): what apps sent them
+// The person's notifications, as the button beside their name has them (notices.tsx): what apps sent them
 // (alto.notify()), and Alto's own. The cloud keeps them, which are put away and until when they were looked at, so each
 // device shows the same. Read as Alto starts, each time it comes back into view, every few minutes, and as they open.
 import { useSyncExternalStore } from "react";

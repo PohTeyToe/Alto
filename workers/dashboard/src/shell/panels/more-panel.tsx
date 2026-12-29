@@ -1,4 +1,4 @@
-// More's panel, beside whatever page or app is open, at what was picked in the menu of the top bar's last button (Layout.tsx): the open tabs, to go to
+// More's panel, beside whatever page or app is open, at what was picked in the menu of the top bar's last button (layout.tsx): the open tabs, to go to
 // and to close; the tools the shown one's file serves agents; Customize, which changes Alto's theme, the background, which is one for them all, the top bar, the sidebar, the panels, what is of glass,
 // and what is the page's own; and Settings' panes, which open over the page. It is a sheet on a phone. Its code comes as it first opens.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
