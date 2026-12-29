@@ -4,9 +4,9 @@
 // goes only to a frame on the host's origin, and only an answer from there counts. A shell that points elsewhere can
 // only keep the token from coming; it can't read or fake one (the host signs it). The app's own calls with it
 // (backend.fetch) go only to the host of what they reach (callTarget), never to one the shell names.
-import { loopback, webOrigin } from "../../protocol/src/web-origin.ts";
-import { CLOUD, parseLiveWorkerId } from "../../../workers/dashboard/src/lib/live-workers/model.ts";
-import { shellOnlyCall } from "../../protocol/src/shell-calls.ts";
+import { loopback, webOrigin } from "../../../protocol/src/web-origin.ts";
+import { CLOUD, parseLiveWorkerId } from "../../../../workers/dashboard/src/lib/live-workers/model.ts";
+import { shellOnlyCall } from "../../../protocol/src/shell-calls.ts";
 
 export interface BrokerInfo {
   /** The broker's frame name in the shell. */

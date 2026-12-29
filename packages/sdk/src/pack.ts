@@ -14,8 +14,8 @@ import { packFiles } from "../../app-bundle/src/pack.ts";
 import { findManifestAt, linkManifest, manifestPath, manifestPaths } from "../../app-bundle/src/swbn/boot-manifest.ts";
 import { bundleModulesError } from "../../app-bundle/src/swbn/manifest.ts";
 import { bundleMcpListingError } from "../../app-bundle/src/swbn/mcp-listing.ts";
-import { defaultManifest } from "./default-manifest.ts";
-import { isBuildOutput, packedFolder } from "./pack-walk.ts";
+import { defaultManifest } from "./build/default-manifest.ts";
+import { isBuildOutput, packedFolder } from "./build/pack-walk.ts";
 
 export interface PackOptions {
   /**

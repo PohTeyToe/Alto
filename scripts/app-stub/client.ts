@@ -9,9 +9,9 @@
 // connected. What the shell gives the Files app (alto.files.all() and the rest) is files.ts's small index.
 // Anything else that asks the shell fails as it does outside Alto.
 import { alto, backend, CloudError, LiveWorker, type Connection, type Selection } from "../../packages/sdk/src/index.ts";
-import { controlCall } from "../../packages/sdk/src/dbat.ts";
-import { appAnswer } from "../../packages/sdk/src/answer.ts";
-import { leaving } from "../../packages/sdk/src/leaving.ts";
+import { controlCall } from "../../packages/sdk/src/page/dbat.ts";
+import { appAnswer } from "../../packages/sdk/src/page/answer.ts";
+import { leaving } from "../../packages/sdk/src/page/leaving.ts";
 import "./files.ts";
 import { installLiveFiles } from "./live-files.ts";
 import { installTheme } from "./theme.ts";
@@ -52,7 +52,7 @@ backend.fetch = async (path: string | Request, init: RequestInit = {}) => {
     headers.set("x-alto-user", sharedWith);
     headers.set("x-alto-roles", shared);
   }
-  // As a page goes, as the SDK sends it then (packages/sdk/src/leaving.ts).
+  // As a page goes, as the SDK sends it then (packages/sdk/src/page/leaving.ts).
   const answer = await fetch(`/__alto${path}`, { ...init, headers, ...(leaving.now && { keepalive: true }) });
   // As the SDK hands it on: the stub's server names the role, as the cloud does.
   return appAnswer(answer);

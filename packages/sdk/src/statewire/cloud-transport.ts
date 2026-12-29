@@ -2,7 +2,7 @@
 // own, so a page can load it without the server's half.
 import { type Statewire } from "statewire";
 import { StatewireHttp } from "statewire/http";
-import { alto, type LiveWorker } from "./index.ts";
+import { alto, type LiveWorker } from "../index.ts";
 import { statewireFetch } from "./statewire-socket.ts";
 
 type HttpOptions = Parameters<typeof StatewireHttp>[0];

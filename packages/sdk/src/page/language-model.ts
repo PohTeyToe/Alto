@@ -27,8 +27,8 @@
 
 import type { LanguageModelV4FilePart, LanguageModelV4Message, LanguageModelV4TextPart } from "@ai-sdk/provider";
 // index.ts and this file import each other: each uses the other's exports only when called, never as it loads.
-import { aiCall, alto, CloudError, type StreamPart } from "./index.ts";
-import { runToolLoop } from "./tool-loop.ts";
+import { aiCall, alto, CloudError, type StreamPart } from "../index.ts";
+import { runToolLoop } from "../tool-loop.ts";
 
 const inShell = () => typeof window !== "undefined" && window.parent !== window;
 

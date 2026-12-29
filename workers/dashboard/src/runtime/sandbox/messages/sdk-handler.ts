@@ -40,7 +40,7 @@ import { brokerHello } from "../../dbat/shell";
 import { brokerHelloFor } from "../../dbat/remote";
 import { connectHost, hostOffline } from "../../dbat/connect";
 import { loadHosts } from "../../live-workers/saved-hosts";
-import { onShellHost } from "../../../../../../packages/sdk/src/dbat";
+import { onShellHost } from "../../../../../../packages/sdk/src/page/dbat";
 import { eraseAppData } from "../erase";
 import { launchLinks, openShare } from "../../../files/sharing/open-share";
 import { openHomeFile } from "../../../files/opening/open-file";

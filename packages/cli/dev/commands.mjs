@@ -26,7 +26,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { manifestRewriter, packFiles, withBuild } from "../../app-bundle/src/pack.ts";
 import { bundleMcpListingError } from "../../app-bundle/src/swbn/mcp-listing.ts";
-import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/pack-walk.ts";
+import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/build/pack-walk.ts";
 import { manifestPath } from "../../app-bundle/src/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../app-bundle/src/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../app-bundle/src/swbn/identity.ts";
@@ -538,7 +538,7 @@ function feedsIn(dir) {
 
 /**
  * What publish says when the built manifest has no version: the file to put it in. A manifest the source lacks is the
- * build's own (packages/sdk/src/default-manifest.ts: the alto() Vite plugin's or withAlto's), which the next build writes
+ * build's own (packages/sdk/src/build/default-manifest.ts: the alto() Vite plugin's or withAlto's), which the next build writes
  * again, so there the app gets one to edit: public/manifest.webmanifest, which both take instead.
  */
 function noVersion(dir, { path, json }) {

@@ -10,7 +10,7 @@
 // and moves to it once one is answered: a host or a network that takes none, or lets nothing through, costs it a dial
 // now and then. A person whose access changed (4403), or who was refused, is asked for over HTTP until it answers, since
 // only its answer says their role now (alto.onAccess).
-import { backend, CloudError, type LiveWorker } from "./index.ts";
+import { backend, CloudError, type LiveWorker } from "../index.ts";
 
 /** How long a socket may take to open before its attach goes over HTTP: half of what Statewire gives a dial. */
 const OPEN_MS = 3_000;

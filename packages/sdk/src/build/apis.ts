@@ -5,11 +5,11 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { APIS, type Api } from "../../app-bundle/src/swbn/manifest.ts";
-import { AI_GATEWAY_HOST } from "../../protocol/src/ai-gateway.ts";
+import { APIS, type Api } from "../../../app-bundle/src/swbn/manifest.ts";
+import { AI_GATEWAY_HOST } from "../../../protocol/src/ai-gateway.ts";
 import { refuseOldKey } from "./default-manifest.ts";
 
-type Client = typeof import("./index.ts").alto;
+type Client = typeof import("../index.ts").alto;
 
 /** Each group lists exactly the calls on the page. The build reads the names without loading the browser SDK. */
 const calls = {
@@ -83,7 +83,7 @@ const ACTOR_USES: Use[] = [
  * source, the host package and the shell's library both packages import from are Alto's own too (a site that embeds
  * apps imports @alto-os/shell). Installed, NOT_APP's node_modules paths say the same.
  */
-const OWN = join(dirname(fileURLToPath(import.meta.url)), "../");
+const OWN = join(dirname(fileURLToPath(import.meta.url)), "../../");
 const OWN_IN_REPO = [OWN, join(OWN, "../host/"), join(OWN, "../../workers/dashboard/src/")];
 const NOT_APP = /[\\/]node_modules[\\/](?:@assistant-ui[\\/]appos(?:-host)?|@alto-os[\\/](?:sdk|host))[\\/]/;
 

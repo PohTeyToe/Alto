@@ -26,21 +26,21 @@
 //   alto.setSelection({ label: "Lines 12 to 14", address: "/plan", lines: [12, 14], text });   // it quotes what is selected here
 // The shown page reads it with alto.onSelection(fn). So does the person's assistant, the app they picked in Alto's
 // Settings, while its panel is open, and it hears the app and file in front: alto.onAssistantContext(fn).
-import { upgradeSheet } from "./update-text.ts";
-import { cliInstallLine } from "./cli-line.ts";
-import { LanguageModel } from "./language-model.ts";
-import { appAnswer, bodiless, PLATFORM_HEADERS } from "./answer.ts";
+import { upgradeSheet } from "./page/update-text.ts";
+import { cliInstallLine } from "./page/cli-line.ts";
+import { LanguageModel } from "./page/language-model.ts";
+import { appAnswer, bodiless, PLATFORM_HEADERS } from "./page/answer.ts";
 import { experimentalHosts, type AskHosts, type FromHosts } from "./experimental-hosts.ts";
 import { experimentalAssistant, type AssistantLine } from "./experimental-assistant.ts";
-import { NO_CHECKED_PARENT, parentOrigin } from "./parent-origin.ts";
-import { askBroker, callTarget, controlCall, backendUrlAt, DbatError, directFetch, directHeaders, directHost, directSocket, hostOrigin, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./dbat.ts";
-import { leaving } from "./leaving.ts";
+import { NO_CHECKED_PARENT, parentOrigin } from "./page/parent-origin.ts";
+import { askBroker, callTarget, controlCall, backendUrlAt, DbatError, directFetch, directHeaders, directHost, directSocket, hostOrigin, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./page/dbat.ts";
+import { leaving } from "./page/leaving.ts";
 import { withKeepalive } from "../../../workers/dashboard/src/lib/keepalive.ts";
-import { oauthSnapshot, type OAuthClient, type OAuthState } from "./oauth.ts";
+import { oauthSnapshot, type OAuthClient, type OAuthState } from "./page/oauth.ts";
 
-export type { OAuthClient, OAuthState } from "./oauth.ts";
+export type { OAuthClient, OAuthState } from "./page/oauth.ts";
 
-export { LanguageModel } from "./language-model.ts";
+export { LanguageModel } from "./page/language-model.ts";
 export type {
   Availability as LanguageModelAvailability,
   CallUsage as LanguageModelCallUsage,
@@ -51,7 +51,7 @@ export type {
   PromptOptions as LanguageModelPromptOptions,
   Tool as LanguageModelTool,
   Usage as LanguageModelUsage,
-} from "./language-model.ts";
+} from "./page/language-model.ts";
 
 const VERSION_KEY = "alto:version";
 /** Its name before the Alto rename: read when the new one isn't there yet. */
