@@ -55,9 +55,9 @@ interface AppPlan {
   /**
    * Theirs, in Trash too: deleted, but for one that passes to somebody on it (hand-over.ts). `handOver`: somebody is asked to take
    * it over and hasn't answered, or accepted and it isn't theirs yet, or the file didn't say. `passes`: who gets it if nobody
-   * took it over by then, by their handle, else their id.
+   * took it over by then, by their handle, else their id; `byLink`: they joined by a share link.
    */
-  files: (StoreAbout["owned"][number] & { called?: string; handOver?: "waits" | "accepted" | "unknown"; passes?: string })[];
+  files: (StoreAbout["owned"][number] & { called?: string; handOver?: "waits" | "accepted" | "unknown"; passes?: string; byLink?: true })[];
   /** Other people's they are on: they leave them. */
   shared: number;
 }
@@ -336,6 +336,7 @@ export class Operator extends WorkerEntrypoint<Env> {
       else if ("error" in look) f.handOver = "unknown";
       const to = "ask" in look && look.ask?.due !== undefined ? look.ask.to : "whenGone" in look && look.whenGone && "to" in look.whenGone ? look.whenGone.to : undefined;
       if (to && this.env.ALTO_HAND_OVER === "1") f.passes = ((await this.#dir.handleOf(to)) as string | null) ?? to;
+      if (f.passes && !("ask" in look && look.ask?.due !== undefined) && "whenGone" in look && look.whenGone && "byLink" in look.whenGone) f.byLink = true;
     });
     const published: Plan["published"] = [];
     for (const [store, at] of this.#stores(user, slug)) {

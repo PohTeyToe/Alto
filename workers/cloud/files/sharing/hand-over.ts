@@ -64,7 +64,7 @@ export interface HandOver {
   /** It stays open to the web, as they said when they accepted. */
   keepOpen?: true;
 }
-/** What a file keeps of having gone to somebody as its owner's account closed: they can pass it on until then, and never to who passed it on before. */
+/** What a file keeps of having gone to somebody as its owner's account closed: they can pass it on until then, and never to who passed it on before or declined it (`passed`). */
 export interface Left {
   id: string;
   to: string;
@@ -106,8 +106,8 @@ export interface Declined {
 /** What Alto shows before either of them presses. */
 export interface HandOverLook {
   ask?: Pick<HandOver, "id" | "to" | "at" | "expiresAt" | "due">;
-  /** For its owner: what becomes of it when their account closes and nobody took it over. `to`: who gets it, by their Alto id. */
-  whenGone?: { to: string } | { deleted: "asked" | "nobody" };
+  /** For its owner: what becomes of it when their account closes and nobody took it over. `to`: who gets it, by their Alto id; `byLink`: they joined by a share link, and no editor the owner named is left. */
+  whenGone?: { to: string; byLink?: true } | { deleted: "asked" | "nobody" };
   /** For who got it as its owner's account closed: they can pass it on until then. */
   left?: Pick<Left, "id" | "until">;
   /** Why it can't be handed over, whoever asks. */

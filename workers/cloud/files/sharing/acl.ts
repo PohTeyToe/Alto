@@ -34,6 +34,8 @@ export interface Link {
 export interface Via {
   via: string;
 }
+/** Whether the owner put them on the file by name, not a share link they opened: none kept counts as named. */
+export const addedByName = (v: Via | undefined) => !v || v.via === "direct";
 
 export type AccessType = "granted" | "role" | "revoked" | "left";
 

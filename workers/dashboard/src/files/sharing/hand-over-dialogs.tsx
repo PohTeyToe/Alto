@@ -191,7 +191,7 @@ export function SharedFilesOwned() {
     <section className="mt-4 text-foreground" aria-labelledby="shared-files-owned">
       <h3 id="shared-files-owned" className="m-0 text-ui font-book">Shared files you own</h3>
       <p className="text-muted-foreground">
-        When your account closes, each goes to whoever took it over. If nobody did, it goes to an editor who can take it, whoever has been on it longest first, and they can pass it on. Otherwise it is deleted.
+        When your account closes, each goes to whoever took it over. If nobody did, it goes to an editor who can take it: those you added first, then those who joined by a link, whoever has been on it longest. They can pass it on. Otherwise it is deleted.
       </p>
       <ul className="list-none! pl-0! mt-1 max-h-[40dvh] overflow-y-auto" aria-label="Shared files you own">
         {files.map((f) => {
@@ -211,7 +211,7 @@ export function SharedFilesOwned() {
                 : look!.cant
                   ? `${look!.cant} It is deleted with your account.`
                   : gone && "to" in gone
-                    ? `Goes to ${name(gone.to)}, an editor of it`
+                    ? `Goes to ${name(gone.to)}, ${gone.byLink ? "who joined by a link" : "an editor of it"}`
                     : gone?.deleted === "asked"
                       ? "Deleted with your account, as you chose"
                       : "No editor is on it: deleted with your account";

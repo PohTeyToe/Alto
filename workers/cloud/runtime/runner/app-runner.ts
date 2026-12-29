@@ -21,7 +21,7 @@ import { declares, notDeclared } from "../../../../packages/app-bundle/src/swbn/
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, trashExpired, type GrantRole, type Grants, type Role } from "../../../../packages/protocol/src/live-workers";
 import { AgentGrants, PREFIX as AGENT_PREFIX, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "../../files/sharing/agent-grants";
 import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "../../identity/oauth/oauth";
-import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "../../files/sharing/acl";
+import { LIMITS_ACL, addedByName, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "../../files/sharing/acl";
 import { loggedAlarm } from "../../alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, backendModules, configVersion, isUnattached, noMethod } from "../../runtime";
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "../schedules/schedules";
@@ -619,7 +619,7 @@ export class AppRunner extends DurableObject<Env> {
         const maker = this.#kv.get<Maker>("maker");
         // While the app doesn't start, whatever arms this: a schedule its failing onUpgrade makes, say.
         const own = at === null ? Infinity : Math.max(at, this.#kv.get<NotStarted>("not-started")?.until ?? 0);
-        const next = Math.min(own, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#pendingIndex.read()?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity, this.#kv.get<HandOver>("hand-over")?.due ?? Infinity);
+        const next = Math.min(own, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#pendingIndex.read()?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity, this.#handOver()?.due ?? Infinity);
         return next === Infinity ? storage.deleteAlarm() : storage.setAlarm(next);
       },
       log: (event, fields) => log(event, { app: this.#meta()?.app, ...fields }),
@@ -4160,7 +4160,7 @@ export class AppRunner extends DurableObject<Env> {
     return {
       ...(h ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt, ...(h.due === undefined ? {} : { due: h.due }) } } : {}),
       ...(cant ? { cant: cant.message } : {}),
-      ...(meta.owner === user && !cant ? { whenGone: this.#kv.get("hand-none") ? { deleted: "asked" as const } : heir ? { to: heir } : { deleted: "nobody" as const } } : {}),
+      ...(meta.owner === user && !cant ? { whenGone: this.#kv.get("hand-none") ? { deleted: "asked" as const } : heir ? { to: heir, ...(addedByName(this.#vias()[heir]) ? {} : { byLink: true as const }) } : { deleted: "nobody" as const } } : {}),
       ...(left ? { left: { id: left.id, until: left.until } } : {}),
       ...(path ? { path } : {}),
       bytes,
@@ -4320,6 +4320,9 @@ export class AppRunner extends DurableObject<Env> {
   /** The accepted hand-over that is due by now: done, tried again soon, or given up, which both hear. */
   async #handOverDue(): Promise<void> {
     const h = this.#handOver();
+    // One that ran out goes: nothing would take it away, and nobody is asked any more.
+    const kept = this.#kv.get<HandOver>("hand-over");
+    if (!h && kept && kept.expiresAt <= Date.now() && this.#meta()) this.#dropHandOver(this.#meta()!);
     if (h?.due === undefined || Date.now() < h.due) return;
     const again = (): void => {
       const now = this.#handOver();
@@ -4395,18 +4398,20 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Who gets the file when its owner's account closes and it is still theirs: its editors, who has been on it longest
-   * first (in any role: "ever"), without who declined it or is in `not`. None when its owner said it is deleted with
-   * them, or it can't be handed over. Every editor counts, put on with a press of theirs or without (#linked): the owner
-   * named each. If a file can ever be shared with a whole organization, who has it only that way must not inherit.
+   * first (in any role: "ever"), without who declined it or is in `not`. Those the owner put on by name come before
+   * those who joined by a share link, whom the owner never chose: a link may have gone to anybody. None when its owner
+   * said it is deleted with them, or it can't be handed over. If a file can ever be shared with a whole organization,
+   * who has it only that way must not inherit.
    */
   #heirs(not: readonly string[] = []): string[] {
     if (this.#kv.get("hand-none") || this.#cantHandOver()) return [];
     const declined = this.#kv.get<Record<string, number>>("hand-declined") ?? {};
     const ever = this.#ever();
+    const vias = this.#vias();
     return Object.entries(this.#grants().grants)
       .filter(([user, role]) => role === "editor" && !(user in declined) && !not.includes(user))
       .map(([user]) => user)
-      .sort((a, b) => (ever[a] ?? Infinity) - (ever[b] ?? Infinity) || (a < b ? -1 : 1));
+      .sort((a, b) => Number(addedByName(vias[b])) - Number(addedByName(vias[a])) || (ever[a] ?? Infinity) - (ever[b] ?? Infinity) || (a < b ? -1 : 1));
   }
 
   /** The file goes from `from`, whose it is, to the first of #heirs who can take it. Throws while something is being done in it. */
@@ -4537,7 +4542,8 @@ export class AppRunner extends DurableObject<Env> {
     // The flows of a sign-in the owner before began, and what was said of their storage.
     for (const [key] of [...kv.list({ prefix: "oauth-" })]) kv.delete(key);
     // Nobody asked them: they may pass it on (platformHandOverLeft).
-    if (left) kv.put("hand-left", { id, to: user, until: Date.now() + HAND_OVER.leftMs, passed: left.passed } satisfies Left);
+    // Who said no to it before stays out for as long as it is passed on (#heirs reads "hand-declined", which goes below).
+    if (left) kv.put("hand-left", { id, to: user, until: Date.now() + HAND_OVER.leftMs, passed: [...new Set([...left.passed, ...Object.keys(kv.get<Record<string, number>>("hand-declined") ?? {})])].filter((u) => u !== user) } satisfies Left);
     else kv.delete("hand-left");
     for (const key of ["invites", "hand-over", "hand-reserved", "hand-declined", "hand-none", "maker", "stored-full", "storage-warned", "refused:attachment", "refused:database", "schedules-held"]) kv.delete(key);
     const at = Date.now();
