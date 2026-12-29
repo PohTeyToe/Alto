@@ -5,7 +5,8 @@
 // A piece's item has the example the page shows and needs the kit's modules it is made of, each an item of its own
 // (`kit-<module>`). Each import from the kit's index goes to the module that has what it names, so a piece brings only what it needs. Modules that need each other are one item.
 // Everything lands in components/alto, and all imports are relative: no alias has to be set up.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { compile } from "tailwindcss";
 import { COMPONENTS, DATA, MOTION } from "../kit/shared/pieces.ts";
@@ -32,7 +33,8 @@ export interface Item {
 }
 
 const json = (file: string) => JSON.parse(readFileSync(file, "utf8")) as Record<string, any>;
-const EXPORTS = json(join(UI, "package.json")).exports as Record<string, unknown>;
+/** alto-ui's own names for its files, as its package.json exports them. */
+const ui = createRequire(join(UI, "package.json"));
 const VERSIONS: Record<string, string> = Object.assign({}, ...["package.json", "packages/ui/package.json"].map((f) => {
   const { dependencies, devDependencies, peerDependencies } = json(join(REPO, f));
   return { ...peerDependencies, ...devDependencies, ...dependencies };
@@ -42,8 +44,16 @@ const FONTS = ["@fontsource-variable/geist", "@fontsource-variable/geist-mono"];
 /** The file an import names, for one of the repo's own; none for a package. */
 function fileOf(from: string, spec: string): string | undefined {
   spec = spec.replace(/\?raw$/, "");
-  const path = spec.startsWith(".") ? resolve(dirname(from), spec) : spec.startsWith("alto-ui") ? resolve(UI, String(EXPORTS[`.${spec.slice(7)}`])) : undefined;
-  if (!path) return;
+  const none = new Error(`registry: ${relative(REPO, from)} imports ${spec}, which isn't there.`);
+  if (spec.startsWith("alto-ui")) {
+    try {
+      return ui.resolve(spec);
+    } catch {
+      throw none;
+    }
+  }
+  if (!spec.startsWith(".")) return;
+  const path = resolve(dirname(from), spec);
   for (const end of ["", ".ts", ".tsx"]) {
     try {
       readFileSync(path + end);
@@ -52,7 +62,7 @@ function fileOf(from: string, spec: string): string | undefined {
       // The next ending.
     }
   }
-  throw new Error(`registry: ${relative(REPO, from)} imports ${spec}, which isn't there.`);
+  throw none;
 }
 
 const FROM = /(?:import|export)\s+(?:type\s+)?(?:[\w*{}\s,$]+?\s+from\s+)?"([^"]+)";?/g;
@@ -83,6 +93,17 @@ const pictureName = (file: string) => (file.endsWith("/public/icon.svg") ? `${ba
 
 /** The pieces with CSS of their own, which their components import in the repo. Here it all lands in one pieces.css. */
 const PIECES = [...readFileSync(join(KIT, "all.css"), "utf8").matchAll(/@import "\.\/([\w-]+\.css)";/g)].map((m) => m[1]!).filter((name) => name !== "kit.css");
+
+/** What the kit's lists lack: a component's sheet all.css doesn't have, a sheet there no component brings, an example pieces.ts doesn't name. */
+function unlisted(): string[] {
+  const brought = new Set(readdirSync(KIT).filter((f) => f.endsWith(".tsx")).flatMap((f) => [...readFileSync(join(KIT, f), "utf8").matchAll(/^import "\.\/([\w-]+\.css)";$/gm)].map((m) => m[1]!)));
+  const shown = new Set([...COMPONENTS, ...MOTION, ...DATA].map(([file]) => file));
+  return [
+    ...[...brought].filter((name) => !PIECES.includes(name)).map((name) => `${name}: a component of the kit imports it, and packages/ui/src/kit/all.css doesn't.`),
+    ...PIECES.filter((name) => !brought.has(name)).map((name) => `${name}: packages/ui/src/kit/all.css imports it, and no component of the kit does.`),
+    ...readdirSync(EXAMPLES).filter((f) => f.endsWith(".tsx") && !shown.has(f.slice(0, -4))).map((f) => `${f}: apps/kit/shared/pieces.ts has no line for this example, so no page shows it.`),
+  ];
+}
 
 /** A file's name in components/alto, an example's own in its examples folder, a widget's in its widgets folder. */
 const landed = (file: string) => file.startsWith(EXAMPLES) ? relative(EXAMPLES, file) : basename(file);
@@ -222,7 +243,7 @@ export async function registry(): Promise<{ left: string[]; items: Item[]; pictu
   };
   const ownSource = (f: string) => (!/\.tsx?$/.test(f) ? readFileSync(f, "utf8") : isWidget(f) ? moved(f, "examples").source : script(readFileSync(f, "utf8")));
   const examples = new Map<string, ReturnType<typeof moved>>();
-  const left: string[] = [];
+  const left = unlisted();
   const widgets = new Set(WIDGETS.map(([name]) => name));
   const list = [...COMPONENTS, ...MOTION, ...DATA, ...WIDGETS].map(([name, title, description]) => ({ name, title, description })).filter(({ name }) => {
     const had = [...modules];
