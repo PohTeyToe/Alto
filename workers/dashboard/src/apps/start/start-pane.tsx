@@ -363,17 +363,22 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     return [{ key: o.entry.address, size: "small", show }];
   });
 
-  // Shown: the home file has focus, else the first file, so Enter opens it. Once, and not from a field or another page
-  // the person is in: the files may come long after the page, and whoever types elsewhere by then keeps the focus. A
-  // button they pressed to come here (the sidebar's) gives it up.
+  // Shown: the home file has focus, else the first file, so Enter opens it. Once, and only from where the focus was as
+  // the page came in front (the button pressed to come here, the sidebar's) or from nowhere: the files may come long
+  // after the page, and whoever went elsewhere meanwhile, or is in a field or another page, keeps it.
   const focused = useRef(false);
+  const cameWith = useRef<Element | null>(null);
   const autoOpened = useRef(false);
+  useEffect(() => {
+    if (active) cameWith.current = document.activeElement;
+  }, [active]);
   useEffect(() => {
     if (!active || !own || coming || focused.current || busy) return;
     // A frame later: until then the cards are behind their skeleton, where nothing takes focus.
     const frame = requestAnimationFrame(() => {
       focused.current = true;
-      if (theirs() || document.querySelector("dialog[open]")) return;
+      const at = document.activeElement;
+      if ((at && at !== document.body && at !== cameWith.current) || theirs() || document.querySelector("dialog[open]")) return;
       (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
