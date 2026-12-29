@@ -56,7 +56,7 @@ import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "../
 import { sha512Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "../../runtime/sandbox/sandbox-frame";
 import { bootTarget } from "../../lib/origins";
-import { DEV_ORIGINS } from "../../lib/remote-apps";
+import { DEV_ORIGINS } from "./dev-origins";
 import { readBundleMeta } from "../../lib/bundle-meta";
 import { isSigned, namedBundle, parseSignedBundle, type SignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { didFeeds, pinRefuses } from "../install/app-source";
@@ -77,7 +77,6 @@ import {
   type UpdateMode,
 } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { background } from "../../lib/stale-chunks";
-
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** How often the scheduler looks for apps that are due a check. */
@@ -540,7 +539,6 @@ export function checkForUpdate(id: string, { manual = false, install = false } =
     }
   });
 }
-
 
 /**
  * Installs the cloud's build `hash` of this app, as any update: read by range from the cloud's copy (nothing is

@@ -10,7 +10,7 @@ import { bundleHash, bytesHash, verifyRangeHead } from "../../../../packages/app
 import { VerifyError } from "../../../../packages/app-bundle/src/swbn/verify-error";
 import { committed, req, store } from "./db";
 import { isStorePath } from "../../store";
-import { DEV_ORIGINS } from "./remote-apps";
+import { DEV_ORIGINS } from "../apps/updates/dev-origins";
 import { removalLock } from "./remove-app";
 import { prefetchDid } from "../../../../packages/app-bundle/src/swbn/did-fetch";
 import { labelForId, parseDid, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";

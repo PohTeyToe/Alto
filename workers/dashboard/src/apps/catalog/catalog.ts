@@ -25,7 +25,7 @@ import { getSalt } from "../../lib/origins";
 import { personHere } from "../../lib/person-here";
 import { prioritizeApp } from "../../lib/pwa";
 import { OPENING_MS, hostSilent } from "../../lib/read-hosted";
-import { DEV_ORIGINS } from "../../lib/remote-apps";
+import { DEV_ORIGINS } from "../updates/dev-origins";
 import { untilRemoved } from "../../lib/remove-app";
 import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
 import type { McpTool } from "../../../../../packages/app-bundle/src/swbn/mcp-listing";

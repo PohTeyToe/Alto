@@ -13,12 +13,13 @@ import { removalLock } from "./remove-app";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "./remote";
 import { openingTags } from "../../../../packages/app-bundle/src/swbn/boot-manifest";
-import { checkUpdateUrl, devUpdateOrigins } from "../../../../packages/app-bundle/src/swbn/updates";
+import { checkUpdateUrl } from "../../../../packages/app-bundle/src/swbn/updates";
 import { labelForUrl, labelIn } from "../../../../packages/app-bundle/src/swbn/identity";
 import { readHosted, saveHosted } from "./hosted";
 import { MAX_ICON_BYTES, iconDataUrl } from "./bundle-meta";
 import { cleanText } from "./shown-name";
 import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch";
+import { DEV_ORIGINS } from "../apps/updates/dev-origins";
 
 /** A URL whose path ends in .wbn: a signed bundle to read by ranges, not a server. */
 function isBundleUrl(raw: string): boolean {
@@ -42,14 +43,6 @@ async function openBundleUrl(raw: string): Promise<LiveFile> {
   const app = await saveHosted(read, { kind: "url", value: url.href }, { followsUrl: true });
   return (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "link" }));
 }
-
-/**
- * Local feeds and servers the dev server also takes apps, bundles and updates from, besides public https hosts
- * (VITE_ALTO_DEV_UPDATE_ORIGINS; none when unset). A production build has none.
- */
-export const DEV_ORIGINS: readonly string[] = import.meta.env?.DEV
-  ? devUpdateOrigins(import.meta.env.VITE_ALTO_DEV_UPDATE_ORIGINS as string | undefined)
-  : [];
 
 /**
  * Opens the app at `raw`: its record (made or refreshed from its manifest)
