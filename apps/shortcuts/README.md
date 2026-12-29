@@ -73,6 +73,10 @@ or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency s
 or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
 With an ordinary space and no currency symbol, `1 200` gives two items.
 
+In `+34 612 345 678,42`, the last group of three stays with the phone number and `42` is a
+separate item. In `+45 12 34 56 78 12,50`, the phone number ends at `78` and the next item is
+`12,50`. If the grouping is ambiguous, include the currency symbol, as in `12,50 €`.
+
 Under **Output**, choose a checklist, bullets, a numbered list or plain text. The result has
 **Copy** and **Download**. Plain text downloads as a `.txt` file. Type `{date}` in the
 list title to include the day of the run.

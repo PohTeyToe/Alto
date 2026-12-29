@@ -174,6 +174,8 @@ const wholePhone = new RegExp(`^(?:${phones.join("|")})$`);
 // Where one ends: before a last group that is an amount by the % or currency after it (“+49 30 1234567 5 €”, “… 12,50 €”,
 // “… 1 200 €”). A comma after a long group is the next value of a list, not a decimal.
 const lastGroup = /[ ()./-]*\d+\)?$/;
+const endsInPairs = /\b\d{2}\D+\d{2}$/;
+const endsInThrees = /\b\d{3}\D+\d{3}$/;
 const amountAhead = /^[ ()./-]*(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,3},\d{2}(?!\d)|\d+)(?:\.\d+)*[ \u00a0\u202f]?[%‰\p{Sc}](?![ \u00a0\u202f]?[+−-]?\d)/u;
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
 const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
@@ -223,13 +225,22 @@ function phonesAndAmounts(text: string) {
     let value = match[0];
     for (let last; value && (last = lastGroup.exec(value)); ) {
       const before = value.slice(0, last.index);
-      const fits = wholePhone.test(before) && before.replace(/\D/g, "").length > 6;
+      const digits = before.replace(/\D/g, "").length;
+      const fits = digits > 6 && wholePhone.test(before);
       // Its last group is an amount: “+1 234 567 €” is one as a whole, “030 123 4567 €” stays a phone number.
       if (amountAhead.test(text.slice(at + last.index))) value = fits ? before : value[0] === "+" ? "" : value;
-      // “… 1234567 12,50” ends in a decimal, but in “… 45 67 89,42” the last pair belongs to the phone.
       else if (fits) {
-        const decimalComma = /^(?:0|[1-9]\d{0,2})$/.test(last[0].replace(/\D/g, "")) && !/\b\d{2}\D+\d{2}$/.test(value);
-        if ((decimalComma ? /^[.,:]\d/ : /^[.:]\d/).test(text.slice(at + value.length))) value = before;
+        const after = text.slice(at + value.length);
+        if (/^[.:]\d/.test(after)) value = before;
+        else if (/^,\d/.test(after) && /^(?:0|[1-9]\d{0,2})$/.test(last[0].replace(/\D/g, ""))) {
+          // Keep the first two pairs together (“+380 44 123 45 67,42”). After ten digits ending in pairs,
+          // a space can start an amount (“… 56 78 12,50”). In “+34 612 345 678,42” the phone still needs
+          // its last three digits, unless a currency or percent sign makes the amount clear (“678,5 €”).
+          const decimalComma = endsInPairs.test(value)
+            ? digits >= 10 && endsInPairs.test(before) && last[0].startsWith(" ")
+            : digits >= 10 || !endsInThrees.test(value) || amountAhead.test(after.slice(1));
+          if (decimalComma) value = before;
+        }
       }
       if (value !== before) break;
     }
