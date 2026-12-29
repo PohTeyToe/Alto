@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, lazy, use, useLayoutEffect, type ReactNode } from "react";
+import { Component, StrictMode, Suspense, lazy, use, useLayoutEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
 import { Layout } from "./layout";
@@ -33,7 +33,7 @@ import { backFromSignIn } from "./account/sign-in/sign-in-problem";
 import { syncAi } from "./lib/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";
 import { ensureShellStyles } from "./shell/shell-styles";
-import { ErrorBoundary, errorText } from "./components/error-boundary";
+import { errorText } from "./components/error-boundary";
 import { onAnyPrompt, refuseAll } from "./lib/prompt-kinds";
 import { LINGER_MS, goWithoutFrames, leaveFrame } from "./runtime/sandbox/leave-frame";
 import { quietApps } from "./runtime/sandbox/sandbox";
@@ -80,14 +80,48 @@ const Trash = lazy(() => import("./pages/trash").then((m) => ({ default: m.Trash
  * had. Its apps can only save: Alto answers nothing else of theirs, and nobody's question. Then their frames leave, and all of it
  * is unmounted. What is said of it is a page of its own, which nothing of the one that failed can touch or bring back: it is there
  * until the person reloads.
+ *
+ * React ends a failure in one of two ways. In a state update, it tries once more by itself, then shows the fallback (Stop). In a
+ * navigation (a transition), or as a lazy page first comes, it would wait for the answer with the old screen, or an empty one,
+ * and say nothing. So the answer first comes at once, which has React try again, and a new failure then stops Alto (Stays).
  */
-let failed: { error: unknown } | undefined;
+let failed: Failure | undefined;
+/** One capture of the boundary's, a new one each time: a lazy page whose file is gone throws the same error at every try. */
+type Failure = { error: unknown };
+/** The one more try after `failure`: its answer, and when that came (never, once Alto stopped). */
+let again: { failure: Failure; repeats: number; answer: Promise<void>; came?: number } | undefined;
+/** A failure this long after a try is another one, with a try of its own. */
+const AGAIN_MS = 10_000;
+/** React may first ask Stays alone again, as it was: then the answer comes anew, a little later each time, and not for ever. */
+const REPEATS = 20;
 const NEVER = new Promise<never>(() => {});
-function Stays({ error }: { error: unknown }) {
-  failed ??= { error };
-  return use(NEVER);
+function Stays({ failure }: { failure: Failure }) {
+  failed = failure;
+  const came = again?.came;
+  const repeats = came === undefined || again!.failure !== failure ? 0 : again!.repeats + 1;
+  if (repeats > REPEATS || (came !== undefined && !repeats && performance.now() - came < AGAIN_MS)) {
+    // Not while React renders.
+    setTimeout(() => stop(failure.error));
+    return use(NEVER);
+  }
+  if (again && came === undefined) again.failure = failure;
+  else {
+    const it: typeof again & object = {
+      failure,
+      repeats,
+      answer: new Promise((answer) =>
+        setTimeout(() => {
+          if (stopping) return;
+          it.came = performance.now();
+          answer();
+        }, 10 * repeats),
+      ),
+    };
+    again = it;
+  }
+  return use(again!.answer) as never;
 }
-/** In the place of what failed. React tells a boundary of a failure only with its answer, so it is filed here. */
+/** In the place of what failed: React gave up. It tells a boundary of a failure only with its answer, so it is filed here. */
 function Stop() {
   useLayoutEffect(() => void (failed && stop(failed.error)), []);
   return null;
@@ -95,9 +129,16 @@ function Stop() {
 /** All of Alto, until it fails. */
 const Whole = ({ children }: { children: ReactNode }) => (
   <Suspense fallback={<Stop />}>
-    <ErrorBoundary fallback={(error) => <Stays error={error} />}>{children}</ErrorBoundary>
+    <Fails>{children}</Fails>
   </Suspense>
 );
+class Fails extends Component<{ children: ReactNode }, { failure?: Failure }> {
+  state: { failure?: Failure } = {};
+  static getDerivedStateFromError = (error: unknown) => ({ failure: { error } });
+  render() {
+    return this.state.failure ? <Stays failure={this.state.failure} /> : this.props.children;
+  }
+}
 let root: Root;
 let stopping = false;
 function stop(error: unknown): void {
