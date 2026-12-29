@@ -80,7 +80,11 @@ export class AssistantFiles {
    */
   talk(id: string, worked: boolean): Chat {
     const talk = this.#kv.get<Chat>(`assistant-chat:${id}`) ?? { reads: {}, went: {}, at: 0 };
-    if (!talk.at && worked) more(talk);
+    if (!talk.at && worked) {
+      more(talk);
+      // A count that begins again begins where no earlier one of this conversation can have been (merge).
+      talk.unnamed = Date.now();
+    }
     return talk;
   }
   putChat(id: string, chat: Chat) {
