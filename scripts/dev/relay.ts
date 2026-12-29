@@ -21,14 +21,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { createRepoApps } from "./repo-builds.ts";
+import { json, readBody } from "./relay-requests.ts";
 import { TOOL_DEFS } from "../../workers/dashboard/src/agents/tools/tool-defs.ts";
 import { bundleCli } from "../../packages/cli/scripts/cli-bundle.ts";
 
-/**
- * The biggest upload the relay takes. 128 MiB: the Code app's signed bundle is 111 MiB, most of it Code-OSS's
- * workbench and its terminal's Linux image.
- */
-const MAX_UPLOAD = 128 * 1024 * 1024;
 const PUSH_TIMEOUT_MS = 20_000;
 const CALL_TIMEOUT_MS = 60_000;
 /** The apps Developer's sidebar lists, for now: these folders of apps/. */
@@ -76,29 +72,6 @@ function isLoopback(address: string | undefined) {
   return (
     address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1"
   );
-}
-
-function json(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
-  res.end(JSON.stringify(body));
-}
-
-function readBody(req: IncomingMessage): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on("data", (c: Buffer) => {
-      size += c.length;
-      if (size > MAX_UPLOAD) {
-        reject(new Error("Upload too large"));
-        req.destroy();
-        return;
-      }
-      chunks.push(c);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
-  });
 }
 
 function createRelay(
