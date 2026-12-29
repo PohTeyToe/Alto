@@ -86,6 +86,7 @@ import { errorText } from "alto-ui/error-text";
 import { shownInside } from "alto-ui/here";
 import { Avatar, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { Bg } from "alto-ui/kit/bg";
+import "alto-ui/kit/mark-space";
 import { BgChoice } from "alto-ui/kit/bg-choice";
 import { CalendarPop } from "alto-ui/kit/calendar";
 import { AltoLogo } from "alto-ui/kit/logos";

@@ -1,6 +1,7 @@
 // Panels: an app's layout. A main area with up to three panels around it (left, right, bottom), each with a 40px header and
 // its own toggle. ⌘B, ⌘I and ⌘J toggle them; a drag past a panel's smallest size snaps it shut. On a narrow page the left and
 // right ones are sheets. Drawn with panels.css. An entry of its own, so an app without it doesn't load the resizing.
+import "./mark-space";
 import { LayoutAlignBottomIcon, LayoutAlignLeftIcon, LayoutAlignRightIcon, SidebarBottomIcon, SidebarLeftIcon, SidebarRightIcon } from "@hugeicons/core-free-icons";
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";

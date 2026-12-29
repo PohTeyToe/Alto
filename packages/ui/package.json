@@ -96,6 +96,7 @@
     "./kit/usage-meter.css": "./src/kit/usage-meter.css",
     "./kit/usage-ring": "./src/kit/usage-ring.tsx",
     "./kit/usage-ring.css": "./src/kit/usage-ring.css",
+    "./kit/mark-space": "./src/kit/mark-space.ts",
     "./kit/logos": "./src/kit/logos.ts",
     "./kit/orb": "./src/kit/orb.tsx",
     "./kit/panels": "./src/kit/panels.tsx",

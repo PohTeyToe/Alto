@@ -1,4 +1,3 @@
-import "./mark-space";
 export { Icon, type AnyIcon, type IconName } from "./icons";
 export * from "./motion";
 export * from "./notice";
