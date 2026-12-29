@@ -1415,7 +1415,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const who = /^\/people\/([^/]+)$/.exec(path);
     if (who && request.method === "GET") {
       // Invite by handle: the person it names, with what Alto shows of them. Never an email. ?past, for a person's page
-      // (workers/dashboard/src/pages/Person.tsx): one they had before too, answered with the one they have.
+      // (workers/dashboard/src/pages/Person.tsx): one they had before too, answered with the one they have, if they made
+      // that one public (handles.ts confirm) or ask themselves. To anyone else it is one nobody has.
       let handle: string;
       try {
         handle = cleanHandle(decodeURIComponent(who[1]));
@@ -1425,7 +1426,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const names = this.ctx.exports.Directory.getByName("all");
       const holder: Holder | null = new URL(request.url).searchParams.has("past") ? await names.holder(handle) : null;
       // A deleted account's last handle stands for itself there, and is nobody's here.
-      const past = holder?.current !== handle ? holder : null;
+      const past = holder && holder.current !== handle && (holder.confirmed || holder.user === user) ? holder : null;
       const id: string | null = past?.user ?? (await names.userOf(handle));
       if (!id) return fail("no-person", `No one has the handle @${handle}.`, 404);
       handle = past?.current ?? handle;
