@@ -277,7 +277,8 @@ body.frame main{margin:0;padding:6px 8px;max-width:none}body.frame .row{margin:0
 /**
  * The broker's script. Requests go one at a time (across this shell's tabs too, with a Web Lock): each use of the
  * refresh cookie replaces it, and the old one used again would end it. The refresh cookie first, without a tap; only
- * when there is none, storage access and the broker cookie. Where storage access needs a tap, the button: clicks count
+ * when there is none, storage access and the broker cookie. A token is an app's, not a file's: the frames of one app that
+ * wait for their turn get it from one request. Where storage access needs a tap, the button: clicks count
  * only once the frame has been fully in view a while (click-arming.ts).
  */
 const BROKER_SCRIPT = `${CLICK_ARMING_SCRIPT}
@@ -285,10 +286,13 @@ const button = document.getElementById("go"), status = document.getElementById("
 const say = (t) => (status.textContent = t);
 let shell, shellError, shellAsk, shellWaiters = [], access = false, busy = Promise.resolve();
 const pending = new Map();
+// The asks that haven't gone out yet, by who asks: an ask is never answered from one that went out before it.
+const waiting = new Map();
 const post = (w, m, o) => { try { w.postMessage(m, o); } catch {} };
-function call(path, requester) {
+function call(path, requester, goes) {
   const run = async () => {
     let r;
+    if (goes) goes();
     try { r = await fetch(path, { method: "POST", credentials: "include", headers: { "content-type": "application/json", "x-dbat": "1" }, body: JSON.stringify(requester) }); } catch {}
     const body = r ? await r.json().catch(() => ({})) : {};
     return r && r.ok && body.token ? body : { error: body.error || "temporarily_unavailable" };
@@ -307,8 +311,8 @@ function call(path, requester) {
   };
   return (busy = busy.then(locked, locked));
 }
-async function mint(requester) {
-  const r = await call("/dbat/token", requester);
+async function mint(requester, goes) {
+  const r = await call("/dbat/token", requester, goes);
   if (r.token || r.error !== "no_refresh") return r;
   if (!access) {
     try { access = document.hasStorageAccess ? await document.hasStorageAccess() : true; } catch { access = false; }
@@ -317,6 +321,11 @@ async function mint(requester) {
   }
   if (!access) return { error: "interaction_required" };
   return call("/dbat/refresh", requester);
+}
+function shared(requester) {
+  const who = JSON.stringify(requester);
+  if (!waiting.has(who)) waiting.set(who, mint(requester, () => waiting.delete(who)));
+  return waiting.get(who);
 }
 const shellKnown = () => (shell || shellError ? Promise.resolve(shell) : new Promise((done) => { shellWaiters.push(done); setTimeout(() => done(undefined), 15000); }));
 // Apps are served only in a shell that named itself and that the host let use the account. A refusal is this answer's
@@ -328,7 +337,7 @@ async function askForShell() {
   return r;
 }
 async function serve(source, origin, requester) {
-  const r = await mint(requester);
+  const r = await shared(requester);
   if (r.token) return post(source, { type: "dbat:token", token: r.token, expires_in: r.expires_in }, origin);
   if (r.error === "interaction_required") {
     pending.set(source, origin);
