@@ -5,9 +5,9 @@
 export const shellOnlyCall = (path: string, method: string) =>
   // The build the shell runs, whose alto.network the person allowed (workers/cloud/server-network.ts).
   /^\/network(?:[/?]|$)/.test(path) ||
-  // The person's yes to the app knowing who they are (workers/cloud/people.ts).
+  // The person's yes to the app knowing who they are (workers/cloud/identity/accounts/people.ts).
   /^\/agree(?:[/?]|$)/.test(path) ||
-  // _people names people by their account's id and handle, which no app hears (workers/cloud/people.ts): it has _profiles.
+  // _people names people by their account's id and handle, which no app hears (workers/cloud/identity/accounts/people.ts): it has _profiles.
   /^\/trash(?:[/?]|$)|^\/actor\/[^/?]+\/_(?:delete|restore|purge|openweb|agents|people|storage|links|invite|invitation|join|fork|export|blank)(?:[/?]|$)/.test(path) ||
   // Who is on a file the app may read, and the owner's app may take someone off it (liveWorkers.revoke): only adding
   // someone or changing a role is the Share sheet's.

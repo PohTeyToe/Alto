@@ -1079,7 +1079,7 @@ export async function driveChange(op: Record<string, unknown>): Promise<{ file?:
   }
 }
 
-/** The person's handle (workers/cloud/handles.ts), claimed the first time; null signed out. */
+/** The person's handle (workers/cloud/identity/accounts/handles.ts), claimed the first time; null signed out. */
 export async function myHandle(): Promise<string | null> {
   return (await cloudJson<{ handle?: string }>("/me")).handle ?? null;
 }

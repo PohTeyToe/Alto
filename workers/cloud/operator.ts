@@ -31,7 +31,7 @@ import { fail, json } from "./answers";
 import { log } from "./platform/log";
 import type { Env } from "./platform/config";
 import type { Invite } from "./files/sharing/inbox";
-import { notYet, type Closing } from "./closing";
+import { notYet, type Closing } from "./identity/accounts/closing";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { deleteSession, removeHost } from "./agents/sessions/agentbase";
 import { SESSION_APP } from "./agents/sessions/protocol";
@@ -40,7 +40,7 @@ import type { ConnectionsSummary } from "./connections";
 import type { Purged } from "./app-runner";
 import type { HandOverLook, No } from "./hand-over";
 import type { StoreAbout } from "./app-store";
-import type { About } from "./handles";
+import type { About } from "./identity/accounts/handles";
 import { readShut } from "./restore";
 import { currentKeyId, type SealedTally } from "./ai-keys";
 

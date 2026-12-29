@@ -47,7 +47,7 @@ import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKe
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./identity/auth/dbat";
 import { DECIDED_AGE_MAX_MS, type By } from "./decided";
 import type { AppStore } from "./app-store";
-import type { AppPerson } from "./people";
+import type { AppPerson } from "./identity/accounts/people";
 import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
 import { agentsRoute } from "./agents/sessions/routes";
@@ -1362,7 +1362,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const person = await this.#person(request);
     const user = person?.sub;
     if (path === "/me" && request.method === "GET") {
-      // Their handle (workers/cloud/handles.ts), claimed from their email's local part the first time.
+      // Their handle (workers/cloud/identity/accounts/handles.ts), claimed from their email's local part the first time.
       return json({ user: user ?? null, ...(user ? { handle: await this.ctx.exports.Directory.getByName("all").claim(user, person!.handle) } : {}) });
     }
     if (path === "/files" && request.method === "POST") return user ? createLiveFile(request, this.ctx.exports) : fail("signed-out", SHARE_SIGNED_IN, 401);

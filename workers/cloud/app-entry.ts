@@ -28,7 +28,7 @@ import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./
 import { withoutCookies } from "./identity/auth/cookies";
 import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./identity/auth/token";
 import { NO_STORE, fail, json } from "./answers";
-import type { AppPerson } from "./people";
+import type { AppPerson } from "./identity/accounts/people";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agents/sessions/protocol";
 import { AGENT_REFUSED } from "./names";

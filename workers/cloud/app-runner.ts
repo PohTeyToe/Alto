@@ -59,7 +59,7 @@ import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "./restore";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
-import type { AppPerson } from "./people";
+import type { AppPerson } from "./identity/accounts/people";
 import { LIMITS, shellOrigins, type Env, type R2BucketLike } from "./platform/config";
 import { TooBig, getPublic, feedFailure, listedKey, logFeedFailure, readFeeds } from "./apps/store/bundles";
 import { appHeaders, isAgentCall, jsonBody, signedOut, withoutPlatformHeaders, type Call } from "./runtime/requests";

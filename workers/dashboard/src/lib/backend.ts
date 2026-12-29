@@ -218,7 +218,7 @@ const agreedTold = new Map<string, Promise<boolean>>();
 const AGREED_WAIT_MS = 5_000;
 
 /**
- * Tells the cloud the person said yes to the app knowing who they are (workers/cloud/people.ts): they added it, or, with
+ * Tells the cloud the person said yes to the app knowing who they are (workers/cloud/identity/accounts/people.ts): they added it, or, with
  * `file`, pressed in one of its files someone shared with them. Once per account and app on this device.
  */
 export async function tellAgreed(app: BackendApp, file?: string): Promise<void> {

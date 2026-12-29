@@ -10,12 +10,12 @@
 // verified, and their orgs. The email is kept because, while Alto is for members only, an agent's refresh has no
 // sign-in, and memberNow checks the email again against today's extra members. It is never shown, sent, or reached
 // from a handle. Pure over a Durable Object's SQL (one Directory for the host, worker.ts).
-import type { Sql } from "./drive";
-import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
+import type { Sql } from "../../drive";
+import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../../../dashboard/src/lib/handles";
 import { isKeptBack, namesOf, plainName } from "./public-names";
-import { isConfirmed, isMember } from "../dashboard/store";
-import { sha256Sync } from "../../packages/app-bundle/src/swbn/sha256";
-import type { Membership } from "./identity/auth/auth";
+import { isConfirmed, isMember } from "../../../dashboard/store";
+import { sha256Sync } from "../../../../packages/app-bundle/src/swbn/sha256";
+import type { Membership } from "../auth/auth";
 
 /** One account changes its handle at most once in this long. */
 export const RENAME_MS = 30 * 24 * 3600_000;

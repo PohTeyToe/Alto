@@ -42,7 +42,7 @@ export interface Person {
   id: string;
   name?: string;
   image?: string;
-  /** The handle to claim on their first sign-in (workers/cloud/handles.ts): the email's local part made URL-safe, never the email. */
+  /** The handle to claim on their first sign-in (workers/cloud/identity/accounts/handles.ts): the email's local part made URL-safe, never the email. */
   handle?: string;
   /**
    * Whether they are an App Store member (workers/dashboard/store.ts), given the extra members' emails. Only accounts'

@@ -25,7 +25,7 @@ import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { compareReleases, releaseLabel } from "../../packages/app-bundle/src/swbn/release";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, PublisherUnavailableError, type VerifiedIdentity } from "../../packages/app-bundle/src/swbn/identity";
-import { People, type AppPerson } from "./people";
+import { People, type AppPerson } from "./identity/accounts/people";
 import { allowNetwork, forgetNetwork, knowsNetwork, unallowedHosts } from "./server-network";
 import { type InstanceTarget } from "./routing";
 import { liveWorkerId, parseLiveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";

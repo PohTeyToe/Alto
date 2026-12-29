@@ -2,7 +2,7 @@
 // Only what a person published, never whether a handle exists: first handles come from people's emails, so a name
 // answers here only once its person published under it (handles.ts confirm), and until then as one nobody has.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import type { Holder } from "./handles";
+import type { Holder } from "./identity/accounts/handles";
 import type { ShownApp } from "./mint";
 import { SLUG } from "./mint-did";
 import { isTownName, parseTownPath, TOWN } from "./town-did";
