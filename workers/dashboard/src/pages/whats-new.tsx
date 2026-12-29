@@ -80,21 +80,16 @@ export function WhatsNew() {
     return () => io.disconnect();
   }, [coming, all, failed]);
 
-  // A link may name a day (the feed's do, and the menu's): the page loads that one and a few older ones, so that there is room to scroll it to the top, and then goes to it; and again as such a link is followed.
+  // A link may name a day (the feed's do, and the menu's): the page loads as far back as that one, and goes to it once it is there, and again as such a link is followed.
   const { hash, key } = useLocation();
   const named = hash.slice(1);
   const at = index ? index.findIndex((d) => d.day === named) : -1;
   useEffect(() => {
-    if (at >= 0) setAsked((n) => Math.max(n, at + 1 + STEP));
+    if (at >= 0) setAsked((n) => Math.max(n, at + 1));
   }, [at]);
-  // The older ones may fail: then without that room.
-  const there = days.some((d) => d.day === named) && (failed || days.length >= Math.min(index!.length, at + 1 + STEP));
-  /** The link that was gone to: once each, so that Try again leaves the reader where they are. */
-  const went = useRef("");
+  const there = days.some((d) => d.day === named);
   useEffect(() => {
-    if (!there || went.current === key + named) return;
-    went.current = key + named;
-    document.getElementById(named)!.scrollIntoView();
+    if (there) document.getElementById(named)!.scrollIntoView();
   }, [there, named, key]);
 
   return (
@@ -136,7 +131,8 @@ export function WhatsNew() {
         ) : (
           days.length > 0 && !all && <DaySkeleton />
         )}
-        <div ref={end} />
+        {/* While older days are to come, or failed to: a window's height of room, so that a link's day gets to the top without them. */}
+        <div ref={end} className={days.length > 0 && !all ? "min-h-dvh" : ""} />
       </div>
     </div>
   );
