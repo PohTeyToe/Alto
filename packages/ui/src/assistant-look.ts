@@ -1,14 +1,12 @@
 // How Ask Alto is set in an app on this device, whichever file it is open on: the model that answers and how long it
 // thinks, whether it may change what it is about, and where its card is and how large.
 import { useSyncExternalStore } from "react";
+import { CLAUDE, CLAUDE_REPLACED, type ClaudeModel } from "./claude-models";
 import { keep, kept } from "./storage/kept";
 
-/** The models it offers: Alto's own to call, as Chat names them (apps/chat/src/models.ts). GPT is Chat's alone: Alto tells no other app whether the person has it. */
-export const MODELS = [
-  { id: "claude-opus-5-6", name: "Opus 5.6", about: "Most capable" },
-  { id: "claude-sonnet-5-6", name: "Sonnet 5.6", about: "Quicker" },
-  { id: "claude-haiku-5-5", name: "Haiku 5.5", about: "Quickest" },
-] as const;
+const ABOUT: Record<ClaudeModel, string> = { "claude-opus-5-6": "Most capable", "claude-sonnet-5-6": "Quicker", "claude-haiku-5-5": "Quickest" };
+/** The models it offers: Alto's own to call. GPT is Chat's alone: Alto tells no other app whether the person has it. */
+export const MODELS = CLAUDE.map((m) => ({ ...m, about: ABOUT[m.id] }));
 /** How long the model thinks before it answers. Without one, as long as it does by itself. */
 export const THINKING = [
   { value: undefined, name: "Automatic" },
@@ -33,7 +31,7 @@ export type AssistantLook = {
 };
 const KEY = "ask-alto";
 const was = kept<Partial<AssistantLook>>(KEY);
-let look: AssistantLook = { ...was, model: MODELS.find((m) => m.id === was?.model)?.id ?? "claude-sonnet-5-6" };
+let look: AssistantLook = { ...was, model: MODELS.find((m) => m.id === (CLAUDE_REPLACED[was?.model ?? ""] ?? was?.model))?.id ?? "claude-sonnet-5-6" };
 const hear = new Set<() => void>();
 
 export const assistantLook = (): AssistantLook => look;

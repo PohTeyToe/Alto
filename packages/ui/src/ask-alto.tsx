@@ -228,7 +228,7 @@ function Chats({ assistant }: { assistant: Assistant }) {
       {(name || past.length > 0) && (
         <>
           <Line />
-          <div className="menu-label">Related chats</div>
+          <div className="menu-label">Chats on this device</div>
           {name && (
             <Item checked onSelect={() => {}}>
               {name}

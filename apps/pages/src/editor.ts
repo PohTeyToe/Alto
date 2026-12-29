@@ -62,7 +62,7 @@ import {
   type SerializedLexicalNode,
   type TextFormatType,
 } from "lexical";
-import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../shared/doc";
+import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page, type PageLook } from "../shared/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
@@ -396,10 +396,12 @@ type Step = { before: Shown; after: Shown; group?: string; at: number; /** What 
 
 /**
  * What turns a step's page fields from what it left (`from`) to `to`, on the page as it is now: a field someone changed
- * since stays as they left it, and of the tags only the ones the step added or removed change.
+ * since stays as they left it, of the look each thing by itself, and of the tags only the ones the step added or removed change.
  */
-function turned({ tags: left, files: held, ...from }: Edit, { tags: aim, files: put, ...to }: Edit, now: Page, over?: Edit["filesFrom"]): Edit {
+function turned({ tags: left, files: held, look: wore, ...from }: Edit, { tags: aim, files: put, look: wear, ...to }: Edit, now: Page, over?: Edit["filesFrom"]): Edit {
   const back: Edit = Object.fromEntries(Object.entries(to).filter(([f]) => now[f as keyof typeof to & keyof Page] === from[f as keyof typeof from]));
+  const look = Object.entries(wear ?? {}).filter(([key]) => (now.look?.[key as keyof PageLook] ?? null) === (wore?.[key as keyof PageLook] ?? null));
+  if (look.length) back.look = Object.fromEntries(look);
   // Its files one at a time: one that was changed again since stays as it is.
   const files = Object.entries(put ?? {}).filter(([path]) => (now.files[path] ?? null) === (held?.[path] ?? null));
   if (files.length) {
@@ -1120,7 +1122,7 @@ export class Editor {
       draw();
     }
     if (!fields.length) return;
-    const step = { before: { ...Object.fromEntries(fields.map((f) => [f, was[f]])), ...(page.files && { files: Object.fromEntries(Object.keys(page.files).map((path) => [path, was.files[path] ?? null])) }) }, after: page, over };
+    const step = { before: { ...Object.fromEntries(fields.map((f) => [f, was[f]])), ...(page.look && { look: Object.fromEntries(Object.keys(page.look).map((key) => [key, was.look?.[key as keyof PageLook] ?? null])) }), ...(page.files && { files: Object.fromEntries(Object.keys(page.files).map((path) => [path, was.files[path] ?? null])) }) }, after: page, over };
     const drew = this.#undo.at(-1);
     if (drew && drew !== last) drew.page = step;
     else {

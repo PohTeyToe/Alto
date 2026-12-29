@@ -1267,10 +1267,6 @@ function CalloutMark({ block, onPick }: { block: Block; onPick?: (icon: string) 
  * person. `color`: theirs among those who have it open now; without one they haven't.
  */
 type Person = { id: string; name?: string; image?: string; color?: string; write: boolean; owner?: boolean; me: boolean };
-/**
- * A person's face: their picture or their initials, or a figure for as long as Alto hasn't said who they are, with a
- * dot at its foot in their color while they are here.
- */
 const NO_CURSORS: Cursor[] = [];
 /** Some of the page's people, by name, each with what they can do. */
 const PeopleList = ({ name, people }: { name: string; people: Person[] }) =>
@@ -1306,6 +1302,10 @@ function factsOf(page: State, blocks: Block[], author: { name?: string; me: bool
   ];
 }
 
+/**
+ * A person's face: their picture or their initials, or a figure for as long as Alto hasn't said who they are, with a
+ * dot at its foot in their color while they are here.
+ */
 const Face = ({ person, size }: { person: Person; size: number }) => (
   <span className="face" data-away={!person.color || undefined} style={{ "--color": person.color } as CSSProperties}>
     <Avatar name={person.name} image={person.image} icon={person.name || person.image ? undefined : UserIcon} size={size} />
@@ -1840,7 +1840,6 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const named = state.title || "Untitled";
   /** The page as Markdown. A skill's is a SKILL.md: its name, and what it does and when to use it, over its writing. */
   const markdown = (title = named) => (state.skill === null ? (title ? `# ${title}\n\n` : "") : `---\nname: ${skillName(state.title)}\ndescription: ${JSON.stringify(state.skill)}\n---\n\n# ${named}\n\n`) + toText(blocks);
-  /** Nothing is written on the page: there is nothing to clear. */
   /** It may change the page: the person can, and hasn't set it to answer alone. */
   const writes = canEdit && !asks;
   const more = useMemo(
@@ -1860,6 +1859,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     [tight, canEdit, asks, chatSize.width, chatSize.most],
   );
   const everyone = [...people, ...away];
+  /** Nothing is written on the page: there is nothing to clear. */
   const blank = blocks.every((b) => b.kind === "text" && !b.text);
   // The page's assistant works on the page as it is now, with what this person has selected in it.
   assistant.desk = { page: state, editor, canEdit, at: chosen?.ids ?? [], caret: !!chosen?.collapsed && !chosen.whole, members };
