@@ -63,6 +63,12 @@ export interface HostFile extends LiveWorkerEntry {
   named?: true;
 }
 
+export interface HostListing {
+  files: HostFile[];
+  /** Entries by DID even without an install URL. A null group still needs /actors, a missing index needs every app's. */
+  byApp?: Map<string, LiveWorkerEntry[] | null>;
+}
+
 /** A request to one LiveWorker, as the handle carries it. */
 export interface LiveWorkerHostRequest {
   method: string;
@@ -106,6 +112,7 @@ export interface LiveWorkerHost {
   list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]>;
   /** The user's LiveWorkers there of every app, each with its app (GET /files). */
   files(signal?: AbortSignal): Promise<HostFile[]>;
+  fileListing?(signal?: AbortSignal): Promise<HostListing>;
   /** A host that just ran out of time isn't asked for its files again for a while: this ends that (Try again). */
   askAgain(): void;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
