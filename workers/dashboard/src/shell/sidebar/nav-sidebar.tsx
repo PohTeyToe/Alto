@@ -308,7 +308,7 @@ const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () =
 
 /**
  * What is in the panel, laid out as Agentbase's: Alto's name, which goes Home, Search and the notifications; New, a new tab, and under it the shell's other pages
- * (header-nav.tsx), each lit while that is where the person is; then Pinned, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
+ * (header-nav.tsx), each lit while that is where the person is; then Pinned, Files, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
  */
 function Places({ search, onHome, onNew, onPage }: { search: ReactNode; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();

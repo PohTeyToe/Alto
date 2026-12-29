@@ -4,7 +4,7 @@ Turn a small task into a tool you can use again. Try a counter for a board game.
 
 ## Describe the first screen
 
-[Sign in](../01-start-here/02-sign-in.md) and [set up AI](03-ai-and-voice.md) if you haven’t yet. Open **New**, choose **+ → Create** beside the search field and send a request like this.
+[Sign in](../01-start-here/02-sign-in.md) and [set up AI](03-ai-and-voice.md) if you haven’t yet. Open **New**, choose **+ → Build** in the search field and send a request like this.
 
 > Make a two-player scorekeeper. Start Ada and Jo at zero. Give each a big +1 button. Show the higher score in bold. Add Undo for the last point. Keep scores just for this game.
 

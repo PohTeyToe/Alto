@@ -1,6 +1,6 @@
 # Ask Alto
 
-On Home, choose the face in the corner to open an assistant beside your work. The default assistant is **Chat**. Use **Ask** for a question or **Build** to make an app. You can use Alto without either.
+On Home, choose Alto’s eyes in the corner to open an assistant beside your work. The default assistant is **Chat**. Use **Ask** for a question or **Build** to make an app. You can use Alto without either.
 
 ## Start a conversation
 
@@ -30,7 +30,7 @@ Remove unwanted selections or attachments first. Keep keys, private links and ot
 - **Ask** answers a question. **Plan** works through how an app should behave. Neither mode changes your draft.
 - **Build** can [make an app](04-make-an-app.md). Use **Edit** to change one you already made. Pick the app when prompted.
 
-**Inside an app**, the face in the corner can open that app’s own assistant. In [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) it can read the page and its comments, including resolved threads. If you have edit access, it can also change the page. To open Chat instead, use the keyboard shortcut or the face beside **+** in Alto’s top bar on a phone.
+**Inside an app**, the eyes in the corner can open that app’s own assistant. In [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) it can read the page and its comments, including resolved threads. If you have edit access, it can also change the page. To open Chat instead, use the keyboard shortcut or the face beside **+** in Alto’s top bar on a phone.
 
 ## Stop a reply or delete a conversation
 
@@ -40,7 +40,7 @@ Each conversation in the list has a menu, **More**, and an open one has the same
 
 To delete a conversation, choose **Delete** and read the confirmation. The conversation goes away across devices. A draft you made in it stays in **Library**.
 
-To change which app opens with the face button, use **Settings → Roles → Assistant**. Check what the new assistant can see before switching.
+To change which app opens with the eyes or the face, use **Settings → Roles → Assistant**. Check what the new assistant can see before switching.
 
 ## Which assistant am I using?
 
