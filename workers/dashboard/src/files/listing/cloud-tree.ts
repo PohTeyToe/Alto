@@ -224,7 +224,8 @@ function unsharedApps(tree: CloudTreeSoFar | undefined): string | undefined {
 
 /**
  * Who is in the signed-in person's shared cloud files, as far as it is known now; asks when it isn't, or no longer is.
- * Never waited for (`peopleComing`): a listing goes on without it, and one that failed, or a cloud without the route, names nobody.
+ * Never waited for (`peopleComing`): a listing goes on without it. One that failed, or a cloud without the route, keeps the
+ * last answer's names, and names nobody only where there was none.
  */
 export function cloudPeople(user: string): PeopleRead {
   const drops = cloudTreeDrops();
