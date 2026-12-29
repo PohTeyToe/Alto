@@ -1,7 +1,7 @@
-// What a row of the sidebar (NavSidebar.tsx) has on the card that comes beside it under the pointer (alto-ui/kit/sidebar
+// What a row of the sidebar (nav-sidebar.tsx) has on the card that comes beside it under the pointer (alto-ui/kit/sidebar
 // `preview`): a page of the shell's as it is, small; a file itself, live and only to see; an app as the page it opens on;
 // and of a draft or a folder its icon, on the icon's own colors. A page, a file and an app are drawn once their row is pointed at, over their icon,
-// and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/TabPreview.tsx).
+// and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/tab-preview.tsx).
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { fileShown } from "../../files/opening/open-file";
 import { HOME_TAB_ID, isStartId, pageTabAt, startId } from "../tabs/tab-ids";

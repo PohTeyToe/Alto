@@ -1,4 +1,4 @@
-// Which addresses of the shell name something, for the shell (src/pages/PathOpen.tsx) and the worker that answers the
+// Which addresses of the shell name something, for the shell (src/pages/path-open.tsx) and the worker that answers the
 // others with a 404 (worker.ts shellFile). Pure.
 import { cleanHandle } from "../lib/handles.ts";
 
@@ -23,7 +23,7 @@ export function isAddress(pathname: string): boolean {
   }
 }
 
-/** The handle a path is alone, which is its person's page (src/pages/Person.tsx); undefined for any other path. */
+/** The handle a path is alone, which is its person's page (src/pages/person.tsx); undefined for any other path. */
 export function handleAt(pathname: string): string | undefined {
   const [handle, ...rest] = pathname.split("/").filter(Boolean);
   if (rest.length) return undefined;

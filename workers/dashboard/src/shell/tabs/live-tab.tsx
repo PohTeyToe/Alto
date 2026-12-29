@@ -1,6 +1,6 @@
-// A tab's content, small, wherever a tab is pictured: on its card in all tabs (AllTabs.tsx), and in the preview under
-// it in the strip (TabPreview.tsx); and a page of the shell's, beside its row in the sidebar (RowPicture.tsx). A tab that is running is shown as it is: its pane stays mounted where it is
-// (pages/AppView.tsx AppHost) and is only moved over its picture by a transform, so no app loads again. A page of the
+// A tab's content, small, wherever a tab is pictured: on its card in all tabs (all-tabs.tsx), and in the preview under
+// it in the strip (tab-preview.tsx); and a page of the shell's, beside its row in the sidebar (row-picture.tsx). A tab that is running is shown as it is: its pane stays mounted where it is
+// (pages/app-view.tsx AppHost) and is only moved over its picture by a transform, so no app loads again. A page of the
 // shell that isn't in front is shown as it was when it was left, or, not opened since Alto loaded, drawn for the picture.
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Route, Routes, useParams } from "react-router";

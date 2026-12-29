@@ -59,7 +59,7 @@ export function useSidebar() {
 
 /**
  * The top bar's button for the assistant, where Alto Desktop's own page has the corner taken, and over an open app on a
- * phone or a touch screen (Layout.tsx): the shell's other pages have it in their corner. None until it is known
+ * phone or a touch screen (layout.tsx): the shell's other pages have it in their corner. None until it is known
  * who the assistant is, but `always`.
  */
 export function AssistantButton({ open, always }: { open: boolean; always?: boolean }) {
@@ -77,8 +77,8 @@ export function AssistantButton({ open, always }: { open: boolean; always?: bool
 }
 
 /**
- * The sidebar, in a panel under the header at the window's end (Panels.tsx UnderPanel): the person's assistant
- * (AssistantPanel.tsx), once it is docked there. A drag of its
+ * The sidebar, in a panel under the header at the window's end (panels.tsx UnderPanel): the person's assistant
+ * (assistant-panel.tsx), once it is docked there. A drag of its
  * edge sizes it. Until then the chat floats over Alto's eyes on Home, in a panel whose header has the button
  * that docks it (not on a phone, which has no sidebar); Escape closes that. The chat is loaded when it first opens, and stays from then on.
  */
@@ -109,7 +109,7 @@ export function ChatPanel({ sidebar, appUnder, tab }: { sidebar: ReturnType<type
       {popup && !panel && (
         // The chat before it is docked: a panel floating over the page's bottom right corner, above Alto's eyes on
         // Home (32px, 18px up, 12px under the panel). It is a pane of glass under a fine edge, which shows where what is
-        // over it is clear (AssistantPanel.tsx `glass`). Its 520px is cut to what fits
+        // over it is clear (assistant-panel.tsx `glass`). Its 520px is cut to what fits
         // under the header.
         <div
           className="chat-float fixed right-[calc(var(--beside)_+_var(--more)_+_max(4px,var(--safe-right)))] bottom-[calc(62px_+_var(--safe-bottom))] z-30 flex flex-col w-[min(380px,calc(100vw_-_32px))] h-130 max-h-[calc(100dvh_-_var(--header-h)_-_100px_-_var(--safe-bottom))] overflow-hidden border border-[color-mix(in_srgb,var(--border)_70%,transparent)] rounded-xl bg-[color-mix(in_srgb,var(--bg)_58%,transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [box-shadow:0_8px_28px_rgb(0_0_0_/_0.12)] [animation:chat-float-in_150ms_ease-out] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] max-desk:right-4 max-desk:max-h-[calc(100dvh_-_var(--header-h)_-_200px)] motion-reduce:[animation:none]!"

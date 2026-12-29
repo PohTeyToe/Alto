@@ -38,7 +38,7 @@ const SIDEBAR = "Sidebar";
 
 /**
  * Alto's own places: Settings itself (no pane's name says "settings"), its panes and what is in them as its own field
- * finds them (shell/settings/panes.ts), Customize and what is in that (shell/panels/MorePanel.tsx), and Chat. What is in a
+ * finds them (shell/settings/panes.ts), Customize and what is in that (shell/panels/more-panel.tsx), and Chat. What is in a
  * pane is listed only for a name typed, as in Settings.
  */
 const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph: IconName } & Where)[] = [
@@ -53,7 +53,7 @@ const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph
 export type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsPane; setting?: string } | { customize: true };
 const tabOf = (tab: string | OpenAt | undefined): Where | undefined => (tab ? { tab } : undefined);
 
-/** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, what its preview is a picture of, when not its icon: a file, a guide, an app that has one (FoundPreview.tsx), and where it goes. */
+/** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, what its preview is a picture of, when not its icon: a file, a guide, an app that has one (found-preview.tsx), and where it goes. */
 export type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; shows?: { app: string } | { file: HomeFile } | { page: string }; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where | undefined> };
 
 /** An app's picture, which is its files' too; or for one of Alto's places its icon, in the room the picture would take. */
@@ -77,7 +77,7 @@ function useGuides(on: boolean): { guides: Doc[]; coming: boolean; failed: boole
 
 /**
  * Everything a name finds (all there is, for none typed): by kind, in the order the list has them, each kind's best
- * match first. Search lists it, and so does a new tab's page (shell/tabs/NewTabPane.tsx), under its own field.
+ * match first. Search lists it, and so does a new tab's page (shell/tabs/new-tab-pane.tsx), under its own field.
  * With it, what there is to say of what couldn't be listed (`missing`), and whether what is found is all
  * there is: some may still be on its way (`waiting`), or not listed (`partly`).
  */
@@ -146,7 +146,7 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
       ...guides.filter((d) => d.slug !== "troubleshooting").map((d): Hit => ({ key: `guide:${d.slug}`, group: "Help", name: d.title, meta: d.summary, does: "Open", icon: "book-open-01", shows: { page: docPath(d) }, open: async () => ({ path: docPath(d) }) })),
     ] : [],
     sessions.map((s) => ({ key: `session:${s.id}`, group: "Agents", name: s.name, meta: "An agent session.", does: "Open", icon: "robot-01", open: async () => ({ path: `/agents/${s.id}` }) })),
-    // Trash is the Alto cloud's: its page (pages/Trash.tsx).
+    // Trash is the Alto cloud's: its page (pages/trash.tsx).
     signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", open: async () => ({ path: "/trash" }) }] : [],
     typed ? (loaded?.folders ?? []).map((d): Hit => ({ key: `folder:${d.host}:${d.id}`, group: "Folders", name: d.name, get meta() { return `A folder on ${place(d.host, d.parent)}.`; }, does: "Open", icon: { name: d.name, icon: folderPicture({ color: d.color }), appKey: d.id }, open: async () => tabOf(await openBrowse(browseAt(d.host, d.id))) })) : [],
     files,

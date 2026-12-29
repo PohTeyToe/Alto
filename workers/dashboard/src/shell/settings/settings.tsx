@@ -63,7 +63,7 @@ const settingsFieldHint = "settings-hint [.settings-head>&]:col-span-full [.sett
 
 const settingsRowHint = "settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]";
 
-/** All but Accounts, which has a dialog of its own (account/identity/Accounts.tsx). */
+/** All but Accounts, which has a dialog of its own (account/identity/accounts.tsx). */
 const FINDS = SETTINGS_FINDS.filter((f) => f.pane !== "accounts");
 const byName = (typed: string) => (typed ? findByName(FINDS, typed, (f) => f.name) : FINDS.filter((f) => !f.within));
 
@@ -149,7 +149,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
               }
             }}
             onKeyDown={(e) => {
-              // While an input method is choosing a word, its keys are its own (QuickOpen.tsx).
+              // While an input method is choosing a word, its keys are its own (quick-open.tsx).
               if (e.key === "Escape" && !escapes(e)) e.preventDefault();
               if (composing(e) || !found.length) return;
               if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;

@@ -98,7 +98,7 @@ export function useNavSidebar(phone: boolean, away = false) {
 }
 
 /**
- * The sidebar's toggle, first in the tabs' row, before Back and Forward (HistoryButtons.tsx): its icon and its name say whether the panel is open, with no tint; shut, the panel floats in while the pointer rests on it. On a phone it is the
+ * The sidebar's toggle, first in the tabs' row, before Back and Forward (history-buttons.tsx): its icon and its name say whether the panel is open, with no tint; shut, the panel floats in while the pointer rests on it. On a phone it is the
  * header's menu button, first in that row, as Base's NavBar has one while it is collapsed: three lines, which a cross takes
  * the place of while the menu is open.
  */
@@ -140,10 +140,10 @@ const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui 
 export const NavOpen = createContext(false);
 
 /**
- * The sidebar, a flat column under the header along the window's start, or a card as Customize says and while it peeks in, of glass unless Customize says not (Panels.tsx UnderPanel), which has its toggle; on a
+ * The sidebar, a flat column under the header along the window's start, or a card as Customize says and while it peeks in, of glass unless Customize says not (panels.tsx UnderPanel), which has its toggle; on a
  * phone, the header's menu.
  */
-/** `onNew`: goes to the new tab, the one that is open or one it opens; `onPage`: to one of the shell's pages, by its address (both Layout.tsx). */
+/** `onNew`: goes to the new tab, the one that is open or one it opens; `onPage`: to one of the shell's pages, by its address (both layout.tsx). */
 export function NavPanel({ nav, onHome, onNew, onPage }: { nav: ReturnType<typeof useNavSidebar>; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const { phone, open, setOpen, peek, width, setWidth, sheet, setSheet } = nav;
   const glass = useSyncExternalStore(onThemeChanged, glassParts).sidebar;
@@ -175,7 +175,7 @@ const menuLink =
  * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: the shell's
  * pages, each a row over a hairline; Pinned, Apps and Recents, each a row that folds its own open under it (MenuFold); Docs and Trash;
  * and at its foot New, a new tab, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
- * It has the focus as it opens, what it covers is inert (Layout.tsx), and the button has the focus again as it closes.
+ * It has the focus as it opens, what it covers is inert (layout.tsx), and the button has the focus again as it closes.
  */
 function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
@@ -211,7 +211,7 @@ function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHo
     },
   });
   return (
-    // A dialog, as what is drawn over the page is known by that (pages/Agents.tsx OVER).
+    // A dialog, as what is drawn over the page is known by that (pages/agents.tsx OVER).
     <div ref={menu} id="nav-menu" role="dialog" aria-label="Menu" tabIndex={-1} className="nav-menu outline-none absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
       <nav className="flex-1 min-h-0 overflow-auto pt-2 pr-[max(16px,var(--safe-right))] pb-4 pl-[max(16px,var(--safe-left))]" aria-label="Main menu">
         <a className={menuLink} aria-current={onHome ? "page" : undefined} {...to("/", () => onPage("/"))}>
@@ -272,7 +272,7 @@ function MenuFold({ label, end, children }: { label: string; end?: ReactNode; ch
   );
 }
 
-// A row's picture, on the card beside the sidebar (RowPicture.tsx).
+// A row's picture, on the card beside the sidebar (row-picture.tsx).
 const pageOf = (at: string, icon: ReactNode): RowPreview => (on) => <PagePicture at={at} icon={icon} on={on} />;
 const fileOf = (file: HomeFile): RowPreview => (on) => <FilePicture file={file} on={on} />;
 const appOf = (app: AppSummary, file?: HomeFile): RowPreview => (on) => <AppPicture app={app} file={file} on={on} />;
@@ -280,7 +280,7 @@ const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () =
 
 /**
  * What is in the panel, laid out as Agentbase's: New, a new tab, and under it Home and the shell's other pages
- * (HeaderNav.tsx), each lit while that is where the person is; then Pinned, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
+ * (header-nav.tsx), each lit while that is where the person is; then Pinned, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
  */
 function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
@@ -357,7 +357,7 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
 /** A button as wide as the menu and 44px high: its foot's New and Sign in. */
 const wide = "w-full h-11! text-body! font-medium!";
 
-/** The person: the first signed-in account's face and name, or for a guest Sign in, as the page's corner has it while the sidebar is away (HeaderMenus.tsx AccountButton). A press opens Alto's menu over it, as wide as it, with Help as rows beside it. */
+/** The person: the first signed-in account's face and name, or for a guest Sign in, as the page's corner has it while the sidebar is away (header-menus.tsx AccountButton). A press opens Alto's menu over it, as wide as it, with Help as rows beside it. */
 function Person({ onHome }: { onHome: boolean }) {
   const { accounts, cloud } = useAccounts();
   const first = accounts[0];
@@ -631,7 +631,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
     },
   });
   const openFile = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
-  // What a file's menu does to it, as its card on a start page does (apps/start/StartPane.tsx): Rename for who may (their
+  // What a file's menu does to it, as its card on a start page does (apps/start/start-pane.tsx): Rename for who may (their
   // own file), Share, and Delete, which asks first.
   const [renaming, setRenaming] = useState<HomeFile>();
   const [trashing, setTrashing] = useState<HomeFile>();

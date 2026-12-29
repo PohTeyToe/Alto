@@ -1,5 +1,5 @@
 // All tabs: the page zooms out to a card among a card for each open tab, over a plain gray that a white page and
-// any of Home's wallpapers stand out from, and picking one zooms into it. What is open is shown as it is (LiveTab.tsx): the page in front, and each tab whose app is awake
+// any of Home's wallpapers stand out from, and picking one zooms into it. What is open is shown as it is (live-tab.tsx): the page in front, and each tab whose app is awake
 // (shell/tabs/tabs.ts), are moved over their cards. A tab that sleeps has its icon on its card. A card is dragged to
 // another's place to reorder the tabs, by the rule the header's are (press-drag.ts); Home's stays first. With only
 // Home open, a card beside it opens a new tab.
@@ -54,7 +54,7 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onNew, onClose }: {
   tabs: string[];
   /** The tab in front; none on a page that is no tab. */
   front: string | undefined;
-  /** The room the open panels take beside the page (Layout.tsx). */
+  /** The room the open panels take beside the page (layout.tsx). */
   beside: { marginLeft: number; marginRight: number };
   /** The tab in front is closed from its card: the next one comes to the front, and all tabs stay. */
   onStay: () => void;
@@ -363,7 +363,7 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onNew, onClose }: {
 
   return (
     <>
-      {/* Settings' gray (Settings.tsx). */}
+      {/* Settings' gray (settings.tsx). */}
       <section className="all-tabs absolute inset-0 bg-[light-dark(#e9e7e8,#2b2b2c)]" aria-label="All tabs">
         <div
           ref={root}
@@ -433,7 +433,7 @@ function Card({ id, front, onPick, onPress, onMenu, onClose }: { id: string; fro
         className="relative overflow-hidden flex items-center justify-center w-full rounded-[12px] bg-background text-(color:--kit-ink-3) shadow-kit-pill [--icon:44px] [&_.icon-tile]:rounded-[10px] group-has-[>a:is(:hover,:focus-visible)]:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--fg)_28%,transparent),var(--kit-shadow-pill)] group-data-lifted:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--fg)_28%,transparent),var(--kit-shadow-pill)] motion-safe:[transition:box-shadow_150ms_var(--kit-ease)]"
         style={{ aspectRatio: "var(--page-shape)" }}
       >
-        {/* Home in front, and a new tab's page or a start page always, is laid over its card without its wallpaper, which stays behind it (Layout.tsx). */}
+        {/* Home in front, and a new tab's page or a start page always, is laid over its card without its wallpaper, which stays behind it (layout.tsx). */}
         {isPagePane(id) || (front && id === HOME_TAB_ID) ? <Wallpaper /> : front ? null : isPageId(id) ? <TabPage id={id} icon={icon} /> : icon}
       </div>
       <div className="flex items-center gap-1.5 h-8 pl-1 pr-7 text-ui leading-ui [--icon:14px] [&_.icon-tile]:rounded-xs [&>svg]:flex-none" aria-hidden>

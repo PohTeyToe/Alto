@@ -23,7 +23,7 @@ export interface ShareAsk {
   title?: string;
 }
 
-/** The shell's own event: open this agent session's page in Agents (Layout.tsx). */
+/** The shell's own event: open this agent session's page in Agents (layout.tsx). */
 export const OPEN_AGENT_SESSION = "alto:open-agent-session";
 
 /** Asks the shell's router to open a live file (Layout listens). */

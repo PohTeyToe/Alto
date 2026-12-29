@@ -2,7 +2,7 @@ import type { IconName } from "../../components/icon";
 import { PUSH_READY } from "../../lib/push";
 import { ROLES } from "../../../../../packages/app-bundle/src/app-roles";
 
-/** Settings' panes, and Accounts, which opens as a dialog of its own (account/identity/Accounts.tsx). */
+/** Settings' panes, and Accounts, which opens as a dialog of its own (account/identity/accounts.tsx). */
 const panes = [
   { id: "ai", title: "AI & voice", icon: "ai-magic", terms: ["Anthropic API key", "Transcription", "ElevenLabs API key"] },
   { id: "roles", title: "Roles", icon: "briefcase-01", terms: Object.values(ROLES).map((r) => r.title) },
