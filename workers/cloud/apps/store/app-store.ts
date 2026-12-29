@@ -157,6 +157,7 @@ export class AppStore extends DurableObject<Env> {
   // --- Who each person is to this app (people.ts)
 
   readonly #people: People;
+  readonly #builds = new AppBuilds(this.ctx, this.env, () => this.#arm());
 
   /** Whether anything here is about `user` already: each write below asks for their id first, so only one from before ids is. */
   #knew(user: string): boolean {
@@ -335,7 +336,7 @@ export class AppStore extends DurableObject<Env> {
   async #arm(purgeFrom = 0) {
     const first = this.ctx.storage.sql.exec(`SELECT min(deleted) AS at FROM rooms WHERE deleted IS NOT NULL`).one().at as number | null;
     const feed = this.ctx.storage.kv.get<number>("feed-next");
-    const uploads = this.#uploads().map(uploadEnds);
+    const uploads = this.#builds.uploadDeadlines();
     const at = [first === null ? undefined : Math.max(purgeAt(first), purgeFrom), feed, ...uploads].filter((t): t is number => t !== undefined);
     if (at.length === 0) await this.ctx.storage.deleteAlarm();
     else await this.ctx.storage.setAlarm(Math.min(...at));
@@ -346,7 +347,7 @@ export class AppStore extends DurableObject<Env> {
       const now = Date.now();
       const feed = this.ctx.storage.kv.get<number>("feed-next");
       if (feed !== undefined && feed <= now) await this.#pollFeeds(now);
-      await this.#endUploads((u) => uploadEnds(u) <= now);
+      await this.#builds.expireUploads(now);
       await this.purge(now);
     });
   }
@@ -626,6 +627,227 @@ export class AppStore extends DurableObject<Env> {
     return g ? (g.role as Role) : null;
   }
 
+  get(hash: string) {
+    return this.#builds.get(hash);
+  }
+
+  latest() {
+    return this.#builds.latest();
+  }
+
+  code(hash: string) {
+    return this.#builds.code(hash);
+  }
+
+  serverCode(hash: string) {
+    return this.#builds.serverCode(hash);
+  }
+
+  keysHold(hash: string) {
+    return this.#builds.keysHold(hash);
+  }
+
+  /** The person's shell runs a build with this alto.network: allowed for their server calls from now on (server-network.ts). */
+  allowServerNetwork(user: string, network: "public" | string[]): void {
+    this.#people.of(user);
+    allowNetwork(this.ctx.storage.kv, user, network);
+  }
+
+  /** The hosts a build with this alto.network adds to what the person allowed: a direct server call to it is refused (server-network.ts). */
+  unallowedServerHosts(user: string, network: "public" | string[]): string[] {
+    return unallowedHosts(this.ctx.storage.kv, user, network);
+  }
+
+  /**
+   * The app server's secrets (workers/cloud/apps/deployment/secrets.ts) and their revision, which names the loaded code. They are
+   * AES-GCM sealed with ALTO_AI_KEYS_SECRET (ai-keys.ts), bound to this store.
+   */
+  async secrets(): Promise<{ rev: number; values: Record<string, string> }> {
+    const s = this.ctx.storage.kv.get<StoredSecrets>("secrets");
+    return { rev: s?.rev ?? 0, values: await this.#openSecrets(s) };
+  }
+
+  /** A stored set's values; none stored: none. Throws when they can't be opened. */
+  async #openSecrets(s: StoredSecrets | undefined): Promise<Record<string, string>> {
+    return s ? JSON.parse(await openKey(this.env, this.#secretsBound(), s.sealed, this.#secretsPlace)) : {};
+  }
+
+  /** One of the app's files has waited about an hour to run its schedules, as the app doesn't start (AppRunner #notStarted). An error line, for all its files once a day; the files' own schedules-not-started lines say why. */
+  schedulesWait(app: string): void {
+    const kv = this.ctx.storage.kv;
+    if (Date.now() - (kv.get<number>("schedules-wait-said") ?? 0) < 86400_000) return;
+    kv.put("schedules-wait-said", Date.now());
+    log("schedules-wait-error", { app, message: "The app doesn't start, so its files' schedules wait (schedules-not-started)." });
+  }
+
+  /** The secrets' revision alone (0: none), for a running LiveWorker to see they changed (AppRunner #facet). */
+  secretsRev(): number {
+    return this.ctx.storage.kv.get<StoredSecrets>("secrets")?.rev ?? 0;
+  }
+
+  /**
+   * Replaces every secret with a signed upload (POST /api/cloud/secrets/<did>, workers/cloud/apps/deployment/secrets.ts), sealed.
+   * Verified here, as an upload or a removal is: the cloud's stateless entrypoint can't read a DID document on
+   * appos.assistant-ui.workers.dev (a Worker can't fetch a workers.dev Worker of its own account, error 1042), so
+   * every first-party app's upload was refused there as not signed by a key its DID lists.
+   * `removed`: the names it had that the upload doesn't set, for `alto secrets` to say; none when they can't be opened.
+   */
+  async setSecrets(body: unknown, did: string): Promise<{ rev: number; names: string[]; removed?: string[] } | { error: string; message: string; status: number }> {
+    let values: Record<string, string>, iat: number;
+    try {
+      ({ secrets: values, iat } = await verifySecrets(body, did, { fetcher: didFetcher(this.env, this.ctx.exports) }));
+    } catch (e) {
+      if (!(e instanceof SecretsError)) throw e;
+      return { error: "bad-secrets", message: e.message, status: e.status };
+    }
+    // Sealed before the read below, so nothing comes between the check of iat and the write.
+    const sealed = await sealKey(this.env, this.#secretsBound(), JSON.stringify(values));
+    const kv = this.ctx.storage.kv;
+    const prev = kv.get<StoredSecrets>("secrets");
+    if (prev && iat <= prev.iat) return { error: "bad-secrets", message: "A newer upload of these secrets exists.", status: 409 };
+    const rev = (prev?.rev ?? 0) + 1;
+    kv.put("secrets", { rev, iat, sealed } satisfies StoredSecrets);
+    // Ones that no longer open (another sealing key) are replaced all the same.
+    const had = await this.#openSecrets(prev).catch(() => undefined);
+    return { rev, names: Object.keys(values), ...(had && { removed: Object.keys(had).filter((name) => !Object.hasOwn(values, name)) }) };
+  }
+
+  /**
+   * The OAuth client `owner` gave this app on this host for host-owned sign-in (oauth/sign-in.ts), under the config name
+   * its definition gives the client id (`name`, "GOOGLE_CLIENT_ID"): { id, secret? }, sealed as the secrets are, bound to
+   * this store, the person and the name, with the token URL and authorize origin it was given for. Undefined when none
+   * was given.
+   */
+  async oauthConfig(owner: string, name: string): Promise<{ id: string; secret?: string; token: string; authorize: string } | undefined> {
+    const key = this.#oauthKey(owner, name);
+    const row = this.ctx.storage.kv.get<Sealed>(key);
+    if (!row) return undefined;
+    return JSON.parse(await openKey(this.env, key, row, this.#oauthPlace(key))) as { id: string; secret?: string; token: string; authorize: string };
+  }
+
+  /** Keeps (or, with null, forgets) the OAuth client `owner` gives this app under `name`. */
+  async setOauthConfig(owner: string, name: string, client: { id: string; secret?: string; token: string; authorize: string } | null): Promise<void> {
+    const key = this.#oauthKey(owner, name);
+    if (!client) {
+      this.ctx.storage.kv.delete(key);
+      return;
+    }
+    this.ctx.storage.kv.put(key, await sealKey(this.env, key, JSON.stringify(client)));
+  }
+
+  #oauthKey(owner: string, name: string): string {
+    return `${OAUTH_CLIENT}${this.ctx.id.toString()}\n${owner}\n${name}`;
+  }
+
+  /** What the secrets are bound to: this store (one per DID), so they open nowhere else. */
+  #secretsBound(): string {
+    return `app-secrets:${this.ctx.id.toString()}`;
+  }
+
+  /** Where the secrets are, for sealing them again. */
+  #secretsPlace: SealedPlace = {
+    read: () => this.ctx.storage.kv.get<StoredSecrets>("secrets")?.sealed,
+    write: (sealed) => this.ctx.storage.kv.put("secrets", { ...this.ctx.storage.kv.get<StoredSecrets>("secrets")!, sealed } satisfies StoredSecrets),
+  };
+  #oauthPlace(key: string): SealedPlace {
+    return { read: () => this.ctx.storage.kv.get<Sealed>(key), write: (sealed) => this.ctx.storage.kv.put(key, sealed) };
+  }
+
+  /** What is sealed here, by secret; `move`: sealed again first (operator.ts). */
+  sealed(move: boolean): Promise<SealedTally> {
+    const clients = [...this.ctx.storage.kv.list({ prefix: OAUTH_CLIENT })].map(([key]) => [key, this.#oauthPlace(key)] as const);
+    return tallySealed(this.env, [[this.#secretsBound(), this.#secretsPlace], ...clients], move);
+  }
+
+  put(bytes: Uint8Array, did: string, options: Parameters<AppBuilds["put"]>[2] = {}) {
+    return this.#builds.put(bytes, did, options);
+  }
+
+  beginParts(head: Uint8Array, size: number, did: string, by: string, proof?: Parameters<AppBuilds["beginParts"]>[4]) {
+    return this.#builds.beginParts(head, size, did, by, proof);
+  }
+
+  partOpen(hash: string, upload: string, n: number) {
+    return this.#builds.partOpen(hash, upload, n);
+  }
+
+  putParts(did: string, hash: string, uploadId: string | undefined, etags: string[], options: Parameters<AppBuilds["putParts"]>[4] = {}) {
+    return this.#builds.putParts(did, hash, uploadId, etags, options);
+  }
+
+  published(did?: string) {
+    return this.#builds.published(did);
+  }
+
+  catalogHeads(dids: string[]) {
+    return this.#builds.catalogHeads(dids);
+  }
+
+  forgetHead(did: string) {
+    return this.#builds.forgetHead(did);
+  }
+
+  fileCount() {
+    return this.#builds.fileCount();
+  }
+
+  newestListed(did: string) {
+    return this.#builds.newestListed(did);
+  }
+
+  join(did: string) {
+    return this.#builds.join(did);
+  }
+
+  remove(did: string, at: number, signature: Uint8Array) {
+    return this.#builds.remove(did, at, signature);
+  }
+
+  buildHashes() {
+    return this.#builds.buildHashes();
+  }
+
+  dropBuilds() {
+    return this.#builds.dropBuilds();
+  }
+
+  fetch(request: Request) {
+    return this.#builds.fetch(request);
+  }
+
+  /** Records a new LiveWorker's owner; false over the per-user quota. */
+  claimLiveWorker(className: string, name: string, owner: string, hash: string): boolean {
+    // Its build was taken out since it was read. (A caller from before this passes none, for the moments of a deploy.)
+    if (hash !== undefined && !this.get(hash)) return false;
+    const sql = this.ctx.storage.sql;
+    const held = sql.exec(`SELECT owner FROM rooms WHERE class = ? AND name = ?`, className, name).toArray()[0];
+    if (held) return held.owner === owner;
+    if (this.ownedCount(owner) >= LIMITS.liveWorkersPerUser) return false;
+    this.#people.of(owner);
+    sql.exec(`INSERT INTO rooms (class, name, owner, updated) VALUES (?, ?, ?, ?)`, className, name, owner, Date.now());
+    return true;
+  }
+}
+
+class AppBuilds {
+  private readonly ctx: DurableObjectState;
+  private readonly env: Env;
+  readonly #arm: () => Promise<void>;
+
+  constructor(ctx: DurableObjectState, env: Env, arm: () => Promise<void>) {
+    this.ctx = ctx;
+    this.env = env;
+    this.#arm = arm;
+  }
+
+  uploadDeadlines() {
+    return this.#uploads().map(uploadEnds);
+  }
+
+  expireUploads(now: number) {
+    return this.#endUploads((u) => uploadEnds(u) <= now);
+  }
+
   #write(hash: string, kind: string, bytes: Uint8Array) {
     for (let i = 0; i * CHUNK < bytes.length || i === 0; i++) {
       this.ctx.storage.sql.exec(
@@ -797,118 +1019,6 @@ export class AppStore extends DurableObject<Env> {
     const floors = this.#serverFloors();
     const key = signersKey(record.identity.signers);
     if (minimumBuild > (floors[key] ?? 0)) this.ctx.storage.kv.put("server-floors", { ...floors, [key]: minimumBuild });
-  }
-
-  /** The person's shell runs a build with this alto.network: allowed for their server calls from now on (server-network.ts). */
-  allowServerNetwork(user: string, network: "public" | string[]): void {
-    this.#people.of(user);
-    allowNetwork(this.ctx.storage.kv, user, network);
-  }
-
-  /** The hosts a build with this alto.network adds to what the person allowed: a direct server call to it is refused (server-network.ts). */
-  unallowedServerHosts(user: string, network: "public" | string[]): string[] {
-    return unallowedHosts(this.ctx.storage.kv, user, network);
-  }
-
-  /**
-   * The app server's secrets (workers/cloud/apps/deployment/secrets.ts) and their revision, which names the loaded code. They are
-   * AES-GCM sealed with ALTO_AI_KEYS_SECRET (ai-keys.ts), bound to this store.
-   */
-  async secrets(): Promise<{ rev: number; values: Record<string, string> }> {
-    const s = this.ctx.storage.kv.get<StoredSecrets>("secrets");
-    return { rev: s?.rev ?? 0, values: await this.#openSecrets(s) };
-  }
-
-  /** A stored set's values; none stored: none. Throws when they can't be opened. */
-  async #openSecrets(s: StoredSecrets | undefined): Promise<Record<string, string>> {
-    return s ? JSON.parse(await openKey(this.env, this.#secretsBound(), s.sealed, this.#secretsPlace)) : {};
-  }
-
-  /** One of the app's files has waited about an hour to run its schedules, as the app doesn't start (AppRunner #notStarted). An error line, for all its files once a day; the files' own schedules-not-started lines say why. */
-  schedulesWait(app: string): void {
-    const kv = this.ctx.storage.kv;
-    if (Date.now() - (kv.get<number>("schedules-wait-said") ?? 0) < 86400_000) return;
-    kv.put("schedules-wait-said", Date.now());
-    log("schedules-wait-error", { app, message: "The app doesn't start, so its files' schedules wait (schedules-not-started)." });
-  }
-
-  /** The secrets' revision alone (0: none), for a running LiveWorker to see they changed (AppRunner #facet). */
-  secretsRev(): number {
-    return this.ctx.storage.kv.get<StoredSecrets>("secrets")?.rev ?? 0;
-  }
-
-  /**
-   * Replaces every secret with a signed upload (POST /api/cloud/secrets/<did>, workers/cloud/apps/deployment/secrets.ts), sealed.
-   * Verified here, as an upload or a removal is: the cloud's stateless entrypoint can't read a DID document on
-   * appos.assistant-ui.workers.dev (a Worker can't fetch a workers.dev Worker of its own account, error 1042), so
-   * every first-party app's upload was refused there as not signed by a key its DID lists.
-   * `removed`: the names it had that the upload doesn't set, for `alto secrets` to say; none when they can't be opened.
-   */
-  async setSecrets(body: unknown, did: string): Promise<{ rev: number; names: string[]; removed?: string[] } | { error: string; message: string; status: number }> {
-    let values: Record<string, string>, iat: number;
-    try {
-      ({ secrets: values, iat } = await verifySecrets(body, did, { fetcher: didFetcher(this.env, this.ctx.exports) }));
-    } catch (e) {
-      if (!(e instanceof SecretsError)) throw e;
-      return { error: "bad-secrets", message: e.message, status: e.status };
-    }
-    // Sealed before the read below, so nothing comes between the check of iat and the write.
-    const sealed = await sealKey(this.env, this.#secretsBound(), JSON.stringify(values));
-    const kv = this.ctx.storage.kv;
-    const prev = kv.get<StoredSecrets>("secrets");
-    if (prev && iat <= prev.iat) return { error: "bad-secrets", message: "A newer upload of these secrets exists.", status: 409 };
-    const rev = (prev?.rev ?? 0) + 1;
-    kv.put("secrets", { rev, iat, sealed } satisfies StoredSecrets);
-    // Ones that no longer open (another sealing key) are replaced all the same.
-    const had = await this.#openSecrets(prev).catch(() => undefined);
-    return { rev, names: Object.keys(values), ...(had && { removed: Object.keys(had).filter((name) => !Object.hasOwn(values, name)) }) };
-  }
-
-  /**
-   * The OAuth client `owner` gave this app on this host for host-owned sign-in (oauth/sign-in.ts), under the config name
-   * its definition gives the client id (`name`, "GOOGLE_CLIENT_ID"): { id, secret? }, sealed as the secrets are, bound to
-   * this store, the person and the name, with the token URL and authorize origin it was given for. Undefined when none
-   * was given.
-   */
-  async oauthConfig(owner: string, name: string): Promise<{ id: string; secret?: string; token: string; authorize: string } | undefined> {
-    const key = this.#oauthKey(owner, name);
-    const row = this.ctx.storage.kv.get<Sealed>(key);
-    if (!row) return undefined;
-    return JSON.parse(await openKey(this.env, key, row, this.#oauthPlace(key))) as { id: string; secret?: string; token: string; authorize: string };
-  }
-
-  /** Keeps (or, with null, forgets) the OAuth client `owner` gives this app under `name`. */
-  async setOauthConfig(owner: string, name: string, client: { id: string; secret?: string; token: string; authorize: string } | null): Promise<void> {
-    const key = this.#oauthKey(owner, name);
-    if (!client) {
-      this.ctx.storage.kv.delete(key);
-      return;
-    }
-    this.ctx.storage.kv.put(key, await sealKey(this.env, key, JSON.stringify(client)));
-  }
-
-  #oauthKey(owner: string, name: string): string {
-    return `${OAUTH_CLIENT}${this.ctx.id.toString()}\n${owner}\n${name}`;
-  }
-
-  /** What the secrets are bound to: this store (one per DID), so they open nowhere else. */
-  #secretsBound(): string {
-    return `app-secrets:${this.ctx.id.toString()}`;
-  }
-
-  /** Where the secrets are, for sealing them again. */
-  #secretsPlace: SealedPlace = {
-    read: () => this.ctx.storage.kv.get<StoredSecrets>("secrets")?.sealed,
-    write: (sealed) => this.ctx.storage.kv.put("secrets", { ...this.ctx.storage.kv.get<StoredSecrets>("secrets")!, sealed } satisfies StoredSecrets),
-  };
-  #oauthPlace(key: string): SealedPlace {
-    return { read: () => this.ctx.storage.kv.get<Sealed>(key), write: (sealed) => this.ctx.storage.kv.put(key, sealed) };
-  }
-
-  /** What is sealed here, by secret; `move`: sealed again first (operator.ts). */
-  sealed(move: boolean): Promise<SealedTally> {
-    const clients = [...this.ctx.storage.kv.list({ prefix: OAUTH_CLIENT })].map(([key]) => [key, this.#oauthPlace(key)] as const);
-    return tallySealed(this.env, [[this.#secretsBound(), this.#secretsPlace], ...clients], move);
   }
 
   /**
@@ -1229,7 +1339,7 @@ export class AppStore extends DurableObject<Env> {
     const kv = this.ctx.storage.kv;
     if (kv.get(`joined:${did}`)) return;
     const none = () => !this.published(did).length;
-    const theirs = none() ? ((await setAside(this.ctx.exports, did).newestListed(did)) as ReturnType<AppStore["newestListed"]>) : null;
+    const theirs = none() ? ((await setAside(this.ctx.exports, did).newestListed(did)) as ReturnType<AppBuilds["newestListed"]>) : null;
     const wanted = () => {
       const here = this.latest();
       return !!theirs && !this.#isRemoved(theirs.record.bundleHash) && none() && !(here && releaseLess(releaseOf(theirs.record), releaseOf(here)));
@@ -1436,18 +1546,5 @@ export class AppStore extends DurableObject<Env> {
       }
     }
     return fail("not-found", "Not found", 404);
-  }
-
-  /** Records a new LiveWorker's owner; false over the per-user quota. */
-  claimLiveWorker(className: string, name: string, owner: string, hash: string): boolean {
-    // Its build was taken out since it was read. (A caller from before this passes none, for the moments of a deploy.)
-    if (hash !== undefined && !this.get(hash)) return false;
-    const sql = this.ctx.storage.sql;
-    const held = sql.exec(`SELECT owner FROM rooms WHERE class = ? AND name = ?`, className, name).toArray()[0];
-    if (held) return held.owner === owner;
-    if (this.ownedCount(owner) >= LIMITS.liveWorkersPerUser) return false;
-    this.#people.of(owner);
-    sql.exec(`INSERT INTO rooms (class, name, owner, updated) VALUES (?, ?, ?, ?)`, className, name, owner, Date.now());
-    return true;
   }
 }
