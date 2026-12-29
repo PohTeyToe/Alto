@@ -53,8 +53,7 @@ import { NO_STORE, fail, json } from "../../answers";
 import { forkAsk, forkCaller, forkTarget } from "../../apps/store/fork";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { cleanText } from "../../../../packages/protocol/src/shown-name";
-import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "../../identity/accounts/export";
-import { streamOf, zip, type ZipEntry } from "../../platform/zip";
+import { RunnerExport } from "./runner-export";
 import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "../../apps/store/fork-copy";
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "../../identity/recovery/restore";
 import type { KeysRefusal } from "../../apps/store/app-builds";
@@ -200,7 +199,7 @@ type AgentTokens = { user: string; role: Role; via: OAuthVia; resource: string; 
 /** A call as #answer passes it on: its app mapped to the DID the file's data is kept under (did-alias.ts). */
 type KeptCall = Call & { app: StorageDid };
 
-interface Meta {
+export interface Meta {
   /** The DID this file's data is kept under (did-alias.ts): mapped before it is written, so a StorageDid as read back. */
   app: StorageDid;
   className: string;
@@ -355,6 +354,19 @@ export class AppRunner extends DurableObject<Env> {
   /** Calls into the facet now running (#withFacet). */
   #busy = 0;
   readonly #pendingIndex = pendingIndex(() => this.#kv);
+  readonly #fileExport = new RunnerExport({
+    facets: () => this.ctx.facets,
+    loader: () => this.env.LOADER,
+    kv: () => this.#kv,
+    running: () => this.#running(),
+    meta: () => this.#meta(),
+    blobs: () => this.#blobs(),
+    named: (meta) => this.#named(meta),
+    asCopier: (read, open) => this.#asCopier(read, open),
+    id: (meta) => this.#id(meta),
+    publicDid: (app) => publicDid(this.ctx.exports, app),
+    idsOf: (users) => this.#idsOf(users),
+  });
   /** The running build's onUpgrade while it runs, and that build: every call into the facet waits for it (#upgraded). */
   #upgrading?: { bundleHash: string; run: Promise<void> };
   /** The rows the running facet had written at the last call that may write; a change AppStore hasn't heard yet, and when it last did (#noteChange). */
@@ -372,7 +384,7 @@ export class AppRunner extends DurableObject<Env> {
       this.#kv.put("old-people", [...new Set([this.#meta()!.owner, ...known])]);
     }
     // A download cut off with the instance before this one.
-    this.#dropSpool(this.#kv.get<string>("exporting"));
+    this.#fileExport.dropSpool(this.#kv.get<string>("exporting"));
     this.#dropCopies();
     void this.#shut();
     // The object before this one ended with something on its way to the index.
@@ -1762,7 +1774,7 @@ export class AppRunner extends DurableObject<Env> {
     } catch {
       // It never ran.
     }
-    this.#dropSpool(this.#kv.get<string>("exporting"));
+    this.#fileExport.dropSpool(this.#kv.get<string>("exporting"));
     await this.ctx.storage.deleteAlarm();
     this.#gone = true;
     await this.ctx.storage.deleteAll().catch((e: unknown) => {
@@ -2577,118 +2589,8 @@ export class AppRunner extends DurableObject<Env> {
     return { title: named.name };
   }
 
-  // --- Export data: this file as a .zip (export.ts, zip.ts)
-
-  /** One of the exporter's classes over the facet `name`: the platform's own code, with no network. */
-  #exporter(name: string, cls: "Reader" | "Spool"): unknown {
-    return this.ctx.facets.get(name, async () => {
-      const worker = this.env.LOADER.get(`alto-exporter:${configVersion({ EXPORTER })}`, async () => ({
-        compatibilityDate: COMPATIBILITY_DATE,
-        mainModule: "exporter.js",
-        modules: { "exporter.js": { js: EXPORTER } },
-        globalOutbound: null,
-      }));
-      return { class: worker.getDurableObjectClass(cls) };
-    });
-  }
-
-  /** Deletes what the download `id` kept of the file until it was sent: what it hasn't sent yet, it can't. */
-  #dropSpool(id: string | undefined) {
-    if (!id) return;
-    try {
-      this.ctx.facets.delete(`export:${id}`);
-    } catch {
-      // There is none.
-    }
-    if (this.#kv.get("exporting") === id) this.#kv.delete("exporting");
-  }
-
-  /** GET _export (export.ts): this file is only read. A new download ends the one before, whose reader may be gone without a word. */
-  async #exportCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
-    const running = this.#running();
-    const refused = exportRefusal(request.method, isOwner, running);
-    if (refused) return fail(refused.code, refused.message, refused.status);
-    this.#dropSpool(this.#kv.get<string>("exporting"));
-    const id = randomId(12);
-    this.#kv.put("exporting", id);
-    try {
-      const blobs = await this.#blobs();
-      const held: BlobInfo[] = [];
-      for (let page = blobs.list(); page.length; page = blobs.list({ after: page.at(-1) })) held.push(...page);
-      if (held.reduce((n, b) => n + b.size, 0) > EXPORT_LIMITS.blobBytes || held.reduce((n, b) => n + b.parts, 0) > EXPORT_LIMITS.blobParts) {
-        this.#dropSpool(id);
-        return fail("too-big", "This file has more than 1 GB of attachments, or too many of them, to export in one piece yet.", 413);
-      }
-      const title = (await this.#named(meta))?.name ?? meta.className;
-      const spool = this.#exporter(`export:${id}`, "Spool") as SpoolStub;
-      await this.#asCopier<void, ReaderStub>(
-        async (reader) => {
-          for (const part of STORED) for (let bytes = await reader.read(part); bytes; bytes = await reader.read(part)) await spool.put(part, bytes);
-        },
-        () => this.#exporter("app", "Reader"),
-      );
-      const made = new Date();
-      const file = {
-        format: "alto-file-copy",
-        formatVersion: 1,
-        made: made.toISOString(),
-        file: { title, id: this.#id(meta), class: meta.className },
-        app: { did: await publicDid(this.ctx.exports, meta.app), version: running!.version, ...(running!.build !== undefined ? { build: running!.build } : {}), bundleHash: running!.bundleHash },
-        // The owner's id in this app, as its data names them.
-        you: (await this.#idsOf([meta.owner]))[meta.owner],
-      };
-      const body = streamOf(this.#sent(id, zip(this.#exported(file, readme(title, file.app.did, file.made), blobs, held, spool), made)));
-      log("file-exported", { app: meta.app, class: meta.className, blobs: held.length });
-      return new Response(body, { headers: { "content-type": "application/zip", ...NO_STORE } });
-    } catch (e) {
-      this.#dropSpool(id);
-      throw e;
-    }
-  }
-
-  /** `bytes` as they are sent; however that ends, the spool goes with it. */
-  async *#sent(id: string, bytes: AsyncGenerator<Uint8Array>): AsyncGenerator<Uint8Array> {
-    try {
-      yield* bytes;
-    } catch (e) {
-      log("export-failed", { app: this.#meta()?.app, error: e instanceof Error ? e.name : "unknown" });
-      throw e;
-    } finally {
-      this.#dropSpool(id);
-    }
-  }
-
-  /** What is in a download, in order. */
-  async *#exported(file: object, words: string, blobs: Blobs, held: BlobInfo[], spool: SpoolStub): AsyncGenerator<ZipEntry> {
-    const text = (name: string, s: string): ZipEntry => ({ name, bytes: (async function* () { yield new TextEncoder().encode(s); })() });
-    const stored = async function* (part: Stored) {
-      for (let n = 0, bytes = await spool.get(part, 0); bytes; bytes = await spool.get(part, ++n)) yield bytes;
-    };
-    yield text("README.txt", words);
-    yield text("file.json", `${JSON.stringify(file, null, 2)}\n`);
-    for (const part of STORED) yield { name: part, bytes: stored(part) };
-    const kept: object[] = [];
-    for (const { key } of held) {
-      // As it is now, and at that version to its end (Blobs.part throws once it is replaced).
-      const info = blobs.head({ read: key });
-      const at = { read: key, version: info?.version };
-      const first = info && (await blobs.part(at, 0));
-      if (!first) continue;
-      yield {
-        name: `blobs/${key}`,
-        stored: true,
-        bytes: (async function* () {
-          yield first;
-          for (let n = 1; n < info.parts; n++) {
-            const part = await blobs.part(at, n);
-            if (!part) throw new Error("An attachment is missing a part.");
-            yield part;
-          }
-        })(),
-      };
-      kept.push({ key, type: info.type, size: info.size, added: new Date(info.at).toISOString() });
-    }
-    yield text("blobs.json", `${JSON.stringify(kept, null, 2)}\n`);
+  #exportCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
+    return this.#fileExport.download(request, meta, isOwner);
   }
 
   // --- The facet
