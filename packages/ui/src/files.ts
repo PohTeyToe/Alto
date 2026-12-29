@@ -47,7 +47,7 @@ export function pathTo(index: Folders, host: string, folder: string): IndexedFol
  * Where something on a host may move to: the top (`path` empty) and every folder, by the names from the top down to it,
  * but never `except` or a folder in it. The top first, then by path. Each app words the top and joins the names its way.
  */
-export function moveTargets(index: FileIndex, host: string, except?: string): { id: string; path: string[] }[] {
+export function moveTargets(index: Folders, host: string, except?: string): { id: string; path: string[] }[] {
   const out: { id: string; path: string[] }[] = [{ id: "", path: [] }];
   for (const d of index.folders.filter((x) => x.host === host)) {
     const path = pathTo(index, host, d.id);

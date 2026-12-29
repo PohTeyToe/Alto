@@ -35,7 +35,8 @@ export function Button({ icon, ghost, outlined, className = "", children, ...pro
 
 type IconButtonProps = ComponentProps<"button"> & {
   label: string;
-  size?: "sm" | "lg";
+  /** `md`: the kit's own (.ib), which the sidebar's rows are made for. */
+  size?: "sm" | "md" | "lg";
   icon?: IconName;
   /** Its name as a tooltip under it (tooltip.tsx), and the shortcut shown in it. */
   tip?: ReactNode;
@@ -44,8 +45,8 @@ type IconButtonProps = ComponentProps<"button"> & {
 
 export function IconButton({ label, size = "lg", icon, tip, shortcut, className = "", children, ...props }: IconButtonProps) {
   const button = (
-    <button type="button" {...props} aria-label={label} className={`${iconButton} ${size === "sm" ? "size-6" : "size-9"} ${className}`.trim()}>
-      {children ?? (icon && <Icon name={icon} size={size === "sm" ? 14 : 18} />)}
+    <button type="button" {...props} aria-label={label} className={`${iconButton} ${{ sm: "size-6", md: "size-7", lg: "size-9" }[size]} ${className}`.trim()}>
+      {children ?? (icon && <Icon name={icon} size={{ sm: 14, md: 16, lg: 18 }[size]} />)}
     </button>
   );
   // Under it, as the design system's own toolbars have theirs. None while it is disabled: the pointer goes through it, and the keyboard past it.

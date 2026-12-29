@@ -1,6 +1,10 @@
 // What the shell's own pages do to a file from its menu (a start page's card, the sidebar's row): rename, move,
 // delete or share it, as the Files app does (files/library.ts).
 import { CLOUD } from "../lib/live-workers/model";
+import { createAnyFile } from "./picker/picker";
+import { driveChange } from "./listing/cloud-cache";
+import { notifyLiveFilesChanged } from "./livefile/records";
+import { liveFileForLiveWorker } from "./opening/open-file";
 import { filesChange } from "./library";
 import type { HomeFile } from "./listing/entries";
 import { openShare } from "./sharing/open-share";
@@ -11,6 +15,22 @@ import { eraseAppData } from "../runtime/sandbox/erase";
  */
 export async function changeFile(f: HomeFile, op: "rename" | "move" | "delete" | "share", more: Record<string, unknown> = {}) {
   await filesChange(f.app.bundleId, { op, key: f.key, from: f.title, ...more }, { erase: eraseAppData, share: openShare, open: () => {}, askFork: async () => false, askGone: async () => true }, true);
+}
+
+/** Whether the person may put it in another folder: their own file in the cloud, the one host with folders. */
+export const canMove = (f: HomeFile) => !f.workspace && !!f.liveWorker && f.host === CLOUD && f.role === "owner";
+
+/** One change to the person's folders in the cloud: a new one, another name or place for one, or an empty one gone (workers/cloud/files/drive/tree.ts, which refuses the rest). Every list is read again. */
+export async function changeFolder(op: { op: "mkdir"; name: string; parent: string } | { op: "folder"; id: string; name?: string; parent?: string } | { op: "rmdir"; id: string }) {
+  const { folder } = await driveChange(op);
+  notifyLiveFilesChanged();
+  return folder;
+}
+
+/** The New dialog at a folder of the cloud ("" its top), where the person picks the app and the name: the live file made there, or undefined when they cancelled. */
+export async function newFileIn(folder: string): Promise<string | undefined> {
+  const made = await createAnyFile({ host: CLOUD, folder });
+  return made ? liveFileForLiveWorker(made.app, made.id, "new", made.title) : undefined;
 }
 
 /** Whether the person may rename it, as files-app.ts's rename has it: a file on this device, or their own in the cloud. */

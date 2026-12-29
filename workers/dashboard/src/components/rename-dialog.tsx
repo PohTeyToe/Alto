@@ -18,11 +18,13 @@ const emojiOf = (name: string) => {
 /**
  * Rename, for a file, wherever its menu is (a start page's card, the sidebar): the name, and an emoji to start it
  * with, picked under it. The one chosen again takes it off. `onRename`: the new name, when it isn't the one it has.
+ * `folder`: it is a folder's, which has a color and no emoji; a new one when it has no name yet.
  */
-export function RenameDialog({ name, onClose, onRename }: { name: string; onClose: () => void; onRename: (name: string) => void }) {
-  const [now, setNow] = useState(() => emojiOf(name));
+export function RenameDialog({ name, folder, onClose, onRename }: { name: string; folder?: boolean; onClose: () => void; onRename: (name: string) => void }) {
+  const [now, setNow] = useState(() => (folder ? { emoji: "", name } : emojiOf(name)));
+  const fresh = folder && !name;
   return (
-    <Dialog className={sheetLook} dismissOnBackdrop onClose={onClose} heading="Rename">
+    <Dialog className={sheetLook} dismissOnBackdrop onClose={onClose} heading={fresh ? "New folder" : "Rename"}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -34,33 +36,35 @@ export function RenameDialog({ name, onClose, onRename }: { name: string; onClos
       >
         <div className="flex items-center gap-2.5">
           <span className="flex-none grid place-items-center size-9 rounded-full bg-muted text-[length:18px] leading-none text-muted-foreground" aria-hidden>
-            {now.emoji || <Icon name="file-01" />}
+            {now.emoji || <Icon name={folder ? "folder-01" : "file-01"} />}
           </span>
           <label className={nameField}>
             <input type="text" autoFocus aria-label="Name" maxLength={110} value={now.name} onChange={(e) => setNow({ ...now, name: e.target.value })} onFocus={(e) => e.currentTarget.select()} />
           </label>
         </div>
-        <div className={`${createAppGrid} mt-3`} role="group" aria-label="Emoji">
-          {EMOJI.map((e) => (
-            <button
-              key={e}
-              type="button"
-              aria-pressed={e === now.emoji}
-              onClick={(press) => {
-                setNow({ ...now, emoji: e === now.emoji ? "" : e });
-                // Back to the name, so Enter renames and doesn't take the emoji off again.
-                press.currentTarget.form?.querySelector("input")?.focus();
-              }}
-            >
-              {e}
-            </button>
-          ))}
-        </div>
+        {!folder && (
+          <div className={`${createAppGrid} mt-3`} role="group" aria-label="Emoji">
+            {EMOJI.map((e) => (
+              <button
+                key={e}
+                type="button"
+                aria-pressed={e === now.emoji}
+                onClick={(press) => {
+                  setNow({ ...now, emoji: e === now.emoji ? "" : e });
+                  // Back to the name, so Enter renames and doesn't take the emoji off again.
+                  press.currentTarget.form?.querySelector("input")?.focus();
+                }}
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+        )}
         <div className={dialogActions}>
           <button type="button" className="ghost" onClick={onClose}>
             Cancel
           </button>
-          <button disabled={!now.name.trim()}>Rename</button>
+          <button disabled={!now.name.trim()}>{fresh ? "Create" : "Rename"}</button>
         </div>
       </form>
     </Dialog>

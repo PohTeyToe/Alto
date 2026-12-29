@@ -133,8 +133,8 @@ export const SidebarGroup = ({ label, children }: { label: string; children: Rea
   </div>
 );
 
-/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count, or a small mark; with an `end` it is in its place, and gives way to it. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. `preview`: its picture, which a card beside the sidebar shows while the pointer rests on the row or the keyboard is on it, and rolls to the next row's as PreviewList does. `fold`: the button by its name that folds its own rows (SidebarFold). */
-export function SidebarItem({ icon, media, selected, note, badge, end, preview, fold, href, onClick, onDoubleClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; preview?: RowPreview; fold?: ReactNode; href?: string; onClick?: (e: MouseEvent<HTMLElement>) => void; onDoubleClick?: () => void; children: ReactNode }) {
+/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count, or a small mark; with an `end` it is in its place, and gives way to it. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. `preview`: its picture, which a card beside the sidebar shows while the pointer rests on the row or the keyboard is on it, and rolls to the next row's as PreviewList does. `fold`: the button by its name that folds its own rows (SidebarFold). `unfolded`: a press of it folds its own rows, and whether they show (SidebarFolder). `drag`: it is dragged, by this name (`data-drag`). */
+export function SidebarItem({ icon, media, selected, note, badge, end, preview, fold, unfolded, drag, href, onClick, onDoubleClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; preview?: RowPreview; fold?: ReactNode; unfolded?: boolean; drag?: string; href?: string; onClick?: (e: MouseEvent<HTMLElement>) => void; onDoubleClick?: () => void; children: ReactNode }) {
   // A name too long for its row slides along to show the rest of itself under the pointer.
   const [slide, setSlide] = useState(0);
   const enter = (e: PointerEvent<HTMLElement>) => {
@@ -148,6 +148,7 @@ export function SidebarItem({ icon, media, selected, note, badge, end, preview, 
   };
   const id = useId();
   const previews = useContext(PreviewsHere);
+  const level = useContext(Level);
   useLayoutEffect(() => {
     if (!preview || !previews) return;
     previews.of.set(id, preview);
@@ -155,7 +156,14 @@ export function SidebarItem({ icon, media, selected, note, badge, end, preview, 
   }, [id, preview, previews]);
   const inside = (
     <>
-      {icon ? <Icon name={icon} /> : media}
+      {unfolded === undefined ? (
+        icon ? <Icon name={icon} /> : media
+      ) : (
+        <span className="sidebar-swap">
+          {icon ? <Icon name={icon} /> : media}
+          <Icon name="chevron-right" size={14} />
+        </span>
+      )}
       <span className="sidebar-text" data-slides={slide > 0 || undefined} style={{ "--slide": `${slide}px`, "--slide-time": `${Math.max(600, slide * 25)}ms` } as CSSProperties}>
         <span>{children}</span>
       </span>
@@ -163,9 +171,9 @@ export function SidebarItem({ icon, media, selected, note, badge, end, preview, 
       {note != null && note !== false && <small>{note}</small>}
     </>
   );
-  const row = { "aria-current": selected ? ("page" as const) : undefined, onClick, onDoubleClick, "data-preview": preview && id, onPointerEnter: enter, onPointerLeave: leave, onFocus: (e: FocusEvent<HTMLElement>) => preview && e.currentTarget.matches(":focus-visible") && previews?.point(e.currentTarget), onBlur: () => preview && previews?.point() };
+  const row = { "aria-current": selected ? ("page" as const) : undefined, "aria-expanded": unfolded, onClick, onDoubleClick, "data-preview": preview && id, onPointerEnter: enter, onPointerLeave: leave, onFocus: (e: FocusEvent<HTMLElement>) => preview && e.currentTarget.matches(":focus-visible") && previews?.point(e.currentTarget), onBlur: () => preview && previews?.point() };
   return (
-    <div className={cx("sidebar-item", !!end && "has-end", !!fold && "has-fold")}>
+    <div className={cx("sidebar-item", !!end && "has-end", !!fold && "has-fold")} style={level ? ({ "--level": level } as CSSProperties) : undefined} draggable={drag !== undefined || undefined} data-drag={drag}>
       {href ? (
         <a href={href} {...row}>
           {inside}
@@ -196,6 +204,35 @@ export const SidebarFold = ({ label, open, onFold, children, ...row }: { label: 
     </SidebarItem>
     <Fold open={open}>{children}</Fold>
   </div>
+);
+
+/** How many folders a row is in, which is how far in it stands. */
+const Level = createContext(0);
+
+/**
+ * A folder of a tree, as Notion's sidebar has a page with pages in it: a press folds what is in it out under it, a step further in with its own
+ * pictures, folders in folders too. Under the pointer its picture gives way to a chevron, and `end` has its buttons, such as More and New.
+ * `id`: its name for a drag (`data-folder`), and `over`: what is dragged is dropped in it.
+ */
+export function SidebarFolder({ id, label, media, open, over, onFold, end, drag, children }: { id: string; label: string; open: boolean; over?: boolean; onFold: () => void; children: ReactNode } & Pick<ComponentProps<typeof SidebarItem>, "media" | "end" | "drag">) {
+  const level = useContext(Level);
+  return (
+    <div className="sidebar-folder" role="group" aria-label={label} data-folder={id} data-over={over || undefined}>
+      <SidebarItem media={media} unfolded={open} drag={drag} end={end} onClick={onFold}>
+        {label}
+      </SidebarItem>
+      <Fold open={open}>
+        <Level value={level + 1}>{children}</Level>
+      </Fold>
+    </div>
+  );
+}
+
+/** Words where a folder's rows would be, such as that it is empty. */
+export const SidebarNote = ({ children }: { children: ReactNode }) => (
+  <p className="sidebar-note" style={{ "--level": useContext(Level) } as CSSProperties}>
+    {children}
+  </p>
 );
 
 /** Who is here, at the foot: the `trigger` of a `Menu` that opens upward, or with `still` their name alone. `media`: their picture, in place of the kit's `Avatar`. */

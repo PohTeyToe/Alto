@@ -1,7 +1,7 @@
 import { ArrowUpDownIcon, FilterIcon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { createContext, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { FileName, extOf } from "../../components/file-name";
-import { canRename, changeFile } from "../../files/change-file";
+import { canMove, canRename, changeFile, newFileIn } from "../../files/change-file";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { LazyPart } from "../../components/error-boundary";
 import { folderPicture } from "alto-ui/folder";
@@ -32,6 +32,7 @@ import { failed } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
 import { useFiles } from "../../files/listing/use-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
+import { CLOUD } from "../../lib/live-workers/model";
 import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../files/opening/use-open-app";
 import { useStorePlace } from "../../lib/store-role";
@@ -52,6 +53,8 @@ import { useHelp } from "../../components/help";
 import { Icon, IconSwap } from "../../components/icon";
 import { UnderPanel } from "../../components/panels";
 import { PinItem } from "../../components/pin-button";
+import { FileTree, folderKey, moveFile, MoveTo, useFolderName } from "./file-tree";
+import { More } from "./row-more";
 import { AppPicture, FilePicture, IconPicture, PagePicture } from "./row-picture";
 import { Tooltip } from "../../components/tooltip";
 import { flatBar } from "../../components/looks";
@@ -252,8 +255,8 @@ function NavMenu({ onClose, onNew, onPage }: { onClose: () => void; onNew: () =>
         ))}
         {/* What a fold has is the kit's sidebar rows (sidebar.css), at the size Base's menu has what is under a row: 40px, 16px words, 10px corners; a row that is a button is plain here as in the sidebar, whose own rule for that this isn't in. A pick of one puts the menu away; a button that opens a menu, or folds rows, isn't one. */}
         <div
-          className={`${navLook} text-[length:16px]! leading-[22px]! [&_.sidebar-item>:is(a,button)]:h-10! [&_.sidebar-item>:is(a,button)]:rounded-[10px]! [&_.sidebar-item>:is(a,button)]:pl-4! [&_.sidebar-item>button]:border-0 [&_.sidebar-item>button]:bg-transparent [&_.sidebar-item>button]:[font:inherit] [&_.sidebar-item>.sidebar-end]:top-1.5! [&_.sidebar-end]:opacity-100!`}
-          onClick={(e) => (e.target as Element).closest(".sidebar-item > :is(a, button)") && onClose()}
+          className={`${navLook} text-[length:16px]! leading-[22px]! [&_.sidebar-item>:is(a,button)]:h-10! [&_.sidebar-item>:is(a,button)]:rounded-[10px]! [--sidebar-pad:16px] [&_.sidebar-item>button]:border-0 [&_.sidebar-item>button]:bg-transparent [&_.sidebar-item>button]:[font:inherit] [&_.sidebar-item>.sidebar-end]:top-1.5! [&_.sidebar-end]:opacity-100!`}
+          onClick={(e) => (e.target as Element).closest(".sidebar-item > :is(a, button):not([aria-expanded])") && onClose()}
         >
           <Sections Section={MenuFold} />
         </div>
@@ -427,22 +430,6 @@ function GetMac() {
   );
 }
 
-/** A row's More, at its end under the pointer: a menu of what can be done with the thing. */
-function More({ name, children }: { name: string; children: ReactNode }) {
-  const button = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <IconButton ref={button} size="sm" icon="more-horizontal" label={`More for ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
-      {open && (
-        <Menu label={name} anchor={button.current} align="start" onClose={() => setOpen(false)}>
-          {children}
-        </Menu>
-      )}
-    </>
-  );
-}
-
 /**
  * When a file last changed, which is its place in Recents: opening one doesn't move it. As its host says (a file on a
  * host), and no earlier than when it first came to this device, so a file opened here for the first time starts at
@@ -480,6 +467,7 @@ const APP_SORTS: { value: AppsView["sort"]; label: string }[] = [
 /** The sections, which Show sections turns off and on. */
 const SECTIONS = [
   { value: "pinned", label: "Pinned" },
+  { value: "files", label: "Files" },
   { value: "apps", label: "Apps" },
   { value: "recents", label: "Recents" },
 ] as const;
@@ -499,8 +487,15 @@ const SORTS: { value: RecentsView["sort"]; label: string }[] = [
   { value: "recent", label: "Last changed" },
   { value: "name", label: "Name" },
 ];
+/** How Files shows, kept too: the order of the files in a folder. Folders are first, by name. */
+type FilesView = { sort: "name" | "changed" };
+const FILE_SORTS: { value: FilesView["sort"]; label: string }[] = [
+  { value: "name", label: "Name" },
+  { value: "changed", label: "Last changed" },
+];
 /** With `it`, or without it if it was there. */
 const flip = <T,>(all: T[], it: T) => (all.includes(it) ? all.filter((a) => a !== it) : [...all, it]);
+const none: never[] = [];
 /** What an empty section says. */
 const hint = "m-0 py-1.5 px-2.5 text-kit-ink-2";
 /** How many calendar days before `now` a time is: 0 for today. Rounded, as a day the clocks change on is an hour longer or shorter. */
@@ -512,10 +507,11 @@ const dayOf = (at: number, now: number) => {
 };
 
 /**
- * The sidebar's three sections, each folded by its name and kept so, Pinned and Apps only while there is something for them. Pinned: what the person pinned. Apps: the ones on their Home, in its order, each
- * with its files folded under it. Recents: the files and the apps being made (drafts) they had open or worked on last, the last changed
+ * The sidebar's sections, each folded by its name and kept so, Pinned, Files and Apps only while there is something for them. Pinned: what the person pinned. Files: their folders
+ * and files as a tree (file-tree.tsx), what is pinned too, as that is where it is. Apps: the ones on their Home, in its order, each, while Files is off,
+ * with its files folded under it. Recents, off until it is picked, as its files are in Files: the files and the apps being made (drafts) they had open or worked on last, the last changed
  * first, each with its app's icon, as in Library, and an app only opened, not added (lib/brought.ts). Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
- * Under the pointer Apps and Recents have Filter and sort, which also says which sections show, and each row More. `Section`: what a section is drawn as, the sidebar's or a fold of the phone's menu.
+ * Under the pointer all but Pinned have Filter and sort, which also says which sections show, and each row More. `Section`: what a section is drawn as, the sidebar's or a fold of the phone's menu.
  */
 function Sections({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; keepAs?: string; children: ReactNode }) => ReactNode }) {
   const navigate = useNavigate();
@@ -551,9 +547,10 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
   }, []);
   const [view, setView] = useKept<RecentsView>("alto:recents", { hide: [], since: "any", group: "none", sort: "recent" });
   const [appsView, setAppsView] = useKept<AppsView>("alto:sidebar-apps", { which: "all", sort: "home", all: false });
-  const [off, setOff] = useKept<SectionId[]>("alto:sidebar-off", []);
+  const [off, setOff] = useKept<SectionId[]>("alto:sidebar-off", ["recents"]);
+  const [filesView, setFilesView] = useKept<FilesView>("alto:sidebar-files", { sort: "name" });
   /** The menu that is open, of which section, and its button. */
-  const [menu, setMenu] = useState<{ of: "apps" | "recents"; at: HTMLElement } | null>(null);
+  const [menu, setMenu] = useState<{ of: "files" | "apps" | "recents"; at: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<DevAppSummary>();
   const tab = activeAppId(pathname);
   // What the person pinned (lib/pinned.ts), the newest pin first, and not in Apps or Recents too.
@@ -650,6 +647,17 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
   const folds = own.filter((a) => a.files.length > 0).map((a) => a.app.id);
   const allUnfolded = folds.length > 0 && folds.every((id) => unfolded.includes(id));
 
+  /** Files: all of them but an app itself, and the folders. */
+  const folders = tree && !(tree instanceof Error) ? tree.folders : none;
+  const inTree = useMemo(() => files.filter((f) => !isApp(f)), [files, isApp]);
+  /** The folders that are open, by their keys. */
+  const [openFolders, setOpenFolders] = useKept<string[]>("alto:open-folders", []);
+  const openFolder = (key: string, open: boolean) => setOpenFolders((was) => (was.includes(key) === open ? was : flip(was, key)));
+  const allOpen = folders.length > 0 && folders.every((d) => openFolders.includes(folderKey(d)));
+  const naming = useFolderName((parent) => parent && openFolder(folderPin(CLOUD, parent), true));
+  const signedIn = useAccounts().cloud.status === "signed-in";
+  const makeFile = (folder: string) => void newFileIn(folder).then(goFromHere(), failed);
+
   // A link, so it opens in a new browser tab as one does.
   const to = (href: string) => ({
     href,
@@ -675,6 +683,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
       <MenuItem icon="share-03" onClick={() => void changeFile(file, "share").catch(failed)}>
         Share
       </MenuItem>
+      {canMove(file) && folders.some((d) => d.host === CLOUD) && <MoveTo folders={folders} at={file.draft ? undefined : file.folder} onPick={(folder) => moveFile(file, folder)} />}
       <MenuSeparator />
       <MenuItem icon="delete-02" danger onClick={() => setTrashing(file)}>
         Delete
@@ -701,20 +710,21 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
   );
   /** The tabs that are an app itself, by the app's id. */
   const appTabs = new Set(files.flatMap((f) => (isApp(f) && f.liveFile ? [`${f.app.id} ${f.liveFile.id}`] : [])));
-  const pinned = pinnedThings(pins, apps, files, tree && !(tree instanceof Error) ? tree.folders : undefined);
-  /** An app with its files under it: it opens as any app's row, and the chevron folds them. One with none is its row alone. */
+  const pinned = pinnedThings(pins, apps, files, folders);
+  /** An app with its files under it: it opens as any app's row, and the chevron folds them. One with none is its row alone, and so is any while Files has them. */
   const appRows = ({ app, files: its }: (typeof own)[number]) =>
-    its.length === 0 ? (
+    its.length === 0 || filesShow ? (
       appRow(app)
     ) : (
       <SidebarFold key={app.id} label={app.name} open={unfolded.includes(app.id)} onFold={() => setUnfolded((was) => (was.includes(app.id) ? was.filter((id) => id !== app.id) : [...was, app.id]))} {...appParts(app)}>
         {its.map((file) => fileRow(file, true))}
       </SidebarFold>
     );
-  /** `under`: under its app's row, which has the icon. */
-  const fileRow = (file: HomeFile, under?: boolean) => (
+  /** `under`: under its app's row, which has the icon. `drag`: it is dragged, by this name. */
+  const fileRow = (file: HomeFile, under?: boolean, drag?: string) => (
     <SidebarItem
       key={file.key}
+      drag={drag}
       media={!under && <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />}
       selected={!!tab && file.liveFile?.id === tab}
       preview={fileOf(file)}
@@ -770,18 +780,20 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
     ));
   /** Its files and apps are read, so what is empty is. */
   const ready = !!tree && !(tree instanceof Error) && !!installed;
-  /** Apps is there while there are any, also with none its filter leaves, so that can be changed. Without it Recents always is: one of the two has the menu that shows the others. */
+  const filesShow = !off.includes("files") && (inTree.length > 0 || folders.length > 0);
+  /** Apps is there while there are any, also with none its filter leaves, so that can be changed. Without it and Files, Recents always is: one of the three has the menu that shows the others. */
   const appsShow = !off.includes("apps") && all.length > 0;
+  const recentsShow = !off.includes("recents") || (ready && !appsShow && !filesShow);
   const add = useAddMenu();
-  const menuButton = (of: "apps" | "recents", set: boolean) => (
-    <IconButton size="sm" icon="filter-horizontal" label={set ? "Filter and sort: a filter is set" : "Filter and sort"} tip="Filter and sort" data-badge={set ? "on" : "off"} aria-haspopup="menu" aria-expanded={menu?.of === of} onClick={(e) => setMenu(menu ? null : { of, at: e.currentTarget })} />
+  const menuButton = (of: "files" | "apps" | "recents", set: boolean) => (
+    <IconButton size="md" icon="filter-horizontal" label={set ? "Filter and sort: a filter is set" : "Filter and sort"} tip="Filter and sort" data-badge={set ? "on" : "off"} aria-haspopup="menu" aria-expanded={menu?.of === of} onClick={(e) => setMenu(menu ? null : { of, at: e.currentTarget })} />
   );
-  // In the menus of Apps and Recents, so one of the two always shows. The menu goes with the section it is of.
+  // In the menus of Files, Apps and Recents, so one of the three always shows. The menu goes with the section it is of.
   const showSections = (
     <MenuSub icon="view" label="Show sections">
       {SECTIONS.map((s) => {
         const on = !off.includes(s.value);
-        const last = on && ((s.value === "apps" && off.includes("recents")) || (s.value === "recents" && !appsShow));
+        const last = on && s.value !== "pinned" && [filesShow, appsShow, recentsShow].filter(Boolean).length === 1 && { files: filesShow, apps: appsShow, recents: recentsShow }[s.value];
         return (
           <MenuItem key={s.value} checked={on} keepOpen disabled={last} onClick={() => (setOff(flip(off, s.value)), s.value === menu?.of && setMenu(null))}>
             {s.label}
@@ -810,6 +822,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
         />
       )}
       {acts.info}
+      {naming.dialog}
       {!off.includes("pinned") && pinned.length > 0 && (
         <Section label="Pinned" keepAs="pinned">
           {pinned.map((p) => {
@@ -840,6 +853,33 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
           })}
         </Section>
       )}
+      {filesShow && (
+        <Section
+          label="Files"
+          keepAs="files"
+          end={
+            <>
+              {menuButton("files", false)}
+              {signedIn && <IconButton size="md" icon="add-01" label="New file" tip="New file" onClick={() => makeFile("")} />}
+            </>
+          }
+        >
+          <FileTree
+            files={inTree}
+            folders={folders}
+            coming={!tree || tree instanceof Error || tree.states.has(CLOUD)}
+            sort={filesView.sort}
+            changed={changed}
+            open={openFolders}
+            onOpen={openFolder}
+            row={(file, drag) => fileRow(file, false, drag)}
+            onNewFile={makeFile}
+            onNewFolder={(parent) => naming.ask({ parent })}
+            onRename={(folder) => naming.ask({ folder, parent: folder.parent })}
+            onShow={(d) => void openBrowse(browseAt(d.host, d.id)).then(goFromHere(), failed)}
+          />
+        </Section>
+      )}
       {appsShow && (
         <Section
           label="Apps"
@@ -847,7 +887,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
           end={
             <>
               {menuButton("apps", appsView.which !== "all")}
-              <IconButton size="sm" icon="add-01" label="New app" tip="New app" onClick={add.start} />
+              <IconButton size="md" icon="add-01" label="New app" tip="New app" onClick={add.start} />
             </>
           }
         >
@@ -860,7 +900,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
           )}
         </Section>
       )}
-      {(!off.includes("recents") || (ready && !appsShow)) && (
+      {recentsShow && (
         <Section label="Recents" keepAs="recents" end={menuButton("recents", filtered)}>
           {ready && shown.length === 0 && <p className={hint}>{filtered ? "Nothing matches." : "What you open shows up here."}</p>}
           {groups?.map((g) => (
@@ -870,8 +910,28 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
           )) ?? shown.map(row)}
         </Section>
       )}
+      {menu?.of === "files" && (
+        <Menu label="Filter and sort files" anchor={menu.at} width={200} sideOffset={7} onClose={() => setMenu(null)}>
+          {signedIn && (
+            <>
+              <MenuItem icon="folder-01" onClick={() => naming.ask({ parent: "" })}>
+                New folder
+              </MenuItem>
+              <MenuSeparator />
+            </>
+          )}
+          <MenuSub icon={ArrowUpDownIcon} label="Sort by">
+            {choices(FILE_SORTS, filesView.sort, (sort) => setFilesView({ sort }))}
+          </MenuSub>
+          <MenuItem icon={allOpen ? UnfoldLessIcon : UnfoldMoreIcon} disabled={!folders.length} onClick={() => setOpenFolders(allOpen ? [] : folders.map(folderKey))}>
+            {allOpen ? "Collapse all folders" : "Expand all folders"}
+          </MenuItem>
+          <MenuSeparator />
+          {showSections}
+        </Menu>
+      )}
       {menu?.of === "apps" && (
-        <Menu label="Filter and sort apps" anchor={menu.at} align="start" onClose={() => setMenu(null)}>
+        <Menu label="Filter and sort apps" anchor={menu.at} width={200} sideOffset={7} onClose={() => setMenu(null)}>
           <MenuSub icon={ArrowUpDownIcon} label="Sort by">
             {choices(APP_SORTS, appsView.sort, (sort) => setAppsView({ ...appsView, sort }))}
           </MenuSub>
@@ -879,15 +939,17 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
             {choices(WHICH, appsView.which, (which) => setAppsView({ ...appsView, which }))}
           </MenuSub>
           {/* Expanded, all the apps show, so none of the files are out of sight. */}
-          <MenuItem icon={allUnfolded ? UnfoldLessIcon : UnfoldMoreIcon} disabled={!folds.length} onClick={() => (setUnfolded(allUnfolded ? [] : folds), !allUnfolded && setAppsView({ ...appsView, all: true }))}>
-            {allUnfolded ? "Collapse all apps" : "Expand all apps"}
-          </MenuItem>
+          {!filesShow && (
+            <MenuItem icon={allUnfolded ? UnfoldLessIcon : UnfoldMoreIcon} disabled={!folds.length} onClick={() => (setUnfolded(allUnfolded ? [] : folds), !allUnfolded && setAppsView({ ...appsView, all: true }))}>
+              {allUnfolded ? "Collapse all apps" : "Expand all apps"}
+            </MenuItem>
+          )}
           <MenuSeparator />
           {showSections}
         </Menu>
       )}
       {menu?.of === "recents" && (
-        <Menu label="Filter and sort Recents" anchor={menu.at} align="start" onClose={() => setMenu(null)}>
+        <Menu label="Filter and sort Recents" anchor={menu.at} width={200} sideOffset={7} onClose={() => setMenu(null)}>
           <MenuSub icon="left-to-right-list-bullet" label="Group by">
             {choices(GROUPS, view.group, (group) => setView({ ...view, group }))}
           </MenuSub>

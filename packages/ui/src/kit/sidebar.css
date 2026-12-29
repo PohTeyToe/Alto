@@ -104,8 +104,8 @@
 .sidebar-item {
   position: relative;
 }
-:is(.sidebar-item, .sidebar-fold) + :is(.sidebar-item, .sidebar-fold):not(.sidebar-nav > *),
-.sidebar-fold > .fold > div > :first-child {
+:is(.sidebar-item, .sidebar-fold, .sidebar-folder) + :is(.sidebar-item, .sidebar-fold, .sidebar-folder):not(.sidebar-nav > *),
+:is(.sidebar-fold, .sidebar-folder) > .fold > div > :first-child {
   margin-top: 2px;
 }
 /* What a row folds (SidebarFold): in line with its name, past its picture, and a little apart from the row after. */
@@ -121,7 +121,7 @@
   gap: 8px;
   width: 100%;
   height: 32px;
-  padding: 0 10px;
+  padding: 0 10px 0 calc(var(--sidebar-pad, 10px) + var(--level, 0) * 14px);
   border-radius: 14px;
   color: var(--kit-ink);
   text-decoration: none;
@@ -129,6 +129,10 @@
 }
 .sidebar-item.has-end > :is(a, button) {
   padding-right: 34px;
+}
+/* Two buttons at its end, such as a folder's More and New. */
+.sidebar-item:has(> .sidebar-end > :nth-child(2)) > :is(a, button) {
+  padding-right: 64px;
 }
 .sidebar-item > :is(a, button) > svg {
   flex: none;
@@ -140,6 +144,45 @@
 }
 .sidebar-item > [aria-current] {
   background: var(--kit-hover) !important;
+}
+/* A folder (SidebarFolder): its picture, and in its place a chevron while the pointer or the keyboard is on the row. */
+.sidebar-swap {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--kit-ink-2);
+}
+.sidebar-swap > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity 120ms ease-out,
+    rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sidebar-swap > :last-child {
+  opacity: 0;
+}
+[aria-expanded="true"] > .sidebar-swap > :last-child {
+  rotate: 90deg;
+}
+.sidebar-item > button:focus-visible > .sidebar-swap > :first-child {
+  opacity: 0;
+}
+.sidebar-item > button:focus-visible > .sidebar-swap > :last-child {
+  opacity: 1;
+}
+/* What is dragged is dropped in it. */
+.sidebar-folder,
+.sidebar-tree {
+  border-radius: 14px;
+  transition: background-color 120ms ease-out;
+}
+:is(.sidebar-folder, .sidebar-tree)[data-over] {
+  background: var(--kit-tint);
+}
+.sidebar-note {
+  margin: 0;
+  padding: 5px 10px 5px calc(var(--sidebar-pad, 10px) + 24px + var(--level, 0) * 14px);
+  color: var(--kit-ink-2);
 }
 /* One that folds (SidebarFold): its chevron is by its name, as a section's is, and the rest of the row is still its press. */
 .sidebar-item.has-fold {
@@ -241,6 +284,12 @@
   }
 }
 @media (hover: hover) {
+  .sidebar-item:hover > button > .sidebar-swap > :first-child {
+    opacity: 0;
+  }
+  .sidebar-item:hover > button > .sidebar-swap > :last-child {
+    opacity: 1;
+  }
   /* A note is where the button comes. */
   .sidebar-item.has-end small {
     margin-right: -24px;
