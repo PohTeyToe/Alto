@@ -6,7 +6,7 @@ Use Explore to find a tool for the job. You can also [open a link or file someon
 
 Open [Explore](https://alto-os.com/explore) from the sidebar. Select an app to see who made it, what it does and what it may ask to use. **Add to your apps**, or the **+** beside its name, puts it on Home. If Explore asks you to [sign in](../01-start-here/02-sign-in.md), use **Alto Cloud**. You can still keep files on a [different host](../01-start-here/05-accounts.md#add-a-different-host).
 
-You can add **Canvas** and **Stickies** while signed out. To add **Pages**, **Frame**, **Slides** or **Community**, or to upload files to Library, sign in first.
+You can add **Canvas** and **Stickies** while signed out. To add **Pages**, **Frame**, **Slides**, **Sheets** or **Community**, or to upload files to Library, sign in first.
 
 | I want to… | Try |
 | --- | --- |
@@ -16,6 +16,7 @@ You can add **Canvas** and **Stickies** while signed out. To add **Pages**, **Fr
 | Keep a board, a PDF and a checklist together | [Make a project folder](07-project-folder.md) in **Library** |
 | Edit a Markdown document | [Upload a note](05-upload.md) to open it in **Markdown** |
 | Make a design or a deck | [Frame](../02-projects/03-frame-export.md) for layouts, [Slides](../02-projects/04-slides-deck.md) for a Markdown presentation |
+| Add up costs or keep a table with formulas | [Sheets](../02-projects/06-sheets-budget.md) |
 | Share a PDF, picture or video | [Upload it in Library](05-upload.md), then open it in **Preview** |
 | Keep a team conversation together | [Community](../02-projects/05-community.md) for channels in a shared file |
 | Make a tool of my own | **Chat** with an AI key, or [build an app](../05-building-apps/01-build-in-alto.md) yourself |
