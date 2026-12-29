@@ -1,10 +1,12 @@
 // What the others see of this page: a new selection goes at once, the cursor and what is in hand about 30 times a
 // second, and less often the more people hear it or the more items move.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { MAX_PRESENT, type Item, type LiveBox, type Patch, type Presence } from "../shared/board";
-import type { ById } from "../shared/geometry";
+import { R, type ById, type Pt } from "../shared/geometry";
 import { sendEvery } from "./glide";
 import { useEvent } from "./use-event";
+
+type OwnPresence = Omit<Presence, "tab">;
 
 export function useBoardPresence({
   peersCount,
@@ -13,15 +15,17 @@ export function useBoardPresence({
   preview,
   draft,
   real,
+  toBoard,
 }: {
   peersCount: number;
-  onPresence?: (now: Omit<Presence, "tab">) => void;
+  onPresence?: (now: OwnPresence) => void;
   sel: readonly string[];
   preview: ReadonlyMap<string, Patch> | undefined;
   draft: Item | undefined;
   real: ById;
+  toBoard: (clientX: number, clientY: number) => Pt;
 }) {
-  const presence = useRef<Omit<Presence, "tab">>({ selection: [] });
+  const presence = useRef<OwnPresence>({ selection: [] });
   const presenceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const presenceLast = useRef(0);
   const flushPresence = useEvent(() => {
@@ -30,7 +34,7 @@ export function useBoardPresence({
     presenceLast.current = performance.now();
     onPresence?.(presence.current);
   });
-  const pushPresence = useEvent((patch: Partial<Omit<Presence, "tab">>, immediate = false) => {
+  const pushPresence = useEvent((patch: Partial<OwnPresence>, immediate = false) => {
     if (!onPresence) return;
     const { cursor, selection, live, drawing } = { ...presence.current, ...patch };
     presence.current = { selection: selection!, ...(cursor && { cursor }), ...(live && { live }), ...(drawing && { drawing }) };
@@ -59,5 +63,12 @@ export function useBoardPresence({
     if (draft ? draft.kind !== "pen" : presence.current.drawing) pushPresence({ drawing: draft }, !draft);
   }, [draft, pushPresence]);
 
-  return pushPresence;
+  const onCursorMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!onPresence || e.pointerType === "touch") return;
+    const p = toBoard(e.clientX, e.clientY);
+    pushPresence({ cursor: { x: R(p.x), y: R(p.y) } });
+  };
+  const onCursorLeave = () => pushPresence({ cursor: undefined }, true);
+
+  return { onCursorMove, onCursorLeave };
 }

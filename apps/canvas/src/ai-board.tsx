@@ -8,7 +8,7 @@ import type { Item } from "../shared/board";
 import { boundsOf, touches, union, type Box, type ById, type Pt } from "../shared/geometry";
 import type { Send, Step } from "./board";
 import type { View } from "./viewport";
-import { Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
+import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";
 import { sawIn } from "./ops";
 import { useEvent } from "./use-event";
@@ -25,8 +25,6 @@ type Making = { abort: AbortController; written: Item[]; step?: Step; drained?: 
 export function useAiBoard({
   items,
   real,
-  drawer,
-  setDrawing,
   canEdit,
   send,
   steps,
@@ -46,8 +44,6 @@ export function useAiBoard({
 }: {
   items: readonly Item[];
   real: ById;
-  drawer: Drawer;
-  setDrawing: Dispatch<SetStateAction<Drawing>>;
   canEdit: boolean;
   send: Send;
   steps: RefObject<Step[]>;
@@ -65,6 +61,9 @@ export function useAiBoard({
   viewOf: (boxes: Box[], closest: number, room?: { x: number; top: number; bottom: number }) => View;
   glide: (to: View) => void;
 }) {
+  /** What the AI's agent is drawing, over the board's state. */
+  const [drawer] = useState(() => new Drawer(items));
+  const [drawing, setDrawing] = useState<Drawing>(NOTHING);
   const [genOpen, setGenOpen] = useState(false);
   const [genPrompt, setGenPrompt] = useState("");
   const [genError, setGenError] = useState<string>();
@@ -183,7 +182,21 @@ export function useAiBoard({
     setGenOpen(true);
   });
 
+  /** The board's items as far as the agent has drawn them: items not yet reached are left out. */
+  const visible = useCallback(
+    (all: readonly Item[]) =>
+      all.some((item) => drawing.parts.has(item.id) || drawer.unseen(item.id))
+        ? all.flatMap((item) => {
+            const part = drawing.parts.get(item.id);
+            return part ? (drawn(item, part) ?? []) : drawer.unseen(item.id) ? [] : [item];
+          })
+        : all,
+    [drawing, drawer],
+  );
+
   return {
+    drawing,
+    visible,
     isMaking,
     genOpen,
     setGenOpen,

@@ -11,7 +11,6 @@ import { MAX_ITEMS, type Item, type Kind, type LiveBox, type Presence, type Sett
 import type { Commands } from "../backend/src/host";
 import { R, align, boundsOf, distribute, union, type ById, type Edge, type Pt } from "../shared/geometry";
 import { GenerateDialog, useAiBoard } from "./ai-board";
-import { drawn, Drawer, NOTHING, type Drawing } from "./draw";
 import { useBoardGestures } from "./gestures";
 import type { Pictures } from "./items";
 import { batches, copies, inverse, newId, removals, restack, sawIn, settle, type Op } from "./ops";
@@ -103,10 +102,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   useEffect(() => void document.fonts.ready.then(() => setFonts(true)), []);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const flash = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
-
-  /** What the AI's agent is drawing, over the board's state. */
-  const [drawer] = useState(() => new Drawer(items));
-  const [drawing, setDrawing] = useState<Drawing>(NOTHING);
   const real = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
 
   // Undo and redo: each step is what was done and what takes it back, as commands.
@@ -179,12 +174,13 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     fit(made.map((item) => boundsOf(item, all)), 1);
   });
 
-  // Words and gestures
+  // AI, words, gestures, and presence
 
-  const { editing, setEditing, onText, onFit } = useBoardWords({ real, canEdit, send, root, steps, touched, holding: () => gestures.holding(), drawingParts: drawing.parts, run, top, setSel, setToasts, movingOut, begun });
-  const gestures = useBoardGestures({ items, real, byId: () => byId, sel, setSel, look, tool, setTool, shape, canEdit, space, view, setView, editing, setEditing, pushPresence: (patch, immediate) => pushPresence(patch, immediate), run, full });
+  const ai = useAiBoard({ items, real, canEdit, send, steps, undone, touched, moves, setTick, setSel, setToasts, flash, top, full, rect, toBoard, viewOf, glide });
+  const { editing, setEditing, onText, onFit } = useBoardWords({ real, canEdit, send, root, steps, touched, holding: () => gestures.holding(), drawingParts: ai.drawing.parts, run, top, setSel, setToasts, movingOut, begun });
+  const gestures = useBoardGestures({ items, real, byId: () => byId, sel, setSel, look, tool, setTool, shape, canEdit, space, view, setView, editing, setEditing, run, full });
   const { preview, draft, faint, band, guides, joining, busy, panning, cancel, onPointerDown, onPointerMove, onPointerUp } = gestures;
-  const pushPresence = useBoardPresence({ peersCount: peers.length, onPresence, sel, preview, draft, real });
+  const { onCursorMove, onCursorLeave } = useBoardPresence({ peersCount: peers.length, onPresence, sel, preview, draft, real, toBoard });
 
   // Other connected tabs/people: their live drags merge underneath our own local gesture preview so everything moves
   // smoothly in real time (and connected arrows follow live too).
@@ -205,16 +201,11 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
             return item;
           })
         : items;
-    const seen = all.some((item) => drawing.parts.has(item.id) || drawer.unseen(item.id))
-      ? all.flatMap((item) => {
-          const part = drawing.parts.get(item.id);
-          return part ? (drawn(item, part) ?? []) : drawer.unseen(item.id) ? [] : [item];
-        })
-      : all;
+    const seen = ai.visible(all);
     // What is being drawn by hand, here and by the others, until the board has it.
     const begun = [draft, ...peers.map((p) => p.drawing)].filter((d) => d !== undefined && !items.some((i) => i.id === d.id)) as Item[];
     return begun.length ? [...seen, ...begun] : seen;
-  }, [items, preview, peers, draft, drawing, drawer]);
+  }, [items, preview, peers, draft, ai.visible]);
   const byId = useMemo(() => new Map(shown.map((item) => [item.id, item])), [shown]);
   const picked = useMemo(() => sel.flatMap((id) => byId.get(id) ?? []), [sel, byId]);
   const boxes = (of: readonly Item[]) => of.map((item) => boundsOf(item, byId));
@@ -222,7 +213,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   useLayoutEffect(() => fit(boxes(items), 1), []);
   const mine = useEvent((id: string) => {
     // An item the agent draws has its size from the drawing in every frame.
-    if (drawing.parts.has(id)) moved.current.set(id, performance.now());
+    if (ai.drawing.parts.has(id)) moved.current.set(id, performance.now());
     return !!preview?.has(id) || draft?.id === id || performance.now() - (moved.current.get(id) ?? -Infinity) < 1000;
   });
 
@@ -305,7 +296,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   }
   const chooser = useRef<HTMLInputElement>(null);
 
-  const ai = useAiBoard({ items, real, drawer, setDrawing, canEdit, send, steps, undone, touched, moves, setTick, setSel, setToasts, flash, top, full, rect, toBoard, viewOf, glide });
   function undo(back: boolean) {
     const step = (back ? steps : undone).current.pop();
     if (!step) return;
@@ -395,10 +385,13 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         tabIndex={-1}
         style={{ backgroundSize: `${step}px ${step}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
+        onPointerMove={(e) => {
+          onCursorMove(e);
+          onPointerMove(e);
+        }}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onPointerLeave={() => pushPresence({ cursor: undefined }, true)}
+        onPointerLeave={onCursorLeave}
         onContextMenu={(e) => e.preventDefault()}
         onDragOver={(e) => canEdit && e.preventDefault()}
         onDrop={(e) => {
@@ -407,7 +400,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           void addPictures([...e.dataTransfer.files].filter((f) => f.type.startsWith("image/")), toBoard(e.clientX, e.clientY));
         }}
       >
-        <Stage items={shown} parts={drawing.parts} peers={peers} agent={drawing.cursor} mine={mine} view={view} picked={sel} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining} quiet={busy} />
+        <Stage items={shown} parts={ai.drawing.parts} peers={peers} agent={ai.drawing.cursor} mine={mine} view={view} picked={sel} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining} quiet={busy} />
       </div>
       {!items.length && !draft && !ai.isMaking && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
 

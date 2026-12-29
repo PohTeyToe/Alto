@@ -112,7 +112,6 @@ export function useBoardGestures({
   setView,
   editing,
   setEditing,
-  pushPresence,
   run,
   full,
 }: {
@@ -131,7 +130,6 @@ export function useBoardGestures({
   setView: (next: View | ((v: View) => View)) => void;
   editing: string | undefined;
   setEditing: (id: string | undefined) => void;
-  pushPresence: (patch: { cursor?: Pt }, immediate?: boolean) => void;
   run: (op: Op) => Promise<boolean>;
   full: (adding?: number) => boolean;
 }) {
@@ -324,10 +322,9 @@ export function useBoardGestures({
   }
 
   function move(e: ReactPointerEvent<HTMLDivElement>) {
-    const p = toBoard(e);
-    if (e.pointerType !== "touch") pushPresence({ cursor: { x: R(p.x), y: R(p.y) } });
     const g = gesture.current;
     if (!g || !pointers.current.has(e.pointerId)) return;
+    const p = toBoard(e);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const free = e.metaKey || e.ctrlKey;
     if (g.kind === "pan") return setView({ ...g.view, x: g.view.x + e.clientX - g.from.x, y: g.view.y + e.clientY - g.from.y });
