@@ -7,7 +7,7 @@ Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file
 - **Home** brings back your desktop. On a computer it’s first in the sidebar; on a phone, the house at the start of the tabs. The phone’s menu at the top left has **Home**, **Explore**, **Library**, **Apps**, **Docs** and **Trash**, and **Pinned**, **Files** and your apps once you have some.
 - **All tabs** shows what’s still open. Closing an Alto tab leaves the file in place. If an app says it’s saving or offline, keep its tab open until it catches up.
 - **Files** in the sidebar takes you straight to your files and folders. **Library**, under **Explore**, has every file.
-- **Apps**, in the list under **Files**, has the apps you added, also those you hide from Home.
+- **Apps**, under **Library**, is a page of every app, also the ones you haven’t added. The other **Apps**, in the list under **Files**, has only yours, also those you hide from Home.
 - For what you opened last, turn on **Recents**: choose **Filter and sort** beside **Files**, then **Show sections → Recents**.
 
 ## Which plus button?

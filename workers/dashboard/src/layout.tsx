@@ -53,7 +53,7 @@ import { Said } from "./shell/panels/said";
 import { useShortcut } from "./lib/use-shortcut";
 import { useKept } from "./platform/storage/use-kept";
 import { MORE_VIEWS, OPEN_MORE, openMore, type MoreView } from "./shell/panels/more";
-import { HOME_ID, LIBRARY_PATH, NEW_TAB_ID, PAGE_PATHS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageIdAt } from "./shell/tabs/tab-ids";
+import { HOME_ID, LIBRARY_PATH, NEW_TAB_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageIdAt } from "./shell/tabs/tab-ids";
 import { accountNow, guestOf, useAccount } from "./account/session";
 import { useBrought } from "./lib/brought";
 import { isBrowseApp, isExploreApp } from "./lib/public-apps";
@@ -63,7 +63,7 @@ import { activeAppId } from "./shell/tabs/navigation/addresses";
 import { withParam } from "./shell/tabs/navigation/location";
 import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
 import { going, pageShown } from "./platform/telemetry/timing-watch";
-import { barFocus, barInPanel, floatBar, glass, appMessage, pageWait } from "./components/looks";
+import { barButton, barFocus, barInPanel, floatBar, glass, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
@@ -198,10 +198,6 @@ export function Layout() {
   useEffect(() => {
     const open = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      // Browse opens the store and Alto's own pages by the ids they had as tabs.
-      if (id === STORE_ID) return void navigate(STORE_PATH);
-      if (Object.hasOwn(PAGE_PATHS, id)) return void navigate(PAGE_PATHS[id]!);
-      if (id === NEW_TAB_ID) return openTab(id), void navigate(`/apps/${id}`);
       const from = activeAppId(window.location.pathname);
       if (openFromApp(id, { wide: isWide(), from })) return void openTab(id);
       openAt({ id }, navigate);
@@ -497,7 +493,7 @@ export function Layout() {
               <NavToggle nav={nav} />
               <HistoryButtons />
               {barHides && searchButton}
-              <button type="button" className={`w-[78px] h-7 flex-none flex items-center justify-center gap-1.5 p-0 border-0 rounded-full bg-transparent text-ui leading-ui font-normal text-(color:--bar-icon) hover:bg-(color:--bar-hover) active:bg-(color:--bar-press) aria-[current=page]:bg-kit-hover aria-[current=page]:text-ink [transition:background-color_80ms_ease-out] ${barFocus}`} aria-current={onHome ? "page" : undefined} onClick={() => goPage("/")}>
+              <button type="button" className={`${barButton} ${barFocus} flex-none w-[78px] justify-center px-0! not-aria-[current=page]:text-(color:--bar-icon)! aria-[current=page]:bg-kit-hover aria-[current=page]:text-ink`} aria-current={onHome ? "page" : undefined} onClick={() => goPage("/")}>
                 <Icon name="home-01" size={16} />
                 Home
               </button>

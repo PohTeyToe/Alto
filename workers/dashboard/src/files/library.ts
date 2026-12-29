@@ -49,7 +49,6 @@ import { publisherLabel } from "../lib/publisher";
 import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { say, sayWhile } from "../lib/say";
 import { fileName } from "../lib/shown-name";
-import { HOME_ID, NEW_TAB_ID, STORE_ID } from "../shell/tabs/tab-ids";
 import { mine } from "../lib/brought";
 import { channelOptions, checkForUpdate, currentChannel, feedUrl, followedAddress, installUpdate, setChannel, setUpdateMode, takesUpdates, updateMode, updateStatus } from "../apps/updates/updates";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
@@ -76,14 +75,12 @@ export const BROWSE_ASKS_AGAIN = 10;
 /** The first build of Browse that knows which of the cloud's apps are still being asked, and which didn't answer (`filesComing`, `silentDids`). To an older one the cloud isn't in until all are. */
 export const BROWSE_PARTS = 52;
 
-/** What the key of an app in alto.files.all() begins with, before its id here. The store's is STORE_ID. */
+/** What the key of an app in alto.files.all() begins with, before its id here. */
 const APP = "app:";
 /** What Browse's New › App opens (alto.files.openInApp()): the shell's New app dialog. `newApp` in alto.files.all() says this shell has it. */
 export const NEW_APP = "app:new";
 /** What Browse's New › Location opens, before the address typed there. `newLocation` in alto.files.all() says this shell has it. */
 export const NEW_LOCATION = "location:";
-/** Alto's own pages, by what Browse's menu under Alto's name opens them by (Agents: a build of it from before Dec 28, 2026): each one's id, or its tab's. */
-const PAGES: Readonly<Record<string, string>> = { "page:home": HOME_ID, "page:new-tab": NEW_TAB_ID, "page:agents": "page-agents" };
 /** An app on this device, as alto.files.all() lists it. Read by Browse alone (apps/browse/src/files.ts), in no SDK type yet. */
 interface ListedApp {
   /** What alto.files.openInApp() opens it by. */
@@ -732,12 +729,10 @@ export async function addLocation(address: string): Promise<void> {
   }
 }
 
-/** alto.files.openInApp(key): the live file to open, for a file alto.files.all() listed; for an app, what opening it from Home opens; for one of Alto's pages (PAGES), its tab. */
+/** alto.files.openInApp(key): the live file to open, for a file alto.files.all() listed; for an app, what opening it from Home opens. */
 export async function liveFileToOpen(key: string): Promise<string | undefined> {
-  if (Object.hasOwn(PAGES, key)) return PAGES[key];
   if (key.startsWith(APP)) {
     const id = key.slice(APP.length);
-    if (id === STORE_ID) return id;
     if (!(await getApp(id))) throw new CloudError("no-app", "That app is gone.");
     const tab = await openApp(id);
     if (!tab) throw new CloudError("cancelled", "Nothing was opened.");

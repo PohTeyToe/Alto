@@ -84,7 +84,7 @@ export function PermissionPrompts() {
       )}
       {limit && (
         <LazyPart key={limit.did} name="limit" title="A notice" onFail={dismissLimitNotice}>
-          <LimitNoticeBar />
+          <LimitNoticeBar notice={limit} />
         </LazyPart>
       )}
     </>

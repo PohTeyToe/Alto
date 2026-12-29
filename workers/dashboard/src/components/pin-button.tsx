@@ -11,7 +11,7 @@ export const PinButton = ({ pinned, name, onChange, className }: { pinned: boole
   </Tooltip>
 );
 
-/** Pin in a menu, as that button: the pin fills with a pop and a burst, and the menu stays, so it is seen. `to`: where it is pinned, where that isn't the sidebar. */
+/** Pin in a menu, as that button: the pin fills with a pop and a burst, and the menu stays, so it is seen, unless what it is the menu of moves or goes with the pin, as a row of the sidebar does. `to`: where it is pinned, where that isn't the sidebar. */
 export function PinItem({ pinned, onChange, to }: { pinned: boolean; onChange: (pinned: boolean) => void; to?: string }) {
   const [pops, setPops] = useState(0);
   return (

@@ -107,7 +107,7 @@ function Pin({ pin: { session, here }, file, app }: { pin: PinnedAgent; file: Ta
             </MenuItem>
           )}
           <MenuSeparator />
-          <PinItem pinned onChange={() => void run(pin(session.id, false), `Couldn't unpin ${session.name}`)} />
+          <PinItem pinned onChange={() => (setMenu(null), void run(pin(session.id, false), `Couldn't unpin ${session.name}`))} />
         </Menu>
       )}
     </>

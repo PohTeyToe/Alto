@@ -270,11 +270,11 @@ function start() {
               <Route element={<Layout />}>
                 {/* Home. */}
                 <Route index element={<Dashboard />} />
-                {/* An open file, then the page its app is on (src/shell/tabs/navigation/location.ts). */}
-                {/* The App Store's tab, until Dec 24, 2026. */}
                 {/* Every app there is (src/pages/apps.tsx). */}
                 <Route path="apps" element={<Apps />} />
+                {/* The App Store's tab, until Dec 24, 2026. */}
                 <Route path="apps/store" element={<Navigate to={STORE_PATH} replace />} />
+                {/* An open file, then the page its app is on (src/shell/tabs/navigation/location.ts). */}
                 <Route path="apps/:id/*" element={<AppRoute />} />
                 <Route path="a/:did/:id" element={<ShareOpen />} />
                 <Route path="a/:did" element={<ShareOpen />} />

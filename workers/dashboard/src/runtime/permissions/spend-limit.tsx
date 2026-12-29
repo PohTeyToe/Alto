@@ -10,7 +10,7 @@ import { limitOf, localSpent, onBudgetChanged, setLimit } from "../../lib/ai-bud
 import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
 import type { Unread } from "./grant-outbox";
 import { useAccount } from "../../account/session";
-import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "./permissions";
+import { dismissLimitNotice, type LimitNotice } from "./permissions";
 import { ghostButton } from "../../components/button";
 import { noticeLine, settingsAside, settingsHint, settingsSaved } from "../../components/looks";
 
@@ -215,16 +215,9 @@ function useUsedUp(did: string): boolean | undefined {
 }
 
 /** "Draw reached its AI spend limit for today", or that a request of its could go over it, bottom of the screen, with "Raise limit". */
-export function LimitNoticeBar() {
-  const [notice, setNotice] = useState<LimitNotice | undefined>(currentLimitNotice);
+export function LimitNoticeBar({ notice }: { notice: LimitNotice }) {
   const [raising, setRaising] = useState(false);
-  useEffect(() => onPrompts(() => setNotice(currentLimitNotice())), []);
-  useEffect(() => setRaising(false), [notice?.did]);
-  return notice && (raising ? (
-    <RaiseDialog notice={notice} onClose={() => (setRaising(false), dismissLimitNotice())} />
-  ) : (
-    <LimitBar notice={notice} onRaise={() => setRaising(true)} />
-  ));
+  return raising ? <RaiseDialog notice={notice} onClose={dismissLimitNotice} /> : <LimitBar notice={notice} onRaise={() => setRaising(true)} />;
 }
 
 function LimitBar({ notice, onRaise }: { notice: LimitNotice; onRaise: () => void }) {
