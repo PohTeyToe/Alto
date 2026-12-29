@@ -5,7 +5,10 @@
 // is a "deploy failed" line on its output, logs/watch.log (install.sh), which nomOS's error sources turn into an error
 // case. So is a runner that hasn't been main's for an hour ("deploy runner outdated"), whose case the same line after
 // "over: " closes, once install.sh has put main's live. Each problem is said once.
-import { readFileSync, writeFileSync } from "node:fs";
+// Where Alto's health check runs too (infra/health: its logs folder is here), it says in that check's health.log, which
+// nomOS reads as the check's own lines, when the check hasn't finished a round for 30 minutes (it writes health.json at
+// each: a stopped container or a Chromium that doesn't start is silent otherwise), and the same after "over: ".
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -14,6 +17,8 @@ const STATE = join(dir, "watch.json");
 const RUNNER = process.env.ALTO_DEPLOY_RUNNER_URL ?? "http://127.0.0.1:47870";
 const LATE_MS = 5 * 60_000;
 const OUTDATED_MS = 60 * 60_000;
+const HEALTH = join(dir, "logs", "health");
+const HEALTH_OLD_MS = 30 * 60_000;
 
 let state = {};
 try {
@@ -68,6 +73,26 @@ if (runner?.outdated) {
   } else {
     if (state.outdated?.said) log(`over: ${line}`);
     state.outdated = undefined;
+  }
+}
+if (existsSync(HEALTH)) {
+  const line = "alto health: the check itself hasn't finished a round for 30 minutes (docker ps -a; docker logs alto-health)";
+  const log = (words) => appendFileSync(join(HEALTH, "health.log"), `${new Date().toISOString()} ${words}\n`);
+  state.health ??= {};
+  let written;
+  try {
+    written = statSync(join(HEALTH, "health.json")).mtimeMs;
+    state.health.missing = undefined;
+  } catch {
+    // Never written: counted from when it was first seen missing.
+    written = state.health.missing ??= now;
+  }
+  if (now - written > HEALTH_OLD_MS) {
+    if (!state.health.said) log(line);
+    state.health.said = true;
+  } else {
+    if (state.health.said) log(`over: ${line}`);
+    state.health.said = undefined;
   }
 }
 state.said = [...said].slice(-50);
