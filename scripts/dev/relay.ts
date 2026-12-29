@@ -88,7 +88,7 @@ function createRelay(
   const bundles = new Map<string, StoredPush>();
   /** Pushes that arrived with no dashboard open; delivered on connect. */
   const queued: StoredPush[] = [];
-  const { repoApps, handleRepoApp, stop } = createRepoApps(REPO_SHOWN, json);
+  const { repoApps, handleRepoApp, stop } = createRepoApps(REPO_SHOWN);
   const expected = Buffer.from(token);
 
   const tokenOk = (given: string | null | undefined) => {

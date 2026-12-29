@@ -2,13 +2,14 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
+import { json } from "./relay-requests.ts";
 
 /** How long an app's first build from source may take: Code's is minutes. */
 const REPO_BUILD_TIMEOUT_MS = 600_000;
 const REPO = join(import.meta.dirname, "../..");
 const REPO_APPS = join(REPO, "apps");
 
-export function createRepoApps(REPO_SHOWN: ReadonlySet<string>, json: (res: ServerResponse, status: number, body: unknown) => void) {
+export function createRepoApps(REPO_SHOWN: ReadonlySet<string>) {
   /** The repository apps running from source (`alto dev`), by folder: the process, the link it printed, what it last said. */
   const repoRuns = new Map<string, { child: ChildProcess; link?: string; said: string; exited: boolean; waiters: Set<() => void> }>();
 
