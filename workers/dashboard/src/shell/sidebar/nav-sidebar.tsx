@@ -3,7 +3,7 @@ import { createContext, lazy, useEffect, useLayoutEffect, useMemo, useRef, useSt
 import { FileName, extOf } from "../../components/FileName";
 import { canRename, changeFile } from "../../files/change-file";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
-import { LazyPart } from "../../components/ErrorBoundary";
+import { LazyPart } from "../../components/error-boundary";
 import { folderPicture } from "alto-ui/folder";
 import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "../../lib/pinned";
 import { useLocation, useNavigate } from "react-router";

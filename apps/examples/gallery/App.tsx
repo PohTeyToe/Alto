@@ -1,5 +1,5 @@
 import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ErrorBoundary } from "../../../workers/dashboard/src/components/ErrorBoundary.tsx";
+import { ErrorBoundary } from "../../../workers/dashboard/src/components/error-boundary.tsx";
 import { DownloadProject } from "./Download.tsx";
 import { markdownHtml } from "./markdown.ts";
 import type { Base } from "../scripts/base.ts";

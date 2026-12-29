@@ -67,7 +67,7 @@ import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../runtime/permissions/permissions";
 import { fileOnLocalNetwork } from "../runtime/live-workers/saved-hosts";
 import { tabNavigation } from "../shell/tabs/navigation/navigation";
-import { ErrorBoundary, GONE, IfGone, errorText } from "../components/ErrorBoundary";
+import { ErrorBoundary, GONE, IfGone, errorText } from "../components/error-boundary";
 import { StartPane } from "../apps/start/start-pane";
 import { NewTabPane } from "../shell/tabs/new-tab-pane";
 import { stepTo } from "../apps/start/become";

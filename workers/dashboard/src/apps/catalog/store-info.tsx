@@ -6,7 +6,7 @@ import apps from "virtual:store-apps";
 import { onStoreShown, showInStore, storeShown } from "../../lib/store-shown";
 import { useAdding } from "./use-adding";
 import { useStore } from "./use-store";
-import { ErrorBoundary } from "../../components/ErrorBoundary";
+import { ErrorBoundary } from "../../components/error-boundary";
 import { ExploreInfo } from "./explore-info";
 import { BesidePage } from "../../shell/panels/page-panels";
 

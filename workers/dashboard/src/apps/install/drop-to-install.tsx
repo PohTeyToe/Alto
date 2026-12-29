@@ -1,5 +1,5 @@
 import { lazy, useEffect, useRef, useState } from "react";
-import { LazyPart } from "../../components/ErrorBoundary";
+import { LazyPart } from "../../components/error-boundary";
 import { useLocation, useNavigate } from "react-router";
 import { installFromFile, openFile } from "./bundle-file";
 import { openApp } from "../../files/opening/open-app";

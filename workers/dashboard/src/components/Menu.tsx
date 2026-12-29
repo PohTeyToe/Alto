@@ -1,7 +1,7 @@
 // The shell's menus: the kit's dropdown menu (alto-ui/dropdown-menu, on Radix) in the shell's look, from MenuParts.tsx.
 // Its code isn't in the shell's first download: it comes once the shell is idle (loadMenus), or as the first menu opens.
 import { createElement, lazy, type ComponentProps } from "react";
-import { LazyPart } from "./ErrorBoundary";
+import { LazyPart } from "./error-boundary";
 
 type Parts = typeof import("./MenuParts");
 let parts: Parts | undefined;

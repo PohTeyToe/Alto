@@ -18,7 +18,7 @@ import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings"
 import { PlacesHere } from "./places";
 import { leave, signIn } from "../src/account/sign-in/sign-in";
 import { FOR_GUESTS } from "../src/lib/public-apps";
-import { ErrorBoundary } from "../src/components/ErrorBoundary";
+import { ErrorBoundary } from "../src/components/error-boundary";
 import { SOURCE, STORE_NAME } from "../src/name";
 
 let reader: ReturnType<typeof download<typeof import("./Docs")>> | undefined;

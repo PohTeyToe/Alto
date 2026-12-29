@@ -9,7 +9,7 @@ import type { OpenAt } from "../../lib/opening";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { useFiles } from "../../files/listing/use-files";
 import { AppFileItems } from "../../components/AppFileItems";
-import { LazyPart } from "../../components/ErrorBoundary";
+import { LazyPart } from "../../components/error-boundary";
 import { MenuItem, MenuSeparator } from "../../components/Menu";
 import { useAddMenu } from "../new-app";
 import { PinItem } from "../../components/PinButton";

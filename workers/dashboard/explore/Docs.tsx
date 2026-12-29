@@ -10,7 +10,7 @@ import { DocSearch } from "./DocSearch";
 import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon, IconButton } from "./ds";
 import { PlacesHere } from "./places";
-import { ErrorBoundary } from "../src/components/ErrorBoundary";
+import { ErrorBoundary } from "../src/components/error-boundary";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { GithubLogo } from "alto-ui/kit/logos";
 import { SOURCE } from "../src/name";

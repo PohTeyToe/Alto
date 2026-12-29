@@ -6,7 +6,7 @@ import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "re
 import { AppIcon } from "./components/AppIcon";
 import { Icon } from "./components/icon";
 import { IconButton } from "./components/button";
-import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/ErrorBoundary";
+import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/error-boundary";
 import { DropToInstall } from "./apps/install/drop-to-install";
 import { InstallLink } from "./apps/install/install-link";
 import { AllowSheet, useAllowWanted } from "./runtime/dbat/allow";

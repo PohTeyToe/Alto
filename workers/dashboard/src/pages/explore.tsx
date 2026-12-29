@@ -27,7 +27,7 @@ import { catalogEntry, storeApp } from "../apps/catalog/catalog";
 import { useAdding } from "../apps/catalog/use-adding";
 import { useStore } from "../apps/catalog/use-store";
 import type { Shown } from "../apps/catalog/explore-info";
-import { ErrorBoundary } from "../components/ErrorBoundary";
+import { ErrorBoundary } from "../components/error-boundary";
 import { ExploreMenu } from "../apps/catalog/explore-menu";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { BesidePage } from "../shell/panels/page-panels";

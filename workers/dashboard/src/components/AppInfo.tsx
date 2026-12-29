@@ -6,7 +6,7 @@
 // may use, where its builds come from, and what it offers agents.
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { FileName, extOf } from "./FileName";
-import { LazyPart } from "./ErrorBoundary";
+import { LazyPart } from "./error-boundary";
 import { AppIcon } from "./AppIcon";
 import { IconButton, ghostButton } from "./button";
 import { Icon } from "./icon";

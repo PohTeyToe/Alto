@@ -33,7 +33,7 @@ import { backFromSignIn } from "./account/sign-in/sign-in-problem";
 import { syncAi } from "./lib/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";
 import { ensureShellStyles } from "./shell/shell-styles";
-import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
+import { ErrorBoundary, errorText } from "./components/error-boundary";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";

@@ -5,7 +5,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useFoot } from "alto-ui/use-foot";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/button";
-import { errorText } from "../components/ErrorBoundary";
+import { errorText } from "../components/error-boundary";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { Icon, type IconName } from "../components/icon";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";

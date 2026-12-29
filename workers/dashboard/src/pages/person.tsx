@@ -7,7 +7,7 @@ import { useNavigate } from "react-router";
 import { copyText } from "alto-ui/clipboard";
 import { Avatar, initials } from "../components/Avatar";
 import { Button, ghostButton } from "../components/button";
-import { errorText } from "../components/ErrorBoundary";
+import { errorText } from "../components/error-boundary";
 import { NothingHere } from "../components/NothingHere";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { alone, errorLine, pageGrows, shareOpen } from "../components/looks";

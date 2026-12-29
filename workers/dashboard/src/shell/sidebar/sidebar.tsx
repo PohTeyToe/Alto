@@ -1,5 +1,5 @@
 import { lazy, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { LazyPart } from "../../components/ErrorBoundary";
+import { LazyPart } from "../../components/error-boundary";
 import { UnderPanel, useIsMobile } from "../../components/Panels";
 import { AltoFace } from "../../components/AltoFace";
 import { AppIcon } from "../../components/AppIcon";

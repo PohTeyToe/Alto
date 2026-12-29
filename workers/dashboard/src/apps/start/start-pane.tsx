@@ -43,7 +43,7 @@ import { NewFilePanel } from "./new-file-panel";
 import { servesMcp } from "../bundles/manifest";
 import { takesUpdates } from "../updates/updates";
 import { useFiles } from "../../files/listing/use-files";
-import { LazyPart } from "../../components/ErrorBoundary";
+import { LazyPart } from "../../components/error-boundary";
 import { useAddMenu } from "../new-app";
 import { closeTab, setTabInfo } from "../../shell/tabs/tabs";
 import { startAppId } from "../../shell/tabs/tab-ids";

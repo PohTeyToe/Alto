@@ -5,7 +5,7 @@ import { useAccount } from "../../account/session";
 import { sawUpdate } from "../../lib/pwa";
 import { useUpdate } from "../../apps/updates/update";
 import { closeNotices, loadNotices, lookedAtNotices, toggleNotices, useNotices, useNoticesOpen } from "./use-notices";
-import { LazyPart } from "../../components/ErrorBoundary";
+import { LazyPart } from "../../components/error-boundary";
 import { Tooltip } from "../../components/Tooltip";
 
 const loadPile = () => import("./notice-pile");

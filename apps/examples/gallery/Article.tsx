@@ -1,7 +1,7 @@
 // Both readers use the same build-time Markdown and interactive examples.
 // Explore also decorates code blocks and headings with its controls.
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
-import { ErrorBoundary } from "../../../workers/dashboard/src/components/ErrorBoundary.tsx";
+import { ErrorBoundary } from "../../../workers/dashboard/src/components/error-boundary.tsx";
 
 import { ArrivalsExample } from "./ArrivalsExample";
 import { Tour } from "./Tour";
