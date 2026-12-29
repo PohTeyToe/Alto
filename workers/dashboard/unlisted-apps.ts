@@ -10,4 +10,5 @@ export const UNLISTED = [
   { id: "did:key:z6MktEmoxXEPsrSB5N5F9UiskX3i1iA623mS3u6818AcyUag", name: "Board", feed: "board/updates.json", bundle: "board/board.wbn" },
   // Pages took its place (Dec 26, 2026).
   { id: "did:web:alto-os.com:apps:docs", name: "Docs", feed: "docs/feed.json", bundle: "docs/docs.wbn" },
+  { id: "did:web:alto-os.com:apps:indexical", name: "Indexical", feed: "indexical/feed.json", bundle: "indexical/indexical.wbn" },
 ];

@@ -83,16 +83,6 @@
       "bundle": "codestorage/codestorage.wbn"
     },
     {
-      "id": "did:web:alto-os.com:apps:indexical",
-      "name": "Indexical",
-      "category": "ai",
-      "description": "Which AI coding account to use now: limits, resets and what you pay.",
-      "icon": "indexical/icon.svg",
-      "publisher": "assistant-ui",
-      "feed": "indexical/feed.json",
-      "bundle": "indexical/indexical.wbn"
-    },
-    {
       "id": "did:web:assistant-ui.com:apps:board",
       "name": "Board",
       "category": "planning",
