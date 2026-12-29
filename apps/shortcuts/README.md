@@ -53,7 +53,8 @@ they receive. **Count repeats** ignores case. In **Remove duplicates**, choose *
 In **Extract details**, **Email addresses** keeps `person@example.xn--p1ai` whole and leaves out
 a sentence’s final period. It skips addresses with unsupported endings, such as `person@example.com7`.
 
-**Numbers & prices** keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
+**Numbers & prices** keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
+It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
 or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
 With an ordinary space and no currency symbol, `1 200` gives two items.

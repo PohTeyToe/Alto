@@ -156,8 +156,8 @@ const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
 const phone = String.raw`\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d)|\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*|(?<![\p{L}\p{N}_.,])0\d{2,4} \d{3,}(?:[ -]\d{2,})*`;
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
 const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
-const noCents = String.raw`(?:,[-–]{1,2}(?![\p{L}\p{N}]))?`;
-const numberEnd = String.raw`(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*${noCents}`;
+const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
+const numberEnd = String.raw`(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*${numberSuffix}`;
 const plain = `${firstDigits}${numberEnd}`;
 const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[-−]?`;
 const currencySuffix = String.raw`[ \u00a0\u202f]?\p{Sc}(?!\d)`;
@@ -168,7 +168,7 @@ const groups = String.raw`\d{1,3}(?:[ \u00a0\u202f](?!${areaCode})\d{3}(?!\d))+`
 const grouped = numberStart + groups;
 // “1 200–1 500”, and “800–1 200”, where the 1 alone would be less than the 800. In “€5–10 200” the 200 may be another number.
 const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?[–-](?:${groups}|\d+)|\d{3}[–-](?!\d{3})${groups})`;
-const priceEnd = String.raw`(?:[.,]\d+)?${noCents}${currencySuffix}`;
+const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
 // In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
 const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
 const amount =
