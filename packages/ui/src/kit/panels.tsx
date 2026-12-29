@@ -6,7 +6,10 @@ import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/reac
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { keep, kept } from "../storage/kept";
-import { cx, IconButton, useBack, useNarrow } from "./index";
+import { cx } from "./cx";
+import { IconButton } from "./controls/icon-button";
+import { useBack } from "./overlays/menu";
+import { useNarrow } from "./overlays/panel";
 import { usePeek, type Peek } from "./peek";
 
 type Side = "left" | "right" | "bottom";

@@ -2,7 +2,10 @@
 // (its Motion page), timings and all; drawn with motion.css. With less motion asked for, what they say just shows.
 import { Children, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { useChange } from "./change";
-import { Avatar, cx, Pop, Tip } from "./index";
+import { Avatar } from "./avatar";
+import { cx } from "./cx";
+import { Pop } from "./overlays/menu";
+import { Tip } from "./overlays/tip";
 import { Icon, type AnyIcon } from "./icons";
 
 export { LikeButton, LikeIcon } from "./like-button";
