@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { IconButton } from "./button";
 import { Dialog } from "./Dialog";
 import { Icon, IconSwap } from "./icon";
-import { Skeleton, SkeletonReveal } from "./SkeletonReveal";
+import { Skeleton, SkeletonReveal } from "./skeleton-reveal";
 import { floatBar } from "./looks";
 import { clock, useFilm } from "./use-film";
 import { ALTO_VIDEO } from "../name";

@@ -14,7 +14,7 @@ import { withFields } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { useCopy } from "alto-ui/use-copy";
 import { ghostButton } from "../components/button";
 import { Dialog, dialogActions } from "../components/Dialog";
-import { Skeleton } from "../components/SkeletonReveal";
+import { Skeleton } from "../components/skeleton-reveal";
 import { appFieldError, sheetLook } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";

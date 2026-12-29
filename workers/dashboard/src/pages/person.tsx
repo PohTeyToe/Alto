@@ -9,7 +9,7 @@ import { Avatar, initials } from "../components/Avatar";
 import { Button, ghostButton } from "../components/button";
 import { errorText } from "../components/error-boundary";
 import { NothingHere } from "../components/NothingHere";
-import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
+import { Skeleton, SkeletonReveal } from "../components/skeleton-reveal";
 import { alone, errorLine, pageGrows, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { signIn } from "../account/sign-in/sign-in";

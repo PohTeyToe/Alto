@@ -10,7 +10,7 @@
 // host has it yet) has nobody to share it with: its sheet is the same one, with the person alone on it, nothing in it
 // to press, and what to do first, which signed out is Sign in.
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
+import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
 import { typedSegments } from "../../lib/address";
 import { getApp } from "../../apps/records/store";
 import type { AppSummary } from "../../apps/records/model";

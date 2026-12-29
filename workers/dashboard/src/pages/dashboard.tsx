@@ -19,7 +19,7 @@ import { openMore } from "../shell/panels/more";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/menu";
 import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../files/browser/file-widgets";
-import { SkeletonReveal } from "../components/SkeletonReveal";
+import { SkeletonReveal } from "../components/skeleton-reveal";
 import { useHomeDrag } from "../shell/home/use-home-drag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
 import { SelectBar, selectAct, selectCount, selectLine } from "../shell/home/select-bar";

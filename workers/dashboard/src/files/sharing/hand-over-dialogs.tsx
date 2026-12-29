@@ -1,7 +1,7 @@
 // Handing a file over (src/files/sharing/hand-over.ts): the owner's question, the shared files a person owns under Close account
 // (Accounts.tsx), and the answer in Home of who is asked (Invited.tsx).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
+import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
 import { amount } from "../../../../cloud/files/storage/person-storage";
 import { appWithBundleId } from "../../apps/records/store";
 import { useAccount } from "../../account/session";

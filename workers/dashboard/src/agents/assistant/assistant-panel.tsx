@@ -11,7 +11,7 @@ import { AltoFace } from "../../components/AltoFace";
 import { AppIcon } from "../../components/app-icon";
 import { Button, ghostButton, IconButton } from "../../components/button";
 import { Menu, MenuItem } from "../../components/menu";
-import { PageSkeleton } from "../../components/SkeletonReveal";
+import { PageSkeleton } from "../../components/skeleton-reveal";
 import { Tooltip } from "../../components/Tooltip";
 import { useArmed } from "../../components/useArmed";
 import { alone, appLoading, appMessage, panelTitle } from "../../components/looks";

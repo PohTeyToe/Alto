@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { IconButton } from "../../components/button";
 import { Icon } from "../../components/icon";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../../components/menu";
-import { Skeleton } from "../../components/SkeletonReveal";
+import { Skeleton } from "../../components/skeleton-reveal";
 import type { History } from "./history";
 
 /** None until the panel's page says it has conversations (history.ts). `onPick`: one was picked, and shows. `onLeave`: Chat's own page opens instead, in a tab. */

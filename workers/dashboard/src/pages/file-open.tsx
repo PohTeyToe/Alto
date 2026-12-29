@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { SkeletonWait } from "../components/SkeletonReveal";
+import { SkeletonWait } from "../components/skeleton-reveal";
 import { useNavigate, useParams } from "react-router";
 import { liveFileInfo } from "../files/livefile/cloud";
 import { findOrCreateLiveFile } from "../files/livefile/create";

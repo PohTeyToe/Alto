@@ -35,7 +35,7 @@ import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssist
 import { Wallpaper } from "./shell/home/wallpaper";
 import { AccountButton } from "./shell/header/header-menus";
 import { TipsBar } from "./components/Help";
-import { SkeletonWait } from "./components/SkeletonReveal";
+import { SkeletonWait } from "./components/skeleton-reveal";
 import { AddMenu, useNewApp } from "./apps/new-app";
 import { NoticesCorner } from "./shell/notices/notices";
 import { OPEN_SETTINGS, SETTINGS_KEY, openSettings } from "./shell/settings/open";

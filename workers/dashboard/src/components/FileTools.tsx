@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Skeleton, SkeletonWait } from "./SkeletonReveal";
+import { Skeleton, SkeletonWait } from "./skeleton-reveal";
 import type { TabFile } from "../agents/sessions/file-agents";
 import { backendApp } from "../runtime/backend/app";
 import { mcpListing, mcpToolsChanged } from "../runtime/live-workers/mcp";

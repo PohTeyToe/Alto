@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { SkeletonWait } from "../components/SkeletonReveal";
+import { SkeletonWait } from "../components/skeleton-reveal";
 import { useLocation, useNavigate } from "react-router";
 import { listApps } from "../apps/records/store";
 import { openedHere } from "../apps/install/opened";

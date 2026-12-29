@@ -9,7 +9,7 @@ import { HOME_TAB_ID, NEW_TAB_ID, pageTabAt } from "./tab-ids";
 import { onPersonHere } from "../../lib/person-here";
 import { getTabs } from "./tabs";
 import { ErrorBoundary } from "../../components/error-boundary";
-import { PageSkeleton, SkeletonReveal } from "../../components/SkeletonReveal";
+import { PageSkeleton, SkeletonReveal } from "../../components/skeleton-reveal";
 import { tabHref } from "./tab-parts";
 import { Wallpaper } from "../home/wallpaper";
 

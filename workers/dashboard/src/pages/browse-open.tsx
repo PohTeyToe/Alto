@@ -2,7 +2,7 @@
 // Browse in a tab, at the place the link names.
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { PageSkeleton } from "../components/SkeletonReveal";
+import { PageSkeleton } from "../components/skeleton-reveal";
 import { ghostButton } from "../components/button";
 import { appLoading, appMessage } from "../components/looks";
 import { browseAt, openBrowse } from "../files/browser/open-browse";

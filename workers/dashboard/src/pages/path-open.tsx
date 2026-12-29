@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NothingHere } from "../components/NothingHere";
-import { SkeletonWait } from "../components/SkeletonReveal";
+import { SkeletonWait } from "../components/skeleton-reveal";
 import { useLocation, useNavigate } from "react-router";
 import { appToken, useAccount } from "../account/session";
 import { CloudError } from "../platform/cloud/request";

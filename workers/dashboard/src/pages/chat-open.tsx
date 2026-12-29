@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { AltoFace } from "../components/AltoFace";
-import { PageSkeleton } from "../components/SkeletonReveal";
+import { PageSkeleton } from "../components/skeleton-reveal";
 import { Button, ghostButton } from "../components/button";
 import { appLoading, appMessage } from "../components/looks";
 import { addRoleApp } from "../apps/catalog/catalog";

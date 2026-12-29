@@ -58,7 +58,7 @@ import { isExploreApp } from "../lib/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
 import { opened, openingPath, ready, useOpenings } from "../lib/opening";
 import { going, refused, shown as tellShown } from "../platform/telemetry/timing-watch";
-import { PageSkeleton } from "../components/SkeletonReveal";
+import { PageSkeleton } from "../components/skeleton-reveal";
 import { allLiveFiles, filesOfOthers, getLiveFile, listLiveFiles, onLiveFilesChanged, shownHere, updateLiveFile, type LiveFile } from "../files/livefile/records";
 import { isAppItself, liveFileTitle } from "../files/livefile/names";
 import { removeAppConfirm } from "../files/livefile/remove";

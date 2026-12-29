@@ -6,7 +6,7 @@ import { IconButton, ghostButton } from "./button";
 import { Dialog, dialogActions } from "./Dialog";
 import { AppIcon } from "./app-icon";
 import { Icon } from "./icon";
-import { Skeleton } from "./SkeletonReveal";
+import { Skeleton } from "./skeleton-reveal";
 import { WIDGET_SLOT } from "../files/browser/file-widgets";
 import type { HomeDrag } from "../shell/home/use-home-drag";
 import { chooses } from "alto-ui/marquee";

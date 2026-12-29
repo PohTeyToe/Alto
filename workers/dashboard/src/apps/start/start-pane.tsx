@@ -10,7 +10,7 @@ import { Wallpaper } from "../../shell/home/wallpaper";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/icon";
-import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
+import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
 import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../files/browser/file-widgets";
 import { ago } from "alto-ui/ago";
 import { escapes } from "alto-ui/keys";

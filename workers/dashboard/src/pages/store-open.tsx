@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { docsLink } from "../../explore/Explore";
 import { appLoading, appMessage } from "../components/looks";
-import { PageSkeleton } from "../components/SkeletonReveal";
+import { PageSkeleton } from "../components/skeleton-reveal";
 import { openApp } from "../files/opening/open-app";
 import { openAt } from "../lib/opening";
 import { addRoleApp } from "../apps/catalog/catalog";

@@ -14,7 +14,7 @@ import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./menu";
 import { HoverPreview } from "alto-ui/hover-preview";
 import { Tabs } from "./Tabs";
-import { PageSkeleton, Skeleton, SkeletonReveal } from "./SkeletonReveal";
+import { PageSkeleton, Skeleton, SkeletonReveal } from "./skeleton-reveal";
 import { ago } from "alto-ui/ago";
 import { bundleless, movedFromOf, sourceLabel, type AppSummary, type InstalledApp } from "../apps/records/model";
 import { getApp, setPinned } from "../apps/records/store";
