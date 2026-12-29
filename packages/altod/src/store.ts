@@ -983,10 +983,10 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
       };
       transaction(db, write, "BEGIN IMMEDIATE");
     },
-    /** The agents signed in at `now`, oldest first, each with its refresh token's hash. */
-    logins(now: number): (Login & { refresh: string })[] {
+    /** The agents signed in at `now`, oldest first. */
+    logins(now: number): Login[] {
       const r = db.prepare("SELECT v FROM meta WHERE k = 'auth:logins'").get();
-      const all = r ? Object.values(JSON.parse(r.v as string) as Record<string, Login & { refresh: string }>) : [];
+      const all = r ? Object.values(JSON.parse(r.v as string) as Record<string, Login>) : [];
       return all.filter((l) => l.expiresAt > now).sort((a, b) => a.at - b.at);
     },
     /** Signs one agent out, and so ends every token made from its login. */

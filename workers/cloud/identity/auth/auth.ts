@@ -235,6 +235,12 @@ export interface SingleUserAuth extends AuthAdapter {
   logins(): Promise<Login[]>;
   /** Ends one login: its refresh token and every token minted from it. False: no such login. */
   revoke(id: string): Promise<boolean>;
+  /**
+   * Whether a refresh token is one a login here has or remembers, whatever the grant then says of it (its newest, the
+   * one before, a spent one). For a host that lets only its logins' holders as far as the grant: it asks this, and
+   * keeps no rule of its own about which token is good.
+   */
+  knowsRefreshToken(token: string): Promise<boolean>;
   /** Ends every device login. */
   revokeAll(): Promise<void>;
 }
@@ -336,8 +342,8 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
   }
 
   /**
-   * A new refresh token for a login (a new one, or the one a spent refresh token belonged to), and an access token.
-   * `take` gives the login, or the answer that refuses it, in the same turn as the write: from the logins as they are.
+   * A new login's first refresh token and access token (the device-code grant). `take` gives the login, or the answer
+   * that refuses it, in the same turn as the write: from the logins as they are.
    */
   async function issue(take: (all: Record<string, Kept>) => Promise<Omit<Kept, "expiresAt" | "refresh"> | Response>) {
     const refresh = randomId(32);
@@ -356,6 +362,8 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
 
   /** Whether `hash` is one of the login's newest refresh tokens. */
   const newest = (l: Kept, hash: string) => l.refresh === hash || !!l.also?.includes(hash);
+  /** Whether `hash` is a refresh token the login has or remembers: one the grant decides about (rotate). */
+  const knows = (l: Kept, hash: string) => newest(l, hash) || l.was?.hash === hash || !!l.spent?.includes(hash);
 
   /**
    * The refresh_token grant. A refresh token is spent only once its successor has been used: until then nothing says
@@ -376,7 +384,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
     const next = await sha256B64(refresh);
     const login = await serial(async () => {
       const all = await kept();
-      const l = Object.values(all).find((l) => newest(l, hash) || l.was?.hash === hash || !!l.spent?.includes(hash));
+      const l = Object.values(all).find((l) => knows(l, hash));
       if (!l) return oauthError(400, "invalid_grant");
       if (l.jkt && l.jkt !== jkt) return oauthError(400, "invalid_dpop_proof");
       let to: Kept;
@@ -483,6 +491,10 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         .map(view);
     },
     revoke,
+    async knowsRefreshToken(token) {
+      const hash = await sha256B64(token);
+      return Object.values(await kept()).some((l) => knows(l, hash));
+    },
     async revokeAll() {
       await serial(async () => {
         await store.put("auth:logins", {});

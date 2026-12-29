@@ -610,6 +610,8 @@ export interface SingleUserAuth extends AuthAdapter {
   approve(userCode: string, grant: { agent: string; app: string } | { agent: string; scopes: AgentScope[] }): Promise<boolean>;
   logins(): Promise<Login[]>;
   revoke(id: string): Promise<boolean>;
+  /** Kit 71. Whether a refresh token is one a login here has or remembers; the token grant decides what becomes of it. */
+  knowsRefreshToken(token: string): Promise<boolean>;
   revokeAll(): Promise<void>;
 }
 export declare function accountsAuth(config: { issuer: string; audience: string | string[] }): AuthAdapter;

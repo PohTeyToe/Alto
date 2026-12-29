@@ -147,9 +147,9 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
       if (!code) return "authorization_pending";
       if (claim.until <= now()) return "expired_token";
       form.set("device_code", code);
-    } else {
-      const hash = await sha256(form.get("refresh_token") ?? "");
-      if (!store.logins(now()).some((l) => l.refresh === hash)) return "invalid_grant";
+    } else if (!(await auth().knowsRefreshToken(form.get("refresh_token") ?? ""))) {
+      // Which of a login's tokens is still good is the kit's to say (singleUserAuth): here only a stranger's is turned away.
+      return "invalid_grant";
     }
     // singleUserAuth still takes a CLI from before logins had keys. This host never had one.
     return proof ? undefined : "invalid_dpop_proof";
