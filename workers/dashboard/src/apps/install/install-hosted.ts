@@ -145,11 +145,12 @@ export async function installFrom(
     if (got) return got;
   }
   const bytes = await download();
+  const input = new Uint8Array(bytes);
+  const signed = isSigned(input) ? parseSignedBundle(input) : undefined;
   if (did || hash) {
-    const signed = isSigned(new Uint8Array(bytes));
-    checkExpectedBuild(url, { did, hash }, { did: signed ? parseSignedBundle(new Uint8Array(bytes)).did : "", hash: signed && hash ? await bundleHash(bytes) : undefined });
+    checkExpectedBuild(url, { did, hash }, { did: signed?.did ?? "", hash: signed && hash ? await bundleHash(bytes) : undefined });
   }
-  if (isSigned(new Uint8Array(bytes))) await known(parseSignedBundle(new Uint8Array(bytes)).did);
+  if (signed) await known(signed.did);
   return installBundle(bytes, source, { opened });
 }
 
