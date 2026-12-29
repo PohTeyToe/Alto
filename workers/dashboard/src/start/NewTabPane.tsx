@@ -24,7 +24,7 @@ import { useAddMenu } from "../apps/NewApp";
 import { AppIcon } from "../components/AppIcon";
 import { AccountButton } from "../shell/header/HeaderMenus";
 import { Icon, type IconName } from "../components/Icon";
-import { NavOpen } from "../components/NavSidebar";
+import { NavOpen } from "../shell/sidebar/NavSidebar";
 import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
 import { Tooltip } from "../components/Tooltip";
 import { Wallpaper } from "../components/Wallpaper";
@@ -133,7 +133,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     });
     const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, ext: extOf(file), picture: <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />, open: async () => ({ tab: await openHomeFile(file) }) });
     const pinned = pinnedThings(pins, apps, files, folders).map((p) => ("app" in p ? appThing(p.app) : "file" in p ? ofFile(p.file) : ofFolder(p.folder)));
-    // The files used last, the latest first, as the sidebar's Recents has them (components/NavSidebar.tsx): not one that is
+    // The files used last, the latest first, as the sidebar's Recents has them (shell/sidebar/NavSidebar.tsx): not one that is
     // an app itself, not a file of it (live-files.ts), or its home file, nor one that is pinned, over them.
     const here = files.flatMap((f) => f.liveFile ?? []);
     const recents = files.flatMap((file) => (!file.at || file.home || (file.liveFile && isAppItself(file.app, file.liveFile, here)) || pins.includes(file.key) ? [] : [{ file, used: Math.max(file.at, file.updated ?? 0) }]));

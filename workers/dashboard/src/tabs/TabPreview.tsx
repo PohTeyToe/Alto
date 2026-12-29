@@ -1,6 +1,6 @@
 // What is on a tab, under it while the pointer rests on it in the strip: the kit's PreviewCard, as beside a row of the
 // sidebar, whose pictures here roll sideways from one tab to the next, over the tab's whole name, which the strip may
-// cut. A page of the shell's rolls as it is (components/RowPicture.tsx); an app's tab as its icon, and once it is in
+// cut. A page of the shell's rolls as it is (shell/sidebar/RowPicture.tsx); an app's tab as its icon, and once it is in
 // front its own content is over that, live (components/LiveTab.tsx). A tab whose app sleeps wakes for it, as a hover on
 // any tab wakes its app (lib/opening.ts), and has its icon until the app has painted. None for what is on the page
 // already, nor for a finger.
@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { PreviewCard } from "alto-ui/kit/preview-card";
 import { TabName } from "../components/FileName";
 import { lay, panesOf, release } from "../components/LiveTab";
-import { IconPicture, PagePicture } from "../components/RowPicture";
+import { IconPicture, PagePicture } from "../shell/sidebar/RowPicture";
 import { keepOpening, useOpenings, useShowing } from "../lib/opening";
 import { HOME_TAB_ID, NEW_TAB_ID, isBuiltinId, isPageId } from "./tab-ids";
 import { useTabInfo, useTabs } from "./tabs";

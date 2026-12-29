@@ -1,5 +1,5 @@
 // The person's assistant: the app that holds the "assistant" role (roles.ts), picked in Settings under Roles. Alto opens
-// it in a panel beside what is open (components/Sidebar.tsx): from the corner, the top bar and a key. With none picked,
+// it in a panel beside what is open (shell/sidebar/Sidebar.tsx): from the corner, the top bar and a key. With none picked,
 // signed out, or where the app isn't on this device, it is Chat, which comes with Alto (public-apps.ts CHAT_ENTRY).
 import { useMemo } from "react";
 import { mayChange } from "../../drafts/draft-changers";
@@ -15,7 +15,7 @@ import { useTabInfo, useTabSelection } from "../../tabs/tabs";
 /** What the role is called inside a sentence ("your assistant"). */
 export const ROLE_WORD = ROLES.assistant.title.toLowerCase();
 
-/** The event that opens the panel, or closes it (components/Sidebar.tsx). */
+/** The event that opens the panel, or closes it (shell/sidebar/Sidebar.tsx). */
 export const TOGGLE_CHAT = "alto:toggle-chat";
 const tellChat = (close: boolean) => void window.dispatchEvent(new CustomEvent(TOGGLE_CHAT, { detail: { close } }));
 /** Opens the assistant's panel, or closes it, from anywhere in the shell: the corner, the top bar, the key. No message from an app does but the key's (sandbox.ts alto:assistant-key). */

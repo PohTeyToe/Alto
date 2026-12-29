@@ -1,15 +1,15 @@
 import { lazy, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { LazyPart } from "./ErrorBoundary";
-import { UnderPanel, useIsMobile } from "./Panels";
-import { AltoFace } from "./AltoFace";
-import { AppIcon } from "./AppIcon";
-import { IconButton } from "./Button";
-import { floatBar } from "./looks";
-import { glassParts, onThemeChanged } from "../lib/theme";
-import { useKept } from "../lib/use-kept";
-import { TOGGLE_CHAT, askName, pickedApp, recheckAssistant, toggleChat, useAssistant } from "../agents/assistant/assistant";
+import { LazyPart } from "../../components/ErrorBoundary";
+import { UnderPanel, useIsMobile } from "../../components/Panels";
+import { AltoFace } from "../../components/AltoFace";
+import { AppIcon } from "../../components/AppIcon";
+import { IconButton } from "../../components/Button";
+import { floatBar } from "../../components/looks";
+import { glassParts, onThemeChanged } from "../../lib/theme";
+import { useKept } from "../../lib/use-kept";
+import { TOGGLE_CHAT, askName, pickedApp, recheckAssistant, toggleChat, useAssistant } from "../../agents/assistant/assistant";
 
-const AssistantPanel = lazy(() => import("../agents/assistant/AssistantPanel"));
+const AssistantPanel = lazy(() => import("../../agents/assistant/AssistantPanel"));
 
 const KEY = "alto:sidebar";
 /** As wide as a right panel at first, and the least and the most a drag of its edge makes it: 24, 16 and 42 of the shell's 14px rem. */

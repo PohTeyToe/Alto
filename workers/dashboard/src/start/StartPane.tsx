@@ -4,7 +4,7 @@ import { FileName, extOf } from "../components/FileName";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { AccountButton } from "../shell/header/HeaderMenus";
-import { NavOpen } from "../components/NavSidebar";
+import { NavOpen } from "../shell/sidebar/NavSidebar";
 import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../components/PagePanels";
 import { Wallpaper } from "../components/Wallpaper";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
