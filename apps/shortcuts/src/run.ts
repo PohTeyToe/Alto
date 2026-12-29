@@ -90,7 +90,7 @@ function unchecked(text: string): string[] {
     }
     if (!line.trim()) continue;
     const indent = columns(/^\s*/.exec(line)![0]);
-    const list = /^\s*(?:(?:[-*+]|\d{1,9}[.)])(?:[ \t]{1,4}|$))+/.exec(line)?.[0];
+    const list = /^\s*(?:(?:[-*+]|\d{1,9}[.)])(?:\s{1,4}|$))+/.exec(line)?.[0];
     if (fence) {
       // Another item left of the fence's ends it. The code itself, and its closing fence, people also leave at the margin.
       if (list && indent < fence.indent) fence = undefined;

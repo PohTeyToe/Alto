@@ -23,6 +23,7 @@ and its checkmarks. The next successful run resets the checkboxes. Switching sho
 clears the review.
 
 **Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes` and nested ones like `1. - [ ] Book trip`.
+It accepts tabs and Unicode spaces, including nonbreaking spaces, after bullets and numbers.
 Like **Split text**, it treats Unicode line and paragraph separators as line breaks. It skips checked tasks
 and fenced code, including examples inside list items and quotes. A fence indented four or more
 columns past the text around the block stays inside it; where the opening fence is that deep itself,
