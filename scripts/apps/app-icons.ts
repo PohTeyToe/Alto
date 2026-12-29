@@ -109,6 +109,7 @@ function unpublished(publicDir: string) {
   });
 }
 const UNPUBLISHED = "/apps/unpublished.json";
+const iconPath = (app: string) => `/apps/${app}/icon.svg`;
 
 /** Each icon's path on the site ("/apps/riff/icon.svg") and the file it is. */
 export function appIcons(publicDir: string): Map<string, string> {
@@ -121,7 +122,7 @@ export function appIcons(publicDir: string): Map<string, string> {
   const icons = new Map<string, string>();
   for (const name of names) {
     const icon = join(APPS, name, "public/icon.svg");
-    if (existsSync(icon) && !existsSync(join(publicDir, "apps", name, "icon.svg"))) icons.set(`/apps/${name}/icon.svg`, icon);
+    if (existsSync(icon) && !existsSync(join(publicDir, "apps", name, "icon.svg"))) icons.set(iconPath(name), icon);
   }
   return icons;
 }
@@ -159,6 +160,8 @@ export function altoAppIcons(): Plugin {
             },
           );
         }
+        const app = path.split("/")[2];
+        if (!app || path !== iconPath(app)) return next();
         const icon = appIcons(publicDir).get(path);
         if (!icon) return next();
         res.setHeader("Content-Type", "image/svg+xml");
