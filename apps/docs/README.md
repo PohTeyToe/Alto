@@ -27,7 +27,8 @@ heading and each item into editable blocks. For example, this creates two to-dos
 - [ ] Bread
 ```
 
-Bullets (`- `) and numbered lists (`1.`, `2.`, …) work too. The caret stays in the paragraph below the list,
+Bullets (`- `) and numbered lists (`1.`, `2.`, …) work too. Docs recognizes LF, CRLF, CR and the Unicode
+line and paragraph separators as line breaks. The caret stays in the paragraph below the list,
 and Undo there takes the list out again. Other pastes keep the editor's usual plain-text behavior.
 
 Select text in a to-do and press Enter. Docs removes the selection and moves the text after it to a new,
