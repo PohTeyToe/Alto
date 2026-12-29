@@ -70,7 +70,7 @@ export async function fileCopy(did: string, id: string, signal?: AbortSignal): P
 }
 
 /**
- * The answer of one of the shell's own calls on a file, sent by `send`: limited, and the host's refusal
+ * The answer of one of the shell's own calls on a file, sent by `send`: limited in how long it is waited for, and the host's refusal
  * thrown. `kind`: whether it changes anything, which its method doesn't say (askLink posts a key). `still`: for a call
  * that takes something away, what may be so all the same when no answer says ("Ada may still have access"); without one
  * it isn't known, and that is what is thrown.

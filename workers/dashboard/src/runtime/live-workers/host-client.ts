@@ -110,7 +110,7 @@
 //   *    /actor/<id>/<rest>       one LiveWorker: _rpc, _info, or its fetch handler
 //
 // Requests for an app's LiveWorker code send x-alto-client-hash (the bundle's
-// hash, bytesHash). The host answers 409 bundle-unknown once per new build; this
+// hash, as bytesHash writes it). The host answers 409 bundle-unknown once per new build; this
 // sends the bundle and asks again. The host runs only code the bundle's own
 // signature vouches for, under the DID the shell names, and keeps each app's
 // LiveWorkers apart. Who the user is, is the host's own business: no Alto
@@ -118,7 +118,7 @@
 //
 // The host token stays in the shell. App frames never see it.
 //
-// Pure: no DOM, no IndexedDB. The shell's wiring is its saved hosts.
+// Pure: no DOM, no IndexedDB. The shell wires it up where it keeps its saved hosts.
 import { CLOUD, HOST_RE, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "../../../../../packages/protocol/src/live-workers";
 import { ownHome, type LiveWorkerEntry, type LiveWorkerHost, type LiveWorkerHostRequest, type HostFile, type HostedApp } from "./hosts";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";

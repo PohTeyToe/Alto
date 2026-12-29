@@ -74,10 +74,10 @@ async function eraseSome(app: Parameters<typeof eraseTarget>[0], what: { type: `
   await hiddenBootFrame(url, (post) => post({ ...what, id: app.bundleId, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 5_000 }).done;
 }
 
-/** Erases what pages of the live file `file` of `app` keep on this device that its file doesn't have (alto-ui's). */
+/** Erases what pages of the live file `file` of `app` keep on this device that its file doesn't have (alto-ui/begun). */
 export const eraseUnsent = (app: Parameters<typeof eraseTarget>[0], file: string): Promise<void> => eraseSome(app, { type: "alto:erase-unsent", file });
 
-/** Erases what pages of `app` kept on this device for a person alone (alto-ui's), up to `before`, when they signed out. */
+/** Erases what pages of `app` kept on this device for a person alone (alto-ui/own-kept), up to `before`, when they signed out. */
 export const eraseOwn = (app: Parameters<typeof eraseTarget>[0], before: number): Promise<void> => eraseSome(app, { type: "alto:erase-own", before });
 
 /** The apps with a page open in this window, by id. */
