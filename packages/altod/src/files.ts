@@ -40,7 +40,6 @@ import {
   SQLITE_BUSY,
   WalTooBig,
   boxDatabaseBytes,
-  boxDatabaseFile,
   boxEndsShort,
   checkBeforeOpen,
   checkPages,
@@ -796,7 +795,6 @@ function openFile(o: FilesOptions) {
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
       // A rollback journal can repair a short database: check() reads whether this one does. The box opens SQLite before it accepts its first call.
       const recovering = !!row.ran && rollsBack(boxDb);
-      if (recovering) boxDatabaseFile(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
       if (updating) {

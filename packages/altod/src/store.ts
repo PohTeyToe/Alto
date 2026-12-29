@@ -295,7 +295,7 @@ export async function boxDatabaseBytes(path: string, most: number): Promise<numb
 export class LinkedBoxDatabase extends Error {}
 
 /** Refuse links before reading pages or letting SQLite roll back a journal. */
-export function boxDatabaseFile(path: string) {
+function boxDatabaseFile(path: string) {
   const file = lstatSync(path);
   if (file.isSymbolicLink()) throw new LinkedBoxDatabase("is a symbolic link.");
   if (!file.isFile()) return;
