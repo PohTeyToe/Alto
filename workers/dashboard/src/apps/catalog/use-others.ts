@@ -9,7 +9,7 @@ import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "./catalog"
 import { useAccount } from "../../account/session";
 import { addedByPerson } from "../../lib/first-open";
 import type { OpenAt } from "../../lib/opening";
-import { addOthers, openOther, otherLists, othersOf } from "./other-apps";
+import { addOther, openOther, otherLists, othersOf } from "./other-apps";
 import { STARTERS, isExploreApp } from "../../lib/public-apps";
 import { useStorePlace } from "../../lib/store-role";
 
@@ -49,7 +49,7 @@ export function useOthers(apps: AppSummary[] | undefined, on = true): { others: 
       if (stale) return;
       setOthers(
         othersOf(lists, apps, home).flatMap(({ key, did, name, icon, description, soon }) =>
-          soon || did === store || did === assistant || isExploreApp(did) ? [] : [{ did, name, icon, description, open: () => openOther(key), add: () => addOthers(JSON.stringify([key])) }],
+          soon || did === store || did === assistant || isExploreApp(did) ? [] : [{ did, name, icon, description, open: () => openOther(key), add: () => addOther(key) }],
         ),
       );
       setRead(coming ? false : lists ? true : "failed");

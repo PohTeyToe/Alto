@@ -7,7 +7,7 @@ let ask = (_: string): Promise<unknown> => Promise.reject(new Error("Nobody answ
 /** Who answers here. Called once, as the page starts. */
 export const answerWith = (how: typeof ask) => void (ask = how);
 
-/** An app: one on this device (the shell's `apps`), or one the person could have too (`otherApps`). In no SDK type yet. */
+/** An app: one on this device (the shell's `apps`), or one the person could have too. In no SDK type yet. */
 export interface ListedApp {
   /** What ask() opens it by. */
   key: string;

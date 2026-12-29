@@ -18,7 +18,6 @@ import { loadTrash } from "../../../files/listing/tree";
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../../../files/app-scope";
 import { accountNeeded, createFile, pickFiles, saveFile } from "../../../files/picker/picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, listedOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, appSays } from "../../../files/library";
-import { ADD, addOthers, openOther, OTHER } from "../../../apps/catalog/other-apps";
 import { isBrowseApp, mayListFiles } from "../../../lib/public-apps";
 import { showFor } from "../../../lib/store-shown";
 import { askOwner } from "../../../lib/owner-prompts";
@@ -399,14 +398,7 @@ export async function cloudRequest(
         return {};
       }
       const key = typeof msg.key === "string" ? msg.key : "";
-      // One that isn't here yet is added by it, so only by the person's own press.
-      const other = key.startsWith(OTHER);
-      if ((other || key.startsWith(ADD)) && !(isBrowseApp(did) && msg.pressed === true)) throw new CloudError("forbidden", "Only a press in Library adds an app.");
-      if (key.startsWith(ADD)) {
-        await addOthers(key.slice(ADD.length));
-        return {};
-      }
-      const id = other ? await openOther(key) : key ? await liveFileToOpen(key) : undefined;
+      const id = key ? await liveFileToOpen(key) : undefined;
       if (!id) throw new CloudError("no-file", "That file is gone.");
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id }));
       return {};

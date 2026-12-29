@@ -1,5 +1,5 @@
-// The store's apps and the repository's, as Library's Applications shows them among the person's own: read for whoever
-// the server lets read each list (catalog.ts), kept while the shell runs, and added or opened from there.
+// The store's apps and the repository's that aren't here, for Search and the Apps page (use-others.ts), and for where an app in
+// Library is from: read for whoever the server lets read each list (catalog.ts), and kept while the shell runs.
 import { copyOf } from "../../../app-moves";
 import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
 import { getApp, listApps } from "../records/store";
@@ -27,9 +27,9 @@ interface Listed {
   /** With the image in the address: an app can't read Alto's own files. */
   icon?: string;
 }
-/** An app that isn't here, as alto.files.all() lists it (`otherApps`). Read by Library alone, in no SDK type yet. */
+/** An app that isn't here. */
 export interface OtherApp {
-  /** What alto.files.openInApp() opens it by, which adds it. */
+  /** What openOther opens it by, which adds it. */
   key: string;
   did: string;
   name: string;
@@ -47,9 +47,8 @@ export interface OtherApp {
   otherDevice?: true;
   onHome?: true;
 }
-/** What the key of one begins with, before its DID, and what adds some without opening them, before their keys as JSON. */
+/** What the key of one begins with, before its DID. */
 export const OTHER = "other:";
-export const ADD = "add:";
 
 /** How long a listing waits for the lists, how long the next ones are told they are still coming, and how old they get. */
 const WAIT_MS = 400;
@@ -164,14 +163,12 @@ export async function openOther(key: string): Promise<string> {
   if (!id) throw new CloudError("cancelled", "Nothing was opened.");
   return id;
 }
-/** Adds them, and opens nothing. Says which couldn't be: the others are added. */
-export async function addOthers(list: string): Promise<void> {
-  const keys: unknown = JSON.parse(list);
-  if (!Array.isArray(keys) || !keys.length || !keys.every((k) => typeof k === "string")) throw new CloudError("bad-request", "Name what to add.");
-  const apps = await Promise.all(keys.map(otherApp));
-  const failed: string[] = [];
-  for (const app of apps) await storeApp(app).then(({ id }) => addedByPerson(id)).catch(() => failed.push(app.name));
-  if (failed.length) throw new CloudError("failed", `Not added: ${failed.join(", ")}.`);
+/** Adds one, and opens nothing. */
+export async function addOther(key: string): Promise<void> {
+  const app = await otherApp(key);
+  await storeApp(app).then(({ id }) => addedByPerson(id)).catch(() => {
+    throw new CloudError("failed", `Not added: ${app.name}.`);
+  });
 }
 /** Puts the icon of one from another device on Home, or takes it off. */
 export async function otherOnHome(key: string, on: boolean): Promise<void> {

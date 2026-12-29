@@ -21,7 +21,6 @@ import { keepsFilesOnHosts } from "../../files/create";
 import { saveTab } from "../../files/drafts/drafts";
 import { noHosts } from "../../files/picker/picker";
 import { PERMISSIONS } from "../../files/library";
-import { ADD, OTHER } from "../../apps/catalog/other-apps";
 import { isExploreApp } from "../../lib/public-apps";
 import { onStoreShown, toldTo } from "../../lib/store-shown";
 import { assistantNow, closeChat, toggleChat, type Front } from "../../agents/assistant/assistant";
@@ -720,8 +719,8 @@ export function launch(
       // A bundle opens at once. By its DID (the person's store), only Alto's reading says whether an app opens or is asked about: a likely press is enough to ask.
       (msg as { pressed?: boolean }).pressed = (msg as { did?: unknown }).did === undefined ? !!press?.spend() : !!press || likely;
     }
-    // A spend limit set in Browse, or an app added there: the shell's word again, over any of the page's. Where the browser doesn't say, a likely press will do.
-    if (msg.type === "alto:files-open-in" && typeof msg.key === "string" && [`${PERMISSIONS}limit=`, ADD, OTHER].some((what) => (msg.key as string).startsWith(what))) {
+    // A spend limit set in Browse: the shell's word again, over any of the page's. Where the browser doesn't say, a likely press will do.
+    if (msg.type === "alto:files-open-in" && typeof msg.key === "string" && msg.key.startsWith(`${PERMISSIONS}limit=`)) {
       const likely = !TELLS_PRESS && clickedIn(iframe);
       await presses.settled();
       (msg as { pressed?: boolean }).pressed = !!presses.now() || likely;

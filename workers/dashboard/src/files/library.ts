@@ -47,7 +47,6 @@ import { loadCloudConnections } from "../account/connections/connections-account
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../apps/catalog/other-apps";
 import { publisherLabel } from "../lib/publisher";
 import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
-import { storeOpen } from "../apps/catalog/catalog";
 import { say, sayWhile } from "../lib/say";
 import { fileName } from "../lib/shown-name";
 import { HOME_ID, NEW_TAB_ID, STORE_ID } from "../shell/tabs/tab-ids";
@@ -225,7 +224,7 @@ export async function appSays(key: string, pressed: boolean): Promise<object | u
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; pictures: true; brings: true; picturesSay: true; picturesUnder: true; notDrawn?: string[]; several: true; appless: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; otherApps?: OtherApp[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; pictures: true; brings: true; picturesSay: true; picturesUnder: true; notDrawn?: string[]; several: true; appless: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; appsHome: true; drafts?: ListedDraft[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -263,7 +262,6 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     ...index,
     newApp: true,
     newLocation: true,
-    pages: true,
     offHome: true,
     downloads: true,
     tools: true,
@@ -300,14 +298,13 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
         }
       : {}),
     // The apps the person could have too, or has on another device.
-    ...(elsewhere ? { otherApps: elsewhere, ...(others.coming ? { otherAppsComing: true as const } : {}) } : {}),
+    ...(others?.coming ? { otherAppsComing: true as const } : {}),
     // What is pinned, the oldest first.
     favorites: readPinned().map(pinnedId),
     ...(coming ? { peopleComing: true as const } : {}),
     ...(late?.size ? { filesComing: [...late] } : {}),
     // At once, whatever is still being asked: an app is coming, silent, or in, never neither.
     ...(late ? { silentDids: [...t.silent!] } : {}),
-    ...((await storeOpen()) ? { store: true } : {}),
     // Who the foot of Browse's sidebar names, as the header's menu does: null for a guest, signed in nowhere. `host`: where they are that. Left out while the cloud can't say.
     ...(first ? { account: { name: first.label, host: first.host, ...(first.image ? { image: first.image } : {}) } } : account.status === "signed-out" ? { account: null } : {}),
     files: index.files.map((f) => ({ ...f, app: withIcon(f.app), ...(filesOn.has(f.key) ? onHome : {}), ...(drops.get(f.key) ? { drop: drops.get(f.key) } : {}), ...(was.has(f.key) ? { was: was.get(f.key) } : {}) })),

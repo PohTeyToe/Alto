@@ -31,12 +31,7 @@ const remove = { drop: "remove" };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", ...(name === "Board" || name === "Notes" ? {} : { verified: true as const }), description, version, ...(name === "Notes" ? {} : { servedBy: "bundles.cdn.auiusercontent.com" }), category: name === "Notes" ? null : name === "Board" ? "Planning" : "Write", from: name === "Notes" ? "file" : name === "Slides" ? "draft" : "catalog", source: name === "Notes" ? "Uploaded file" : `did:web:alto-os.com:apps:${name.toLowerCase()}`, added: now - days * DAY, startPage: name !== "Notes", ...remove, forkable: true as const, ...(name === "Board" ? { noExport: true as const } : {}), sandbox: true as const, ...(name === "Slides" ? {} : onHome) });
 
-/** The store's and the repository's apps that aren't here (in no SDK type yet): Preview has no build, and Stickies is on Home from another device. */
-const other = (name: string, description: string, from: "catalog" | "repo", version?: string, more?: { otherDevice: true; onHome?: true }) => ({ ...more, key: `other:${app(name).did}`, ...app(name), by: "by alto-os.com", description, version, ...(version ? { sandbox: true as const } : { soon: true as const }), category: from === "catalog" ? "Notes" : null, from });
-
-const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; downloads: true; opensHere: true; previews: true; pictures: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
-  store: true,
-  pages: true,
+const index: FileIndex & { apps: ReturnType<typeof listed>[]; newApp: true; newLocation: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; downloads: true; opensHere: true; previews: true; pictures: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
   newApp: true,
   newLocation: true,
   offHome: true,
@@ -66,13 +61,6 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
     listed("Markdown", "Plain Markdown files, with a preview beside the text.", 12, "0.0.9"),
     listed("Notes", "Short notes kept on this device.", 3, "0.0.4"),
     listed("Slides", "Decks written as text and shown as slides.", 0.1, "0.0.22"),
-  ],
-  otherApps: [
-    other("Canvas", "A board to draw and write on, live for everyone on it.", "catalog", "0.0.40"),
-    other("Mail", "Email, one thread at a time.", "catalog", "0.0.12"),
-    other("Clock", "The time in the places you pick.", "repo", "0.0.2"),
-    other("Preview", "Pictures and documents, to look at.", "repo"),
-    other("Stickies", "Sticky notes on one board.", "catalog", "0.0.7", { otherDevice: true, onHome: true }),
   ],
   hosts: [
     { id: "device", label: "This device" },
@@ -158,7 +146,7 @@ const dependencies: Record<string, { name: string; version: string }[]> = {
 };
 /** The build of an app here, as its sandbox shows it. Docs keeps its files in the cloud, so its copy is a file there, for someone signed in; Board has none to try. */
 const codeOf = (key: string) => {
-  const { name, description, version } = [...index.apps, ...index.otherApps].find((a) => a.key === key)!;
+  const { name, description, version } = index.apps.find((a) => a.key === key)!;
   const texts = {
     "index.html": `<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="utf-8" />\n    <title>${name}</title>\n    <link rel="stylesheet" href="/assets/main.css" />\n  </head>\n  <body>\n    <div id="root"></div>\n    <script type="module" src="/assets/main.js"></script>\n  </body>\n</html>\n`,
     "manifest.json": `${JSON.stringify({ name, description, version, display: "standalone" }, null, 2)}\n`,
@@ -241,18 +229,12 @@ alto.files.openInApp = async (key) => {
   }
   if (key.startsWith("tools:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { tools: TOOLS[key.slice("tools:".length)] ?? [], events: key === "tools:app:slides" ? [{ name: "deckChanged", description: "The deck was written, on the page or by an agent." }] : [], ...(key.startsWith("tools:other:") ? { startPage: true } : {}) } as unknown as void;
+    return { tools: TOOLS[key.slice("tools:".length)] ?? [], events: key === "tools:app:slides" ? [{ name: "deckChanged", description: "The deck was written, on the page or by an agent." }] : [] } as unknown as void;
   }
   const favorite = /^(un)?favorite:(.+)$/.exec(key);
   if (favorite) {
     index.favorites = [...index.favorites.filter((id) => id !== favorite[2]), ...(favorite[1] ? [] : [favorite[2]!])];
     return;
-  }
-  if (key.startsWith("add:") || key.startsWith("other:")) {
-    const keys = key.startsWith("add:") ? (JSON.parse(key.slice("add:".length)) as string[]) : [key];
-    for (const { name, description, version, from } of index.otherApps.filter((a) => keys.includes(a.key))) index.apps.push({ ...listed(name, description, 0, version!), from });
-    index.otherApps = index.otherApps.filter((a) => !keys.includes(a.key));
-    return key.startsWith("add:") ? undefined : openInApp(`app:${key.split(":").at(-1)}`);
   }
   // Alto asks first; here it is a yes.
   if (key.startsWith("leave:")) {
@@ -279,7 +261,7 @@ alto.files.openInApp = async (key) => {
   }
   const appHome = /^app-(on|off)-home:(.+)$/.exec(key);
   if (appHome) {
-    const of = [...index.apps, ...index.otherApps].find((a) => a.key === appHome[2]) as { onHome?: true };
+    const of = index.apps.find((a) => a.key === appHome[2]) as { onHome?: true };
     if (appHome[1] === "on") of.onHome = true;
     else delete of.onHome;
     return;
