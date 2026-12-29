@@ -22,7 +22,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { TOOL_DEFS } from "../../workers/dashboard/src/agents/tools/tool-defs.ts";
-import { bundleCli } from "../cli-bundle.ts";
+import { bundleCli } from "../../packages/cli/scripts/cli-bundle.ts";
 
 /**
  * The biggest upload the relay takes. 128 MiB: the Code app's signed bundle is 111 MiB, most of it Code-OSS's

@@ -134,7 +134,7 @@ async function pack() {
     mkdirSync(join(dir, "dev-tool"), { recursive: true });
     // Imported here, not at the top: it loads vite, and --sign (which holds the release key) must load only node's own
     // modules and src/release.ts.
-    const { bundleCli } = await import("../../../scripts/cli-bundle.ts");
+    const { bundleCli } = await import("./cli-bundle.ts");
     const oneFile = await bundleCli();
     writeFileSync(join(dir, "dev-tool/alto.mjs"), oneFile, { mode: 0o755 });
     const { name: _, version, description, license, type, bin, dependencies, engines, repository } = JSON.parse(readFileSync(join(cli, "package.json"), "utf8"));

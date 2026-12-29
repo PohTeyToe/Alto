@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { build, type Rolldown } from "vite";
 
-const CLI = join(import.meta.dirname, "../packages/cli");
+const CLI = join(import.meta.dirname, "..");
 
 /** The bundled CLI's text. */
 export async function bundleCli(): Promise<string> {
@@ -15,7 +15,7 @@ export async function bundleCli(): Promise<string> {
   const out = await build({
     configFile: false,
     logLevel: "warn",
-    root: join(import.meta.dirname, ".."),
+    root: join(CLI, "../.."),
     // Its version, which the package reads from its package.json (src/update.ts): one file has none beside it.
     define: { __CLI_VERSION__: JSON.stringify(version) },
     ssr: { noExternal: true, target: "node" },
