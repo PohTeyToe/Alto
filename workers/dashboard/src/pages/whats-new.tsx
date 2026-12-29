@@ -2,7 +2,7 @@
 // folded under it every change, by place and time. Older days load as the page is scrolled. A dot marks the days that
 // changed since the last visit on this device. "whats-new" is a reserved handle.
 import { useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { Fold } from "alto-ui/kit/fold";
 import { Button, ghostButton } from "../components/button";
 import { Icon } from "../components/icon";
@@ -79,11 +79,17 @@ export function WhatsNew() {
     return () => io.disconnect();
   }, [coming, all, failed]);
 
-  // A feed reader's link names a day.
-  const first = days.length > 0;
+  // A link may name a day (the feed's do, and the menu's): the page loads as far back as that one, and goes to it once it is there, and again as such a link is followed.
+  const { hash, key } = useLocation();
+  const named = hash.slice(1);
+  const at = index ? index.findIndex((d) => d.day === named) : -1;
   useEffect(() => {
-    if (first && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, [first]);
+    if (at >= 0) setAsked((n) => Math.max(n, at + 1));
+  }, [at]);
+  const there = days.some((d) => d.day === named);
+  useEffect(() => {
+    if (there) document.getElementById(named)!.scrollIntoView();
+  }, [there, named, key]);
 
   return (
     <div data-deploy-check="whats-new" className={`whats-new ${pageGrows} flex-1 min-w-0 box-border w-full max-w-180 mx-auto pt-12 px-6 pb-[var(--corner-room)] text-body leading-body max-desk:pt-6 max-desk:px-4`}>
