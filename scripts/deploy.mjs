@@ -33,7 +33,7 @@
 // output prints whole as it ends (grouped when GITHUB_ACTIONS is set), and the last line is a JSON summary:
 //   deploy.mjs: {"step":"deploy","ms":…,"parts":{"cloud":{"ms":…,"skipped":true},…},"superseded":false}
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readJsonc } from "./deploy/jsonc.mjs";
 import { promote, uploadedVersion } from "./deploy/promote.mjs";
@@ -183,13 +183,21 @@ if (step === "pack") {
 if (step === "build") {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
+  // What a build can keep for the next one (scripts/build/brotli.ts), in the runner's folder for it.
+  if (process.env.XDG_CACHE_HOME) env.ALTO_BUILD_CACHE = join(process.env.XDG_CACHE_HOME, "alto-build");
+  // Node compresses four files at a time by default.
+  env.UV_THREADPOOL_SIZE = "16";
+  // The landing page's build goes beside the shell's, which empties dist first: into a folder of its own, then into dist.
+  const explore = join(dir, "explore");
   const r = await parts([
     pack,
-    ["dashboard build", "pnpm", ["dashboard:build"]],
+    ["dashboard build", "pnpm", ["dashboard:build:shell"]],
+    ["explore build", "pnpm", ["explore:build", "--outDir", explore]],
     ["sandbox build", "pnpm", ["sandbox:build"]],
     // The app backends' modules, which live in strings no build reads, load in workerd (check-runtime.mjs).
     ["runtime check", "node", ["--no-warnings", "scripts/check-runtime.mjs"]],
   ]);
+  if (r.ok) cpSync(explore, "workers/dashboard/dist", { recursive: true });
   finish({ parts: r.parts, errors: r.errors }, r.ok ? 0 : 1);
 }
 
