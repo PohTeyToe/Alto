@@ -80,12 +80,12 @@ const ACTOR_USES: Use[] = [
 /**
  * This package's own folder: its code names every API, and isn't the app's. Not `new URL("..", import.meta.url)`:
  * Vite's library build inlines that as a data: URL, which fileURLToPath rejects. In Alto's repo, where apps import
- * source, the host package and the shell's library both packages import from are Alto's own too (a site that embeds
- * apps imports @alto-os/shell). Installed, NOT_APP's node_modules paths say the same.
+ * source, @alto-os/shell (a site that embeds apps imports it) and the shell's library both packages import from are
+ * Alto's own too. Installed, NOT_APP's node_modules paths say the same, also for the names these packages had before.
  */
 const OWN = join(dirname(fileURLToPath(import.meta.url)), "../../");
-const OWN_IN_REPO = [OWN, join(OWN, "../host/"), join(OWN, "../../workers/dashboard/src/")];
-const NOT_APP = /[\\/]node_modules[\\/](?:@assistant-ui[\\/]appos(?:-host)?|@alto-os[\\/](?:sdk|host))[\\/]/;
+const OWN_IN_REPO = [OWN, join(OWN, "../shell/"), join(OWN, "../../workers/dashboard/src/")];
+const NOT_APP = /[\\/]node_modules[\\/](?:@assistant-ui[\\/]appos(?:-host)?|@alto-os[\\/](?:sdk|shell|host))[\\/]/;
 
 /** A module that runs: JavaScript or TypeScript, or a framework's single-file component. */
 const SCRIPT = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
