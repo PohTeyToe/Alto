@@ -3,7 +3,7 @@
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { importVerifyingKey, type VerifyingKey } from "./token";
 import { BROKER_MS, DBAT_TABLES, DbatRecord, type MintError } from "./dbat-record";
-import { DBAT_SEEN_MS, type CookieUse } from "./dbat-sessions";
+import { inSteps, type CookieUse } from "./dbat-sessions";
 
 export * from "./dbat-record";
 export * from "./dbat-sessions";
@@ -20,7 +20,10 @@ export async function dbatVerifyingKey(exports: { KeyStore: { getByName(name: st
 const DBAT_SIGNED_OUT = `CREATE TABLE IF NOT EXISTS dbat_signed_out (sid TEXT PRIMARY KEY, iat INTEGER NOT NULL)`;
 const DBAT_SEEN = `CREATE TABLE IF NOT EXISTS dbat_seen (sid TEXT PRIMARY KEY, at INTEGER NOT NULL)`;
 
-/** One person's DBAT record (dbat-record.ts DbatRecord), as a Durable Object. */
+/**
+ * One person's DBAT record, as a Durable Object. Its rules are elsewhere: the cookies' in dbat-record.ts (DbatRecord), when
+ * a sign-in still counts in dbat-sessions.ts (inSteps).
+ */
 export class DbatStore extends DurableObject {
   readonly #record: DbatRecord;
   readonly #sql: DurableObjectState["storage"]["sql"];
@@ -59,7 +62,7 @@ export class DbatStore extends DurableObject {
   /**
    * Sign-out (the dashboard's /api/auth/logout, endBrokerCookie) or a page load with no sign-in (syncBrokerCookie):
    * the record's close ends the sign-in's broker cookies and refresh families. Each token checks its sign-in too
-   * (ShellEntry.dbatMint, the kit's checkingSessions).
+   * (ShellEntry.dbatMint, dbat-sessions.ts inSteps).
    */
   close(hash: string): void {
     this.#record.close(hash);
@@ -92,23 +95,14 @@ export class DbatStore extends DurableObject {
     return row ? Number(row.at) : null;
   }
   /**
-   * A use of a cookie, after the check of the sign-in it was made from (cloudDbatStore says what `current` is): both here,
-   * so no sign-out comes between them.
+   * A use of a cookie after the check of the sign-in it was made from, by the one rule there is (inSteps). On this object
+   * each step is SQL that answers at once, so no other call, a sign-out say, comes between the check and the use.
    */
-  useOf(current: string | null | undefined, use: CookieUse, now = Date.now()): { ok: true } | { ok: false; error: MintError } {
-    const sid = use.via === "refresh" ? this.sidOf("family", use.family) : this.sidOf("broker", use.hash);
-    if (sid !== null) {
-      if (current === undefined) {
-        const at = this.seenAt(sid);
-        if (at !== null && now - at >= DBAT_SEEN_MS) return { ok: false, error: "login_required" };
-      } else if (current !== sid) {
-        this.endSession(sid);
-        return { ok: false, error: "login_required" };
-      } else this.seen(sid, now);
-    }
+  async useOf(current: string | null | undefined, use: CookieUse): Promise<{ ok: true } | { ok: false; error: MintError }> {
+    const steps = inSteps(this, current);
     return use.via === "refresh"
-      ? this.useRefresh(use.family, use.hash, use.next, use.shell, use.ownShell, now)
-      : this.useBroker(use.hash, use.family, use.next, use.shell, use.ownShell, now);
+      ? steps.useRefresh(use.family, use.hash, use.next, use.shell, use.ownShell)
+      : steps.useBroker(use.hash, use.family, use.next, use.shell, use.ownShell);
   }
   approve(origin: string, now = Date.now()): void {
     this.#record.approve(origin, now);

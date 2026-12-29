@@ -50,8 +50,11 @@ export function cloudDbatStore(store: SeenStore, current: string | null | undefi
   };
 }
 
-/** The same check, then the use, as calls of their own. */
-function inSteps(store: SeenStore, current: string | null | undefined, now: () => number): DbatStoreLike {
+/**
+ * The rule itself, the check and then the use, step by step on `store`: on the person's object (DbatStore.useOf), or as calls
+ * to one that is still on the version before.
+ */
+export function inSteps(store: SeenStore, current: string | null | undefined, now = () => Date.now()): DbatStoreLike {
   if (current !== undefined)
     return checkingSessions(store, async (sid) => {
       if (current !== sid) return false;
