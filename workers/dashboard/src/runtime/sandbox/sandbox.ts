@@ -626,6 +626,194 @@ export function launch(
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
   /** What may be signed of their words in it (sign-words.ts). */
   const signs = declares(app.apis, "agents") && !embed ? new Signs() : undefined;
+
+  const answerSdk = async (event: MessageEvent, post: FramePost): Promise<void> => {
+    // The @alto-os/sdk SDK in the frame (packages/sdk). Answers go
+    // to this app's own origin only.
+    const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
+    const reply = (body: Record<string, unknown>) =>
+      post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
+    if (msg.type === "alto:store-rows" && isExploreApp(app.bundleId)) {
+      onDrawn?.(true);
+      // A page that just loaded beside a panel that is open.
+      heardShown = undefined;
+      if (!embed) tellShown();
+    }
+    // The Share sheet, like Settings, opens only from the person's click or key press in the app.
+    if (msg.type === "alto:share-sheet" && !clickedIn(iframe)) {
+      pushLog(app.id, { level: "warn", text: `alto.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
+      reply({ error: "needs-user-gesture", message: NEEDS_SHARE_GESTURE });
+      return;
+    }
+    // So does the sign-in, which takes the whole tab.
+    if (msg.type === "alto:sign-in" && !clickedIn(iframe)) {
+      reply({ error: "needs-user-gesture", message: NEEDS_SIGN_IN_GESTURE });
+      return;
+    }
+    // So does an agent session's page in Agents, which takes the person away from the app.
+    if (msg.type === "alto:agents-show" && !clickedIn(iframe)) {
+      reply({ error: "needs-user-gesture", message: NEEDS_SHOW_GESTURE });
+      return;
+    }
+    // And an app's info beside Explore, one for each press.
+    const panel = maySwap;
+    if (msg.type === "alto:store-show") maySwap = false;
+    if (msg.type === "alto:store-show" && (embed || !panel || !clickedIn(iframe))) return reply({ error: "needs-user-gesture", message: "Alto shows an app's info only from the person's press." });
+    // The person's words, signed for the file they are in: the one the app names, of its own, else the one it runs.
+    if (msg.type === "alto:sign") {
+      if (embed) return reply({ error: "read-only", message: READ_ONLY });
+      if (!signs) return reply({ error: "not-declared", message: notDeclared("agents") });
+      const file = typeof msg.file === "string" ? msg.file : (liveFile?.actor ?? "");
+      if (!file || !(await ownFile(app.id, liveFile, file))) return reply({ error: "no-file", message: "That isn't one of this app's files." });
+      await presses.settled();
+      return signWords({ event: msg.event, to: msg.to, data: msg.data }, file, () => signs.take(presses.latest())).then(reply, (e: unknown) => reply(told(e)));
+    }
+    // Chat's alone, on the person's own home file: in one shared with them it would be giving their conversations away.
+    if (msg.type === "alto:old-chats") {
+      // Whatever goes wrong is told: Chat waits for the answer, as a question to the person may stand long.
+      try {
+        const { mayTakeChats, oldChats } = await import("../../lib/old-chats");
+        const home = mayTakeChats(app.bundleId) && liveFile ? await getLiveFile(liveFile.id) : undefined;
+        if (embed || !home?.home) return reply({ error: "forbidden", message: "Only Chat takes Alto's conversations along." });
+        const asked = (question: () => Promise<boolean>) => showing(question).catch(() => false);
+        const who = await loadAccount();
+        // Its file says whose Chat it is: a page of the person before gets nothing of the one who is signed in now.
+        if (who.status !== "signed-in" || (home.of && home.of !== who.user.id)) return reply({ here: [], count: 0 });
+        chatsCall ??= oldChats(app.bundleId, who.user.id, presses, { read: () => asked(() => askReadChats(app)), mine: () => asked(() => askMineChats(app)), drop: (titles) => asked(() => askDropChats(app, titles)) });
+        return reply(await chatsCall(msg));
+      } catch (e) {
+        return reply(told(e));
+      }
+    }
+    // And a draft's page. A new one shows by itself as it is made (app-drafts.ts).
+    if (msg.type === "alto:drafts-open" && !clickedIn(iframe)) {
+      reply({ error: "needs-user-gesture", message: NEEDS_DRAFT_GESTURE });
+      return;
+    }
+    // The person's press it comes from, told as it arrives: the shell's word, over any of the page's. One press opens one
+    // app (Press.spend); without one, or for another app, Alto asks first (app-install.ts).
+    let press: Press | undefined;
+    if (msg.type === "alto:install") {
+      const likely = clickedIn(iframe);
+      await presses.settled();
+      press = presses.now();
+      if (likely && !TELLS_PRESS) fileShellCount(`install-press/${navigator.userAgent.includes("Firefox/") ? "firefox" : "safari"}-${press ? "heard" : "unsure"}`, 1);
+      // A bundle opens at once. By its DID (the person's store), only Alto's reading says whether an app opens or is asked about: a likely press is enough to ask.
+      (msg as { pressed?: boolean }).pressed = (msg as { did?: unknown }).did === undefined ? !!press?.spend() : !!press || likely;
+    }
+    // A spend limit set in Browse, or an app added there: the shell's word again, over any of the page's. Where the browser doesn't say, a likely press will do.
+    if (msg.type === "alto:files-open-in" && typeof msg.key === "string" && [`${PERMISSIONS}limit=`, ADD, OTHER].some((what) => (msg.key as string).startsWith(what))) {
+      const likely = !TELLS_PRESS && clickedIn(iframe);
+      await presses.settled();
+      (msg as { pressed?: boolean }).pressed = !!presses.now() || likely;
+    }
+    if (waitsForPress(app, msg, liveFile?.actor)) {
+      if (WANTS_FILE.has(String(msg.type))) void wantsFile();
+      try {
+        await started();
+      } catch {
+        return;
+      }
+    }
+    const releaseHold = msg.type === "alto:hello" && msg.preflight === true ? undefined : hold?.();
+    const answer = async (): Promise<Record<string, unknown>> => {
+      // Sharing a file still on this device moves it first, for a person who has a host for it: Alto's sheet shares it
+      // from there, over its page starting again. Without one, the sheet says
+      // what sharing takes, and a link of its own (alto:share-file) is made only for someone signed in.
+      const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
+      const actor = shares ? await moveIn() : undefined;
+      if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture);
+      await openShare(app, actor, liveFile && (liveFile.title || app.name));
+      if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");
+      return {};
+    };
+    void (isShellAction(msg) ? showing(answer) : answer())
+      .then((body) => {
+        reply(body);
+        // The app asked for its newest build (alto.checkForUpdate) and it is in: this frame goes to it at once.
+        if (msg.type === "alto:check-update" && body.status === "updated") onRestart?.();
+      }, (e: unknown) => {
+        // It asked for a file and there is no account to have one in: the shell says so, with Sign in. Over the frame only
+        // when it runs none; a file the person is reading (a shared one) stays in sight, under the bar.
+        if (e instanceof CloudError && e.code === "signed-out" && WANTS_FILE.has(String(msg.type))) {
+          if (liveFile?.actor || liveFile?.actors || liveFile?.live) access.found("signed-out");
+          else if (keepsFilesOnHosts(app)) access.found("needs-account");
+        }
+        reply({
+          ...(e instanceof CloudError ? e.details : {}),
+          ...told(e),
+        });
+      })
+      .finally(() => releaseHold?.());
+  };
+
+  const connectBackend = (event: MessageEvent, post: FramePost) => {
+    // The backend handle: a port the frame made. Its requests carry the
+    // token only from here on (src/lib/backend.ts).
+    const port = event.ports[0];
+    const id = (event.data as { id?: unknown }).id;
+    if (!port) return;
+    if (app.remote) {
+      port.close();
+      post({
+        type: "alto:backend:reply",
+        id: typeof id === "string" ? id : "",
+        error: "no-cloud",
+        message: "Apps from a URL have no Alto cloud backend.",
+      });
+      return;
+    }
+    ports.data(
+      serveBackend(
+        port,
+        async () => {
+          const a = await currentApp();
+          return backendApp(a);
+        },
+        // The app's server made a model call the cloud refused: ask, or offer Settings or a higher limit.
+        async (refused) => {
+          if (picture || !(await shownYet())) return;
+          const a = await currentApp();
+          // The account has no yes for it (a Reset on another device, say): read it again, then ask.
+          if (refused === "ask") void refreshAccountGrants().then(() => requestPermission(a, "ai"));
+          if (refused === "no-key") askToSetUpAi(a);
+          if (refused === "over-limit") askToRaiseLimit(a);
+          if (refused === "other-provider") void askInstead(a);
+        },
+        access.answered,
+        // The app asked to change who a file is shared with: the Share sheet opens for the person instead, through
+        // alto.share()'s own gate (the person's click in this frame, one of this app's files), never around it.
+        (liveWorker) => {
+          if (picture || !clickedIn(iframe)) {
+            pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
+            return;
+          }
+          void showing(() => cloudRequest(app, liveFile, { type: "alto:share-sheet", actor: liveWorker }, embed, currentApp)).catch((e: unknown) =>
+            pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() }),
+          );
+        },
+        embed?.role,
+        (making) => {
+          if (making) void wantsFile(true);
+          return started();
+        },
+        // The app says that the file it runs changed, which began in its page (hello's `unmade`): that file is made,
+        // and no other.
+        embed || !liveFile || liveFile.kind !== "local"
+          ? undefined
+          : async () => {
+              const a = await currentApp();
+              if (!beginsInPage(a)) return undefined;
+              await started();
+              const actor = await makeBegun(a, liveFile.id);
+              Object.assign(liveFile, { kind: "cloud", actor, guest: (await getLiveFile(liveFile.id))?.guest });
+              return actor;
+            },
+      ),
+    );
+    post({ type: "alto:backend:reply", id: typeof id === "string" ? id : "" });
+  };
+
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: FramePost): Promise<void> => {
     if (picture && !drawsWith(type, data, event.ports, post)) return;
     presses.hear(event);
@@ -634,126 +822,7 @@ export function launch(
       toldAt = performance.now();
       maySwap = true;
     }
-    if (SDK_REQUESTS.has(type)) {
-      // The @alto-os/sdk SDK in the frame (packages/sdk). Answers go
-      // to this app's own origin only.
-      const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
-      const reply = (body: Record<string, unknown>) =>
-        post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
-      if (msg.type === "alto:store-rows" && isExploreApp(app.bundleId)) {
-        onDrawn?.(true);
-        // A page that just loaded beside a panel that is open.
-        heardShown = undefined;
-        if (!embed) tellShown();
-      }
-      // The Share sheet, like Settings, opens only from the person's click or key press in the app.
-      if (msg.type === "alto:share-sheet" && !clickedIn(iframe)) {
-        pushLog(app.id, { level: "warn", text: `alto.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
-        reply({ error: "needs-user-gesture", message: NEEDS_SHARE_GESTURE });
-        return;
-      }
-      // So does the sign-in, which takes the whole tab.
-      if (msg.type === "alto:sign-in" && !clickedIn(iframe)) {
-        reply({ error: "needs-user-gesture", message: NEEDS_SIGN_IN_GESTURE });
-        return;
-      }
-      // So does an agent session's page in Agents, which takes the person away from the app.
-      if (msg.type === "alto:agents-show" && !clickedIn(iframe)) {
-        reply({ error: "needs-user-gesture", message: NEEDS_SHOW_GESTURE });
-        return;
-      }
-      // And an app's info beside Explore, one for each press.
-      const panel = maySwap;
-      if (msg.type === "alto:store-show") maySwap = false;
-      if (msg.type === "alto:store-show" && (embed || !panel || !clickedIn(iframe))) return reply({ error: "needs-user-gesture", message: "Alto shows an app's info only from the person's press." });
-      // The person's words, signed for the file they are in: the one the app names, of its own, else the one it runs.
-      if (msg.type === "alto:sign") {
-        if (embed) return reply({ error: "read-only", message: READ_ONLY });
-        if (!signs) return reply({ error: "not-declared", message: notDeclared("agents") });
-        const file = typeof msg.file === "string" ? msg.file : (liveFile?.actor ?? "");
-        if (!file || !(await ownFile(app.id, liveFile, file))) return reply({ error: "no-file", message: "That isn't one of this app's files." });
-        await presses.settled();
-        return signWords({ event: msg.event, to: msg.to, data: msg.data }, file, () => signs.take(presses.latest())).then(reply, (e: unknown) => reply(told(e)));
-      }
-      // Chat's alone, on the person's own home file: in one shared with them it would be giving their conversations away.
-      if (msg.type === "alto:old-chats") {
-        // Whatever goes wrong is told: Chat waits for the answer, as a question to the person may stand long.
-        try {
-          const { mayTakeChats, oldChats } = await import("../../lib/old-chats");
-          const home = mayTakeChats(app.bundleId) && liveFile ? await getLiveFile(liveFile.id) : undefined;
-          if (embed || !home?.home) return reply({ error: "forbidden", message: "Only Chat takes Alto's conversations along." });
-          const asked = (question: () => Promise<boolean>) => showing(question).catch(() => false);
-          const who = await loadAccount();
-          // Its file says whose Chat it is: a page of the person before gets nothing of the one who is signed in now.
-          if (who.status !== "signed-in" || (home.of && home.of !== who.user.id)) return reply({ here: [], count: 0 });
-          chatsCall ??= oldChats(app.bundleId, who.user.id, presses, { read: () => asked(() => askReadChats(app)), mine: () => asked(() => askMineChats(app)), drop: (titles) => asked(() => askDropChats(app, titles)) });
-          return reply(await chatsCall(msg));
-        } catch (e) {
-          return reply(told(e));
-        }
-      }
-      // And a draft's page. A new one shows by itself as it is made (app-drafts.ts).
-      if (msg.type === "alto:drafts-open" && !clickedIn(iframe)) {
-        reply({ error: "needs-user-gesture", message: NEEDS_DRAFT_GESTURE });
-        return;
-      }
-      // The person's press it comes from, told as it arrives: the shell's word, over any of the page's. One press opens one
-      // app (Press.spend); without one, or for another app, Alto asks first (app-install.ts).
-      let press: Press | undefined;
-      if (msg.type === "alto:install") {
-        const likely = clickedIn(iframe);
-        await presses.settled();
-        press = presses.now();
-        if (likely && !TELLS_PRESS) fileShellCount(`install-press/${navigator.userAgent.includes("Firefox/") ? "firefox" : "safari"}-${press ? "heard" : "unsure"}`, 1);
-        // A bundle opens at once. By its DID (the person's store), only Alto's reading says whether an app opens or is asked about: a likely press is enough to ask.
-        (msg as { pressed?: boolean }).pressed = (msg as { did?: unknown }).did === undefined ? !!press?.spend() : !!press || likely;
-      }
-      // A spend limit set in Browse, or an app added there: the shell's word again, over any of the page's. Where the browser doesn't say, a likely press will do.
-      if (msg.type === "alto:files-open-in" && typeof msg.key === "string" && [`${PERMISSIONS}limit=`, ADD, OTHER].some((what) => (msg.key as string).startsWith(what))) {
-        const likely = !TELLS_PRESS && clickedIn(iframe);
-        await presses.settled();
-        (msg as { pressed?: boolean }).pressed = !!presses.now() || likely;
-      }
-      if (waitsForPress(app, msg, liveFile?.actor)) {
-        if (WANTS_FILE.has(String(msg.type))) void wantsFile();
-        try {
-          await started();
-        } catch {
-          return;
-        }
-      }
-      const releaseHold = msg.type === "alto:hello" && msg.preflight === true ? undefined : hold?.();
-      const answer = async (): Promise<Record<string, unknown>> => {
-        // Sharing a file still on this device moves it first, for a person who has a host for it: Alto's sheet shares it
-        // from there, over its page starting again. Without one, the sheet says
-        // what sharing takes, and a link of its own (alto:share-file) is made only for someone signed in.
-        const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
-        const actor = shares ? await moveIn() : undefined;
-        if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture);
-        await openShare(app, actor, liveFile && (liveFile.title || app.name));
-        if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");
-        return {};
-      };
-      void (isShellAction(msg) ? showing(answer) : answer())
-        .then((body) => {
-          reply(body);
-          // The app asked for its newest build (alto.checkForUpdate) and it is in: this frame goes to it at once.
-          if (msg.type === "alto:check-update" && body.status === "updated") onRestart?.();
-        }, (e: unknown) => {
-          // It asked for a file and there is no account to have one in: the shell says so, with Sign in. Over the frame only
-          // when it runs none; a file the person is reading (a shared one) stays in sight, under the bar.
-          if (e instanceof CloudError && e.code === "signed-out" && WANTS_FILE.has(String(msg.type))) {
-            if (liveFile?.actor || liveFile?.actors || liveFile?.live) access.found("signed-out");
-            else if (keepsFilesOnHosts(app)) access.found("needs-account");
-          }
-          reply({
-            ...(e instanceof CloudError ? e.details : {}),
-            ...told(e),
-          });
-        })
-        .finally(() => releaseHold?.());
-      return;
-    }
+    if (SDK_REQUESTS.has(type)) return answerSdk(event, post);
     switch (type) {
       case "alto:painted":
         visibility.painted(isExploreApp(app.bundleId) ? undefined : onDrawn);
@@ -838,73 +907,8 @@ export function launch(
           onBadge?.(badge);
         }, BADGE_MS);
         break;
-      case "alto:backend": {
-        // The backend handle: a port the frame made. Its requests carry the
-        // token only from here on (src/lib/backend.ts).
-        const port = event.ports[0];
-        const id = (event.data as { id?: unknown }).id;
-        if (!port) break;
-        if (app.remote) {
-          port.close();
-          post({
-            type: "alto:backend:reply",
-            id: typeof id === "string" ? id : "",
-            error: "no-cloud",
-            message: "Apps from a URL have no Alto cloud backend.",
-          });
-          break;
-        }
-        ports.data(
-          serveBackend(
-            port,
-            async () => {
-              const a = await currentApp();
-              return backendApp(a);
-            },
-            // The app's server made a model call the cloud refused: ask, or offer Settings or a higher limit.
-            async (refused) => {
-              if (picture || !(await shownYet())) return;
-              const a = await currentApp();
-              // The account has no yes for it (a Reset on another device, say): read it again, then ask.
-              if (refused === "ask") void refreshAccountGrants().then(() => requestPermission(a, "ai"));
-              if (refused === "no-key") askToSetUpAi(a);
-              if (refused === "over-limit") askToRaiseLimit(a);
-              if (refused === "other-provider") void askInstead(a);
-            },
-            access.answered,
-            // The app asked to change who a file is shared with: the Share sheet opens for the person instead, through
-            // alto.share()'s own gate (the person's click in this frame, one of this app's files), never around it.
-            (liveWorker) => {
-              if (picture || !clickedIn(iframe)) {
-                pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
-                return;
-              }
-              void showing(() => cloudRequest(app, liveFile, { type: "alto:share-sheet", actor: liveWorker }, embed, currentApp)).catch((e: unknown) =>
-                pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() }),
-              );
-            },
-            embed?.role,
-            (making) => {
-              if (making) void wantsFile(true);
-              return started();
-            },
-            // The app says that the file it runs changed, which began in its page (hello's `unmade`): that file is made,
-            // and no other.
-            embed || !liveFile || liveFile.kind !== "local"
-              ? undefined
-              : async () => {
-                  const a = await currentApp();
-                  if (!beginsInPage(a)) return undefined;
-                  await started();
-                  const actor = await makeBegun(a, liveFile.id);
-                  Object.assign(liveFile, { kind: "cloud", actor, guest: (await getLiveFile(liveFile.id))?.guest });
-                  return actor;
-                },
-          ),
-        );
-        post({ type: "alto:backend:reply", id: typeof id === "string" ? id : "" });
-        break;
-      }
+      case "alto:backend":
+        return connectBackend(event, post);
       case "alto:live-file": {
         // The live file this frame runs (src/files/livefile/serve.ts): the shell
         // holds the socket and the key; the frame gets the file's messages.
