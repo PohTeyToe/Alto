@@ -93,7 +93,6 @@ export function errorPage(message: string): string {
 export function statusPage(store: Store, origin: string, signedIn: boolean): Response {
   const host = new URL(origin).host;
   const files = store.files().length;
-  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>altod</title><style>
       :root { color-scheme: dark; } body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #000; color: #ededed; font: 300 15px/1.6 ui-sans-serif, system-ui, sans-serif; }
@@ -101,8 +100,8 @@ export function statusPage(store: Store, origin: string, signedIn: boolean): Res
       h1 { font-size: 22px; font-weight: 300; margin: 12px 0; } p { color: #b7b7b7; } code { font-family: ui-monospace, Menlo, monospace; color: #ededed; }
       button { height: 44px; padding: 0 16px; border-radius: 4px; font: inherit; cursor: pointer; background: transparent; color: #ededed; border: 1px solid rgb(255 255 255 / 0.18); }
       button:hover { background: rgb(255 255 255 / 0.06); } button:focus-visible { outline: 2px solid #ededed; outline-offset: 2px; }
-    </style></head><body><main><p class="label">altod / ${esc(host)}</p><h1>An Alto host is running here.</h1>
-    <p>In Alto, open Manage accounts, choose Add account, then Custom, and type <code>${esc(origin)}</code>. You'll approve it here with this host's password.</p>
+    </style></head><body><main><p class="label">altod / ${escape(host)}</p><h1>An Alto host is running here.</h1>
+    <p>In Alto, open Manage accounts, choose Add account, then Custom, and type <code>${escape(origin)}</code>. You'll approve it here with this host's password.</p>
     <p>${files} live file${files === 1 ? "" : "s"}.</p>
     ${
       signedIn
