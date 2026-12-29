@@ -131,6 +131,12 @@ async function moves(exports: any, later?: Later): Promise<Known> {
   }
 }
 
+/**
+ * Has the list read while the call waits for something else, so that storageDid answers at once after: await both together.
+ * Never rejects: where it can't be read, storageDid asks again, and says so.
+ */
+export const movesRead = (exports: any): Promise<void> => moves(exports).then(() => {}, () => {});
+
 /** Reads the list, and keeps it unless a read begun later was kept meanwhile. Answers the newest. */
 async function readMoves(exports: any): Promise<Known> {
   const at = Date.now();

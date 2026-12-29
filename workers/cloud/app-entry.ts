@@ -1,6 +1,6 @@
 // AppEntry: the Worker entrypoint for an app's own origin and a file's address: who calls, and the way to its
 // LiveWorker (AppRunner). Moved out of worker.ts as it was.
-import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./identity/did/did-alias";
+import { appRunner, appStore, keptDid, movesRead, storageDid, type StorageDid } from "./identity/did/did-alias";
 import { randomId } from "./b64";
 import { NOT_OFFERED, isOffered } from "./apps/store/offers";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
@@ -192,7 +192,9 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     let claims: { sub: string; aud: string; exp?: number; lbl: string; name?: string; img?: string; via?: "cli"; cnf?: { jkt: string } };
     if (direct) {
       try {
-        const c = await verifyDbatToken(token, [await dbatVerifyingKey(this.ctx.exports)], shellOrigins(this.env));
+        // Each is a trip to an object of its own, which may be far away: at once.
+        const [key] = await Promise.all([dbatVerifyingKey(this.ctx.exports), movesRead(this.ctx.exports)]);
+        const c = await verifyDbatToken(token, [key], shellOrigins(this.env));
         claims = { sub: c.sub, aud: c.aud, exp: c.exp, lbl: await labelForId(c.aud) };
         if (c.own) {
           // It names the person by their id in the app: whose that is, only the app's store says.
@@ -214,7 +216,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         return fail("bad-token", e.message, 401);
       }
     } else {
-      const { verifying } = await platformKeys(this.ctx.exports);
+      const [{ verifying }] = await Promise.all([platformKeys(this.ctx.exports), movesRead(this.ctx.exports)]);
       try {
         claims = await verifyAppToken(token, [verifying]);
       } catch (e) {
