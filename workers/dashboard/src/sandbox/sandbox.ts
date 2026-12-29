@@ -42,7 +42,7 @@ import { requestOpenWeb } from "../lib/open-web";
 import { addByDid, takeBundle, watchInstalled } from "../install/app-install";
 import { openApp } from "../lib/files";
 import { tellRefused } from "../lib/guest";
-import { DAY_OVER } from "../lib/guest-calls";
+import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
 import { startWork } from "../lib/work";
 import { assistantNow, closeChat, toggleChat, type Front } from "../lib/assistant";
 import { requestStorage } from "../lib/storage";

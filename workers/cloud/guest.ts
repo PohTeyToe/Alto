@@ -12,7 +12,7 @@ import { GUEST, GUEST_APPS, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt,
 import { appRunner, appStore, keptDid, didBatch, storageDid, type StorageDid } from "./did-alias";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../../packages/protocol/src/cloud-headers";
-import { DAY_OVER, type GuestClaim, type GuestClaimed, type GuestDelete, type GuestDeleted, type GuestDrafts, type GuestMade, type GuestMake, type GuestRefusal } from "../dashboard/src/lib/guest-calls";
+import { DAY_OVER, type GuestClaim, type GuestClaimed, type GuestDelete, type GuestDeleted, type GuestDrafts, type GuestMade, type GuestMake, type GuestRefusal } from "../../packages/protocol/src/guest-calls";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { liveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { labelForId } from "../../packages/app-bundle/src/swbn/identity";

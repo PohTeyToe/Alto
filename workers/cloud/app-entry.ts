@@ -33,7 +33,7 @@ import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
 import { AGENT_REFUSED } from "./names";
 import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id";
-import { DAY_OVER } from "../dashboard/src/lib/guest-calls";
+import { DAY_OVER } from "../../packages/protocol/src/guest-calls";
 import { guestApp } from "./guest";
 import { readableRedirect } from "./server-redirect";
 import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
