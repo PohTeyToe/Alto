@@ -33,7 +33,7 @@ export const DRAW_ENTRY = {
 export const CANVAS_ENTRY = {
   id: "did:web:alto-os.com:apps:canvas",
   name: "Canvas",
-  category: "write",
+  category: "studio",
   description: "Boards without edges. Draw, write, drop in shapes, stickies and pictures, and connect them, live for everyone on the board and for their agents.",
   icon: "canvas/icon.svg",
   publisher: "alto-os.com",

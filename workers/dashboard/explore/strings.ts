@@ -91,6 +91,7 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       mayUse: "Darf nutzen",
       soon: "Demnächst",
       categories: {
+        studio: "Studio",
         write: "Schreiben",
         design: "Design",
         notes: "Notizen",
@@ -162,6 +163,7 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       mayUse: "Puede usar",
       soon: "Próximamente",
       categories: {
+        studio: "Estudio",
         write: "Escribir",
         design: "Diseño",
         notes: "Notas",
@@ -233,6 +235,7 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       mayUse: "Peut utiliser",
       soon: "Bientôt disponible",
       categories: {
+        studio: "Studio",
         write: "Écrire",
         design: "Design",
         notes: "Notes",
@@ -304,6 +307,7 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       mayUse: "利用できるもの",
       soon: "近日公開",
       categories: {
+        studio: "スタジオ",
         write: "書く",
         design: "デザイン",
         notes: "メモ",
@@ -375,6 +379,7 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       mayUse: "可以使用",
       soon: "即将推出",
       categories: {
+        studio: "工作室",
         write: "写作",
         design: "设计",
         notes: "笔记",
