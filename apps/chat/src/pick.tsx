@@ -18,6 +18,8 @@ export interface PickModel {
   id: string;
   name: string;
   default?: true;
+  /** A few words on it, at its row's end. */
+  about?: string;
   /** How hard it can think; none where it has no levels. */
   efforts?: Level[];
 }
@@ -155,8 +157,8 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
     const level = settle(providers ?? [], { place: place.id, provider: provider!.id, model: m.id }).effort;
     return { place: place.id, provider: provider!.id, model: m.id, ...(level?.id && { effort: level.id }), names: { place: place.name, provider: provider!.name, model: m.name, ...(level?.id && { effort: level.name }) } };
   };
-  // The starred ones that can be picked from here: of a place that is there, and, once a conversation has begun here, of its own provider.
-  const stars = favorites.filter((f) => given.some((p) => p.id === f.place) && !(fixed && f.place === place.id && f.provider !== provider?.id));
+  // The starred ones: all of them, also one whose place isn't there now, which is grey and keeps its star to take off. Once a conversation has begun here, not those of another provider in this place: it can't change to them.
+  const stars = favorites.filter((f) => !(fixed && f.place === place.id && f.provider !== provider?.id));
   /** Picks all of one with one press: here, or by going to its place, where what was remembered for it is picked. */
   const take = (f: Favorite, close: () => void) => {
     // One starred without an effort was starred at the level a model takes by itself: that level, not the one used last.
@@ -172,7 +174,8 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
       label="Model"
       side="top"
       align="start"
-      className="pick"
+      // With one column, of models alone, it is as narrow as a menu, and as high as its rows.
+      className={several || (providers?.length ?? 0) > 1 || providers?.some((p) => p.models.some((m) => m.efforts)) ? "pick" : "pick is-plain"}
       focus={() => search.current}
       onOpenChange={(open) => open && (setStep("model"), setFind(""), setPopped(undefined), onOpen?.())}
       trigger={
@@ -206,15 +209,17 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
                   <>
                     <div className="menu-label">Favorites</div>
                     {stars.map((f) => {
-                      const at = given.find((p) => p.id === f.place)!;
+                      const at = given.find((p) => p.id === f.place);
+                      /** Why it can't be picked now, after its place's name: its place is away, or isn't among the places any more. */
+                      const off = at ? at.off : "Not available";
                       const here = f.place === place.id && f.provider === provider?.id && f.model === model?.id && (f.effort ?? "") === (effort?.id ?? "");
                       // The model and its effort, with where it runs at the row's end; its provider is its mark.
-                      return starred(`star ${f.place} ${f.provider} ${f.model}`, f, true, row("", [f.names.model, f.names.effort].filter(Boolean).join(" "), here, () => take(f, close), { icon: iconOf?.(f), end: at.off ? `${f.names.place}: ${at.off}` : given.length > 1 ? f.names.place : undefined, off: !!at.off || (f.place === place.id && !still) }));
+                      return starred(`star ${f.place} ${f.provider} ${f.model}`, f, true, row("", [f.names.model, f.names.effort].filter(Boolean).join(" "), here, () => take(f, close), { icon: iconOf?.(f), end: off ? `${f.names.place}: ${off}` : given.length > 1 ? f.names.place : undefined, off: !!off || (f.place === place.id && !still) }));
                     })}
                     <div className="menu-line" />
                   </>
                 )}
-                {!provider?.problem && models.map((m) => starred(m.id, favoriteOf(m), favorites.some((f) => sameFavorite(f, { place: place.id, provider: provider!.id, model: m.id })), row("", m.name, m === model, () => (pick({ place: place.id, provider: provider!.id, model: m.id }), m.efforts ? setStep("effort") : close()), { icon: provider!.icon, off: !still })))}
+                {!provider?.problem && models.map((m) => starred(m.id, favoriteOf(m), favorites.some((f) => sameFavorite(f, { place: place.id, provider: provider!.id, model: m.id })), row("", m.name, m === model, () => (pick({ place: place.id, provider: provider!.id, model: m.id }), m.efforts ? setStep("effort") : close()), { icon: provider!.icon, end: m.about, off: !still })))}
               </div>
             )}
             {model?.efforts && shows("effort") && (

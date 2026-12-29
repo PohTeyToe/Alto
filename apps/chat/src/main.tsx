@@ -15,7 +15,7 @@ import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { ownPicture } from "alto-ui/own-picture";
-import { AgentDots, AppName as TagName, type AnyIcon, byTags, Composer as ComposerBox, Confirm, Dialog, Icon, IconButton, Item, LikeIcon, Line, ListRow, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, TagField, type TagBox, Toasts, Trace, TraceStep, TrayButton, Waiting, type Toast } from "alto-ui/kit";
+import { AgentDots, AppName as TagName, type AnyIcon, byTags, Composer as ComposerBox, Confirm, Dialog, Icon, IconButton, Item, LikeIcon, Line, ListRow, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { ClaudeLogo, OpenaiLogo } from "alto-ui/kit/logos";
 import { Panels, usePanels } from "alto-ui/kit/panels";
@@ -1736,26 +1736,21 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
         }
         tray={
           <>
-            {places ? (
-              <Picker
-                places={places}
-                providers={host ? providers : [{ id: "claude", name: "Claude", icon: ClaudeLogo, models: CLAUDE_MODELS }, ...(gateway ? [{ id: "openai", name: "ChatGPT, with AI Gateway", icon: OpenaiLogo, models: GPT_MODELS }] : [])]}
-                problem={host ? refusedWhy : undefined}
-                value={host ? (hostPick?.place === host.id ? hostPick : { place: host.id }) : { place: BROWSER.id, provider: asked.gateway ? "openai" : "claude", model }}
-                mode={host ? AGENT_MODES["acts on its own"] : undefined}
-                onElsewhere={onElsewhere && (({ place, pick }) => onElsewhere({ host: place === BROWSER.id ? undefined : place, pick }))}
-                onOpen={askRefusedAgain}
-                favorites={favorites}
-                onFavor={onFavor}
-                iconOf={starIcon}
-                // The same menu stays open as a place is picked: its models come beside it. A starred one of another place comes whole.
-                onChange={(to) => (to.place === host?.id ? setHostPick(to) : to.place !== BROWSER.id ? (setHostPick(to), onPlace(to.place)) : (host && onPlace(undefined), (to.model || !host) && onModel(to.model ?? (to.provider === "openai" ? GPT_MODELS : CLAUDE_MODELS)[0]!.id)))}
-              />
-            ) : <Menu label="Model" side="top" width={280} trigger={<TrayButton on icon={asked.gateway ? OpenaiLogo : ClaudeLogo} label={asked.name} />}>
-              {CLAUDE_MODELS.map((m) => <Item key={m.id} icon={ClaudeLogo} checked={m.id === model} end={m.description} onSelect={() => onModel(m.id)}>{m.name}</Item>)}
-              {gateway && <Line />}
-              {gateway && GPT_MODELS.map((m) => <Item key={m.id} icon={OpenaiLogo} checked={m.id === model} end="With AI Gateway" onSelect={() => onModel(m.id)}>{m.name}</Item>)}
-            </Menu>}
+            <Picker
+              // For a person without a host of their own it has this browser alone: its models, and the starred ones over them.
+              places={places ?? ONLY_HERE}
+              providers={host ? providers : [{ id: "claude", name: "Claude", icon: ClaudeLogo, models: CLAUDE_MODELS.map((m) => ({ ...m, about: m.description })) }, ...(gateway ? [{ id: "openai", name: "ChatGPT, with AI Gateway", icon: OpenaiLogo, models: GPT_MODELS.map((m) => ({ ...m, about: "With AI Gateway" })) }] : [])]}
+              problem={host ? refusedWhy : undefined}
+              value={host ? (hostPick?.place === host.id ? hostPick : { place: host.id }) : { place: BROWSER.id, provider: asked.gateway ? "openai" : "claude", model }}
+              mode={host ? AGENT_MODES["acts on its own"] : undefined}
+              onElsewhere={places && onElsewhere && (({ place, pick }) => onElsewhere({ host: place === BROWSER.id ? undefined : place, pick }))}
+              onOpen={askRefusedAgain}
+              favorites={favorites}
+              onFavor={onFavor}
+              iconOf={starIcon}
+              // The same menu stays open as a place is picked: its models come beside it. A starred one of another place comes whole.
+              onChange={(to) => (to.place === host?.id ? setHostPick(to) : to.place !== BROWSER.id ? (setHostPick(to), onPlace(to.place)) : (host && onPlace(undefined), (to.model || !host) && onModel(to.model ?? (to.provider === "openai" ? GPT_MODELS : CLAUDE_MODELS)[0]!.id)))}
+            />
           </>
         }
       />
@@ -1768,6 +1763,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
 }
 
 const NO_TAGS: ReturnType<typeof tagOf>[] = [];
+const ONLY_HERE = [BROWSER];
 
 /** The person's conversations, their home file; signed out there is none. */
 async function start(): Promise<{ worker?: LiveWorker; first?: First; problem?: string }> {
