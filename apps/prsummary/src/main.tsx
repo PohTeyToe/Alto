@@ -37,10 +37,10 @@ const QUIET = "h-9 shrink-0 rounded-md border border-border px-3 text-[13.5px] f
 const INPUT =
   "h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-muted-foreground/70 focus:border-foreground/30 focus:ring-2 focus:ring-ring/30";
 
-/** Alto has no GitHub to read with for this app: the way to connect it. Alto asks too, in its own notice. */
+/** Alto has no GitHub to read with for this app: the way to connect it, above the form. Alto asks too, in its own notice. */
 function ConnectGithub({ onCancel }: { onCancel: () => void }) {
   return (
-    <section className="mx-auto mt-10 max-w-xl rounded-lg border border-border bg-card p-5" aria-label="Connect GitHub">
+    <section className="mx-auto mb-6 max-w-3xl rounded-lg border border-border bg-card p-5" aria-label="Connect GitHub">
       <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
         <GitPullRequest className="size-4" aria-hidden /> Connect GitHub
       </h2>
@@ -109,7 +109,7 @@ function SummaryView({ s, onAgain, busy, unsaved, onSave }: { s: Saved; onAgain?
 function App({ store }: { store: Store }) {
   // Whether this person may keep and remove summaries: on a host, as their role says while the page is open.
   const canWrite = useCanWrite(store.worker);
-  // Alto has no GitHub for this app: Connect GitHub shows in place of the form.
+  // Alto has no GitHub for this app: Connect GitHub shows above the form.
   const [connect, setConnect] = useState(false);
   const [saved, setSaved] = useState<Saved[]>([]);
   const [read, setRead] = useState(false);
@@ -216,11 +216,9 @@ function App({ store }: { store: Store }) {
 
   const current = unsaved && unsaved.entry.key === shown ? unsaved.entry : saved.find((s) => s.key === shown);
 
-  let body: ReactNode;
-  if (connect) body = <ConnectGithub onCancel={() => setConnect(false)} />;
-  else
-    body = (
+  const body: ReactNode = (
       <>
+        {connect && <ConnectGithub onCancel={() => setConnect(false)} />}
         {canWrite ? (
           <form onSubmit={submit} className="mx-auto flex max-w-3xl gap-2" aria-label="Summarize a pull request">
             <input aria-label="Pull request" placeholder="https://github.com/owner/repo/pull/123" value={input} onChange={(e) => setInput(e.target.value)} className={INPUT} />

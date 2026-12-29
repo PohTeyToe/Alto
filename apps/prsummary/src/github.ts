@@ -6,8 +6,11 @@ import { alto, CloudError } from "@alto-os/sdk";
 /** What the vendored GitHub code gets as the token when Alto makes the calls. Not a credential: GitHub never sees it. */
 export const ALTO_TOKEN = "alto";
 
-/** Codes from alto.github that mean "no GitHub through Alto here": the page offers to connect it. */
-const UNAVAILABLE = new Set(["not-connected", "reconnect", "denied", "not-declared", "no-shell", "timeout"]);
+/**
+ * Codes from alto.github that mean "no GitHub through Alto here": the page offers to connect it. Not "denied" (it is
+ * connected, and turned off for this app) or "timeout": those say themselves what happened, in Alto's words.
+ */
+const UNAVAILABLE = new Set(["not-connected", "reconnect", "not-declared", "no-shell"]);
 
 export const isUnavailable = (e: unknown) => e instanceof CloudError && UNAVAILABLE.has(e.code);
 

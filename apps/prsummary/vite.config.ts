@@ -1,5 +1,5 @@
 // PR Summaries: one-page summaries of GitHub pull requests (pr-summary, github.com/assistant-ui/pr-summary) as an
-// Alto app. Everything runs in the app's frame: the PR comes from GitHub through Alto's GitHub service (or a pasted token), Claude comes
+// Alto app. Everything runs in the app's frame: the PR comes from GitHub through Alto's GitHub service, Claude comes
 // from Alto's AI capability (their own key), and summaries stay in this app's storage. A store-only app:
 // members fetch its feed signed in.
 // vendor/ is pr-summary's core (src/: the PR's files, the prompt, the page checks, review blocks) and its review block
