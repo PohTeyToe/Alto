@@ -199,11 +199,11 @@ export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "talk" | "p
     return !!((given && given.app === now.app && RANK[given.role] >= RANK[now.role] && (given.shared || !now.shared)) || (mayAlways && grants.apps[now.app]));
   };
   const before = Object.entries(talk.reads).filter(([id, r]) => id !== file && !(r.alone && now.alone));
-  /** What the person is asked as things stand: `news`, the files read that weren't allowed to go on here yet. `both`: the way back to them can be allowed in the same press. */
+  /** What the person is asked as things stand: `news`, the files read that weren't allowed to go on here yet. `both`: the way back to them can be allowed in the same press, where this is the file others can open: the question then says what that means. */
   const asking = () => {
     const yes = !covered();
     const news = before.filter(([id]) => !talk.went[file]?.includes(id));
-    return { yes, news, always: yes && mayAlways, both: !(yes && mayAlways) && news.length > 0 && news.every(([id]) => id !== MORE) };
+    return { yes, news, always: yes && mayAlways, both: now.shared && !(yes && mayAlways) && news.length > 0 && news.every(([id]) => id !== MORE) };
   };
   // As it was asked, before this answer is kept.
   const asked = asking();
