@@ -29,7 +29,7 @@ import { AgentDots as AgentMark } from "./agents/assistant/agent-dots";
 import { PinnedAgents } from "./agents/sessions/pinned-agents";
 import { useFileAgents, useTabFile } from "./agents/sessions/file-agents";
 import { AssistantButton, ChatPanel, useSidebar } from "./shell/sidebar/sidebar";
-import { HistoryButtons } from "./shell/header/HistoryButtons";
+import { HistoryButtons } from "./shell/header/history-buttons";
 import { NavOpen, NavPanel, NavToggle, useNavSidebar } from "./shell/sidebar/nav-sidebar";
 import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./agents/assistant/assistant";
 import { Wallpaper } from "./shell/home/wallpaper";

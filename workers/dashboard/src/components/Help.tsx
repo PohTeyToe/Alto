@@ -6,7 +6,7 @@ import { setHomeView, useHomeView } from "../shell/home/home-view";
 import { DOCS } from "../name";
 import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";
-import { useTipsLeft } from "../shell/home/Tips";
+import { useTipsLeft } from "../shell/home/tips";
 import { headerBar } from "./looks";
 
 /** A row under Help. */

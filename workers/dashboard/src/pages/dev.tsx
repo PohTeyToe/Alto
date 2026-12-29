@@ -3,7 +3,7 @@ import { LazyPart } from "../components/ErrorBoundary";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../components/Button";
 import { useAppFilePicker } from "../apps/install/drop-to-install";
-import { GooeyPlus, type GooeyAction } from "../shell/header/GooeyPlus";
+import { GooeyPlus, type GooeyAction } from "../shell/header/gooey-plus";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { Panels } from "../components/Panels";

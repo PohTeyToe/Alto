@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { Layout } from "./layout";
 import { Dashboard } from "./pages/dashboard";
 import { loadAccount } from "./account/session";
-import { Welcome } from "./shell/home/Welcome";
+import { Welcome } from "./shell/home/welcome";
 import { showFirst } from "./first-home-page";
 import { WELCOME_KEY, showWelcome } from "./welcome-page";
 import { LEAVING_MS } from "./account/sign-in/sign-in";

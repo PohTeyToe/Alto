@@ -22,7 +22,7 @@ import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "..
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag } from "../shell/home/use-home-drag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
-import { SelectBar, selectAct, selectCount, selectLine } from "../shell/home/SelectBar";
+import { SelectBar, selectAct, selectCount, selectLine } from "../shell/home/select-bar";
 import { choosesAll, useMarquee } from "alto-ui/marquee";
 import { Button, IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
@@ -64,7 +64,7 @@ import { STORE_ID, STORE_PATH } from "../shell/tabs/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { fileShellTiming } from "../lib/error-filing";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
-import { Tips, type TipShows } from "../shell/home/Tips";
+import { Tips, type TipShows } from "../shell/home/tips";
 import { fileName } from "../lib/shown-name";
 import { homeGrid, homeLook, marqueeBand, pageGrows } from "../components/looks";
 import { downloadApp } from "../apps/install/bundle-file";

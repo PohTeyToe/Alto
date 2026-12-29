@@ -25,7 +25,7 @@ import { appOnHome, isOnHome, removeListed } from "../../files/library";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { ConfirmDialog } from "../../components/HomeSheets";
-import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/SelectBar";
+import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/select-bar";
 import { PinButton } from "../../components/PinButton";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { noteAppOpened } from "../../lib/opened-apps";
