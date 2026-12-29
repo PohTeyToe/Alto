@@ -156,13 +156,18 @@ function splitCommas(text: string) {
  * sign, currency or %, and dates, times, ranges and phone numbers in one piece. Half of one looks like another number.
  */
 const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
-const localPhone = String.raw`\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*|(?<![\p{L}\p{N}_.,])0\d{2,4} \d{3,}(?:[ -]\d{2,})*`;
 // A plus right after a number (its last digit, %, ‰ or currency symbol, or a bracket that holds one number and no
 // more: “(2)”, “(5%)”, “(€5)”) adds two numbers (“3%+4%”, “5€+3€”, “(2)+3”): it begins neither a signed number nor a
 // phone number. After “1)” or “(Room 12)” it may.
 const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\([+−-]?\p{Sc}?[ \u00a0\u202f]?\d[\d.,' \u00a0\u202f]*[%‰\p{Sc}]?\))`;
-// A phone number doesn't go on as a number, nor end in % or a currency: that is an amount (“a)+1.500.000€”).
-const internationalPhone = String.raw`${notAdding}\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d|[.,]\d|[%‰\p{Sc}])`;
+// Phone numbers: “+44 20 7946 0958”, “(030) 123 4567” and “030 123 4567”. One doesn't run on into a decimal or a time.
+const phones = [String.raw`\+\d(?:[ ()./-]{0,2}\d){6,14}`, String.raw`\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*`, String.raw`0\d{2,4} \d{3,}(?:[ -]\d{2,})*`];
+const phone = String.raw`${notAdding}${phones[0]}(?!\d|[.:]\d)|${phones[1]}|(?<![\p{L}\p{N}_.,])${phones[2]}`;
+const wholePhone = new RegExp(`^(?:${phones.join("|")})$`);
+// Where one ends: before a last group that is an amount by the % or currency after it (“+49 30 1234567 5 €”, “… 12,50 €”,
+// “… 1 200 €”). A comma after a long group is the next value of a list, not a decimal.
+const lastGroup = /[ ()./-]*\d+\)?$/;
+const amountAhead = /^[ ()./-]*(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,3},\d{2}(?!\d)|\d+)(?:\.\d+)*[ \u00a0\u202f]?[%‰\p{Sc}](?![ \u00a0\u202f]?[+−-]?\d)/u;
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
 const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
 const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
@@ -182,13 +187,11 @@ const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
 const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
 // A sign doesn't follow a word. A plus is none either after another plus or a bracket (“C++11”), or where it adds (notAdding).
 const amountSign = String.raw`(?:(?<![\p{L}\p{N}_])[−-]|(?<![\p{L}\p{N}_+)])${notAdding}\+)?`;
-// A trailing currency makes “+1 234 567 €” a price. Otherwise keep “+44 20 7946 0958” together.
 const price = String.raw`${amountSign}(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix})`;
-const amount = String.raw`(?:${internationalPhone}${numberEnd}|${amountSign}(?:${prefixed}|${plain}))(?:[ \u00a0\u202f]?[%‰](?!\d))?`;
-const phoneOrAmount = new RegExp(
-  String.raw`${localPhone}|(?:${price}|${amount})(?![\ufe0f\u20e3])`,
-  "gu",
-);
+const amount = String.raw`${amountSign}(?:${prefixed}|${plain})(?:[ \u00a0\u202f]?[%‰](?!\d))?`;
+const amounts = new RegExp(String.raw`(?:${price}|${amount})(?![\ufe0f\u20e3])`, "gu");
+// Whichever begins first: “€1 000 000” is no phone number from its second group on.
+const phoneOrAmount = new RegExp(`(?<phone>${phone})|${amounts.source}`, "gu");
 const offset = String.raw`(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
 // A comma after hh:mm:ss starts a fractional second only where a zone follows. Else the next value of a list comes after it.
 const timestamp = new RegExp(
@@ -197,17 +200,39 @@ const timestamp = new RegExp(
 );
 const isoTime = new RegExp(String.raw`^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d+)?)?${offset}?$`);
 
-// Only look for amounts between timestamps. Even a malformed timestamp can otherwise give us its minutes or offset.
+// Phone numbers first, then amounts in what is left: an amount is never read out of half a phone number, nor into one.
+function phonesAndAmounts(text: string) {
+  const found: [at: number, value: string][] = [];
+  let rest = text;
+  for (const { 0: all, index: at } of [...text.matchAll(phoneOrAmount)].filter((match) => match.groups!.phone)) {
+    let value = all;
+    for (let last; value && (last = lastGroup.exec(value)) && amountAhead.test(text.slice(at + last.index)); ) {
+      const before = value.slice(0, last.index);
+      // “+1 234 567 €” and “+1000000%” are amounts as a whole. “030 123 4567 €” stays a phone number.
+      if (wholePhone.test(before) && before.replace(/\D/g, "").length > 6) value = before;
+      else if (value[0] === "+") value = "";
+      else break;
+    }
+    if (!value) continue;
+    found.push([at, value]);
+    // Where it stood, a word stands for the amounts: a − after it is no sign.
+    rest = rest.slice(0, at) + "x".repeat(value.length) + rest.slice(at + value.length);
+  }
+  for (const match of rest.matchAll(amounts)) found.push([match.index, match[0]]);
+  return found.sort((a, b) => a[0] - b[0]).map(([, value]) => value);
+}
+
+// The same between timestamps. Even a malformed timestamp can otherwise give us its minutes or offset.
 function numbers(text: string) {
   const found: string[] = [];
   let start = 0;
   for (const match of text.matchAll(timestamp)) {
     const [value, prefix, date, time] = match;
-    found.push(...(text.slice(start, match.index).match(phoneOrAmount) ?? []));
+    found.push(...phonesAndAmounts(text.slice(start, match.index)));
     if (!prefix && z.regexes.date.test(date) && isoTime.test(time)) found.push(value);
     start = match.index + value.length;
   }
-  return found.concat(text.slice(start).match(phoneOrAmount) ?? []);
+  return found.concat(phonesAndAmounts(text.slice(start)));
 }
 
 /**
