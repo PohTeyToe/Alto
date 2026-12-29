@@ -157,13 +157,15 @@ export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; vie
       PRESENCE_MS,
     );
     return (beat?: "beat") => {
+      // Only shown inside another page (a card in Library): nobody is at it.
+      if (shownInside()) return;
       if (!beat) changed = true;
       send({ ...mine.current });
     };
   }, [commands]);
   useEffect(() => {
     if (!editor) return;
-    // Only shown inside another page (a card in Library): nobody is at it, and nothing changes there.
+    // Nothing changes there.
     if (shownInside()) return setWriter(false);
     mine.current.selection = editor.getState().selection;
     tell();
