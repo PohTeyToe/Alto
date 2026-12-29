@@ -1,9 +1,9 @@
 // The shell's IndexedDB databases under their Alto names (AUI-1105): "appos" is "alto", "appos-kept" "alto-kept" (the
 // Board's drafts, uploads on their way and device keys) and "appos-dev" "alto-dev". Each moves once, before this tab
-// opens any of them (db.ts connection), one tab at a time (a Web Lock): its stores, as the old one has them, then every
+// opens any of them (connection), one tab at a time (a Web Lock): its stores, as the old one has them, then every
 // record the new one lacks (add only: what the new one holds wins), a check that each is there, then the old one deleted.
 // A CryptoKey (a device key) moves as the browser clones it, its private key still not extractable. localStorage and
-// sessionStorage keys move in the page's first script (startup.ts STARTUP).
+// sessionStorage keys move in the page's first script (STARTUP).
 //
 // A database under its new name is never deleted: an earlier build may have moved it and used it without marking
 // anything (b1b9b4a9a set no mark; aa4ec374d set one in localStorage, which can throw). What a device can hold, and what

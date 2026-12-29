@@ -1,5 +1,5 @@
 // A small thing the shell keeps on this device (localStorage), the same in every window of this browser: the pinned
-// files (pinned.ts), the apps opened (opened-apps.ts).
+// files, the apps opened.
 import { useSyncExternalStore } from "react";
 
 /**

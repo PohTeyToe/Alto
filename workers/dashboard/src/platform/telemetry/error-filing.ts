@@ -1,5 +1,5 @@
-// The shell's side of error reports (packages/protocol/src/error-reports.ts): an app page's go to the host of the file the app has
-// open (POST /alto-host/v1/error-reports through host-client.ts), or to the Alto cloud's log when that's the cloud
+// The shell's side of error reports: an app page's go to the host of the file the app has
+// open (POST /alto-host/v1/error-reports through the host client), or to the Alto cloud's log when that's the cloud
 // or there is no file; the shell's own go to the cloud as app "alto-shell". Signed out of the cloud, the shell's own
 // go to this site's guest path (GUEST_REPORTS). Nothing goes to a host the shell isn't signed in to; a host without
 // the path (404) or no connection drops the batch.
@@ -25,7 +25,7 @@ const hostOf = (id: string) => liveWorkerHosts().find((h) => h.id === id);
 
 /**
  * Sends a batch as a keepalive request, which outlives the page, while the page's keepalive budget has room, and as a
- * plain one otherwise (keepalive.ts): one that's closing gets it out. fetch is called with no await before it: to a host,
+ * plain one otherwise: one that's closing gets it out. fetch is called with no await before it: to a host,
  * prepareErrorReports signed a proof for each batch held; to the cloud, the sign-in is the one already read.
  */
 async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
@@ -66,7 +66,7 @@ async function sendPerf(dest: PerfDest, reports: PerfReport[]): Promise<void> {
 
 const perf = perfFiler(sendPerf);
 
-/** How long the shell took (timings.ts): to the cloud's log, or signed out to this site's. */
+/** How long the shell took: to the cloud's log, or signed out to this site's. */
 async function sendTimings(device: Timings["device"], requests: Timing[][]): Promise<void> {
   const known = accountNow();
   const status = known.status === "signed-in" || known.status === "signed-out" ? known.status : (await loadAccount()).status;
@@ -110,7 +110,7 @@ export function fileAppErrorReport(app: Pick<InstalledApp, "id" | "bundleId" | "
   fileErrorReport({ host: parseLiveWorkerId(actor)?.host ?? CLOUD, ...reportApp(app) }, report);
 }
 
-/** The deployed shell's commit, from index.html (vite.config.ts), or "dev". */
+/** The deployed shell's commit, from index.html, or "dev". */
 const shellBuild = () => document.querySelector<HTMLMetaElement>('meta[name="alto-build"]')?.content || "dev";
 
 /**
@@ -144,7 +144,7 @@ export function reportOpenRefusal(app: Pick<InstalledApp, "id" | "bundleId" | "k
 
 /**
  * A remove that failed, filed as the shell's "remove-failed" with why, in fixed words:
- * "timeout/<step>" (the sandbox frame didn't answer in time; the step it was on, erase.ts eraseOrigin: "load", "others"
+ * "timeout/<step>" (the sandbox frame didn't answer in time; the step it was on, eraseOrigin: "load", "others"
  * or "origin"), "refused/<code>" (the sandbox answered with an error; codes are its own fixed strings), "files-changed",
  * "erase" (the erase failed in the shell, before or after the frame), or "other".
  */
@@ -164,7 +164,7 @@ export function fileShellError(code: ShellCode, message: string): void {
   fileErrorReport({ host: CLOUD, app: SHELL_APP, version: shellBuild().slice(0, 12) }, { code, message, route });
 }
 
-/** Files that this page had to load itself again before it started (entry-retry.ts): the failed tries, and the wait since the first. */
+/** Files that this page had to load itself again before it started: the failed tries, and the wait since the first. */
 export function tellEntryTries(): void {
   try {
     const { tries, at, since } = JSON.parse(sessionStorage.getItem(ENTRY_TRIES) ?? "{}") as { tries?: number; at: number; since?: number };
@@ -179,7 +179,7 @@ export function tellEntryTries(): void {
   }
 }
 
-/** `n` of something the shell counts (error-reports.ts COUNT_CODES), with no message and no route. */
+/** `n` of something the shell counts (COUNT_CODES), with no message and no route. */
 export function fileShellCount(code: CountCode, n: number): void {
   for (let i = 0; i < n; i++) fileErrorReport({ host: CLOUD, app: SHELL_APP, version: shellBuild().slice(0, 12) }, { code, message: "" });
 }
@@ -198,17 +198,17 @@ export function fileShellTiming(target: string, ms: number, interaction: "tap" |
 
 /**
  * The shell's own uncaught errors and rejections, console.error and .warn, CSP violations, resources that didn't load
- * and slow spots, filed as app "alto-shell" (another site's script's and a browser extension's are noise, not filed), and how long it takes (timings.ts);
+ * and slow spots, filed as app "alto-shell" (another site's script's and a browser extension's are noise, not filed), and how long it takes;
  * and every report still held, sent when the page hides (another tab, the app in the background) or goes away, so
  * closing it within the wait loses none.
  */
 export function watchShellErrors(): void {
-  // A chunk that failed to load is stale-chunks.ts's: it files the ones that aren't the network. The rest
-  // by the rule an app's page follows too (page-reports.ts).
+  // A chunk that failed to load is watchStaleChunks's: it files the ones that aren't the network. The rest
+  // by the rule an app's page follows too.
   watchStaleChunks(fileShellError);
-  // Storage that is blocked is told and filed once (main.tsx), not for everyone who asked for it.
+  // Storage that is blocked is told and filed once, not for everyone who asked for it.
   watchPageReports(fileShellError, (reason) => isStaleChunk(reason) || reason instanceof StorageBlocked);
-  // The shell's own slow spots, as an app page's are (sandbox/src/slow-spots.ts), with the React work in each (react-commits.ts).
+  // The shell's own slow spots, as an app page's are, with the React work in each.
   const spots = watchSlowSpots((report) => perf.file({ app: SHELL_APP, version: shellBuild().slice(0, 12) }, report), watchCommits());
   const flushAll = () => {
     filer.flushNow();
@@ -218,7 +218,7 @@ export function watchShellErrors(): void {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flushAll();
   });
-  // How long everything took, fast or slow (timing-watch.ts). This runs before the page draws: a browser without a part of it goes uncounted.
+  // How long everything took, fast or slow. This runs before the page draws: a browser without a part of it goes uncounted.
   try {
     watchTimings(spots, (requests) => void sendTimings(spots.device, requests).catch(() => {}));
   } catch {

@@ -1,9 +1,9 @@
-// A lazy import that failed every try (chunk-retry.ts). Each says which kind it is. Someone waits for it: LazyPart
-// (components/error-boundary.tsx) for a part of the page, waited() for what a click or an app loads, and the person is
+// A lazy import that failed every try. Each says which kind it is. Someone waits for it: LazyPart
+// for a part of the page, waited() for what a click or an app loads, and the person is
 // offered a reload; or its caller shows the error where the person looks. Nobody waits for it: background(), or a catch
 // of its own, and it fails without a word. One that nobody caught is a caller that was missed, and is filed.
 // The page never reloads by itself here: someone may be typing or drawing in it. (A page that never drew loads itself
-// again: entry-retry.ts.)
+// again.)
 import { filesOf, isStaleChunk, onChunkFailed } from "./chunk-retry";
 
 /** What a person reads when a part of Alto they asked for didn't load. */
@@ -24,7 +24,7 @@ let stack: HTMLElement | undefined;
 /**
  * A notice of the shell's own at the bottom of the page: `words` and a button (Reload, unless `action` says another),
  * until it is pressed; or, where it can be `dismissed`, Dismiss, which does nothing else. Several stand above each other. Styled only here, inline: it also shows when the stylesheet
- * didn't load (shell-styles.ts). It looks like the shell's other notices. `key`: what it is about, where its words alone don't say.
+ * didn't load. It looks like the shell's other notices. `key`: what it is about, where its words alone don't say.
  */
 export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: () => location.reload() }, dismissed = false, key = words) {
   const there = shown.get(key);
@@ -100,7 +100,7 @@ export function background(work: Promise<unknown>): Promise<void> {
 
 /**
  * The address of a file a failed lazy import needed that is gone from this site (404), false (all of them answer), or
- * undefined (no answer, or no file known). Built files stay 30 days after a deploy replaced them (scripts/built-files.mjs), so
+ * undefined (no answer, or no file known). Built files stay 30 days after a deploy replaced them, so
  * gone means a tab open longer than that, or a file taken away.
  */
 async function askGone(error: unknown): Promise<string | false | undefined> {

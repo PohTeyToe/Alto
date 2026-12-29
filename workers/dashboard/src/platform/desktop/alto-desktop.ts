@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-/** What Alto Desktop (harness-sdk's apps/alto-desktop, src/alto-desktop.ts) gives this page, in its window only. It can say where the app draws its own part, and prove a request to a host with the app's key, and start nothing. */
+/** What Alto Desktop (of harness-sdk) gives this page, in its window only. It can say where the app draws its own part, and prove a request to a host with the app's key, and start nothing. */
 interface AltoDesktop {
   info(): Promise<{ version: string; host?: { id: string; name: string }; updateReady?: true }>;
   /** Restarts the app into the newer copy it has ready, from a press. Not there in a copy that doesn't update itself. */
@@ -14,7 +14,7 @@ interface AltoDesktop {
    */
   placeThisMac?(place: { x: number; y: number; width: number; height: number } | null): Promise<void>;
   /**
-   * A DPoP proof for one request to a host, by a key the app keeps and never shows (its src/host-keys.ts); undefined when
+   * A DPoP proof for one request to a host, by a key the app keeps and never shows; undefined when
    * it has none for that host. `tokenHash`: the token's SHA-256, base64url; none on the request that fetches the token.
    * Not there in a copy of the app that can't keep keys.
    */
@@ -40,7 +40,7 @@ export function useAppUpdate(): (() => Promise<void>) | undefined {
 }
 const restart = async () => altoDesktop()?.restartToUpdate?.();
 
-/** Where the app draws its own part about this Mac: the Agents tab itself (its src/rules.ts isAgents), in a copy that has one. */
+/** Where the app draws its own part about this Mac: the Agents tab itself, in a copy that has one. */
 export const THIS_MAC_PATH = "/agents";
 export const onThisMac = (pathname: string) => pathname === THIS_MAC_PATH && !!altoDesktop()?.placeThisMac;
 

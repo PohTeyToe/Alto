@@ -1,7 +1,7 @@
 // A lazy import whose file isn't there is made again, with growing pauses, for 7.5 s: for some seconds after a deploy
 // (or a rollback) some of Cloudflare's machines still run the version without it. One that fails to the end goes to
-// stale-chunks.ts, which may file it, and rejects as any import does. The build puts this around every lazy import
-// (scripts/build/file-retry.ts), so it imports nothing.
+// watchStaleChunks, which may file it, and rejects as any import does. The build puts this around every lazy import,
+// so it imports nothing.
 
 const PAUSES = [500, 1000, 2000, 4000];
 
@@ -17,7 +17,7 @@ export function isStaleChunk(error: unknown): boolean {
 }
 
 let failed: (error: unknown) => void = () => {};
-/** Who hears of a lazy import that failed every try (stale-chunks.ts). */
+/** Who hears of a lazy import that failed every try (watchStaleChunks). */
 export function onChunkFailed(listener: (error: unknown) => void) {
   failed = listener;
 }

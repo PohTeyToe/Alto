@@ -13,7 +13,7 @@
 //
 // Per app (its id), in the order its messages came, on this device only: nothing of it goes to the cloud.
 //
-// A private contract with the Board (its apps/board/src/ui/keep-frame.ts is the page's side), so @alto-os/sdk has no
+// A private contract with the Board, so @alto-os/sdk has no
 // call for it, and this header is its description. It becomes an SDK function when a second app needs it.
 //
 // The page's device key (`alto:keep-key`, AUI-512; the Board's key that signs its owner's words for their agent),
@@ -29,7 +29,7 @@
 // this one as it: the same key, so the device needs no new pairing.
 //
 // The shell's own device key (`shellKey`), kept beside them under a name no app has: made here, on first use, for the
-// starts of agents the person signs (device-key.ts). It goes at sign-out with the others.
+// starts of agents the person signs. It goes at sign-out with the others.
 
 import { connection } from "./db.ts";
 import { nameFor } from "./storage-move";
@@ -218,7 +218,7 @@ export async function shellKey(user: string): Promise<CryptoKeyPair> {
   );
 }
 
-/** The passkey `user` confirms the starts of agents with in this browser (device-key.ts): its id, and its public key. */
+/** The passkey `user` confirms the starts of agents with in this browser: its id, and its public key. */
 export interface ShellPasskey {
   id: string;
   key: string;

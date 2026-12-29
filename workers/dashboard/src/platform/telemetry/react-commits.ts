@@ -1,12 +1,12 @@
 /**
- * The React work in the shell's slow spots (sandbox/src/slow-spots.ts): which updates React committed in a frame, so a
+ * The React work in the shell's slow spots: which updates React committed in a frame, so a
  * long frame's or an INP's report names the component an update started at, not only React's scheduler (long animation
  * frames name MessagePort.onmessage) or nothing (a render cut into slices under 5 ms names no script). As the Board
- * page's (board-ui react-commits.ts), in the same shape: nomOS keeps it as a perf group's `react` and `nomos perf show`
+ * page's (board-ui), in the same shape: nomOS keeps it as a perf group's `react` and `nomos perf show`
  * prints it.
  *
  * React calls a DevTools hook on every commit, production builds too (`__REACT_DEVTOOLS_GLOBAL_HOOK__`, read once as
- * react-dom loads: the shell's startup script, startup.ts, puts a stand-in there first where React DevTools hasn't).
+ * react-dom loads: the shell's startup script puts a stand-in there first where React DevTools hasn't).
  * React reads the hook's onCommitFiberRoot at each commit, so `watchCommits` wraps it any time after; the one it wraps
  * (React DevTools', the dev server's refresh runtime) still runs after ours. Each commit we walk only what React visited
  * (a subtree it bailed out of keeps its old child, which we skip, as DevTools does), so a commit costs about what it
@@ -14,7 +14,7 @@
  *
  * An update's start is a component that rendered while its nearest component above didn't: its own state or store, a
  * context it reads, new props from a non-component parent, or a mount. It is named by the component's name (the build
- * keeps the shell's components' names: vite.config.ts keepComponentNames) and why, never a value: "props", "state 2,5"
+ * keeps the shell's components' names: keepComponentNames) and why, never a value: "props", "state 2,5"
  * (which hooks changed), "state" (a class's), "context", "mount". Production React keeps no render times; the frame's
  * own time is the update's cost.
  */

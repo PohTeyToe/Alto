@@ -1,4 +1,4 @@
-// The dashboard's IndexedDB ("alto"; "appos" before the Alto rename, storage-move.ts).
+// The dashboard's IndexedDB ("alto"; "appos" before the Alto rename).
 //   v1  apps   installed apps
 //   v2  meta   small records, such as the home screen order
 //   v3  keys   signing keys for apps made on this device (non-extractable)
@@ -12,11 +12,11 @@ export const META = "meta";
 export const HOME_HIDDEN = "home-hidden";
 export const KEYS = "keys";
 export const LIVE_FILES = "liveFiles";
-/** The meta key prefix for an app's deleted live files not yet reported to it (files/livefile/removal-log.ts). */
+/** The meta key prefix for an app's deleted live files not yet reported to it. */
 export const REMOVED_PREFIX = "live-files-removed:";
-/** The meta key prefix for what an app that was removed is published as, by its DID (apps/records/remove.ts removeApp): it goes back on the app's record as it is added again. */
+/** The meta key prefix for what an app that was removed is published as, by its DID (removeApp): it goes back on the app's record as it is added again. */
 export const PUBLISHED_PREFIX = "published:";
-/** The meta key of the hosts this shell is signed in to (live-workers/saved-hosts.ts). */
+/** The meta key of the hosts this shell is signed in to. */
 export const SAVED_HOSTS = "hosts";
 
 import { moveShellStorage, nameFor } from "./storage-move";
@@ -87,7 +87,7 @@ export function connection(open: () => IDBOpenDBRequest, { failBlocked = false }
   };
   const db = (): Promise<IDBDatabase> => {
     if (held) return held;
-    // The databases under their names from before the Alto rename move first (storage-move.ts).
+    // The databases under their names from before the Alto rename move first.
     const opening: Promise<IDBDatabase> = opened(() => moveShellStorage().then(() => new Promise((resolve, reject) => {
       const r = open();
       r.onsuccess = () => {
