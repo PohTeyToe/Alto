@@ -9,7 +9,7 @@
 // failure is written on the decision itself, so it goes when the decision does, until the person was told: by the promise
 // rejecting where they clicked, or with that page gone, by the next one (onUnsaved).
 import type { SpendLimit } from "./ai-spend";
-import { accountNow } from "./cloud";
+import { accountNow } from "../account/session";
 import type { Capability } from "../runtime/permissions/permissions";
 
 export type Decision = {

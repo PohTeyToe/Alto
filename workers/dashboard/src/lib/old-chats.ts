@@ -24,7 +24,8 @@
 // yes to Alto. Either holds as long as Chat stays open; a no, until the next sure press. Deleting needs their yes in every
 // browser: a press alone doesn't say which.
 import { deleteChat, freeChats, getChat, listChats, sayWhose, type Chat } from "./chats";
-import { CloudError, loadAccount } from "./cloud";
+import { CloudError } from "../platform/cloud/request";
+import { loadAccount } from "../account/session";
 import { getDevApp, letIntoDraft } from "../developer/dev-apps";
 import { TELLS_PRESS, type FramePresses } from "./first-open";
 import { anyEarly, earlyHere } from "./person-here";

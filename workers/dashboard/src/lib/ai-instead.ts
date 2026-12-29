@@ -6,7 +6,7 @@ import { loadInstead, putInstead } from "./ai-account";
 import type { OtherProvider } from "./ai-spend";
 import { listApps, type InstalledApp } from "./apps";
 import { answersEnd } from "../runtime/capabilities/ai";
-import { loadAccount } from "./cloud";
+import { loadAccount } from "../account/session";
 import { appNamed, committedMoves } from "../apps/updates/identities";
 import { grantsOf, insteadNotNow } from "../runtime/permissions/permissions";
 import { promptQueue } from "./prompt-queue";

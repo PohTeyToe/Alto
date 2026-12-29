@@ -2,7 +2,7 @@
 // alto:store-show), and hears whose is open only while it is one it asked for: the panel goes on to other apps of the
 // person's too, which Explore isn't told of.
 import { isExploreApp } from "./public-apps";
-import { CloudError } from "./cloud";
+import { CloudError } from "../platform/cloud/request";
 import type { InstalledApp } from "./apps";
 import { storeRole } from "./store-role";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";

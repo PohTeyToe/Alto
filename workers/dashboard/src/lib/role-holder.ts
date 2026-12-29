@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { copyOf } from "../../app-moves";
 import { listApps, onAppsChanged, type AppSummary, type InstalledApp } from "./apps";
-import { isUnread, loadAccount } from "./cloud";
+import { isUnread, loadAccount } from "../account/session";
 import { appNamed, committedMoves } from "../apps/updates/identities";
 import type { BROWSE_ENTRY } from "./public-apps";
 import { canHoldRole, type RoleName } from "../../../../packages/app-bundle/src/app-roles";
