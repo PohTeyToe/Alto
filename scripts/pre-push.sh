@@ -127,11 +127,11 @@ while read -r _ local_sha remote_ref remote_sha; do
       status=1
     fi
   done
-  # An app is forked only through the one fork flow (workers/dashboard/src/apps/fork/ForkFlow.tsx: its confirm, then
+  # An app is forked only through the one fork flow (workers/dashboard/src/apps/fork/fork-flow.tsx: its confirm, then
   # the files offer), so no screen forks without asking.
-  raw=$(search -lF 'forkApp' workers/dashboard/src ':!workers/dashboard/src/apps/fork/fork.ts' ':!workers/dashboard/src/apps/fork/ForkFlow.tsx') || status=1
+  raw=$(search -lF 'forkApp' workers/dashboard/src ':!workers/dashboard/src/apps/fork/fork.ts' ':!workers/dashboard/src/apps/fork/fork-flow.tsx') || status=1
   if [ -n "$raw" ]; then
-    echo "pre-push: fork an app with useForkFlow (workers/dashboard/src/apps/fork/ForkFlow.tsx), not forkApp:" >&2
+    echo "pre-push: fork an app with useForkFlow (workers/dashboard/src/apps/fork/fork-flow.tsx), not forkApp:" >&2
     echo "$raw" >&2
     status=1
   fi

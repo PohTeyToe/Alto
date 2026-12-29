@@ -10,7 +10,7 @@ import { useAccount } from "../account/session";
 import { signIn } from "../account/sign-in/sign-in";
 import { useAppFilePicker } from "./install/drop-to-install";
 import type { IconName } from "../components/Icon";
-import { useForkFlow } from "./fork/ForkFlow";
+import { useForkFlow } from "./fork/fork-flow";
 
 const CreateAppDialog = lazy(() => import("./create-app-dialog"));
 const StartDialog = lazy(() => import("./start/start-dialog"));
