@@ -5,7 +5,9 @@
 // --- Identity (packages/app-bundle/src/swbn/identity.ts)
 export declare function didKeyFor(raw: Uint8Array): string;
 export declare function labelForId(id: string): Promise<string>;
-export declare function parseDid(id: unknown): { method: "key" | "web" | "plc"; id: string } | undefined;
+export declare function parseDid(
+  id: unknown,
+): { method: "key"; id: string; key: { type: "p384" | "ed25519"; raw: Uint8Array } } | { method: "web"; id: string; host: string; path: string[]; url: string } | { method: "plc"; id: string; url: string } | undefined;
 
 // --- Bundles (workers/cloud/apps/deployment/deploy.ts)
 export interface Release {
@@ -18,6 +20,10 @@ export interface VerifiedIdentity {
   signers: string[];
   keys: string[];
   verifiedAt: number;
+  /** The DID document's build floor as read at verifiedAt, when it sets one. */
+  floor?: number;
+  /** The update feeds the DID document lists, as read at verifiedAt. */
+  feeds?: string[];
 }
 export interface OpenWebInfo {
   maxBody: number;
@@ -92,7 +98,7 @@ export declare function rangeAnswer(
 export declare class DeployError extends Error {
   readonly code: string;
   readonly status: number;
-  constructor(message: string, code?: string, status?: number);
+  constructor(message: string, code?: string, status?: number, options?: ErrorOptions);
 }
 /**
  * The cloud's deploy checks: signatures, alto.did, label, the DID's keys
@@ -378,6 +384,10 @@ export interface AppRef {
 }
 export interface HostFile extends LiveWorkerEntry {
   app: AppRef;
+  /** A share link of the user's own file works now (the cloud's list alone). */
+  link?: true;
+  /** The user's own file: somebody gave it its name (the cloud's list alone). */
+  named?: true;
 }
 export interface CloudSide {
   fetch(path: string, init: { method: string; headers?: Headers; body?: ArrayBuffer; signal?: AbortSignal }): Promise<Response>;
@@ -392,7 +402,7 @@ export declare function createLiveWorker(
   app: HostedApp,
   name: string,
   cloud: CloudSide,
-  opts?: { home?: boolean | "if-free"; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string },
+  opts?: { home?: boolean | "if-free"; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string; draft?: boolean; exact?: boolean; once?: string },
 ): Promise<Response>;
 
 // --- The shell's host client (workers/dashboard/src/runtime/live-workers/host-client.ts)
@@ -729,14 +739,14 @@ export declare class Blobs {
    * `atomic`: runs its statements as one transaction (a SQLite BEGIN/COMMIT, a Durable Object's transactionSync). Kit 64: the host passes it;
    * `log`: where it reports trash it couldn't delete.
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic: (fn: () => void) => void; log?: BlobLog });
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic: (fn: () => void) => void; log?: BlobLog; admit?: (bytes: number, admitted: () => void) => Promise<string | undefined> });
   /** The room the actor has now: its owner's grant within `most`, or 1 GB. `_info` answers it as `storage`. */
   room(): BlobRoom;
   /** The owner's answer, from the host's `_storage` route: throws BlobError "host-limit" past `most`; nothing is deleted. */
   setRoom(bytes: number): BlobRoom;
   put(key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }): Promise<BlobInfo>;
   /** Kit 36: forward the key from blobHead and blobPart unchanged. For a stream it carries the version Blobs checks. */
-  head(key: unknown): BlobInfo | null;
+  head(key: unknown): (BlobInfo & { version?: string }) | null;
   part(key: unknown, n: unknown): Promise<Uint8Array | null>;
   delete(key: unknown): Promise<boolean>;
   /** A page of at most `limit` (1,000), oldest first; `after` is the last blob of the page before. */
@@ -811,11 +821,14 @@ export declare function mintFor(
   key: SigningKey,
   input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean },
   now?: number,
+  subFor?: (sub: string, did: string) => Promise<string | undefined>,
 ): Promise<MintResult>;
 export interface DbatClaims {
   iss: string;
   aud: string;
   sub: string;
+  /** `sub` is the person's id in this app alone, never the account's. */
+  own?: true;
   origin: string;
   scope: "app";
   iat: number;
@@ -829,6 +842,8 @@ export interface DbatCloud {
   dbatJwks(): Promise<{ keys: JsonWebKey[] }>;
   dbatOpen(accessToken: string, sid: string, members?: string): Promise<string | undefined>;
   dbatClose(value: string): Promise<void>;
+  /** Somebody signed out with this access token: it opens no broker any more. */
+  dbatSignOut?(accessToken: string): Promise<void>;
   dbatApprove(accessToken: string, origin: string, members?: string): Promise<boolean>;
   dbatApproved(accessToken: string, origin: string, members?: string): Promise<boolean>;
   /** The sign-in `sid` whose access token this is proved live now (a top-level visit). */
@@ -850,6 +865,11 @@ export interface DbatDeps {
   /** This host's name as its pages show it (the broker's button, the sign-in's question): "Alto" by default. */
   hostName?: string;
   loginUrl?: (back: string) => string;
+  /** Someone without an account whose browser has drafts, in this host's own shell alone. A host without them has none. */
+  guest?: {
+    value: string | undefined;
+    mint(guest: string, requester: Requester, issuer: string): Promise<{ ok: true; token: string; expires_in: number; set?: string } | { ok: false; error: "login_required" }>;
+  };
 }
 export declare const isDbatPath: (p: string) => boolean;
 /** The broker's routes (/.well-known/openid-configuration, /.well-known/jwks.json, /dbat/*), or null for any other path. */
@@ -1064,6 +1084,8 @@ export interface SessionPlace {
      * took it. Absent: nothing is told.
      */
     ended?(f: OpenFile, session: { id: string; owner: string }): Promise<void>;
+    /** Tells the file that started the session that its agent ended a turn. Absent: nothing is told. */
+    turnEnded?(f: OpenFile, session: { id: string; owner: string }, turn: { turn: string; at: number; status: "completed" | "failed" | "interrupted" }): Promise<void>;
   };
 }
 /** Who calls the session's MCP server: the token's person, grant, client and expiry (s), as the host checked it. */
@@ -1097,7 +1119,7 @@ export type SwitchesInput = { refresh?: unknown } & (
 export declare class SessionCore {
   constructor(place: SessionPlace);
   /** agentsOpen false: agents open no files until the person turns it on. Absent, a place with files lets them. */
-  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean }): boolean;
+  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean; startedBy?: { app: string; lw: string } }): boolean;
   view(user: string): {
     id: string;
     name: string;
@@ -1159,7 +1181,7 @@ export declare class SessionCore {
   setPinned(user: string, on: boolean): boolean;
   log(user: string, before?: number, after?: number): CallRow[] | null;
   disconnect(user: string, grant: string): boolean;
-  end(user: string): Promise<boolean>;
+  end(user: string, keep?: boolean, why?: "restarted"): Promise<boolean>;
   cliGrant(user: string, device: string | undefined): Promise<{ grant: string; refresh: string } | null>;
   platformAgentConsent(
     input: { user: string; client: string; name: string; kind: "cimd" | "dcr" | "appos"; via: "mcp" | "cli" | "git"; resource: string; device?: string } & ({ redirect: string; challenge: string } | { deviceCode: { hash: string; expiresAt: number } }),
@@ -1185,7 +1207,7 @@ export type RefusalCode = "bad-request" | "not-configured" | "not-connected" | "
 /** A call Alto won't make; a CustomPlace's egress throws one ("host") for an address it won't reach. */
 export declare class ConnectionRefusal extends Error {
   readonly code: RefusalCode;
-  constructor(code: RefusalCode, message: string);
+  constructor(code: RefusalCode, message: string, options?: ErrorOptions);
 }
 export type ConnectionResult = { ok: ConnectionAnswer } | { refused: RefusalCode; message: string };
 export interface ConnectionInfo {
@@ -1243,7 +1265,7 @@ export declare class CustomConnections {
   /** Kit 50: a new sign-in for connection `id` of `app`, where it was signed in before; finish puts it in the old one's place, and the connection keeps its id. */
   renew(id: string, app: string, redirectUri: string): Promise<{ url: string } | CustomRefused>;
   finish(code: string, state: string, iss?: string): Promise<CustomSummary | CustomRefused>;
-  remove(id: string, app?: string, liveWorker?: string): Promise<{ removed: boolean; app?: string; liveWorker?: string }>;
+  remove(id: string, app?: string, liveWorker?: string): Promise<{ removed: boolean; app?: string; liveWorker?: string; ended?: boolean }>;
   memberLeft(id: string, user: string): void;
   call(caller: CustomCaller, id: unknown, request: unknown): Promise<ConnectionResult>;
   list(caller: CustomCaller): ConnectionInfo[];

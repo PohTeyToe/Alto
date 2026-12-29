@@ -227,8 +227,8 @@ export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
 
 // packages/host-kit/alto-host-kit.d.ts is the kit's types as the one file a host vendors beside the built module. TypeScript 7
 // can't emit one file, so it's kept by hand, and `pnpm typecheck` holds it to this module: it declares exactly the
-// values exported here, each one the kit's export satisfies, and the records a host reads or implements match theirs,
-// field for field and type for type
+// values exported here, each one the kit's export satisfies and names in full (Named: an optional field or argument the
+// types leave out), and the records a host reads or implements match theirs, field for field and type for type
 // (AUI-518: nomOS read record.mcp, which the types left out; alto#211: HostSignIn.alwaysOn). A mismatch fails below.
 import type { AppRunner } from "../../workers/cloud/runtime/runner/app-runner";
 import type { BoxAnswers } from "./box";
@@ -247,6 +247,36 @@ type ValuesSatisfy = { [K in keyof Kit & keyof Declared]: Satisfies<Kit[K], Decl
 type Plain<T> = T extends object ? (T extends ((...args: never[]) => unknown) | (abstract new (...args: never[]) => unknown) | readonly unknown[] | RegExp ? false : true) : false;
 /** A constant with fields (SCHEDULE_LIMITS) has the same ones in both: one the types leave out satisfies them all the same. */
 type FieldsMatch = { [K in keyof Kit & keyof Declared]: Plain<Kit[K]> extends true ? Same<keyof Kit[K], keyof Declared[K]> : true }[keyof Kit & keyof Declared];
+/** What has no names of its own to compare: plain values and the platform's own objects. */
+type Leaf = string | number | boolean | bigint | symbol | null | undefined | void | Request | Response | Headers | URL | Uint8Array | ArrayBuffer | ReadableStream | WebSocket | AbortSignal | Date | RegExp | Error | Map<never, never> | Set<never> | CryptoKey;
+/** A list's own places ("0", "1"): none for one of any length. */
+type Places<T extends readonly unknown[]> = number extends T["length"] ? never : Exclude<keyof T, keyof unknown[]>;
+type Not<B extends boolean> = B extends true ? false : true;
+type Every<T> = [T] extends [true] ? true : false;
+/**
+ * Whether the types name everything the kit has, all the way down: every field of a record, an optional one too, and
+ * every argument, an optional last one too. ValuesSatisfy can't see those: a declaration that leaves an optional field
+ * out is still satisfied. `ToHost`: the kit hands the value to the host (an answer, what the kit calls the host's
+ * function with), so each thing the kit may give needs a declared one with its names; else the host hands it to the kit
+ * (an argument, the answer of the host's own function), so each declared thing needs one of the kit's whose names it
+ * has all of. The types may know more: fewer kinds of argument, more fields than the kit reads. A name that is never
+ * there (what TypeScript adds to the other answers of a function that gives one of several records) doesn't count.
+ */
+type Named<K, D, ToHost extends boolean, Depth extends 0[] = []> = Depth["length"] extends 8 ? true
+  : 0 extends 1 & (K | D) ? true
+  : unknown extends K ? true
+  : unknown extends D ? true
+  : ToHost extends true ? Every<K extends unknown ? (true extends (D extends unknown ? NamedOne<K, D, ToHost, Depth> : never) ? true : false) : never>
+  : Every<D extends unknown ? (true extends (K extends unknown ? NamedOne<K, D, ToHost, Depth> : never) ? true : false) : never>;
+type NamedOne<K, D, ToHost extends boolean, Depth extends 0[]> = K extends Leaf ? (D extends Leaf ? true : false)
+  : D extends Leaf ? false
+  : K extends Promise<infer A> ? (D extends Promise<infer B> ? Named<A, B, ToHost, [...Depth, 0]> : false)
+  : K extends (...args: infer P) => infer A ? (D extends (...args: infer Q) => infer B ? Every<Named<P, Q, Not<ToHost>, [...Depth, 0]> | Named<A, B, ToHost, [...Depth, 0]>> : false)
+  : K extends readonly unknown[] ? (D extends readonly unknown[] ? ([Places<K>] extends [never] ? Named<K[number], D[number], ToHost, [...Depth, 0]> : [Places<D>] extends [never] ? Named<K[number], D[number], ToHost, [...Depth, 0]> : Every<{ [P in Places<K>]: P extends keyof D ? Named<K[P], D[P], ToHost, [...Depth, 0]> : false }[Places<K>]>) : false)
+  : Every<{ [P in keyof K]-?: [K[P]] extends [undefined] ? true : P extends keyof D ? Named<K[P], D[P], ToHost, [...Depth, 0]> : false }[keyof K]>;
+/** A class: what making one takes, and the members both declare (the types may leave a method out, never a name of one they have). */
+type NamedValue<K, D> = K extends abstract new (...args: infer P) => infer I ? (D extends abstract new (...args: infer Q) => infer J ? Every<Named<P, Q, false> | Named<Pick<I, keyof I & keyof J>, Pick<J, keyof I & keyof J>, true>> : false) : Named<K, D, true>;
+type Unnamed = { [K in keyof Kit & keyof Declared]: NamedValue<Kit[K], Declared[K]> extends true ? never : K }[keyof Kit & keyof Declared];
 /** What the cloud's AppRunner answers a box's call with. */
 type CloudAnswer<Call extends string> = `platform${Capitalize<Call>}` extends infer M extends keyof AppRunner ? (AppRunner[M] extends (...args: never[]) => infer A ? Awaited<A> : never) : never;
 /** Each call a box's host answers is the cloud's, and its answer too: one left unknown says nothing, and a blob's part may also come as a Uint8Array. */
@@ -258,6 +288,7 @@ export type _KitTypesMatch = [
   Holds<Same<keyof Declared, keyof Kit>>,
   Holds<false extends ValuesSatisfy ? false : true>,
   Holds<false extends FieldsMatch ? false : true>,
+  Holds<[Unnamed] extends [never] ? true : false>,
   Holds<AllSame<import("./alto-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/runtime/live-workers/hosts").LiveWorkerEntry>>,
   Holds<AllSame<import("./alto-host-kit").AppRef, import("../../workers/dashboard/src/runtime/live-workers/hosts").AppRef>>,
   Holds<AllSame<import("./alto-host-kit").HostedApp, import("../../workers/dashboard/src/runtime/live-workers/hosts").HostedApp>>,
