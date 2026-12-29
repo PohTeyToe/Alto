@@ -5,7 +5,7 @@ import type { App } from "../../../explore/AppDetails";
 import { listApps, onAppsChanged, type AppSummary } from "../../lib/apps";
 import { mine as added } from "../../lib/brought";
 import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "./catalog";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { addedByPerson } from "../../lib/first-open";
 import { failed } from "../../lib/say";
 import { useRemovals } from "../../lib/remove-app";

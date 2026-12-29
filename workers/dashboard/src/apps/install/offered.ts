@@ -4,10 +4,9 @@ import { copyOf } from "../../../app-moves";
 import { isTeamOnly } from "../../../team-apps";
 import { listApps } from "../../lib/apps";
 import type { CatalogApp } from "../catalog/catalog";
-import { CloudError } from "../../lib/cloud";
 import type { FileAt } from "../../runtime/sandbox/embed-file";
 import { cloudWord, type AppRef } from "../../runtime/live-workers/hosts";
-import { cloudJson } from "../../platform/cloud/request";
+import { cloudJson, CloudError } from "../../platform/cloud/request";
 import { ownCloudFile } from "../../files/listing/own-cloud";
 import type { Invite } from "../../files/sharing/invitations";
 

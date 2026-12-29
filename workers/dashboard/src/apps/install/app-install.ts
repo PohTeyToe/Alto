@@ -25,7 +25,7 @@ import { installBuild, readBuild } from "../../lib/hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "../../lib/live-files";
 import { failed, say } from "../../lib/say";
-import { CloudError } from "../../lib/cloud";
+import { CloudError } from "../../platform/cloud/request";
 import { shownName } from "../../lib/shown-name";
 import { storeRole } from "../../lib/store-role";
 import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";

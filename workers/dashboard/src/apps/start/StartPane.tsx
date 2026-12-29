@@ -18,7 +18,7 @@ import { chooses, choosesAll, useMarquee } from "alto-ui/marquee";
 import { asQueued, getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../../lib/apps";
 import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../../files/app-scope";
 import { canRename, changeFile } from "../../files/change-file";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { openApp, openMakesFile } from "../../files/opening/open-app";
 import { appOnHome, isOnHome, removeListed } from "../../files/library";
 import { tabAt } from "../../shell/tabs/navigation/addresses";

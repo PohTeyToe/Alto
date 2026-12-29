@@ -5,7 +5,7 @@ import { copyOf } from "../../../app-moves";
 import { getHomeLayout, type AppSummary } from "../../lib/apps";
 import { useAssistant } from "../../agents/assistant/assistant";
 import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "./catalog";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { addedByPerson } from "../../lib/first-open";
 import type { OpenAt } from "../../lib/opening";
 import { addOthers, openOther, otherLists, othersOf } from "./other-apps";

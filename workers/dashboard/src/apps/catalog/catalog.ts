@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { copyOf } from "../../../app-moves";
 import type { BROWSE_ENTRY } from "../../lib/public-apps";
 import { getApp, listApps, type AppSummary, type Opened } from "../../lib/apps";
-import { accountNow, loadAccount, useAccount } from "../../lib/cloud";
+import { accountNow, loadAccount, useAccount } from "../../account/session";
 import { deviceStore } from "../../platform/storage/device-store";
 import { openApp } from "../../files/opening/open-app";
 import { addedByPerson } from "../../lib/first-open";
