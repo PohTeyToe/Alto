@@ -82,7 +82,7 @@ import { setAssistantLook, useAssistantLook } from "alto-ui/assistant-look";
 import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
-import { shownInside, useProfiles } from "alto-ui/here";
+import { shownInside } from "alto-ui/here";
 import { Avatar, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { Bg } from "alto-ui/kit/bg";
 import { BgChoice } from "alto-ui/kit/bg-choice";
@@ -2758,23 +2758,37 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
     [setContext, tab],
   );
   const peers = state?.peers ?? [];
-  // Their names and pictures, and the page's author's and its comments', who may not be here.
-  const known = useProfiles(worker, [...peers.map((p) => p.user), state?.author ?? "", ...(state?.comments ?? []).map((c) => c.author)]);
   /** Everyone the page is shared with, here now or not: read as the page opens, and again with its people and its "@" menu. */
   const [members, setMembers] = useState<LiveWorkerProfile[]>();
-  const readMembers = useCallback(() => void worker.profiles().then(setMembers, () => setMembers((m) => m ?? [])), [worker]);
-  useEffect(readMembers, [readMembers]);
+  const byId = useMemo(() => new Map(members?.map((m) => [m.id, m])), [members]);
+  const asked = useRef<Set<string>>(undefined);
+  const lastRead = useRef(0);
+  const readMembers = useCallback(() => {
+    const turn = ++lastRead.current;
+    void worker.profiles().then(
+      (all) => turn === lastRead.current && setMembers(all),
+      () => turn === lastRead.current && setMembers((m) => m ?? []),
+    );
+  }, [worker]);
+  useEffect(() => {
+    if (!state) return;
+    const authors = [...(state.peers ?? []).map((p) => p.user), state.author, ...(state.comments ?? []).map((c) => c.author)].filter(Boolean);
+    const previous = asked.current;
+    if (previous && authors.every((id) => byId.has(id) || previous.has(id))) return;
+    asked.current = new Set(authors);
+    readMembers();
+  }, [state, byId, readMembers]);
   /** The people here: one each however many pages they have it open in, this page's own person first. */
   const self = peers.find((p) => p.id === tab)?.user;
   me.user = self ?? "";
   /** Who wrote a comment, or the page: their name and picture as far as Alto has said, and whether they are this page's own person. */
-  const who = (author: string): Writer => ({ id: author, ...known[author], me: !!author && author === self });
+  const who = (author: string): Writer => ({ id: author, name: byId.get(author)?.name, image: byId.get(author)?.image, me: !!author && author === self });
   const people: Person[] = [];
-  for (const p of peers) if (!people.some((x) => x.id === p.user)) people.push({ id: p.user, ...known[p.user], color: p.color, write: p.write, owner: members?.some((m) => m.id === p.user && m.role === "owner"), me: p.user === self });
+  for (const p of peers) if (!people.some((x) => x.id === p.user)) people.push({ ...who(p.user), color: p.color, write: p.write, owner: byId.get(p.user)?.role === "owner" });
   people.sort((a, b) => Number(b.me) - Number(a.me));
   const away: Person[] = (members ?? []).filter((m) => !people.some((p) => p.id === m.id)).map(({ id, name, image, role }) => ({ id, name, image, owner: role === "owner", write: role === "owner" || role === "editor", me: id === self }));
   /** Everyone else's place in the page: each other page it is open in, this person's own other windows too. */
-  const cursors: Cursor[] = peers.filter((p) => p.id !== tab && p.where).map((p) => ({ id: p.id, name: known[p.user]?.name, image: known[p.user]?.image, color: p.color, where: p.where }));
+  const cursors: Cursor[] = peers.filter((p) => p.id !== tab && p.where).map((p) => ({ id: p.id, name: byId.get(p.user)?.name, image: byId.get(p.user)?.image, color: p.color, where: p.where }));
   const canEdit = useCanWrite(worker);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const editor = useRef<Editor>(undefined);
