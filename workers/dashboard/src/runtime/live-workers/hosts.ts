@@ -64,6 +64,18 @@ export interface HostFile extends LiveWorkerEntry {
 }
 
 /**
+ * A listed file as the shell takes it from a host: with the home mark only where the host also says the person owns it.
+ * The mark alone is the host's word, and a host somebody else runs may put it on a file of theirs; a home file is the
+ * person's own, in what opens as theirs and in every list. Asked where a host's answer enters (host-client.ts list and
+ * files), so no reader has to remember it.
+ */
+export function ownHome<T extends { home?: true; role: Role }>(entry: T): T {
+  if (!entry.home || entry.role === "owner") return entry;
+  const { home: _, ...rest } = entry;
+  return rest as T;
+}
+
+/**
  * The person's home file of an app among what a host listed: the one it marks so, and says they own. The mark alone is the
  * host's word, and a host somebody else runs may put it on a file of theirs; what opens as the person's own stands on it.
  */

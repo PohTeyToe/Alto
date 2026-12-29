@@ -120,7 +120,7 @@
 //
 // Pure: no DOM, no IndexedDB. The shell's wiring is saved-hosts.ts.
 import { CLOUD, HOST_RE, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "../../lib/live-workers/model";
-import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
+import { ownHome, type LiveWorkerEntry, type LiveWorkerHost, type LiveWorkerHostRequest, type HostFile, type HostedApp } from "./hosts";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import type { ErrorReport } from "../../platform/telemetry/error-reports";
 import { ROLE_CAP_HEADER, isPlatformHeader } from "../../../../../packages/protocol/src/cloud-headers";
@@ -585,7 +585,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     const out: LiveWorkerEntry[] = [];
     for (const e of (await this.#listing<{ actors: LiveWorkerEntry[] }>(app, "/actors", signal)).actors) {
       const id = this.#whole(e.id);
-      if (id) out.push({ ...e, id });
+      if (id) out.push(ownHome({ ...e, id }));
     }
     return out;
   }
@@ -597,7 +597,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
       const src = webUrl(e.app?.src, this.#origin);
       const bundle = webUrl(e.app?.bundle, this.#origin);
       if (id && src && typeof e.app.did === "string") {
-        out.push({ ...e, id, app: { did: e.app.did, src, ...(bundle && { bundle }), ...(typeof e.app.name === "string" && { name: e.app.name }) } });
+        out.push(ownHome({ ...e, id, app: { did: e.app.did, src, ...(bundle && { bundle }), ...(typeof e.app.name === "string" && { name: e.app.name }) } }));
       }
     }
     return out;
