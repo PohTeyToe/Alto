@@ -305,15 +305,20 @@ function Images({ worker }: { worker: LiveWorker }) {
       if (url) setTimeout(URL.revokeObjectURL, 1000, url);
     }
   }
-  /** Asks a model for a picture and puts it here. Throws why there is none; false where it was stopped. */
-  const generate = async ({ words, change, model = pickedModel().id, shape = pickedShape() }: Wanted & Partial<Pick<Ask, "model">>): Promise<boolean> => {
+  /** The picture there is, for a model to change. Throws where it isn't painted, so that nothing is asked of a model without it. */
+  const toChange = (): NonNullable<State["picture"]> => {
+    if (!picture) throw new Error("There is no picture here to change.");
+    if (!shown) throw new Error(why ? "This picture can't be opened, so it can't be changed." : "The picture is still opening. Try again in a moment.");
+    return picture;
+  };
+  /** Asks a model for a picture and puts it here. `from`: the one to change (toChange), which shows; without it a new one. Throws why there is none; false where it was stopped. */
+  const generate = async ({ words, from, model = pickedModel().id, shape = pickedShape() }: { words: string; from?: NonNullable<State["picture"]> } & Partial<Pick<Ask, "model" | "shape">>): Promise<boolean> => {
     if (busy) throw new Error("A picture is on its way here already.");
     const stopping = new AbortController();
-    const from = (change && shown && picture) || undefined;
     setMaking({ words, ratio: `${shape.w} / ${shape.h}`, change: !!from, stop: () => stopping.abort() });
     try {
       const of = from && { picture: await sent(), size };
-      const { file, drawn } = await make({ words, model: change && model === CLAUDE ? modelOf().id : model, shape, of }, stopping.signal);
+      const { file, drawn } = await make({ words, model: from && model === CLAUDE ? modelOf().id : model, shape, of }, stopping.signal);
       const here = await bring(file, { made: stopping, from: from?.id });
       if (here && drawn && model !== CLAUDE) say({ text: "Claude drew this one", detail: `For photos, add ${modelOf(model).by} in AI Gateway.` });
       return here;
@@ -325,7 +330,7 @@ function Images({ worker }: { worker: LiveWorker }) {
     }
   };
   const wanted = (ask: Wanted & { model?: string }) =>
-    generate(ask).then(
+    (async () => generate({ words: ask.words, model: ask.model, shape: ask.shape, from: ask.change ? toChange() : undefined }))().then(
       () => undefined,
       (e) => {
         const { by, name } = modelOf(ask.model ?? pickedModel().id);
@@ -516,7 +521,7 @@ function Images({ worker }: { worker: LiveWorker }) {
   assistant.desk = {
     picture: picture && state ? { name: picture.name, look: state.look, full: { w: picture.w, h: picture.h }, strokes, marks, threads } : undefined,
     look: shown && (() => glance(shown.painted, look, shown.full, marks)),
-    does: canEdit ? { edit: changeLook, paint, unpaint, mark, unmark, make: (words, change, shape) => generate({ words, change, ...(shape && { shape: shapeOf(shape) }) }), comment: (where, text) => commands.comment(where, crypto.randomUUID(), text, true) } : undefined,
+    does: canEdit ? { edit: changeLook, paint, unpaint, mark, unmark, make: async (words, change, shape) => generate({ words, from: change ? toChange() : undefined, ...(shape && { shape: shapeOf(shape) }) }), comment: (where, text) => commands.comment(where, crypto.randomUUID(), text, true) } : undefined,
   };
 
   const touched = !!state && (JSON.stringify(state.look) !== JSON.stringify(PLAIN) || strokes.length > 0 || marks.length > 0);
