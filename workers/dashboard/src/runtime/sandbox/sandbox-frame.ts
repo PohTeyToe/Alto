@@ -105,6 +105,8 @@ const BOOT_STATES: Record<string, readonly DocState[]> = {
 };
 
 export interface SandboxFrameOptions {
+  /** The iframe's sandbox flags, in place of SANDBOX_FLAGS. */
+  flags?: string;
   /** Initial color scheme preference for the frame's CSS color-scheme. Default "system". */
   colorScheme?: ColorSchemePreference;
   /** Boot page has loaded and announced alto:ready; send the open/load command now. */
@@ -180,7 +182,8 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
   let staleRetried = false;
   let opens = 0;
 
-  iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+  const flags = options.flags ?? SANDBOX_FLAGS;
+  iframe.setAttribute("sandbox", flags);
   iframe.referrerPolicy = "no-referrer";
 
   let preference: ColorSchemePreference = options.colorScheme ?? "system";
@@ -346,7 +349,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       doc = "app";
       readyWaits = false;
       expectAppLoad = true;
-      iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+      iframe.setAttribute("sandbox", flags);
       iframe.referrerPolicy = "no-referrer";
       applyAllow(opts?.allow);
       iframe.src = url;
@@ -360,7 +363,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       doc = "navigating";
       readyWaits = false;
       expectAppLoad = false;
-      iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+      iframe.setAttribute("sandbox", flags);
       iframe.referrerPolicy = "no-referrer";
       applyAllow(opts?.allow);
       renew(url);

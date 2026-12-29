@@ -939,8 +939,8 @@ export function serveBackend(
       let res: Response;
       if (!url) res = jsonError(400, "bad-path", "Not a backend path.");
       else if (!METHODS.has(method)) res = jsonError(405, "method", `${m.method} is not allowed.`);
-      // A read-only frame (a file another app shows) makes no new file and joins no link either.
-      else if (cap && method !== "GET" && method !== "HEAD" && /^\/actors(?:[/?]|$)|^\/actor\/[^/?]+\/_join(?:[/?]|$)/.test(path)) res = jsonError(403, "read-only", "This file is shown inside another app, read-only.");
+      // A read-only frame (a file another app shows) makes no new file, joins no link, and only reads from its app's server.
+      else if (cap && method !== "GET" && method !== "HEAD" && /^\/actors(?:[/?]|$)|^\/server\/|^\/actor\/[^/?]+\/_join(?:[/?]|$)/.test(path)) res = jsonError(403, "read-only", "This file is shown inside another app, read-only.");
       else if (await joinedByShell(await current(), path.split("?")[0]!, method, m.body instanceof ArrayBuffer ? m.body : undefined)) res = Response.json({ joined: true });
       else if (shellOnlyCall(path, method)) {
         const sharing = shareCallOf(path);

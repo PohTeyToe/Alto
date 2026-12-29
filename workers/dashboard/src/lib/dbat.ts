@@ -53,12 +53,14 @@ const remote = new Map<string, HostBroker>();
 /**
  * Where an app finds the broker of the host its file is on (`actor`, the LiveWorker it opened): this host's for a
  * cloud file, one on this device or none (shellBroker); else the file's own host's, framed here the first time and
- * waited on for at most a few seconds. No `dbat` when that host has none.
+ * waited on for at most a few seconds. No `dbat` when that host has none. `quiet`: only a broker that hands out tokens
+ * already, as one framed now may want the person first (AllowSheet).
  */
-export async function brokerHelloFor(actor: string | undefined): Promise<{ dbat?: { frame: string; host: string }; signedOut?: boolean }> {
+export async function brokerHelloFor(actor: string | undefined, quiet = false): Promise<{ dbat?: { frame: string; host: string }; signedOut?: boolean }> {
   if (onShellHost(actor)) return shellBroker();
   const host = fileHost(actor, location.origin);
   if (!host || missedLately(host) || (retryAfter.get(host) ?? 0) > Date.now()) return {};
+  if (quiet && remoteWord.get(host) !== "ready") return {};
   const broker = remote.get(host) ?? frameRemote(host);
   if (!broker) return {};
   const hello = await hostBrokerHello(broker);

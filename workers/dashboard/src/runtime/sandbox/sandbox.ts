@@ -1,4 +1,5 @@
 import { frameVisibility } from "./frame-visibility";
+import { drawsWith, leavesKeyboard, NOT_IN_PICTURE, PICTURE_FLAGS } from "./picture";
 import { openSettings } from "../../shell/settings/open";
 import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
 import { authorLine } from "../../lib/publisher";
@@ -81,7 +82,7 @@ import { outage } from "../../../../../packages/app-bundle/src/swbn/range";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../lib/theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
-import { takeStoreBoot, type StoreBoot } from "../../lib/store-boot";
+import type { StoreBoot } from "../../lib/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "../../platform/storage/kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "../../lib/origins";
@@ -270,6 +271,8 @@ async function cloudRequest(
   looking: () => boolean = () => true,
   /** The press alto:install comes from. */
   press?: Press,
+  /** The frame only draws (picture.ts). */
+  picture = false,
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). Its title is the file's own, so a set-title is let go quietly.
@@ -656,7 +659,7 @@ async function cloudRequest(
     }
     case "alto:dbat-broker":
       // An app's own call to a file on another host, or to its server: that host's broker, framed here the first time.
-      return brokerHelloFor(await callActor(msg.to, liveFile?.actor));
+      return brokerHelloFor(await callActor(msg.to, liveFile?.actor), picture);
     case "alto:dbat-connect":
       // An app whose target's host refused its token (login_required, consent_required): "Connect <host>", then its
       // broker again. Only the shell's question and the host's own page: the app learns only whether to ask again.
@@ -921,6 +924,10 @@ interface LaunchOptions {
   liveFile?: LiveFile;
   /** The frame is a page another app shows (src/runtime/sandbox/embeds.ts): who, the selection there, and where its height goes. */
   embed?: EmbedOf;
+  /** The frame only draws (picture.ts): whatever else its app asks for isn't there. */
+  picture?: boolean;
+  /** Nor does it keep the keyboard. */
+  untouched?: boolean;
   /** The frame is the assistant's, in its panel: what it hears of what is in front (assistant.ts). No other frame has it. */
   front?: Front;
   /** Keeps the hosting tab awake while background work (AI stream, voice capture, prompts/pickers) runs. */
@@ -970,10 +977,10 @@ function frameIn(
   app: InstalledApp,
   embed: EmbedOf | undefined,
   on: InBox & { restart?(): void; key?(): void },
-  { hold, ...opts }: Pick<LaunchOptions, "startPath" | "liveFile" | "hold" | "front" | "persist">,
+  { hold, ...opts }: Pick<LaunchOptions, "startPath" | "liveFile" | "hold" | "front" | "persist" | "picture" | "untouched">,
 ) {
-  const preview = opts.persist === false;
-  const onAccess = preview || opts.front ? (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.") : undefined;
+  const { picture } = opts;
+  const onAccess = picture || opts.front ? (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.") : undefined;
   const handlers: LaunchHandlers = {
     onError: on.fail,
     onAppLoaded: () => on.loaded(true),
@@ -983,22 +990,20 @@ function frameIn(
     onAccess,
   };
   return keepOnBuild(app, (target, grants, counted) => {
-    const allow = frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
-    const early = preview ? takeStoreBoot(box, target, allow) : undefined;
-    const frame = early?.iframe ?? document.createElement("iframe");
+    const frame = document.createElement("iframe");
     frame.referrerPolicy = "no-referrer";
-    frame.title = preview && opts.liveFile ? liveFileTitle(opts.liveFile, target) : target.name;
-    if (preview) frame.tabIndex = -1;
-    frame.allow = allow;
-    if (!early) box.append(frame);
+    frame.title = picture && opts.liveFile ? liveFileTitle(opts.liveFile, target) : target.name;
+    if (picture) frame.tabIndex = -1;
+    frame.allow = picture ? "" : frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
+    box.append(frame);
     const liveFile = opts.liveFile && { ...opts.liveFile, did: target.bundleId };
     try {
-      return { frame, stop: launch(frame, target, handlers, { ...opts, liveFile, embed, hold: preview ? undefined : counted, early }) };
+      return { frame, stop: launch(frame, target, handlers, { ...opts, liveFile, embed, hold: picture ? undefined : counted }) };
     } catch (error) {
       frame.remove();
       throw error;
     }
-  }, { hold, gone: handlers.onHide, placeGone: on.placeGone, shows: preview, failed: (error) => on.fail(told(error).message) });
+  }, { hold, gone: handlers.onHide, placeGone: on.placeGone, shows: !!picture, failed: (error) => on.fail(told(error).message) });
 }
 
 /** The live file `find` names, opened in `box` as its tab runs it, with the person's role: Browse's file to use or app to try, and the assistant's home file. */
@@ -1109,7 +1114,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
         const { appId, liveFile } = fileShown(f);
         // The cloud holds a file of its own to reading. One on this device alone is its app's to write, so a press never reaches it.
         box.inert = !liveFile.actor;
-        return showFileIn(box, appId, liveFile, on);
+        return showFileIn(box, appId, liveFile, on, true);
       }
       if (isBrowseApp(app.bundleId) && address.startsWith(PICTURE)) return pictureIn(box, address.slice(PICTURE.length), on);
       if (isBrowseApp(app.bundleId) && address.startsWith(TRY)) {
@@ -1218,16 +1223,20 @@ function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): voi
  * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
  * to a host, and without the clipboard. Both are Alto's own pages, so it asks the file's app nothing: alto.embeddableFiles
  * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame
- * alone, kept nowhere, so showing a file doesn't open it. Answers what takes the frame away.
+ * alone, kept nowhere, so showing a file doesn't open it. It only draws (picture.ts). `reads`: the person may press and
+ * scroll in it (Info), so `box` is as its caller sets it. Answers what takes the frame away.
  */
-export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void }): Promise<() => void> {
+export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void }, reads = false): Promise<() => void> {
   const app = await appForLaunch(appId);
   if (!app) {
     on.fail("Its app is gone.");
     return () => {};
   }
   const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
-  return frameIn(box, app, embed, on, { liveFile, persist: false });
+  if (reads) return frameIn(box, app, embed, on, { liveFile, persist: false, picture: true });
+  // No press is meant for it, nor a key.
+  box.inert = true;
+  return frameIn(box, app, embed, on, { liveFile, persist: false, picture: true, untouched: true });
 }
 
 /**
@@ -1250,7 +1259,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onDrawn, onBlank, onAssistantKey }: LaunchHandlers,
-  { startPath, persist = true, covers = false, liveFile, embed, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
+  { startPath, persist = true, covers = false, liveFile, embed, picture = false, untouched = false, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
   let unseen = (_: Error) => {};
@@ -1290,7 +1299,7 @@ export function launch(
   };
   const askStarted = () => {
     // It is said over the page already (covers), and no press reaches it there.
-    if (problem === "needs-start" || problem === "needs-account") return;
+    if (picture || problem === "needs-start" || problem === "needs-account") return;
     if (performance.now() < quietUntil || !(pressedIn(iframe) || mayBePressed(toldAt))) return;
     quietUntil = Infinity;
     void presses.settled()
@@ -1340,9 +1349,11 @@ export function launch(
   /** Why what the app asks for isn't opened now: no press of the person's in its frame (`needs` says so), or over its limit. Synchronous, so the press still counts for the browser. */
   const refusal = (pressed: boolean, needs: string): { error: string; message: string } | undefined =>
     !pressed ? { error: "needs-user-gesture", message: needs } : !mayAct(app.id) ? { error: "rate-limited", message: RATE_LIMITED } : undefined;
+  /** Whether the person sees the frame, once they do; false when it stopped before. */
+  const shownYet = () => seen.then(() => true, () => false);
   // requestPermission, but a question waits till the person sees the frame (seen); an answer they gave doesn't.
   const ask = async (a: InstalledApp, cap: Capability) => {
-    if (!(await grantsOf(a.bundleId))[cap] && !(await seen.then(() => true, () => false))) return false;
+    if (!(await grantsOf(a.bundleId))[cap] && !(await shownYet())) return false;
     return requestPermission(a, cap);
   };
   // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
@@ -1720,6 +1731,7 @@ export function launch(
   /** What may be signed of their words in it (sign-words.ts). */
   const signs = declares(app.apis, "agents") && !embed ? new Signs() : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
+    if (picture && !drawsWith(type, data, event.ports, post)) return;
     presses.hear(event);
     post = visibility.track(data.id, post);
     if (type === "alto:pressed") {
@@ -1821,7 +1833,7 @@ export function launch(
         // what sharing takes, and a link of its own (alto:share-file) is made only for someone signed in.
         const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
         const actor = shares ? await moveIn() : undefined;
-        if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch, looked, press);
+        if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch, looked, press, picture);
         await openShare(app, actor, liveFile && (liveFile.title || app.name));
         if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");
         return {};
@@ -1986,7 +1998,7 @@ export function launch(
             },
             // The app's server made a model call the cloud refused: ask, or offer Settings or a higher limit.
             async (refused) => {
-              if (!(await seen.then(() => true, () => false))) return;
+              if (picture || !(await shownYet())) return;
               const a = await currentApp();
               // The account has no yes for it (a Reset on another device, say): read it again, then ask.
               if (refused === "ask") void refreshAccountGrants().then(() => requestPermission(a, "ai"));
@@ -2034,7 +2046,7 @@ export function launch(
             // The app asked to change who a file is shared with: the Share sheet opens for the person instead, through
             // alto.share()'s own gate (the person's click in this frame, one of this app's files), never around it.
             (liveWorker) => {
-              if (!clickedIn(iframe)) {
+              if (picture || !clickedIn(iframe)) {
                 pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
                 return;
               }
@@ -2099,10 +2111,11 @@ export function launch(
           const stop = serveAi(port, a.bundleId, {
             allowed: async () => {
               mustDeclare(a, "ai", (m) => new CapabilityError("not-declared", m));
-              return ask(a, "ai");
+              // Out of sight, as a hover on its tab starts it, it waits also where it is allowed.
+              return (await shownYet()) && ask(a, "ai");
             },
             onNotConfigured: () => askToSetUpAi(a),
-            onOtherProvider: async () => (await seen.then(() => true, () => false)) && askInstead(a),
+            onOtherProvider: async () => (await shownYet()) && askInstead(a),
             onOverLimit: () => askToRaiseLimit(a),
             hold,
             ended: () => {
@@ -2136,7 +2149,7 @@ export function launch(
             a.bundleId,
             async () => {
               mustDeclare(a, "microphone", (m) => new CapabilityError("not-declared", m));
-              return ask(a, "microphone");
+              return (await shownYet()) && ask(a, "microphone");
             },
             hold,
             ended,
@@ -2167,6 +2180,7 @@ export function launch(
             throw new ConnectionError("not-declared", provider ? PROVIDER_REFUSALS[provider]["not-declared"] : "This app doesn't declare alto.connections in its manifest, so Alto keeps no connections for it.");
           }
           if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", words ? `Sign in to ${cloudWord()} and connect ${words.name} in Settings.` : `Sign in to ${cloudWord()} first.`);
+          if (op !== "list") await seen;
           if (op === "list") {
             reply({ connections: await connectionList(a.bundleId, declared) });
           } else if (op === "add") {
@@ -2442,7 +2456,9 @@ export function launch(
       visibility.documentLoaded();
     },
     onAppLoad: visibility.loaded,
+    ...(picture && { flags: PICTURE_FLAGS }),
     refuseOpen: () => {
+      if (picture) return NOT_IN_PICTURE;
       if (presses.here()) return refusal(true, NEEDS_OPEN_GESTURE);
       const likely = !TELLS_PRESS && (clickedIn(iframe) || mayBePressed(toldAt));
       return likely && performance.now() < linksQuiet ? { error: "rate-limited", message: LINKS_QUIET } : refusal(likely, NEEDS_OPEN_GESTURE);
@@ -2537,6 +2553,7 @@ export function launch(
 
   if (persist) noteOpen(app.id, abort.signal);
   const unmark = markRunning(app.id);
+  const offKeyboard = untouched ? leavesKeyboard(iframe) : undefined;
   const mine = appFrames.get(app.id) ?? new Set<HTMLIFrameElement>();
   appFrames.set(app.id, mine.add(iframe));
   return () => {
@@ -2551,6 +2568,7 @@ export function launch(
     stopMove?.();
     stopChecking?.();
     unmark();
+    offKeyboard?.();
     offApps();
     agentsWatch.unwatch();
     offSelection?.();
