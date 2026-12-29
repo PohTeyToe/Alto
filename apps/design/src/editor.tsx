@@ -54,7 +54,7 @@ type Props = {
 type ModalState =
   | { kind: "import-pages" }
   | { kind: "image"; target?: Layer }
-  | { kind: "jsx"; code: string }
+  | { kind: "jsx" }
   | { kind: "preview" }
   | { kind: "code" }
   | { kind: "library"; section: LibrarySection };
@@ -79,6 +79,7 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
   const [modal, open] = useState<ModalState>();
   const [focus, center] = useState<{ id: string }>();
   const [removing, remove] = useState<{ ids: string[]; revision: number }>();
+  const [jsx, setJsx] = useState("");
   const [busy, setBusy] = useState(false);
   const all = layers(doc.boards);
   const selected = selectedIds[0] ? all.find((n) => n.id === selectedIds[0]) : undefined;
@@ -163,6 +164,7 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
       return false;
     }
     if (modal?.kind === "image" || modal?.kind === "jsx") close();
+    if (modal?.kind === "jsx") setJsx("");
     return true;
   }
   const create = (s: typeof sizes[number]) => void add([artboard(doc, s.name, s.width, s.height)], null);
@@ -271,7 +273,7 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
     <Sub label="Kit">{items.slice(2).map((item, i) => <Item key={item.kind} onSelect={() => insertItem(i + 2)}>{item.name}</Item>)}</Sub>
     {components.length > 0 && <Sub label="Instance">{components.map((node) => <Item key={node.id} onSelect={() => void add([make("instance", node.name, { source: node.id })])}>{node.name}</Item>)}</Sub>}
     <Line />
-    <Item onSelect={() => open({ kind: "jsx", code: "" })}>Insert JSX…</Item>
+    <Item onSelect={() => open({ kind: "jsx" })}>Insert JSX…</Item>
     <Item onSelect={() => open({ kind: "import-pages" })}>Import pages…</Item>
     <Item onSelect={() => open({ kind: "library", section: "Tokens" })}>Tokens and data…</Item>
   </Menu>;
@@ -281,7 +283,7 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
       <h2>{canEdit ? "Choose an artboard to start" : "No artboards yet"}</h2>
       {canEdit && <>
         <CreateTiles label="New artboard" tiles={sizes.map((s) => ({ label: s.name, icon: s.icon, color: s.color, sketch: s.sketch, onClick: () => create(s) }))} />
-        <button type="button" className="muted-btn" onClick={() => open({ kind: "jsx", code: "" })}>Insert JSX</button>
+        <button type="button" className="muted-btn" onClick={() => open({ kind: "jsx" })}>Insert JSX</button>
       </>}
     </div> : <Canvas {...{ state, views, people, selected, edit, focus }} canEdit={canEdit} extra={ids.slice(1)} hand={hand || space} left={leftRoom} right={rightRoom} select={(id, multi) => pick(id, !narrow, multi)} inspect={() => inspect(true)} />}
     <FileBar open={{ file: worker.id, people, canEdit, run, items: () => <Item icon={Download01Icon} onSelect={backup}>Download design</Item> }}
@@ -327,7 +329,7 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
     {canEdit && modal?.kind === "image" && <Dialog open onOpenChange={(v) => !v && close()} title={modal.target ? "Replace image" : "Insert an image"}>
       <FileInput label="Image" accept={["image/png", "image/webp", "image/jpeg", "image/gif"]} value={[]} onChange={([file]) => file && image(file, modal.target)} />
     </Dialog>}
-    {canEdit && modal?.kind === "jsx" && <Import doc={doc} parent={parent} jsx={modal.code} change={(code) => open({ kind: "jsx", code })} close={close} insert={(nodes, ops, separate) => add(nodes, separate ? null : parent?.id ?? null, ops)} />}
+    {canEdit && modal?.kind === "jsx" && <Import doc={doc} parent={parent} jsx={jsx} change={setJsx} close={close} insert={(nodes, ops, separate) => add(nodes, separate ? null : parent?.id ?? null, ops)} />}
     {board && modal?.kind === "preview" && <Dialog open title={board.name} width={1490} onOpenChange={(v) => !v && close()}><Preview doc={doc} board={board} /></Dialog>}
     {board && modal?.kind === "code" && <Dialog open title="Export React" width={740} about={"Copy " + (selected ?? board).name + " or download the full " + board.name + " prototype with linked screens."} onOpenChange={(v) => !v && close()}
       foot={<><button type="button" className="outline-btn" onClick={() => void run(png)}>Download PNG</button><button type="button" className="solid-btn" disabled={busy} onClick={() => {
