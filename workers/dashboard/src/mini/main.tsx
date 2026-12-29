@@ -107,12 +107,20 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
       setTitle(undefined);
     }
   }
+  // Without network nobody can be read as signed out, and a sign-out begun in another tab reaches this page only as its
+  // note (signing-out.ts): from then on nothing of theirs shows here, a page from a kept copy least of all.
+  const noted = useSyncExternalStore(onNoted, () => signOutNoted()?.user);
+  /** Alto can't be reached to say who is signed in. */
+  const away = account.status === "unavailable" && !!account.unreachable;
+  // For whom a file is looked for: who is signed in, or, with nobody to ask, who was here last (as the frame starts for them
+  // then, `known`): what this device has of the address is found without network too, and what it hasn't says so.
+  const seeker = somebody ?? (away && noted === undefined ? owner : undefined);
   // No file known for them here: found, or made where the app makes its own. Its code comes only then.
   const looking = !view;
   useEffect(() => {
-    if (!looking || !somebody) return;
+    if (!looking || !seeker) return;
     let gone = false;
-    clearOthers(somebody);
+    clearOthers(seeker);
     void import("./find")
       .then((m) => m.findFile(app, readAddress(app, location), turn > 0))
       .then((found) => !gone && setView(found ? { open: found } : { none: true }))
@@ -123,16 +131,13 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
         setView({ problem: e instanceof Error ? e.message : String(e) });
       });
     return () => void (gone = true);
-  }, [looking, somebody, turn]);
+  }, [looking, seeker, turn]);
   useEffect(() => {
     const other = (e: Event) => setView({ open: { id: (e as CustomEvent<string>).detail } });
     window.addEventListener(OPEN_HERE, other);
     return () => window.removeEventListener(OPEN_HERE, other);
   }, []);
   useEffect(() => void (document.title = title && title !== app.name ? `${title} · ${app.name}` : app.name), [title]);
-  // Without network nobody can be read as signed out, and a sign-out begun in another tab reaches this page only as its
-  // note (signing-out.ts): from then on nothing of theirs shows here, a page from a kept copy least of all.
-  const noted = useSyncExternalStore(onNoted, () => signOutNoted()?.user);
   const signedOut = account.status === "signed-out" || (account.status === "unavailable" && (!account.unreachable || noted !== undefined));
   return (
     <div className="mini">
@@ -140,6 +145,8 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
         <Mark />
         {signedOut ? (
           <Says title={app.name} text={`Sign in to use ${app.name}. It keeps your files in your account.`} act="Sign in" onAct={signInHere} />
+        ) : away && !seeker ? (
+          <Says title={app.name} text="Alto can't reach your account right now." act="Try again" onAct={() => void loadAccount(true)} />
         ) : view && "problem" in view ? (
           <Says title={`${app.name} can't open`} text={view.problem} act="Try again" onAct={() => (setTurn((n) => n + 1), setView(undefined))} other="Open Alto" onOther={openAlto} />
         ) : view && "none" in view ? (
