@@ -100,13 +100,14 @@ function unchecked(text: string): string[] {
     }
     items = items.filter((start) => start <= indent);
     if (list) items.push(columns(list));
-    const marker = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(line.slice(list?.length ?? 0))?.[1];
+    const content = line.slice(list?.length ?? 0);
+    const marker = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(content)?.[1];
     if (marker) {
       // A fence on a line of its own, four or more columns in from what holds it, closes as deep as it opened.
       const holds = items.at(-1) ?? 0;
       fence = { marker, indent: holds, from: !list && indent - holds >= 4 ? indent : holds };
-    } else {
-      const item = /^\s*(?:[-*+]|\d+[.)])\s+\[\s\]\s+(.+)$/.exec(line)?.[1].trim();
+    } else if (list) {
+      const item = /^\s*\[\s\]\s+(.+)$/.exec(content)?.[1].trim();
       if (item) tasks.push(item);
     }
   }
