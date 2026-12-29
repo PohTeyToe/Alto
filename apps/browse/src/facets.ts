@@ -43,7 +43,7 @@ const DATES: [string, string] = ["Newest first", "Oldest first"];
 
 /** Who an app is by, without Alto's ✓. */
 export const authorIn = (entry: Entry) => (entry.kind === "app" ? entry.app.by?.replace(/^by /, "").replace(/ ✓$/, "") : entry.kind === "draft" ? "You" : undefined);
-export const categoryOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.category ?? undefined) : undefined);
+const categoryOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.category ?? undefined) : undefined);
 /** How an app stands with its updates, in a word or two. */
 export const updateWord = (u: AppUpdates) => (u.address ? "Follows its address" : !u.mode ? "None" : u.available ? "Update ready" : u.error ? "Check failed" : u.status || u.lastCheck ? "Up to date" : "Not checked yet");
 
@@ -86,7 +86,7 @@ export type Filter = { [by in FilterBy]?: string[] };
 export const NO_FILTER: Filter = {};
 export const filters = (f: Filter) => Object.values(f).some((chosen) => chosen.length > 0);
 
-export interface Choice {
+interface Choice {
   value: string;
   label: string;
   icon?: string;
@@ -94,7 +94,7 @@ export interface Choice {
   person?: { name: string; image?: string };
 }
 /** Something to filter by. `of`: what it says of a thing, nothing where it has nothing to say. `order`: its choices', else they go by name. */
-export interface Facet {
+interface Facet {
   by: FilterBy;
   label: string;
   of: (entry: Entry) => Choice[];

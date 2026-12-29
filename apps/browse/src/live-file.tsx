@@ -26,7 +26,7 @@ function useCovered(slot: RefObject<HTMLElement | null>) {
 }
 
 /**
- * The file itself, live, in its own app: at its key after "see:" only to see (files.ts seenAt), after "use:" to use (opensHere). Alto lays
+ * The file itself, live, in its own app: at its key after "see:" only to see (seenAt), after "use:" to use (opensHere). Alto lays
  * that app's page over this one, so it steps aside for a menu or a dialog, or while `away`, and it starts once the panel
  * is still and the person has stopped on the file (`wait`). Aside it keeps its size, so its page doesn't move.
  */

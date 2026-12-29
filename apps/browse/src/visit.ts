@@ -5,7 +5,7 @@ import { type Had } from "./browse-context";
 /**
  * The place Browse's address names: Library, Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there, and Alto takes a
  * running one there, as it opens a folder on Home. The address follows the person, so a reload is where they were. A
- * folder that is gone by then is its host's top, or Library (files.ts nearest).
+ * folder that is gone by then is its host's top, or Library (nearest).
  */
 export function placeAt(): Place {
   const at = new URLSearchParams(location.search);

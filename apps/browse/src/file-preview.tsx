@@ -11,7 +11,7 @@ import { useBrowse } from "./browse-context";
 import { Glyph } from "./entry-parts";
 import { LiveFile } from "./live-file";
 
-/** A file as it is now, at `address` (files.ts seenAt). What draws it is named: a file goes by its app nowhere else in sight. */
+/** A file as it is now, at `address` (seenAt). What draws it is named: a file goes by its app nowhere else in sight. */
 export function FilePreview({ entry, address }: { entry: FileEntry; address: string }) {
   const b = useBrowse();
   const { app } = entry.file;

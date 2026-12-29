@@ -152,7 +152,7 @@ export function useBrowseActions({
         kind: "name",
         title: `${had ? "Edit" : "Rename"} ${was}`,
         value: was,
-        look: had,
+        field: had ? { kind: "folder", look: had } : { kind: "plain" },
         action: had ? "Save" : "Rename",
         done: async (name, look = {}) => {
           if (name === was && (look.color ?? "") === (had?.color ?? "") && (look.icon ?? "") === (had?.icon ?? "")) return undefined;
@@ -320,7 +320,7 @@ export function useBrowseActions({
           kind: "name",
           title: here ? "New folder" : `New folder on ${keeps.label}`,
           value: "Untitled folder",
-          look: keepsLooks(index!, keeps.id) ? {} : undefined,
+          field: keepsLooks(index!, keeps.id) ? { kind: "folder", look: {} } : { kind: "plain" },
           action: "Create",
           done: async (name, look) => {
             try {
@@ -347,8 +347,11 @@ export function useBrowseActions({
         kind: "name",
         title: "Custom feed URL",
         value,
-        address: `${app.name} gets its updates from this feed instead. Alto still checks that they are signed by its publisher.`,
-        like: "https://example.com/app/updates.json",
+        field: {
+          kind: "feed",
+          about: `${app.name} gets its updates from this feed instead. Alto still checks that they are signed by its publisher.`,
+          placeholder: "https://example.com/app/updates.json",
+        },
         action: "Use feed",
         done: (url) => done(url).then(() => undefined, why),
       })) satisfies Browse["askFeed"],
@@ -357,9 +360,7 @@ export function useBrowseActions({
         kind: "name",
         title: "Custom spend limit",
         value,
-        address: customLimitText(app.name),
-        like: "10",
-        dollars: true,
+        field: { kind: "dollars", about: customLimitText(app.name), placeholder: "10" },
         action: "Set limit",
         done: (dollars) => done(Number(dollars.replace(/[$,\s]/g, ""))).then(() => undefined, why),
       })) satisfies Browse["askLimit"],
@@ -372,7 +373,7 @@ export function useBrowseActions({
               kind: "name",
               title: "Add location",
               value: "",
-              address: "Connect a server that runs Alto. You'll sign in there, then its files show up in Library.",
+              field: { kind: "location", about: "Connect a server that runs Alto. You'll sign in there, then its files show up in Library." },
               action: "Continue",
               done: async (address) => {
                 try {

@@ -9,7 +9,7 @@ answerWith((key) => alto.files.openInApp(key));
 
 /** Where the pane is: Library, which is everything, Trash, or a folder on a host ("" is the host's top). */
 export type Place = { at: "library" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
-export type FolderPlace = Extract<Place, { at: "folder" }>;
+type FolderPlace = Extract<Place, { at: "folder" }>;
 
 /** The apps here. Undefined from an older shell, which says neither them nor what is on Home. */
 export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).apps;
@@ -21,7 +21,7 @@ export const saysFrom = (index: FileIndex, entries: Entry[]) => !entries.length 
 /** Whether an app's icon can be put on Home, or taken off. */
 export const homeable = (index: FileIndex, app: ListedApp) => movesAppsHome(index) && !app.tucked;
 /** An app being made here (the shell's `drafts`, in no SDK type yet). */
-export interface ListedDraft {
+interface ListedDraft {
   /** What alto.files.openInApp() opens it by. */
   key: string;
   name: string;
@@ -32,7 +32,7 @@ export interface ListedDraft {
   added?: true;
 }
 /** The drafts here. Undefined from an older shell, which doesn't say. */
-export const draftsOf = (index: FileIndex) => (index as { drafts?: ListedDraft[] }).drafts;
+const draftsOf = (index: FileIndex) => (index as { drafts?: ListedDraft[] }).drafts;
 /** Whether files from the person's computer can be put here (its `uploads`, in no SDK type yet). */
 export const takesUploads = (index: FileIndex) => (index as { uploads?: true }).uploads === true;
 /** Puts one there, under `id`, which the two below ask about while it goes. Answers its key. */
@@ -101,13 +101,13 @@ const folderEntry = (folder: IndexedFolder): Entry => ({ id: folderId(folder.hos
  * be. Undefined for one that answered, and from a shell that says nothing of it (it waits for every host).
  */
 export const stateOf = (index: FileIndex, host: string) => (index.hosts.find((h) => h.id === host) as { state?: "loading" | "unreachable" } | undefined)?.state;
-export const hostsThat = (index: FileIndex, state: "loading" | "unreachable") => index.hosts.filter((h) => stateOf(index, h.id) === state);
+const hostsThat = (index: FileIndex, state: "loading" | "unreachable") => index.hosts.filter((h) => stateOf(index, h.id) === state);
 
 /** Whether who is in the shared files is still being asked (the shell's `peopleComing`, in no SDK type yet): the files are all here. */
 export const peopleComing = (index: FileIndex) => (index as { peopleComing?: true }).peopleComing === true;
 
 /** The same for what a place, or a search, shows: a folder's host alone, else every host. Trash is read apart from them (trashUnread). */
-export const missingFrom = (index: FileIndex, place: Place, query: string, state: "loading" | "unreachable") => hostsThat(index, state).filter((h) => shows(place, query, h.id));
+const missingFrom = (index: FileIndex, place: Place, query: string, state: "loading" | "unreachable") => hostsThat(index, state).filter((h) => shows(place, query, h.id));
 const shows = (place: Place, query: string, host: string) => place.at !== "trash" && (!!query || place.at === "library" || host === place.host);
 
 /** Whether there is a Trash here: a guest has none. */
@@ -242,7 +242,7 @@ export const keepsLooks = (index: FileIndex, host: string) => (index.hosts.find(
 export const fileEntry = (file: IndexedFile): Entry => ({ id: `file:${file.key}`, kind: "file", name: file.title, file });
 const appEntry = (app: ListedApp): Entry => ({ id: app.key, kind: "app", name: app.name, app });
 /** The apps here. */
-export const appEntries = (index: FileIndex) => (appsOf(index) ?? []).map(appEntry);
+const appEntries = (index: FileIndex) => (appsOf(index) ?? []).map(appEntry);
 const draftEntries = (index: FileIndex) => (draftsOf(index) ?? []).map((draft): Entry => ({ id: draft.key, kind: "draft", name: draft.name, draft }));
 const counts = new WeakMap<FileIndex, Map<string, number>>();
 function count(index: FileIndex, key: string) {
@@ -439,7 +439,7 @@ export const picturedAt = (index: FileIndex, f: IndexedFile): string | undefined
 export const changedAt = (f: IndexedFile) => (f as { updated?: number }).updated;
 
 /** Someone in a shared file: their account's name and picture, and what they may do in it. */
-export interface Person {
+interface Person {
   name: string;
   image?: string;
   role: "owner" | "editor" | "viewer";

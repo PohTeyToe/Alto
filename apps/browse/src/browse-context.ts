@@ -62,7 +62,7 @@ export interface Browse {
   query: string;
   /** What is shown: what the filter lets through, in order. */
   entries: Entry[];
-  /** Where the found ones are that share a name with another, by id (files.ts namesakes). */
+  /** Where the found ones are that share a name with another, by id (namesakes). */
   namesakes: ReadonlyMap<string, string> | undefined;
   /** How many there are without the filter. */
   total: number;
