@@ -8,7 +8,7 @@ import { readUsage, type Usage } from "./use-usage";
 
 const Line = () => <div className="h-px mx-2 my-1 bg-(color:--kit-line)" role="separator" />;
 
-/** What the usage ring shows once it is pressed (Usage.tsx), as the kit's UsageRing has it (alto-ui/kit/account.tsx): a bar for each thing with a limit, a line for each without, and where they are managed. */
+/** What the usage ring shows once it is pressed (usage.tsx), as the kit's UsageRing has it (alto-ui/kit/account.tsx): a bar for each thing with a limit, a line for each without, and where they are managed. */
 export function UsagePanel({ anchor, usage, onClose }: { anchor: RefObject<HTMLButtonElement | null>; usage: Usage | undefined; onClose: () => void }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {

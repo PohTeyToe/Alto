@@ -1,6 +1,6 @@
 // What the signed-in person uses of what Alto gives them and of what they set themselves: their storage in the Alto
 // cloud, and what AI cost them today by app against each app's daily limit. One reading for the page, which the ring in
-// the sidebar and the one in a page's corner (Usage.tsx) both show.
+// the sidebar and the one in a page's corner (usage.tsx) both show.
 import { useEffect, useSyncExternalStore } from "react";
 import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
 import { limitMicros } from "../../../../../packages/ai/src/limits";

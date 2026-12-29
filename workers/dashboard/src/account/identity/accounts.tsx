@@ -58,7 +58,7 @@ let answer: Promise<string | undefined> | undefined;
 const CUSTOM = "+";
 
 /**
- * Accounts, a dialog of its own (Manage accounts in Alto's menu, shell/header/HeaderMenus.tsx): every account this shell is signed in to, on the Alto
+ * Accounts, a dialog of its own (Manage accounts in Alto's menu, shell/header/header-menus.tsx): every account this shell is signed in to, on the Alto
  * Cloud and on other hosts, and Add account, a menu at its top. An account's row opens its settings in a panel, which
  * slides in over the list. Apps and their files keep working
  * with the account on their own host; new files go to the default one. Layout opens it, and Search at a `setting` in it.
@@ -517,7 +517,7 @@ const StorageMeter = ({ label, use, children }: { label: string; use: StorageUse
 /** Where the person's name and photo are changed: their sign-in account. */
 const PROFILE_AT = "https://accounts.assistant-ui.com/account";
 
-/** What somebody who enters the person's handle to invite them gets, asked for as they ask (ShareSheet.tsx). None while it can't be read. */
+/** What somebody who enters the person's handle to invite them gets, asked for as they ask (share-sheet.tsx). None while it can't be read. */
 function SeenByRow({ handle, email }: { handle: string; email: string }) {
   const [seen, setSeen] = useState<Awaited<ReturnType<typeof personByHandle>>>();
   useEffect(() => {

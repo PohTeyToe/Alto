@@ -1,6 +1,6 @@
 // A sign-in that didn't finish: aui-auth sends the browser to /?error=<code> (worker.ts errorPath), whether its own way
 // back failed or accounts sent the error. Taken out of the address as the page starts; the shell says it, with Sign in
-// (account/sign-in/SignInProblem.tsx). A link can write any code, so only the words here are ever shown.
+// (account/sign-in/sign-in-problem-dialog.tsx). A link can write any code, so only the words here are ever shown.
 import { backTo, cameBack } from "./sign-in";
 
 const AWAY = "Alto can't reach the sign-in service right now. Try again in a moment.";

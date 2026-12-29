@@ -1,5 +1,5 @@
 // The accounts this shell is signed in to, one list for the shell (Manage
-// accounts, src/account/identity/Accounts.tsx): the Alto Cloud sign-in (src/account/session.ts)
+// accounts, src/account/identity/accounts.tsx): the Alto Cloud sign-in (src/account/session.ts)
 // and one account per other host (src/runtime/live-workers/saved-hosts.ts). Apps
 // never see it, but for Alto's own file apps, which are told the first one's name, picture and host (files-app.ts
 // allFiles): each file names its host, and the shell sends its requests with that host's credential.
