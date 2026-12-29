@@ -11,7 +11,7 @@ import type { Env, Ctx } from "../env";
  */
 export function noteRefusedSignIn(request: Request, session: { accessToken: string }, env: Env, ctx: Ctx): void {
   if (!env.CLOUD) return;
-  const note = new Request(new URL("/api/cloud/me", request.url), { headers: { Authorization: `Bearer ${session.accessToken}`, ...gateHeaders(env) } });
+  const note = new Request(new URL("/api/cloud/me", request.url), { headers: { Authorization: `Bearer ${session.accessToken}`, ...gateHeaders(env) }, redirect: "manual" });
   ctx.waitUntil(env.CLOUD.fetch(note).then((r) => r.body?.cancel(), () => {}));
 }
 

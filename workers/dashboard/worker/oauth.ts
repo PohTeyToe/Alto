@@ -43,7 +43,7 @@ export async function oauth(request: Request, env: Env): Promise<Response> {
   if (counted && !(await counted.limit({ key: ipKey(ip) })).success) {
     return Response.json({ error: "too_many_requests", error_description: "Too many requests from here; try again in a minute." }, { status: 429, headers: { ...cors, "Retry-After": "60", "Cache-Control": "no-store" } });
   }
-  const res = await env.CLOUD.fetch(new Request(new URL(target, url.origin), { method: request.method, headers, body: isWrite(request) ? request.body : undefined }));
+  const res = await env.CLOUD.fetch(new Request(new URL(target, url.origin), { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
   const out = new Response(res.body, res);
   for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
   return out;

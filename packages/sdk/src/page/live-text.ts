@@ -219,7 +219,9 @@ export async function liveText(): Promise<LiveText | undefined> {
 /**
  * The link of the file this frame runs, when it was shared by one before: anyone with the link opens the file and edits
  * it live, with no sign-in, and alto.liveText() connects to it. Alto makes no new link of this kind any more: for any
- * other file it rejects with code "no-new-links", and a message for the person. Share with alto.share() instead.
+ * other file it rejects with code "no-new-links", and a message for the person. Share with alto.share() instead. A
+ * file still in the browser of somebody signed in, in an app with `movesIn`, goes to their files first: Alto opens its
+ * own Share sheet for it, and this rejects with code "moved".
  */
 export async function shareFile(data: string): Promise<{ url: string; created: boolean }> {
   return ask("alto:share-file", { data }, 30_000);

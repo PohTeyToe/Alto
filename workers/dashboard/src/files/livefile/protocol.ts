@@ -35,7 +35,7 @@ export const FILE_KEY_HEADER = "x-alto-file-key";
 export const MAX_FILE_BYTES = 512 * 1024;
 /** One WebSocket message: the text plus its JSON envelope and escapes. */
 const MAX_MESSAGE_BYTES = 1024 * 1024;
-/** New files per client IP (IPv6: per /64), per hour and per day. */
+/** What one client IP (IPv6: per /64) may make per hour and per day, where the caller names no limits of its own: uploads of apps' secrets. */
 const CREATES_PER_HOUR = 30;
 const CREATES_PER_DAY = 200;
 /** A file nobody opened for this long is deleted. */
@@ -92,11 +92,11 @@ export function liveFileUrl(origin: string, id: string, key?: string): string {
   return `${origin}/f/${id}${key ? `#k=${key}` : ""}`;
 }
 
-// --- Creation limits: a sliding window of creation times per client
+// --- Creation limits: a sliding window of creation times per client (the cloud's FileQuota)
 
 /**
- * Whether one more file may be made now, given earlier creation times. Returns
- * the times to keep (the last day's, plus this one when allowed). `most`: a live file's limits by default.
+ * Whether one more may be made now, given earlier creation times. Returns
+ * the times to keep (the last day's, plus this one when allowed). `most`: the limits, else those above.
  */
 export function allowCreate(times: number[], now: number, most = { hour: CREATES_PER_HOUR, day: CREATES_PER_DAY }): { ok: boolean; times: number[]; retryAfter?: number } {
   const day = now - 24 * 60 * 60 * 1000;

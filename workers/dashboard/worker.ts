@@ -180,6 +180,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     }
     const flow = cookieOf(request.headers.get("cookie"), FLOW_COOKIE);
     res = await cloud(new Request(new URL(`/api/cloud${pathname}${requestUrl.search}`, requestUrl), request), env, ctx, flow ? { [DBCR_FLOW_HEADER]: flow } : {});
+    // A start answers a way on (302: to the provider, or back to the shell with why not) or the cloud's own page of why
+    // not (400). Anything else means that nobody can sign in this way: an error in the log, with the status alone.
+    if (pathname.endsWith("/start") && res.status !== 302 && res.status !== 400) console.error("dbcr-start", res.status);
     signInPage = true;
   } else if (pathname === "/.well-known/apple-app-site-association") {
     // Which iPhone apps are ours: iOS gives a sign-in's last address to no other (handoff.ts NATIVE_APPS).

@@ -391,11 +391,11 @@ export const alto = {
   },
   /**
    * The live file this frame runs, connected: load with loaded(), write with
-   * save(), hear others with onChange(). Undefined when the file is not live
-   * (see shareFile()).
+   * save(), hear others with onChange(). Undefined when the file has no link
+   * of that kind, made before Alto stopped making them (see shareFile()).
    */
   liveText,
-  /** Moves this frame's file to the cloud as a live file; resolves to its link. */
+  /** The link of this frame's file, when it was shared by one before. Alto makes no new one: any other file rejects ("no-new-links"). Share with alto.share(). */
   shareFile,
   /**
    * The live file this frame runs; undefined when this frame was opened without a file. In an app with LiveWorkers

@@ -1282,8 +1282,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (sec && request.method === "POST") {
       const did = didIn(sec[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      // An app's secrets have a size of their own (secrets.ts), but anyone can make apps: so many uploads per network,
-      // as live files, in a count apart from theirs. No address: a dashboard a deploy behind, for some minutes.
+      // An app's secrets have a size of their own (secrets.ts), but anyone can make apps: so many uploads per network
+      // (FileQuota's own limits). No address: a dashboard a deploy behind, for some minutes.
       const ip = request.headers.get(CLIENT_IP_HEADER);
       const quota: { ok: boolean; retryAfter?: number } = ip === null ? { ok: true } : await this.ctx.exports.FileQuota.getByName(`secrets:${ipBucket(ip)}`).take();
       if (!quota.ok) {
@@ -1363,7 +1363,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       log,
     });
     if (oauth) return oauth;
-    // A live file has no owner: the link's key is the credential, so opening one takes no sign-in. Making one does (below).
+    // A live file has no owner: the link's key is the credential, so opening one takes no sign-in. None is made any more (below).
     const file = await liveFileRoute(request, path, this.ctx.exports);
     if (file) return file;
     // Host-owned sign-in (oauth/sign-in.ts): the provider sends the person's browser back here with the code for an app's

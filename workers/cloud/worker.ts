@@ -24,7 +24,7 @@
 //   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai/account.ts)
 //   GithubAccount   one per user: their connections (ConnectionsAccount, connections/account.ts)
 //   LiveFile        one per live file: no owner, the link is the key; text + live sync (livefile.ts)
-//   FileQuota       one per client IP and kind: how many live files, or drafts without an account, it made lately (livefile.ts)
+//   FileQuota       one per client IP and kind: how many uploads of apps' secrets, or drafts without an account, it made lately (livefile.ts)
 //   Guest           one per browser with drafts and no account: which they are, and their end (guest.ts)
 //   GuestCount      one: how many of those drafts there are (guest.ts)
 //   HookRelay       one per webhook relay: deliveries waiting for a personal host (relay.ts)

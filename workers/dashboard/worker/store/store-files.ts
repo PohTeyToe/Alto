@@ -91,7 +91,7 @@ export async function storeUpload(request: Request, env: Env): Promise<Response>
   const headers = new Headers();
   const length = request.headers.get("content-length");
   if (length) headers.set("content-length", length);
-  return env.CLOUD.fetch(new Request(new URL(`/api/cloud/store/${encodeURIComponent(did)}${parts}${url.search}`, url.origin), { method: request.method, headers, body: request.body }));
+  return env.CLOUD.fetch(new Request(new URL(`/api/cloud/store/${encodeURIComponent(did)}${parts}${url.search}`, url.origin), { method: request.method, headers, body: request.body, redirect: "manual" }));
 }
 
 /**
