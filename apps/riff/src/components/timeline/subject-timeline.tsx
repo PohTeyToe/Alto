@@ -1,10 +1,10 @@
 import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Segment } from "@shared/protocol";
+import type { Segment } from "../../../shared/protocol";
 import { copyText } from "alto-ui/clipboard";
 import { cn } from "alto-ui";
-import { pointsAsMarkdown } from "@/export/export";
-import { formatOffset } from "@/format";
+import { pointsAsMarkdown } from "../../export/export";
+import { formatOffset } from "../../format";
 import type { TimelineBlock, TranscriptTarget } from "./build-timeline";
 import { buildLanes, type LaneRow } from "./lanes";
 import { fadeUnlessHovered, LANE, LaneGraph, type Lanes, ROW } from "./lane-graph";

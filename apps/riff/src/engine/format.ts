@@ -1,4 +1,4 @@
-import { DEFAULT_SPEAKER_NAME, speakerLabel, type Utterance } from "@shared/protocol.ts";
+import { DEFAULT_SPEAKER_NAME, speakerLabel, type Utterance } from "../../shared/protocol.ts";
 import { formatOffset } from "../format.ts";
 
 export function formatSegments(segments: Utterance[]) {

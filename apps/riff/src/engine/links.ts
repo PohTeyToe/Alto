@@ -1,4 +1,4 @@
-import type { Segment, SubjectsFile, Utterance } from "@shared/protocol.ts";
+import type { Segment, SubjectsFile, Utterance } from "../../shared/protocol.ts";
 import type { Stamp } from "./subjects-file.ts";
 
 const STOP_WORDS = new Set(

@@ -14,7 +14,7 @@
 // still go through.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isRetryable } from "alto-ui/retry";
-import type { SessionState, Utterance } from "@shared/protocol";
+import type { SessionState, Utterance } from "../../shared/protocol";
 import { deviceKept, finished, type Heard, heardId, type Kept, loadHeard, NewerCopy, tx } from "./kept.ts";
 import { moveIn, openFile } from "./move-in.ts";
 import { restoreSessionState, Session } from "./session.ts";

@@ -1,7 +1,7 @@
 import { deviceDb } from "alto-ui/device-db";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { assemble, batches, diff, fromItems, type Items, toItems } from "../../shared/file-state";
-import type { Segment, SessionState, Utterance } from "@shared/protocol";
+import type { Segment, SessionState, Utterance } from "../../shared/protocol";
 
 export const tx = deviceDb("riff", "recordings");
 

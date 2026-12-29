@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-import { useIsMobile } from "@/hooks/use-mobile"
+import { useIsMobile } from "../../hooks/use-mobile"
 import { Button, cn } from "alto-ui";
 import {
   Sheet,
@@ -10,7 +10,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
+} from "./sheet"
 import { PanelLeftIcon } from "lucide-react"
 
 const SIDEBAR_WIDTH_MOBILE = "18rem"

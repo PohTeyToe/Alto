@@ -1,8 +1,8 @@
 import { ArrowUp, Loader2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import type { AgentRun } from "@shared/protocol";
+import type { AgentRun } from "../../shared/protocol";
 import { Button } from "alto-ui";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useIsMobile } from "../hooks/use-mobile";
 
 /**
  * Tells the agent what to do with the map, such as "clean up the whole map" or "merge the two hiring subjects". A

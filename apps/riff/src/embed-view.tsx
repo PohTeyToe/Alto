@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { MapLayout } from "@/components/map-layout";
-import { SubjectTimeline } from "@/components/timeline/subject-timeline";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { type EmbeddedSession, parentOrigin, readEmbedMessage } from "@/embed-protocol";
-import { buildTimeline } from "@/components/timeline/build-timeline";
+import { MapLayout } from "./components/map-layout";
+import { SubjectTimeline } from "./components/timeline/subject-timeline";
+import { ScrollArea } from "./components/ui/scroll-area";
+import { type EmbeddedSession, parentOrigin, readEmbedMessage } from "./embed-protocol";
+import { buildTimeline } from "./components/timeline/build-timeline";
 
 /**
  * /embed (embed-protocol.ts): another page frames Riff and sends it one finished conversation, shown read-only: the

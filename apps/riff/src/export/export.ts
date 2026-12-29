@@ -1,6 +1,6 @@
-import type { Segment } from "@shared/protocol";
-import { formatOffset } from "@/format";
-import { lineFor, type TimelineBlock } from "@/components/timeline/build-timeline";
+import type { Segment } from "../../shared/protocol";
+import { formatOffset } from "../format";
+import { lineFor, type TimelineBlock } from "../components/timeline/build-timeline";
 
 /**
  * The points as Markdown, under their subjects, each with the transcript line it came from quoted verbatim. As the

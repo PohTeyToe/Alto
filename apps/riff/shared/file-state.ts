@@ -1,7 +1,7 @@
 // A recording's state as its file keeps it (backend/index.ts): items, each a JSON text cut into parts under the 1 MB a
 // request carries. "line:<i>" is transcript line i, "run:<id>" an agent run, "head" the rest (the map and settings).
 // A save sends only the items that changed since the last one, in batches that each fit in a request.
-import type { SessionState } from "@shared/protocol";
+import type { SessionState } from "./protocol";
 import { PART_BYTES, splitParts } from "./parts.ts";
 
 export type Op = { t: "put"; key: string; part: number; parts: number; text: string } | { t: "lines"; n: number } | { t: "runs"; ids: string[] };

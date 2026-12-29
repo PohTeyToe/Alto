@@ -1,6 +1,6 @@
 import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { diff, toItems } from "../../shared/file-state";
-import type { Segment } from "@shared/protocol";
+import type { Segment } from "../../shared/protocol";
 import { deviceKept, fileKept, finished, type Heard, heardId, type Kept, type RecordingRecord, tx } from "./kept.ts";
 
 /** This frame's file in Alto, or "dev" when Riff runs on its own (pnpm dev). */

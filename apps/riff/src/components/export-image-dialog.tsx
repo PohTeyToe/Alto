@@ -1,8 +1,8 @@
 import { Check, Copy, Download, Loader2, Share } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, cn } from "alto-ui";
-import { type ImageMeta, type OutlineBlock, TALL_IMAGE, imageFilename, outlineFromBlocks } from "@/export/share-image";
-import { renderShareImage } from "@/export/share-image-render";
+import { type ImageMeta, type OutlineBlock, TALL_IMAGE, imageFilename, outlineFromBlocks } from "../export/share-image";
+import { renderShareImage } from "../export/share-image-render";
 
 /** A drawn image, with the choices it was drawn for. */
 type Rendered = { blob: Blob; url: string; width: number; height: number; key: string };

@@ -1,7 +1,7 @@
 // The models come from Alto (alto.LanguageModel): the shell holds the key, picks the provider and caches each
 // prompt, so this file names a model only as a hint.
 import { LanguageModel, type LanguageModelCallUsage, type LanguageModelTool } from "@alto-os/sdk";
-import { DEFAULT_SPEAKER_NAME, type Segment, type Utterance } from "@shared/protocol.ts";
+import { DEFAULT_SPEAKER_NAME, type Segment, type Utterance } from "../../shared/protocol.ts";
 import { formatSegments } from "./format.ts";
 import { modelCall } from "./pricing.ts";
 import type { Session } from "./session.ts";

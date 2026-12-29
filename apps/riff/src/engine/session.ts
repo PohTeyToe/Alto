@@ -5,7 +5,7 @@ import {
   type Segment,
   type SessionState,
   type Utterance,
-} from "@shared/protocol.ts";
+} from "../../shared/protocol.ts";
 import type { Updater } from "./agent.ts";
 import { LINK_WINDOW_SECONDS, linkFresh, repairLinks, stampEntry } from "./links.ts";
 import { emptyFile, parse, type Stamp, serialize, tidy } from "./subjects-file.ts";

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { canWrite } from "alto-ui/live";
-import { DEFAULT_VOCABULARY, VocabularySchema } from "@shared/protocol";
-import { openFile } from "@/engine/move-in";
+import { DEFAULT_VOCABULARY, VocabularySchema } from "../../shared/protocol";
+import { openFile } from "../engine/move-in";
 
 const KEY = "riff.vocabulary";
 

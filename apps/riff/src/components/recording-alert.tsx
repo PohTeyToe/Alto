@@ -1,7 +1,7 @@
 import { MicOff, Settings, X } from "lucide-react";
 import { alto } from "@alto-os/sdk";
 import { Button } from "alto-ui";
-import type { TranscriptionStatus } from "@/hooks/use-transcription";
+import type { TranscriptionStatus } from "../hooks/use-transcription";
 
 /** Why recording stopped, under the record button; settings problems link to Alto Settings. */
 export function RecordingAlert({

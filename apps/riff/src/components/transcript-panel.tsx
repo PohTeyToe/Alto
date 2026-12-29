@@ -1,14 +1,14 @@
 import { Check, ScrollText, Sparkles, X } from "lucide-react";
 import { motion } from "motion/react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { type AgentRun, type ModelCall, type Segment, speakerLabel, type Utterance } from "@shared/protocol";
+import { type AgentRun, type ModelCall, type Segment, speakerLabel, type Utterance } from "../../shared/protocol";
 import { useFoot } from "alto-ui/use-foot";
 import { Button, Tooltip, TooltipContent, TooltipTrigger, cn } from "alto-ui";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { useSidebar } from "@/components/ui/sidebar";
-import { formatCost, formatDuration, formatOffset, formatTokens } from "@/format";
-import { lineFor, type TranscriptTarget } from "@/components/timeline/build-timeline";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
+import { ScrollArea } from "./ui/scroll-area";
+import { useSidebar } from "./ui/sidebar";
+import { formatCost, formatDuration, formatOffset, formatTokens } from "../format";
+import { lineFor, type TranscriptTarget } from "./timeline/build-timeline";
 
 const speakerColor = ["text-sky-600 dark:text-sky-400", "text-violet-600 dark:text-violet-400", "text-amber-600 dark:text-amber-400", "text-emerald-600 dark:text-emerald-400"];
 

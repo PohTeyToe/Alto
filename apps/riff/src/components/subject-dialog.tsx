@@ -1,8 +1,8 @@
-import type { Subject } from "@shared/protocol";
-import { PointText } from "@/components/timeline/point-text";
+import type { Subject } from "../../shared/protocol";
+import { PointText } from "./timeline/point-text";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, cn } from "alto-ui";
-import { formatOffset } from "@/format";
-import type { TimelineBlock, TranscriptTarget } from "@/components/timeline/build-timeline";
+import { formatOffset } from "../format";
+import type { TimelineBlock, TranscriptTarget } from "./timeline/build-timeline";
 
 const statusLabel: Record<Subject["status"], string> = {
   active: "Being discussed",

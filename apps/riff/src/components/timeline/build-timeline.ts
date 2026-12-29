@@ -1,5 +1,5 @@
-import type { PointState, Segment, Subject, TimelineEntry } from "@shared/protocol";
-import { normalizeTimeline } from "@shared/timeline";
+import type { PointState, Segment, Subject, TimelineEntry } from "../../../shared/protocol";
+import { normalizeTimeline } from "../../../shared/timeline";
 
 /** A place in the transcript: `at` is seconds from the start of the session, `segmentId` the line said there. */
 export type TranscriptTarget = { at?: number; segmentId?: string };
