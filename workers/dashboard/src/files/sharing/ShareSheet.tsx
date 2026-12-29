@@ -33,7 +33,7 @@ import { ConfirmDialog } from "../../components/HomeSheets";
 import { Icon } from "../../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { pageSkeletonLines, pageSkeletonRow } from "../../components/looks";
-import { useCloudSignIn } from "../../lib/accounts";
+import { useCloudSignIn } from "../../account/identity/host-accounts";
 
 const sharingStatus = "sharing-status flex-1 min-w-0 m-0 text-ui text-muted-foreground";
 

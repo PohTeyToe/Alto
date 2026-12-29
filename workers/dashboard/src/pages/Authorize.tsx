@@ -5,7 +5,7 @@ import { signIn } from "../account/sign-in/sign-in";
 import { listApps } from "../lib/apps";
 import { fileName, shownName } from "../lib/shown-name";
 import { ConsentCard, consentActions, consentFacts, consentNote, consentPath, consentSecondary, consentWarning } from "../components/ConsentCard";
-import { useCloudSignIn } from "../lib/accounts";
+import { useCloudSignIn } from "../account/identity/host-accounts";
 
 // Alto's consent page for agents: /oauth/authorize, where an MCP client, a CLI or git sends the
 // person to let it act as them in one file. The cloud checks the request (POST /api/cloud/oauth/request) and keeps

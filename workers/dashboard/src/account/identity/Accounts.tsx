@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { Fold } from "alto-ui/kit/fold";
 import { useCopy } from "alto-ui/use-copy";
 import { Avatar } from "../../components/Avatar";
-import { useAccounts, type ShellAccount } from "../../lib/accounts";
+import { useAccounts, type ShellAccount } from "./host-accounts";
 import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOutPressed, useAccount, type AllowedShell, type FileAgent } from "../../lib/cloud";
 import { signIn } from "../sign-in/sign-in";
 import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";

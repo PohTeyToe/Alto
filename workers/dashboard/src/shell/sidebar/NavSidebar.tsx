@@ -8,7 +8,7 @@ import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "../../lib
 import { useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarFold, SidebarGroup, SidebarItem, SidebarSection, type RowPreview } from "alto-ui/kit/sidebar";
 import { usePeek } from "alto-ui/kit/peek";
-import { useAccounts, useCloudSignIn } from "../../lib/accounts";
+import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
 import { useAssistant } from "../../agents/assistant/assistant";
 import { isBrowseApp } from "../../lib/public-apps";
 import { listApps, onAppsChanged, type AppSummary } from "../../lib/apps";

@@ -15,7 +15,7 @@ import { ghostButton } from "../components/Button";
 import { Dialog, dialogActions } from "../components/Dialog";
 import { Skeleton } from "../components/SkeletonReveal";
 import { appFieldError, sheetLook } from "../components/looks";
-import { useCloudSignIn } from "../lib/accounts";
+import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));

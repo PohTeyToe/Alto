@@ -8,7 +8,7 @@ import { maySetUp, newPasskey, passkeySign } from "../account/identity/passkey";
 import { signIn } from "../account/sign-in/sign-in";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import type { AdminChangeView, AdminRole } from "../../../cloud/admin-changes";
-import { useCloudSignIn } from "../lib/accounts";
+import { useCloudSignIn } from "../account/identity/host-accounts";
 import { ShellError } from "../lib/shell-error";
 
 // /admin/share/<id>: an admin of Alto confirms, with their passkey, a change of who somebody's file or an app's key is

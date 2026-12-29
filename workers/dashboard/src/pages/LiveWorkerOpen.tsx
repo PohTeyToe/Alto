@@ -10,7 +10,7 @@ import type { HostFile } from "../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { addHost, hostClient, loadHosts } from "../runtime/live-workers/saved-hosts";
 import { pageWait, shareOpen } from "../components/looks";
-import { useCloudSignIn } from "../lib/accounts";
+import { useCloudSignIn } from "../account/identity/host-accounts";
 
 // A file's link by its LiveWorker id: /apps/<host>-<Class>-<key>[/<page>], as `alto host new` prints it and as an
 // agent or another device knows a file. /apps/ otherwise names this device's live file (src/shell/tabs/navigation/location.ts), which a

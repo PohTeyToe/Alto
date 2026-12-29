@@ -36,7 +36,7 @@ import { shownName } from "../lib/shown-name";
 import { appUrl, cleanAppPath } from "../shell/tabs/navigation/location";
 import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { pageWait, shareOpen } from "../components/looks";
-import { useCloudSignIn } from "../lib/accounts";
+import { useCloudSignIn } from "../account/identity/host-accounts";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 //

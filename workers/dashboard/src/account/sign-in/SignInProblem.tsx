@@ -3,7 +3,7 @@ import { useAccount } from "../../lib/cloud";
 import { signIn } from "./sign-in";
 import { signInProblem } from "./sign-in-problem";
 import { ConfirmDialog } from "../../components/HomeSheets";
-import { useCloudSignIn } from "../../lib/accounts";
+import { useCloudSignIn } from "../identity/host-accounts";
 import { CLOUD_NAME } from "../../lib/live-workers/model";
 
 /** Says that a sign-in didn't finish, to someone who isn't signed in. */

@@ -26,7 +26,7 @@ import { requestPermission } from "../../runtime/permissions/permissions";
 import { showAssistant } from "../../runtime/sandbox/sandbox";
 import { signIn } from "../../account/sign-in/sign-in";
 import { useTabInfo } from "../../shell/tabs/tabs";
-import { useCloudSignIn } from "../../lib/accounts";
+import { useCloudSignIn } from "../../account/identity/host-accounts";
 
 /** Keeps `layer` over `slot`, inside its border, until the returned function is called. */
 function follow(slot: HTMLElement, layer: HTMLElement): () => void {

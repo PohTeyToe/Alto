@@ -32,7 +32,7 @@ import { NARROW } from "../components/Panels";
 import { useKept } from "../platform/storage/use-kept";
 import { shown } from "../platform/telemetry/timing-watch";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
-import { useCloudSignIn } from "../lib/accounts";
+import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
 
 const loadInfo = () => import("../apps/catalog/ExploreInfo");

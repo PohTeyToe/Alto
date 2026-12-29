@@ -51,7 +51,7 @@ import { SignInAgain } from "../../account/sign-in/SignInAgain";
 import { SESSION_APP } from "../../agents/sessions/session-client";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { findTokens, panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "../../components/looks";
-import { useCloudSignIn } from "../../lib/accounts";
+import { useCloudSignIn } from "../../account/identity/host-accounts";
 
 
 const settingsRow = "settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3";

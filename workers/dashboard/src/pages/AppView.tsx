@@ -96,7 +96,7 @@ import { GuestDraft } from "../files/drafts/GuestDraft";
 import { DRAFT_GONE } from "../lib/guest";
 import { newFile } from "../lib/files";
 import { failed } from "../lib/say";
-import { useCloudSignIn } from "../lib/accounts";
+import { useCloudSignIn } from "../account/identity/host-accounts";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{

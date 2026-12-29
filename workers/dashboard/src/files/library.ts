@@ -9,7 +9,7 @@
 // bundle that passes as it.
 import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, oldFavorites, PIN, pinKey, removeHomePins, showOnHome, sourceLabel, type AppSummary, type HomePin, type InstalledApp, type SavedHome } from "../lib/apps";
 import { copyOf } from "../../app-moves";
-import { accountsOf } from "../lib/accounts";
+import { accountsOf } from "../account/identity/host-accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "../apps/fork/fork";
 import { worksOutside } from "../lib/works-outside";

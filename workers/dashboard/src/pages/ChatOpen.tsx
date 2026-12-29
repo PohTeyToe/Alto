@@ -15,7 +15,7 @@ import { getLiveFile } from "../lib/live-files";
 import { openAt } from "../lib/opening";
 import { signIn } from "../account/sign-in/sign-in";
 import { toldAssistant, toldTo } from "../agents/assistant/told";
-import { useCloudSignIn } from "../lib/accounts";
+import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
 
 /** Where the last opening is kept (last-opened.ts). */

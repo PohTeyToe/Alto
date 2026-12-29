@@ -4,9 +4,9 @@
 // never see it, but for Alto's own file apps, which are told the first one's name, picture and host (files-app.ts
 // allFiles): each file names its host, and the shell sends its requests with that host's credential.
 import { useEffect, useState } from "react";
-import { useAccount, type Account } from "./cloud";
-import { loadHosts, onHostsChanged, type SavedHosts } from "../runtime/live-workers/saved-hosts";
-import { CLOUD, CLOUD_NAME } from "./live-workers/model";
+import { useAccount, type Account } from "../../lib/cloud";
+import { loadHosts, onHostsChanged, type SavedHosts } from "../../runtime/live-workers/saved-hosts";
+import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";
 
 export interface ShellAccount {
   /** "cloud", or the host's name in file ids (its URL's host). */

@@ -40,7 +40,7 @@ import { NotConfirmed } from "../../account/identity/device-key";
 import { useSetUpWords } from "../../lib/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../../cloud/agent-sessions";
 import { newFolderIn, readHosts, type AgentbaseHostView } from "../../agents/sessions/session-client";
-import { useCloudSignIn } from "../../lib/accounts";
+import { useCloudSignIn } from "../../account/identity/host-accounts";
 import { CLOUD_NAME } from "../../lib/live-workers/model";
 
 /** An address. As tall as the longest host (253 characters) needs on a small phone: its end, which says whose it is, is never below the fold. */

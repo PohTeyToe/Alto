@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps 
 import { useNavigate } from "react-router";
 import { isUnread, notifications, sawNotice, signOutPressed, type CloudNotice } from "../../lib/cloud";
 import { signIn } from "../../account/sign-in/sign-in";
-import { useAccounts, useCloudSignIn } from "../../lib/accounts";
+import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
 import { appWithBundleId, type InstalledApp } from "../../lib/apps";
 import { setDefaultHost } from "../../runtime/live-workers/saved-hosts";
 import { CLOUD } from "../../lib/live-workers/model";
