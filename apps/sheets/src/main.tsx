@@ -43,7 +43,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { StatewireSendError, useStatewire, type Statewire } from "statewire";
+import { useStatewire, type Statewire } from "statewire";
 import { openAppFile } from "../../shared/open-file";
 import type { Commands, State } from "../backend/src/host";
 import {
@@ -92,7 +92,8 @@ import {
   type Values,
 } from "../shared/sheet";
 import { asText, formatRows, parseRows } from "./csv";
-import { replaying, type Step } from "./history";
+import type { Step } from "./history";
+import { Undo, type UndoPage } from "./undo";
 
 /** A row's height, the column letters' row, and the row numbers' column, in CSS pixels. */
 const ROW_H = 28;
@@ -100,8 +101,6 @@ const HEAD_H = 28;
 const HEAD_W = 48;
 /** Rows drawn past the ones in view, each way, so a quick scroll doesn't show them missing. */
 const OVERSCAN = 8;
-/** This person's changes kept to undo. */
-const UNDO_STEPS = 100;
 /** The biggest CSV file an import reads. */
 const MAX_FILE_BYTES = 5_000_000;
 const NONE: Cells = {};
@@ -116,8 +115,6 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 ];
 
 type Pos = { r: number; c: number };
-type Outcome = { accepted: boolean };
-type UndoPress = Outcome & { cancel: boolean };
 /** A key as the grid's key handling reads it: a real one, or one held while rows were on their way. */
 type Key = { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; preventDefault: () => void };
 /**
@@ -272,8 +269,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const [view, setView] = useState({ top: 0, height: 800 });
   const scroller = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const undos = useRef<Step[]>([]);
-  const redos = useRef<Step[]>([]);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const copied = useRef<Copied>(undefined);
   /** Where a keyboard move went, for the grid to scroll to. */
@@ -320,22 +315,15 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   /** The sheet as this page last drew it. */
   const drawn = useRef(state);
   drawn.current = state;
-  /** The changes, undos and redos whose answers are still to come, one behind the other. */
-  const turns = useRef<Promise<unknown>>(Promise.resolve());
-  /** An Undo that finds no step follows the latest unanswered change or Undo. */
-  const pendingOutcome = useRef<Outcome>(undefined);
-  /** Redo takes the latest unanswered Undo that another Redo hasn't taken. */
-  const pendingUndos = useRef<UndoPress[]>([]);
-  /** Only an immediately following Redo can cancel a cell Undo before it starts. */
-  const queuedUndo = useRef<UndoPress>(undefined);
-  const [refusedSteps] = useState(() => new Set<Step>());
-  const waiting = useRef(0);
+  /** This person's own changes, to undo and redo, and the page as they last drew it for that. */
+  const undoPage = useRef<UndoPage>(undefined);
+  const [undo] = useState(() => new Undo(() => undoPage.current!));
 
   useEffect(
     () =>
       alto.onRestart(() => {
         const edit = editingRef.current;
-        if (outbox.entries.length || (edit && edit.text !== edit.initial)) return false;
+        if (outbox.entries.length || undo.busy || (edit && edit.text !== edit.initial)) return false;
       }),
     [outbox],
   );
@@ -457,121 +445,39 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (scroll) follow.current = { r: g.r1, c: g.c1 };
     tabFrom.current = undefined;
   };
-
-  /**
-   * Runs `work` once the file has answered everything sent before it, so the undo and redo lists change only by what
-   * the file accepted, in the order it did: a change it refuses leaves both as they were.
-   */
-  function inTurn(outcome: Outcome | undefined, work: () => Promise<unknown> | undefined) {
-    if (outcome) pendingOutcome.current = outcome;
-    waiting.current++;
-    turns.current = turns.current
-      .then(work)
-      .catch((e: unknown) => {
-        setProblem(`${errorText(e)}${dropped.current ? " What you did after it wasn't done." : ""}`);
-        dropped.current = false;
-      })
-      .finally(() => {
-        if (pendingOutcome.current === outcome) pendingOutcome.current = undefined;
-        waiting.current--;
-        redraw();
-      });
-    redraw();
-  }
-
-  /** Keeps the step a change sent just now answers, to undo, once the file has accepted it (`sent` is already on its way). */
-  function track(sent: Promise<Step>) {
-    queuedUndo.current = undefined;
-    const change = { accepted: false };
-    sent.catch(() => undefined);
-    inTurn(change, () =>
-      sent.then((step) => {
-        change.accepted = true;
-        undos.current.push(step);
-        if (undos.current.length > UNDO_STEPS) undos.current.shift();
-        redos.current = [];
-      }),
-    );
-  }
+  undoPage.current = {
+    sheet: getState,
+    commands,
+    say: setProblem,
+    failed: (e) => {
+      const said = `${errorText(e)}${dropped.current ? " What you did after it wasn't done." : ""}`;
+      dropped.current = false;
+      return said;
+    },
+    select: selectRange,
+    changed: redraw,
+  };
 
   /** Sends a change of cells, kept to undo. */
   function perform(changes: Changes) {
     const before: Snapshot = {};
     const after: Snapshot = {};
+    const waitsOn = undo.waitsOn();
     for (const [key, change] of Object.entries(changes)) {
       const was = cells[key];
       const next = merged(was, change);
-      if (sameCell(was, next)) continue;
+      if (sameCell(was, next) && !waitsOn(key)) continue;
       before[key] = was ?? null;
       after[key] = next ?? null;
     }
     if (!Object.keys(after).length) return;
     // The step's addresses are right for the count it was sent at, wherever the file then made it.
-    const n = moves.n;
-    track(commands.write(changes, undefined, n).then((): Step => ({ kind: "cells", before, after, n })));
+    undo.cells({ kind: "cells", before, after, n: moves.n }, commands.write(changes, undefined, moves.n));
   }
 
-  /**
-   * Undo (back) or redo the latest step, in its turn: one command (history.ts), and the step changes lists when the
-   * file has accepted it. Refused, it stays where it is, and the file's sentence says why.
-   */
+  /** Undo (back) or redo the latest step (undo.ts). */
   function replay(back: boolean) {
-    if (!canEdit || hold({ do: "replay", back }) || !commit()) return;
-    const undo = back ? { cancel: false, accepted: false } : undefined;
-    const previous = pendingOutcome.current;
-    const pair = back ? undefined : pendingUndos.current.pop();
-    if (pair && pair === queuedUndo.current) pair.cancel = true;
-    queuedUndo.current = undo;
-    inTurn(undo, () => {
-      if (queuedUndo.current === undo) queuedUndo.current = undefined;
-      if (pair && !pair.accepted) return undefined;
-      const [from, to] = back ? [undos, redos] : [redos, undos];
-      const step = from.current.at(-1);
-      if (undo?.cancel && step?.kind === "cells") return undefined;
-      const sheet = getState();
-      if (!sheet) return undefined;
-      if (!step) {
-        // Let Redo through after an extra Undo, unless the file refused what it followed.
-        if (undo) undo.accepted = previous?.accepted ?? true;
-        return undefined;
-      }
-      if (refusedSteps.has(step)) return undefined;
-      const plan = replaying(step, back, sheet);
-      if ("problem" in plan) {
-        // Nothing of the step is left to replay, now or later.
-        from.current.pop();
-        setProblem(plan.problem);
-        return undefined;
-      }
-      if (plan.select) selectRange(plan.select);
-      return plan.run(commands).then(
-        (next) => {
-          from.current = from.current.filter((s) => s !== step);
-          if (next) to.current.push(next);
-          if (undo) undo.accepted = true;
-        },
-        (e: unknown) => {
-          // A sort or a row move that the file refuses because of what happened since will be refused every time:
-          // the step goes, so the ones under it can still be reached. Any other refusal may pass, and the step stays.
-          const code = e instanceof StatewireSendError && e.failure.fate === "rejected" ? e.failure.code : undefined;
-          if (step.kind === "cells" || (code !== "changed" && code !== "moved")) {
-            // A press already waiting could drop this step as stale on the updated sheet. Leave it for a fresh press.
-            refusedSteps.add(step);
-            void turns.current.then(() => refusedSteps.delete(step));
-            throw e;
-          }
-          from.current = from.current.filter((s) => s !== step);
-          setProblem(`${errorText(e)} That step is off your ${back ? "undo" : "redo"} list; the ones before it are still there.`);
-        },
-      );
-    });
-    if (undo) {
-      pendingUndos.current.push(undo);
-      // Answers arrive in order. An Undo that Redo hasn't already taken is first in line.
-      void turns.current.then(() => {
-        if (pendingUndos.current[0] === undo) pendingUndos.current.shift();
-      });
-    }
+    if (canEdit && !hold({ do: "replay", back }) && commit()) undo.replay(back);
   }
 
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
@@ -636,7 +542,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function commit() {
     const e = editingRef.current;
     if (!e) return true;
-    if (e.text !== e.initial) {
+    // Typed again what an Undo on its way is about to change: it is meant to stay.
+    if (e.text !== e.initial || (e.arrows && undo.waitsOn()(e.key))) {
       // Rows that moved while the edit was open took its cell with them.
       const since = movesSince(moves, e.seen);
       const key = since && addrAfter(e.key, since);
@@ -684,7 +591,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (hold({ do: "sort", descending }) || !commit()) return;
     const g = sortArea(cells, sel, active.c)?.g;
     if (!g || !canEdit || !Object.keys(sorting(cells, g, active.c, descending)).length) return;
-    track(commands.sort(rangeText(g), colName(active.c), descending, moves.n).then((done): Step => ({ kind: "sort", range: done.range, before: done.before, rows: done.rows, n: done.moves })));
+    const n = moves.n;
+    undo.rows(() => commands.sort(rangeText(g), colName(active.c), descending, n).then((done): Step => ({ kind: "sort", range: done.range, before: done.before, rows: done.rows, n: done.moves })), true);
   }
 
   /** The rows menu: as many rows as are selected, put in above or below them, or those rows deleted. */
@@ -725,11 +633,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       redraw();
       throw e;
     };
-    track(
+    const n = moves.n;
+    undo.rows(() =>
       count > 0
-        ? commands.insertRows(at + 1, count, moves.n).then((done): Step => (landed(true)(done), { kind: "insert", row: done.row, count, n: done.moves }), refused)
+        ? commands.insertRows(at + 1, count, n).then((done): Step => (landed(true)(done), { kind: "insert", row: done.row, count, n: done.moves }), refused)
         : commands
-            .deleteRows(at + 1, -count, moves.n)
+            .deleteRows(at + 1, -count, n)
             .then((done): Step => (landed(false)(done), { kind: "delete", row: done.row, count: -count, gone: done.gone, mend: done.mend, n: done.moves }), refused),
     );
   }
@@ -1257,8 +1166,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         left={
           canEdit && (
             <div className="pill">
-              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!undos.current.length && !waiting.current} onClick={() => (replay(true), focusGrid())} />
-              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!redos.current.length && !waiting.current} onClick={() => (replay(false), focusGrid())} />
+              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!undo.canUndo} onClick={() => (replay(true), focusGrid())} />
+              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!undo.canRedo} onClick={() => (replay(false), focusGrid())} />
             </div>
           )
         }
