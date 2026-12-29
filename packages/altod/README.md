@@ -238,8 +238,10 @@ and the host's record are separate commits. If the host stops after an app write
 `host.sqlite`, or that save itself fails, the hook can run again. Write hooks so repeating a step is safe.
 
 If you restore a file's folders after an interrupted update, the next call retries `onUpgrade` from the last completed
-version. It uses the build that started the update or a newer one already selected for the file. If the host has only
-the hash of the interrupted build, it can't tell which is newer. It answers `build-gone` (409) until Alto sends that build.
+version. It uses the build that started the update, or the file's own if that is newer. If the host doesn't have the build
+that started it, the call answers `build-gone` (409) until the owner's Alto sends that build or a newer one: an older one never
+runs, as the interrupted update may have changed some of the data. An altod from before December 29, 2026 noted that build
+without its version. Nothing tells which builds are newer then, so the file opens only with that same build.
 
 ### Attachment storage and backups
 

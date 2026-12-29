@@ -33,6 +33,7 @@ import { codePath, runnableBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { HOP, boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, NotReached, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
+import { releaseLabel } from "../../app-bundle/src/swbn/release.ts";
 import {
   LinkedBoxDatabase,
   MIN_PAGE_BYTES,
@@ -246,12 +247,19 @@ function setDeleteJournal(db: DatabaseSync) {
   }
 }
 
-/** Which build a file's data is from: the one whose onUpgrade ran on it last, or the first that ran. */
-interface DataNote {
+/** A build as a file's own database names it, for an altod that doesn't have it. */
+interface NotedBuild {
   build: string;
-  /** Its release, as another altod may not have that build. "" and 0 for one this altod knew nothing of. */
+  /** Its release. "" and 0 for one this altod knew nothing of. */
   version: string;
   number: number;
+}
+const noted = (store: Store, build: string): NotedBuild => {
+  const { version = "", build: number = 0 } = store.build(build)?.record ?? {};
+  return { build, version, number };
+};
+/** Which build a file's data is from: the one whose onUpgrade ran on it last, or the first that ran. */
+interface DataNote extends NotedBuild {
   /** A new one each time the note is written; the file's row has it too (FileRow.ranMark). */
   mark: string;
 }
@@ -259,16 +267,18 @@ const NOTE_TABLES = `
   CREATE TABLE IF NOT EXISTS data_note (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, version TEXT NOT NULL, number INTEGER NOT NULL, mark TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS pending_upgrade (id INTEGER PRIMARY KEY CHECK (id = 1), previous TEXT NOT NULL, build TEXT NOT NULL);
 `;
-const UPDATE_ROOM = `
-  CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL);
-`;
+/** The update that is under way: the build it goes to (NotedBuild) and the room it has. An altod from before December 29, 2026 says no release: the columns are missing, or NULL. */
+function makeUpdateRoom(db: DatabaseSync) {
+  db.exec("CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL, version TEXT, number INTEGER)");
+  if (db.prepare("SELECT 1 FROM pragma_table_info('update_room') WHERE name = 'number'").get()) return;
+  transaction(db, () => db.exec("ALTER TABLE update_room ADD COLUMN version TEXT; ALTER TABLE update_room ADD COLUMN number INTEGER"));
+}
 
 /** Notes in a file's host SQLite that its data is from `build` now: with the data, so that a restore of the file's folders brings it back too. */
 function noteData(db: DatabaseSync, store: Store, build: string): DataNote {
-  const { version = "", build: number = 0 } = store.build(build)?.record ?? {};
-  const note: DataNote = { build, version, number, mark: randomBytes(12).toString("base64url") };
+  const note: DataNote = { ...noted(store, build), mark: randomBytes(12).toString("base64url") };
   transaction(db, () => {
-    db.prepare("INSERT OR REPLACE INTO data_note (id, build, version, number, mark) VALUES (1, ?, ?, ?, ?)").run(build, version, number, note.mark);
+    db.prepare("INSERT OR REPLACE INTO data_note (id, build, version, number, mark) VALUES (1, ?, ?, ?, ?)").run(build, note.version, note.number, note.mark);
     db.exec("DELETE FROM pending_upgrade");
   });
   return note;
@@ -315,7 +325,7 @@ function settleBuild(
   const room = db
     .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'update_room'")
     .get()
-    ? db.prepare("SELECT build FROM update_room WHERE build <> ?").get(ran)
+    ? (db.prepare("SELECT * FROM update_room WHERE build <> ?").get(ran) as { build: string; version?: string | null; number?: number | null } | undefined)
     : undefined;
   // Reconcile the selection before class checks. The completed note still supplies
   // the starting version for onUpgrade, even when a newer build takes over.
@@ -324,21 +334,29 @@ function settleBuild(
     releaseLess(releaseOf(record), { version: note.version, build: note.number });
   let required: string | undefined;
   if (room) {
-    const hash = room.build as string;
-    const attempted = store.build(hash);
-    if (attempted?.did !== row.did) {
-      // The hash alone can't tell us which release is newer. The failed read leaves
-      // the file unarmed, so the next call or timer checks again after a resend.
-      const error = new FileError(
-        "build-gone",
-        "This file began an update with a build this host doesn't have. Open it from an Alto that runs that build to send it again.",
-        409,
-      );
-      restores.set(row.id, () => error);
-      throw error;
+    const attempted = store.build(room.build);
+    if (attempted?.did === row.did) {
+      const newer = selected && releaseLess(releaseOf(attempted.record), releaseOf(selected.record));
+      if (!newer && !olderThanData(attempted.record)) required = room.build;
+    } else {
+      // Its onUpgrade may have changed some of the data, so only it or a newer build runs on that: another one with the same
+      // number may be from before it. With no release noted
+      // nobody can tell which are newer: then only it does. The failed read leaves the file unarmed, so the next call or
+      // timer checks again after a resend.
+      const began = room.number ? { version: room.version ?? "", build: room.number } : undefined;
+      const refused = (record: Deployed) => !began || !releaseLess(began, releaseOf(record));
+      if (!selected || refused(selected.record)) {
+        const error = new FileError(
+          "build-gone",
+          began
+            ? `This file began an update to version ${releaseLabel(began)} of the app, and this host doesn't have that build. Open it from an Alto that runs that build or a newer version; it sends the build.`
+            : "This file began an update with a build this host doesn't have. Open it from an Alto that runs that build to send it again.",
+          409,
+        );
+        restores.set(row.id, (record) => (refused(record) ? error : undefined));
+        throw error;
+      }
     }
-    const newer = selected && releaseLess(releaseOf(attempted.record), releaseOf(selected.record));
-    if (!newer && !olderThanData(attempted.record)) required = hash;
   }
   if (!required && selected && olderThanData(selected.record)) {
     if (store.build(ran)?.did !== row.did) {
@@ -597,7 +615,7 @@ function openFile(o: FilesOptions) {
     setDeleteJournal(db);
     // Give a new database its first page before dataAt. Older files can open
     // read-only without this table until their first update.
-    if (!opened.ran) db.exec(UPDATE_ROOM);
+    if (!opened.ran) makeUpdateRoom(db);
     /** The databases open here, by dataAt: the box's once it has started one. */
     const inUse: DatabaseIdentities = { host: dataAt(hostDb) };
     const blobs = fileBlobs(getDb, join(own, "blobs"), (line) => o.onLog?.(id, line));
@@ -710,10 +728,8 @@ function openFile(o: FilesOptions) {
         await recovery.stop();
       }
       const extra = 2 * (await checkBoxPages(boxDb, o.storageBytes, "update"));
-      db.prepare("INSERT OR REPLACE INTO update_room (id, build, bytes) VALUES (1, ?, ?)").run(
-        build,
-        extra,
-      );
+      const { version, number } = noted(o.store, build);
+      db.prepare("INSERT OR REPLACE INTO update_room (id, build, bytes, version, number) VALUES (1, ?, ?, ?, ?)").run(build, extra, version, number);
       return extra;
     };
 
@@ -741,7 +757,12 @@ function openFile(o: FilesOptions) {
       if (recovering) boxDatabaseFile(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
-      if (updating) db.exec(UPDATE_ROOM);
+      if (updating) {
+        makeUpdateRoom(db);
+        // One that an older altod began is tried again: its release is noted now.
+        const { version, number } = noted(o.store, row.build);
+        db.prepare("UPDATE update_room SET version = ?, number = ? WHERE build = ? AND number IS NULL").run(version, number, row.build);
+      }
       const saved = updating
         ? db.prepare("SELECT bytes FROM update_room WHERE build = ?").get(row.build)
         : undefined;
