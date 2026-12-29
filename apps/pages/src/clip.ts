@@ -176,8 +176,9 @@ function cellsOf(line: string): string[] {
 const ruled = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line) && line.includes("-") && line.includes("|");
 
 const ROW = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
-/** A line that starts with a date written with dots, "2026. 12. 29.": as a list's row it would lose its first number. */
-const DATED = /^\s*\d+\.\s+\d+\.(\s|$)/;
+/** A dotted date would lose its first number as a list item. A whole date after the marker belongs to the item. */
+const dated = (row: RegExpExecArray) =>
+  /^\s*\d+\.\s+\d+\.(\s|$)/.test(row[0]) && !/^\d+\.\s+\d+\.\s+\d+\b/.test(row[5]!);
 const DIVIDER = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
 const spaces = (indent: string) => indent.replace(/\t/g, "  ");
 /** Escape these lines inside a list's item so a blank line or a nested list can still end it. */
@@ -227,6 +228,7 @@ export function fromText(text: string): Loose[] {
   };
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const startsTable = (i: number) => lines[i]!.includes("|") && ruled(lines[i + 1] ?? "");
+  let previous: { row: RegExpExecArray; end: number } | undefined;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const file = mediaLine(line);
@@ -283,14 +285,14 @@ export function fromText(text: string): Loose[] {
       i = j - 1;
       continue;
     }
-    const row = DATED.test(line) ? null : ROW.exec(line);
+    const row = ROW.exec(line);
     const head = /^(#{1,6})\s+(.*)$/.exec(line);
     if (DIVIDER.test(line)) add({ kind: "divider", text: "" }, i);
     else if (head) add(loose((["h1", "h2", "h3"] as const)[Math.min(head[1]!.length, 3) - 1]!, fromMarkdown(head[2]!)), i);
     else if (row) {
       const kind = row[4] ? "todo" : row[3] ? "number" : "bullet";
       const indent = spaces(row[1]!);
-      const words = [row[5]!];
+      const words = [kind === "number" ? row[5]!.replace(/^(\d+)\\\.(?=\s|$)/, "$1.") : row[5]!];
       // Its other lines stand under its text: two spaces in after "- ", three after "1. ", or a tab.
       const prefix = indent + " ".repeat(row[3] ? row[3].length + 2 : 2);
       // Some write up to four spaces after the marker, and the other lines as far in.
@@ -303,6 +305,19 @@ export function fromText(text: string): Loose[] {
         const more = next.slice(prefix.length).replace(new RegExp(`^ {0,${gap - 1}}`), "");
         words.push(more.startsWith("\\") && endsItem(more.slice(1)) ? more.slice(1) : more);
       }
+      // A repeated or consecutive marker beside another numbered item disambiguates "2. 10. Draft".
+      if (dated(row)) {
+        const sibling = (other: RegExpExecArray, step: number) =>
+          other[3] && !other[4] && other[1] === row[1] && (other[3] === row[3] || Number(other[3]) === Number(row[3]) + step);
+        const before = previous?.end === i && sibling(previous.row, -1);
+        const next = ROW.exec(lines[j] ?? "");
+        const after = next && !dated(next) && sibling(next, 1);
+        if (!before && !after) {
+          add(loose("text", fromMarkdown(line.trim())), i);
+          continue;
+        }
+      }
+      previous = { row, end: j };
       const more = { checked: row[4]?.toLowerCase() === "x", indent: Math.floor(indent.length / 2) };
       for (const made of held(kind, words, "text", more)) add(made, i);
       i = j - 1;
@@ -327,7 +342,7 @@ export function toText(blocks: Loose[]): string {
   return blocks
     .map((b, i) => {
       const indent = "  ".repeat(b.indent ?? 0);
-      const text =
+      let text =
         b.kind === "quote"
           ? b.text.replaceAll("\n", "\n> ")
           : LISTS.includes(b.kind)
@@ -336,6 +351,7 @@ export function toText(blocks: Loose[]): string {
                 (_, line: string) => `\n${indent}${b.kind === "number" ? "   " : "  "}${endsItem(line) ? "\\" : ""}${line}`,
               )
             : b.text;
+      if (b.kind === "number") text = text.replace(/^(\d+)\.(?=\s|$)/, "$1\\.");
       // A sandbox is fences that say so (sandboxFences), which this app reads back as one and any other reads as code.
       // A callout is GitHub's note: a quote whose first line says so. Math is its LaTeX between lines of two dollar signs.
       const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "media" ? mediaMarkdown(b.text) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;

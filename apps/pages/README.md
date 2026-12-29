@@ -16,7 +16,10 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   after `- `, three after `1. `. Import and paste keep those lines in the same
   item. A new list marker starts another item, even when nested. A blank line
   ends the item. Pages adds a backslash before a blank line or list marker that
-  belongs to the item's text. Every line of a quote starts with `> `.
+  belongs to the item's text. A date like `2026. 12. 29.` on its own stays
+  plain text. When a numbered item starts with a number and a dot, Pages
+  escapes that dot (`1. 2026\. 12. 29.`) and removes the backslash on import
+  or paste. Every line of a quote starts with `> `.
   On import or paste, a quote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
   `[!WARNING]` or `[!CAUTION]` becomes a callout, in any letter case. Other
   labels, like `[!DRAFT]`, stay in the quoted text.
