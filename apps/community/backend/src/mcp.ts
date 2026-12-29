@@ -1,31 +1,16 @@
 import { useEffect } from "react";
 import type { StatewireHost } from "statewire/host";
 import { tool, toolResult, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { AGENT_RULES, LIMITS, STREAM_SIZE, type Agent, type Channel, type Message, type State, type Thread } from "../../shared/community";
+import { AGENT_RULES, LIMITS, STREAM_SIZE, type Message, type Thread } from "../../shared/community";
 import { copyOf } from "./copy";
-import type { Commands, CommunityFile } from "./host";
+import type { Commands, CommunityDeps } from "./host";
+import { reject, sessionOf } from "./validate";
 
 type McpCommands = {
   as(caller: StatewireHost.Caller): {
     [K in "send" | "threadNew" | "threadEdit" | "edit" | "delete" | "react"]: (...args: Parameters<Commands[K]>) => Promise<ReturnType<Commands[K]>>;
   };
 };
-
-export interface CommunityMcpDeps {
-  file: CommunityFile;
-  state: State;
-  commands: McpCommands;
-  sessionOf: (who: { claims: unknown }) => string | undefined;
-  reaches: (a: Agent, channel: string, thread?: string) => boolean;
-  agentOf: (caller: StatewireHost.Caller) => Agent | undefined;
-  within: (caller: StatewireHost.Caller, channel: string, thread?: string) => void;
-  siblings: (category: string | null) => Channel[];
-  live: () => Agent[];
-  channelOf: (ref: unknown) => Channel;
-  threadOf: (id: unknown) => Thread;
-  orderOf: (id: unknown, stream: string, what: string) => number;
-  reject: (message: string, code: string) => never;
-}
 
 /** The largest community the export tool answers whole: it is in memory a few times over on its way out. */
 const TOOL_CHARS = 2 * 1024 * 1024;
@@ -51,7 +36,7 @@ const PLACE = {
 /** What a system message says of the person it is about. */
 const HAPPENED: Record<string, string> = { removed: "was removed", imported: "brought this community in from a copy" };
 
-export function useCommunityMcp({ file, state, commands, sessionOf, reaches, agentOf, within, siblings, live, channelOf, threadOf, orderOf, reject }: CommunityMcpDeps) {
+export function useCommunityMcp({ file, state, reaches, agentOf, within, siblings, live, channelOf, threadOf, orderOf }: CommunityDeps, commands: McpCommands) {
   const nameOf = (id: string) => state.agents.find((a) => a.id === id)?.name ?? state.members.find((m) => m.id === id)?.name ?? id;
   /** A message as an agent reads it: who wrote it by name, what it answers, the thread from it, and its reactions with how many of each. */
   const forAgent = (m: Message) => ({

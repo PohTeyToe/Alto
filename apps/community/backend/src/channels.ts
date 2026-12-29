@@ -1,23 +1,19 @@
 import type { StatewireHost } from "statewire/host";
 import { channelName, LIMITS, moveChannel, place, SLOW, type Category, type Channel, type Saw } from "../../shared/community";
 import type { ChannelSettings, Commands, CommunityDeps } from "./host";
+import { checkId, reject, tagsOf, text, wait } from "./validate";
 
 type ChannelCommands = Pick<Commands, "channelNew" | "channelEdit" | "channelMove" | "channelDelete" | "categoryNew" | "categoryRename" | "categoryMove" | "categoryDelete">;
 
 export function channelCommands({
   file,
   state,
-  reject,
-  wait,
   admin,
   note,
   unchanged,
   unchangedParts,
   isLate,
-  checkId,
   channelOf,
-  tagsOf,
-  text,
   unmount,
   unreadGone,
   freshStream,

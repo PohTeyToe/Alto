@@ -51,9 +51,9 @@
 // build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { getStateHost, readFilter, StatewireReject, useOnConnect, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
+import { getStateHost, readFilter, useOnConnect, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
-import { channelName, ID, LIMITS, siblings as inOrder, STREAM_PROTOCOL, STREAM_SIZE, type Agent, type Channel, type Message, type Saw, type State, type Stream, type Thread } from "../../shared/community";
+import { channelName, siblings as inOrder, STREAM_PROTOCOL, STREAM_SIZE, type Agent, type Channel, type Message, type Saw, type State, type Stream, type Thread } from "../../shared/community";
 import type { CopyPart } from "../../shared/copy-format";
 import { adminCommands } from "./admin";
 import { channelCommands } from "./channels";
@@ -61,6 +61,7 @@ import type { Files } from "./files";
 import { useCommunityMcp } from "./mcp";
 import { messageCommands } from "./messages";
 import { Store, type AccessEvent, type Person } from "./store";
+import { reject, sessionOf } from "./validate";
 
 export type { State };
 export type ChannelSettings = { topic?: string; adminsOnly?: boolean; slow?: number; tags?: string[] };
@@ -148,29 +149,26 @@ export interface CommunityFile {
   atomic: <T>(fn: () => T) => T;
 }
 
-/** Shared host helpers and state passed into Community's command modules. */
+/** Shared host helpers and state passed into Community's command and MCP modules. */
 export interface CommunityDeps {
   file: CommunityFile;
   state: State;
   mounted: Set<string>;
   open: Map<string, Map<string, StatewireHost.Attach | undefined>>;
-  reject: (message: string, code: string) => never;
-  wait: (s: number) => string;
   rankOf: (ctx: StatewireHost.Ctx) => Rank;
   isAdmin: (ctx: StatewireHost.Ctx) => boolean;
   admin: (ctx: StatewireHost.Ctx, what: string) => void;
+  agentOf: (caller: StatewireHost.Caller) => Agent | undefined;
+  reaches: (a: Agent, channel: string, thread?: string) => boolean;
   within: (caller: StatewireHost.Caller, channel: string, thread?: string) => void;
   writer: (ctx: StatewireHost.Ctx, what: string) => { id: string; kind: "person" | "agent" };
   note: (saw: Saw | undefined, ...what: string[]) => void;
   unchanged: (saw: Saw | undefined, what: string, why: string) => void;
   unchangedParts: <P extends string>(saw: Saw | undefined, what: string, parts: P[], names: Record<P, string>, one: (part: P) => string) => void;
   isLate: (ctx: StatewireHost.Ctx, saw: Saw | undefined) => saw is Saw;
-  checkId: (id: unknown, what: string) => string;
   channelOf: (ref: unknown) => Channel;
   threadOf: (id: unknown) => Thread;
   streamOf: (ref: unknown) => { id: string; channel: string; thread?: Thread };
-  tagsOf: (raw: unknown, from?: string[]) => string[];
-  text: (raw: unknown, max: number, what: string, required?: boolean) => string;
   remount: (id: string) => void;
   unmount: (id: string) => void;
   mark: (user: string, stream: string, id: string, n: number) => void;
@@ -186,18 +184,8 @@ export interface CommunityDeps {
   orderOf: (id: unknown, stream: string, what: string) => number;
 }
 
-const reject = (message: string, code: string): never => {
-  throw new StatewireReject(message, { code });
-};
-
 /** What a caller is in the community: by their Alto role, and the file's admin list for an editor. */
 export type Rank = "owner" | "admin" | "member" | "guest";
-
-/** Seconds, as a person reads them: "12 s", "2 min". */
-const wait = (s: number) => (s < 60 ? `${s} s` : `${Math.ceil(s / 60)} min`);
-
-/** The agent session that relayed a call, or opened a subscription, if one did (Alto's caller().session): its id. */
-const sessionOf = (who: { claims: unknown }): string | undefined => (who.claims as AltoClaims | undefined)?.session?.id;
 
 const CommunityHost = resource((file: CommunityFile) => {
   const [state] = useStatewireState<State>(() => file.store.state());
@@ -273,10 +261,6 @@ const CommunityHost = resource((file: CommunityFile) => {
   const isLate = (ctx: StatewireHost.Ctx, saw: Saw | undefined): saw is Saw =>
     typeof saw?.at === "number" && (Date.now() - saw.at > LATE_MS || saw.at < (since.get(ctx.caller.connection?.id ?? "") ?? 0));
 
-  const checkId = (id: unknown, what: string): string => {
-    if (typeof id !== "string" || !ID.test(id)) reject(`A ${what}'s id is 1 to 40 letters, digits, dashes or underscores.`, "bad-id");
-    return id as string;
-  };
   /** The channel `ref` names: its id, or its name with or without the #. */
   const channelOf = (ref: unknown): Channel => {
     const name = typeof ref === "string" ? channelName(ref.replace(/^#/, "")) : "";
@@ -289,22 +273,6 @@ const CommunityHost = resource((file: CommunityFile) => {
     if (thread) return { id: thread.id, channel: thread.channel, thread };
     const c = channelOf(ref);
     return { id: c.id, channel: c.id };
-  };
-  /** Tags as they are kept: trimmed, each once. `from`: the ones a post may have. */
-  const tagsOf = (raw: unknown, from?: string[]): string[] => {
-    if (!Array.isArray(raw) || raw.some((t) => typeof t !== "string")) reject("Tags are a list of words.", "bad-tags");
-    const tags = [...new Set((raw as string[]).map((t) => t.trim()).filter(Boolean))];
-    if (tags.length > LIMITS.tags) reject(`A forum has at most ${LIMITS.tags} tags.`, "full");
-    if (tags.some((t) => [...t].length > LIMITS.tag)) reject(`A tag is at most ${LIMITS.tag} characters.`, "too-long");
-    const no = from && tags.find((t) => !from.includes(t));
-    if (no) reject(`This forum has no tag "${no}".`, "bad-tags");
-    return tags;
-  };
-  const text = (raw: unknown, max: number, what: string, required = false): string => {
-    if (typeof raw !== "string" || (required && !raw.trim())) reject(`${what} needs some words.`, "empty");
-    const t = (raw as string).trim();
-    if ([...t].length > max) reject(`${what} is at most ${max} characters.`, "too-long");
-    return t;
   };
 
   /** Stream `id`'s document, read again from the file, for the attaches that include it. */
@@ -377,7 +345,7 @@ const CommunityHost = resource((file: CommunityFile) => {
     return m && (m.thread ?? m.channel) === stream ? m.n : reject(`${what} names a message of this channel or thread.`, "not-found");
   };
 
-  const deps: CommunityDeps = { file, state, mounted, open, reject, wait, rankOf, isAdmin, admin, within, writer, note, unchanged, unchangedParts, isLate, checkId, channelOf, threadOf, streamOf, tagsOf, text, remount, unmount, mark, unreadAgain, unreadGone, live, endAgent, freshStream, relast, siblings, refresh, line, orderOf };
+  const deps: CommunityDeps = { file, state, mounted, open, rankOf, isAdmin, admin, agentOf, reaches, within, writer, note, unchanged, unchangedParts, isLate, channelOf, threadOf, streamOf, remount, unmount, mark, unreadAgain, unreadGone, live, endAgent, freshStream, relast, siblings, refresh, line, orderOf };
 
   const commands = useStatewireCommands({
     /** The caller's own id, which the page reads its markers and name by, and the file's clock (Saw's `at`). One the member list doesn't have yet is looked up. */
@@ -516,7 +484,7 @@ const CommunityHost = resource((file: CommunityFile) => {
     return f;
   };
 
-  const mcp = useCommunityMcp({ file, state, commands, sessionOf, reaches, agentOf, within, siblings, live, channelOf, threadOf, orderOf, reject });
+  const mcp = useCommunityMcp(deps, commands);
   return { state, commands, mcp, filter, contextChanged, detached };
 });
 

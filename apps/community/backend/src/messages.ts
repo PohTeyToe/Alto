@@ -2,6 +2,7 @@ import type { StatewireHost } from "statewire/host";
 import { LIMITS, STREAM_SIZE, suggestedTitle, type Channel, type Mention, type Message, type Pin, type Saw, type Thread } from "../../shared/community";
 import { EVERYONE, EVERYONE_NAME, mentionsIn } from "../../shared/mentions";
 import type { Commands, CommunityDeps } from "./host";
+import { checkId, reject, tagsOf, text, wait } from "./validate";
 
 /** One emoji, whole: a flag, a family or a skin tone is one too. */
 export const EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
@@ -11,8 +12,6 @@ type MessageCommands = Pick<Commands, "history" | "message" | "send" | "discard"
 export function messageCommands({
   file,
   state,
-  reject,
-  wait,
   isAdmin,
   admin,
   within,
@@ -21,12 +20,9 @@ export function messageCommands({
   unchanged,
   unchangedParts,
   isLate,
-  checkId,
   channelOf,
   threadOf,
   streamOf,
-  tagsOf,
-  text,
   remount,
   unmount,
   mark,

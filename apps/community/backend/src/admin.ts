@@ -4,6 +4,7 @@ import { PARTS_CHARS, type CopyPart } from "../../shared/copy-format";
 import { EVERYONE_NAME } from "../../shared/mentions";
 import { BadCopy, Import } from "./copy";
 import type { Commands, CommunityDeps } from "./host";
+import { checkId, reject, text } from "./validate";
 
 type AdminCommands = Pick<Commands, "communityEdit" | "importPart" | "importDone" | "agentAdd" | "agentEdit" | "agentRemove" | "agentsGone" | "setAdmin" | "kick" | "unkick">;
 
@@ -12,15 +13,12 @@ export function adminCommands({
   state,
   mounted,
   open,
-  reject,
   rankOf,
   admin,
   writer,
   note,
   unchanged,
   unchangedParts,
-  checkId,
-  text,
   remount,
   unmount,
   live,
