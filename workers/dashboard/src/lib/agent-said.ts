@@ -1,5 +1,5 @@
 // The last thing a session's agent said on this page, for what the person answers it with (agent-commands.ts `saw`). The
-// transcript notes it as it draws (components/AgentTranscript.tsx).
+// transcript notes it as it draws (agents/sessions/AgentTranscript.tsx).
 import { lastSaidIn } from "./agent-commands";
 
 const lines = new Map<string, readonly string[]>();

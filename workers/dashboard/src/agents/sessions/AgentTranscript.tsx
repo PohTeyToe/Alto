@@ -9,9 +9,9 @@ import type { Step } from "@assistant-ui/trajectory";
 import { TrajectoryTreeTranscript } from "@assistant-ui/trajectory/react/tree";
 import { headerOf, stepToTree, totalsOf, treeContext, type StepNode, type TrajectoryNode } from "@assistant-ui/trajectory/tree";
 import { useFoot } from "alto-ui/use-foot";
-import { noteLines } from "../lib/agent-said";
-import { readTrace, type TraceRow } from "../lib/agent-sessions";
-import { agentsError, agentsEmpty } from "./looks";
+import { noteLines } from "../../lib/agent-said";
+import { readTrace, type TraceRow } from "../../lib/agent-sessions";
+import { agentsError, agentsEmpty } from "../../components/looks";
 
 /** How often the page asks for what the host sent since, while it is shown. */
 const POLL_MS = 1500;

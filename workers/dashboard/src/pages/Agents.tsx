@@ -137,7 +137,7 @@ const linkButton = "inline p-0 border-0 [background:none] text-inherit [font:inh
 const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const ROLE: Record<string, string> = { owner: "Can edit", editor: "Can edit", viewer: "Can view" };
 
-const AgentTranscript = lazy(() => import("../components/AgentTranscript"));
+const AgentTranscript = lazy(() => import("../agents/sessions/AgentTranscript"));
 
 /** What the Agents page calls a session's agent state on a host. */
 const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", stopped: "Stopped", ended: "Ended", error: "Couldn't start" };
@@ -1075,7 +1075,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
                   <MenuItem icon="pencil-edit-02" onClick={() => setRenaming(true)}>
                     Rename
                   </MenuItem>
-                  {/* The top bar's pinned agents (components/PinnedAgents.tsx): sessions in Alto's cloud, whose files
+                  {/* The top bar's pinned agents (agents/sessions/PinnedAgents.tsx): sessions in Alto's cloud, whose files
                      open from an app's tab. */}
                   {!where && (
                     <MenuItem icon="pin" onClick={() => void act(async () => (await pin(id, s.pinned === undefined), getSession(where, id)))}>

@@ -91,7 +91,7 @@ export interface AgentSessionView {
   startedBy?: { app: string; lw: string };
   /** The session on another server that goes with this one, as this one says: it counts when that one says the same (session-pair.ts). */
   pair?: SessionPair;
-  /** When the person pinned it to the top bar (components/PinnedAgents.tsx, in this order); absent: not pinned. */
+  /** When the person pinned it to the top bar (agents/sessions/PinnedAgents.tsx, in this order); absent: not pinned. */
   pinned?: number;
   files: SessionFile[];
   agents: SessionAgent[];
@@ -258,7 +258,7 @@ export const LOG_PAGE = 200;
 export const renameSession = async (where: Where, id: string, name: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { name } })).session;
 /** The session on another server that goes with this one, or none any more (session-pair.ts). */
 export const setPair = async (where: Where, id: string, pair: SessionPair | null, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { as, method: "PATCH", body: { pair } })).session;
-/** Pins the session to the top bar (components/PinnedAgents.tsx), or unpins it: a session in Alto's cloud only. */
+/** Pins the session to the top bar (agents/sessions/PinnedAgents.tsx), or unpins it: a session in Alto's cloud only. */
 export const setPinned = async (id: string, pinned: boolean) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { pinned } })).session;
 export const setAgentsOpen = async (where: Where, id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { agentsOpen }, asked: "closing" })).session;
 export const disconnectAgent = async (where: Where, id: string, grant: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE", asked: "closing" })).session;
