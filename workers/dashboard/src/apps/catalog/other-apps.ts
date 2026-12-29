@@ -2,7 +2,10 @@
 // the server lets read each list (catalog.ts), kept while the shell runs, and added or opened from there.
 import { copyOf } from "../../../app-moves";
 import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
-import { getApp, getHomeLayout, hideFromHome, listApps, showOnHome, type AppSummary, type InstalledApp, type SavedHome } from "../../lib/apps";
+import { getApp, listApps } from "../records/store";
+import { getHomeLayout, type SavedHome } from "../../shell/home/layout";
+import { hideFromHome, showOnHome } from "../../shell/home/actions";
+import type { AppSummary, InstalledApp } from "../records/model";
 import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
 import { accountNow } from "../../account/session";
 import { CloudError } from "../../platform/cloud/request";

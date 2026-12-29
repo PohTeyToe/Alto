@@ -5,7 +5,8 @@
 import apps from "virtual:store-apps";
 import { copyOf } from "../../../app-moves";
 import type { App, Tool } from "../../../explore/AppDetails";
-import { listApps, type AppSummary, type InstalledApp } from "../../lib/apps";
+import { listApps } from "../records/store";
+import type { AppSummary, InstalledApp } from "../records/model";
 import { loadCatalog, loadUnpublished, storeTools, type CatalogApp } from "./catalog";
 import { CloudError } from "../../platform/cloud/request";
 import { isExploreApp } from "../../lib/public-apps";

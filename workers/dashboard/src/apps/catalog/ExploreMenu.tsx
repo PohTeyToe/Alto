@@ -2,7 +2,7 @@
 // (AppActs.tsx), whether it is on Home, and Remove, which asks first. Its App info is the panel beside the page.
 import { useEffect, useState } from "react";
 import { appOnHome, isOnHome } from "../../files/library";
-import type { AppSummary } from "../../lib/apps";
+import type { AppSummary } from "../records/model";
 import { removeAppsConfirm } from "../../lib/live-files";
 import { appPin } from "../../lib/pinned";
 import { TUCKED, slotKeys } from "../../lib/public-apps";

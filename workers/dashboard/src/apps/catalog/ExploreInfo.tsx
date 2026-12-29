@@ -16,7 +16,7 @@ import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent } from
 import type { App } from "../../../explore/AppDetails";
 import { picture } from "../../../explore/picture";
 import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
-import { onAppsChanged } from "../../lib/apps";
+import { onAppsChanged } from "../records/store";
 import { CloudError } from "../../platform/cloud/request";
 import { useAccount } from "../../account/session";
 import { stillComing, type FileTree } from "../../files/listing/tree";

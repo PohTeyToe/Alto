@@ -2,7 +2,8 @@
 // Search (shell/search/results.tsx).
 import { useEffect, useMemo, useState } from "react";
 import { copyOf } from "../../../app-moves";
-import { getHomeLayout, type AppSummary } from "../../lib/apps";
+import { getHomeLayout } from "../../shell/home/layout";
+import type { AppSummary } from "../records/model";
 import { useAssistant } from "../../agents/assistant/assistant";
 import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "./catalog";
 import { useAccount } from "../../account/session";

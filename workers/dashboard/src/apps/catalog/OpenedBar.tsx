@@ -1,7 +1,7 @@
 // Over an app that is only opened, not added (lib/brought.ts): that it isn't on Home, who handed it over and who made it, and
 // Add. Closed, it stays closed for that app, and its tab's menu still has Add.
 import { addBrought, broughtFrom, broughtName, quietBrought } from "../../lib/brought";
-import type { AppSummary } from "../../lib/apps";
+import type { AppSummary } from "../records/model";
 import { failed } from "../../lib/say";
 import { Button, IconButton } from "../../components/Button";
 
