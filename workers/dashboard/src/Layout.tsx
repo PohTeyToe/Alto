@@ -81,7 +81,7 @@ const SignInProblem = lazy(() => import("./components/SignInProblem").then((m) =
 const PermissionPrompts = lazy(() => import("./permissions/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
 const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));
 const AgentBridge = lazy(() => import("./components/AgentBridge").then((m) => ({ default: m.AgentBridge })));
-const loadQuickOpen = () => import("./components/QuickOpen");
+const loadQuickOpen = () => import("./search/QuickOpen");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));
 const loadMore = () => import("./components/MorePanel");
 const MorePanel = lazy(() => loadMore().then((m) => ({ default: m.MorePanel })));

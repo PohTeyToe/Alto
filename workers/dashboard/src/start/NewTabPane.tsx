@@ -1,7 +1,7 @@
 // A new tab's page (tabs/tab-ids.ts NEW_TAB_ID), which the strip's plus opens, over Home's wallpaper: as a browser's new
 // tab is, one line to write in, on the kit's Glass, under the assistant's eyes. What the line does is picked
 // behind its plus (USES), and that says what is beside it and what the page has: Search finds a name here, in the page, as Search does
-// (components/QuickOpen.tsx useFound), kept to a kind by its buttons, over what the person pinned and the files they used
+// (search/QuickOpen.tsx useFound), kept to a kind by its buttons, over what the person pinned and the files they used
 // last (components/FileCards.tsx), or, with Search picked, over their apps and Alto's settings; Create and Ask are said to Chat, over things to say, with what else there is to do.
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
 // (StartPane.tsx). At its top right is Apps, as on Home (components/PagePanels.tsx), and Customize, in More (components/MorePanel.tsx), also says
@@ -25,7 +25,7 @@ import { NavOpen } from "../components/NavSidebar";
 import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
 import { Tooltip } from "../components/Tooltip";
 import { Wallpaper } from "../components/Wallpaper";
-import { HitIcon, NothingFound, SHOWN, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
+import { HitIcon, NothingFound, SHOWN, goTo, useFound, type Hit, type Where } from "../search/QuickOpen";
 import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";
 import { pickedApp, useAssistant } from "../lib/assistant";
