@@ -36,7 +36,7 @@ unchecked to-do. The first keeps its checked state, and the caret goes to the st
 In a code block, press Enter to start a new line or replace selected text with a line break.
 Blank lines stay in the file, including those at the end of the block.
 
-Limits: two people's edits to different blocks both stay; on one block the last one wins, whole. The editor is Base's
+Limits: the editor is Base's
 light stand-in, so marks are on a whole block, and there are no links or nested lists yet. A document
 holds 2000 blocks of 20,000 characters, and 2,000,000 characters in all; the page puts back an edit past a limit and
 says why.

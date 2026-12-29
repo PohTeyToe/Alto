@@ -8,7 +8,9 @@
 // write to it.
 //
 // The file is one text value in the app's own format (Markdown, JSON, ...),
-// with a revision number. Writes replace it whole and the last one wins; the
+// with a revision number. A write replaces it whole, whatever is there, unless
+// it names the revision it was made from: behind the newest it is refused, with
+// the text that is there (`over`, baseRev), so its writer can join the two. The
 // cloud sends each to everyone else who has the file open, with `at`: when it
 // stored that text, on its own clock, later for each write than the one before.
 // Whoever has the link writes the text, so a time an app keeps inside it can be

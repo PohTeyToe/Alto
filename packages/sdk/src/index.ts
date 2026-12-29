@@ -1586,8 +1586,8 @@ function onAccess(fn: (change: AccessChange) => void): () => void {
 // No owner: the file's link (/f/<id>#k=<key>) is the capability, and anyone
 // who has it can open and edit the file, with no sign-in. Making one takes a
 // sign-in (shareFile). The data is
-// one text value in the app's own format; a write replaces it and the last
-// one wins. The shell holds the connection and the key. The cloud says when it
+// one text value in the app's own format; a write replaces it and the last one
+// wins, but for one that names what it was typed over (saveOver). The shell holds the connection and the key. The cloud says when it
 // stored each text (LiveText.at), on its own clock.
 
 export type LiveTextStatus =
