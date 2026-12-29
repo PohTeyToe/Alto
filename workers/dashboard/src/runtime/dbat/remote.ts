@@ -49,7 +49,7 @@ type BrokerWord = "ready" | "login_required" | "consent_required";
 const remoteWord = new Map<string, BrokerWord>();
 export const brokerStatus = (host: string) => remoteWord.get(host);
 
-/** Waiting for a broker framed again (connect.ts connectHost) to say how it went. */
+/** Waiting for a broker framed again (connectHost) to say how it went. */
 const wordWaiters = new Map<string, (word: BrokerWord) => void>();
 
 /** A host whose broker waits for its Allow tap (storage access): AllowSheet shows it. */
@@ -128,7 +128,7 @@ export function restartBroker(host: string): boolean {
   return !!frameRemote(host);
 }
 
-/** How long a broker framed again (connect.ts connectHost) has to say how it went. */
+/** How long a broker framed again (connectHost) has to say how it went. */
 const CONNECT_WAIT_MS = 20_000;
 
 export async function waitForBroker(host: string, reached: Promise<boolean>): Promise<boolean> {

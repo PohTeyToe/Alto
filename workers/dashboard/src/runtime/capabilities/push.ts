@@ -1,9 +1,9 @@
-// Web push for the notices apps send (env.alto.notify; workers/cloud/push.ts), the shell's side.
+// Web push for the notices apps send (env.alto.notify), the shell's side.
 //
-// - Each app's grant ("notifications", src/runtime/permissions/permissions.ts), for an app that lists it in alto.apis, is in the
+// - Each app's grant ("notifications"), for an app that lists it in alto.apis, is in the
 //   account, through the grant outbox, so the cloud pushes only for the apps the person allowed.
 // - Each device is turned on in Settings, from a click (Safari and Firefox ask only then): the shell asks the browser,
-//   subscribes its service worker (src/sw.js, production builds only), and gives the account the subscription.
+//   subscribes its service worker (production builds only), and gives the account the subscription.
 // - A device holds one account's subscription. Turning it on makes a new one, which ends any before it (another
 //   account's too); signing out ends it; and at start, one this device holds for anyone but who is signed in here
 //   ends. So a push never shows where its person isn't signed in.
@@ -33,7 +33,7 @@ export const loadCloudPush = push.load;
 
 /**
  * Sets (or, null, forgets: ask again) an app's notifications grant in the account, as `as` (the cloud refuses it,
- * "other-user", when someone else is signed in): the grant outbox's (src/runtime/permissions/grant-outbox.ts). `at`: when the person
+ * "other-user", when someone else is signed in): the grant outbox's. `at`: when the person
  * made it; the account takes it only if no later decision stands there. Resolves with the decision that stands after,
  * which the kept answer takes first. Throws the refusal.
  */
@@ -44,7 +44,7 @@ export async function putPushPolicy(did: string, policy: PushPolicy | null, as: 
   return stands;
 }
 
-/** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */
+/** The kept answer takes a policy the account took (here, or in another tab: the grant outbox). */
 export function takePushPolicy(as: string, did: string, policy: PushPolicy | null): void {
   push.patch(as, (s) => {
     if (policy) s.apps[did] = policy;
@@ -68,7 +68,7 @@ async function writeOwner(owner: Owner | undefined) {
   else await committed(s.delete(OWNER_KEY));
 }
 
-/** Only production builds register the service worker that shows a push (src/shell/pwa.ts). */
+/** Only production builds register the service worker that shows a push. */
 const supported = () => import.meta.env.PROD && !!serviceWorkers() && "PushManager" in window && "Notification" in window;
 /**
  * This device's subscription. The browser is asked only where there can be one: notifications are allowed, or one was
@@ -102,7 +102,7 @@ async function devicePush(): Promise<DevicePush> {
   return account.status === "signed-in" && sub && owner?.user === account.user.id && owner.endpoint === sub.endpoint ? "on" : "off";
 }
 
-/** The service worker, once it runs; it registers a moment after the page loads (src/shell/pwa.ts). */
+/** The service worker, once it runs; it registers a moment after the page loads. */
 async function worker(): Promise<ServiceWorkerRegistration> {
   const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Alto's service worker isn't running. Reload Alto and try again.")), 10_000));
   return Promise.race([navigator.serviceWorker.ready, timeout]);
@@ -195,7 +195,7 @@ export function useDevicePush(): DevicePush | undefined {
   return state;
 }
 
-/** Signing out (src/account/sign-in/sign-out.ts signOut): this device's subscription ends with the sign-in, as turnOffPush ends it. */
+/** Signing out (signOut): this device's subscription ends with the sign-in, as turnOffPush ends it. */
 export async function endPushForSignOut(): Promise<void> {
   const sub = supported() ? await subscription() : null;
   if (!sub) return;

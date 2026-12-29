@@ -4,8 +4,8 @@
 // page: an app it installs runs on labelInSalted(its id, Alto's origin, this install's salt). The same app gets
 // another origin on each install, and only this Alto can tell which app an origin is.
 //
-// The salt never goes to an app's origin (AUI-874): boot and erase messages carry the app's copy key (`key`, copyKey
-// in swbn/identity.ts), which tells the app only how to compute its own label. The
+// The salt never goes to an app's origin (AUI-874): boot and erase messages carry the app's copy key (`key`,
+// copyKey), which tells the app only how to compute its own label. The
 // salt is kept in this Alto's IndexedDB ("meta"), and a copy on the keep origin (KEEP_LABEL), so an Alto that loses
 // its own storage but not its apps' finds its apps' data again. Salt secrecy is privacy only: what keeps an app from another's data is the boot page's parent check.
 //
@@ -14,7 +14,7 @@
 // step (labelInSalted now hashes them in two, so the app can prove its origin), nor a label of 26 characters, the
 // first half of today's (before AUI-941). An app installed before and not opened since still names one (runsOn
 // missing, or not the label it gets now); bootTarget places it on its new origin before it boots, where it starts fresh.
-// A salted label under the tags from before AUI-1105 (identity.ts legacy tags) still opens: bootTarget carries its data
+// A salted label under the tags from before AUI-1105 (the legacy tags) still opens: bootTarget carries its data
 // to the label it gets now first (relabel); removing the app erases that legacy copy too (formerOriginsOf, which finds
 // it from the app's DID). placeApp, onOldLabel, onLegacyLabel, eraseTarget and formerOriginsOf are the
 // only readers of old labels.
@@ -92,7 +92,7 @@ async function placeApp<T extends Placeable>(app: T): Promise<T> {
 }
 
 /**
- * Whether `app` runs on its salted label under the tags from before AUI-1105 (identity.ts legacy tags). Such a copy
+ * Whether `app` runs on its salted label under the tags from before AUI-1105 (the legacy tags). Such a copy
  * still opens there; Alto carries it to its new label (relabel) first.
  */
 export async function onLegacyLabel(app: Placeable): Promise<boolean> {
@@ -101,11 +101,11 @@ export async function onLegacyLabel(app: Placeable): Promise<boolean> {
 
 /**
  * A salted copy on its legacy label, moved to its new one with its data (AUI-1105): the new origin's boot page carries
- * the old copy's IndexedDB, localStorage and origin private file system over (carry.ts, relabel), checks it all
+ * the old copy's IndexedDB, localStorage and origin private file system over (relabel), checks it all
  * arrived, and only then does the app switch. One tab at a time (a Web Lock). A carry that fails (a page of the app
  * open, the old origin not answering) leaves the app on its legacy label, where it opens as before, and is tried again
- * at its next boot. What isn't carried: Cache Storage, cookies, sessionStorage and the companion origin's storage
- * (carry.ts), as in a DID move. The legacy copy keeps its data, as a former origin of the app, until the app is removed.
+ * at its next boot. What isn't carried: Cache Storage, cookies, sessionStorage and the companion origin's storage,
+ * as in a DID move. The legacy copy keeps its data, as a former origin of the app, until the app is removed.
  */
 async function relabel<T extends Placeable>(app: T): Promise<T> {
   const run = async (): Promise<T> => {
@@ -194,8 +194,8 @@ async function keepSalt(value: string): Promise<string | undefined> {
 /**
  * Where `app` boots, the one way there: placed first (placeApp), then its origin, boot/erase page URL, and (for a
  * salted origin) the app's copy key (`key`) to pass in boot/erase postMessage commands. Every boot of an installed app
- * goes through here: opening it (sandbox.ts launch), staging an update (an update's stage), following a DID move
- * (did-moves.ts follow) and erasing its origin (eraseTarget, but for one on its legacy label), so an app not opened
+ * goes through here: opening it (launch), staging an update (an update's stage), following a DID move
+ * (follow) and erasing its origin (eraseTarget, but for one on its legacy label), so an app not opened
  * since a cut boots on its new origin whichever comes first.
  */
 export async function bootTarget<T extends Placeable>(app: T, path = BOOT_PATH): Promise<{ app: T; origin: string; url: string; key?: string }> {
@@ -221,7 +221,7 @@ export async function eraseTarget<T extends Placeable>(app: T, path: string): Pr
   return { origin, url: `${origin}${path}`, key: await legacyCopyKey(await getSalt(), app.bundleId) };
 }
 
-/** A copy of an app on an origin it ran on before: what its erase page needs to erase it (erase.ts eraseAppData). */
+/** A copy of an app on an origin it ran on before: what its erase page needs to erase it (eraseAppData). */
 export interface OldCopy {
   runsOn: string;
   bundleId: string;
@@ -231,7 +231,7 @@ export interface OldCopy {
 /**
  * The origins besides the one it runs on (runsOn) where `app`'s copies may keep its data, for removing it, found again
  * each time from the DIDs it ran as (its own, and every one it moved from, movedFromOf): an unsalted one's own label,
- * and a salted one's under both tags while the legacy ones open (identity.ts), with each one's key. That covers a
+ * and a salted one's under both tags while the legacy ones open, with each one's key. That covers a
  * relabel's legacy copy, each DID move's old copy, and the new origin a relabel or a DID move cut short may have filled.
  */
 export async function formerOriginsOf(app: Placeable & Pick<InstalledApp, "movedFrom" | "formerOrigins" | "moving">): Promise<OldCopy[]> {

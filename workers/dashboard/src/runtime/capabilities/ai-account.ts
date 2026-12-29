@@ -1,9 +1,9 @@
-// The user's AI in their Alto account (workers/cloud/ai/account.ts), when signed
+// The user's AI in their Alto account, when signed
 // in: one AI key, saved in Settings and synced there encrypted, and each
 // app's grant and spend limit. Signed in, the shell's own AI calls go
 // through the cloud too (cloudModel), so both paths spend one key against
 // one limit per app; signed out, the shell calls the provider with the key
-// on this device and meters locally (src/runtime/capabilities/ai-budget.ts).
+// on this device and meters locally.
 import { loadAccount } from "../../account/session";
 import { RefusalError, answeredBody } from "../../platform/cloud/refusal";
 import { accountResource, decisionPut, type Clicked } from "../../account/account-resource";
@@ -70,7 +70,7 @@ export function standing<P>(body: unknown, did: string, sent: P | null): P | nul
   return decided && Object.hasOwn(decided, did) ? (decided[did] ?? null) : sent;
 }
 
-/** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */
+/** The kept answer takes a policy the account took (here, or in another tab: the grant outbox). */
 export function takeAiPolicy(as: string, did: string, policy: CloudPolicy | null): void {
   ai.patch(as, (s) => {
     s.apps[did] = { spent: s.apps[did]?.spent ?? 0, policy };
@@ -78,8 +78,8 @@ export function takeAiPolicy(as: string, did: string, policy: CloudPolicy | null
 }
 
 /**
- * Signed in, once per page: a copy of the account's key goes from this device (dropKeyCopy), this device's signed-out grants move into the outbox (src/runtime/permissions/permissions.ts
- * moveSignedOutGrants), and the outbox sends what waits (src/runtime/permissions/grant-outbox.ts). The key on this device never goes
+ * Signed in, once per page: a copy of the account's key goes from this device (dropKeyCopy), this device's signed-out grants move into the outbox
+ * (moveSignedOutGrants), and the outbox sends what waits. The key on this device never goes
  * to the account unasked: only Settings saves it.
  */
 let synced: Promise<void> | undefined;
@@ -104,7 +104,7 @@ export async function putInstead(did: string, { use, name }: Pick<OtherProvider,
 
 const CODES: Record<string, CapabilityError["code"]> = {
   "no-key": "not-configured",
-  // The person's AI gateway app has no file for them yet (workers/cloud/roles.ts): Settings says which.
+  // The person's AI gateway app has no file for them yet: Settings says which.
   "no-gateway": "not-configured",
   "bad-key": "not-configured",
   denied: "denied",

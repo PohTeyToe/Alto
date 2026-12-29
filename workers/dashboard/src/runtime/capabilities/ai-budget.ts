@@ -1,9 +1,9 @@
 // Each app's AI spend limit, as the user set it (the permission prompt,
 // App info, Settings), and what the app spent today on this device when the
 // shell calls the provider itself (signed out). Signed in, the limit is the
-// account's (src/runtime/capabilities/ai-account.ts), which meters and enforces it
-// (workers/cloud/ai/account.ts); this device's is used signed out.
-// Prices and formats: packages/ai/src/pricing.ts and packages/ai/src/limits.ts.
+// account's, which meters and enforces it;
+// this device's is used signed out.
+// Prices and formats: the AI package's pricing and limits.
 import { META, committed, req, store } from "../../platform/storage/db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../../packages/ai/src/limits";
 import { decide } from "../permissions/decisions";
@@ -40,7 +40,7 @@ export async function limitOf(did: string): Promise<SpendLimit | Unread> {
 }
 
 /**
- * Sets the app's daily limit: a decision like a grant's (decisions.ts), kept in its turn; Settings shows it waiting or
+ * Sets the app's daily limit: a decision like a grant's, kept in its turn; Settings shows it waiting or
  * refused. Rejects, for the person who picked it to read, when it couldn't be kept.
  */
 export const setLimit = (did: string, limit: SpendLimit): Promise<void> => decide({ did, cap: "ai", kind: "limit", limit });
