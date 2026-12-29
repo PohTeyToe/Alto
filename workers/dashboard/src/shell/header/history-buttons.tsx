@@ -1,4 +1,4 @@
-// Back and Forward, as a browser has them: after the sidebar's toggle in the tabs' row (Layout.tsx). They take the
+// Back and Forward, as a browser has them: after the sidebar's toggle in the tabs' row (layout.tsx). They take the
 // steps the browser's own do, a page an app went to in its frame among them (shell/tabs/navigation/navigation.ts keeps those in the
 // shell's history). One with nowhere to go in Alto is faint. ⌘[ and ⌘] are the same steps, as in a browser (Ctrl elsewhere).
 import { useSyncExternalStore } from "react";

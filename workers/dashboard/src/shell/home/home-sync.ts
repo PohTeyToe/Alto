@@ -5,7 +5,7 @@
 //
 // A browser's first sync with an account joins two Homes: the account's is how Home is once the person arranged it since
 // it syncs, and until then the one arranged later is. What only the other has goes to its end. Each browser keeps the Home
-// it had from before another took its place for EARLIER_MS, with a way back in Customize (MorePanel.tsx).
+// it had from before another took its place for EARLIER_MS, with a way back in Customize (more-panel.tsx).
 //
 // Signed out, the copy stays, but for what came from the account and isn't on this device. Another account that signs in
 // here gets its own copy, and this one's waits for its person.

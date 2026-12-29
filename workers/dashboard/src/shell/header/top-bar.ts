@@ -1,5 +1,5 @@
 // The top bar put away (lib/theme.ts topBarHides, picked in Customize): the page then has the whole window, and the bar slides
-// in over it while the pointer rests at the window's top (Layout.tsx).
+// in over it while the pointer rests at the window's top (layout.tsx).
 import { useIsMobile } from "../../components/panels";
 import { useTitleBar } from "../../lib/alto-desktop";
 

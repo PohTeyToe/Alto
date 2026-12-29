@@ -71,7 +71,7 @@ const hiddenKeys = (hidden: unknown, noStarter: unknown): string[] => [
 ];
 
 /**
- * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: pages/Dashboard.tsx SHELL_KEYS,
+ * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: pages/dashboard.tsx SHELL_KEYS,
  * such as "store" or "browse") in the grid's order, and the ones in the dock in its order. Home had
  * the dock until Dec 25, 2026: one saved there stands after the grid's (placed), until the person
  * moves an icon.

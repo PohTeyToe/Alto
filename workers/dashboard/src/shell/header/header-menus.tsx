@@ -30,10 +30,10 @@ export const GuestFigure = ({ size = 20 }: { size?: number }) => (
 );
 
 /**
- * The person, in the bottom left corner of the shell's own pages (Layout.tsx), across from the assistant's face and as
- * high; a new tab's page has it itself (shell/tabs/NewTabPane.tsx). The first signed-in account's face or
+ * The person, in the bottom left corner of the shell's own pages (layout.tsx), across from the assistant's face and as
+ * high; a new tab's page has it itself (shell/tabs/new-tab-pane.tsx). The first signed-in account's face or
  * letters and its name, or a guest's figure and the words Sign in, in a pill as the Pages app's faces and Share are (apps/pages/src/styles.css .pill.share), level with the face's middle. It opens Alto's menu over it,
- * which for a guest begins with Sign in. What is left of their usage (account/usage/Usage.tsx) and their notifications (Notices.tsx) are beside it. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button. `className`: its place, on itself, so that nothing of it is in the way while `away`.
+ * which for a guest begins with Sign in. What is left of their usage (account/usage/usage.tsx) and their notifications (notices.tsx) are beside it. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button. `className`: its place, on itself, so that nothing of it is in the way while `away`.
  */
 export function AccountButton({ away, onHome, className }: { away: boolean; onHome: boolean; className: string }) {
   const { accounts, cloud } = useAccounts();
@@ -89,10 +89,10 @@ function invite() {
 
 /**
  * Alto's menu, the kit's account menu (apps/kit/src/examples/account-menu.tsx) with what Alto has: who is signed in, which leads
- * to their page (/<handle>, pages/Person.tsx), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, which has the theme, Manage accounts,
- * which opens them in a dialog (account/identity/Accounts.tsx), and Settings; then Help, a menu beside this one with what is
+ * to their page (/<handle>, pages/person.tsx), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, which has the theme, Manage accounts,
+ * which opens them in a dialog (account/identity/accounts.tsx), and Settings; then Help, a menu beside this one with what is
  * new (whats-new.ts), `help`'s rows and where else Alto is, and Sign out. The page's corner opens it (AccountButton), and the
- * sidebar's foot (NavSidebar.tsx).
+ * sidebar's foot (nav-sidebar.tsx).
  */
 export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: HelpRow[] }) {
   const { accounts, cloud } = useAccounts();

@@ -32,7 +32,7 @@ export async function setHomeLayout(layout: { order: string[]; dock: string[] })
 }
 
 /**
- * Saves the order of the apps with these ids after a drag in a list of them that has Home's (shell/panels/PagePanels.tsx): the
+ * Saves the order of the apps with these ids after a drag in a list of them that has Home's (shell/panels/page-panels.tsx): the
  * ones on Home change places among themselves there, and its other icons keep theirs. One that isn't on it goes after the
  * app before it, which moves nothing there. `store`: the store's icons are on Home.
  */

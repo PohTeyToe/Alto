@@ -231,7 +231,7 @@ export function changes(r: Records, local: LocalHome): { records: Records; arran
     Object.assign(out, moved);
     Object.assign(next, moved);
   }
-  // One new here goes to the grid's end, on every device, but for those the dock starts with (Dashboard.tsx DOCKED).
+  // One new here goes to the grid's end, on every device, but for those the dock starts with (dashboard.tsx DOCKED).
   const slots = [...SLOT_ICONS.values()];
   Object.assign(out, append(next, [...apps.keys(), ...pins.keys()].filter((i) => !placeOf(next, i) && !slots.includes(i))));
   // One put back is said whole: of a removed one the account has only its mark. So is an app with each change to it, as another device may have removed it unheard.
