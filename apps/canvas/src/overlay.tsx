@@ -68,7 +68,7 @@ export function Overlay({
         );
       })}
       {guides.map((g, i) => (
-        <span key={i} className="cv-guide" style={g.x !== undefined ? { left: g.x * view.k + view.x, top: g.from * view.k + view.y, width: 1, height: (g.to - g.from) * view.k } : { left: g.from * view.k + view.x, top: g.y! * view.k + view.y, width: (g.to - g.from) * view.k, height: 1 }} />
+        <span key={i} className="cv-guide" style={g.axis === "x" ? { left: g.at * view.k + view.x, top: g.from * view.k + view.y, width: 1, height: (g.to - g.from) * view.k } : { left: g.from * view.k + view.x, top: g.at * view.k + view.y, width: (g.to - g.from) * view.k, height: 1 }} />
       ))}
       {joining && <span className="cv-sel is-join" style={at(joining, joining.rot)} />}
       {band && <span className="cv-band" style={at(band)} />}

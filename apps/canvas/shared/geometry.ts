@@ -173,8 +173,8 @@ export function arrowPath(tip: Pt, into: Pt, sw: number): string {
 
 // Moving, lining up, spreading out
 
-/** A line where two things line up: upright at `x`, or level at `y`, from `from` to `to` along it. */
-export type Guide = { x?: number; y?: number; from: number; to: number };
+/** A line where two things line up: upright along `x`, or level along `y`, at `at`, from `from` to `to`. */
+export type Guide = { axis: "x" | "y"; at: number; from: number; to: number };
 
 /**
  * How far to nudge a box being moved so it lines up: with an edge or the middle of one of `others`, within `near`, and
@@ -195,7 +195,7 @@ export function snap(box: Box, others: Box[], { near, grid, guides }: { near: nu
             if (Math.abs(d) <= near && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: theirs, other };
           }
     if (best) {
-      lines.push({ [x]: best.at, from: Math.min(box[y], best.other[y]), to: Math.max(box[y] + box[h], best.other[y] + best.other[h]) });
+      lines.push({ axis: x, at: best.at, from: Math.min(box[y], best.other[y]), to: Math.max(box[y] + box[h], best.other[y] + best.other[h]) });
       return best.d;
     }
     return grid ? Math.round(box[x] / grid) * grid - box[x] : 0;

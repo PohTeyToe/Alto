@@ -9,12 +9,12 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties 
 import type { Color, Dash, Fill, Font, Item, LineItem, NoteItem, PenItem, ShapeItem, TextItem } from "../shared/board";
 import { arrowPath, linePath, shapePath, strokePath, type Pt } from "../shared/geometry";
 
-export const inkOf = (color: Color) => `var(--c-${color})`;
+const inkOf = (color: Color) => `var(--c-${color})`;
 export const fillOf = (fill: Fill) => (fill === "none" ? "none" : fill === "paper" ? "var(--surface)" : fill.endsWith("-soft") ? `var(--s-${fill.slice(0, -5)})` : `var(--c-${fill})`);
 /** The ink that reads on a fill: the page's own, or over a strong fill the one made for it. */
 const onFill = (fill: Fill) => (fill === "none" || fill === "paper" || fill.endsWith("-soft") ? "var(--ink)" : `var(--on-${fill})`);
-export const fontOf = (font: Font) => (font === "serif" ? "var(--serif)" : font === "mono" ? "var(--mono)" : "var(--font)");
-export const dashOf = (dash: Dash, sw: number) => (dash === "dash" ? `${sw * 3} ${sw * 2.5}` : dash === "dot" ? `0.1 ${sw * 2.2}` : undefined);
+const fontOf = (font: Font) => (font === "serif" ? "var(--serif)" : font === "mono" ? "var(--mono)" : "var(--font)");
+const dashOf = (dash: Dash, sw: number) => (dash === "dash" ? `${sw * 3} ${sw * 2.5}` : dash === "dot" ? `0.1 ${sw * 2.2}` : undefined);
 
 /** A picture's data by its name: from the board's file, once. null: it isn't there. */
 export type Pictures = (id: string) => Promise<string | null>;

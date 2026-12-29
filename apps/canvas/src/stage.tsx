@@ -30,7 +30,7 @@ export function held(item: Item, { from, to, ...box }: LiveBox): Item {
   return next;
 }
 
-export type StageProps = Omit<WorldProps, "items" | "byId"> &
+type StageProps = Omit<WorldProps, "items" | "byId"> &
   Omit<OverlayProps, "picked" | "byId" | "joining" | "peers"> & {
     /** The board with everything in hand over it: where each thing is, or is going. */
     items: readonly Item[];

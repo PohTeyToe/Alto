@@ -6,12 +6,11 @@ import { movingOut, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { useCallback, useRef, useState } from "react";
 import type { Statewire } from "statewire";
-import { DEFAULTS, itemOf, settingsOf, type Item, type LineItem, type Settings, type State } from "../shared/board";
+import { DEFAULTS, itemOf, settingsOf, type Item, type Settings, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
-import { endsOf } from "../shared/geometry";
 import { Board, HERE, type Send } from "./board";
 import { LINK_IMAGE_CHARS } from "./link";
-import { batches } from "./ops";
+import { batches, remapCopiedItems } from "./ops";
 import { fold } from "./queue";
 
 /** Where this browser keeps a board: the one made signed out, or a file's while it is on this device. Its pictures are beside it, each under its name. */
@@ -66,20 +65,14 @@ export function moveOf(key: string, to: string, board: () => State, send: MoveSe
     },
     whole: true,
     copy: ({ id: of, what }, id, copied, all) => {
-      const item = { ...(what as Item), id };
-      // In a group of its own, with what else of it is copied.
-      if (item.group) item.group = markOf(["group", item.group]);
-      if (item.kind === "line") {
-        // Joined to the copies of what it was joined to; to anything else it lets go, where it was.
-        const { a, b } = endsOf(what as LineItem, new Map(items(all).map((i) => [i.id, i])));
-        Object.assign(item, { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
-        for (const end of ["from", "to"] as const) {
-          const to = item[end] && copied(item[end]);
-          if (to) item[end] = to;
-          else delete item[end];
-        }
-      }
-      return [{ of, part: { id, what: { ...item, x: item.x + 24, y: item.y + 24 } } }];
+      const byId = new Map(items(all).map((i) => [i.id, i]));
+      const [copy] = remapCopiedItems([what as Item], byId, {
+        idOf: (itemId) => (itemId === of ? id : copied(itemId)),
+        groupOf: (group) => markOf(["group", group]),
+        dx: 24,
+        dy: 24,
+      });
+      return [{ of, part: { id, what: copy! } }];
     },
     async addOwn(settings) {
       const patch = unset(settings as Settings, board().settings);

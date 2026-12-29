@@ -45,6 +45,7 @@
 }
 .cv-handle:is([data-handle="w"], [data-handle="e"]) {
   top: 50%;
+  cursor: ew-resize;
 }
 .cv-handle:is([data-handle="nw"], [data-handle="w"], [data-handle="sw"]) {
   left: 0;
@@ -54,18 +55,13 @@
 }
 .cv-handle:is([data-handle="n"], [data-handle="s"]) {
   left: 50%;
+  cursor: ns-resize;
 }
 .cv-handle:is([data-handle="nw"], [data-handle="se"]) {
   cursor: nwse-resize;
 }
 .cv-handle:is([data-handle="ne"], [data-handle="sw"]) {
   cursor: nesw-resize;
-}
-.cv-handle:is([data-handle="n"], [data-handle="s"]) {
-  cursor: ns-resize;
-}
-.cv-handle:is([data-handle="w"], [data-handle="e"]) {
-  cursor: ew-resize;
 }
 .cv-handle:is([data-handle="a"], [data-handle="b"]) {
   cursor: move;

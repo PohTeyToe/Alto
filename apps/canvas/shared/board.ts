@@ -12,7 +12,7 @@ export const FILLS = ["none", "paper", ...COLORS.map((c) => `${c}-soft` as const
 export type Fill = (typeof FILLS)[number];
 export const SHAPES = ["rect", "round", "ellipse", "triangle", "diamond", "pentagon", "hexagon", "star"] as const;
 export type Shape = (typeof SHAPES)[number];
-export const DASHES = ["solid", "dash", "dot"] as const;
+const DASHES = ["solid", "dash", "dot"] as const;
 export type Dash = (typeof DASHES)[number];
 /** How a line gets from one end to the other, and what is at an end. */
 export const ROUTES = ["straight", "elbow", "curve"] as const;
@@ -21,7 +21,7 @@ export const HEADS = ["none", "arrow", "dot"] as const;
 export type Head = (typeof HEADS)[number];
 export const FONTS = ["sans", "serif", "mono"] as const;
 export type Font = (typeof FONTS)[number];
-export const ALIGNS = ["left", "center", "right"] as const;
+const ALIGNS = ["left", "center", "right"] as const;
 export type Align = (typeof ALIGNS)[number];
 export const BACKGROUNDS = ["plain", "dots", "grid", "lines"] as const;
 export type Background = (typeof BACKGROUNDS)[number];
@@ -110,7 +110,7 @@ export type State = { items: Item[]; settings: Settings; peers?: Peer[] };
 export const MAX_ITEMS = 3000;
 export const MAX_POINTS = 2000;
 export const MAX_BOARD_POINTS = 600_000;
-export const MAX_CHARS = 4000;
+const MAX_CHARS = 4000;
 export const MAX_IMAGES = 60;
 /** A picture's data, as a data: URL: a request carries 1 MB at most. */
 export const MAX_IMAGE_CHARS = 800_000;
@@ -210,7 +210,7 @@ export function itemOf(raw: unknown): Item | string {
 export const fieldsOf = (kind: Kind): string[] => Object.keys(FIELDS[kind]);
 
 /** `item` with `patch` made in it: its kind and id stay, and a null takes an optional field away. A string is what is wrong. */
-export function patched(item: Item, patch: Patch): Item | string {
+function patched(item: Item, patch: Patch): Item | string {
   const next: Record<string, unknown> = { ...item };
   for (const [key, v] of Object.entries(patch)) {
     if (key === "id" || key === "kind") continue;

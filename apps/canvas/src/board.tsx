@@ -668,7 +668,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         const near = snap({ ...g.box, x: g.box.x + dx, y: g.box.y + dy }, g.others, { near: 6 / view.k, grid: settings.snap ? settings.grid : undefined, guides: settings.guides });
         if (!plumb) dx += near.dx;
         if (!level) dy += near.dy;
-        lines = near.lines.filter((l) => (l.x !== undefined ? !plumb : !level));
+        lines = near.lines.filter((l) => (l.axis === "x" ? !plumb : !level));
       }
       setGuides(lines);
       return setPreview(new Map(g.origin.map((o) => [o.id, { id: o.id, x: R(o.x + dx), y: R(o.y + dy) }])));
