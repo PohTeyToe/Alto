@@ -1238,16 +1238,14 @@ export class MintStore extends DurableObject<MintEnv> {
     if (step.step === "begin") {
       if (!Number.isSafeInteger(step.size) || step.size <= 0 || step.size > MAX_PARTS_BUNDLE_BYTES) throw new MintError("too-big", `A build is at most ${MAX_PARTS_BUNDLE_BYTES >> 30} GB.`, 413);
       // Ended or forgotten uploads go first: aborted in R2, which drops their parts.
-      const all = uploads();
-      for (const [id, u] of Object.entries(all)) {
-        if (u.expires < now || u.user === user) {
-          delete all[id];
-          await bucket.resumeMultipartUpload(u.key, u.upload).abort().catch(() => {});
-        }
-      }
+      const gone = Object.entries(uploads()).filter(([, u]) => u.expires < now || u.user === user);
+      for (const [, u] of gone) await bucket.resumeMultipartUpload(u.key, u.upload).abort().catch(() => {});
       const id = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
       const key = `mint-sign/${id}`;
       const upload = await bucket.createMultipartUpload(key);
+      // Read again: another account's may have begun, or ended, while this one waited.
+      const all = uploads();
+      for (const [old] of gone) delete all[old];
       save({ ...all, [id]: { user, key, upload: upload.uploadId, size: step.size, expires: now + SIGN_PARTS_MS } });
       return { id, partBytes: BUNDLE_PART_BYTES, parts: Math.ceil(step.size / BUNDLE_PART_BYTES) };
     }
