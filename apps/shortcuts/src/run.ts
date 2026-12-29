@@ -156,13 +156,14 @@ function splitCommas(text: string) {
  * sign, currency or %, and dates, times, ranges and phone numbers in one piece. Half of one looks like another number.
  */
 const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
-const phone = String.raw`\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d)|\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*|(?<![\p{L}\p{N}_.,])0\d{2,4} \d{3,}(?:[ -]\d{2,})*`;
+const localPhone = String.raw`\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*|(?<![\p{L}\p{N}_.,])0\d{2,4} \d{3,}(?:[ -]\d{2,})*`;
+const internationalPhone = String.raw`(?<!\d)\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d)`;
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
 const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
 const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
 const numberEnd = String.raw`(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*${numberSuffix}`;
 const plain = `${firstDigits}${numberEnd}`;
-const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[-−]?`;
+const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[+−-]?`;
 const currencySuffix = String.raw`[ \u00a0\u202f]?\p{Sc}(?!\d)`;
 // An ordinary space can separate two numbers. Only a currency symbol makes “1 200” one price.
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
@@ -174,11 +175,14 @@ const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?[–-](?:${groups
 const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
 // In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
 const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
-const amount =
-  String.raw`(?:(?<![\p{L}\p{N}_])[-−])?(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix}|` +
-  String.raw`(?:${prefixed}|${plain})(?:[ \u00a0\u202f]?[%‰](?!\d))?)(?![\ufe0f\u20e3])`;
-
-const phoneOrAmount = new RegExp(`${phone}|${amount}`, "gu");
+const sign = String.raw`(?:(?<![\p{L}\p{N}_])[+−-])?`;
+// A trailing currency makes “+1 234 567 €” a price. Otherwise keep “+44 20 7946 0958” together.
+const price = String.raw`${sign}(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix})`;
+const amount = String.raw`(?:${internationalPhone}${numberEnd}|${sign}(?:${prefixed}|${plain}))(?:[ \u00a0\u202f]?[%‰](?!\d))?`;
+const phoneOrAmount = new RegExp(
+  String.raw`${localPhone}|(?:${price}|${amount})(?![\ufe0f\u20e3])`,
+  "gu",
+);
 const offset = String.raw`(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
 // A comma after hh:mm:ss starts a fractional second only where a zone follows. Else the next value of a list comes after it.
 const timestamp = new RegExp(
