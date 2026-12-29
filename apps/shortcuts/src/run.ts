@@ -284,18 +284,19 @@ const marks = String.raw`(?:(?!${selector})\p{M})*`;
 const letter = (also = "") => String.raw`[\p{L}\p{N}${also}]${marks}`;
 /** Not right after a letter: a tag or mention begins a word. After an emoji it does. */
 const notAfter = (also: string) => String.raw`(?<!${letter(also)})`;
-// Don't restart after a stray mark, even across an apostrophe. A selector after a symbol (☎︎, ❤️, 1️⃣) belongs to the symbol.
-const emailStart = String.raw`(?:(?<![\p{L}\p{M}\p{N}._%+-]['’]?)|(?<=[\p{Emoji}\p{S}]${selector}\u20e3?['’]?))`;
+// Don't restart after @ or a stray mark, even across an apostrophe. A selector after a symbol (☎︎, ❤️, 1️⃣) belongs to the symbol.
+const emailStart = String.raw`(?:(?<![\p{L}\p{M}\p{N}._%+@-]['’]?)|(?<=[\p{Emoji}\p{S}]${selector}\u20e3?['’]?))`;
 const emailPart = String.raw`(?:${letter()}|[_%+-]|\.(?![.@]))+`;
 const emailLocal = String.raw`${emailStart}(?!\.)${emailPart}(?:['’]${emailPart})*`;
 const punycodePrefix = "[Xx][Nn]--";
 const emailSuffix = String.raw`(?:(?!${punycodePrefix})(?:\p{L}${marks}){2,}|${punycodePrefix}[A-Za-z0-9-]*[A-Za-z0-9])`;
 const emailDomain = String.raw`(?:${letter()}(?:-*${letter()})*\.)+${emailSuffix}`;
+// A dash before whitespace separates a note. A period or Markdown underscores can end an address unless more of it follows.
+const emailEnd = String.raw`(?!_*(?:\._*)?(?:[\p{L}\p{M}\p{N}@]|-(?!\s)))`;
 const mentionName = String.raw`${notAfter("_.@/")}@${letter("_")}(?:[.-]*${letter("_")})*`;
 const mentionLabel = String.raw`(?:${letter()}|-)+`;
 const patterns = {
-  // A period can end a sentence, but neither .xn in .xn--p1ai nor .com in .com.123 ends the address.
-  emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!@|\.?_*[\p{L}\p{M}\p{N}-])`, "gu"),
+  emails: new RegExp(`${emailLocal}@${emailDomain}${emailEnd}`, "gu"),
   tags: new RegExp(String.raw`${notAfter("_&/#?=")}#[\p{L}_]${marks}(?:${letter("_")}|-)*`, "gu"),
   mentions: new RegExp(String.raw`${mentionName}(?:@${mentionLabel}(?:\.${mentionLabel})+)?`, "gu"),
 };
