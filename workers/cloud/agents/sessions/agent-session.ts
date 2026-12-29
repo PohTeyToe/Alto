@@ -14,7 +14,7 @@ import { appRunner, keptDid } from "../../identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { AgentView } from "../../files/sharing/agent-grants";
 import type { ClientKind, Via } from "../../identity/oauth/oauth";
-import { textAnswer } from "../../connections";
+import { textAnswer } from "../../integrations/connections/connections";
 import { toRunner } from "../../runtime/runner/runner-reset";
 import { ROOT } from "../../files/drive/tree";
 import { addressPath } from "../../../dashboard/src/lib/address";

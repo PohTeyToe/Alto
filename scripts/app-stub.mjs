@@ -316,7 +316,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined), __ALTO_STUB_CLASS__: JSON.stringify(className ?? ""), __ALTO_STUB_START__: JSON.stringify(manifest.alto.startPage === true) },
     plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
   });
-  const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/connections.ts"));
+  const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/integrations/connections/connections.ts"));
   // With none given, as a host answers a person with nothing connected (workers/cloud/runtime/runner/app-runner.ts): an empty list, and
   // a fetch through GitHub or atproto "not-connected", through any other id "not-found".
   const refused = (code, words = CUSTOM_REFUSALS) => ({ refused: code, message: words[code] });

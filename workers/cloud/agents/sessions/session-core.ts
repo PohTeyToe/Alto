@@ -31,7 +31,7 @@
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Kv } from "../../files/sharing/agent-grants";
 import { sha256B64, newSecret, type ClientKind, type Via } from "../../identity/oauth/oauth";
 import type { Role } from "../../../dashboard/src/lib/live-workers/model";
-import type { ConnectionAnswer } from "../../connections";
+import type { ConnectionAnswer } from "../../integrations/connections/connections";
 import { AGENT_REFUSED } from "../../names";
 import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, PAIR_MARK, closesWith, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, type EndedWhy, type LaneRow } from "./protocol";
 

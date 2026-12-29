@@ -67,7 +67,7 @@ import { isTryFile } from "../../lib/try-list";
 import { alreadyOffered } from "../../apps/install/offered";
 import { PRODUCT_NAME } from "../../name";
 import { appVisible } from "../../lib/pwa";
-import { PROVIDER_REFUSALS } from "../../../../cloud/connections";
+import { PROVIDER_REFUSALS } from "../../../../cloud/integrations/connections/connections";
 import { UNREACHABLE } from "../../lib/ai-budget";
 import { whose } from "../permissions/grant-outbox";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "../permissions/permissions";

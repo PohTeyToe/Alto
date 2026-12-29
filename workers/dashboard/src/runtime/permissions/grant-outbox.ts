@@ -10,7 +10,7 @@ import { META, committed, req, store } from "../../lib/db";
 import { loadAccount } from "../../lib/cloud";
 import { DEFAULT_LIMIT, type SpendLimit } from "../../lib/ai-spend";
 import type { AiDecision, AppPolicy } from "../../lib/ai-spend";
-import type { ConnectionPolicy } from "../../../../cloud/connections";
+import type { ConnectionPolicy } from "../../../../cloud/integrations/connections/connections";
 import type { PushPolicy } from "../../../../cloud/push";
 import { resourceLoaded, type Clicked } from "../../account/account-resource";
 import { background } from "../../lib/stale-chunks";

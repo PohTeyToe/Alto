@@ -14,7 +14,7 @@ import { accountResource, decisionPut, type Clicked, signedIn } from "../account
 import { limited } from "../../lib/answer-limit";
 import { answeredJson, noAnswer, RefusalError as ConnectionError, type Again } from "../../lib/cloud-refusal";
 import { type ProviderCapability } from "../../runtime/permissions/permissions";
-import { parseCustomUrl, readAnswer, type ConnectionAnswer, type ConnectionInfo } from "../../../../cloud/connections";
+import { parseCustomUrl, readAnswer, type ConnectionAnswer, type ConnectionInfo } from "../../../../cloud/integrations/connections/connections";
 import { type ConnectionsInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
 
 
@@ -25,8 +25,8 @@ export type {
   CustomSummary as CustomConnection,
   SharedSummary as SharedConnection,
   ConnectionsSummary as CloudConnections,
-} from "../../../../cloud/connections";
-import type { ConnectionPolicy, CustomSummary as CustomConnection, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../../cloud/connections";
+} from "../../../../cloud/integrations/connections/connections";
+import type { ConnectionPolicy, CustomSummary as CustomConnection, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../../cloud/integrations/connections/connections";
 import { promptQueue } from "../../lib/prompt-queue";
 import { answerAddPrompt } from "../../shell/shell-actions";
 import { standing } from "../../lib/ai-account";

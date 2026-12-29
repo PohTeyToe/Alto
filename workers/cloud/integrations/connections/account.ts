@@ -1,4 +1,4 @@
-// One ConnectionsAccount Durable Object per signed-in user: their connections (workers/cloud/connections.ts), each credential
+// One ConnectionsAccount Durable Object per signed-in user: their connections (workers/cloud/integrations/connections/connections.ts), each credential
 // sealed, and which apps they allowed to use which. Every call an app makes through a connection runs here (call), so
 // a token or key never leaves this object except as the Authorization of a request to its own connection's host
 // (withCredential): no route returns one and nothing logs one.
@@ -42,7 +42,7 @@ import {
   type ProviderSummary,
   type SharedSummary,
   type StreamedResult,
-} from "../../connections";
+} from "./connections";
 import { CUSTOM_ROW, CustomConnections, type CustomInput } from "./custom";
 import { checkEgress } from "../../runtime/network/egress";
 import { PROVIDERS, providerOf } from "./providers";
@@ -86,7 +86,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     configured: () => !!aiKeysSecret(this.env),
     egress: (url, init) => this.#egress(url, init),
   });
-  /** Each provider's sign-in (workers/cloud/connections.ts ProviderSession), over this account's rows. */
+  /** Each provider's sign-in (workers/cloud/integrations/connections/connections.ts ProviderSession), over this account's rows. */
   #sessions = new Map<string, ProviderSession>();
 
   get #kv() {

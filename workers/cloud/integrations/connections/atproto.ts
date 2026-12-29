@@ -1,5 +1,5 @@
 // The person's Atmosphere account (an AT Protocol account, such as Bluesky's), a provider of Alto's connections
-// (workers/cloud/connections.ts). An app publishes through it: it adds, changes and deletes records
+// (workers/cloud/integrations/connections/connections.ts). An app publishes through it: it adds, changes and deletes records
 // of the collections it declares, in the person's own repo. Nothing else on their server is in reach of an app: no
 // reads, no DMs, no account or identity changes, no calls passed on to other services.
 //
@@ -25,7 +25,7 @@ import {
 } from "@atcute/identity-resolver";
 import { parseAtproto } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { atprotoClientMetadata } from "./atproto-client";
-import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, noAnswer, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "../../connections";
+import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, noAnswer, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
 
 const REFUSALS = PROVIDER_REFUSALS.atproto;
 

@@ -197,7 +197,7 @@ export { SessionCore, UpstreamError as SessionUpstreamError, type CallRow, type 
 export { SESSION_APP, SESSION_ID, STATIC_SUFFIX as SESSION_STATIC_SUFFIX, aliasFrom, filesBeside, pairOf, type BesideFile } from "../../workers/cloud/agents/sessions/protocol";
 export { AgentGrants, type AgentGrant, type AgentView, type Kv } from "../../workers/cloud/files/sharing/agent-grants";
 export { CustomConnections, type CustomCaller, type CustomInput, type CustomPlace, type Sealed } from "../../workers/cloud/integrations/connections/custom";
-export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInfo, type ConnectionResult, type CustomSummary, type RefusalCode } from "../../workers/cloud/connections";
+export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInfo, type ConnectionResult, type CustomSummary, type RefusalCode } from "../../workers/cloud/integrations/connections/connections";
 
 /** The web shim apps run on (ALTO_SANDBOXES' default): `{key}` is an app's label. */
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
@@ -276,5 +276,5 @@ export type _KitTypesMatch = [
   Holds<AllSame<import("./alto-host-kit").CallRow, import("../../workers/cloud/agents/sessions/session-core").CallRow>>,
   Holds<AllSame<import("./alto-host-kit").AgentGrant, import("../../workers/cloud/files/sharing/agent-grants").AgentGrant>>,
   Holds<AllSame<import("./alto-host-kit").CustomPlace, import("../../workers/cloud/integrations/connections/custom").CustomPlace>>,
-  Holds<AllSame<import("./alto-host-kit").CustomSummary, import("../../workers/cloud/connections").CustomSummary>>,
+  Holds<AllSame<import("./alto-host-kit").CustomSummary, import("../../workers/cloud/integrations/connections/connections").CustomSummary>>,
 ];

@@ -40,7 +40,7 @@ import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } 
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "../../files/storage/blobs";
 import { mintCall } from "../../apps/publishing/mint";
 import { MintError } from "../../apps/publishing/mint-core";
-import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "../../connections";
+import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "../../integrations/connections/connections";
 import { providerOf } from "../../integrations/connections/providers";
 import { ROOT, type DriveFile } from "../../files/drive/tree";
 import { addressPath } from "../../../dashboard/src/lib/address";

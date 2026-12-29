@@ -29,7 +29,7 @@ import { mintCall, mintDeploy, mintSign, mintSignParts, mintSignSecrets, publish
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./apps/publishing/mint-core";
 import { aiKeysSecret, isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./integrations/connections/account";
-import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode, type StreamedResult } from "./connections";
+import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode, type StreamedResult } from "./integrations/connections/connections";
 import { providerOf } from "./integrations/connections/providers";
 import { parseConnections } from "../../packages/app-bundle/src/swbn/manifest";
 import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
@@ -93,7 +93,7 @@ function aiApp(app: string): boolean {
 }
 
 /**
- * How each refusal answers (workers/cloud/connections.ts): what the shell tells the person, or the app. Only
+ * How each refusal answers (workers/cloud/integrations/connections/connections.ts): what the shell tells the person, or the app. Only
  * "unavailable" may work when asked again: the shell reads any 5xx but 501 and 507 as no answer (src/lib/cloud-refusal.ts).
  */
 const REFUSAL_STATUS: Record<RefusalCode, number> = {
