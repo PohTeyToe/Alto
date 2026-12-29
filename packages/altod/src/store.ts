@@ -421,6 +421,7 @@ export const rollsBack = (path: string): boolean =>
   !!statSync(`${path}-journal`, { throwIfNoEntry: false })?.size &&
   !statSync(`${path}-wal`, { throwIfNoEntry: false })?.size;
 
+/** For altod's own database and a file's `host.sqlite`. The README's section it names lists each case this is thrown for: a new one goes there too. */
 export const shortPageError = (path: string) =>
   new Error(
     `${JSON.stringify(path)} is cut short. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
