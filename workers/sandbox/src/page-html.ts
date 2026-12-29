@@ -3,7 +3,7 @@
  * so the SDK's parentOrigin knows Alto served the page and its agent should have
  * checked the parent: without the agent's word it trusts no parent.
  */
-export const AGENT_MARK = "data-alto-agent";
+const AGENT_MARK = "data-alto-agent";
 
 /**
  * A page of the app as this origin serves it: `body` with the agent's script (`script`: its source inline, or on a
@@ -50,7 +50,7 @@ function newNonce(): string {
  * default-src. A list that already runs any inline script ('unsafe-inline' with no nonce, hash or 'strict-dynamic',
  * which would turn it off) stays as it is; 'none' gives way to the nonce. Nothing else changes.
  */
-export function allowNonce(value: string, nonce: string): string {
+function allowNonce(value: string, nonce: string): string {
   return value
     .split(",")
     .map((policy) => {
@@ -76,7 +76,7 @@ function withSource(directive: string, source: string): string {
 }
 
 /** Puts `script` first in the document's head, or as early as it can (agentPlace). */
-export function injectIntoHtml(html: string, script: string, xml = false): string {
+function injectIntoHtml(html: string, script: string, xml = false): string {
   const at = agentPlace(html, xml);
   return html.slice(0, at) + script + html.slice(at);
 }
@@ -92,7 +92,7 @@ const SPACE = /[\t\n\f\r ]/;
  * stops at the first other tag, before any of those can start. Never before the doctype, which would put the page in
  * quirks mode. In XHTML (`xml`), never outside the root <html> element.
  */
-export function agentPlace(html: string, xml = false): number {
+function agentPlace(html: string, xml = false): number {
   let i = html.charCodeAt(0) === 0xfeff ? 1 : 0;
   let inRoot = -1;
   for (;;) {
