@@ -23,7 +23,7 @@ import { openSettings } from "../shell/settings/open";
 import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame, opening } from "../runtime/sandbox/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
-import { loadAccount, useAccount, type Account } from "../lib/cloud";
+import { loadAccount, useAccount } from "../lib/cloud";
 import { followEntry } from "../files/browser/drive-entry";
 import { signIn } from "../account/sign-in/sign-in";
 import { isIos } from "../lib/pwa";
@@ -98,6 +98,7 @@ import { failed } from "../lib/say";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { sandboxOrigin } from "../runtime/sandbox/origin";
 import { launchLinks } from "../files/sharing/open-share";
+import type { Account } from "../account/session";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{

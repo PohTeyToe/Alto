@@ -1,6 +1,6 @@
 import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts } from "../../../../../packages/protocol/src/guest-calls";
 import { CloudError, cloudJson, readSoon } from "../../platform/cloud/request";
-import type { AccountUser } from "../../lib/cloud";
+import type { AccountUser } from "../../account/session";
 
 /** How long a sign-in waits for the drafts open as it was made. */
 const CLAIM_MS = 6_000;
