@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eyes } from "./eyes";
+import { Eyes } from "./parts/eyes";
 import "./widget.css";
 import "./approval.css";
 

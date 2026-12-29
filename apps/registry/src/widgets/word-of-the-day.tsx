@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Orb } from "alto-ui/kit/orb";
-import { WORDS, type Word } from "./words";
+import { WORDS, type Word } from "./parts/words";
 import "./widget.css";
 import "./word-of-the-day.css";
 

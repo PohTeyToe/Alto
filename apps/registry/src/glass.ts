@@ -4,7 +4,7 @@
 import { BENDS, glassFilter } from "alto-ui/kit";
 import { keep, kept } from "alto-ui/kept";
 import { useSyncExternalStore } from "react";
-import { rules } from "./kit-code";
+import { rules } from "./kit-inspector";
 
 const KEY = "glass";
 const SVG = "http://www.w3.org/2000/svg";

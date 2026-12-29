@@ -1,6 +1,6 @@
 // For the Canvas app (apps/canvas). `notes` are its stickies: where each is, from the corner shown, and its words.
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { Pointer, type Who } from "./flags";
+import { Pointer, type Who } from "./parts/flags";
 import "./widget.css";
 import "./canvas-widget.css";
 

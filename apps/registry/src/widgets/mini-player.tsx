@@ -1,10 +1,10 @@
 import { NextIcon, PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useState } from "react";
-import { Cover, type By } from "./cover";
+import { Cover, type By } from "./parts/cover";
 import { Glass } from "alto-ui/kit";
-import { usePlayer } from "./tune";
-import { Wave } from "./wave";
+import { usePlayer } from "./parts/tune";
+import { Wave } from "./parts/wave";
 import "./widget.css";
 import "./mini-player.css";
 

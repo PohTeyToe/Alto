@@ -2,11 +2,11 @@
 import { Mic02Icon, NextIcon, PauseIcon, PlayIcon, PreviousIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, type CSSProperties } from "react";
-import { Cover, type By } from "./cover";
-import { Field } from "./field";
+import { Cover, type By } from "./parts/cover";
+import { Field } from "./parts/field";
 import { useGiven } from "./given";
-import { numberOf, usePlayer } from "./tune";
-import { Wave } from "./wave";
+import { numberOf, usePlayer } from "./parts/tune";
+import { Wave } from "./parts/wave";
 import "./widget.css";
 import "./music.css";
 

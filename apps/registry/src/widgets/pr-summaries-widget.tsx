@@ -2,7 +2,7 @@
 import { GitPullRequestIcon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, type CSSProperties } from "react";
-import { useGitHub } from "./github";
+import { useGitHub } from "./parts/github";
 import "./widget.css";
 import "./pr-summaries-widget.css";
 

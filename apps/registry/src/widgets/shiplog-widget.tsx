@@ -3,7 +3,7 @@ import { Column } from "diagrammatic";
 import { useEffect, useState } from "react";
 import { Stat } from "alto-ui/kit";
 import { Chart } from "alto-ui/kit/chart";
-import { useGitHub } from "./github";
+import { useGitHub } from "./parts/github";
 import "./widget.css";
 import "./shiplog-widget.css";
 

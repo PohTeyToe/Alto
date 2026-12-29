@@ -3,7 +3,7 @@
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Caret, type Who } from "./flags";
+import { Caret, type Who } from "./parts/flags";
 import { useGiven } from "./given";
 import "./widget.css";
 import "./pages-widget.css";

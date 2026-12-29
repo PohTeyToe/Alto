@@ -1,7 +1,7 @@
 // For the Inbox app (apps/inbox). `waiting` pairs its Thread with the agent's last Message in it: `id` is the message's.
 import { useState } from "react";
 import { Critter, type CritterName } from "alto-ui/kit";
-import { Field } from "./field";
+import { Field } from "./parts/field";
 import "./widget.css";
 import "./inbox-widget.css";
 

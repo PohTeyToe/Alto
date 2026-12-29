@@ -9,7 +9,7 @@ import type { Commands, State } from "../backend/src/host";
 import { draftOf, EXAMPLE, packagesOf, type Component, type Draft, type SandboxFile } from "../shared/item";
 import { HOME } from "./home";
 import { ALL } from "./kit";
-import { readKit, tokensOf } from "./kit-code";
+import { readKit, tokensOf } from "./kit-inspector";
 import { pageOf } from "./view";
 
 /** What the assistant works on, as the page has it now: the page says, each time it draws. */

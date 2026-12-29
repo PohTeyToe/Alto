@@ -205,7 +205,10 @@ function moved(file: string, from: "kit" | "examples") {
       packages.add(spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/"));
     } else if (isOwn(to)) {
       own.add(to);
-      if (spec.startsWith("../")) edits.push({ start: source.start, end: source.end, text: JSON.stringify(spec.replace(/^\.\.\//, "./")) });
+      let rel = relative(dirname(landed(file)), landed(to));
+      if (!rel.startsWith(".")) rel = `./${rel}`;
+      if (!/\.tsx?$/.test(spec)) rel = rel.replace(/\.tsx?$/, "");
+      if (rel !== spec) edits.push({ start: source.start, end: source.end, text: JSON.stringify(rel) });
     } else {
       uses.add(to);
       edits.push({ start: source.start, end: source.end, text: JSON.stringify(at(to, from)) });
@@ -284,7 +287,7 @@ export async function registry(): Promise<{ left: string[]; items: Item[]; pictu
       // A widget's parts are made of the kit too.
       if (isWidget(f)) for (const what of ["uses", "packages", "pictures"] as const) its[what].forEach((one) => e[what].add(one));
     }
-    return [...all].sort();
+    return [...all].sort((a, b) => (landed(a) < landed(b) ? -1 : landed(a) > landed(b) ? 1 : 0));
   };
   const ownSource = (f: string) => (!/\.tsx?$/.test(f) ? readFileSync(f, "utf8") : isWidget(f) ? moved(f, "examples").source : script(readFileSync(f, "utf8")));
   const examples = new Map<string, ReturnType<typeof moved>>();

@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Bubbles, Critter, type CritterName } from "alto-ui/kit";
 import { useFoot } from "alto-ui/use-foot";
-import { Field } from "./field";
+import { Field } from "./parts/field";
 import { useGiven } from "./given";
 import "./widget.css";
 import "./chat-panel.css";
