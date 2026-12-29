@@ -13,7 +13,7 @@ const appModule = /^apps\/([^/]+)\/(src|backend|shared)(?:\/|$)/;
 
 function targetOf(file, spec) {
   const [path] = spec.split(/[?#]/);
-  if (path === "alto-ui/kit") return kit;
+  if (file.startsWith(kit + "/") && path === "alto-ui/kit") return kit;
   if (file.startsWith("apps/riff/")) {
     if (path.startsWith("@/")) return join("apps/riff/src", path.slice(2));
     if (path.startsWith("@shared/")) return join("apps/riff/shared", path.slice(8));
@@ -30,6 +30,7 @@ function violation(file, spec) {
   if (!target) return;
   const [, app, area] = appModule.exec(file) ?? [];
   if (app) {
+    if (target === "packages/ui/src" || target.startsWith("packages/ui/src/")) return "Import from alto-ui/<entry> instead of reaching into packages/ui/src/.";
     const [, other, side] = appModule.exec(target) ?? [];
     if (other === app && side !== "shared" && side !== area) return `Move shared logic into apps/${app}/shared/ or use a type import.`;
   }

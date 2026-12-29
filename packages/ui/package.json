@@ -70,6 +70,7 @@
     "./kit/index": null,
     "./kit/kit.css": null,
     "./kit/bg-colors": "./src/kit/bg-colors.ts",
+    "./kit/glass-filter": "./src/kit/glass-filter.ts",
     "./kit/mark-space": "./src/kit/mark-space.ts",
     "./kit/logos": "./src/kit/logos.ts",
     "./kit/came": "./src/kit/came.ts",
