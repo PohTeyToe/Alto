@@ -80,6 +80,8 @@ import { useAppName } from "alto-ui/app-name";
 import { inTime } from "alto-ui/in-time";
 import { ownKept } from "alto-ui/own-kept";
 import { AskAlto, PANEL as CHAT, useDocked } from "alto-ui/ask-alto";
+import { AskField, type Asked } from "alto-ui/ask-field";
+import { Flag } from "alto-ui/flag";
 import { isBusy, useAssistant } from "alto-ui/assistant";
 import { setAssistantLook, useAssistantLook } from "alto-ui/assistant-look";
 import { commitFirst, composing } from "alto-ui/keys";
@@ -107,7 +109,6 @@ import { addComment, apply, CODES, COMMENTS, diff, editComment, emptyPage, files
 import type { About, Commands, State } from "../backend/src/host";
 import { isSeen, type Named, type Seen } from "../shared/named";
 import { GLYPHS } from "../shared/glyphs";
-import { AskField, type Asked } from "./ask-field";
 import { assistantOf } from "./assistant";
 import { filesOf, fromText, gridIn, mediaIn, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
@@ -117,6 +118,8 @@ import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type 
 import { Peers, whereNow, type Cursor } from "./peers";
 import { useNamed } from "./named";
 import { Find } from "./find";
+import { FlagMarks } from "./flagged";
+import { SUGGESTED } from "./suggested";
 import { dropCopy, keepCopy, keepsCopy, onLeft, readCopy, type Copy } from "./kept-copy";
 import { usePrefs, type Prefs } from "./prefs";
 import { Settings } from "./settings";
@@ -1539,7 +1542,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     if (to && tight) setLeft(undefined);
   };
   const showLeft = (to: typeof left) => (setLeft(to), tight && to && setSide(undefined));
-  const { asks, wide: chatWide } = useAssistantLook();
+  const { wide: chatWide } = useAssistantLook();
   /** A panel's width beside the page, with what the panel across takes: as it was made, for as long as the page keeps some room. */
   const sizeOf = (name: PanelName, beside: number) => {
     const [usually, top] = PANELS[name];
@@ -1562,7 +1565,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const opened = firsts.find((c) => c.id === thread);
   /** The words a new thread is being written about: what was selected when Comment was chosen. Its card is at them. */
   const [about, setAbout] = useState<Quoted>();
-  /** What is being asked about, in the one line where the marks' pill was (ask-field.tsx). */
+  /** What is being asked about, in the one line where the marks' pill was (alto-ui/ask-field). */
   const [asking, setAsking] = useState<Asked>();
   const answering = useAssistant(assistant, (a) => a.turns.some(isBusy));
   const askAbout = () => {
@@ -1571,8 +1574,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     setAsking({ quote: (whole ? toPlain(picked) : (selection?.toString() ?? "")).trim(), ids: chosen!.ids, range });
   };
   /** Sends it to the page's assistant with the words it is about, and opens the chat, where the answer comes. */
-  const ask = (words: string) => {
-    const { quote, ids } = asking!;
+  const ask = (words: string, { quote, ids }: Asked = asking!) => {
     const cut = quote.length > QUOTED ? `${quote.slice(0, QUOTED)}…` : quote;
     const line = quote.replace(/\s+/g, " ");
     assistant.send(words, [{ type: "text", name: line.length > 60 ? `${line.slice(0, 60).trimEnd()}…` : line || "Selected blocks", about: { highlighted: "words on this page", blocks: ids.join(", ") }, data: cut }]);
@@ -1674,6 +1676,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
 
   const blocks = state.order.flatMap((id) => state.blocks[id] ?? []);
   const editor = held.current;
+  const flagged = canEdit ? editor?.flagged : undefined;
   const find = <Find root={root} blocks={blocks} el={(id) => editor?.el(id)} onClose={() => setSeeking(false)} />;
   /** A sandbox page's files, the same list for as long as they hold the same. */
   const code = JSON.stringify(state.files);
@@ -1970,27 +1973,19 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const named = state.title || "Untitled";
   /** The page as Markdown. A skill's is a SKILL.md: its name, and what it does and when to use it, over its writing. */
   const markdown = (title = named) => (state.skill === null ? (title ? `# ${title}\n\n` : "") : `---\nname: ${skillName(state.title)}\ndescription: ${JSON.stringify(state.skill)}\n---\n\n# ${named}\n\n`) + toText(blocks);
-  /** It may change the page: the person can, and hasn't set it to answer alone. */
-  const writes = canEdit && !asks;
+  /** Nothing is written on the page: there is nothing to clear. */
+  const blank = blocks.every((b) => b.kind === "text" && !b.text);
+  const asks = !canEdit ? "read" : blank ? "blank" : chosen && !chosen.collapsed ? "selected" : "written";
   const more = useMemo(
     () => ({
       panel: tight ? undefined : { width: chatSize.width, most: chatSize.most },
-      menu: canEdit && (
-        <Sub icon={PencilEdit02Icon} label="Mode" end={asks ? "Ask" : "Edit"} up width={232}>
-          <Item checked={!asks} end="Changes the page" onSelect={() => setAssistantLook({ asks: false })}>
-            Edit
-          </Item>
-          <Item checked={!!asks} end="Only answers" onSelect={() => setAssistantLook({ asks: true })}>
-            Ask
-          </Item>
-        </Sub>
-      ),
+      changes: canEdit,
+      suggested: SUGGESTED[asks],
+      about: asks === "selected" ? "About what you selected" : undefined,
     }),
     [tight, canEdit, asks, chatSize.width, chatSize.most],
   );
   const everyone = [...people, ...away];
-  /** Nothing is written on the page: there is nothing to clear. */
-  const blank = blocks.every((b) => b.kind === "text" && !b.text);
   // The page's assistant works on the page as it is now, with what this person has selected in it.
   assistant.desk = { page: state, editor, canEdit, at: chosen?.ids ?? [], caret: !!chosen?.collapsed && !chosen.whole, members };
   /**
@@ -2259,6 +2254,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
           <textarea
             ref={title}
             className="title"
+            data-flagged={flagged?.title || undefined}
             aria-label="Title"
             placeholder="Untitled"
             spellCheck={prefs.spell}
@@ -2336,6 +2332,8 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
               )
             }
           />
+          {/* What the assistant changed, until the person accepts it. */}
+          {flagged && <FlagMarks root={root} el={(block) => editor?.el(block)} runs={flagged.runs} gaps={flagged.gaps} />}
           <Drawn editor={editor} root={root} blocks={blocks} at={chosen && !chosen.whole && chosen.ids.length === 1 ? chosen.ids[0] : undefined} canEdit={canEdit} made={made} ran={ran} onRun={run} onAnnotate={annotate} say={say} />
           <div ref={root} className="doc" role="textbox" aria-multiline aria-label="Page" aria-readonly={!canEdit} spellCheck={prefs.spell} data-refocus />
           {/* An empty page, in the look of Alto's Home when empty: two ways to start, a template or a file of the person's. */}
@@ -2369,7 +2367,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
       )}
       <AskAlto
         assistant={assistant}
-        placeholder={writes ? "Work with this page" : "Ask about this page"}
+        placeholder={canEdit ? "Work with this page" : "Ask about this page"}
         useOffers={offers}
         more={more}
       />
@@ -2625,6 +2623,20 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
         </div>
         )}
       </Float>
+
+      {/* Under what the assistant changed, once its answer is done and while nothing else is asked at the words. */}
+      {flagged && !answering && !coding && !marking && !asking && (
+        <Flag
+          els={() => {
+            const at = [...flagged.runs.flat(), ...flagged.gaps.flatMap((id) => id ?? [])];
+            return at.length ? at.map((id) => editor?.el(id)) : [title.current];
+          }}
+          onUndo={() => editor!.refuse()}
+          onAccept={() => editor!.accept()}
+          onAsk={(words) => ask(words, { quote: blocks.flatMap((b) => (flagged.runs.flat().includes(b.id) && !SOLIDS.includes(b.kind) ? (CODES.includes(b.kind) ? b.text : plain(fromMarkdown(b.text))) : [])).join("\n").trim() || named, ids: flagged.runs.flat() })}
+          onProblem={(why) => say(why, true)}
+        />
+      )}
 
       <Float show={!!asking && !!askedBox}>
         {() => <AskField about={asking!} label="Ask AI about this" busy={answering} style={over(askedBox!, 32)} onAsk={ask} onClose={unask} onProblem={(why) => say(why, true)} />}

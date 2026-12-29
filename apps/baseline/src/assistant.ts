@@ -12,6 +12,8 @@ const ROOM = 200_000;
 export class NotesAssistant extends Assistant {
   /** The notes as the page has them now, which says so each time it draws. `commands`: only for who can change them. */
   desk: { notes: State["notes"]; commands?: ReturnType<typeof useStatewire<State | undefined, Commands>>["commands"] } = { notes: [] };
+  /** It added a note, or changed one that said `was`, and the person hasn't read it: the page marks it (alto-ui/flag). */
+  onChanged?: (id: number, text: string, was?: string) => void;
 
   protected job({ words }: Turn, did: (part: Part) => void): Job {
     /** What the model knows each note says: its change begins there, so what somebody else writes meanwhile stays. */
@@ -34,7 +36,7 @@ export class NotesAssistant extends Assistant {
   }
 
   #tools(seen: Map<number, string>, did: (part: Part) => void): LanguageModelTool[] {
-    const tool = tooling(did, "Send less.");
+    const tool = tooling(did, "Send less.", this.may);
     const commands = () => {
       if (!this.desk.commands) throw new Error("Only the file's owner and editors change its notes.");
       return this.desk.commands;
@@ -45,9 +47,11 @@ export class NotesAssistant extends Assistant {
         name: "add",
         description: "Adds a note, for everyone on the file. Answers its id.",
         inputSchema: { type: "object", properties: { text }, required: ["text"] },
-        act: async ({ text }: { text: string }) => {
+        change: ({ text }: { text: string }) => ({ title: "Add a note", lines: [{ now: text }] }),
+        act: async ({ text }: { text: string }, read) => {
           const { id } = await commands().add(text, null, null, true);
           seen.set(id, text);
+          if (!read) this.onChanged?.(id, text);
           return { said: "Added a note", answer: { id } };
         },
       }),
@@ -55,9 +59,16 @@ export class NotesAssistant extends Assistant {
         name: "change",
         description: "Changes what a note says, for everyone on the file.",
         inputSchema: { type: "object", properties: { id: { type: "integer" }, text }, required: ["id", "text"] },
-        act: async ({ id, text }: { id: number; text: string }) => {
+        // One that takes words out could lose them: the page's Undo is there only until it is closed.
+        change: ({ id, text }: { id: number; text: string }) => {
+          const was = this.desk.notes.find((note) => note.id === id)?.text;
+          return { title: "Change a note", lines: [{ was, now: text }], loses: !!was && !text.includes(was) };
+        },
+        act: async ({ id, text }: { id: number; text: string }, read) => {
+          const was = this.desk.notes.find((note) => note.id === id)?.text;
           await commands().change(id, text, seen.get(id));
           seen.set(id, text);
+          if (!read) this.onChanged?.(id, text, was);
           return { said: "Changed a note", answer: { id } };
         },
       }),
@@ -72,6 +83,6 @@ const SYSTEM = `You are the assistant in Baseline, an app of notes on one wall. 
 - Answer in the person's language, in a sentence or two of plain words. No emoji. Markdown works here, but not in a note.
 `;
 const READS = `- They can read these notes and not change them, and so can you. When they ask for a change, say that only the file's owner and editors can make one.`;
-const WRITES = `- add writes a new note, and change changes one. Everyone on the file has it at once, and there is no undo, so change only what the person asks for.
+const WRITES = `- add writes a new note, and change changes one. Everyone on the file has it at once, so change only what the person asks for. What you change is marked for them, and they can undo it there.
 - A question is answered here in the chat. What they ask you to write goes in a note, one for each thing: then say in a sentence what you did, and don't repeat it.
 - You can't remove a note: they do, with the button on it.`;

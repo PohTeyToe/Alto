@@ -5,15 +5,19 @@
 import "./styles.css";
 import { CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { AskAlto } from "alto-ui/ask-alto";
+import { CheckListIcon, File01Icon, Idea01Icon, Luggage01Icon, PencilEdit02Icon, TextCheckIcon } from "@hugeicons/core-free-icons";
+import { AskAlto, PANEL, type Suggested } from "alto-ui/ask-alto";
+import { isBusy, useAssistant } from "alto-ui/assistant";
+import { useAssistantLook } from "alto-ui/assistant-look";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
+import { Flag } from "alto-ui/flag";
 import { useHere, useProfiles } from "alto-ui/here";
-import { AskBar, Confirm, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { AskBar, Confirm, Skeleton, SkeletonReveal, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { lay } from "alto-ui/lay";
 import { useCanWrite } from "alto-ui/live";
 import { useOnce } from "alto-ui/once";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { openAppFile } from "../../shared/open-file";
@@ -25,6 +29,29 @@ import { Bar } from "./bar";
 import { useMoves } from "./moves";
 import { offerNotes, type Desk } from "./offer";
 import { filesOf, NoteCard, PictureButton, small, type Note, type Pick } from "./note";
+
+/** What the chat's Suggestions button offers to ask, by what is on the wall. */
+const SUGGESTED = {
+  read: [
+    { icon: File01Icon, label: "Summarize these notes" },
+    { icon: CheckListIcon, label: "Find what to do next" },
+  ],
+  blank: [
+    { icon: Idea01Icon, label: "Write down ideas for…", begins: "Write down ideas for " },
+    { icon: CheckListIcon, label: "Plan my day" },
+    { icon: Luggage01Icon, label: "Start a packing list" },
+  ],
+  written: [
+    { icon: File01Icon, label: "Summarize these notes" },
+    { icon: CheckListIcon, label: "Find what to do next" },
+    { icon: TextCheckIcon, label: "Fix the spelling and grammar" },
+    { icon: Idea01Icon, label: "Add more ideas like these" },
+    { icon: PencilEdit02Icon, label: "Write a note about…", begins: "Write a note about " },
+  ],
+} satisfies Record<string, Suggested[]>;
+
+/** The widest the chat's panel is made. */
+const MOST = 480;
 
 /** A moved note is where it was let go at once, before the file answers, and a changed one says what was typed. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
@@ -46,12 +73,22 @@ function Notes({ worker }: { worker: LiveWorker }) {
   const me = people.find((person) => person.me)?.id;
   const [assistant] = useState(() => new NotesAssistant(worker.id));
   assistant.desk = { notes: state?.notes ?? [], commands: canEdit ? commands : undefined };
+  // Its chat, whole: a panel where there is room for one, what to ask it, and the person picks which changes it asks about.
+  const narrow = useNarrow();
+  const width = Math.min(useAssistantLook().wide ?? PANEL, MOST);
+  const asks = !canEdit ? "read" : state?.notes.length ? "written" : "blank";
+  const more = useMemo(() => ({ panel: narrow ? undefined : { width, most: MOST }, changes: canEdit, suggested: SUGGESTED[asks] }), [narrow, width, canEdit, asks]);
   const desk = useRef<Desk>(assistant.desk);
   desk.current = assistant.desk;
   const here = !!state;
   useEffect(() => (here ? offerNotes(() => desk.current, canEdit) : undefined), [here, canEdit]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [removing, setRemoving] = useState<Note>();
+  /** What the assistant wrote that the person hasn't seen to: each note's words as it left them, and as they were (none for a note it added). */
+  const [flags, setFlags] = useState<ReadonlyMap<number, { text: string; was?: string }>>(new Map());
+  assistant.onChanged = (id, text, was) => setFlags((all) => new Map(all).set(id, all.has(id) ? { ...all.get(id)!, text } : { text, was }));
+  const flagged = canEdit ? (state?.notes ?? []).filter((note) => flags.has(note.id)) : [];
+  const answering = useAssistant(assistant, (a) => a.turns.some(isBusy));
 
   /** A note as the page has it now, with what was written on it here a moment ago. */
   const now = (note: Note) => getState()?.notes.find((n) => n.id === note.id) ?? note;
@@ -83,6 +120,25 @@ function Notes({ worker }: { worker: LiveWorker }) {
       const [before, { text, picture = null }] = [putting.get(note.id), now(note)];
       await commands.remove(note.id, { text, picture: before ? await before : picture });
     });
+
+  /** Takes back what the assistant wrote. What somebody wrote in a note since stays, and so does a note it added that has some. */
+  const unwrite = () => {
+    setFlags(new Map());
+    void run(() =>
+      Promise.all(
+        flagged.map(async ({ id }) => {
+          const { text, was } = flags.get(id)!;
+          await (was === undefined ? commands.remove(id, { text }) : commands.change(id, was, text));
+        }),
+      ),
+    );
+  };
+  /** Asks the assistant to write it another way: with those notes, which it may have added since the ones it knows. */
+  const rewrite = (words: string) => {
+    const [first] = flagged;
+    assistant.send(words, [{ type: "text", name: flagged.length > 1 ? `${flagged.length} notes` : first!.text.replace(/\s+/g, " ").slice(0, 60), about: { changed: "notes you wrote just now", ids: flagged.map((note) => note.id).join(", ") }, data: flagged.map((note) => note.text).join("\n\n") }]);
+    assistant.set({ open: true, news: false });
+  };
 
   /** Whether it worked. If not, the page says why. */
   async function run(work: () => Promise<unknown>): Promise<boolean> {
@@ -137,12 +193,13 @@ function Notes({ worker }: { worker: LiveWorker }) {
       ) : (
         <SkeletonReveal loading={!state} skeleton={<NotesWait />}>
           {state && (
-            <main className="page" onPaste={(e) => canEdit && addPictures(filesOf(e))} onDragOver={(e) => canEdit && e.dataTransfer.types.includes("Files") && e.preventDefault()} onDrop={(e) => canEdit && addPictures(filesOf(e))}>
+            <main className="page" style={{ "--beside": `${width + 16}px` } as CSSProperties} onPaste={(e) => canEdit && addPictures(filesOf(e))} onDragOver={(e) => canEdit && e.dataTransfer.types.includes("Files") && e.preventDefault()} onDrop={(e) => canEdit && addPictures(filesOf(e))}>
               <ul className="wall" ref={moves.wall}>
                 {[...state.notes].reverse().map((note) => (
                   <NoteCard
                     key={note.id}
                     note={note}
+                    flagged={canEdit && flags.has(note.id)}
                     by={note.by && { ...names[note.by.user], agent: note.by.agent, me: note.by.user === me }}
                     canEdit={canEdit}
                     onChange={async (text, from) => {
@@ -175,7 +232,17 @@ function Notes({ worker }: { worker: LiveWorker }) {
         </SkeletonReveal>
       )}
       <Bar open={state && { file: worker.id, text: () => [...state.notes].reverse().map((note) => note.text).join("\n\n"), canEdit, people, run, onCopied: () => setToasts([{ id: Date.now(), text: "Copied", good: true }]) }} />
-      {state && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with these notes" : "Ask about these notes"} />}
+      {flagged.length > 0 && !answering && (
+        <Flag
+          els={() => flagged.map((note) => document.querySelector(`.note[data-id="${note.id}"]`))}
+          over=".add:not([data-empty])"
+          onUndo={unwrite}
+          onAsk={rewrite}
+          onAccept={() => setFlags(new Map())}
+          onProblem={(text) => setToasts([{ id: Date.now(), text, problem: true }])}
+        />
+      )}
+      {state && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with these notes" : "Ask about these notes"} more={more} />}
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => void remove(removing!)}>
         It's gone for everyone on the file.
       </Confirm>

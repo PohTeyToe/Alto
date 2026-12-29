@@ -1,10 +1,10 @@
 import { alto } from "@alto-os/sdk";
 import { Image01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { lazy, memo, Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
+import { Fragment, lazy, memo, Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
 import { useFoot } from "../input/use-foot";
 import { Bubbles, ComposerFiles, Notice, Trace, TraceStep, type ComposerFile } from "../kit";
 import { linkIcon } from "../kit/sign-menu";
-import { isBusy, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
+import { isBusy, useAssistant, type Assistant, type Change, type Given, type Part, type Turn } from "./assistant";
 
 /** The messages, at the newest words for as long as the person doesn't scroll away from them, fading at the head and the field. */
 export function Messages({ assistant }: { assistant: Assistant }) {
@@ -12,16 +12,46 @@ export function Messages({ assistant }: { assistant: Assistant }) {
   const box = useRef<HTMLDivElement>(null);
   // A long answer is drawn a moment after its words came.
   const foot = useFoot(box, 24);
-  const writing = useWriting(turns);
+  const asking = useAssistant(assistant, (a) => a.asking);
+  const writing = useWriting(turns) && !asking;
   useEffect(() => void markdown(), []);
   return (
     <div ref={box} className="chat-scroll" {...foot.handlers}>
       <div className="chat-messages" aria-busy={turns.some(isBusy)}>
-        <Bubbles label="Messages" messages={turns.flatMap((t) => saidIn(assistant, t, t === turns.at(-1)))} typing={writing} />
+        <Bubbles label="Messages" messages={[...turns.flatMap((t) => saidIn(assistant, t, t === turns.at(-1))), ...(asking ? [{ id: "asking", plain: true, text: <Approval assistant={assistant} change={asking} /> }] : [])]} typing={writing} />
       </div>
     </div>
   );
 }
+
+/** A change that waits for the person's word, with the words that go and come. */
+const Approval = ({ assistant, change: { title, lines = [] } }: { assistant: Assistant; change: Change }) => (
+  <div className="chat-ask" role="group" aria-label={`${title}?`}>
+    <p>{title}?</p>
+    {lines.length > 0 && (
+      <div className="chat-ask-lines">
+        {lines.map(({ was, now }, i) => (
+          <Fragment key={i}>
+            {was && <del>{was}</del>}
+            {now && <ins>{now}</ins>}
+          </Fragment>
+        ))}
+      </div>
+    )}
+    <div className="chat-ask-foot">
+      <button type="button" className="outline-btn" onClick={() => assistant.approve(false)}>
+        Deny
+      </button>
+      <button type="button" className="outline-btn" onClick={() => assistant.approve(true, true)}>
+        Approve all
+      </button>
+      {/* The second press of two may be on the next change, which nobody read. */}
+      <button type="button" className="solid-btn" onClick={(e) => e.detail < 2 && assistant.approve(true)}>
+        Approve
+      </button>
+    </div>
+  </div>
+);
 
 /** A message and its answer, in bubbles, with what isn't said between them: files, what it did, how it ended. `last`: nothing was said after it, so what it offers to do next can be done. */
 function saidIn(assistant: Assistant, { id, words, files, parts, state, error }: Turn, last: boolean): ComponentProps<typeof Bubbles>["messages"] {

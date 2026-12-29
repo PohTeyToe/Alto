@@ -75,6 +75,8 @@ function Face({ by: { name, image, agent, me } }: { by: Writer }) {
 
 type Does = {
   by?: Writer;
+  /** The assistant wrote it, or in it, and the person hasn't seen to that. */
+  flagged?: boolean;
   canEdit: boolean;
   onChange: (text: string, from: string) => Promise<Kept>;
   /** Puts a picture on it, or takes it off. */
@@ -84,7 +86,7 @@ type Does = {
   moves: ReturnType<typeof useMoves>;
 };
 
-export function NoteCard({ note, by, canEdit, onChange, onPicture, onLook, onRemove, moves }: { note: Note } & Does) {
+export function NoteCard({ note, by, flagged, canEdit, onChange, onPicture, onLook, onRemove, moves }: { note: Note } & Does) {
   const draft = useSharedDraft(note.text, onChange, { required: !note.picture });
   const give = (e: ClipboardEvent | DragEvent) => {
     if (!canEdit) return;
@@ -92,7 +94,7 @@ export function NoteCard({ note, by, canEdit, onChange, onPicture, onLook, onRem
     if (file) onPicture(file);
   };
   return (
-    <li className="note" data-id={note.id} data-held={moves.held === note.id || undefined} style={{ order: moves.order(note.id) }} onPaste={give} onDrop={give}>
+    <li className="note" data-id={note.id} data-flagged={flagged || undefined} data-held={moves.held === note.id || undefined} style={{ order: moves.order(note.id) }} onPaste={give} onDrop={give}>
       {note.picture && (
         <div className="note-picture">
           <Picture key={note.picture} onLook={onLook} />

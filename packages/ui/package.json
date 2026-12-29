@@ -23,6 +23,8 @@
     "./agent-blocks": "./src/text/agent-blocks.ts",
     "./as-seen": "./src/storage/as-seen.ts",
     "./ask-alto": "./src/assistant/ask-alto.tsx",
+    "./ask-field": "./src/assistant/ask-field.tsx",
+    "./flag": "./src/assistant/flag.tsx",
     "./assistant": "./src/assistant/assistant.ts",
     "./assistant-look": "./src/assistant/assistant-look.ts",
     "./models": "./src/assistant/models.ts",

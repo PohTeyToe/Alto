@@ -1,13 +1,13 @@
-import { Add01Icon, ArrowUp02Icon, BrainIcon, CpuIcon, FilterHorizontalIcon, Mic01Icon, StopIcon, Upload01Icon } from "@hugeicons/core-free-icons";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Add01Icon, ArrowUp02Icon, BrainIcon, CpuIcon, FilterHorizontalIcon, Idea01Icon, Mic01Icon, ShieldUserIcon, StopIcon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAppName } from "../files/app-name";
 import { errorText } from "../text/error-text";
 import { commitFirst, composing } from "../input/keys";
-import { ComposerFiles, Icon, IconButton, Item, keep, Menu, StripeMeter, Sub, Tip } from "../kit";
+import { ComposerFiles, Icon, IconButton, Item, keep, Menu, StripeMeter, Sub, Tip, type AnyIcon } from "../kit";
 import { Float, menuKey, useAt, type SignRow } from "../kit/sign-menu";
 import type { Offers } from "./ask-alto";
 import { isBusy, useAssistant, type Assistant, type Given } from "./assistant";
-import { MAKERS, MODELS, setAssistantLook, THINKING, useAssistantLook } from "./assistant-look";
+import { MAKERS, MODELS, PERMISSIONS, setAssistantLook, THINKING, useAssistantLook } from "./assistant-look";
 import { ACCEPT, attach } from "./attach";
 import { canDictate, dictate } from "./dictate";
 import { chipOf } from "./messages";
@@ -21,11 +21,13 @@ export type UseOffers = (typed: string | undefined, first: SignRow[]) => Offers;
 const NOTHING: Offers = { rows: [], tab: "", next: () => {}, any: false, menu: () => null, pick: () => undefined };
 export const useNothing: UseOffers = () => NOTHING;
 
-/** The whole of it. `panel`: there is room for a panel beside the page, this wide (as its look has it, or PANEL), and `most` at the most. `menu`: the app's own rows in the menu of how it answers. */
-export type More = { panel?: { width: number; most: number }; menu?: ReactNode };
+/** The whole of it. `panel`: there is room for a panel beside the page, this wide (as its look has it, or PANEL), and `most` at the most. `changes`: it may change something, by tools that say what (tooling's `change`), so the person picks what it asks first. `suggested`: what to ask it, by what the page has now. `about`: what those are about, where that isn't the whole page. */
+export type More = { panel?: { width: number; most: number }; changes?: boolean; suggested?: Suggested[]; about?: string };
+/** Something to ask it, sent as it reads. `begins`: it is the person's to finish, and these words are put in the field for that. */
+export type Suggested = { icon: AnyIcon; label: string; begins?: string };
 
-/** How it answers: its model, how long it thinks, and what the app adds. */
-function Options({ menu }: { menu?: ReactNode }) {
+/** How it answers: its model, how long it thinks, and which changes it asks about first. */
+function Options({ changes }: { changes?: boolean }) {
   const look = useAssistantLook();
   const color = MAKERS.find((by) => by.models.some((m) => m.id === look.model))?.color;
   return (
@@ -53,7 +55,37 @@ function Options({ menu }: { menu?: ReactNode }) {
           </Item>
         ))}
       </Sub>
-      {menu}
+      {changes && (
+        <Sub icon={ShieldUserIcon} label="Permissions" end={PERMISSIONS.find((p) => p.value === look.permission)!.name} up width={304} className="chat-permissions">
+          <p className="menu-label" aria-hidden>
+            How should its changes be approved?
+          </p>
+          {PERMISSIONS.map((p) => (
+            <Item key={p.value} danger={p.value === "full"} checked={p.value === look.permission} onSelect={() => setAssistantLook({ permission: p.value })}>
+              {p.name}
+              <small>{p.about}</small>
+            </Item>
+          ))}
+        </Sub>
+      )}
+    </Menu>
+  );
+}
+
+/** What to ask it, to pick from. `onBegin`: puts the words of one the person finishes in the field. */
+function Suggestions({ assistant, items, about, busy, onBegin }: { assistant: Assistant; items: Suggested[]; about?: string; busy: boolean; onBegin: (words: string) => void }) {
+  return (
+    <Menu label="Suggestions" side="top" align="end" width={248} trigger={<IconButton icon={Idea01Icon} label="Suggestions" side="top" />}>
+      {about && (
+        <p className="menu-label" aria-hidden>
+          {about}
+        </p>
+      )}
+      {items.map(({ icon, label, begins }) => (
+        <Item key={label} icon={icon} disabled={busy} onSelect={() => (begins ? onBegin(begins) : assistant.send(label))}>
+          {label}
+        </Item>
+      ))}
     </Menu>
   );
 }
@@ -145,6 +177,14 @@ export function Composer({ assistant, placeholder, useOffers, more }: { assistan
   };
   useEffect(() => () => hearing?.stop(), [hearing]);
 
+  /** What was written already stays, after them. */
+  const begin = (first: string) => {
+    hearing?.drop();
+    assistant.set({ words: first + words });
+    // Once the menu, which gives the focus back to its button, is gone.
+    requestAnimationFrame(() => (field.current?.focus(), field.current?.setSelectionRange(first.length, first.length)));
+  };
+
   const ready = !!(words.trim() || files.length) && !reading.length;
   const send = () => {
     if (!ready || busy) return;
@@ -204,7 +244,8 @@ export function Composer({ assistant, placeholder, useOffers, more }: { assistan
               send();
             }}
           />
-          {more && <Options menu={more.menu} />}
+          {!!more?.suggested?.length && <Suggestions assistant={assistant} items={more.suggested} about={more.about} busy={busy} onBegin={begin} />}
+          {more && <Options changes={more.changes} />}
           {canDictate && <IconButton swap icon={hearing ? StopIcon : Mic01Icon} label={hearing ? "Stop dictation" : "Dictate"} side="top" className={hearing && "is-hearing"} onClick={hearing ? () => hearing.stop() : speak} />}
           <Tip label={busy ? "Stop" : "Send"} side="top">
             <button type="button" className={busy ? "send is-stop" : "send"} aria-label={busy ? "Stop" : "Send"} aria-disabled={(!busy && !ready) || undefined} onMouseDown={keep} onClick={() => (busy ? assistant.stop() : send())}>

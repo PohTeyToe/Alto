@@ -1,9 +1,8 @@
 // The assistant in the page: Ask Alto (alto-ui/assistant), with the page's two tools, read and edit, worded as the file's
 // MCP server words them (shared/tools.ts). It changes the page as the person it works for: through the editor, so
-// each change is drawn at once and is theirs to undo.
+// each change is drawn at once, marked as the assistant's until they accept it (flagged.tsx), and is theirs to undo.
 import type { LanguageModelTool, LiveWorkerProfile } from "@alto-os/sdk";
-import { Assistant, tagged, tooling, WHOLE, type Job, type Part, type Turn } from "alto-ui/assistant";
-import { assistantLook } from "alto-ui/assistant-look";
+import { Assistant, tagged, tooling, WHOLE, type Change, type Job, type May, type Part, type Turn } from "alto-ui/assistant";
 import { notDone } from "alto-ui/as-seen";
 import { fileRevs, metadataOf, readEdit, revOf, revsOf, unreadIn, type Block, type Comment, type Edit, type Page } from "../shared/doc";
 import { EDIT, GUIDE, READ } from "../shared/tools";
@@ -21,8 +20,7 @@ const SHORT = 160;
 class PageAssistant extends Assistant {
   desk!: Desk;
   protected job(turn: Turn, did: (part: Part) => void): Job {
-    const asks = !!assistantLook().asks;
-    return { system: SYSTEM + (!this.desk.canEdit ? READS : asks ? ASKS : EDITS), input: inputOf(this.desk, turn), tools: toolsOf(() => this.desk, did, asks) };
+    return { system: SYSTEM + (this.desk.canEdit ? EDITS : READS), input: inputOf(this.desk, turn), tools: toolsOf(() => this.desk, did, this.may) };
   }
 }
 
@@ -51,8 +49,6 @@ const EDITS = `
 - You can't see the pictures on the page, search the web, or open pages of theirs they haven't attached.`;
 const READS = `
 - They can look at this page and not change it, and so can you. When they ask for a change, say that only the page's owner and its editors can make one, and offer the words here in the chat instead.`;
-const ASKS = `
-- They have set this chat to Ask: you read the page and change nothing. When they ask for a change, write the words here in the chat, and say that you can make it once they pick Edit under Mode, in the options beside the message field.`;
 
 /** The page as the editor has it now, which is ahead of what the file last said by what was just typed or edited. */
 function pageOf(desk: Desk): Page {
@@ -86,34 +82,52 @@ function inputOf(desk: Desk, { words, files }: Turn): string {
 }
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-/** What an edit did, in a line: "Added 3 blocks, changed 1 and renamed the page". */
-function didOf(edit: Edit, before: Page): string {
+/** What an edit does, in a line: "Added 3 blocks, changed 1 and renamed the page", or before it is made "Add 3 blocks, …". */
+function saidOf(edit: Edit, before: Page, made = true): string {
   const put = edit.put ?? [];
   const added = put.filter((b) => !before.blocks[b.id]).length;
   const removed = (edit.remove ?? []).filter((id) => before.blocks[id]).length;
   const moved = (edit.place ?? []).filter((p) => before.blocks[p.id]).length;
-  const did = [
-    added > 0 && `added ${count(added, "block")}`,
-    put.length > added && `changed ${count(put.length - added, "block")}`,
-    removed > 0 && `removed ${count(removed, "block")}`,
-    moved > 0 && `moved ${count(moved, "block")}`,
-    edit.files !== undefined && `changed ${count(Object.keys(edit.files).length, "file")}`,
-    edit.title !== undefined && "renamed the page",
-    edit.icon !== undefined && (edit.icon ? "set its icon" : "took its icon away"),
-    edit.cover !== undefined && (edit.cover ? "set its cover" : "took its cover away"),
-    edit.tags !== undefined && (edit.tags.length ? "changed the page's tags" : "removed all tags"),
-    edit.skill !== undefined && (edit.skill === null ? "made it an ordinary page" : before.skill === null ? "made the page a skill" : "changed when to use the skill"),
-    edit.details !== undefined && (edit.details ? "showed the page's details" : "hid the page's details"),
-    edit.look !== undefined && "changed how the page looks",
-    (edit.pinned !== undefined || edit.parent !== undefined || edit.coverMotion !== undefined) && "changed how the page is kept",
+  const say = (did: string, does: string, what: string) => `${made ? did : does} ${what}`;
+  const all = [
+    added > 0 && say("added", "add", count(added, "block")),
+    put.length > added && say("changed", "change", count(put.length - added, "block")),
+    removed > 0 && say("removed", "remove", count(removed, "block")),
+    moved > 0 && say("moved", "move", count(moved, "block")),
+    edit.files !== undefined && say("changed", "change", count(Object.keys(edit.files).length, "file")),
+    edit.title !== undefined && say("renamed", "rename", "the page"),
+    edit.icon !== undefined && (edit.icon ? say("set", "set", "its icon") : say("took", "take", "its icon away")),
+    edit.cover !== undefined && (edit.cover ? say("set", "set", "its cover") : say("took", "take", "its cover away")),
+    edit.tags !== undefined && (edit.tags.length ? say("changed", "change", "the page's tags") : say("removed", "remove", "all tags")),
+    edit.skill !== undefined && (edit.skill === null ? say("made", "make", "it an ordinary page") : before.skill === null ? say("made", "make", "the page a skill") : say("changed", "change", "when to use the skill")),
+    edit.details !== undefined && (edit.details ? say("showed", "show", "the page's details") : say("hid", "hide", "the page's details")),
+    edit.look !== undefined && say("changed", "change", "how the page looks"),
+    (edit.pinned !== undefined || edit.parent !== undefined || edit.coverMotion !== undefined) && say("changed", "change", "how the page is kept"),
   ].filter((said): said is string => !!said);
-  const line = did.length > 1 ? `${did.slice(0, -1).join(", ")} and ${did.at(-1)}` : (did[0] ?? "changed nothing");
+  const line = all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : (all[0] ?? say("changed", "change", "nothing"));
   return line[0]!.toUpperCase() + line.slice(1);
 }
 
+/** An edit as the person is asked about it. One that takes a block or a file away, or more than half of a block's words, could lose something. */
+function changeOf(edit: Edit, before: Page): Change {
+  const put = (edit.put ?? []).map((b) => ({ was: before.blocks[b.id]?.text, now: b.text }));
+  const gone = (edit.remove ?? []).flatMap((id) => before.blocks[id] ?? []);
+  const files = Object.entries(edit.files ?? {});
+  return {
+    title: saidOf(edit, before, false),
+    lines: [
+      ...(edit.title !== undefined ? [{ was: before.title, now: edit.title }] : []),
+      ...put.map(({ was, now }) => (was === now ? { now } : { was, now })),
+      ...gone.map((b) => ({ was: b.text })),
+      ...files.map(([path, text]) => (text === null ? { was: path } : { now: path })),
+    ].filter(({ was, now }: { was?: string; now?: string }) => was || now),
+    loses: gone.length > 0 || files.some(([, text]) => text === null) || put.some(({ was, now }) => !!was && now.length < was.length / 2),
+  };
+}
+
 /** The page's tools for the model: who can't change the page gets none that does. `did` hears what each one did. */
-function toolsOf(desk: () => Desk, did: (part: Part) => void, asks: boolean): LanguageModelTool[] {
-  const tool = tooling(did, "Ask for less: read takes the blocks (ids) and files (files) to give, and leaves the comments out with comments: false.");
+function toolsOf(desk: () => Desk, did: (part: Part) => void, may: (change: Change) => Promise<May>): LanguageModelTool[] {
+  const tool = tooling(did, "Ask for less: read takes the blocks (ids) and files (files) to give, and leaves the comments out with comments: false.", may);
   const read = tool({
     name: "read",
     description: `${READ.description} As the page is now, after your own edits.`,
@@ -150,7 +164,17 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void, asks: boolean): La
     name: "edit",
     description: EDIT.description,
     inputSchema: EDIT.parameters,
-    act: (input: unknown) => {
+    change: (input: unknown) => {
+      const before = pageOf(desk());
+      try {
+        const edit = readEdit(input, before);
+        // One that will be refused, below, isn't asked about.
+        return unreadIn(before, edit, input).length ? undefined : changeOf(edit, before);
+      } catch {
+        return undefined;
+      }
+    },
+    act: (input: unknown, seen) => {
       const { editor, canEdit } = desk();
       const before = pageOf(desk());
       try {
@@ -159,14 +183,14 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void, asks: boolean): La
         // The person may have written there since it read.
         const unread = unreadIn(before, edit, input);
         if (unread.length) throw new Error(notDone(...unread));
-        editor.edit(edit, before);
+        editor.edit(edit, before, seen);
         const after = Object.fromEntries(editor.held.map((b) => [b.id, b]));
-        return { said: didOf(edit, before), answer: { blocks: editor.held.length, ...revsOf({ blocks: after, files: { ...before.files, ...edit.files } as Record<string, string> }, { put: edit.put, files: Object.fromEntries(Object.entries(edit.files ?? {}).filter(([, text]) => text !== null)) }) } };
+        return { said: saidOf(edit, before), answer: { blocks: editor.held.length, ...revsOf({ blocks: after, files: { ...before.files, ...edit.files } as Record<string, string> }, { put: edit.put, files: Object.fromEntries(Object.entries(edit.files ?? {}).filter(([, text]) => text !== null)) }) } };
       } catch (e) {
         did({ did: "Couldn't change the page", failed: true });
         throw e;
       }
     },
   });
-  return desk().canEdit && !asks ? [read, edit] : [read];
+  return desk().canEdit ? [read, edit] : [read];
 }

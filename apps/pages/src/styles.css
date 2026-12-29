@@ -1824,6 +1824,33 @@ code.blk {
   border-radius: 16px;
   box-shadow: var(--shadow-card);
 }
+/* What the assistant changed and the person hasn't accepted (flagged.tsx), over its blocks: nothing high, so it takes no
+   room. A card goes a little past the writing on every side, and a line is where blocks were taken out. */
+.flag-marks {
+  position: relative;
+  z-index: 1;
+  height: 0;
+  pointer-events: none;
+}
+.flag-marks > div {
+  position: absolute;
+  box-sizing: content-box;
+  margin: -2px -8px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--flag-ground);
+  box-shadow: inset 0 0 0 1px var(--flag-line);
+}
+.flag-marks > .is-gap {
+  margin: -1px -8px;
+  padding: 1px 8px;
+  background: var(--flag-line);
+  box-shadow: none;
+}
+.blk.is-flagged,
+.title[data-flagged] {
+  color: var(--flag);
+}
 /* The band a drag from the ground draws, as Browse's and Home's is. */
 .marquee {
   position: fixed;
@@ -2027,21 +2054,6 @@ code.blk {
 .linked > .tb > span {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-/* The line that asks about what is selected, centred on it as the marks' pill is, and those words while it is open. */
-.ask-field {
-  --w: min(360px, 100vw - 16px);
-  left: clamp(8px + var(--w) / 2, var(--x), 100vw - 8px - var(--w) / 2);
-  width: var(--w);
-  padding: 0 2px 0 12px;
-  box-shadow: var(--shadow-pill);
-  translate: -50% 0;
-}
-.ask-field > .is-hearing {
-  color: var(--danger-ink);
-}
-::highlight(pages-asked) {
-  background-color: var(--select);
 }
 .link-field {
   width: min(300px, 100vw - 28px);

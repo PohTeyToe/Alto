@@ -1,11 +1,12 @@
 // Ask Alto, an assistant's chat (useAssistant): a bubble in the window's lower right corner, and once it is pressed one line to write in there, on
-// glass. A head comes over the line as the person goes to write, and between the two what was said, in bubbles. What is said is the
+// glass. A head comes over the line as the person goes to write, and between the two what was said, in bubbles: a press anywhere
+// else folds it to the line again, and the head's Minimize puts it back in the corner. What is said is the
 // assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile. What
 // it is about and what an "@" offers are the app's (Pages, Registry, Baseline, Design, Images), and it goes by
 // the app's name (useAppName), as Alto's own assistant beside it is the one called Ask Alto. An app that says `more` has the whole of it: the
-// chats from before, a menu of how it answers, and a card that is dragged anywhere, by its edges to another size, or is a panel beside the page.
+// chats from before, what to ask it, a menu of how it answers, and a card that is dragged anywhere, by its edges to another size, or is a panel beside the page.
 import { ArrowDownRight01Icon, BubbleChatIcon, Delete02Icon, MinusSignIcon, MoreHorizontalIcon, PencilEdit02Icon, PictureInPictureOnIcon, SidebarRightIcon } from "@hugeicons/core-free-icons";
-import { memo, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useAppName } from "../files/app-name";
 import { agoShort } from "../text/ago";
 import { escapes } from "../input/keys";
@@ -19,6 +20,8 @@ import { Messages } from "./messages";
 import "./ask-alto.css";
 import "./messages.css";
 import "./composer.css";
+
+export type { Suggested } from "./composer";
 
 /** What an "@" in the field offers. */
 export type Offers = {
@@ -59,6 +62,7 @@ export const AskAlto = memo(function AskAlto({ assistant, placeholder, useOffers
   const slim = useAssistant(assistant, (a) => a.slim);
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
   const news = useAssistant(assistant, (a) => a.news);
+  const asking = useAssistant(assistant, (a) => !!a.asking);
   // Without the name for the moment before it is read.
   const app = useAppName();
   const name = `Ask ${app}`.trim();
@@ -83,15 +87,28 @@ export const AskAlto = memo(function AskAlto({ assistant, placeholder, useOffers
     sizes.observe(self);
     return () => sizes.disconnect();
   }, [open]);
+  // A press anywhere else folds the card to its line. A panel stands beside the page, so it stays, and so does a change that waits for the person's word.
+  const folds = open && !docked && !asking;
+  useEffect(() => {
+    if (!folds) return;
+    const away = (e: PointerEvent) => {
+      if (card.current!.contains(e.target as Node)) return;
+      assistant.set({ slim: true });
+      // What is pressed may leave the focus where it was.
+      if (card.current!.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [folds, assistant]);
   useLayoutEffect(() => {
     if (!open && focus.current) bubble.current?.focus();
     focus.current = false;
   }, [open]);
   if (!open)
     return (
-      <Tip label={busy ? (app ? `${app} is working` : "Working") : name} side="left">
-        <AgentDots ref={bubble} pill looking={busy} className="chat-bubble" label={busy ? `${name}: working` : news ? `${name}: answered` : name} onClick={() => (setAssistantLook({ panel: false }), assistant.set({ open: true, slim: false, news: false }))}>
-          {(busy || news) && <span className="chat-news">{busy && <span className="spin chat-spin" />}</span>}
+      <Tip label={asking ? "Needs your approval" : busy ? (app ? `${app} is working` : "Working") : name} side="left">
+        <AgentDots ref={bubble} pill looking={busy && !asking} className="chat-bubble" label={asking ? `${name}: needs your approval` : busy ? `${name}: working` : news ? `${name}: answered` : name} onClick={() => (setAssistantLook({ panel: false }), assistant.set({ open: true, slim: false, news: false }))}>
+          {(busy || news) && <span className="chat-news">{busy && !asking && <span className="spin chat-spin" />}</span>}
         </AgentDots>
       </Tip>
     );
@@ -102,12 +119,6 @@ export const AskAlto = memo(function AskAlto({ assistant, placeholder, useOffers
     assistant.set({ open: false });
   };
   const moved = loose && !!at;
-  /** Back to the one line, from a panel too: the head goes as the focus does. */
-  const fold = () => {
-    setAssistantLook({ panel: false });
-    assistant.set({ slim: true });
-    (document.activeElement as HTMLElement | null)?.blur();
-  };
   const px = (n?: number) => n && `${n}px`;
   const style = docked ? { "--panel-width": px(more!.panel!.width) } : loose && { "--chat-right": px(at?.right), "--chat-bottom": px(at?.bottom), "--chat-width": px(width ?? WIDE), "--chat-height": px(height) };
   return (
@@ -131,7 +142,7 @@ export const AskAlto = memo(function AskAlto({ assistant, placeholder, useOffers
         <div className="chat-head">
           {/* What it is dragged by, behind its buttons, so a press in its menu drags nothing. The field keeps the focus meanwhile, or the head would go from under the pointer. */}
           <div className={cx("chat-grip", loose && "is-loose")} onMouseDown={keep} {...(loose && drag.head)} />
-          <IconButton icon={MinusSignIcon} label="Fold" side={docked ? "bottom" : "top"} onClick={fold} />
+          <IconButton icon={MinusSignIcon} label="Minimize" side={docked ? "bottom" : "top"} onClick={(e) => away(!e.detail)} />
           <Menu label="Chat" side={docked ? "bottom" : "top"} align="end" width={224} trigger={<IconButton icon={MoreHorizontalIcon} label="More" side={docked ? "bottom" : "top"} />}>
             <Item icon={PencilEdit02Icon} onSelect={() => (more ? assistant.turnTo() : assistant.clear())}>
               New chat
@@ -147,9 +158,6 @@ export const AskAlto = memo(function AskAlto({ assistant, placeholder, useOffers
                 Back to the corner
               </Item>
             )}
-            <Item icon={MinusSignIcon} onSelect={() => away(true)}>
-              Minimize composer
-            </Item>
             {more && said && (
               <>
                 <Line />

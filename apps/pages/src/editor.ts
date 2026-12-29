@@ -392,7 +392,7 @@ const had = (shown: Shown, edit: Edit): Shown => {
   const blocks = edited(shown.blocks, edit);
   return { blocks, sel: carrySel(shown, blocks) };
 };
-type Step = { before: Shown; after: Shown; group?: string; at: number; /** What it changed beside the blocks: the page's title, icon, tags and so on, as they were and as they became. */ page?: { before: Edit; after: Edit; /** Its files as the page's file had them, where `before` has what was typed in them last too. */ over?: Edit["filesFrom"] } };
+type Step = { before: Shown; after: Shown; group?: string; at: number; /** The assistant's, and not accepted yet: the blocks it put or moved, and those it took out, each with the ones over it, the nearest first. */ flag?: { put: string[]; gone: string[][] }; /** What it changed beside the blocks: the page's title, icon, tags and so on, as they were and as they became. */ page?: { before: Edit; after: Edit; /** Its files as the page's file had them, where `before` has what was typed in them last too. */ over?: Edit["filesFrom"] } };
 
 /**
  * What turns a step's page fields from what it left (`from`) to `to`, on the page as it is now: a field someone changed
@@ -415,6 +415,12 @@ function turned({ tags: left, files: held, look: wore, ...from }: Edit, { tags: 
   tags.push(...aim.filter((t) => !left.includes(t) && !tags.includes(t)));
   return { ...back, tags: tags.slice(0, MAX.tags) };
 }
+
+/**
+ * What the assistant changed that this person hasn't seen to: the blocks it is in, in runs that follow each other, and
+ * the block over each place it took some out of (null: the page's top). With neither, it changed what is beside them. `title`: the page's name or icon too.
+ */
+export type Flagged = { runs: string[][]; gaps: (string | null)[]; title: boolean };
 
 export interface EditorOptions {
   /** An id for a new block. */
@@ -720,6 +726,7 @@ export class Editor {
     const counts: number[] = [];
     if (this.picks.some((id) => !this.#keys.has(id))) this.picks = this.picks.filter((id) => this.#keys.has(id));
     const chosen = new Set(this.picks);
+    const flagged = new Set(this.flagged?.runs.flat());
     for (const b of this.blocks) {
       const depth = b.indent ?? 0;
       if (b.kind === "number") {
@@ -730,6 +737,7 @@ export class Editor {
       if (!el) continue;
       el.classList.add("blk");
       el.classList.toggle("is-chosen", chosen.has(b.id));
+      el.classList.toggle("is-flagged", flagged.has(b.id));
       const data = { id: b.id, kind: b.kind, color: b.color, ink: b.ink, indent: depth || undefined, checked: b.checked ? "" : undefined, empty: b.kind !== "divider" && !b.text ? "" : undefined, n: b.kind === "number" ? String(counts[depth]) : undefined };
       for (const [name, value] of Object.entries(data)) {
         if (value === undefined) delete el.dataset[name];
@@ -910,6 +918,49 @@ export class Editor {
     const step = (again ? this.#redo : this.#undo).pop();
     if (!step || !this.#editable) return;
     (again ? this.#undo : this.#redo).push(step);
+    this.#turn(step, again);
+    this.#opts.onSelect();
+  }
+
+  /** What the assistant changed that waits for this person's Accept or Undo. An undo of theirs takes the mark with it, and a redo brings it back. */
+  get flagged(): Flagged | undefined {
+    const steps = this.#undo.filter((step) => step.flag);
+    if (!steps.length) return undefined;
+    const put = new Set(steps.flatMap((step) => step.flag!.put));
+    const runs: string[][] = [];
+    this.held.forEach((b, i) => {
+      if (!put.has(b.id)) return;
+      if (i && put.has(this.held[i - 1]!.id)) runs.at(-1)!.push(b.id);
+      else runs.push([b.id]);
+    });
+    const at = new Map(this.held.map((b, i) => [b.id, i]));
+    const gaps = new Set(steps.flatMap((step) => step.flag!.gone.map((over) => over.find((id) => at.has(id)) ?? null)));
+    // Beside a block that is marked, the mark says it.
+    const alone = [...gaps].filter((id) => !(id && put.has(id)) && !put.has(this.held[id === null ? 0 : at.get(id)! + 1]?.id ?? ""));
+    return { runs, gaps: this.held.length ? alone : [], title: steps.some((step) => step.page && ("title" in step.page.after || "icon" in step.page.after)) };
+  }
+  /** The person has seen to what the assistant changed: it stays, theirs to undo as before. */
+  accept() {
+    for (const step of [...this.#undo, ...this.#redo]) step.flag = undefined;
+    this.#dress();
+    this.#opts.onSelect();
+  }
+  /** Takes back what the assistant changed and isn't accepted, and nothing that was written since. Redo makes it again. */
+  refuse() {
+    if (!this.#editable) return;
+    const steps = this.#undo.filter((step) => step.flag).reverse();
+    this.#undo = this.#undo.filter((step) => !step.flag);
+    // Each is taken back from what the one before it left, which the page's file doesn't have yet.
+    let page = this.#opts.page();
+    for (const step of steps) {
+      this.#redo.push(step);
+      page = this.#turn(step, false, page);
+    }
+    this.#opts.onSelect();
+  }
+
+  /** Takes a step back, or makes it `again`. `now`: the page as it is, and its answer the page with that done beside the blocks. */
+  #turn(step: Step, again: boolean, now = this.#opts.page()): Page {
     const [from, to] = again ? [step.before, step.after] : [step.after, step.before];
     const change = back(diff(from.blocks, to.blocks));
     const ids = new Set(from.blocks.map((b) => b.id));
@@ -921,10 +972,14 @@ export class Editor {
       this.#rebuild(next, carrySel(to, next), UNDOING);
     }
     if (step.page) {
-      const back = again ? turned(step.page.before, step.page.after, this.#opts.page()) : turned(step.page.after, step.page.before, this.#opts.page(), step.page.over);
-      if (Object.keys(back).length) this.#opts.onChange(back);
+      const back = again ? turned(step.page.before, step.page.after, now) : turned(step.page.after, step.page.before, now, step.page.over);
+      if (Object.keys(back).length) {
+        this.#opts.onChange(back);
+        now = structuredClone(now);
+        apply(now, back);
+      }
     }
-    this.#opts.onSelect();
+    return now;
   }
 
   /** A change to the words of every block that is picked whole. They stay picked. */
@@ -1094,13 +1149,22 @@ export class Editor {
   /**
    * An edit made for this person, by their assistant: drawn and handed on as a change of their own is, and theirs to
    * undo in one step, with what it changes beside the blocks (`was`: the page before). What is selected is let go:
-   * the keyboard may be somewhere else.
+   * the keyboard may be somewhere else. It is marked as the assistant's (flagged) until the person sees to it, unless
+   * they have `seen` it already.
    */
-  edit({ put, place, remove, from, filesFrom: over, ...page }: Edit, was: Page) {
+  edit({ put, place, remove, from, filesFrom: over, ...page }: Edit, was: Page, seen = false) {
     if (!this.#editable) return;
+    const [held, last] = [this.held.map((b) => b.id), this.#undo.at(-1)];
     const next = edited(this.held, { ...(put && { put }), ...(place && { place }), ...(remove && { remove }), ...(from && { from }) });
     const drawn = next.length !== this.held.length || next.some((b, i) => !same(b, this.held[i]));
     this.#both(page, was, drawn ? () => this.#rebuild(next) : undefined, over);
+    const step = this.#undo.at(-1);
+    if (!step || step === last) return;
+    // What the person types next is a step of theirs.
+    step.group = undefined;
+    if (!seen) step.flag = { put: [...(put ?? []), ...(place ?? [])].map((b) => b.id), gone: (remove ?? []).filter((id) => held.includes(id)).map((id) => held.slice(0, held.indexOf(id)).reverse()) };
+    this.#dress();
+    this.#opts.onSelect();
   }
 
   /** A change to the blocks (`draw`) and to what is beside them (`page`; `was`: the page before), as one step to undo. `over`: its files as the page's file has them, where `was` has what was typed in them last too. */

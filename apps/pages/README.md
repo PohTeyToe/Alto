@@ -74,10 +74,14 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   tools (`src/assistant.ts`). Pictures, text files and the person's other pages
   can go with a message (`src/tagging.tsx`); of other apps' files, apps and chats
   only the name and address do (`alto.files.links()`). What is said can be
-  dictated.
+  dictated, and the Suggestions button has things to ask, by what is on the page
+  or selected in it (`src/suggested.ts`).
   The chats about a page are in its card's menu, only on the device they were
   had on for now, and Safari drops them when it quits. Its options pick the
-  model, how long it thinks, and whether it may change the page. Its card is
+  model, how long it thinks, and which of its changes wait for the person's
+  approval: all, those that could lose something, or none. What it
+  changes is marked on the page (`src/flagged.tsx`, `alto-ui/flag`), to undo, have
+  changed again or accept. Its card is
   dragged anywhere, by its edges to another size, or is a panel at the right.
 - **Find.** The bar's search button opens out to a field (`src/find.tsx`) that goes
   through the words as they are drawn, and marks them where they stand.

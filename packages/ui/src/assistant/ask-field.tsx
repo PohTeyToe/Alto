@@ -1,23 +1,24 @@
-// The one line that asks the page's assistant about what is selected: it stands where the marks' pill did, and the words
-// it is about stay marked on the page (the CSS Custom Highlight API), as the browser marks them only while the page has the focus.
+// The one line that asks the assistant about something on the page, standing at it: words that are selected, or what it
+// changed itself (flag.tsx). The words stay marked (the CSS Custom Highlight API), as the browser marks them only while the page has the focus.
 import { ArrowUp02Icon, Mic01Icon, StopIcon } from "@hugeicons/core-free-icons";
-import { canDictate, dictate } from "alto-ui/dictate";
-import { IconButton } from "alto-ui/kit";
-import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { canDictate, dictate } from "./dictate";
+import { IconButton } from "../kit";
+import { commitFirst, composing, escapes } from "../input/keys";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import "./ask-field.css";
 
 /** What is asked about: its words as they read, the blocks they are in, and where they stand (none for blocks picked whole, which stay picked). */
 export type Asked = { quote: string; ids: string[]; range?: Range };
-const MARK = "pages-asked";
+const MARK = "asked";
 
-/** `busy`: another message is being answered, and this one waits for that. `onClose`: `back` is for the keyboard, which goes back to the page. `onProblem`: why dictation is over, in words. */
-export function AskField({ about, label, busy, style, onAsk, onClose, onProblem }: { about: Asked; label: string; busy: boolean; style: CSSProperties; onAsk: (words: string) => void; onClose: (back?: boolean) => void; onProblem: (why: string) => void }) {
+/** `label`: what it is for, which it says while it is empty. `style`: its `top`, and `--x`, the middle it is centred on. `busy`: another message is being answered, and this one waits for that. `onClose`: `back` is for the keyboard, which goes back to the page. `onProblem`: why dictation is over, in words. */
+export function AskField({ about, label, busy, style, onAsk, onClose, onProblem }: { about?: Asked; label: string; busy: boolean; style: CSSProperties; onAsk: (words: string) => void; onClose: (back?: boolean) => void; onProblem: (why: string) => void }) {
   const [words, setWords] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const { range } = about;
+  const range = about?.range;
   useLayoutEffect(() => {
     if (range && typeof Highlight !== "undefined") CSS.highlights?.set(MARK, new Highlight(range));
     field.current!.focus({ preventScroll: true });

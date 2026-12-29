@@ -1,5 +1,5 @@
 // How Ask Alto is set in an app on this device, whichever file it is open on: the model that answers and how long it
-// thinks, whether it may change what it is about, and where its card is and how large.
+// thinks, which of its changes the person approves first, and where its card is and how large.
 import { useSyncExternalStore } from "react";
 import type { LogoMark } from "../kit/icons";
 import { ClaudeIconLogo, GeminiLogo, OpenaiLogo } from "../kit/logos";
@@ -35,11 +35,17 @@ export const THINKING = [
   { value: "high", name: "High", much: 10 },
 ] as const;
 
+/** Which of its changes wait until the person approves them: all, those that could lose something, or none. */
+export const PERMISSIONS = [
+  { value: "ask", name: "Ask for approval", about: "Always ask before it changes anything" },
+  { value: "safe", name: "Approve for me", about: "Only ask when a change could lose something" },
+  { value: "full", name: "Full access", about: "Make every change right away, without asking" },
+] as const;
+
 export type AssistantLook = {
   model: string;
   thinking?: "low" | "medium" | "high";
-  /** It only answers: it changes nothing. */
-  asks?: boolean;
+  permission: (typeof PERMISSIONS)[number]["value"];
   /** Open, it is a panel at the page's right, until it is folded or closed. Else its card floats over the page, as it always opens. */
   panel?: boolean;
   /** Where the card was dragged: how far from the page's right and lower edge. Without it, in the corner. */
@@ -50,8 +56,9 @@ export type AssistantLook = {
   wide?: number;
 };
 const KEY = "ask-alto";
-const was = kept<Partial<AssistantLook>>(KEY);
-let look: AssistantLook = { ...was, model: MODELS.find((m) => m.id === modelNow(was?.model ?? ""))?.id ?? "claude-sonnet-5-6" };
+// `asks`: from when it could be set to change nothing. Whoever set that is asked about each change.
+const { asks, ...was } = kept<Partial<AssistantLook> & { asks?: boolean }>(KEY) ?? {};
+let look: AssistantLook = { ...was, model: MODELS.find((m) => m.id === modelNow(was.model ?? ""))?.id ?? "claude-sonnet-5-6", permission: was.permission ?? (asks ? "ask" : "safe") };
 const hear = new Set<() => void>();
 
 export const assistantLook = (): AssistantLook => look;

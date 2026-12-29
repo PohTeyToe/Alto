@@ -26,6 +26,13 @@ export type Turn = {
   state: "working" | "done" | "stopped" | "cut" | "failed";
   error?: { code: string; message: string };
 };
+/**
+ * A change it is about to make, for the person to approve. `title`: what it does, as "Add a note". `lines`: the words that
+ * go (`was`) and those that come (`now`). `loses`: something could be gone with it, so only full access lets it through unasked.
+ */
+export type Change = { title: string; lines?: { was?: string; now?: string }[]; loses?: boolean };
+/** The person's word on a change. "seen": yes, having read this very one. */
+export type May = boolean | "seen";
 /** A chat from before, which can be gone on with. `at`: when it was left. */
 export type Talk = { id: string; at: number; turns: Turn[] };
 type State = {
@@ -39,8 +46,10 @@ type State = {
   open: boolean;
   /** Open, it is folded to the line it is written in: what was said waits behind it, until the person goes to write. */
   slim: boolean;
-  /** Something was answered while the chat was closed. */
+  /** Something was answered while the chat was closed, or waits for the person's word. */
   news: boolean;
+  /** The change that waits for the person's word. */
+  asking?: Change;
 };
 
 /** What a message is asked with. `input`: what goes with its words, the words in it. `pictures`: what the app shows with it as it is now, as data: addresses; they go along with this message alone. */
@@ -93,6 +102,12 @@ export abstract class Assistant {
   cameBack = false;
   #hear = new Set<() => void>();
   #stop = new AbortController();
+  /** Says the person's word on the change that waits. */
+  #word?: (yes: boolean) => void;
+  /** The changes before this one are made or refused: they are asked about one at a time. */
+  #before: Promise<unknown> = Promise.resolve();
+  /** The answer whose changes the person approved all at once. */
+  #approved?: AbortSignal;
 
   /** `file`: the one it is about, "" for none. */
   constructor(file: string) {
@@ -153,6 +168,33 @@ export abstract class Assistant {
     this.set({ turns: [...this.#state.turns, turn], slim: false, ...(words === undefined && { words: "", files: [] }) });
     void this.#work(turn.id);
   }
+  /** The person's word on the change that waits. `all`: on the rest of this answer's too. */
+  approve(yes: boolean, all = false) {
+    if (all) this.#approved = this.#stop.signal;
+    this.#word?.(yes);
+  }
+  /** Whether a change may be made (tooling), and "seen" where the person read it first: at once where the person permits that (assistant-look's PERMISSIONS), else by their word. */
+  protected may = (change: Change): Promise<May> => {
+    const { signal } = this.#stop;
+    const said = this.#before.then(() => {
+      signal.throwIfAborted();
+      const { permission } = assistantLook();
+      if (this.#approved === signal || permission === "full" || (permission === "safe" && !change.loses)) return true;
+      return new Promise<May>((done, stopped) => {
+        const over = () => {
+          this.#word = undefined;
+          signal.removeEventListener("abort", stop);
+          this.set({ asking: undefined });
+        };
+        const stop = () => (over(), stopped(signal.reason));
+        this.#word = (yes) => (over(), done(yes && "seen"));
+        signal.addEventListener("abort", stop);
+        this.set({ asking: change, slim: false, ...(!this.#state.open && { news: true }) });
+      });
+    });
+    this.#before = said.catch(() => {});
+    return said;
+  };
   /** Asks a message again that came to nothing: what it had answered goes. */
   again(id: string) {
     if (this.busy || !this.#find(id)) return;
@@ -333,13 +375,23 @@ function saidIn(turns: readonly Turn[]): LanguageModelMessage[] {
   return messages.reverse().flat();
 }
 
-/** Makes a tool of `act`, which says what it did and answers the model. Whatever that is, no more of it than WHOLE goes. `less`: how to ask for less. */
+/**
+ * Makes a tool of `act`, which says what it did and answers the model (`seen`: the person read this change before it, and approved it). Whatever that is, no more of it than WHOLE goes. `less`: how to ask for less.
+ * One that changes something says what with `change`, before it does: with the assistant's `may` it then waits for the
+ * person where they want to be asked. With nothing said, `act` goes ahead, as where it will refuse the input itself.
+ */
 export const tooling =
-  (did: (part: Part) => void, less: string) =>
-  ({ act, ...about }: Omit<LanguageModelTool, "execute"> & { act: (input: any) => Did | Promise<Did> }): LanguageModelTool => ({
+  (did: (part: Part) => void, less: string, may?: (change: Change) => Promise<May>) =>
+  ({ act, change, ...about }: Omit<LanguageModelTool, "execute"> & { act: (input: any, seen: boolean) => Did | Promise<Did>; change?: (input: any) => Change | undefined }): LanguageModelTool => ({
     ...about,
     execute: async (input: unknown) => {
-      const { said, answer } = await act(input);
+      const asked = may && change?.(input);
+      const word = asked && (await may(asked));
+      if (asked && !word) {
+        did({ did: `Not approved: ${asked.title[0]!.toLowerCase()}${asked.title.slice(1)}`, failed: true });
+        throw new Error("The person didn't approve this change, so it wasn't made. Don't try it again, or another way: say so in a sentence, and ask what they want instead.");
+      }
+      const { said, answer } = await act(input, word === "seen");
       const size = JSON.stringify(answer).length;
       if (size > WHOLE) throw new Error(`That is ${size.toLocaleString("en-US")} characters, and one answer has ${WHOLE.toLocaleString("en-US")} at most. ${less}`);
       did({ did: said });

@@ -53,3 +53,20 @@
 .chat-thinking .stripes {
   display: flex;
 }
+/* What it may do by itself: each with what that means under it. */
+.chat-permissions > .mi {
+  padding-block: 7px;
+}
+.chat-permissions .mi-text {
+  line-height: 18px;
+  white-space: normal;
+}
+.chat-permissions small {
+  display: block;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.chat-permissions .is-danger small {
+  color: inherit;
+}
