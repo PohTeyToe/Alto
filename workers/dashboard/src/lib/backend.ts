@@ -872,7 +872,7 @@ async function aiRefusedSince(did: string, since: string): Promise<string | null
  * `server`: the call was to the app's server (a route handler), which needs the person signed in. `making`: it was to make
  * a file (liveWorkers.create).
  */
-type Access = { /** A draft made without an account is shut for today (guest.ts DAY_OVER). */ day?: true; state: "ok" | "signed-out" | "unreachable" | "no-answer" | "not-member" | "missing"; liveWorker?: string; role?: Role; server?: true; making?: true };
+export type Access = { /** A draft made without an account is shut for today (guest.ts DAY_OVER). */ day?: true; state: "ok" | "signed-out" | "unreachable" | "no-answer" | "not-member" | "missing"; liveWorker?: string; role?: Role; server?: true; making?: true };
 
 const liveWorkerOf = (path: string) => {
   const m = /^\/actor\/([^/?]+)/.exec(path);

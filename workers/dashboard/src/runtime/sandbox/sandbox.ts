@@ -8,9 +8,9 @@ import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../../lib/hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
-import { accountNow, CloudError, loadAccount, onAccount, onSignIn, signInPage } from "../../lib/cloud";
+import { CloudError, loadAccount, onSignIn, signInPage } from "../../lib/cloud";
 import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
-import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { liveWorkerHost } from "../live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
 import { getLiveFile, type LiveFile } from "../../lib/live-files";
@@ -24,8 +24,6 @@ import { watchAiGateway } from "../../account/roles-account";
 import { giveTold } from "../../agents/assistant/told";
 import { onStoreShown, toldTo } from "../../lib/store-shown";
 import { watchInstalled } from "../../apps/install/app-install";
-import { tellRefused } from "../../lib/guest";
-import { DAY_OVER } from "../../../../../packages/protocol/src/guest-calls";
 import { assistantNow, closeChat, toggleChat, type Front } from "../../agents/assistant/assistant";
 import { appDids, watchAgents, type AgentsWatch } from "../../agents/sessions/agent-start";
 import { liveFileUrl } from "../../files/livefile/protocol";
@@ -62,6 +60,7 @@ import { openShare } from "../../files/sharing/open-share";
 import { ownFile, told, cloudRequest } from "./sdk-handler";
 import { inlineFrames } from "./inline-frames";
 import { frameCapabilities } from "./frame-capabilities";
+import { frameAccess } from "./frame-access";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
@@ -102,9 +101,6 @@ function clickedIn(iframe: HTMLIFrameElement): boolean {
 
 /** The most listeners alto.onInstalled keeps for one frame. */
 const WATCHES_MAX = 8;
-
-/** How long a draft made without an account may not answer before anything is said. */
-const LATE_MS = 10_000;
 
 /** True when the origin belongs to this app alone, so what it holds is ours. */
 function isPrivateOrigin(origin: string, key: string) {
@@ -180,8 +176,6 @@ export interface LaunchHandlers {
  * missing: the file was deleted or never was there; no-answer: its host didn't answer. Both only of a file not read yet.
  */
 export type AccessProblem = "signed-out" | "sign-in-required" | "unreachable" | "no-answer" | "not-member" | "missing" | "needs-account" | "needs-start";
-/** What keeps a file not read yet from opening until something changes; the rest passes, and an app may show what it kept of the file meanwhile. */
-const SHUT = new Set<AccessProblem | null>(["signed-out", "not-member", "missing"]);
 /** What an app asks for a file with: alto.files.open() and create(), and alto.newLiveFile(). */
 const WANTS_FILE = new Set(["alto:files-open", "alto:files-new", "alto:new-grain"]);
 
@@ -289,7 +283,7 @@ export function launch(
   };
   const askStarted = () => {
     // It is said over the page already (covers), and no press reaches it there.
-    if (picture || problem === "needs-start" || problem === "needs-account") return;
+    if (picture || access.problem === "needs-start" || access.problem === "needs-account") return;
     if (performance.now() < quietUntil || !(pressedIn(iframe) || mayBePressed(toldAt))) return;
     quietUntil = Infinity;
     void presses.settled()
@@ -391,48 +385,18 @@ export function launch(
   // Data ports (`alto:backend`, `alto:live-file`) drain briefly on unmount so cross-process `pagehide` flushes complete;
   // capability ports (`alto:ai`, `alto:voice`) stop immediately.
   const dataPorts: (() => void)[] = [];
-  // What the backend calls last found about the person's access (onAccess).
-  let problem: AccessProblem | null = null;
-  // Whether the frame's file has answered it.
-  let read = false;
-  const unread = () => !read && !!liveFile?.actor && SHUT.has(problem);
-  const found = (next: AccessProblem | null) => {
-    if (next === problem) return;
-    problem = next;
-    onAccess?.(next, unread(), startNow);
-  };
+  const access = frameAccess({ liveFile, embed, onAccess, onRestart, startNow, post: (message) => frame.post(message), signal: abort.signal });
   // Until its first press an app a link brought gets no file, and most draw nothing before they have one: a blank page gives
   // the person nothing to press, so Alto says over it what it waits for. `making`: it makes the file itself, with no dialog.
   const wantsFile = async (making = false) => {
     if (!covers || !waiting || settled || liveFile?.actor || liveFile?.actors || liveFile?.live) return;
     const none = await noHosts();
-    if (!settled && !disposed) found(none && (making || keepsFilesOnHosts(app)) ? "needs-account" : "needs-start");
+    if (!settled && !disposed) access.found(none && (making || keepsFilesOnHosts(app)) ? "needs-account" : "needs-start");
   };
-  void pressed.then(() => problem === "needs-start" && found(null), () => {});
-  // Signed in since, from another tab: signed out is over, though the app may make no call whose answer says so.
-  let signedIn = accountNow().status === "signed-in";
-  const offAccount = onAccount(() => {
-    const was = signedIn;
-    signedIn = accountNow().status === "signed-in";
-    if (!signedIn || was) return;
-    // The app gave up on a file it couldn't read: it starts over.
-    if (problem === "signed-out" && unread()) onRestart?.();
-    else if (problem === "signed-out" || problem === "sign-in-required") found(null);
-  });
-  let late: ReturnType<typeof setTimeout> | undefined;
+  void pressed.then(() => access.problem === "needs-start" && access.found(null), () => {});
   // What the app keeps here for the person alone follows (alto-ui/own-kept), in no SDK type. A frame that has no address
   // yet hears nothing: its app asks who it is as it opens.
   const offSignIn = onSignIn((now) => frame.post({ type: `alto:${now}` }));
-  // The person's role in each LiveWorker this frame's calls reached, as the last answer said (null: not on it). The
-  // first role heard is no change; a role after none (granted) is, and so is none after anything.
-  const roles = new Map<string, Role | null>();
-  const heard = (liveWorker: string, heardRole: Role | null) => {
-    // A file another app shows hears itself a viewer at most, as its host caps its calls (embed.role).
-    const role = heardRole && embed?.role ? "viewer" : heardRole;
-    const was = roles.get(liveWorker);
-    roles.set(liveWorker, role);
-    if (role !== was && (role === null || was !== undefined)) frame.post({ type: "alto:access", actor: liveWorker, role });
-  };
   let latest: Promise<InstalledApp> | undefined;
   const currentApp = () => (latest ??= getApp(app.id).then((a) => a ?? app));
   const capabilities = frameCapabilities({ appId: app.id, liveFile, started, currentApp, seen, shownYet, showing, hold, canRestart: !!onRestart, signal: abort.signal });
@@ -822,8 +786,8 @@ export function launch(
           // It asked for a file and there is no account to have one in: the shell says so, with Sign in. Over the frame only
           // when it runs none; a file the person is reading (a shared one) stays in sight, under the bar.
           if (e instanceof CloudError && e.code === "signed-out" && WANTS_FILE.has(String(msg.type))) {
-            if (liveFile?.actor || liveFile?.actors || liveFile?.live) found("signed-out");
-            else if (keepsFilesOnHosts(app)) found("needs-account");
+            if (liveFile?.actor || liveFile?.actors || liveFile?.live) access.found("signed-out");
+            else if (keepsFilesOnHosts(app)) access.found("needs-account");
           }
           reply({
             ...(e instanceof CloudError ? e.details : {}),
@@ -981,43 +945,7 @@ export function launch(
               if (refused === "over-limit") askToRaiseLimit(a);
               if (refused === "other-provider") void askInstead(a);
             },
-            (access) => {
-              // The person's role in a LiveWorker, as each answer from it says, or none once one finds them not on
-              // it (revoked, or they left elsewhere): the page hears each change (alto.onAccess).
-              if (access.liveWorker && (access.role || access.state === "not-member")) heard(access.liveWorker, access.role ?? null);
-              // And the shell says what's wrong over the frame (AppView): signed out, the wrong account, no answer.
-              // Only about the file's own LiveWorkers and one it would make (an app that only lists files signed out says nothing); any
-              // answer clears signed out and unreachable, and only one from the file's clears not a member and missing, or
-              // anything found while the file never opened (unread): a list that answers signed out says nothing of it.
-              // The app's server (route handlers) isn't the file: it sets and clears only its own sign-in-required,
-              // never the file's access (not a member, unreachable), which only the file's own calls decide.
-              if (access.server) {
-                if (access.state === "signed-out") found("sign-in-required");
-                else if (access.state === "ok" && problem === "sign-in-required") found(null);
-                return;
-              }
-              // The day's end for a draft made without an account: read-only first, then shut. Its page keeps what it has.
-              if (liveFile?.guest && access.liveWorker === liveFile.actor && (access.day || access.role)) tellRefused(liveFile.id, access.day || access.role === "viewer" ? { code: "guest-day", message: DAY_OVER } : undefined);
-              const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
-              if (access.day) {
-                // The file answers: whatever was said over it, or was about to be, goes, as with any answer of its own.
-                if (own) {
-                  late = void clearTimeout(late);
-                  found(null);
-                }
-                return;
-              }
-              if (own && access.state === "ok") read = true;
-              // The cloud may not know for a moment what a draft may do: its page asks again (alto-ui's begun.ts openFile), and
-              // nothing is said until that lasts.
-              if (own && liveFile?.guest && access.state === "no-answer") return void (late ??= setTimeout(() => disposed || read || found("no-answer"), LATE_MS));
-              if (own) late = void clearTimeout(late);
-              if (access.state !== "ok") {
-                // Once it is read, its app has its own words for a lost connection and a file deleted meanwhile.
-                if (read && (access.state === "missing" || access.state === "no-answer")) return;
-                if (own || (access.making && access.state === "signed-out")) found(access.state);
-              } else if (own || (!unread() && !["not-member", "missing", "needs-account", "needs-start"].includes(problem ?? ""))) found(null);
-            },
+            access.answered,
             // The app asked to change who a file is shared with: the Share sheet opens for the person instead, through
             // alto.share()'s own gate (the person's click in this frame, one of this app's files), never around it.
             (liveWorker) => {
@@ -1356,7 +1284,7 @@ export function launch(
   return () => {
     disposed = true;
     visibility.dispose();
-    offAccount();
+    access.dispose();
     offSignIn();
     unseen(new CloudError("closed", "The app closed before it showed."));
     untrack();
