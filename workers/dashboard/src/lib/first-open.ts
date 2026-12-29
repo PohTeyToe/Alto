@@ -90,6 +90,23 @@ export class Press {
   }
 }
 
+/** How long before the assistant's `begin` its page may have told of the press it comes from. */
+const TOLD_MS = 1500;
+/**
+ * A press that begins the assistant's turn in a file (agents/assistant/offers.ts), where the browser doesn't say which frame
+ * was pressed and the panel stands beside an app, so that no frame is the only one in sight. Looser than a Press: the
+ * browser's word is for the whole page, so a press in the app beside it counts as well. That is no way in for that app,
+ * which can't begin a turn: only the assistant's own page does, as the person sends it a message. It is a kind of its own,
+ * so that nothing else takes it for a press: no signing, no opening of an app, no line to a host.
+ */
+export class TurnPress {
+  readonly began: number;
+  last: number;
+  constructor(now: number) {
+    this.began = this.last = now;
+  }
+}
+
 /** The person's presses in one app's frame, from when it opened (framePresses). */
 export interface FramePresses {
   /** Told of each message from the frame. */
@@ -100,6 +117,11 @@ export interface FramePresses {
   now(): Press | undefined;
   /** The last one, however long ago. */
   latest(): Press | undefined;
+  /**
+   * For the assistant's `begin` alone, called as that message arrives: the press it may come from, where the browser doesn't
+   * tell (TurnPress). None where it does: there only a Press counts.
+   */
+  forTurn(): Promise<TurnPress | undefined>;
   /**
    * Whether one counts at this very moment, as far as that can be told at once, for what can't wait for settled(): a web
    * link. Never for signing, opening an app or telling one of a press: where the browser doesn't say, a press in Alto's bar
@@ -135,16 +157,42 @@ export function framePresses(iframe: HTMLIFrameElement): FramePresses {
   };
   const now = () => (press && performance.now() - press.last <= ACTIVATION_MS ? press : undefined);
   const stop = TELLS_PRESS ? undefined : watch(iframe, pressed);
+  /** When the frame's page last told of a press, where the browser doesn't. */
+  let told = -Infinity;
+  let turnPress: TurnPress | undefined;
   return {
     // The word is from when the message was sent, and a page can hold its own up by flooding the shell: heard after the
     // press ran out, it would count as another. A press in the frame counts for this page too, and as long.
     hear: (event) => {
-      if (!TELLS_PRESS) return void ((event.data as { type?: unknown } | null)?.type === "alto:pressed" && pressTold());
+      if (!TELLS_PRESS) {
+        if ((event.data as { type?: unknown } | null)?.type !== "alto:pressed") return;
+        told = performance.now();
+        return pressTold();
+      }
       if (activation?.isActive && (event as MessageEvent & { userActivation?: { isActive: boolean } | null }).userActivation?.isActive === true) pressed();
     },
     settled: () => new Promise((resolve) => (TELLS_PRESS ? resolve() : void setTimeout(resolve, SOON_MS + LOOK_MS + 50))),
     now,
     latest: () => press,
+    forTurn: () => {
+      if (TELLS_PRESS) return Promise.resolve(undefined);
+      // All of it is read now, as the message arrives: a press counts for the page, none was in Alto's own page while one
+      // could still count from it, and it was in this frame as far as that can be told: the frame has the focus, or its page
+      // just told of a press (on a touch screen Safari gives a tapped frame no focus).
+      const at = performance.now();
+      if (!activation?.isActive || at - shellInput <= ACTIVATION_MS || !(document.activeElement === iframe || at - told <= TOLD_MS)) return Promise.resolve(undefined);
+      const heard = shellInput;
+      // Alto's own listener may hear its press a moment after it counts: one heard by then makes this Alto's, and none.
+      return new Promise((resolve) =>
+        setTimeout(() => {
+          if (shellInput !== heard) return resolve(undefined);
+          // Two within ONE_PRESS_MS are one, as for a Press: the browser only says that there was one lately.
+          if (turnPress && at - turnPress.began <= ONE_PRESS_MS) turnPress.last = Math.max(turnPress.last, at);
+          else turnPress = new TurnPress(at);
+          resolve(turnPress);
+        }, LOOK_MS),
+      );
+    },
     here: () => {
       if (TELLS_PRESS) return now() !== undefined;
       seeSole();

@@ -14,7 +14,7 @@ import type { InstalledApp } from "../../apps/records/model";
 import type { LiveFile } from "../../files/livefile/records";
 import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { pushLog } from "../../lib/logs";
-import { TELLS_PRESS, type Press } from "../../lib/first-open";
+import type { Press, TurnPress } from "../../lib/first-open";
 import { plainName } from "../../lib/shown-name";
 import { plainly } from "../../lib/plainly";
 import { OWN_ASSISTANT, isAltoApp } from "../../../../../packages/app-bundle/src/app-roles";
@@ -165,7 +165,7 @@ export interface Turn {
   /** And the person said no: nothing more until their next message. */
   no?: true;
 }
-const begun = new WeakSet<Press>();
+const begun = new WeakSet<Press | TurnPress>();
 
 /**
  * The assistant's page in the panel: what `front` has it offered, and its calls. Everything ends as another tab comes in
@@ -183,10 +183,8 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
   let on = false;
   let sent: string | undefined;
   const say = (m: ToAssistant) => post({ type: "alto:experimental-assistant", ...m });
-  // And only where the browser says of a message whether the person just pressed in its frame (Safari and Firefox don't):
-  // a turn begins by such a press alone, and with the panel beside a tab nothing else tells whose a press was.
   const now = () => {
-    const offer = on && TELLS_PRESS ? front?.get().offer : undefined;
+    const offer = on ? front?.get().offer : undefined;
     return offer && isAltoApp(offer.app.bundleId) ? offer : null;
   };
   const look = () => {
@@ -207,9 +205,12 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
     look();
   };
   const offs = [front?.subscribe(look), onRolesChanged(() => void readSwitch())];
-  const begin = async (of: string, chat: string, worked: boolean, pressed: Promise<Press | undefined>): Promise<Turn | undefined> => {
-    const press = await pressed;
-    if (!press || begun.has(press) || performance.now() - press.last > PRESS_MS) return undefined;
+  // A turn begins by one press of the person's in this frame, each press one turn. Where the browser doesn't tell such a press
+  // (Safari, Firefox), by one that may well have been here (first-open.ts TurnPress), and only for Alto's own assistant.
+  const begin = async (of: string, chat: string, worked: boolean, pressed: Promise<Press | undefined>, loose: Promise<TurnPress | undefined> | undefined): Promise<Turn | undefined> => {
+    if (app.bundleId !== OWN_ASSISTANT) return undefined;
+    const press = [await pressed, await loose].find((p) => p && !begun.has(p) && performance.now() - p.last <= PRESS_MS);
+    if (!press) return undefined;
     begun.add(press);
     return { offer: of, chat, ...(worked && { worked }), until: performance.now() + TURN_MS, calls: 0 };
   };
@@ -257,7 +258,7 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
     say(no ? { done: id, error: { code: "denied", message: no } } : { done: id });
   };
   return {
-    hear(m: Partial<Record<"making" | "copied" | "from" | "to" | "watch" | "begin" | "of" | "chat" | "worked" | "ask" | "turn" | "tool" | "input" | "drop", unknown>> | FromAssistant, press: Promise<Press | undefined>) {
+    hear(m: Partial<Record<"making" | "copied" | "from" | "to" | "watch" | "begin" | "of" | "chat" | "worked" | "ask" | "turn" | "tool" | "input" | "drop", unknown>> | FromAssistant, press: Promise<Press | undefined>, /** For a `begin`, read as it arrived. */ loose?: Promise<TurnPress | undefined>) {
       if ("watch" in m) {
         watching = true;
         sent = undefined;
@@ -267,7 +268,7 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
       } else if ("drop" in m) calls.get(String(m.drop))?.stop.abort();
       else if ("begin" in m && typeof m.begin === "string") {
         const id = m.begin;
-        const now = begin(String(m.of), String(m.chat).slice(0, 100), m.worked === true, press);
+        const now = begin(String(m.of), String(m.chat).slice(0, 100), m.worked === true, press, loose);
         turn = { id, now };
         void now.then((t) => say({ begun: id, ok: !!t }));
       }

@@ -983,7 +983,7 @@ export function launch(
       case "alto:voice":
         return capabilities.voice(event.ports[0]);
       case "alto:experimental-assistant":
-        return front || app.bundleId === OWN_ASSISTANT ? watches.offered(app, data, presses.settled().then(() => presses.latest())) : offers?.hear(data);
+        return front || app.bundleId === OWN_ASSISTANT ? watches.offered(app, data, presses.settled().then(() => presses.latest()), "begin" in data ? presses.forTurn() : undefined) : offers?.hear(data);
       case "alto:experimental-hosts":
         if (embed || app.remote) return post({ type, line: data.line, closed: { code: "forbidden", message: READ_ONLY }, ended: true });
         return capabilities.hosts(data, post, presses.settled().then(() => presses.latest()));

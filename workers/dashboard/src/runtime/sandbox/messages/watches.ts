@@ -8,7 +8,7 @@ import type { Front } from "../../../agents/assistant/assistant";
 import { frameUses } from "../../../agents/assistant/offers";
 import { watchAgents, type AgentsWatch } from "../../../agents/sessions/agent-start";
 import { pushLog } from "../../../lib/logs";
-import type { Press } from "../../../lib/first-open";
+import type { Press, TurnPress } from "../../../lib/first-open";
 import type { FramePost } from "../sandbox-frame";
 import type { EmbedOf } from "../embeds";
 
@@ -62,10 +62,10 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
 
   /** What the app in front offers the assistant, and its calls. */
   let uses: ReturnType<typeof frameUses> | undefined;
-  function offered(app: InstalledApp, data: Record<string, unknown>, press: Promise<Press | undefined>) {
+  function offered(app: InstalledApp, data: Record<string, unknown>, press: Promise<Press | undefined>, loose?: Promise<TurnPress | undefined>) {
     if (embed || (!front && app.bundleId !== CHAT_ENTRY.id)) return;
     uses ??= frameUses(front, app, (m) => !signal.aborted && post(m));
-    uses.hear(data, press);
+    uses.hear(data, press, loose);
   }
 
   function gateway(app: InstalledApp) {
