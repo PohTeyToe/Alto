@@ -1,8 +1,8 @@
 // PR Summaries' LiveWorker (alto.actors.Summaries): the person's summaries (newest first, at most MAX), each under a
 // key of its own in the file's storage, and the GitHub token they pasted, if any (the fallback while Alto has no
-// GitHub), sealed with the file's vault (apps/shared/google/vault.ts): never readable at rest, and only its owner reads it.
+// GitHub), sealed with the file's vault: never readable at rest, and only its owner reads it.
 // The page writes each summary (it reads the PR and runs Claude); agents read them at the file's address + /mcp, which
-// the manifest declares (alto.mcp) and the platform hands to onMcp() (apps/shared/mcp.ts):
+// the manifest declares (alto.mcp) and the platform hands to onMcp():
 //
 //   Tools   list_summaries {}    anyone on the file: every summary, newest first, without its Markdown
 //           get_summary { ref }  anyone on the file: one PR's summary, whole (owner/repo#123 or its link)

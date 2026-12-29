@@ -1,4 +1,4 @@
-// A summary as PR Summaries keeps it, in the person's file (backend/index.ts) or, signed out, in this browser (store.ts).
+// A summary as PR Summaries keeps it, in the person's file or, signed out, in this browser.
 export type Saved = {
   key: string;
   /** owner/repo#n as first typed; the same PR in other capitals is the same summary (sameRef). */

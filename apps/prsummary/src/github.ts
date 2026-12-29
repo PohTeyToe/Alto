@@ -1,11 +1,11 @@
 // GitHub for PR Summaries: through Alto's GitHub service by default, so the person connects
-// GitHub once in Alto Settings and this app never holds a token. vendor/src/github.ts (pr-summary's own)
+// GitHub once in Alto Settings and this app never holds a token. The vendored GitHub code (pr-summary's own)
 // fetches api.github.com with a token; it gets ALTO_TOKEN, and requests that carry it go through alto.github.fetch
 // instead, where Alto adds the person's own. A pasted token is the fallback, only while Alto has no GitHub to offer
 // (not connected, turned off, or an Alto without the service): its requests go straight to GitHub as before.
 import { alto, CloudError } from "@alto-os/sdk";
 
-/** What vendor/src/github.ts gets as the token when Alto makes the calls. Not a credential: GitHub never sees it. */
+/** What the vendored GitHub code gets as the token when Alto makes the calls. Not a credential: GitHub never sees it. */
 export const ALTO_TOKEN = "alto";
 
 /** Codes from alto.github that mean "no GitHub through Alto here": the pasted token takes over. */

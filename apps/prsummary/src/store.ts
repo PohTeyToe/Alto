@@ -1,5 +1,5 @@
 // Where PR Summaries keeps the person's summaries and the GitHub token they pasted (the fallback while Alto has no
-// GitHub): their file's LiveWorker on their host (backend/index.ts), the token sealed there. This origin's storage is
+// GitHub): their file's LiveWorker on their host, the token sealed there. This origin's storage is
 // only a cache (Safari wipes it at every quit), so Alto moves a file on this device to the person's host as soon as one
 // takes it, and what this browser kept from before moves into it, then leaves here. Signed out, the
 // summaries stay in this browser's localStorage, and a token pasted then is kept in memory only: a secret is never
@@ -145,7 +145,7 @@ export async function openStore(): Promise<Store> {
   if (!actor) return browserStore();
   const worker = await alto.liveWorkers.open(actor);
   const store = fileStore(worker);
-  // Only the owner has the file's token. The summaries move once the page shows (main.tsx).
+  // Only the owner has the file's token. The summaries move once the page shows.
   if (worker.roles.includes("owner")) await moveToken(store).catch((e: unknown) => console.error("[prsummary] couldn't move this browser's GitHub token into the file; it stays here:", e));
   return store;
 }

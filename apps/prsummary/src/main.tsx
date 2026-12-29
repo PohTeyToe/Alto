@@ -1,6 +1,6 @@
 // PR Summaries' page: a PR link in, pr-summary's one-page summary out, drawn with its review blocks. GitHub comes
-// through Alto's GitHub service (src/github.ts), or a pasted token while Alto has none connected; summaries and the
-// token are kept in the person's file on their host (src/store.ts); Claude runs through Alto (src/agent.ts).
+// through Alto's GitHub service, or a pasted token while Alto has none connected; summaries and the
+// token are kept in the person's file on their host; Claude runs through Alto.
 import { AppName, useAppName } from "alto-ui/app-name";
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
