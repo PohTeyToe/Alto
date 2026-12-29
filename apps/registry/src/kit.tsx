@@ -4,7 +4,7 @@ import { copyText } from "alto-ui/clipboard";
 import { findByName } from "alto-ui/find";
 import { useLayoutEffect } from "react";
 import { Body, Grid } from "../../kit/src/components";
-import { COMPONENTS, DATA, MOTION } from "../../kit/src/pieces";
+import { COMPONENTS, DATA, MOTION } from "../../kit/shared/pieces";
 import { Behind, OrbCopy } from "./behind";
 import { ADD, Command } from "./command";
 import { Full, openFull, useFull } from "./full";

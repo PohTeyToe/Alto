@@ -1,4 +1,4 @@
-// The kit as a shadcn registry: an item for each of its pieces (apps/kit/src/pieces.ts) and of the widgets made of them
+// The kit as a shadcn registry: an item for each of its pieces (apps/kit/shared/pieces.ts) and of the widgets made of them
 // (src/widgets), which `npx shadcn add <url>` copies into a project. Made from their own source at each build, so it is
 // never behind it.
 //
@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { compile } from "tailwindcss";
-import { COMPONENTS, DATA, MOTION } from "../kit/src/pieces.ts";
+import { COMPONENTS, DATA, MOTION } from "../kit/shared/pieces.ts";
 import { HOME } from "./src/home.ts";
 import { WIDGETS } from "./src/widgets/list.ts";
 

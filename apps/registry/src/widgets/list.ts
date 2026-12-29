@@ -1,5 +1,5 @@
 // Registry's widgets, in the page's order: each one's file here, its name and its notes. They are drawn from the kit's pieces.
-import type { Pieces } from "../../../kit/src/pieces.ts";
+import type { Pieces } from "../../../kit/shared/pieces.ts";
 
 export const WIDGETS: Pieces = [
   ["music", "Music", "A player whose songs are made on the spot, after Apple Music's. Say what it should be for and it plays that. The songs have no singer: the words light up in time, to sing along. Give a song a src to play your own files, or onAsk for a model to make them. The Preview app (apps/preview) opens sound files, so it could have this too."],

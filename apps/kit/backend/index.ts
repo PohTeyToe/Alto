@@ -3,7 +3,7 @@
 //
 // The page's calls (RPC): piece() and show(file). Alto asks title() for the file's name where it lists files to pick.
 import { DurableObject } from "cloudflare:workers";
-import { PIECES } from "../src/pieces";
+import { PIECES } from "../shared/pieces";
 
 type AltoHost = { caller(): { roles: string[] } | undefined };
 

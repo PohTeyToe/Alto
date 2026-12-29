@@ -17,7 +17,7 @@ import { openPiece, refused } from "./files";
 import { Foundations } from "./foundations";
 import { Icons } from "./icons";
 import { Mark } from "./mark";
-import { COMPONENTS, DATA, MOTION, type Pieces } from "./pieces";
+import { COMPONENTS, DATA, MOTION, type Pieces } from "../shared/pieces";
 import { PAGES, usePage, type Page } from "./route";
 import { Rules } from "./rules";
 

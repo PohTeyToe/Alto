@@ -4,7 +4,7 @@ import { ThemeToggle } from "alto-ui/kit/theme";
 import { useEffect } from "react";
 import { Shown } from "./components";
 import { Mark } from "./mark";
-import { PIECES } from "./pieces";
+import { PIECES } from "../shared/pieces";
 
 export function PieceFile({ piece }: { piece: string }) {
   const [file, name, about, stage] = PIECES.find(([of]) => of === piece) ?? [];

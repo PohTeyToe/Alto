@@ -4,7 +4,7 @@ import { cx, IconButton, Pop, Segments } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { memo, startTransition, useEffect, useState, type ComponentType, type ReactNode } from "react";
-import type { Pieces, Stage } from "./pieces";
+import type { Pieces, Stage } from "../shared/pieces";
 
 /** What draws a piece, and its code, by its file's name: the kit's own, or an app's (Registry's widgets). */
 export type Drawn = Record<string, { Example: ComponentType; code: string }>;

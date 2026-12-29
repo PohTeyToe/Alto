@@ -1,6 +1,6 @@
 // The person's files of this app: one for each piece they opened.
 import { alto, CloudError } from "@alto-os/sdk";
-import { PIECES } from "./pieces";
+import { PIECES } from "../shared/pieces";
 
 export const nameOf = (piece: string) => PIECES.find(([file]) => file === piece)?.[1];
 
