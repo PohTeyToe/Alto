@@ -4,7 +4,7 @@
 // go to this site's guest path (GUEST_REPORTS). Nothing goes to a host the shell isn't signed in to; a host without
 // the path (404) or no connection drops the batch.
 import { ENTRY_TRIES } from "../../entry-retry";
-import { accountNow, loadAccount } from "./cloud";
+import { accountNow, loadAccount } from "../account/session";
 import { isDevRun, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "../runtime/live-workers/hosts";

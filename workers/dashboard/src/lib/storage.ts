@@ -5,7 +5,7 @@
 import { authorLine } from "./publisher";
 import type { InstalledApp } from "./apps";
 import { backendApp, shareCall } from "./backend";
-import { CloudError } from "./cloud";
+import { CloudError } from "../platform/cloud/request";
 import { gb } from "../../../cloud/files/storage/blobs";
 import { appManifest } from "../apps/install/app-manifest";
 import { askOwner } from "./owner-prompts";

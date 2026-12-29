@@ -7,7 +7,7 @@
 // first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (@alto-os/host's unstable_dbatBroker:
 // the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, createElement } from "react";
-import { guestOf, loadAccount, useAccount } from "./cloud";
+import { guestOf, loadAccount, useAccount } from "../account/session";
 import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../packages/host/src/dbat";
 import { fileHost, onShellHost } from "../../../../packages/sdk/src/dbat";
 import { clientMetadata } from "../../client-metadata";

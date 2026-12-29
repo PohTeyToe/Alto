@@ -15,7 +15,9 @@
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
 import type { InstalledApp } from "./apps";
 import { isGuestApp } from "./guest";
-import { CloudError, dropCloudTreeCache, guestOf, appProof, appToken, loadAccount } from "./cloud";
+import { CloudError } from "../platform/cloud/request";
+import { dropCloudTreeCache } from "../files/listing/cloud-tree";
+import { guestOf, appProof, appToken, loadAccount } from "../account/session";
 import { noAnswer, readRefusal } from "./cloud-refusal";
 import { unpressed } from "./first-open";
 import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";

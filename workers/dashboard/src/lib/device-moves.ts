@@ -19,7 +19,7 @@
 // person's account keeps something for under its DID. That takes the host's word for the move and its 72 hours
 // (workers/cloud/identity/did/did-moves.ts), and the people its files are shared with would have to be told too; not built.
 import { getApp, listApps, movedFromOf, updateApp, type AppSummary, type InstalledApp } from "./apps";
-import { loadAccount } from "./cloud";
+import { loadAccount } from "../account/session";
 import { firstToday } from "./daily";
 import { APPS, KEYS, done, req, transaction } from "./db";
 import { listDevApps, moveReleaseKey } from "../developer/dev-store";

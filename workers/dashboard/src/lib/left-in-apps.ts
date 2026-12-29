@@ -3,7 +3,8 @@
 // Before that, what an open app is still sending to its file goes first: it would be lost with the sign-in.
 import { listApps } from "./apps";
 import { lastWord, unsentIn } from "../apps/updates/build-moves";
-import { personNow, signOut } from "./cloud";
+import { personNow } from "../account/session";
+import { signOut } from "./cloud";
 import { askSure } from "../files/trash/delete-question";
 import { eraseOwn, openFrames } from "../runtime/sandbox/erase";
 import { sayWhile } from "./say";

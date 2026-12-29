@@ -5,7 +5,7 @@
 //
 // Kept on this device, one person's at a time, until they sign out (cloud.ts signOut).
 import { appWithBundleId } from "./apps";
-import { accountNow, appToken, loadAccount } from "./cloud";
+import { accountNow, appToken, loadAccount } from "../account/session";
 import { deviceStore } from "../platform/storage/device-store";
 import { appHash } from "./hosted";
 import { listLiveFiles, type LiveFile } from "./live-files";
