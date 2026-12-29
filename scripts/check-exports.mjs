@@ -143,8 +143,12 @@ function pendingNames({ pending = {} }) {
 function gitReader(cwd, commit) {
   const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 << 20 });
   const files = new Set(git("ls-tree", "-r", "--name-only", `${commit}^{commit}`).split("\n"));
+  const sources = new Map();
   return {
-    read: (path) => (files.has(path) ? git("show", `${commit}:${path}`) : undefined),
+    read(path) {
+      if (files.has(path) && !sources.has(path)) sources.set(path, git("show", `${commit}:${path}`));
+      return sources.get(path);
+    },
     packageDirs: [...files].flatMap((f) => /^(packages\/[^/]+)\/package\.json$/.exec(f)?.[1] ?? []),
   };
 }
