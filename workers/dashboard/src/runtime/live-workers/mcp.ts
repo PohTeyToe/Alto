@@ -8,7 +8,7 @@ async function mcpList<T>(app: BackendApp, id: string, method: "tools/list" | "e
   const res = await actorCall(app, id, "mcp", "POST", { jsonrpc: "2.0", id: 1, method, params: {} }, signal, "application/json, text/event-stream");
   const text = await res.text();
   // A Streamable HTTP server may answer one message as an SSE stream: its first data line is the answer.
-  const data = res.headers.get("content-type")?.includes("text/event-stream") ? /^data: ?(.*)$/m.exec(text)?.[1] ?? "" : text;
+  const data = res.headers.get("content-type")?.includes("text/event-stream") ? /^data: ?([^\r\n]*)/m.exec(text)?.[1] ?? "" : text;
   type Answer = { result?: T; error?: { message?: string }; message?: string };
   let out: Answer | null = null;
   try {

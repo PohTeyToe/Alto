@@ -158,7 +158,7 @@ export function usageTap(sse: boolean, seen: (usage: Usage, final: boolean) => v
   let rest = "";
   let usage: Usage = {};
   const read = (line: string) => {
-    const data = /^data: ?(.*?)\r?$/.exec(line)?.[1];
+    const data = /^data: ?(.*?)\r?$/s.exec(line)?.[1];
     if (!data) return;
     try {
       const event = JSON.parse(data) as { type?: string; message?: { usage?: Usage }; usage?: Usage };
