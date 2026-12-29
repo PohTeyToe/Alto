@@ -1651,8 +1651,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
       res = NOT_FOUND();
     }
     // A chunk this deploy doesn't have, which the assets' page fallback answers with the page's HTML: a 404, never
-    // kept, so no browser stores the page as the chunk. It says which version answered: the deploy's check
-    // (scripts/verify-live.mjs) tells a file missing from its version from a machine still running another.
+    // kept, so no browser stores the page as the chunk. It says which version answered: a file
+    // missing from one is told from a machine still running another.
     // First from the bucket every deploy's files are in: a version newer or older than this one has it.
     if (isHashed(pathname) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
       res = (res.ok && (await keptFile(request, env, pathname))) || new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(env.VERSION && { "Alto-Version": env.VERSION.id }) } });

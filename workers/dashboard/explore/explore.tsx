@@ -280,7 +280,7 @@ export function Explore({ shell }: { shell?: InShell }) {
           </ErrorBoundary>
         ) : isLegal(page) ? (
           // In English in every language: the one text there is.
-          <article data-deploy-check="legal" className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />
+          <article className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />
         ) : page === "mac" ? (
           <AltoForMac dark={dark} />
         ) : null}

@@ -786,7 +786,6 @@ export function Dashboard() {
       // An icon's cell has 12px of the corner room under its name, so Home scrolls only once a row is as low as the corner buttons.
       className={`${homeLook} ${pageGrows} home-dashboard min-w-0 [&.home]:pt-14 [&.home]:pb-[calc(var(--corner-room)_-_12px)]`}
       data-size={view.size}
-      data-deploy-check="home"
       onContextMenu={(e) => {
         if (!onGround(e)) return;
         e.preventDefault();

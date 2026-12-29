@@ -505,7 +505,7 @@ export default function Docs({ article, go, missing, focusOnOpen }: { article?: 
     go(href);
   }
   return (
-    <div ref={root} className="ex-docs" lang="en" data-deploy-check="docs" onClick={follow}>
+    <div ref={root} className="ex-docs" lang="en" onClick={follow}>
       {article ? <Article {...article} go={go} /> : <Index go={go} missing={missing} />}
     </div>
   );

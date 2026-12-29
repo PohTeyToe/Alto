@@ -98,7 +98,7 @@ export function WhatsNew() {
   }, [there, named, key]);
 
   return (
-    <div data-deploy-check="whats-new" className={`whats-new ${pageGrows} flex-1 min-w-0 box-border w-full max-w-180 mx-auto pt-12 px-6 pb-[var(--corner-room)] text-body leading-body max-desk:pt-6 max-desk:px-4`}>
+    <div className={`whats-new ${pageGrows} flex-1 min-w-0 box-border w-full max-w-180 mx-auto pt-12 px-6 pb-[var(--corner-room)] text-body leading-body max-desk:pt-6 max-desk:px-4`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="m-0 text-title-lg leading-8 font-medium tracking-[-0.01em]">What's new</h1>

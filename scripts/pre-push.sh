@@ -161,15 +161,6 @@ while read -r _ local_sha remote_ref remote_sha; do
   node scripts/checks/check-kit-tokens.mjs || status=1
   # No Tailwind utility written against a template's ${…} or after its }: Tailwind never makes one it can't read as a word.
   node scripts/checks/check-class-words.mjs || status=1
-  # What the deploy's check waits for on each page (scripts/verify-live.mjs PAGES) is still marked on one: a page whose
-  # mark went would fail that check, and a good deploy would be rolled back.
-  for name in $(git show "$local_sha:scripts/verify-live.mjs" | sed -n '/^const PAGES = {/,/^};/p' | grep -oE '(draws|then): \[[^]]*\]' | grep -oE '"[a-z-]+"' | sort -u); do
-    marked=$(search -lF "data-deploy-check=$name" workers/dashboard/src workers/dashboard/explore workers/dashboard/members-only.ts) || status=1
-    if [ -z "$marked" ]; then
-      echo "pre-push: nothing in workers/dashboard has data-deploy-check=$name any more, which the deploy's check waits for (scripts/verify-live.mjs PAGES): keep it on what says that page is there, or the deploy is rolled back" >&2
-      status=1
-    fi
-  done
   # Every app the catalog lists, and those it no longer offers (unlisted-apps.ts), still parses as a DID: an app whose DID
   # stops parsing leaves the catalog and stops opening for everyone who has it.
   node --input-type=module -e '
