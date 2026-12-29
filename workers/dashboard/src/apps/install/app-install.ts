@@ -14,7 +14,7 @@
 // bundle installed (Play pressed again), or one that isn't newer, only opens the app. The asking app hears the same
 // whether the app was here or not, and on which release.
 import { addAsked, askToAdd, foundIn, haveOf, type Found } from "./add-question";
-import { fromDidFeeds } from "../../lib/app-source";
+import { fromDidFeeds } from "./app-source";
 import { installBundle, listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, type InstalledApp } from "../../lib/apps";
 import { mine } from "../../lib/brought";
 import { loadCatalog, newestBuild } from "../catalog/catalog";
@@ -22,7 +22,7 @@ import { appNamed } from "../../lib/did-moves";
 import { openApp } from "../../lib/files";
 import { addedByPerson, type Press } from "../../lib/first-open";
 import { installBuild, readBuild } from "../../lib/hosted";
-import { offered } from "../../lib/offered";
+import { offered } from "./offered";
 import { findOrCreateLiveFile } from "../../lib/live-files";
 import { failed, say } from "../../lib/say";
 import { CloudError } from "../../lib/cloud";

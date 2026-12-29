@@ -9,7 +9,7 @@ import { mine } from "../../lib/brought";
 import { readBundleMeta } from "../../lib/bundle-meta";
 import { addedByPerson } from "../../lib/first-open";
 import { installFrom, readHosted, servedFrom } from "../../lib/hosted";
-import { offered } from "../../lib/offered";
+import { offered } from "./offered";
 import { FOR_EVERYONE } from "../../lib/public-apps";
 import { authorLine, publisherLabel, type PublisherOf } from "../../lib/publisher";
 import { promptQueue } from "../../lib/prompt-queue";

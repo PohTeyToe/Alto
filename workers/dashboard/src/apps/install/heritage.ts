@@ -1,7 +1,7 @@
 // Which of the apps an app says it was forked from (its manifest's alto.heritage) are told to others when it is published:
 // the shell sends no more than these (developer/PublishDialog.tsx), and Mint publishes no more (workers/cloud/mint-core.ts).
-import { firstPartyDids } from "../../app-moves";
-import { parseHeritage, type Heritage } from "../../../../packages/app-bundle/src/swbn/manifest";
+import { firstPartyDids } from "../../../app-moves";
+import { parseHeritage, type Heritage } from "../../../../../packages/app-bundle/src/swbn/manifest";
 
 /**
  * `heritage` without the apps that are only on their author's own device (a did:key): nobody else has them, so they are no

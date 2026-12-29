@@ -24,7 +24,7 @@ import { readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
 import { hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { packedFiles } from "../../../../packages/app-bundle/src/pack";
 import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-hosted";
-import { didSource, hostedOverPin, keepPin } from "./app-source";
+import { didSource, hostedOverPin, keepPin } from "../apps/install/app-source";
 import type { movedApp } from "./did-moves";
 
 /**
@@ -220,7 +220,7 @@ export async function saveHosted(
     )) {
       throw new Error("The app or its update settings changed during the update.");
     }
-    // A pinned app takes only its key's builds, an Open by URL too, and never follows a URL (src/lib/app-source.ts).
+    // A pinned app takes only its key's builds, an Open by URL too, and never follows a URL (src/apps/install/app-source.ts).
     const followsUrl = hostedOverPin(prev, read.head.signed, asked);
     const m = read.manifest;
     const got = { version: m.version ?? "0", build: m.build };
@@ -247,7 +247,7 @@ export async function saveHosted(
       bundleId: read.did,
       name: read.name ?? new URL(read.url).pathname.split("/").pop()!.replace(/\.s?wbn$/i, ""),
       icon: read.icon,
-      // its DID, not this URL: the DID gives its builds (src/lib/app-source.ts). bundleUrl is where this build is.
+      // its DID, not this URL: the DID gives its builds (src/apps/install/app-source.ts). bundleUrl is where this build is.
       source: keepPin(prev?.source, didSource(source, read.did, read.manifest.update)),
       bundleUrl: read.url,
       bundleHash: read.hash,

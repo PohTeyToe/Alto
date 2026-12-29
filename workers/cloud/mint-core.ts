@@ -19,7 +19,7 @@
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
 import { toMultikey, type PublicKey } from "../../packages/app-bundle/src/swbn/keys";
-import { publicHeritage } from "../dashboard/src/lib/heritage";
+import { publicHeritage } from "../dashboard/src/apps/install/heritage";
 import { manifestPath } from "../../packages/app-bundle/src/swbn/manifest";
 import { pathOfUrl } from "../../packages/app-bundle/src/swbn/wbn";
 import { platformFields, UPDATES_TYPE, withPlatformFields } from "../../packages/app-bundle/src/swbn/platform-key.ts";

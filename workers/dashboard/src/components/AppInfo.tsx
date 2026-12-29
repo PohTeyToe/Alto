@@ -18,7 +18,7 @@ import { PageSkeleton, Skeleton, SkeletonReveal } from "./SkeletonReveal";
 import { ago } from "alto-ui/ago";
 import { bundleless, downloadApp, setPinned, sourceLabel, type AppSummary } from "../lib/apps";
 import { publisherLabel } from "../lib/publisher";
-import { pinnableKey, pinOf } from "../lib/app-source";
+import { pinnableKey, pinOf } from "../apps/install/app-source";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fileLocation, hostInSentence, stillComing, unlisted, type FileTree, type HomeFile } from "../lib/files";
 import { hostsThat } from "../files/use-files";
@@ -631,7 +631,7 @@ function OldKey({ app }: { app: AppSummary }) {
 }
 
 /**
- * Whose builds the app takes (src/lib/app-source.ts): any key its DID lists, or, pinned, only the key that signed the
+ * Whose builds the app takes (src/apps/install/app-source.ts): any key its DID lists, or, pinned, only the key that signed the
  * build here. Offered for a did:web or did:plc app once its origin verified it.
  */
 function AppPin({ app }: { app: AppSummary }) {

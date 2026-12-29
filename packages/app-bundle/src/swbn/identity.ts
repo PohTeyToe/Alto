@@ -45,7 +45,7 @@
 //   log: a key their document lists now signs for them, so a publisher who
 //   changes the key changes it on every device, with the app's data kept.
 //   Identities stored before carry pinnedKeys and keysChanged; asTrust drops
-//   them. A person's pin (workers/dashboard/src/lib/app-source.ts) is the shell's choice of
+//   them. A person's pin (workers/dashboard/src/apps/install/app-source.ts) is the shell's choice of
 //   which builds it installs: it only narrows, and no origin hears of it.
 import {
   base32,

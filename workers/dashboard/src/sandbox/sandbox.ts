@@ -64,7 +64,7 @@ import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../
 import { say } from "../lib/say";
 import { newTryFile, triedInCloud } from "../lib/try-files";
 import { isTryFile } from "../lib/try-list";
-import { alreadyOffered } from "../lib/offered";
+import { alreadyOffered } from "../apps/install/offered";
 import { PRODUCT_NAME } from "../name";
 import { appVisible } from "../lib/pwa";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";

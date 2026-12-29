@@ -42,7 +42,7 @@ import { mine } from "../lib/brought";
 import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../shell/home/home-sync";
 import { browseAt, openBrowse } from "../files/browser/open-browse";
 import { pressedInAlto } from "../lib/first-open";
-import { alreadyOffered } from "../lib/offered";
+import { alreadyOffered } from "../apps/install/offered";
 import { useFiles } from "../files/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";

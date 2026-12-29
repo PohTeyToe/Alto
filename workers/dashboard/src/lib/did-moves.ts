@@ -36,7 +36,7 @@
 // /alto-host/v1/did-moves). It follows, data and all, at the first scan after its files there are gone.
 import { copyOf } from "../../app-moves";
 import { getApp, listApps, movedFromOf, replaceBundle, updateApp, verifySigned, type AppSummary, type InstalledApp } from "./apps";
-import { pinOf } from "./app-source";
+import { pinOf } from "../apps/install/app-source";
 import { firstToday } from "./daily";
 import { fileShellCount } from "./error-filing";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";

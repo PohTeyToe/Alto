@@ -15,10 +15,10 @@ import { tabMemo } from "../tabs/tab-memo";
 import { limited } from "./answer-limit";
 import { hostSilent } from "./read-hosted";
 import { appBytes, appManifest, installFrom } from "./hosted";
-import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
+import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "../apps/install/app-source";
 import type { RoleName } from "../../../../packages/app-bundle/src/app-roles";
 import type { FolderLook } from "alto-ui/folder";
-import { offered } from "./offered";
+import { offered } from "../apps/install/offered";
 import { CHAT_ENTRY, DRAW_ENTRY, SLOTS, STARTER, STARTERS, TUCKED, slotKeys, standInKeys, starterKey } from "./public-apps";
 import { appIcon, type HomeApp } from "../shell/home/home-records";
 import { canPublish } from "./publisher";
@@ -255,7 +255,7 @@ interface SandboxState {
 }
 
 /**
- * Where the app came from and how it behaves under updates (src/lib/app-source.ts): "did", its DID for an app
+ * Where the app came from and how it behaves under updates (src/apps/install/app-source.ts): "did", its DID for an app
  * got from a URL, the store or an upload with a feed to follow; a dropped or picked file with none (browsers expose
  * only its name), an `alto push` slot, a promoted dev app's name, or "Fork of <name>" for a fork made here
  * (src/apps/fork/fork.ts); or "url", an app from a URL (a server's, no DID). Installs before AUI-964 may store a signed app's
@@ -289,7 +289,7 @@ export type AppSummary = Omit<InstalledApp, "bundle" | "pendingBundle"> & {
 };
 
 /**
- * Where an app came from, as App info shows it (src/lib/app-source.ts): its DID for an app got from a URL, the store
+ * Where an app came from, as App info shows it (src/apps/install/app-source.ts): its DID for an app got from a URL, the store
  * or an upload with a feed; "Uploaded file" for an upload with none; else what it was (a push slot, a dev app, a fork, a
  * server's URL), falling back to its name.
  */
@@ -571,7 +571,7 @@ export async function replaceBundle(
       `${existing.name}'s updates must be signed by its publisher, and this bundle isn't signed.`,
     );
   }
-  // A pinned app takes only its key's builds (src/lib/app-source.ts), asked before its copy sees this one.
+  // A pinned app takes only its key's builds (src/apps/install/app-source.ts), asked before its copy sees this one.
   const refused = isSigned(input) ? pinRefuses(existing, parseSignedBundle(input)) : undefined;
   if (refused) throw new Error(refused);
   const { fields, signedNow, name, manifest } = await prepare(input, existing.signedHere, staged);
@@ -1158,7 +1158,7 @@ export function manifestFields(m: ManifestInfo): Pick<
 }
 
 /**
- * App info's "Pin to this key" and "Follow <domain>" (src/lib/app-source.ts): pinned, the app's source names the key
+ * App info's "Pin to this key" and "Follow <domain>" (src/apps/install/app-source.ts): pinned, the app's source names the key
  * that signed the build its origin verified, and this shell moves it only to builds that key signed; unpinned, its
  * source is its DID again. Nothing else about the app changes, and its copy is never told.
  */

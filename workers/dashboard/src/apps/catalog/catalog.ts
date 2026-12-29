@@ -20,7 +20,7 @@ import { openApp } from "../../lib/files";
 import { addedByPerson } from "../../lib/first-open";
 import { appBytes, hostedListing, installBuild, installHosted, servedFrom } from "../../lib/hosted";
 import { appIcon, type HomeApp } from "../../shell/home/home-records";
-import { alreadyOffered, offered } from "../../lib/offered";
+import { alreadyOffered, offered } from "../install/offered";
 import { getSalt } from "../../lib/origins";
 import { personHere } from "../../lib/person-here";
 import { prioritizeApp } from "../../lib/pwa";

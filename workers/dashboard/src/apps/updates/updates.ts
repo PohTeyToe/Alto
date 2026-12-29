@@ -59,7 +59,7 @@ import { bootTarget } from "../../lib/origins";
 import { DEV_ORIGINS } from "../../lib/remote-apps";
 import { readBundleMeta } from "../../lib/bundle-meta";
 import { isSigned, namedBundle, parseSignedBundle, type SignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
-import { didFeeds, pinRefuses } from "../../lib/app-source";
+import { didFeeds, pinRefuses } from "../install/app-source";
 import { readCapped } from "../../../../../packages/app-bundle/src/swbn/did-fetch";
 import { readCbor } from "../../../../../packages/app-bundle/src/swbn/cbor";
 import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
@@ -322,7 +322,7 @@ function checkUpdate(
   entry?: UpdateEntry,
 ) {
   if (found.did !== app.bundleId) throw new UpdateError("This update is signed by a different publisher, so Alto didn't install it.");
-  // A pinned app takes only its key's builds (src/lib/app-source.ts).
+  // A pinned app takes only its key's builds (src/apps/install/app-source.ts).
   const refused = pinRefuses(app, found.signed);
   if (refused) throw new UpdateError(refused);
   if (entry?.hash && entry.hash !== found.hash) throw new UpdateError("The update does not match the published hash.");

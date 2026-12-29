@@ -1,12 +1,12 @@
 // Whether the person may add an app to this shell: asked by every way one is got (hosted.ts installFrom's `allowed`),
 // before anything of it is kept.
-import { copyOf } from "../../app-moves";
-import { isTeamOnly } from "../../team-apps";
-import { listApps } from "./apps";
-import type { CatalogApp } from "../apps/catalog/catalog";
-import { CloudError, askOffered, ownCloudFile, type Invite } from "./cloud";
-import type { FileAt } from "./embed-file";
-import { cloudWord, type AppRef } from "./live-workers/hosts";
+import { copyOf } from "../../../app-moves";
+import { isTeamOnly } from "../../../team-apps";
+import { listApps } from "../../lib/apps";
+import type { CatalogApp } from "../catalog/catalog";
+import { CloudError, askOffered, ownCloudFile, type Invite } from "../../lib/cloud";
+import type { FileAt } from "../../lib/embed-file";
+import { cloudWord, type AppRef } from "../../lib/live-workers/hosts";
 
 /** Throws for an app offered to the team alone (team-apps.ts) that isn't here, unless the cloud says it is this person's to add (workers/cloud/offers.ts). */
 export async function offered(did: string): Promise<void> {

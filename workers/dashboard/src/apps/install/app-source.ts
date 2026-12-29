@@ -17,13 +17,13 @@
 //
 // Installs before AUI-964 stored the URL or file name they were installed from: read as their DID
 // (asDidSource), the DID from the bundle (bundleId) or, failing that, from the build's URL, which names it.
-import type { AppSource } from "./apps";
-import type { SignedBundle } from "../../../../packages/app-bundle/src/swbn/integrity.ts";
-import { parseKey } from "../../../../packages/app-bundle/src/swbn/keys.ts";
-import { BUNDLE_BY_HASH, BUNDLES_ORIGIN } from "./bundle-url.ts";
-import { browserDidFetch } from "../../../../packages/app-bundle/src/swbn/did-fetch.ts";
-import { didKeyFor, parseDid, updateFeedsFromDidDocument } from "../../../../packages/app-bundle/src/swbn/identity.ts";
-import { checkUpdateUrl, fetchPublished, parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates.ts";
+import type { AppSource } from "../../lib/apps";
+import type { SignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity.ts";
+import { parseKey } from "../../../../../packages/app-bundle/src/swbn/keys.ts";
+import { BUNDLE_BY_HASH, BUNDLES_ORIGIN } from "../../lib/bundle-url.ts";
+import { browserDidFetch } from "../../../../../packages/app-bundle/src/swbn/did-fetch.ts";
+import { didKeyFor, parseDid, updateFeedsFromDidDocument } from "../../../../../packages/app-bundle/src/swbn/identity.ts";
+import { checkUpdateUrl, fetchPublished, parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates.ts";
 
 /** The DID a build's public address names (bundleUrl, or the old /api/cloud/bundles/<DID>/<hash>), else undefined. */
 export function didOfBundleUrl(url: string): string | undefined {
