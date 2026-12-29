@@ -31,7 +31,7 @@ import { showHome } from "./shell/home/first-picture";
 import { backFromSignIn } from "./account/sign-in/sign-in-problem";
 import { syncAi } from "./lib/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";
-import { ensureShellStyles } from "./lib/shell-styles";
+import { ensureShellStyles } from "./shell/shell-styles";
 import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
@@ -122,7 +122,7 @@ function start() {
         <BrowserRouter>
           <Suspense fallback={null}>
             <Routes>
-              {/* A new first segment goes into lib/shell-paths.ts SHELL_PAGES too, or the worker answers it 404. */}
+              {/* A new first segment goes into shell/shell-paths.ts SHELL_PAGES too, or the worker answers it 404. */}
               {/* Sign-ins' ways back and the consent pages stay on an origin the shell moved from (worker.ts STAYS): list a new one there. */}
               {/* Alto's consent page for agents: no shell around it either. */}
               <Route path="oauth/authorize" element={<Authorize />} />

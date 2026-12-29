@@ -24,7 +24,7 @@ import { listDevApps } from "../../developer/dev-store";
 import { madeBy, mayChange } from "./draft-changers";
 import { startNow, writing } from "./draft-writes";
 import { getLogs, runningApps } from "../../lib/logs";
-import { OPEN_DRAFT, type DraftShown } from "../../lib/shell-actions";
+import { OPEN_DRAFT, type DraftShown } from "../../shell/shell-actions";
 import { normalizePath } from "../../../../../packages/app-bundle/src/pack";
 import { cleanText, shownName } from "../../lib/shown-name";
 

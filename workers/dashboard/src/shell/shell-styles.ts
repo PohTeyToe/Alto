@@ -5,7 +5,7 @@
 // still hasn't after those tries, a notice offers a reload, which an installed app on iOS has no button for. Either way
 // it files that the sheet failed. Safari also runs the shell while the sheet is still on its way, and draws nothing until it is
 // there: a sheet that is only late files nothing and gets no notice, however late. What runs after this check can't rely on the stylesheet: the notice styles itself.
-import { notice } from "./stale-chunks";
+import { notice } from "../lib/stale-chunks";
 
 /** A little more than entry-retry.ts's tries take. */
 const TRIES_MS = 20_000;

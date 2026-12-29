@@ -254,7 +254,7 @@ pre:where(:not(.explore-page *)) {
 }
 
 :root {
-  /* This sheet applied (src/lib/shell-styles.ts checks it as the page starts). */
+  /* This sheet applied (src/shell/shell-styles.ts checks it as the page starts). */
   --alto-shell-css: 1;
   /* The Alto design system's tokens (Base, src/styles/tokens.json, its os- set; DESIGN.md): corners, then colours;
      type is above. Every rule takes its corner from this scale, and nothing is heavier than 500. */

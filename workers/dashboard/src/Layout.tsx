@@ -40,7 +40,7 @@ import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type F
 import { OPEN_SETTINGS } from "./shell/settings/open";
 import type { SettingsPane } from "./shell/settings/panes";
 import { OPEN_AGENT_SESSION } from "./agents/sessions/agent-start";
-import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
+import { OPEN_DRAFT, type DraftShown } from "./shell/shell-actions";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { glassParts, onThemeChanged, panelsFloat, sidebarFloats, toggleTheme, topBarHides } from "./lib/theme";
 import { useTopBarCanHide } from "./shell/header/top-bar";

@@ -1,4 +1,4 @@
-import type { PromptQueue, Queued } from "./prompt-queue";
+import type { PromptQueue, Queued } from "../lib/prompt-queue";
 
 /** The shell's own event: show this draft (an app's alto.drafts, app-drafts.ts; Layout listens). */
 export const OPEN_DRAFT = "alto:open-draft";

@@ -28,7 +28,7 @@ export type {
 } from "../../../../cloud/connections";
 import type { ConnectionPolicy, CustomSummary as CustomConnection, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../../cloud/connections";
 import { promptQueue } from "../../lib/prompt-queue";
-import { answerAddPrompt } from "../../lib/shell-actions";
+import { answerAddPrompt } from "../../shell/shell-actions";
 import { standing } from "../../lib/ai-account";
 import { SIGN_IN_ENDED } from "../../lib/live-workers/model";
 import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";

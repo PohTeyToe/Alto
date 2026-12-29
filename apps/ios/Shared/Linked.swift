@@ -1,7 +1,7 @@
 import Foundation
 
 /// Which of Alto's addresses a link may open, in Alto here and in the chat app: Home, a page the shell lists for links, or
-/// a cloud file's address, as the shell itself decides (workers/dashboard/src/lib/shell-paths.ts linkedPage), by its own
+/// a cloud file's address, as the shell itself decides (workers/dashboard/src/shell/shell-paths.ts linkedPage), by its own
 /// lists (LinkRule, made of them as the Xcode project is). Any app and any site can send a link, and it opens signed in, so
 /// what does something by its address alone (the API, sign-ins, consent, Settings) is refused.
 nonisolated enum Linked {

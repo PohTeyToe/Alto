@@ -28,7 +28,7 @@ import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./sto
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refusal } from "./members-only";
 import { movedDoc, pageAt, wordsAt } from "./explore/pages";
 import { ALTO_VIDEO } from "./src/name";
-import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/lib/shell-paths";
+import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/shell/shell-paths";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
@@ -664,7 +664,7 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
 /**
  * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts), and for
  * a guest, someone signed out, at Home, Explore, the privacy policy, the terms and the pages of what is on the device
- * (src/lib/shell-paths.ts GUEST_PAGES): the shell as it is with no account,
+ * (src/shell/shell-paths.ts GUEST_PAGES): the shell as it is with no account,
  * and its code is served to run it. Signing in is still a member's, and so are the cloud's routes (cloudRoute). A file
  * programs fetch is served to anyone.
  */

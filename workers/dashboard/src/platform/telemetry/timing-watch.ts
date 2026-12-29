@@ -8,7 +8,7 @@ import { composing } from "alto-ui/keys";
 import { OPEN_AGENT_SESSION } from "../../agents/sessions/agent-start";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { OPEN_LIVE_FILE } from "../../runtime/sandbox/sandbox";
-import { OPEN_DRAFT } from "../../lib/shell-actions";
+import { OPEN_DRAFT } from "../../shell/shell-actions";
 import { NEW_TAB_ID, isStartId } from "../../shell/tabs/tab-ids";
 import { getTabInfo } from "../../shell/tabs/tabs";
 import { appPlace, timingRows, type NETS, type Part, type Timing, type What } from "./timings";

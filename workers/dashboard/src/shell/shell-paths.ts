@@ -1,6 +1,6 @@
 // Which addresses of the shell name something, for the shell (src/pages/PathOpen.tsx) and the worker that answers the
 // others with a 404 (worker.ts shellFile). Pure.
-import { cleanHandle } from "./handles.ts";
+import { cleanHandle } from "../lib/handles.ts";
 
 /** The first segments of the shell's own pages: every route of src/main.tsx's, in lower case. */
 export const SHELL_PAGES = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "chat", "dev", "settings", "accounts", "oauth", "dbcr", "admin"];

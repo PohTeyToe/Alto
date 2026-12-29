@@ -28,7 +28,7 @@ import { loadAccount, useAccount, type Account } from "../lib/cloud";
 import { followEntry } from "../files/browser/drive-entry";
 import { signIn } from "../account/sign-in/sign-in";
 import { isIos } from "../lib/pwa";
-import { linkedPage } from "../lib/shell-paths";
+import { linkedPage } from "../shell/shell-paths";
 import { liveFileUrl } from "../files/livefile/protocol";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
