@@ -129,8 +129,7 @@ type Waiting =
   | { do: "rows"; where: "above" | "below" | "delete" }
   | { do: "sort"; descending: boolean }
   | { do: "format"; change: Change }
-  | { do: "replay"; back: boolean }
-  | { do: "paste"; text: string; id: string };
+  | { do: "replay"; back: boolean };
 /** How long the grid waits for the file to answer a row move before it gives up on what was done meanwhile, in milliseconds. */
 const ROWS_WAIT = 5000;
 /**
@@ -286,7 +285,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
    * This page's own insert or delete of rows on its way to the file. Rows move here when the file has moved them, so
    * until the file has answered where they are (`done`), this page has drawn them and the selection is on them
    * (column `col`), everything done in the grid waits, keys, clicks and menus alike, in one list in the order it was
-   * done (`waitlist`), and nothing is opened, moved or saved. Then each goes through the ordinary handling, one after
+   * done (`waitlist`), and nothing is opened, moved or saved. Only the clipboard and a CSV import don't wait: they are
+   * refused with a line. Then each goes through the ordinary handling, one after
    * each draw, so it meets the selection and the edit the one before it left. A second row move in the list starts
    * in its turn, and the rest waits for that one. If the file refuses the move, or doesn't answer within ROWS_WAIT,
    * the list is dropped and a line says so.
@@ -405,13 +405,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   const focusGrid = () => scroller.current?.focus({ preventScroll: true });
 
+  /** The footer's line goes with the next thing the person does. What waited was done before a line said meanwhile, so it leaves that. */
+  const clearProblem = () => handling.current || setProblem(undefined);
+
   function select(p: Pos, extend = false, scroll = true) {
     const at = { r: clamp(p.r, 0, MAX_ROWS - 1), c: clamp(p.c, 0, MAX_COLS - 1) };
     if (!extend) setActive(at);
     setCorner(at);
     if (scroll) follow.current = at;
     tabFrom.current = undefined;
-    setProblem(undefined);
+    clearProblem();
   }
   /** Tab: a cell to the right (or `back`, to the left), remembering where the run began. */
   const tab = (back: boolean) => {
@@ -434,20 +437,17 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   /**
    * Runs `work` once the file has answered everything sent before it, so the undo and redo lists change only by what
-   * the file accepted, in the order it did: a change it refuses leaves both as they were. `work` answers false when
-   * it has said why nothing was done.
+   * the file accepted, in the order it did: a change it refuses leaves both as they were.
    */
-  function inTurn(work: () => Promise<unknown> | false | undefined) {
+  function inTurn(work: () => Promise<unknown> | undefined) {
+    clearProblem();
     waiting.current++;
     turns.current = turns.current
       .then(work)
-      .then(
-        (done) => done !== false && setProblem(undefined),
-        (e: unknown) => {
-          setProblem(`${errorText(e)}${dropped.current ? " What you did after it wasn't done." : ""}`);
-          dropped.current = false;
-        },
-      )
+      .catch((e: unknown) => {
+        setProblem(`${errorText(e)}${dropped.current ? " What you did after it wasn't done." : ""}`);
+        dropped.current = false;
+      })
       .finally(() => {
         waiting.current--;
         redraw();
@@ -501,16 +501,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       // Only now do we know which step Undo would take back. Cancel the pair for cells so a refused Undo
       // can't make Redo apply an unrelated edit. Row moves still run in order, since sorts can't be redone.
       if (back && undo?.paired && step?.kind !== "cells") undo.paired = false;
-      if (undo?.paired) return false;
+      if (undo?.paired) return undefined;
       const sheet = getState();
       if (!step || !sheet) return undefined;
-      if (refusedSteps.has(step)) return false;
+      if (refusedSteps.has(step)) return undefined;
       const plan = replaying(step, back, sheet);
       if ("problem" in plan) {
         // Nothing of the step is left to replay, now or later.
         from.current.pop();
         setProblem(plan.problem);
-        return false;
+        return undefined;
       }
       if (plan.select) selectRange(plan.select);
       return plan.run(commands).then(
@@ -530,7 +530,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           }
           from.current = from.current.filter((s) => s !== step);
           setProblem(`${errorText(e)} That step is off your ${back ? "undo" : "redo"} list; the ones before it are still there.`);
-          return false;
         },
       );
     });
@@ -730,8 +729,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     } else if (w.do === "rows") rowsAt(w.where);
     else if (w.do === "sort") sort(w.descending);
     else if (w.do === "format") format(w.change);
-    else if (w.do === "replay") replay(w.back);
-    else pasteText(w.text, w.id);
+    else replay(w.back);
   }
 
   /** Keep formula-like text literal in other spreadsheets while leaving negative numbers alone. */
@@ -778,10 +776,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const text = e.clipboardData?.getData("text/plain") ?? "";
     const id = e.clipboardData?.getData(COPY_ID) ?? "";
     e.preventDefault();
-    if (!hold({ do: "paste", text, id })) pasteText(text, id);
-  }
-
-  function pasteText(text: string, id: string) {
+    if (waits()) return setProblem("Your rows are still on their way to the file, so nothing was pasted. Do it again in a moment.");
     const mine = copied.current && id === copied.current.id ? copied.current : undefined;
     if (!text && !mine) return;
     const rows = mine ? undefined : parseRows(text, "\t");
@@ -893,7 +888,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function onGridKey(e: KeyboardEvent<HTMLDivElement>) {
     if (e.target !== e.currentTarget || composing(e)) return;
     // What the grid leaves to the browser goes to it at once: ⌘C, ⌘X and ⌘V, which come back as copy, cut and paste
-    // (those wait in their own way), and its own shortcuts.
+    // (refused with a line while rows are on their way), and its own shortcuts.
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !["z", "y", "b", "a"].includes(e.key.toLowerCase())) return gridKey(e);
     // This page's rows are on their way: the key waits for them, behind what was done before it.
     if (hold({ do: "key", key: { key: e.key, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, preventDefault: () => undefined } })) return e.preventDefault();
