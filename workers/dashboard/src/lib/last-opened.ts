@@ -3,7 +3,7 @@
 // of sight, as a press's does (opening.ts), and only the cloud's word that it is this person's file there shows it: else
 // it goes. An app removed here, or a file this device no longer has, starts nothing.
 //
-// Kept on this device, one person's at a time, until they sign out (cloud.ts signOut).
+// Kept on this device, one person's at a time, until they sign out (account/sign-in/sign-out.ts signOut).
 import { appWithBundleId } from "./apps";
 import { accountNow, appToken, loadAccount } from "../account/session";
 import { deviceStore } from "../platform/storage/device-store";

@@ -336,7 +336,7 @@ export interface LiveWorkerHostRequest {
   body?: ArrayBuffer;
   signal?: AbortSignal;
 }
-/** An app its host serves: its hash, and its bytes once a host asks for them (workers/dashboard/src/lib/cloud.ts). */
+/** An app its host serves: its hash, and its bytes once a host asks for them (workers/dashboard/src/apps/install/cloud-bundles.ts). */
 export interface LazyBundle {
   hash: string;
   load: () => Promise<ArrayBuffer>;

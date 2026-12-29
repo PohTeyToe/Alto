@@ -195,7 +195,7 @@ export function useDevicePush(): DevicePush | undefined {
   return state;
 }
 
-/** Signing out (src/lib/cloud.ts signOut): this device's subscription ends with the sign-in, as turnOffPush ends it. */
+/** Signing out (src/account/sign-in/sign-out.ts signOut): this device's subscription ends with the sign-in, as turnOffPush ends it. */
 export async function endPushForSignOut(): Promise<void> {
   const sub = supported() ? await subscription() : null;
   if (!sub) return;

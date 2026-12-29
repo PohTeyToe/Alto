@@ -73,7 +73,7 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
 }
 /**
  * A session's record is this person's, and this browser's key's: another who signs in here has their own, and a new key
- * (signing out drops the old one, cloud.ts) begins at 1, as the computer counts it.
+ * (signing out drops the old one, account/sign-in/sign-out.ts) begins at 1, as the computer counts it.
  */
 const placeOf = async (session: string) => {
   const account = await loadAccount();
