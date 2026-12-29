@@ -1971,7 +1971,7 @@ export class AppRunner extends DurableObject<Env> {
       const ids = this.#appIds();
       // Without the owner among them the list can't be right, and everybody's rows would go, for good.
       if (ids[this.#meta()?.owner ?? ""]) log("restore-forgot", { id, rows: await this.#forgetRows((copier) => copier.forgetOthers(Object.values(ids))) });
-      else log("restore-forget-error", { id, message: "The file doesn't know its owner's id in the app, so nobody's private rows were deleted. See deleting-accounts.md if somebody on it had their account deleted since." });
+      else log("restore-forget-error", { id, message: "The file doesn't know its owner's id in the app, so nobody's private rows were deleted. See DELETING-ACCOUNTS.md if somebody on it had their account deleted since." });
     }
     // The build it ran then may have been pruned since: the one it ran last takes over, and its onUpgrade runs from "ran".
     const running = this.#running();

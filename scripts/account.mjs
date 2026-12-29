@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deletes one person's Alto account: workers/cloud/deleting-accounts.md says when and how.
+// Deletes one person's Alto account: workers/cloud/DELETING-ACCOUNTS.md says when and how.
 //
 //   node scripts/account.mjs plan <email | @handle | id> [--names]   what would be deleted, and what stays. Changes nothing
 //   node scripts/account.mjs ask <who> --from=<email>               they asked, from that address: starts the 30 days
@@ -26,7 +26,7 @@ const die = (text) => {
   console.error(text);
   process.exit(1);
 };
-if (!Object.hasOwn(COMMANDS, command ?? "") || (COMMANDS[command] && !who)) die("node scripts/account.mjs plan|ask|cancel|lock|delete|told|reopen <email | @handle | id>, due, or wake <app DID>. See workers/cloud/deleting-accounts.md.");
+if (!Object.hasOwn(COMMANDS, command ?? "") || (COMMANDS[command] && !who)) die("node scripts/account.mjs plan|ask|cancel|lock|delete|told|reopen <email | @handle | id>, due, or wake <app DID>. See workers/cloud/DELETING-ACCOUNTS.md.");
 const from = [...flags].find((f) => f.startsWith("--from="))?.slice("--from=".length);
 const given = (flag) => [...flags].filter((f) => f.startsWith(flag)).map((f) => f.slice(flag.length));
 /** What failed for good, by the name the run gave it: left out, and written into the account's record. */

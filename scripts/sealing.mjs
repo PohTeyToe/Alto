@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Which secret seals what Alto Cloud keeps sealed. workers/cloud/secrets.md is the runbook: read it first.
+// Which secret seals what Alto Cloud keeps sealed. workers/cloud/SECRETS.md is the runbook: read it first.
 //   node scripts/sealing.mjs count   how many values name each secret. Changes nothing, opens nothing
 //   node scripts/sealing.mjs move    asks, then seals again whatever the current secret didn't. Safe to stop and start over
 //
