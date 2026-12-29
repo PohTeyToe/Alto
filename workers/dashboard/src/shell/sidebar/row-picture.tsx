@@ -1,7 +1,7 @@
-// What a row of the sidebar (nav-sidebar.tsx) has on the card that comes beside it under the pointer (alto-ui/kit/sidebar
+// What a row of the sidebar has on the card that comes beside it under the pointer (alto-ui/kit/sidebar
 // `preview`): a page of the shell's as it is, small; a file itself, live and only to see; an app as the page it opens on;
-// and of a draft or a folder its icon, on the icon's own colors. A page was drawn before (shell/tabs/page-pictures.tsx); a file
-// and an app are once their row is pointed at, over their icon, and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/tab-preview.tsx).
+// and of a draft or a folder its icon, on the icon's own colors. A page was drawn before; a file
+// and an app are once their row is pointed at, over their icon, and stay while an edge of them shows. A tab's card has its pages and icons from here too.
 import { useEffect, useState, type ReactNode } from "react";
 import { fileShown } from "../../files/opening/open-file";
 import { isStartId, startId } from "../tabs/tab-ids";
@@ -52,7 +52,7 @@ export function PagePicture({ at, icon, colors, after = 0, on }: { at: "/" | Dra
 }
 
 /**
- * An app, as the page its row opens (nav-sidebar.tsx openOf): a file-based one's start page, its own or the shell's, and
+ * An app, as the page its row opens (openOf): a file-based one's start page, its own or the shell's, and
  * any other's file, `file`. One with no file yet has its icon.
  */
 export function AppPicture({ app, file, on }: { app: AppSummary; file?: HomeFile; on: boolean }) {

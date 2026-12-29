@@ -15,7 +15,7 @@ export async function showOnHome(keys: string[]): Promise<void> {
   const names = (await listApps()).map((a) => [a.id, ...standInsOf(a)]);
   await setIcons([...new Set([...keys, ...names.filter((of) => of.some((key) => keys.includes(key))).flat()])], "shown");
 }
-/** Puts the icon of an app here on Home, or takes it off: by its slot's key where it is one of Home's own (apps/catalog/public-apps.ts SLOTS), else by its id. */
+/** Puts the icon of an app here on Home, or takes it off: by its slot's key where it is one of Home's own (SLOTS), else by its id. */
 export async function appOnHome(id: string, on: boolean): Promise<void> {
   const slot = slotKeys(await listApps()).get(id);
   await (on ? showOnHome([id, ...(slot ? [slot] : [])]) : hideFromHome([slot ?? id]));
@@ -37,7 +37,7 @@ export async function setHomeLayout(layout: { order: string[]; dock: string[] })
 }
 
 /**
- * Saves the order of the apps with these ids after a drag in a list of them that has Home's (pages/apps.tsx): the
+ * Saves the order of the apps with these ids after a drag in a list of them that has Home's (Apps): the
  * ones on Home change places among themselves there, and its other icons keep theirs. One that isn't on it goes after the
  * app before it, which moves nothing there. `store`: the store's icons are on Home.
  */
@@ -110,7 +110,7 @@ export const removeHomePins = (keys: string[]) => changePins((pins) => pins.filt
 
 const FAVORITES_KEY = "browse-favorites";
 
-/** Library's Favorites, from before they were Alto's own pins (pinned.ts), by the ids Library has, oldest first. forgetFavorites drops them. */
+/** Library's Favorites, from before they were Alto's own pins, by the ids Library has, oldest first. forgetFavorites drops them. */
 export async function oldFavorites(): Promise<string[]> {
   const kept: unknown = await req((await transaction(META, "readonly")).objectStore(META).get(FAVORITES_KEY));
   return Array.isArray(kept) ? (kept as string[]) : [];

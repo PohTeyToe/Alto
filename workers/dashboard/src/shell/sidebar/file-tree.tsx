@@ -1,4 +1,4 @@
-// The sidebar's Files: the person's folders and files as a tree, as Notion's sidebar has its pages (nav-sidebar.tsx Sections). A press
+// The sidebar's Files: the person's folders and files as a tree, as Notion's sidebar has its pages (the sidebar's sections). A press
 // of a folder folds it open, folders in folders too, and one of a file opens it. A folder has New and More at its end, and a file or a
 // folder of the person's own is dragged into another, or out to the top.
 import { lazy, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";

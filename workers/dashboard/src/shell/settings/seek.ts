@@ -1,5 +1,5 @@
 /**
- * Brings a setting into view in `pane`, by the name panes.ts has it under, which its row or heading carries as
+ * Brings a setting into view in `pane`, by the name Settings' panes have it under, which its row or heading carries as
  * `data-setting` (the kit's SettingsRow by itself): the words it shows may be translated. What it returns stops looking.
  */
 export function seekIn(pane: Element, name: string): (() => void) | undefined {

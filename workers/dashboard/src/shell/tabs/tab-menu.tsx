@@ -14,7 +14,7 @@ import { Name } from "../../components/file-name";
 /** Where a session runs, under its name: "Claude Code on Mac mini". */
 const where = (s: AppAgentSession) => (s.provider && s.host ? `${s.provider} on ${s.host}` : undefined);
 
-/** Opens session `id`'s page in Agents (layout.tsx). */
+/** Opens session `id`'s page in Agents (Layout listens). */
 export const showAgent = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_AGENT_SESSION, { detail: id }));
 
 /** What went wrong adding or removing an agent, said once the menu is gone. */
@@ -86,7 +86,7 @@ export function AgentItems({ file, agents, name }: { file: TabFile; agents: File
   );
 }
 
-/** Add, for a tab whose app is only opened (apps/records/brought.ts), then a line. */
+/** Add, for a tab whose app is only opened, then a line. */
 export function AddItem({ app }: { app?: AppSummary }) {
   return (
     app && (

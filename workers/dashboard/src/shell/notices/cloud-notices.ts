@@ -1,12 +1,12 @@
 import { cloudJson } from "../../platform/cloud/request";
 
-/** A notice from the cloud (workers/cloud/files/sharing/inbox.ts Notice): `path`, a file's address, opens it when tapped. */
+/** A notice from the cloud (the Inbox's Notice): `path`, a file's address, opens it when tapped. */
 export interface CloudNotice {
   app: string;
   title: string;
   body?: string;
   at: number;
-  /** One notice per key: a newer one takes its place, and a push's notification closes once its notice is gone (src/runtime/capabilities/push.ts). */
+  /** One notice per key: a newer one takes its place, and a push's notification closes once its notice is gone. */
   key?: string;
   path?: string;
   /** Alto's line for an app the person never answered about notifications: what it sent shows once they allow it. */

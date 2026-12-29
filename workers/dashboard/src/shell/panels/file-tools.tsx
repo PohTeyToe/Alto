@@ -9,7 +9,7 @@ import { errorLine } from "../../components/looks";
 type Listing = McpTool[] | { error: string };
 
 /**
- * The tools a file serves agents (its MCP server's tools/list), each with its first sentence, for More's panel (more-panel.tsx). Nothing is called.
+ * The tools a file serves agents (its MCP server's tools/list), each with its first sentence, for More's panel. Nothing is called.
  * Read as it shows; while it does, a change the server announces (tools/list_changed) reads it again.
  */
 export function FileTools({ file }: { file: TabFile }) {

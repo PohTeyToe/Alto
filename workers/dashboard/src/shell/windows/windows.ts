@@ -2,7 +2,7 @@ import { tabAt } from "../tabs/navigation/addresses";
 import { useSyncExternalStore } from "react";
 import * as wm from "./wm";
 
-// The shell's windows (src/shell/windows/wm.ts is the core, shared
+// The shell's windows (wm is the core, shared
 // with nomOS). A screen is a shell route: Home ("/") or an open file
 // ("/apps/<id>"). The main window is the route, so its stack is the
 // browser's history. The side window opens beside it on a wide screen when
@@ -82,7 +82,7 @@ export function openFromApp(id: string, o: { wide: boolean; from: string | undef
   return true;
 }
 
-/** Shows a draft in the side window (layout.tsx draftBeside), also on a narrow screen, where it takes turns with the assistant. */
+/** Shows a draft in the side window (draftBeside), also on a narrow screen, where it takes turns with the assistant. */
 export const openDraftBeside = (id: string) => set(wm.open(state, "side", screenOf(id)));
 
 export const sideBack = () => set(wm.back(state, "side"));

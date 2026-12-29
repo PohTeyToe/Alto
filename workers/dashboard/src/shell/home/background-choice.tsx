@@ -1,4 +1,4 @@
-// Home's backgrounds (src/shell/theme.ts), to pick one, in Customize (shell/panels/more-panel.tsx): one row of them in the
+// Home's backgrounds, to pick one, in Customize: one row of them in the
 // kit's Carousel. Each is its colours, still, in the theme's look, over its name: a radio, so the arrow keys move the
 // choice, and it shows at once.
 import { useSyncExternalStore, type KeyboardEvent } from "react";

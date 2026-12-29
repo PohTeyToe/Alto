@@ -1,5 +1,5 @@
-// Back and Forward, as a browser has them: before the tabs, whether the sidebar is open or shut, and then after its toggle (layout.tsx). They take the
-// steps the browser's own do, a page an app went to in its frame among them (shell/tabs/navigation/navigation.ts keeps those in the
+// Back and Forward, as a browser has them: before the tabs, whether the sidebar is open or shut, and then after its toggle. They take the
+// steps the browser's own do, a page an app went to in its frame among them (the tabs' navigation keeps those in the
 // shell's history). One with nowhere to go in Alto is faint. ⌘[ and ⌘] are the same steps, as in a browser (Ctrl elsewhere).
 import { useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";

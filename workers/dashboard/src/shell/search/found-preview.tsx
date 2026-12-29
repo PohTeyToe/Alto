@@ -1,4 +1,4 @@
-// The right side of Search (quick-open.tsx), as Agentbase's: the row the pointer or the keys are on. What there is to see of is a
+// The right side of Search, as Agentbase's: the row the pointer or the keys are on. What there is to see of is a
 // card with its name under it: a file itself, live and only to see, a guide's page, an app's picture from Explore. A place or a
 // setting is its icon, its name and its line, in the middle. What Enter does is at the foot.
 import { useEffect, useState } from "react";

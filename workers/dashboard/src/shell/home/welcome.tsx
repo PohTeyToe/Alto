@@ -1,6 +1,6 @@
 // Welcome to Alto: the dialog over Home on somebody's first visit, which says what Alto is and asks whether to sign in or
-// go on as a guest. The build draws it into the page (src/first-home.tsx) with the Home that is in it too, and the page's
-// own script (src/welcome-page.ts) decides who sees it and closes it. None of it is in the shell's scripts.
+// go on as a guest. The build draws it into the page with the Home that is in it too, and the page's
+// own script (showWelcome) decides who sees it and closes it. None of it is in the shell's scripts.
 import { ComputerIcon, File01Icon, UserIcon } from "@hugeicons/core-free-icons";
 import { Glass } from "alto-ui/kit/glass";
 import type { AnyIcon } from "alto-ui/kit/icons";
@@ -64,7 +64,7 @@ export function Welcome() {
             <source type="image/webp" srcSet={`/static/welcome-640.webp 640w, ${ALTO_VIDEO_POSTER} 960w`} sizes="(min-width: 861px) min(680px, 100vw - 432px), min(432px, 100vw - 72px)" />
             <img data-slot="welcome-poster" src="/static/welcome-video-2.jpg" fetchPriority="high" alt="" className="block w-full h-full object-cover" />
           </picture>
-          {/* As Explore's first card has it (explore/film.tsx), whose player comes in its place. */}
+          {/* As Explore's first card has it (Film), whose player comes in its place. */}
           <span className="film-over film-play">
             <Glass className="film-glass film-round">
               <span className="film-face">

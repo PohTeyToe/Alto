@@ -1,13 +1,13 @@
 // The shell's stylesheet (index.html's /assets/index-*.css) can fail to load while its scripts don't: a deploy
 // between the page and its files, or the file's request refused for a moment (the shell's files are for members, and
 // a sign-in renewing as the page loads can leave one request without it). The page asks for it again by itself
-// (entry-retry.ts). As the shell starts it checks that its sheet applied (tailwind.css sets --alto-shell-css); when it
+// (its retry of the entry files). As the shell starts it checks that its sheet applied (the sheet sets --alto-shell-css); when it
 // still hasn't after those tries, a notice offers a reload, which an installed app on iOS has no button for. Either way
 // it files that the sheet failed. Safari also runs the shell while the sheet is still on its way, and draws nothing until it is
 // there: a sheet that is only late files nothing and gets no notice, however late. What runs after this check can't rely on the stylesheet: the notice styles itself.
 import { notice } from "../platform/browser/stale-chunks";
 
-/** A little more than entry-retry.ts's tries take. */
+/** A little more than that retry's tries take. */
 const TRIES_MS = 20_000;
 const applied = () => getComputedStyle(document.documentElement).getPropertyValue("--alto-shell-css").trim() === "1";
 

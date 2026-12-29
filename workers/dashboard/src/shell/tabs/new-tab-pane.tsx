@@ -1,10 +1,10 @@
-// A new tab's page (shell/tabs/tab-ids.ts NEW_TAB_ID), which the strip's plus opens, over Home's wallpaper: as a browser's new
+// A new tab's page (NEW_TAB_ID), which the strip's plus opens, over Home's wallpaper: as a browser's new
 // tab is, one line to write in, on the kit's Glass, under the assistant's eyes. What the line does is picked
 // behind its plus (USES), and that says what the page has: Search finds a name here, in the page, as Search does
-// (shell/search/results.tsx useFound), over what the person pinned and the files they used
-// last (files/browser/file-cards.tsx), or, with Search picked, over their apps and Alto's settings; with Chat picked, what is written is said to Chat, over things to say, with what is linked in the words (new-tab-links.tsx).
+// (useFound), over what the person pinned and the files they used
+// last (FileCards), or, with Search picked, over their apps and Alto's settings; with Chat picked, what is written is said to Chat, over things to say, with what is linked in the words.
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
-// (start-pane.tsx). Customize, in More (shell/panels/more-panel.tsx), also says
+// (StartPane). Customize, in More, also says
 // which of its parts the page has.
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { AtIcon, BubbleChatIcon, Search01Icon } from "@hugeicons/core-free-icons";
@@ -131,8 +131,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     });
     const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, ours: oursOf(file), ext: extOf(file), picture: <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />, open: async () => ({ tab: await openHomeFile(file) }) });
     const pinned = pinnedThings(pins, apps, files, folders).map((p) => ("app" in p ? appThing(p.app) : "file" in p ? ofFile(p.file) : ofFolder(p.folder)));
-    // The files used last, the latest first, as the sidebar's Recents has them (shell/sidebar/nav-sidebar.tsx): not one that is
-    // an app itself, not a file of it (files/livefile/names.ts), or its home file, nor one that is pinned, over them.
+    // The files used last, the latest first, as the sidebar's Recents has them: not one that is
+    // an app itself, not a file of it (isAppItself), or its home file, nor one that is pinned, over them.
     const here = files.flatMap((f) => f.liveFile ?? []);
     const recents = files.flatMap((file) => (!file.at || file.home || (file.liveFile && isAppItself(file.app, file.liveFile, here)) || pins.includes(file.key) ? [] : [{ file, used: Math.max(file.at, file.updated ?? 0) }]));
     return { pinned, recents: recents.sort((a, b) => b.used - a.used).slice(0, RECENTS) };
@@ -188,7 +188,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const wasPicking = useRef(false);
   const does = use ?? SEARCH;
   const chat = !!does.chat;
-  // Only Chat takes what is said here (pages/chat-open.tsx).
+  // Only Chat takes what is said here.
   const other = pickedApp(useAssistant());
   const search = useFound(!chat && query.trim() ? query : undefined, tree);
   const { typed, missing, found } = search;
@@ -260,7 +260,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   };
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (links.key(e)) return e.preventDefault();
-    // While an input method is choosing a word, its keys are its own (quick-open.tsx).
+    // While an input method is choosing a word, its keys are its own, as in Search.
     if (composing(e) || (e.key === "Enter" && commitFirst(e))) return;
     if (!chat && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
@@ -284,8 +284,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   }, [active]);
 
   return (
-    // Home's wallpaper is behind it, the shell's own, as behind Home (layout.tsx), so it goes on under the header and the
-    // panels beside the page. The pane is clear, and reaches up under the header (app-view.tsx .app-host), which what is
+    // Home's wallpaper is behind it, the shell's own, as behind Home, so it goes on under the header and the
+    // panels beside the page. The pane is clear, and reaches up under the header (.app-host), which what is
     // on the page scrolls under. Beside another tab it is over a wallpaper of its own.
     <div className={`${appPane} page-pane [&:not(.side)]:bg-transparent ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={NEW_TAB_ID} inert={!active}>
       {side && <Wallpaper still={!active} />}
@@ -525,7 +525,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
         </LazyPart>
       </div>
       </div>
-      {/* The person, or a guest's Sign in, where the shell's own pages have it (layout.tsx). In the page, so a phone's sheet comes over it. */}
+      {/* The person, or a guest's Sign in, where the shell's own pages have it. In the page, so a phone's sheet comes over it. */}
       <AccountButton className="absolute z-1 left-4 bottom-[calc(14px_+_var(--safe-bottom))]" away={navOpen} onHome={false} />
       {active &&
         customize &&

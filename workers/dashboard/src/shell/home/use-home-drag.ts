@@ -45,7 +45,7 @@ const same = (a: string[], b: string[]) => a.join() === b.join();
 
 /**
  * Drag-to-move for Home's icons, `<li data-id>` in its grid. An icon moves among the others, as on a phone's home
- * screen; a drag on one of the picked icons moves them all, as aiellie.apps' Apps does (apps/apps/src/drag.ts).
+ * screen; a drag on one of the picked icons moves them all, as aiellie.apps' Apps does.
  *
  * The press itself (a mouse's few pixels, a touch's hold) is pressDrag's, as the tab strip's. While icons are in hand
  * the page shows where they would land: they stay there, faint, each time they are over a new place the layout changes
@@ -229,5 +229,5 @@ export function useHomeDrag(options: Options) {
   return api;
 }
 
-/** What AppGrid needs of the drag (components/home-sheets.tsx). */
+/** What AppGrid needs of the drag. */
 export type HomeDrag = Pick<ReturnType<typeof useHomeDrag>, "onPointerDown" | "consumeClick">;

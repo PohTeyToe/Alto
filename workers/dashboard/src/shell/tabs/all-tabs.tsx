@@ -1,6 +1,6 @@
 // All tabs: the page zooms out to a card among a card for each open tab, over a plain gray that a white page and
-// any of Home's wallpapers stand out from, and picking one zooms into it. What is open is shown as it is (live-tab.tsx): the page in front, and each tab whose app is awake
-// (shell/tabs/tabs.ts), are moved over their cards. A tab that sleeps has its icon on its card. A card is dragged to
+// any of Home's wallpapers stand out from, and picking one zooms into it. What is open is shown as it is: the page in front, and each tab whose app is awake,
+// are moved over their cards. A tab that sleeps has its icon on its card. A card is dragged to
 // another's place to reorder the tabs, by the rule the header's are (pressDrag). With no
 // tab open, a card opens a new one.
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type Ref } from "react";
@@ -54,7 +54,7 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onNew, onClose }: {
   tabs: string[];
   /** The tab in front; none on a page that is no tab. */
   front: string | undefined;
-  /** The room the open panels take beside the page (layout.tsx). */
+  /** The room the open panels take beside the page. */
   beside: { marginLeft: number; marginRight: number };
   /** The tab in front is closed from its card: the next one comes to the front, and all tabs stay. */
   onStay: () => void;
@@ -362,7 +362,7 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onNew, onClose }: {
 
   return (
     <>
-      {/* Settings' gray (settings.tsx). */}
+      {/* Settings' gray. */}
       <section className="all-tabs absolute inset-0 bg-[light-dark(#e9e7e8,#2b2b2c)]" aria-label="All tabs">
         <div
           ref={root}
@@ -431,7 +431,7 @@ function Card({ id, front, onPick, onPress, onMenu, onClose }: { id: string; fro
         className="relative overflow-hidden flex items-center justify-center w-full rounded-[12px] bg-background text-(color:--kit-ink-3) shadow-kit-pill [--icon:44px] [&_.icon-tile]:rounded-[10px] group-has-[>a:is(:hover,:focus-visible)]:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--fg)_28%,transparent),var(--kit-shadow-pill)] group-data-lifted:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--fg)_28%,transparent),var(--kit-shadow-pill)] motion-safe:[transition:box-shadow_150ms_var(--kit-ease)]"
         style={{ aspectRatio: "var(--page-shape)" }}
       >
-        {/* A new tab's page or a start page is laid over its card without its wallpaper, which stays behind it (layout.tsx). */}
+        {/* A new tab's page or a start page is laid over its card without its wallpaper, which stays behind it (the shell's own). */}
         {isPagePane(id) ? <Wallpaper /> : front ? null : <TabIcon info={info} name={name} id={id} size={44} />}
       </div>
       <div className="flex items-center gap-1.5 h-8 pl-1 pr-7 text-ui leading-ui [--icon:14px] [&_.icon-tile]:rounded-xs [&>svg]:flex-none" aria-hidden>

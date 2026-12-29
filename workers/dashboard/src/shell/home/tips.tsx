@@ -1,6 +1,6 @@
-// Home's tips, while they are on (Help's Tips, from the account's menu: useHelp; shell/home/home-view.ts): a tour of how to get around
+// Home's tips, while they are on (Help's Tips, from the account's menu: useHelp): a tour of how to get around
 // Alto. Each tip is a card, and the cards are a pile laid as the kit's CardStack lays three
-// (packages/ui/src/kit/motion.css .card-stack): the top one straight, one leaning out behind it at each side, the rest
+// (.card-stack): the top one straight, one leaning out behind it at each side, the rest
 // under them. The pile sits beside what its top tip is about, which has a ring around it, and the card has a small
 // picture that acts the tip out once: a pointer opens an app, drags an icon to a new place, and so on. A press puts the
 // next card on top, and the pile and the ring go on to its place; after the last tip the press is Done, which turns the
@@ -28,7 +28,7 @@ const all = (selector: string) => [...document.querySelectorAll(selector)];
 /** Home's icons, as the grid has them. */
 const icons = () => all(".home-grid > li");
 
-/** An app's icon in a picture: a tile in one of the hues a monogram has (app-icon.tsx). */
+/** An app's icon in a picture: a tile in one of the hues a monogram has. */
 const Tile = ({ hue, className, children }: { hue: number; className?: string; children?: ReactNode }) => (
   <i className={className ? `${tipTile} ${className}` : tipTile} style={{ "--hue": hue } as CSSProperties}>
     {children}
@@ -43,7 +43,7 @@ const Tile = ({ hue, className, children }: { hue: number; className?: string; c
 type Tip = { title: string; text: string; art: ReactNode; at: () => Element[]; round?: boolean; above?: boolean; shows?: "drop" };
 export type TipShows = Tip["shows"];
 
-/** What Home does, as dashboard.tsx has it: a finger's words and a finger in the pictures on a phone, a mouse's elsewhere. Picking several needs a mouse. */
+/** What Home does, as Home's page has it: a finger's words and a finger in the pictures on a phone, a mouse's elsewhere. Picking several needs a mouse. */
 function tips(touch: boolean): Tip[] {
   const pointer = <span className="tip-pointer absolute z-1 flex [&_svg]:fill-kit-surface [&_i]:w-4 [&_i]:h-4 [&_i]:-m-1.5 [&_i]:rounded-[50%] [&_i]:bg-[color-mix(in_srgb,var(--ink)_28%,transparent)] [&_i]:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--ink)_40%,transparent)] [.tip-open>&]:left-[calc(50%_-_46px)] [.tip-open>&]:top-9 [&&.tip-pointer]:[.tip-moved>&]:left-3 [&&.tip-pointer]:[.tip-moved>&]:top-3 [&&.tip-pointer.tip-pointer]:[.tip-more>&]:left-[calc(50%_-_60px)] [&&.tip-pointer.tip-pointer]:[.tip-more>&]:top-9.5 [&&.tip-pointer.tip-pointer.tip-pointer]:[.tip-band>&]:left-[calc(100%_-_3px)] [&&.tip-pointer.tip-pointer.tip-pointer]:[.tip-band>&]:top-[calc(100%_-_3px)] [&&.tip-pointer.tip-pointer.tip-pointer.tip-pointer]:[.tip-file>&]:left-[13px] [&&.tip-pointer.tip-pointer.tip-pointer.tip-pointer]:[.tip-file>&]:top-[15px] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[--from-t:44px_20px] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[animation:tip-in_500ms_var(--kit-ease)_400ms_both] [&.tip-pointer]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-more>&]:[--from-t:40px_22px] [&.tip-pointer]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-more>&]:[animation:tip-in_500ms_var(--kit-ease)_400ms_both]">{touch ? <i /> : <Icon name="cursor-02" />}</span>;
   return [
@@ -142,7 +142,7 @@ function tips(touch: boolean): Tip[] {
           </span>
         </span>
       ),
-      // A file or a folder that is on Home (shell/home/layout.ts PIN); with none, the first icon there.
+      // A file or a folder that is on Home (PIN); with none, the first icon there.
       at: () => {
         const pins = all('.home-grid > li[data-id^="pin:"]');
         return pins.length ? pins.slice(0, 1) : icons().slice(0, 1);
@@ -151,7 +151,7 @@ function tips(touch: boolean): Tip[] {
     {
       title: "Drop an app file",
       text: "Drag an app file onto Alto from your computer to add and open the app.",
-      // A file comes in, in hand, and the window says what a drop does (drop-to-install.tsx).
+      // A file comes in, in hand, and the window says what a drop does.
       art: (
         <span className={`${tipArt} ${tipDrop}`}>
           {/* Drop an app file: a file comes in, in hand, and the dashed line of a drop (.drop-overlay) shows with its
@@ -329,9 +329,9 @@ export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) 
       {/* The ring around what the tip is about, in the blue of what is picked. */}
       <span ref={ring} className={going ? `${homeTipsRing} is-going [&&.is-going]:[&.home-tips-ring[data-on]]:[transition:opacity_150ms_var(--kit-ease),left_400ms_var(--kit-ease),top_400ms_var(--kit-ease),width_400ms_var(--kit-ease),height_400ms_var(--kit-ease),border-radius_400ms_var(--kit-ease)]` : homeTipsRing} data-on={on || undefined} aria-hidden />
       {/* Home's tips, while the light bulb in the bottom left corner is lit: a tour, a card a tip, in a pile beside
-         what its top tip is about, which has a ring around it (tips.tsx places both, over the header too: they are the
-         page's own, not Home's). The pile is the kit's CardStack of three (packages/ui/src/kit/motion.css
-         .card-stack): the top card straight, one leaning out behind it at each side, the rest under them. The whole
+         what its top tip is about, which has a ring around it (Tips places both, over the header too: they are the
+         page's own, not Home's). The pile is the kit's CardStack of three
+         (.card-stack): the top card straight, one leaning out behind it at each side, the rest under them. The whole
          pile is one button: a press puts the next card on top, and the pile and the ring glide to its place
          (.is-going), and only then does the card's picture act its tip out, once. They come in 150ms and leave in 80. */}
       <button

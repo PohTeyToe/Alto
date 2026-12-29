@@ -1,7 +1,7 @@
-// A tab's content, small, wherever a tab is pictured: on its card in all tabs (all-tabs.tsx), and in the preview under
-// it in the strip (tab-preview.tsx); and a page of the shell's, beside its row in the sidebar (row-picture.tsx). A tab that is running is shown as it is: its pane stays mounted where it is
-// (pages/app-view.tsx AppHost) and is only moved over its picture by a transform, so no app loads again. Home is shown
-// as it was when it was left, and a page of the shell's is drawn for its picture (page-pictures.tsx).
+// A tab's content, small, wherever a tab is pictured: on its card in all tabs, and in the preview under
+// it in the strip; and a page of the shell's, beside its row in the sidebar. A tab that is running is shown as it is: its pane stays mounted where it is
+// (AppHost) and is only moved over its picture by a transform, so no app loads again. Home is shown
+// as it was when it was left, and a page of the shell's is drawn for its picture (the pages' pictures).
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Route, Routes, useParams } from "react-router";
 import { Pictured } from "../../../explore/places";

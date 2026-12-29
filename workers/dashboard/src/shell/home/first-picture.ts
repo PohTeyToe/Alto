@@ -1,4 +1,4 @@
-// The Home the build drew into the page (src/first-home.tsx), until the shell's own is there: the same picture, so
+// The Home the build drew into the page, until the shell's own is there: the same picture, so
 // nothing moves as it goes. What was pressed on it opens then, and the keyboard stays where it was.
 
 /** The shell's own of a button or a link on the page's Home: the one of the same name. */

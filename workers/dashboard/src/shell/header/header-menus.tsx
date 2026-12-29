@@ -23,7 +23,7 @@ import { Icon } from "../../components/icon";
 import { Usage } from "../../account/usage/usage";
 import { myHandle } from "../../account/identity/profile";
 
-/** A guest's picture, beside the words Sign in: a figure in the ink. An avatar to the sidebar's foot, which lays one out (alto-ui/kit/sidebar.css). */
+/** A guest's picture, beside the words Sign in: a figure in the ink. An avatar to the sidebar's foot, which lays one out. */
 export const GuestFigure = ({ size = 20 }: { size?: number }) => (
   <span className="avatar guest-figure grid flex-none place-items-center rounded-full bg-foreground text-background" style={{ width: size, height: size }} aria-hidden>
     <Icon name="user" size={12} />
@@ -31,10 +31,10 @@ export const GuestFigure = ({ size = 20 }: { size?: number }) => (
 );
 
 /**
- * The person, in the bottom left corner of the shell's own pages (layout.tsx), across from the assistant's face and as
- * high; a new tab's page has it itself (shell/tabs/new-tab-pane.tsx). The first signed-in account's face or
- * letters and its name, or a guest's figure and the words Sign in, in a pill as the Pages app's faces and Share are (apps/pages/src/styles.css .pill.share), level with the face's middle. It opens Alto's menu over it,
- * which for a guest begins with Sign in. What is left of their usage (account/usage/usage.tsx) is beside it. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button. `className`: its place, on itself, so that nothing of it is in the way while `away`.
+ * The person, in the bottom left corner of the shell's own pages, across from the assistant's face and as
+ * high; a new tab's page has it itself. The first signed-in account's face or
+ * letters and its name, or a guest's figure and the words Sign in, in a pill as the Pages app's faces and Share are (.pill.share), level with the face's middle. It opens Alto's menu over it,
+ * which for a guest begins with Sign in. What is left of their usage is beside it. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button. `className`: its place, on itself, so that nothing of it is in the way while `away`.
  */
 export function AccountButton({ away, onHome, className }: { away: boolean; onHome: boolean; className: string }) {
   const { accounts, cloud } = useAccounts();
@@ -101,11 +101,11 @@ function invite() {
 }
 
 /**
- * Alto's menu, the kit's account menu (apps/kit/src/examples/account-menu.tsx) with what Alto has: who is signed in, which leads
- * to their page (/<handle>, pages/person.tsx), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, Manage accounts,
- * which opens them in a dialog (account/identity/accounts.tsx), and Settings; then Help, a menu beside this one with what is
- * new (shell/header/whats-new.ts), `help`'s rows and where else Alto is, GitHub, and Sign out; and at its foot the theme, which Customize has too. The page's corner opens it (AccountButton), and the
- * sidebar's foot (nav-sidebar.tsx).
+ * Alto's menu, the kit's account menu (as the Kit app's example has it) with what Alto has: who is signed in, which leads
+ * to their page (/<handle>), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, Manage accounts,
+ * which opens them in a dialog, and Settings; then Help, a menu beside this one with what is
+ * new, `help`'s rows and where else Alto is, GitHub, and Sign out; and at its foot the theme, which Customize has too. The page's corner opens it (AccountButton), and the
+ * sidebar's foot.
  */
 export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: HelpRow[] }) {
   const { accounts, cloud } = useAccounts();

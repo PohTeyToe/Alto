@@ -21,8 +21,8 @@ export interface HelpRow {
 }
 
 /**
- * What Help has, as rows under Help in Alto's menu (header-menus.tsx): what tells how Alto works. Docs is Alto's docs (/docs, readable signed out),
- * and Set up your phone its page on that; Video plays Alto's video in a dialog, `video`, to be rendered. Tips turns Home's tour on (shell/home/tips.tsx), and is
+ * What Help has, as rows under Help in Alto's menu: what tells how Alto works. Docs is Alto's docs (/docs, readable signed out),
+ * and Set up your phone its page on that; Video plays Alto's video in a dialog, `video`, to be rendered. Tips turns Home's tour on, and is
  * left out away from Home (`tips`) and while they are on, when it is out in the header (TipsBar).
  */
 export function useHelp({ tips = true }: { tips?: boolean } = {}) {
@@ -50,7 +50,7 @@ export function TipsBar() {
   return (
     // Home's tips while they are on: the lit bulb in a bar of its own, which comes in as its
     // badge does. On it: how many tips are left, in the badge's blue with the bar's surface for its edge. A new number
-    // drops in from over the old, as the kit's NumberPop has a number that shrinks (packages/ui/src/kit/motion.css number-down).
+    // drops in from over the old, as the kit's NumberPop has a number that shrinks (number-down).
     <div className={`${headerBar} tips-bar relative [animation:tips-count-in_150ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!`}>
       <IconButton label={`Tips: ${left} left`} tip="Tips" icon="idea-01" aria-pressed onClick={() => setHomeView({ tips: false })} />
       {left > 0 && (

@@ -107,7 +107,7 @@ window.addEventListener("pagehide", writeNow);
  * Puts the app's page in the URL while the URL names file `id`: a step of its own for the app's pushState
  * (`push`, once the shell owns the page's history), else in place of what's there. Before the app has said where it is, the
  * step keeps the page it names, under the file's address as it is now. The step records the page and
- * its history state (location.ts pageStep), so Back and Forward take the app there, or open it there once its frame is
+ * its history state (pageStep), so Back and Forward take the app there, or open it there once its frame is
  * gone. Read from the address bar itself, not a render: a page that reports as the person leaves (its first load, as
  * they go Home) must not take the URL back. The app in the side window (`side`) has its steps there too, under the
  * same URL. True when a step was added.

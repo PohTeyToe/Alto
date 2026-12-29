@@ -1,10 +1,10 @@
 // An open file's URL in the shell: /apps/<file id>, then the page its app is on, so the address bar shows that page
 // (Bakeoff's run 3: /apps/<id>/runs/3) and a copied link, a reload or back and forward land on it. The app's root is the file's own URL, /apps/<id>, which also means "the file, on whatever page it
-// shows". A cloud file shows its own address instead (src/shell/tabs/navigation/addresses.ts). The query is the app's, except `side`,
-// the shell's own (src/shell/windows/windows.ts).
+// shows". A cloud file shows its own address instead (fileAddress). The query is the app's, except `side`,
+// the shell's own (the windows').
 //
 // The path comes from the app's page (alto:location) or from a URL anyone can write, so both ways it goes through the
-// sandbox's one check (workers/sandbox/src/app-path.ts), and Alto's own launch fragments stay out of the address bar.
+// sandbox's one check (appPath), and Alto's own launch fragments stay out of the address bar.
 import { appPath } from "../../../../../sandbox/src/app-path";
 import { fileAddress, tabAt } from "./addresses";
 
@@ -35,7 +35,7 @@ export function withParam(search: string, name: string, value: string | undefine
 /** The shell's URL for file `id` on the app's page `path` (a cleaned one), with the shell's `side` param if open. */
 export function appUrl(id: string, path: string, side?: string): string {
   const url = new URL(path, BASE);
-  // A cloud file: its own address, the page after "/-" (src/shell/tabs/navigation/addresses.ts).
+  // A cloud file: its own address, the page after "/-".
   const address = fileAddress(id);
   const base = address ? `${address}${url.pathname === "/" ? "" : "/-"}` : `/apps/${id}`;
   return `${base}${url.pathname === "/" ? "" : url.pathname}${withParam(url.search, "side", side)}${url.hash}`;
@@ -65,7 +65,7 @@ export type AppPlace = Required<Page> | null | undefined;
  * What a step of the shell's history records of the app's page it shows (its state's `appPage`, and `sidePage` for the
  * app in the side window; showInUrl): the file, the
  * app's path, its own history state, and which load of the app's pages it is on (`doc`): steps on one load move the page
- * that is there (popstate), a step on another loads its page. The shell owns an app's history (inject.ts alto:own-history), so Back and
+ * that is there (popstate), a step on another loads its page. The shell owns an app's history (alto:own-history), so Back and
  * Forward reach the page from this even after the app's frame is gone (a hibernated tab) and opens again.
  */
 export type PageStep = Page & { id: string };

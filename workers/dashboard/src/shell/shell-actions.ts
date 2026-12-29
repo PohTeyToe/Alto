@@ -24,13 +24,13 @@ export interface ShareAsk {
   title?: string;
 }
 
-/** The shell's own event: open this agent session's page in Agents (layout.tsx). */
+/** The shell's own event: open this agent session's page in Agents (Layout listens). */
 export const OPEN_AGENT_SESSION = "alto:open-agent-session";
 
 /** Asks the shell's router to open a live file (Layout listens). */
 export const OPEN_LIVE_FILE = "alto:open-live-file";
 
-/** The shell's own event: show this draft (an app's alto.drafts, app-drafts.ts; Layout listens). */
+/** The shell's own event: show this draft (an app's alto.drafts; Layout listens). */
 export const OPEN_DRAFT = "alto:open-draft";
 /** The draft, and the app that shows it, by its DID. */
 export interface DraftShown {
@@ -47,7 +47,7 @@ const FILES_DO_ACTIONS = new Set(["delete", "fork", "share", "new"]);
  * Requests that act on the shell where the person sees it: a tab, a dialog, a prompt, a page or a sign-in. An app gets
  * SHELL_ACTIONS_MAX of them in any SHELL_ACTION_WINDOW_MS, across all its frames; more are refused ("rate-limited"),
  * so an app can't bury the person in them. alto:open-settings, alto:connections' add and alto:open-external
- * (sandbox-frame.ts) count too; reads, quiet requests and the Files app's files-open-in don't.
+ * count too; reads, quiet requests and the Files app's files-open-in don't.
  */
 export const isShellAction = (msg: { type?: unknown; op?: unknown }): boolean => {
   const shows = sdkRequest(String(msg.type))?.shellAction;
@@ -103,7 +103,7 @@ export const ADD_PAUSED = `You cancelled this app's last Add connection, so Alto
 
 /**
  * The person's answer to an app's Add connection dialog, in its queue. A cancel also refuses the app's dialogs
- * already waiting behind it, unseen (null: messages/capabilities.ts answers "rate-limited"), as its later asks are refused.
+ * already waiting behind it, unseen (null: the app is answered "rate-limited"), as its later asks are refused.
  */
 export function answerAddPrompt<P extends Queued<[{ id: string } | undefined | null]> & { target: { app: string } }>(queue: PromptQueue<P, [{ id: string } | undefined | null]>, id: number, added: { id: string } | undefined): void {
   const app = queue.queued().find((q) => q.id === id)?.target.app;

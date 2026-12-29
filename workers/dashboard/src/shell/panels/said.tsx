@@ -18,7 +18,7 @@ export function PageToast({ toast, onClose }: { toast: Toast | null; onClose: ()
   return null;
 }
 
-/** What the shell says (shell/panels/say.ts), at the top of the page: a new version that waits, words Chat hasn't taken, what is going on for as long as it does, a page's own, and one thing just done. */
+/** What the shell says, at the top of the page: a new version that waits, words Chat hasn't taken, what is going on for as long as it does, a page's own, and one thing just done. */
 export function Said() {
   const [message, setMessage] = useState<Toast | null>(null);
   const [going, setGoing] = useState<Toast[]>([]);

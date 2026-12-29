@@ -15,12 +15,12 @@ export function sortApps(apps: AppSummary[], saved: SavedHome): AppSummary[] {
 
 /**
  * The icons Home adds by itself, in this order, which stand at its end until the person moves them: the store, and two of the
- * store's apps, Browse and Alto examples. Browse is for everyone signed in (public-apps.ts BROWSE_ENTRY);
+ * store's apps, Browse and Alto examples. Browse is for everyone signed in (BROWSE_ENTRY);
  * the other two are the store's members'. Agents, Developer and Settings have no icon on Home, in any view: Agents is in Settings,
  * Settings in the account's menu, Developer is Create's and Quick Open's.
  */
 const LAST = [STORE_ID, "browse", "examples"];
-/** What a saved layout may call the icons of these apps, to the key each has: one of SLOTS has the slot's, any other its id, and one placed before it was here has its name in the account (home-sync.ts), or was a starter's. */
+/** What a saved layout may call the icons of these apps, to the key each has: one of SLOTS has the slot's, any other its id, and one placed before it was here has its name in the account, or was a starter's. */
 export function iconNames(apps: readonly AppSummary[]): Map<string, string> {
   const slots = slotKeys(apps);
   const starters = STARTERS.flatMap((e) => {
@@ -59,7 +59,7 @@ export const DOCK_KEY = "home-dock";
 /** Named for Draw, the one app a Home started with at first: `true` there, from then, is Draw removed. */
 const NO_STARTER_KEY = "home-no-draw";
 const AWAY_KEY = "home-away";
-/** Which of HOME_HIDDEN's a Remove took off, till home-sync.ts has noted it. An Alto from before Dec 26, 2026 doesn't know it. */
+/** Which of HOME_HIDDEN's a Remove took off, till Home's sync has noted it. An Alto from before Dec 26, 2026 doesn't know it. */
 const REMOVED_KEY = "home-removed";
 const removedStarters = (kept: unknown): string[] => (kept === true ? [DRAW_ENTRY.id] : Array.isArray(kept) ? (kept as string[]) : []);
 /**
@@ -71,7 +71,7 @@ const hiddenKeys = (hidden: unknown, noStarter: unknown): string[] => [
 ];
 
 /**
- * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: pages/dashboard.tsx SHELL_KEYS,
+ * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: SHELL_KEYS,
  * such as "store" or "browse") in the grid's order, and the ones in the dock in its order. Home had
  * the dock until Dec 25, 2026: one saved there stands after the grid's (placed), until the person
  * moves an icon.
@@ -81,13 +81,13 @@ export interface SavedHome {
   dock?: string[];
   /**
    * The icons the person took off Home, by their keys: hidden (Hide from Home, which Browse's Add to Home undoes), or removed:
-   * an app Home has an icon for by itself (apps/catalog/public-apps.ts standInKeys), or the store's own, which Home's
+   * an app Home has an icon for by itself (standInKeys), or the store's own, which Home's
    * menu puts back. Ask Alto's is "chat". No update, catalog or sign-in takes one out again: only the person does.
    */
   hidden?: string[];
-  /** Those of `hidden` the person pressed Remove for, till that is noted for their other devices (home-sync.ts show): every other one is only hidden. */
+  /** Those of `hidden` the person pressed Remove for, till that is noted for their other devices (the sync's `show`): every other one is only hidden. */
   removed?: string[];
-  /** The apps on the person's Home that aren't here, by their icons' keys (home-sync.ts): the first open adds each. `off`: hidden, so Home doesn't show it. */
+  /** The apps on the person's Home that aren't here, by their icons' keys: the first open adds each. `off`: hidden, so Home doesn't show it. */
   away?: { key: string; off: boolean; app: HomeApp }[];
 }
 
@@ -107,7 +107,7 @@ export async function homeIn(meta: IDBObjectStore): Promise<SavedHome> {
   };
 }
 
-/** This browser's Home, for home-sync.ts to read and write in one transaction, so no change made meanwhile is lost. */
+/** This browser's Home, for Home's sync to read and write in one transaction, so no change made meanwhile is lost. */
 export async function readHome(tx: IDBTransaction): Promise<SavedHome & { pins: HomePin[] }> {
   const meta = tx.objectStore(META);
   const [home, pins] = await Promise.all([homeIn(meta), req(meta.get(PINS_KEY))]);
@@ -127,7 +127,7 @@ export function writeHome(tx: IDBTransaction, home: SavedHome & { pins: HomePin[
   else meta.delete(AWAY_KEY);
 }
 
-/** The keys of the icons Home would have for an app that isn't here: its own (public-apps.ts), and the one the person's other devices put there (home-sync.ts). */
+/** The keys of the icons Home would have for an app that isn't here: its own, and the one the person's other devices put there. */
 export const standInsOf = (app: Parameters<typeof movedFromOf>[0]): string[] => [...standInKeys(app.bundleId), appIcon(app.bundleId, movedFromOf(app))];
 
 export async function putHidden(meta: IDBObjectStore, keys: string[], as: "shown" | "hidden" | "removed"): Promise<void> {
@@ -136,20 +136,20 @@ export async function putHidden(meta: IDBObjectStore, keys: string[], as: "shown
   const others = (of: string[]) => of.filter((k) => !keys.includes(k));
   meta.put(as === "shown" ? others(hidden) : [...others(hidden), ...keys], HOME_HIDDEN);
   meta.put(as === "removed" ? [...others(removed), ...keys] : others(removed), REMOVED_KEY);
-  // `off` tells an Alto from before REMOVED_KEY, in a tab still open, that it is only hidden; and what that one hides since says so past a mark it left (home-records.ts changes).
+  // `off` tells an Alto from before REMOVED_KEY, in a tab still open, that it is only hidden; and what that one hides since says so past a mark it left (the records' `changes`).
   if (away?.some((a) => keys.includes(a.key))) meta.put(away.map((a) => (keys.includes(a.key) ? { ...a, off: as === "hidden" } : a)), AWAY_KEY);
   meta.delete(NO_STARTER_KEY);
 }
 
 /**
- * A file or a folder on Home (Browse's Add to Home, files/library.ts): an icon among the apps', which a drag moves as
+ * A file or a folder on Home (Browse's Add to Home): an icon among the apps', which a drag moves as
  * any other. It names what it stands for and never holds it: a file gone from its host opens nothing.
  */
 export interface HomePin {
   /** Its icon's key on Home (pinKey). */
   key: string;
   kind: "file" | "folder";
-  /** A file: its key among the person's files (files/listing/entries.ts HomeFile), or its live file's id here. A folder: its id on `host`. */
+  /** A file: its key among the person's files (HomeFile), or its live file's id here. A folder: its id on `host`. */
   id: string;
   /** A folder's host. */
   host?: string;
@@ -169,7 +169,7 @@ export const PINS_KEY = "home-pins";
 /** What the key of a file's or a folder's icon on Home begins with. */
 export const PIN = "pin:";
 export const pinKey = (pin: Pick<HomePin, "kind" | "id" | "host">) => (pin.kind === "file" ? `${PIN}file:${pin.id}` : `${PIN}folder:${pin.host}:${pin.id}`);
-/** The id of Welcome, a Canvas board (apps/canvas/src/welcome.ts) a signed-out Home started with until Dec 28, 2026 (unwelcomeHome). */
+/** The id of Welcome, a Canvas board a signed-out Home started with until Dec 28, 2026 (unwelcomeHome). */
 export const WELCOME_FILE = "welcome";
 
 export const pinsOf = (kept: unknown): HomePin[] => (Array.isArray(kept) ? (kept as HomePin[]) : []);

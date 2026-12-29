@@ -1,5 +1,5 @@
-// The "@" of a new tab's field (new-tab-pane.tsx), as in Chat's box: a file, an app or a conversation, picked in the same menu, is
-// a tag in the words, and goes to Chat with them (agents/assistant/told.ts).
+// The "@" of a new tab's field, as in Chat's box: a file, an app or a conversation, picked in the same menu, is
+// a tag in the words, and goes to Chat with them.
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
 import { byTags, type TagBox } from "alto-ui/kit/tag-field";

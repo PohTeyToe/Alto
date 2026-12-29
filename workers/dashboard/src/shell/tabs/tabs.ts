@@ -161,7 +161,7 @@ let awakeSnapshot: string[] = [];
 const awakeListeners = new Set<() => void>();
 /** Visible panes (`active`, `side`) that must stay awake. */
 let visiblePinned = new Set<string>();
-/** Panes currently opening behind the view (`opening.ts`), protected from eviction. */
+/** Panes currently opening behind the view, protected from eviction. */
 let openingPinned = new Set<string>();
 /** In-flight background work (`alto:ai`, `alto:voice`, prompts/pickers) per tab id, one token per hold. */
 const awakeHolds = new Map<string, Set<object>>();
@@ -278,7 +278,7 @@ export function syncVisibleTabs(visible: Iterable<string>, openings: Iterable<st
   trimAwake(now);
 }
 
-/** Whether an app's frame is mounted (awake) or opening: a page reload now would cut into it (src/shell/pwa.ts). */
+/** Whether an app's frame is mounted (awake) or opening: a page reload now would cut into it. */
 export function appsInUse(): boolean {
   return awake.size > 0 || openingPinned.size > 0;
 }
@@ -409,7 +409,7 @@ export function closeTab(id: string) {
   trimAwake();
 }
 
-/** Tabs of files that aren't for who is here to see (files/livefile/records.ts filesOfOthers), kept until they are again. */
+/** Tabs of files that aren't for who is here to see (filesOfOthers), kept until they are again. */
 interface Away {
   id: string;
   used?: number;
@@ -475,7 +475,7 @@ export interface TabInfo {
   /** The tab is a file of its app, not the app itself (its home file, its start page). */
   file?: boolean;
   title: string;
-  /** A file's, shown after its name (components/file-name.tsx). */
+  /** A file's, shown after its name. */
   ext?: string;
   error?: string;
   /** A build made on this machine (`alto push`, the Dev page): its tab says "dev". */
@@ -483,18 +483,18 @@ export interface TabInfo {
   /** The app the tab runs, by its own name, and its file's title where it has one. None for a page of Alto's own. */
   app?: { did: string; name: string };
   fileTitle?: string;
-  /** A draft (pages/dev.tsx), with what says which apps may change it (draft-changers.ts). */
+  /** A draft, with what says which apps may change it. */
   draft?: Pick<DevApp, "id" | "madeBy" | "letIn">;
 }
 
 /**
  * The count each tab's app asked to show on it (alto.setBadge), only in this window's memory: nothing stores or syncs
- * it. A tab put to sleep keeps its last one; each launch of its app starts with none (sandbox.ts).
+ * it. A tab put to sleep keeps its last one; each launch of its app starts with none.
  */
 const badges = new Map<string, number>();
 const badgeListeners = new Set<() => void>();
 
-/** `count`: a whole number, 0 or more (sandbox.ts checks what the app sent). 0: no badge. */
+/** `count`: a whole number, 0 or more (the sandbox checks what the app sent). 0: no badge. */
 export function setTabBadge(id: string, count: number) {
   if ((badges.get(id) ?? 0) === count) return;
   if (count) badges.set(id, count);
@@ -539,7 +539,7 @@ export const { set: setTabSelection, use: useTabSelection } = saidByTab<Embedded
 /** What the person's assistant may use there (alto.experimental.assistant.offer). */
 export const { set: setTabOffer, use: useTabOffer } = saidByTab<AppOffer>();
 
-/** Where a tab's next launch lands: a share link's, whose key no address may show (relaunchTab). Any other page is in the address (opening.ts openAt). */
+/** Where a tab's next launch lands: a share link's, whose key no address may show (relaunchTab). Any other page is in the address (openAt). */
 const startPaths = new Map<string, string>();
 const relaunchListeners = new Set<(id: string) => void>();
 /**

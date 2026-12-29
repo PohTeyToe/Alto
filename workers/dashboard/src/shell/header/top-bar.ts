@@ -1,5 +1,5 @@
-// The top bar put away (shell/theme.ts topBarHides, picked in Customize): the page then has the whole window, and the bar slides
-// in over it while the pointer rests at the window's top (layout.tsx).
+// The top bar put away (topBarHides, picked in Customize): the page then has the whole window, and the bar slides
+// in over it while the pointer rests at the window's top.
 import { useSyncExternalStore } from "react";
 import { useIsMobile } from "../../components/panels";
 import { useTitleBar } from "../../platform/desktop/alto-desktop";

@@ -36,8 +36,8 @@ function useLookedAt(shown: boolean, notes: Note[] | undefined, update: ReturnTy
 }
 
 /**
- * The notifications' button: the kit's icon button that has something new (alto-ui/kit/controls.css .ib.is-fresh), blue
- * with a dot, at the right of Search wherever that is (layout.tsx searchButton). A press shows them under it (NoticesCorner), and
+ * The notifications' button: the kit's icon button that has something new (.ib.is-fresh), blue
+ * with a dot, at the right of Search wherever that is (searchButton). A press shows them under it (NoticesCorner), and
  * the next puts them away.
  */
 export function Notices() {
@@ -106,7 +106,7 @@ export function NoticesCorner() {
   );
 }
 
-/** The notifications in Settings (shell/settings/settings.tsx). */
+/** The notifications in Settings. */
 export function NoticesHere({ close }: { close: () => void }) {
   const { notes, update } = useAll();
   useLookedAt(true, notes, update);

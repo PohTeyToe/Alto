@@ -1,5 +1,5 @@
 // The small pictures of the shell's own pages, on the card beside the sidebar's rows and under the new tab's
-// (shell/sidebar/row-picture.tsx PagePicture). A page is never drawn for one under the pointer, which would stand still
+// (PagePicture). A page is never drawn for one under the pointer, which would stand still
 // meanwhile: it is drawn out of sight while nobody does anything, first as Alto has started and again with each look, as what
 // it shows may have changed. What of it is in the picture is kept, as elements nothing runs in, and shows till the next.
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";

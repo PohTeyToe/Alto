@@ -1,6 +1,6 @@
-// The panels beside a page of the shell's, as Pages has its own (panels.tsx UnderPanel): an app's start page (apps/start/start-pane.tsx) has
+// The panels beside a page of the shell's, as Pages has its own (UnderPanel): an app's start page (StartPane) has
 // the app's own (Info, Updates, Tools and Permissions, as tabs) and New, which share one card, and Explore has an app's info (BesidePage). On a phone the card is
-// a sheet over the page. And the rows a panel is made of (SwitchRow, Choice), which Customize has too (more-panel.tsx).
+// a sheet over the page. And the rows a panel is made of (SwitchRow, Choice), which Customize has too.
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { glassParts, onThemeChanged, panelsFloat } from "../theme";
@@ -17,7 +17,7 @@ const PANEL_LIMITS = [200, 480] as const;
 /** The least the page keeps beside it: with less, the panel is a sheet, as on a phone. */
 const PAGE_LEAST = 320;
 
-/** A start page's own (apps/start/start-pane.tsx). */
+/** A start page's own (StartPane). */
 export type PanelId = "info" | "updates" | "tools" | "permissions" | "new";
 
 /** The room a panel takes from the page beside it: a card has 8px on both its sides. */
@@ -206,19 +206,19 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
   );
 }
 
-/** What the shell knows of the panels of the pane in front, where that is a page of its own (tab-ids.ts isPagePane): the room the open one takes, and whether it is a sheet. `frame`: the page is an app's own, which has none. */
+/** What the shell knows of the panels of the pane in front, where that is a page of its own (isPagePane): the room the open one takes, and whether it is a sheet. `frame`: the page is an app's own, which has none. */
 export interface PanePanels {
   taken: number;
   sheet: boolean;
   frame?: boolean;
 }
-/** That page says it here as it changes, so the assistant's button in the corner keeps clear of them (layout.tsx). */
+/** That page says it here as it changes, so the assistant's button in the corner keeps clear of them. */
 export const TellPanePanels = createContext<(now: PanePanels) => void>(() => {});
 
 /**
  * The place beside the shell's own page in front, for a panel of that page's (BesidePage): over the window from Alto's sidebar to
- * the assistant's panel, and what tells the shell (layout.tsx) how much room the panel takes there. Undefined for a page
- * that isn't in front: a tab's picture (live-tab.tsx), or under all tabs.
+ * the assistant's panel, and what tells the shell how much room the panel takes there. Undefined for a page
+ * that isn't in front: a tab's picture, or under all tabs.
  */
 export const BesidePageContext = createContext<{ place: HTMLElement; tell: (now: PanePanels) => void } | undefined>(undefined);
 
@@ -288,5 +288,5 @@ export function BesidePage({ name, title, label, open, onClose, onOpen, children
   );
 }
 
-/** Where Customize has what is of the page in front (more-panel.tsx), for a page that draws that itself (shell/tabs/new-tab-pane.tsx); undefined while Customize isn't open. */
+/** Where Customize has what is of the page in front, for a page that draws that itself (a new tab's); undefined while Customize isn't open. */
 export const CustomizeSlot = createContext<HTMLElement | null>(null);

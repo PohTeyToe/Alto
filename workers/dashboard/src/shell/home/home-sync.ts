@@ -1,11 +1,11 @@
-// The person's Home, the same on all their devices. Home always shows this browser's own copy (shell/home/layout.ts), at once and
-// offline. Here, for the account signed in, what the person changes in it becomes records (home-records.ts), which wait
-// in this browser until the account has them (workers/cloud/files/drive/home-layout.ts); and what their other devices changed comes
+// The person's Home, the same on all their devices. Home always shows this browser's own copy, at once and
+// offline. Here, for the account signed in, what the person changes in it becomes records, which wait
+// in this browser until the account has them; and what their other devices changed comes
 // into the copy. Every tab changes the copy, an older Alto's too, and the one the person sees syncs it.
 //
 // A browser's first sync with an account joins two Homes: the account's is how Home is once the person arranged it since
 // it syncs, and until then the one arranged later is. What only the other has goes to its end. Each browser keeps the Home
-// it had from before another took its place for EARLIER_MS, with a way back in Customize (more-panel.tsx).
+// it had from before another took its place for EARLIER_MS, with a way back in Customize.
 //
 // Signed out, the copy stays, but for what came from the account and isn't on this device. Another account that signs in
 // here gets its own copy, and this one's waits for its person.
@@ -28,7 +28,7 @@ import { ShellError } from "../../platform/telemetry/shell-error";
 
 /** What this browser keeps of an account's Home. */
 interface Kept {
-  /** It has read the account's Home whole since that has marks for removed icons (home-icons.ts): Dec 24, 2026. */
+  /** It has read the account's Home whole since that has marks for removed icons: Dec 24, 2026. */
   marks?: true;
   /** The account's revision as last read; none until the first sync. */
   rev?: number;
@@ -42,7 +42,7 @@ interface Kept {
   clock: number;
   /** The cloud's clock less this one's. */
   offset: number;
-  /** Since when the account has no room for some of them (home-layout.ts HOME_LIMITS); `told`: the person was told. */
+  /** Since when the account has no room for some of them (HOME_LIMITS); `told`: the person was told. */
   full?: { since: number; told?: true };
   /** The first sync's: only while the account has nothing. */
   first?: true;
@@ -107,11 +107,11 @@ async function onHome<T>(fn: (tx: Tx) => Promise<{ changed?: boolean; answer: T 
   }
 }
 
-/** The files hidden on this device are kept in the same list as Home's icons off it (platform/storage/db.ts HOME_HIDDEN): they are none of Home's. */
+/** The files hidden on this device are kept in the same list as Home's icons off it (HOME_HIDDEN): they are none of Home's. */
 const files = (home: SavedHome) => (home.hidden ?? []).filter((k) => parseLiveWorkerId(k));
 /**
  * Whether an app here that nobody asked to have on every device is this browser's alone (LocalHome's `foreign`), by what
- * the account says of it: else it is that app of the account's. `opened`: it is only opened (brought.ts), so not on Home.
+ * the account says of it: else it is that app of the account's. `opened`: it is only opened, so not on Home.
  * The person's own always are the account's.
  */
 type Alone = (said: Shown | undefined, opened: boolean) => boolean;
@@ -122,9 +122,9 @@ const SINCE: Alone = (said, opened) => said === undefined || opened;
 
 async function local(tx: Tx, kept: Kept, alone = SINCE): Promise<LocalHome> {
   const home = await readHome(tx);
-  // The app the Welcome board brought by being on a signed-out Home (shell/home/actions.ts unwelcomeHome), until the person makes or
+  // The app the Welcome board brought by being on a signed-out Home (unwelcomeHome), until the person makes or
   // opens a file of it, or docks it: nobody asked for it, so it goes on no other device. Nor does one a link brought
-  // that they haven't pressed in (first-open.ts) or docked, or haven't added (brought.ts), or one another account's person added.
+  // that they haven't pressed in or docked, or haven't added, or one another account's person added.
   const welcome = (await req(tx.objectStore(LIVE_FILES).get(WELCOME_FILE))) as LiveFile | undefined;
   const all = welcome ? ((await req(tx.objectStore(LIVE_FILES).getAll())) as LiveFile[]) : [];
   const brought = all.some((f) => f.app === welcome?.app && f.id !== WELCOME_FILE) ? undefined : welcome?.app;
@@ -143,7 +143,7 @@ async function show(tx: Tx, kept: Kept): Promise<boolean> {
   const was = await local(tx, kept);
   // What was removed is in the records now. In the account's first sync, which may start over without them, once it has them.
   const next = { ...project(kept.records, was), ...(kept.first && was.removed && { removed: was.removed }) };
-  // One a link opened here before it came to Home from another device is theirs, as one opened after (apps/install/opened.ts broughtMarks).
+  // One a link opened here before it came to Home from another device is theirs, as one opened after (broughtMarks).
   const theirs = tx.apps.filter((a) => a.brought?.as === "link" && fromOtherDevice(next, a.bundleId));
   for (const { id } of theirs) tx.objectStore(APPS).put({ ...(await req(tx.objectStore(APPS).get(id))), brought: undefined });
   if (sameHome(was, next)) return !!theirs.length;
@@ -268,7 +268,7 @@ interface Arranged {
   synced?: true;
 }
 const WELCOME = pinKey({ kind: "file", id: WELCOME_FILE });
-/** What a signed-out Home placed by itself until Dec 28, 2026 (shell/home/actions.ts unwelcomeHome): nobody arranged it. */
+/** What a signed-out Home placed by itself until Dec 28, 2026 (unwelcomeHome): nobody arranged it. */
 const placedAtFirst = (key: string) => key === WELCOME || key.startsWith(STARTER);
 /** When this browser's Home was last arranged, as far as it shows: 0 for one nobody arranged. Nothing kept the time before the first sync. */
 function arrangedAt(home: LocalHome): number {
@@ -281,7 +281,7 @@ const keepEarlier = async (tx: Tx, user: string, { apps: _, away: __, removed: _
 /** The ones kept, less those whose time is over. */
 const earliers = async (tx: IDBTransaction) => ((await get<Earlier[]>(tx, EARLIER)) ?? []).filter((e) => Date.now() - e.at < EARLIER_MS);
 
-/** The first sync: the account's Home and this browser's, joined (home-records.ts join). */
+/** The first sync: the account's Home and this browser's, joined (join). */
 async function first(user: string): Promise<void> {
   const { answer, offset } = await post(user, { since: 0, writes: [] });
   await onHome(async (tx) => {
@@ -389,7 +389,7 @@ async function sync(user: string, pull: number): Promise<void> {
   }
 }
 
-// --- How Home shows (home-view.ts): its order for all devices, how and how large for each kind of them.
+// --- How Home shows: its order for all devices, how and how large for each kind of them.
 
 const KIND = typeof screen !== "undefined" && Math.min(screen.width, screen.height) < 600 ? "phone" : "desktop";
 const viewRecords = (v: Pick<HomeView, "show" | "sort" | "size"> = { show: "grid", sort: "manual", size: "medium" }): Records => ({ "v|sort": v.sort, [`v|${KIND}`]: { show: v.show, size: v.size } });
@@ -548,7 +548,7 @@ export function startHomeSync(): void {
     ws.onmessage = (e) => {
       const said = JSON.parse(String(e.data)) as { t?: unknown; rev?: unknown; text?: unknown };
       if (said.t === "home") soon(Number(said.rev), 0);
-      // Alto's own word on what someone just did, from the cloud (workers/cloud/files/drive/owner.ts Drive say).
+      // Alto's own word on what someone just did, from the cloud (Drive's say).
       else if (said.t === "say" && typeof said.text === "string") say(said.text, true);
     };
     // What changed before it was open.

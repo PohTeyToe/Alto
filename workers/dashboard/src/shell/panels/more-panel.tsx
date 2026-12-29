@@ -1,4 +1,4 @@
-// More's panel, beside whatever page or app is open, at what was picked in the menu of the top bar's last button (layout.tsx): the open tabs, to go to
+// More's panel, beside whatever page or app is open, at what was picked in the menu of the top bar's last button: the open tabs, to go to
 // and to close; the tools the shown one's file serves agents; Customize, which changes Alto's theme, the background, which is one for them all, the top bar, the sidebar, the panels, what is of glass,
 // and what is the page's own; and Settings' panes, which open over the page. It is a sheet on a phone. Its code comes as it first opens.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -210,11 +210,11 @@ function Customize({ children }: { children?: ReactNode }) {
   );
 }
 
-/** How Home shows its apps (shell/home/home-view.ts), for Customize: as icons or a list, their order, and their size, which a phone's icons don't have. */
+/** How Home shows its apps, for Customize: as icons or a list, their order, and their size, which a phone's icons don't have. */
 function HomeChoices({ earlier: wanted }: { earlier?: boolean }) {
   const phone = useIsMobile();
   const view = useHomeView();
-  // This device's Home from before it was joined with the person's others, for a while (shell/home/home-sync.ts).
+  // This device's Home from before it was joined with the person's others, for a while.
   const [earlier, setEarlier] = useState(false);
   useEffect(() => {
     const read = () => void earlierHome().then((e) => setEarlier(!!e), () => {});

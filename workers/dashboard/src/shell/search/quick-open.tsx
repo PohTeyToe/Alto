@@ -1,6 +1,6 @@
-// Search, which ⌘K or Ctrl+K and its button open (layout.tsx; beside All tabs, or while the top bar is put away beside Forward): a dialog in the kit's Command's own styles
-// (packages/ui/src/kit/command.css; the kit's own filters what it is given, and what is found here comes late), which is Agentbase's, over the page out of focus: a field across the top, and under it two parts: at the left everything that was found, by kind (apps, those not added yet too, drafts in Dev, Alto's places, guides, agent sessions, folders, and files on this device or any host),
-// at the right the one the pointer or the keyboard is on, large (found-preview.tsx), which a phone has no room for. Found by name
+// Search, which ⌘K or Ctrl+K and its button open (beside All tabs, or while the top bar is put away beside Forward): a dialog in the kit's Command's own styles
+// (the kit's own filters what it is given, and what is found here comes late), which is Agentbase's, over the page out of focus: a field across the top, and under it two parts: at the left everything that was found, by kind (apps, those not added yet too, drafts in Dev, Alto's places, guides, agent sessions, folders, and files on this device or any host),
+// at the right the one the pointer or the keyboard is on, large, which a phone has no room for. Found by name
 // (alto-ui/find, as the Files app's search), never by what's in a file, and opened as Home and Alto's menus open it.
 import "alto-ui/kit/command.css?scoped=quick-open";
 import { useRef, useState, type KeyboardEvent } from "react";
@@ -76,7 +76,7 @@ function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSea
   );
 }
 
-/** Going anywhere puts it away (layout.tsx). */
+/** Going anywhere puts it away (Layout). */
 export function QuickOpen({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();

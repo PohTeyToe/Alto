@@ -2,7 +2,7 @@
 // <name>[.<extension>] (the Files app's link), so a copied URL opens it on any device it is shared to (PathOpen); the
 // app's page follows after "/-" (/simon/plans/q3.board/-/runs/3). Any other file shows /apps/<live file id>[/<page>],
 // which only this device knows. A tab's address is learned once its frame opens; a URL of either kind names the tab.
-// The cloud's addresses come percent-encoded already (src/lib/address.ts addressPath), and go in the URL as they are:
+// The cloud's addresses come percent-encoded already (addressPath), and go in the URL as they are:
 // encoding them again made a name with a space or a "·" an address nothing is at once reloaded.
 
 import { parseLiveWorkerId } from "../../../../../../packages/protocol/src/live-workers";
@@ -68,14 +68,14 @@ export function splitAddress(pathname: string): { address: string; page?: string
  */
 export function tabAt(pathname: string): { id: string; page?: string } | undefined {
   const m = /^\/apps\/([^/]+)(\/.*)?$/.exec(pathname);
-  // A LiveWorker id names a host's file, not a tab: the route opens it (src/pages/live-worker-open.tsx).
+  // A LiveWorker id names a host's file, not a tab: the route opens it.
   if (m) return parseLiveWorkerId(m[1]) ? undefined : { id: m[1], page: m[2] };
   const { address, page } = splitAddress(pathname);
   const id = (byPath ??= addressIndex()).get(decoded(address));
   return id === undefined ? undefined : { id, page };
 }
 
-/** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/shell/tabs/navigation/location.ts). */
+/** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on. */
 export function activeAppId(pathname: string): string | undefined {
   return tabAt(pathname)?.id;
 }

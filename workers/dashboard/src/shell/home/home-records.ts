@@ -1,17 +1,17 @@
-// Home as records the person's account keeps (workers/cloud/files/drive/home-layout.ts), so it is the same on all their devices, and
-// this browser's Home (shell/home/layout.ts SavedHome, HomePin) as made from them. Each record says one thing of one icon, so two
+// Home as records the person's account keeps, so it is the same on all their devices, and
+// this browser's Home (SavedHome, HomePin) as made from them. Each record says one thing of one icon, so two
 // devices' changes meet icon by icon:
 //
 //   p|<icon>  where it stands: the grid or the dock, and its place there, a key between its neighbours' (fractional-indexing)
 //   s|<icon>  whether it is on Home: "on", "off" (Hide from Home) or "gone" (removed)
 //   a|<icon>  what it is: an app, for a device that doesn't have it, or a file or a folder (HomePin)
 //   v|<name>  how Home shows: v|sort, and v|phone and v|desktop, a kind of device's own
-//   arranged  when the person last arranged it, and whether that was on a Home that syncs, which a device's first sync asks (home-sync.ts)
+//   arranged  when the person last arranged it, and whether that was on a Home that syncs, which a device's first sync asks
 //   joined    when a device's own Home took the place of the account's, at its first sync
 //
-// An icon is named the same on every device: "app:" and its app's oldest DID, "pin:…" (shell/home/layout.ts pinKey), "store" or
+// An icon is named the same on every device: "app:" and its app's oldest DID, "pin:…" (pinKey), "store" or
 // "chat"; one that only this browser has (a build made here, a file kept here or on a host of the person's own) is "here:" and its id, and its records stay.
-// Pure: home-sync.ts reads and writes.
+// Pure: Home's sync reads and writes.
 import { generateNKeysBetween } from "fractional-indexing";
 import { firstPartyDids, newApp, newDid } from "../../../app-moves";
 import type { HomePin, SavedHome } from "./layout";
@@ -25,7 +25,7 @@ export interface Place {
   at: string;
 }
 export type Shown = "on" | "off" | "gone";
-/** An app for a device without it: what its icon shows, and where its build is (catalog.ts storeApp, or remote-apps.ts by `url`). */
+/** An app for a device without it: what its icon shows, and where its build is (storeApp, or a remote app's by `url`). */
 export interface HomeApp {
   did: string;
   name: string;
@@ -55,9 +55,9 @@ export const iconOf = (record: string): string => record.slice(record.indexOf("|
 
 type AppRecord = Pick<InstalledApp, "id" | "bundleId" | "name" | "icon" | "addedAt"> & Partial<Pick<InstalledApp, "signedHere" | "source" | "remote" | "updateUrl" | "bundleUrl">> & {
   description?: string;
-  /** Every DID it ran as before, oldest first (apps/records/model.ts movedFromOf). */
+  /** Every DID it ran as before, oldest first (movedFromOf). */
   moved?: string[];
-  /** Not the person's to have elsewhere: another account's person added it in this browser, or nobody did (home-sync.ts local). */
+  /** Not the person's to have elsewhere: another account's person added it in this browser, or nobody did (the sync's `local`). */
   foreign?: boolean;
 };
 /** This browser's Home, and the apps here in the order Home has them (listApps). */
@@ -117,7 +117,7 @@ function here(local: LocalHome) {
 }
 function appsBy(all: AppRecord[]): Map<string, AppRecord> {
   // Two copies of one app, under its old DID and its new, from before the shell knew them for one: the newer DID's is the
-  // person's icon everywhere, as it is the one that opens (app-moves.ts copyOf), and the other stays this browser's own.
+  // person's icon everywhere, as it is the one that opens (copyOf), and the other stays this browser's own.
   const newest = (a: AppRecord) => Number(!!newApp(a.bundleId) && newDid(newApp(a.bundleId)!) === a.bundleId);
   const own = new Map<string, AppRecord>();
   for (const a of [...all].sort((a, b) => newest(b) - newest(a))) if (!own.has(iconFor(a))) own.set(iconFor(a), a);
@@ -181,7 +181,7 @@ const append = (r: Records, icons: string[]): Records => (icons.length ? arrange
 export function changes(r: Records, local: LocalHome): { records: Records; arranged: boolean } {
   const { apps, icon } = here(local);
   const hidden = new Set((local.hidden ?? []).flatMap((k) => icon(k) ?? []));
-  /** Hidden since any Remove (shell/home/layout.ts putHidden). */
+  /** Hidden since any Remove (putHidden). */
   const off = new Set((local.away ?? []).flatMap((a) => (a.off ? (icon(a.key) ?? []) : [])));
   const removed = new Set((local.removed ?? []).flatMap((k) => icon(k) ?? []));
   const out: Records = {};
@@ -231,7 +231,7 @@ export function changes(r: Records, local: LocalHome): { records: Records; arran
     Object.assign(out, moved);
     Object.assign(next, moved);
   }
-  // One new here goes to the grid's end, on every device, but for those the dock starts with (dashboard.tsx DOCKED).
+  // One new here goes to the grid's end, on every device, but for those the dock starts with.
   const slots = [...SLOT_ICONS.values()];
   Object.assign(out, append(next, [...apps.keys(), ...pins.keys()].filter((i) => !placeOf(next, i) && !slots.includes(i))));
   // One put back is said whole: of a removed one the account has only its mark. So is an app with each change to it, as another device may have removed it unheard.
@@ -262,7 +262,7 @@ export function project(r: Records, local: LocalHome): SavedHome & { pins: HomeP
     const state = r[k] as Shown;
     if (state !== "on") {
       const own = key(i);
-      // Gone, it is off Home under its app's own icon too, should that go (apps/records/remove.ts removeApp).
+      // Gone, it is off Home under its app's own icon too, should that go (removeApp).
       if (own) hidden.push(own);
       if (state === "gone" && apps.has(i) && absentKey(i) !== own) hidden.push(absentKey(i));
     }
