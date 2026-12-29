@@ -992,7 +992,7 @@ export function launch(
       case "alto:connections":
         return capabilities.connections(data, event, post);
       case "alto:permission":
-        return capabilities.permission(event, post);
+        return capabilities.permission(event, post, watches.aiAnswered);
       case "alto:restart":
         // No reply: the frame goes. Where nothing relaunches it (a page another app shows), the app hears so.
         if (onRestart) onRestart();

@@ -16,7 +16,8 @@ export interface KeyQuestion {
   asked?: KeyAsked;
   /** Who pressed: the key is theirs alone. */
   who: string | null;
-  answer: () => void;
+  /** Whether a key was saved. */
+  answer: (saved?: true) => void;
 }
 const questions = promptQueue<KeyQuestion>();
 export const currentKeyQuestion = questions.current;
@@ -29,10 +30,8 @@ export function addAiKey(): void {
   const who = asker();
   void questions.ask({ asked: askKey(AI_KEY.label, AI_KEY.then), who });
 }
-/** Asks for one before a message goes off, as the person sent it. Settles once they answered, whichever way: whether a key is there is told by watchKeyNeeded. */
-export const askForAiKey = async (): Promise<void> => {
-  if (!questions.current()) await questions.ask({ who: asker() });
-};
+/** Asks for one before a message goes off, as the person sent it. Whether they saved one here; whether one is there at all is told by watchKeyNeeded. */
+export const askForAiKey = async (): Promise<boolean> => !questions.current() && (await questions.ask({ who: asker() }))[0] === true;
 
 /**
  * Tells whether the assistant's answers need an AI key that isn't there, now and as that changes, until `stop`; `again`

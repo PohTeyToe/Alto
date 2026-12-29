@@ -37,7 +37,7 @@ const OUTPUT_MAX = 240_000;
 const ERROR_MAX = 2_000;
 /** How long a tool may take, once it runs. */
 const CALL_MS = 60_000;
-/** How long after the person's press the assistant may work, and how many calls it may make. */
+/** How long after the person's press the assistant may work (their last one for the message: `answered` in frameUses), and how many calls it may make. */
 const TURN_MS = 10 * 60_000;
 const TURN_CALLS = 50;
 /** How long after a press a turn may still begin by it. */
@@ -215,6 +215,8 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
   };
   /** The one that goes, by the page's name for it: a new one ends it. Pending until it is known whether the person pressed. */
   let turn: { id: string; now: Promise<Turn | undefined> } | undefined;
+  /** The turn whose message waits, by its id, while Alto asks the person for the AI key and what may be spent. */
+  let waiting: string | undefined;
   let watching = false;
   let on = false;
   let sent: string | undefined;
@@ -309,6 +311,23 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
       else if ("making" in m && typeof m.making === "string") void other(m.making, (signal) => mayMake(String(m.chat), m.worked === true, saidFor(m.message), signal));
       else if ("copied" in m && typeof m.copied === "string") void other(m.copied, () => noteCopy(String(m.from), String(m.to), m.worked === true, m.toWorked === true));
       else if ("ask" in m && typeof m.ask === "string" && !calls.has(m.ask)) void call(m.ask, m.turn, m.tool, m.input);
+    },
+    /** Alto asks for the AI key before the message of the turn that just began goes off. */
+    waits() {
+      waiting = turn?.id;
+    },
+    /**
+     * What Alto asked for it is answered; `last`: nothing more is. Where the person `pressed` for it to go on, the turn's time counts
+     * from there, as getting a key can take longer than all of it. Its file stays the one of the press that began it, and one
+     * that has called a tool, or that another took the place of, gets nothing.
+     */
+    async answered(pressed: boolean, last: boolean) {
+      const id = waiting;
+      if (last || !pressed) waiting = undefined;
+      if (!pressed || !id || turn?.id !== id) return;
+      const at = performance.now();
+      const mine = await turn.now;
+      if (mine && turn?.id === id && !mine.calls) mine.until = at + TURN_MS;
     },
     end() {
       turn = undefined;

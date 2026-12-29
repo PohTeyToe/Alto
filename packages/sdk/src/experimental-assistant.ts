@@ -231,7 +231,7 @@ export interface FrontOffer {
   starters: string[];
   /**
    * Begins the assistant's turn in this file, right at the person's press that sends their message, one turn for each: only within one
-   * do calls go through, for ten minutes at most. `chat`: the assistant's own name for the conversation it is in. `worked`: it has
+   * do calls go through, for ten minutes at most. They count from this press, or, where Alto asks for an AI key and the spend before the message goes off, from the person's last press there. `chat`: the assistant's own name for the conversation it is in. `worked`: it has
    * called a tool in a file before. `message`: the assistant's name for the answer it is about to write.
    */
   begin(chat: string, how?: { worked?: boolean; message?: string }): AssistantTurn;

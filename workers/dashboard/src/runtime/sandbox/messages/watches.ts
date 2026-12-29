@@ -83,10 +83,19 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
     if (embed || app.remote || app.bundleId !== CHAT_ENTRY.id) return;
     if (data.add === true) return void (pressed() && addAiKey());
     // Its message waits for the answer, which is the same yes or no.
-    if (data.ask === true) return void Promise.resolve(pressed() ? askForAiKey() : undefined).then(() => key?.again());
+    if (data.ask === true) {
+      uses?.waits();
+      return void Promise.resolve(pressed() && askForAiKey()).then(async (saved) => {
+        await uses?.answered(saved, false);
+        key?.again();
+      });
+    }
     key?.stop();
     key = watchKeyNeeded((needed) => !signal.aborted && post({ type: "alto:ai-key", needed }));
   }
+
+  /** The person answered whether the app may use AI, or had before (no press): the last thing asked for a message that waits. */
+  const aiAnswered = (pressed: boolean) => uses?.answered(pressed, true);
 
   function conversation(app: InstalledApp, data: Record<string, unknown>) {
     // Chat's alone, the person's words with it: in its own tab, not in the assistant's panel (agents/assistant/told.ts).
@@ -128,6 +137,7 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
     offered,
     gateway,
     aiKey,
+    aiAnswered,
     conversation,
     history,
     installed,

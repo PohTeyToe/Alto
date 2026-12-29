@@ -20,7 +20,7 @@ export function KeyDialog({ question: { id, asked: opened, who } }: { question: 
   const save = (key: string) => {
     setSaving(true);
     setError(undefined);
-    saveAiKey(key, who).then(over, (e: unknown) => {
+    saveAiKey(key, who).then(() => answerKeyQuestion(id, true), (e: unknown) => {
       setError(`The key wasn't saved. ${e instanceof Error ? e.message : String(e)}`);
       setSaving(false);
     });

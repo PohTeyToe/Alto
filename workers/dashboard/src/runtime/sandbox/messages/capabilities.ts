@@ -219,7 +219,7 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     }
   }
 
-  async function permission(event: MessageEvent, post: FramePost) {
+  async function permission(event: MessageEvent, post: FramePost, /** A request for "ai" was answered; `pressed`: by the person's Allow just now. */ aiAnswered: (pressed: boolean) => Promise<void> | undefined) {
     // { cap, request }: the grant now, or (request) after asking.
     const msg = event.data as { id?: unknown; cap?: unknown; request?: unknown };
     const reply = (body: Record<string, unknown>) =>
@@ -246,11 +246,13 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     const noNetwork = msg.cap === "local-network" && (!a.permissions?.includes("local-network") || !canRestart);
     const releaseHold = msg.request ? hold?.() : undefined;
     try {
+      const asks = msg.request && msg.cap === "ai" && (await grantsOf(a.bundleId)).ai !== "granted";
       const state = noProvider || noClipboard || noNetwork
         ? "denied"
         : msg.request
           ? (await ask(a, msg.cap)) ? "granted" : "denied"
           : (await grantsOf(a.bundleId))[msg.cap];
+      if (msg.request && msg.cap === "ai") await aiAnswered(!!asks && state === "granted");
       // An app hears one of three states (alto.permissions.query): an answer that couldn't be read is "prompt" to it,
       // and its request then answers without a question (requestPermission).
       reply({ state: state === undefined || state === "unread" ? "prompt" : state } satisfies Reply<"alto:permission">);
