@@ -13,7 +13,7 @@ import { pressedInAlto } from "../runtime/permissions/first-open";
 import { launchLinks } from "../files/sharing/open-share";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fromDidFeeds } from "../apps/install/app-source";
-import { movedApp } from "../lib/did-moves";
+import { movedApp } from "../apps/moves/did-moves";
 import { compareReleases } from "../../../../packages/app-bundle/src/swbn/release";
 import { checkUpdateUrl, fetchPublished } from "../../../../packages/app-bundle/src/swbn/updates";
 import { relaunchTab } from "../shell/tabs/tabs";

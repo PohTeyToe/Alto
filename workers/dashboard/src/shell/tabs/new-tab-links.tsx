@@ -5,7 +5,7 @@ import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
 import { byTags, type TagBox } from "alto-ui/kit/tag-field";
 import { LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "../../../../../apps/chat/src/linking";
 import { linksFor } from "../../files/app-scope";
-import { CHAT_ENTRY } from "../../lib/public-apps";
+import { CHAT_ENTRY } from "../../apps/catalog/public-apps";
 
 /** The kit's menu on the shell's page: its glass, and the names its stylesheet has for the kit's colors. */
 const look =

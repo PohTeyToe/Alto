@@ -8,7 +8,7 @@ import { PageSkeleton } from "../components/skeleton-reveal";
 import { Button, ghostButton } from "../components/button";
 import { appLoading, appMessage } from "../components/looks";
 import { addRoleApp } from "../apps/catalog/catalog";
-import { CHAT_ENTRY } from "../lib/public-apps";
+import { CHAT_ENTRY } from "../apps/catalog/public-apps";
 import { useAssistant } from "../agents/assistant/assistant";
 import { useAccount } from "../account/session";
 import { openApp } from "../files/opening/open-app";

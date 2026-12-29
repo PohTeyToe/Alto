@@ -7,7 +7,7 @@ import { listApps, onAppsChanged } from "../apps/records/store";
 import type { AppSummary, InstalledApp } from "../apps/records/model";
 import { isUnread, loadAccount } from "../account/session";
 import { appNamed, committedMoves } from "../apps/updates/identities";
-import type { BROWSE_ENTRY } from "./public-apps";
+import type { BROWSE_ENTRY } from "../apps/catalog/public-apps";
 import { canHoldRole, type RoleName } from "../../../../packages/app-bundle/src/app-roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../account/roles-account";
 import { shownName } from "../../../../packages/protocol/src/shown-name";

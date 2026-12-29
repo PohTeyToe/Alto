@@ -5,7 +5,7 @@ import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from ".
 import { accountApps } from "../../shell/home/home-sync";
 import { saveHosted } from "../install/install-hosted";
 import { liveFilesOf } from "../../files/livefile/records";
-import { FOR_EVERYONE } from "../../lib/public-apps";
+import { FOR_EVERYONE } from "../catalog/public-apps";
 import { storeChecked } from "./check";
 import { readBuild } from "../bundles/hosted";
 

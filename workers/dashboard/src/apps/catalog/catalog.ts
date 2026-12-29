@@ -13,7 +13,7 @@
 
 import { useEffect, useState } from "react";
 import { copyOf } from "../../../app-moves";
-import type { BROWSE_ENTRY } from "../../lib/public-apps";
+import type { BROWSE_ENTRY } from "./public-apps";
 import { getApp, listApps } from "../records/store";
 import type { AppSummary } from "../records/model";
 import type { Opened } from "../install/opened";
@@ -27,15 +27,15 @@ import { alreadyOffered, offered } from "../install/offered";
 import { getSalt } from "../../runtime/sandbox/origins";
 import { personHere } from "../../lib/person-here";
 import { prioritizeApp } from "../../lib/pwa";
-import { OPENING_MS, hostSilent } from "../../lib/read-hosted";
+import { OPENING_MS, hostSilent } from "../bundles/read-hosted";
 import { DEV_ORIGINS } from "../updates/dev-origins";
-import { untilRemoved } from "../../lib/remove-app";
+import { untilRemoved } from "../records/remove-app";
 import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
 import type { McpTool } from "../../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { BUNDLES_ORIGIN, bundleUrl } from "../../../../../packages/protocol/src/bundle-url";
 import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { STORE_NAME } from "../../name";
-import { startStoreBoot } from "../../lib/store-boot";
+import { startStoreBoot } from "../install/store-boot";
 import { isStartId } from "../../shell/tabs/tab-ids";
 import { looksUp } from "../../platform/telemetry/timing-watch";
 import { storeChecked } from "../updates/check";
@@ -91,7 +91,7 @@ function url(v: unknown, base: string): string | undefined {
   }
 }
 
-/** One entry as the catalog has it (lib/public-apps.ts), read as loadCatalog reads the catalog's. */
+/** One entry as the catalog has it (apps/catalog/public-apps.ts), read as loadCatalog reads the catalog's. */
 export const catalogEntry = (raw: object): CatalogApp | undefined => parseCatalog({ apps: [raw] }, new URL(CATALOG_URL, location.href).href)[0];
 
 export async function addRoleApp(entry: typeof BROWSE_ENTRY): Promise<AppSummary> {
@@ -248,7 +248,7 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
     }
   }
   // Asked beside the feed, for the install that follows (install-hosted.ts installFrom).
-  const moved = import("../../lib/did-moves").then((m) => m.movedApp(c.id));
+  const moved = import("../moves/did-moves").then((m) => m.movedApp(c.id));
   moved.catch(() => {});
   const build = await newestBuild(c);
   // A feed that doesn't answer now is still the app's: it follows its address only where it has none. Else the record has

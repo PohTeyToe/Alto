@@ -10,8 +10,8 @@ import { useAccount } from "../../account/session";
 import { addedByPerson } from "../../runtime/permissions/first-open";
 import type { OpenAt } from "../../lib/opening";
 import { addOther, openOther, otherLists, othersOf } from "./other-apps";
-import { STARTERS, isExploreApp } from "../../lib/public-apps";
-import { useStorePlace } from "../../lib/store-role";
+import { STARTERS, isExploreApp } from "./public-apps";
+import { useStorePlace } from "./store-role";
 
 /** An app that isn't the person's yet: the first open adds it, as Home's and Library's do. */
 export interface Other {

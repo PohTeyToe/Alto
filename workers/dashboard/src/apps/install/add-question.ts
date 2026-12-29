@@ -3,16 +3,16 @@
 // (PermissionPrompts' AddDialog), and all it says of the app is what Alto read in its signed bundle: its name and icon, who
 // made it, what it may ask for, and whether it is the app the person takes it for. Whoever asks gives none of its words but
 // their own name. What is asked about by its address first: install-question.ts.
-import { movedApp } from "../../lib/did-moves";
+import { movedApp } from "../moves/did-moves";
 import { fetchBundle } from "../bundles/bytes";
 import { listApps } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
-import { mine } from "../../lib/brought";
-import { readBundleMeta } from "../../lib/bundle-meta";
+import { mine } from "../records/brought";
+import { readBundleMeta } from "../bundles/bundle-meta";
 import { addedByPerson } from "../../runtime/permissions/first-open";
 import { installFrom } from "./install-hosted";
 import { offered } from "./offered";
-import { FOR_EVERYONE } from "../../lib/public-apps";
+import { FOR_EVERYONE } from "../catalog/public-apps";
 import { authorLine, publisherLabel, type PublisherOf } from "../catalog/publisher";
 import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { looksLike, shownName } from "../../../../../packages/protocol/src/shown-name";

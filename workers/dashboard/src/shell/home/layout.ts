@@ -1,7 +1,7 @@
 import { copyOf } from "../../../app-moves";
 import { META, HOME_HIDDEN, req, transaction } from "../../platform/storage/db";
 import type { FolderLook } from "alto-ui/folder";
-import { DRAW_ENTRY, STARTER, STARTERS, slotKeys, standInKeys, starterKey } from "../../lib/public-apps";
+import { DRAW_ENTRY, STARTER, STARTERS, slotKeys, standInKeys, starterKey } from "../../apps/catalog/public-apps";
 import { appIcon, type HomeApp } from "./home-records";
 import { STORE_ID } from "../tabs/tab-ids";
 import { movedFromOf, type AppSummary } from "../../apps/records/model";
@@ -81,7 +81,7 @@ export interface SavedHome {
   dock?: string[];
   /**
    * The icons the person took off Home, by their keys: hidden (Hide from Home, which Browse's Add to Home undoes), or removed:
-   * an app Home has an icon for by itself (lib/public-apps.ts standInKeys), or the store's own, which Home's
+   * an app Home has an icon for by itself (apps/catalog/public-apps.ts standInKeys), or the store's own, which Home's
    * menu puts back. Ask Alto's is "chat". No update, catalog or sign-in takes one out again: only the person does.
    */
   hidden?: string[];

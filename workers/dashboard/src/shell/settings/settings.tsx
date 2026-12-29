@@ -37,7 +37,7 @@ import {
   type SharedConnection,
 } from "../../account/connections/connections-account";
 import { appNamed, committedMoves } from "../../apps/updates/identities";
-import { CHAT_ENTRY, EXPLORE_ENTRY } from "../../lib/public-apps";
+import { CHAT_ENTRY, EXPLORE_ENTRY } from "../../apps/catalog/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../../../../../packages/app-bundle/src/app-roles";
 import { forgetFileGrant, loadFileGrants, onFileGrantsChanged } from "../../agents/assistant/file-access";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../../account/roles-account";
@@ -943,7 +943,7 @@ function AppPermissions() {
       if (named.length) setPushNames((had) => ({ ...had, ...Object.fromEntries(named) }));
     });
   }, [grants]);
-  // An app that moved to another DID (src/lib/did-moves.ts) has its account grants under both: one app, listed once.
+  // An app that moved to another DID (src/apps/moves/did-moves.ts) has its account grants under both: one app, listed once.
   const here = new Set([EARLIER_CHAT, ...apps.flatMap((a) => [a.bundleId, ...movedFromOf(a), ...(a.moving ? [a.moving.to] : [])])]);
   // An app removed from this device (or never on it) keeps its grants: the account's still serve it (its pushes, its
   // AI), so they're listed by DID, under the name its notifications were allowed with when there is one.

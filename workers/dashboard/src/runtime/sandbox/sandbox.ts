@@ -21,8 +21,8 @@ import { keepsFilesOnHosts } from "../../files/create";
 import { saveTab } from "../../files/drafts/drafts";
 import { noHosts } from "../../files/picker/picker";
 import { PERMISSIONS } from "../../files/library";
-import { isExploreApp } from "../../lib/public-apps";
-import { onStoreShown, toldTo } from "../../lib/store-shown";
+import { isExploreApp } from "../../apps/catalog/public-apps";
+import { onStoreShown, toldTo } from "../../apps/catalog/store-shown";
 import { assistantNow, closeChat, openChat, toggleChat, type Front } from "../../agents/assistant/assistant";
 import { appDids } from "../../agents/sessions/agent-start";
 import { liveFileUrl } from "../../files/livefile/protocol";
@@ -44,7 +44,7 @@ import { askInstead } from "../capabilities/ai-instead";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../lib/theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "./sandbox-frame";
-import type { StoreBoot } from "../../lib/store-boot";
+import type { StoreBoot } from "../../apps/install/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/kept";
 import { bootTarget, runsOn } from "./origins";
@@ -1246,7 +1246,7 @@ export function launch(
   // Placed first, as every boot of an installed app is (origins.ts bootTarget): after the cut, an app on an old label
   // opens on its new origin. An app this Alto is moving to another DID opens once that's done, as it then is
   // (did-moves.ts afterMove).
-  void import("../../lib/did-moves")
+  void import("../../apps/moves/did-moves")
     .then(({ afterMove }) => afterMove(app, getApp))
     .then((current) => bootTarget(current))
     .then(

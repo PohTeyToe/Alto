@@ -1,5 +1,5 @@
 // Explore: Alto's store as an app (did:web:alto-os.com:apps:explore), which holds the store role for whoever picks it, and for
-// everyone signed in once EXPLORE_ENTRY is set (workers/dashboard/src/lib/public-apps.ts). A static bundle with no backend,
+// everyone signed in once EXPLORE_ENTRY is set (workers/dashboard/src/apps/catalog/public-apps.ts). A static bundle with no backend,
 // drawn by the same code as the shell's own page and the landing page (workers/dashboard/explore).
 import { mergeConfig } from "vite";
 import { scopedCss } from "../../workers/dashboard/explore/scoped-css.ts";

@@ -18,25 +18,25 @@
 // Not moved (holdsBack): an app whose key isn't here, which nothing here can sign for; and one the cloud, a host or the
 // person's account keeps something for under its DID. That takes the host's word for the move and its 72 hours
 // (workers/cloud/identity/did/did-moves.ts), and the people its files are shared with would have to be told too; not built.
-import { getApp, listApps, updateApp } from "../apps/records/store";
-import { movedFromOf, type AppSummary, type InstalledApp } from "../apps/records/model";
-import { loadAccount } from "../account/session";
-import { firstToday } from "../platform/storage/daily";
-import { APPS, KEYS, done, req, transaction } from "../platform/storage/db";
-import { listDevApps, moveReleaseKey } from "../developer/dev-store";
+import { getApp, listApps, updateApp } from "../records/store";
+import { movedFromOf, type AppSummary, type InstalledApp } from "../records/model";
+import { loadAccount } from "../../account/session";
+import { firstToday } from "../../platform/storage/daily";
+import { APPS, KEYS, done, req, transaction } from "../../platform/storage/db";
+import { listDevApps, moveReleaseKey } from "../../developer/dev-store";
 import { carryOver, finish, keptOnHost, moveLock } from "./did-moves";
-import { fileShellCount, fileShellError } from "../platform/telemetry/error-filing";
-import { freeEverywhere } from "../apps/updates/release-app-tabs";
-import { allLiveFiles } from "../files/livefile/records";
-import { bootTarget, newPlacement, onLegacyLabel } from "../runtime/sandbox/origins";
-import { removalOf } from "./remove-app";
-import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
-import { deleteKey, getSigner, hasKey, newSigningKey, signBuild, signerOf } from "../apps/install/signing";
-import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
-import { parseDid, signMoveOp, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
-import { namedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
-import { ERASE_PATH } from "../../../sandbox/src/config";
-import { replaceBundle, verifySigned } from "../apps/install/install-bundle";
+import { fileShellCount, fileShellError } from "../../platform/telemetry/error-filing";
+import { freeEverywhere } from "../updates/release-app-tabs";
+import { allLiveFiles } from "../../files/livefile/records";
+import { bootTarget, newPlacement, onLegacyLabel } from "../../runtime/sandbox/origins";
+import { removalOf } from "../records/remove-app";
+import { hiddenBootFrame } from "../../runtime/sandbox/sandbox-frame";
+import { deleteKey, getSigner, hasKey, newSigningKey, signBuild, signerOf } from "../install/signing";
+import { sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
+import { parseDid, signMoveOp, type MoveOp } from "../../../../../packages/app-bundle/src/swbn/identity";
+import { namedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
+import { ERASE_PATH } from "../../../../sandbox/src/config";
+import { replaceBundle, verifySigned } from "../install/install-bundle";
 
 /** Whether `did` is an Ed25519 did:key, as every app made on a device was before Dec 19, 2026. */
 export const onOldKey = (did: string): boolean => {
@@ -107,7 +107,7 @@ async function askElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise
   if (account.status === "signed-out") return undefined;
   if (account.status !== "signed-in") return "unknown";
   // Read again now: a grant may have been made on another device.
-  const view = await (await import("../runtime/permissions/grant-outbox")).accountView(true);
+  const view = await (await import("../../runtime/permissions/grant-outbox")).accountView(true);
   if (!view) return "unknown";
   const grants = [view.ai, view.github, view.atproto, view.notifications].map((answers) => answers.of(did));
   if (grants.some((p) => p && p !== "unread")) return "cloud";

@@ -5,7 +5,7 @@
 //
 // A file starts in its page alone: nothing is made, and nothing asked of the cloud, for looking at it. Its app says when
 // something changed, and only then it is made (files/move-to-host.ts makeBegun; alto-ui/begun is the app's side).
-import { CANVAS_ENTRY, STICKIES_ENTRY } from "./public-apps";
+import { CANVAS_ENTRY, STICKIES_ENTRY } from "../apps/catalog/public-apps";
 
 /** The switch: whether new files without an account start this way. Off, they start in the browser, as they did. Drafts already made open either way. */
 const ON = false;

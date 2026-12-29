@@ -37,8 +37,8 @@ import { forkRefusal } from "../apps/fork/fork";
 import { personHere } from "../lib/person-here";
 import { canPublish } from "../apps/catalog/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAsked, useStoreAccess, type CatalogApp } from "../apps/catalog/catalog";
-import { BROWSE_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, isOurPlace, mayListFiles, slotKeys, standInKeys } from "../lib/public-apps";
-import { mine } from "../lib/brought";
+import { BROWSE_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, isOurPlace, mayListFiles, slotKeys, standInKeys } from "../apps/catalog/public-apps";
+import { mine } from "../apps/records/brought";
 import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../shell/home/home-sync";
 import { browseAt, openBrowse } from "../files/browser/open-browse";
 import { pressedInAlto } from "../runtime/permissions/first-open";
@@ -56,10 +56,10 @@ import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import type { TrashEntry } from "../runtime/live-workers/listing";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, type LiveFile } from "../files/livefile/records";
 import { removeAppsConfirm } from "../files/livefile/remove";
-import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
+import { removeApps, takeRemoveFailure, useRemovals } from "../apps/records/remove-app";
 import { showHome } from "../shell/home/first-picture";
 import { useHomeView } from "../shell/home/home-view";
-import { useStorePlace } from "../lib/store-role";
+import { useStorePlace } from "../apps/catalog/store-role";
 import { STORE_ID, STORE_PATH } from "../shell/tabs/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { fileShellTiming } from "../platform/telemetry/error-filing";
@@ -99,7 +99,7 @@ const AppInfo = lazy(() => import("../components/app-info").then((m) => ({ defau
 
 /**
  * Every icon Home adds by itself, by its key: the store's own, and the store's apps with one before they are here
- * (lib/public-apps.ts SLOTS). Each keeps its saved place while it isn't shown for now (while the catalog loads,
+ * (apps/catalog/public-apps.ts SLOTS). Each keeps its saved place while it isn't shown for now (while the catalog loads,
  * offline), so a drag meanwhile doesn't drop it (saveLayout). shell/home/layout.ts LAST only says where some of them start. It is no
  * list of what can be removed: every app can (removeIcons).
  */
@@ -156,7 +156,7 @@ export function Dashboard() {
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
   const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  /** Apps being removed (lib/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
+  /** Apps being removed (apps/records/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
   const { removing, failure: removeFailure } = useRemovals();
   const [relist, setRelist] = useState(0);
   /** A pull down from the top, on a phone, is loading Home again: its skeleton stands for it meanwhile. */
@@ -497,7 +497,7 @@ export function Dashboard() {
     description: a.description,
   });
 
-  // The apps Home shows: every one the person has here (not one only opened, lib/brought.ts) but those being removed (useRemovals), which go at once. Every icon built from
+  // The apps Home shows: every one the person has here (not one only opened, apps/records/brought.ts) but those being removed (useRemovals), which go at once. Every icon built from
   // the apps starts from these.
   // Chat is Alto's own, in the corner and the top bar, whether it is here yet or not; the app that is the store has the store's icon.
   const homeApps = mine([...(apps?.values() ?? [])]).filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY.id && !isExploreApp(a.bundleId) && !(store && a.bundleId === storePlace.did));
@@ -596,7 +596,7 @@ export function Dashboard() {
     });
   }
   // One of SLOTS that isn't here is the store's, for its members, until the first click adds it. Browse's entry is
-  // for everyone signed in (lib/public-apps.ts): signed out, Home starts with nothing on it.
+  // for everyone signed in (apps/catalog/public-apps.ts): signed out, Home starts with nothing on it.
   for (const [key, did] of apps ? Object.entries(SLOTS) : []) {
     if (icons.has(key) || leaving(did)) continue;
     const entry = (store ? catalog?.find((c) => standInKeys(c.id).includes(key)) : undefined) ?? (key === "browse" && !guest && !asGuest ? catalogEntry(BROWSE_ENTRY) : undefined);

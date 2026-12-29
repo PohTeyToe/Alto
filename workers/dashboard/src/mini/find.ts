@@ -14,7 +14,7 @@ import { rememberHome } from "../files/livefile/hosts";
 import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { homeIn } from "../runtime/live-workers/hosts";
 import { pressedInAlto } from "../runtime/permissions/first-open";
-import { CHAT_ENTRY } from "../lib/public-apps";
+import { CHAT_ENTRY } from "../apps/catalog/public-apps";
 import { knownTrash } from "../files/trash/entries";
 import { newOf } from "../files/create";
 import { miniOf, type MiniApp } from "./apps";

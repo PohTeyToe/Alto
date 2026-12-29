@@ -10,7 +10,7 @@
 import { addApp, getApp, notifyAppsChanged } from "../records/store";
 import type { InstalledApp } from "../records/model";
 import { committed, store } from "../../platform/storage/db";
-import { removalLock } from "../../lib/remove-app";
+import { removalLock } from "../records/remove-app";
 import { createLiveFile } from "../../files/livefile/create";
 import { liveFilesOf, type LiveFile } from "../../files/livefile/records";
 import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "../../../../../packages/protocol/src/remote-app-url";
@@ -18,7 +18,7 @@ import { openingTags } from "../../../../../packages/app-bundle/src/swbn/boot-ma
 import { checkUpdateUrl } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { labelForUrl, labelIn } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { saveHosted } from "./install-hosted";
-import { MAX_ICON_BYTES, iconDataUrl } from "../../lib/bundle-meta";
+import { MAX_ICON_BYTES, iconDataUrl } from "../bundles/bundle-meta";
 import { cleanText } from "../../../../../packages/protocol/src/shown-name";
 import { readCapped } from "../../../../../packages/app-bundle/src/swbn/did-fetch";
 import { DEV_ORIGINS } from "../updates/dev-origins";

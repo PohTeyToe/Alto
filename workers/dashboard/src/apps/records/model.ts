@@ -141,13 +141,13 @@ export interface InstalledApp {
   /** A draft apps may change (alto.drafts), as it runs in Developer: what Alto calls them. Never on an app kept here. */
   changedBy?: string;
   /**
-   * A move of the app to another DID this device is carrying out: one the host committed (src/lib/did-moves.ts), or, to
-   * a did:key, an app made here moving to its new key (src/lib/device-moves.ts). `error`: why its last try failed; and
+   * A move of the app to another DID this device is carrying out: one the host committed (src/apps/moves/did-moves.ts), or, to
+   * a did:key, an app made here moving to its new key (src/apps/moves/device-moves.ts). `error`: why its last try failed; and
    * `retryAt`, a did:key's, when it is tried again. Until it finishes the app stays on `from`.
    */
   moving?: { from: string; to: string; proof?: string; op?: MoveOp; error?: string; retryAt?: number };
   /**
-   * Every DID the app ran as before the one it runs as now, oldest first (src/lib/did-moves.ts): the copy of each keeps
+   * Every DID the app ran as before the one it runs as now, oldest first (src/apps/moves/did-moves.ts): the copy of each keeps
    * the app's data from then until the app is removed, which erases them (origins.ts formerOriginsOf). Read it with
    * movedFromOf: a record from before Dec 19, 2026 has the last one alone, as a string.
    */

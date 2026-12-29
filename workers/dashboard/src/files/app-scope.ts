@@ -18,7 +18,7 @@ import { loadFileTree } from "./listing/tree";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./livefile/records";
 import type { LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../../../../packages/protocol/src/live-workers";
-import { mayListFiles } from "../lib/public-apps";
+import { mayListFiles } from "../apps/catalog/public-apps";
 import { shownName } from "../../../../packages/protocol/src/shown-name";
 import { asTheyCome } from "./listing/partial-results";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";

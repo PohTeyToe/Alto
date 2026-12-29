@@ -28,7 +28,7 @@ import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../../f
 import { signInAgain } from "../live-workers/saved-hosts";
 import { answerAddPrompt, type AddPrompt } from "../../apps/install/add-question";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../../apps/install/install-question";
-import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../../lib/network-question";
+import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../../apps/updates/network-question";
 import { answerPressPrompt, type PressPrompt } from "./press-question";
 import { onAnyPrompt, refuse, shownPrompt, shownValue, type PromptKind } from "./prompt-kinds";
 import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../../account/connections/connections-account";
@@ -68,7 +68,7 @@ const promptNote = "notice text-muted-foreground m-0";
  * Alto's own questions, one at a time, in src/runtime/permissions/prompt-kinds.ts's order: "Riff wants to use your microphone",
  * "Set up AI", another AI provider than the app asked for, a file owner's questions, an app's delete of a file, an app whose file may be on a host out of reach, an app to install, a connection, a sign-in that leaves the tab, an update
  * that wants to reach new hosts, an agent session an app starts or joins. Then the AI spend limit's notice bar. Each question for an app says under its name who
- * the app is by, as Alto checked it (src/lib/publisher.ts authorLine), never what the app says of itself.
+ * the app is by, as Alto checked it (src/apps/catalog/publisher.ts authorLine), never what the app says of itself.
  */
 export function PermissionPrompts() {
   // Re-rendered whenever the question on screen changes, of whatever kind (src/runtime/permissions/prompt-kinds.ts keeps the order).

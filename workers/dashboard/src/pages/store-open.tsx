@@ -1,4 +1,4 @@
-// /explore: the person's store opens in a tab of its own, an app they picked or Explore (lib/store-role.ts). With neither, and
+// /explore: the person's store opens in a tab of its own, an app they picked or Explore (apps/catalog/store-role.ts). With neither, and
 // for someone signed out, it is the shell's own page. That page shows, too, until it is known who holds the role, the first
 // time Explore is opened on a device (the app is added behind it, for the next time, so nobody waits for a list), and once
 // Explore didn't open, or the person chose the page over a store that didn't.
@@ -10,8 +10,8 @@ import { PageSkeleton } from "../components/skeleton-reveal";
 import { openApp } from "../files/opening/open-app";
 import { openAt } from "../lib/opening";
 import { addRoleApp } from "../apps/catalog/catalog";
-import { EXPLORE_ENTRY, isExploreApp } from "../lib/public-apps";
-import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
+import { EXPLORE_ENTRY, isExploreApp } from "../apps/catalog/public-apps";
+import { STORE_WAIT_MS, giveUpStore, storeRole } from "../apps/catalog/store-role";
 import { StoreInstead } from "./app-view";
 import { Explore } from "./explore";
 

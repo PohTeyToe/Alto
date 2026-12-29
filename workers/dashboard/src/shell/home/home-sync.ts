@@ -19,7 +19,7 @@ import { APPS, LIVE_FILES, META, done, req, transaction } from "../../platform/s
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
 import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type HomeApp, type LocalHome, type Records, type Shown } from "./home-records";
 import { unpressed } from "../../runtime/permissions/first-open";
-import { STARTER } from "../../lib/public-apps";
+import { STARTER } from "../../apps/catalog/public-apps";
 import { say } from "../../lib/say";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { HOME_OF, personHere } from "../../lib/person-here";

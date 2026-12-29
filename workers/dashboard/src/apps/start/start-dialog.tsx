@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { listApps } from "../records/store";
 import { AppName } from "../../components/file-name";
 import type { AppSummary } from "../records/model";
-import { mine } from "../../lib/brought";
+import { mine } from "../records/brought";
 import { forkRefusal } from "../fork/fork";
 import { AppIcon } from "../../components/app-icon";
 import { IconButton } from "../../components/button";

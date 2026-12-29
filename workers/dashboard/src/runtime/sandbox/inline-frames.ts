@@ -9,7 +9,7 @@ import { openApp } from "../../files/opening/open-app";
 import { sandboxed, sandboxFile } from "../../files/picker/picker";
 import { liveFileToOpen, listedApp } from "../../files/library";
 import { openedOther, OTHER } from "../../apps/catalog/other-apps";
-import { isBrowseApp } from "../../lib/public-apps";
+import { isBrowseApp } from "../../apps/catalog/public-apps";
 import { startWork } from "../../lib/work";
 import type { Front } from "../../agents/assistant/assistant";
 import { pushLog } from "./logs";
@@ -166,7 +166,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
       ...(isBrowseApp(app.bundleId) && { pictures: { is: (address: string) => address.startsWith(PICTURE) || address.startsWith(UNDER), under: (address: string) => address.startsWith(UNDER), most: PICTURES } }),
       async find(did) {
         // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
-        const listed = (await (await import("../../lib/did-moves")).movedApp(did)).app;
+        const listed = (await (await import("../../apps/moves/did-moves")).movedApp(did)).app;
         return (listed && (await appForLaunch(listed.id))) ?? null;
       },
       async mount(box, target, path, embed, on) {

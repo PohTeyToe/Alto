@@ -9,7 +9,7 @@ import type { Plugin } from "vite";
 import { CATEGORIES, UNPUBLISHED_CATEGORIES } from "../../workers/dashboard/explore/categories.ts";
 import { STORE_ONLY_DIRS } from "../../workers/dashboard/store.ts";
 import { UNLISTED } from "../../workers/dashboard/unlisted-apps.ts";
-import { FOR_EVERYONE } from "../../workers/dashboard/src/lib/public-apps.ts";
+import { FOR_EVERYONE } from "../../workers/dashboard/src/apps/catalog/public-apps.ts";
 import OWN_APPS from "../../workers/dashboard/own-apps.json" with { type: "json" };
 import { NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "../../workers/dashboard/app-moves.ts";
 
@@ -62,18 +62,18 @@ export function checkCatalog(publicDir: string) {
   const storeOnly = [...elsewhere].filter((dir) => !PUBLIC_LISTED.has(dir));
   for (const dir of storeOnly) if (!STORE_ONLY_DIRS.has(dir)) wrong.push(`/apps/${dir}/ is listed only in the store: add it to STORE_ONLY_DIRS (workers/dashboard/store.ts).`);
   for (const dir of STORE_ONLY_DIRS) if (!dirs.has(dir)) wrong.push(`STORE_ONLY_DIRS (workers/dashboard/store.ts) names ${dir}, which the catalog doesn't list.`);
-  // The entries everyone gets are the catalog's own, word for word (workers/dashboard/src/lib/public-apps.ts).
+  // The entries everyone gets are the catalog's own, word for word (workers/dashboard/src/apps/catalog/public-apps.ts).
   for (const own of FOR_EVERYONE) {
     const listed = (catalog.apps as unknown as Record<string, unknown>[]).find((a) => a.id === own.id);
     if (!listed) {
-      wrong.push(`${own.name} (${own.id}) has an entry in workers/dashboard/src/lib/public-apps.ts, and none in catalog.json.`);
+      wrong.push(`${own.name} (${own.id}) has an entry in workers/dashboard/src/apps/catalog/public-apps.ts, and none in catalog.json.`);
       continue;
     }
     const copy: Record<string, unknown> = own;
     for (const key of new Set([...Object.keys(listed), ...Object.keys(copy)]))
       if (listed[key] !== copy[key])
         wrong.push(
-          `${own.name}'s ${key} isn't the same in its two places. Both change in one commit:\n    workers/dashboard/public/apps/catalog.json: ${JSON.stringify(listed[key]) ?? "none"}\n    workers/dashboard/src/lib/public-apps.ts: ${JSON.stringify(copy[key]) ?? "none"}`,
+          `${own.name}'s ${key} isn't the same in its two places. Both change in one commit:\n    workers/dashboard/public/apps/catalog.json: ${JSON.stringify(listed[key]) ?? "none"}\n    workers/dashboard/src/apps/catalog/public-apps.ts: ${JSON.stringify(copy[key]) ?? "none"}`,
         );
   }
   // Every app of ours, by its folder: what the cloud may log of where a time was taken (workers/dashboard/src/platform/telemetry/timings.ts).

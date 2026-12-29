@@ -6,7 +6,7 @@ import { useSetUpWords } from "../../platform/desktop/mac-app";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../../agents/sessions/file-agents";
 import { NotConfirmed } from "../../account/identity/device-key";
 import type { AppSummary } from "../../apps/records/model";
-import { addBrought, broughtFrom } from "../../lib/brought";
+import { addBrought, broughtFrom } from "../../apps/records/brought";
 import type { AppAgentSession } from "../../agents/sessions/agent-start";
 import { OPEN_AGENT_SESSION } from "../shell-actions";
 import { Name } from "../../components/file-name";
@@ -86,7 +86,7 @@ export function AgentItems({ file, agents, name }: { file: TabFile; agents: File
   );
 }
 
-/** Add, for a tab whose app is only opened (lib/brought.ts), then a line. */
+/** Add, for a tab whose app is only opened (apps/records/brought.ts), then a line. */
 export function AddItem({ app }: { app?: AppSummary }) {
   return (
     app && (

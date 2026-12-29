@@ -8,7 +8,7 @@
 // default permissions.
 //
 // A signed bundle at an https URL loads as Alto loads the apps their host
-// serves (workers/dashboard/src/lib/read-hosted.ts): this page reads its head and small files
+// serves (workers/dashboard/src/apps/bundles/read-hosted.ts): this page reads its head and small files
 // from one stream, seeking by Range when needed. The sandbox reads the rest
 // from the same URL, file by file, each checked against its signed head.
 // A bundle given as bytes, an unsigned one, or one whose host doesn't let

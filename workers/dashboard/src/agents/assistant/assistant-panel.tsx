@@ -17,7 +17,7 @@ import { useArmed } from "../../components/use-armed";
 import { alone, appLoading, appMessage, panelTitle } from "../../components/looks";
 import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/place-gone-notice";
 import { addRoleApp } from "../../apps/catalog/catalog";
-import { CHAT_ENTRY } from "../../lib/public-apps";
+import { CHAT_ENTRY } from "../../apps/catalog/public-apps";
 import { HistoryButton } from "./history-button";
 import { front as newFront, seesAltoPage, useGlance, type Assistant, type Glance } from "./assistant";
 import { useAccount } from "../../account/session";

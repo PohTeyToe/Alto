@@ -1,7 +1,7 @@
 import { authorLine } from "../catalog/publisher";
 import { getApp, updateApp } from "../records/store";
 import { hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
-import { askNetworkUpdate } from "../../lib/network-question";
+import { askNetworkUpdate } from "./network-question";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { releaseLabel } from "../../../../../packages/app-bundle/src/swbn/release";
 import { heldFor, releaseOf, type CheckResult, type Held } from "./feed";

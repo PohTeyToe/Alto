@@ -9,8 +9,8 @@ import { listApps } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
 import { loadCatalog, loadUnpublished, storeTools, type CatalogApp } from "./catalog";
 import { CloudError } from "../../platform/cloud/request";
-import { isExploreApp } from "../../lib/public-apps";
-import { storeRole } from "../../lib/store-role";
+import { isExploreApp } from "./public-apps";
+import { storeRole } from "./store-role";
 
 /** The rows that aren't in everyone's list. `here`: the person's apps. */
 export function rowsBeside(catalog: readonly CatalogApp[], unpublished: readonly CatalogApp[], here: readonly AppSummary[]): App[] {

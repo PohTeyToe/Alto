@@ -18,7 +18,7 @@ import { PinItem } from "../../components/pin-button";
 import { downloadApp } from "../install/bundle-file";
 import { openHomeFile } from "../../files/opening/open-file";
 import { removeAppsConfirm } from "../../files/livefile/remove";
-import { removeSaid } from "../../lib/remove-app";
+import { removeSaid } from "../records/remove-app";
 import { ConfirmDialog } from "../../components/home-sheets";
 
 const AppInfo = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppInfo })));

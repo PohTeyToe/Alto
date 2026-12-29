@@ -11,15 +11,15 @@ import { Sidebar, SidebarAccount, SidebarFold, SidebarGroup, SidebarItem, Sideba
 import { usePeek } from "alto-ui/kit/peek";
 import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
 import { useAssistant } from "../../agents/assistant/assistant";
-import { CHAT_ENTRY, isBrowseApp, isExploreApp } from "../../lib/public-apps";
-import { mine } from "../../lib/brought";
+import { CHAT_ENTRY, isBrowseApp, isExploreApp } from "../../apps/catalog/public-apps";
+import { mine } from "../../apps/records/brought";
 import { useAddMenu } from "../../apps/new-app";
 import { lastApps, listApps, onAppsChanged } from "../../apps/records/store";
 import type { AppSummary } from "../../apps/records/model";
 import { glassParts, onThemeChanged, sidebarFloats } from "../../lib/theme";
 import { useAddedApps } from "../../apps/catalog/added-apps";
-import { useOpenedApps } from "../../lib/opened-apps";
-import { useRemovals } from "../../lib/remove-app";
+import { useOpenedApps } from "../../apps/records/opened-apps";
+import { useRemovals } from "../../apps/records/remove-app";
 import { isAppItself } from "../../files/livefile/names";
 import type { DrawnAt } from "../tabs/live-tab";
 import { PagePictures } from "../tabs/page-pictures";
@@ -39,7 +39,7 @@ import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../files/opening/use-open-app";
-import { useStorePlace } from "../../lib/store-role";
+import { useStorePlace } from "../../apps/catalog/store-role";
 import { PRODUCT_NAME } from "../../name";
 import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/app-icon";
@@ -494,7 +494,7 @@ const dayOf = (at: number, now: number) => {
  * The sidebar's sections, each folded by its name and kept so, Pinned, Files and Apps only while there is something for them. Pinned: what the person pinned. Files: their folders
  * and files as a tree (file-tree.tsx), what is pinned too, as that is where it is. Apps: the ones they added, in Home's order and also while hidden from it, each, while Files is off,
  * with its files folded under it. Recents, off until it is picked, as its files are in Files: the files and the apps being made (drafts) they had open or worked on last, the last changed
- * first, each with its app's icon, as in Library, and an app only opened, not added (lib/brought.ts). Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
+ * first, each with its app's icon, as in Library, and an app only opened, not added (apps/records/brought.ts). Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
  * Under the pointer all but Pinned have Filter and sort, which also says which sections show, and each row More. `Section`: what a section is drawn as, the sidebar's or a fold of the phone's menu.
  */
 function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; keepAs?: string; children: ReactNode }) => ReactNode }) {
@@ -511,7 +511,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   }, []);
   // One put on Home is that app there, not a draft.
   const [installed, setInstalled] = useState(() => idsOf(lastApps()));
-  // The apps here, and when each was opened as an app (lib/opened-apps.ts). Not one being removed, which is off Home already.
+  // The apps here, and when each was opened as an app (apps/records/opened-apps.ts). Not one being removed, which is off Home already.
   const [listed, setApps] = useState<AppSummary[]>(() => lastApps() ?? []);
   const { removing } = useRemovals();
   const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);

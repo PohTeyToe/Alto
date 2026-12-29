@@ -15,20 +15,20 @@ export function startUpdateChecks(): () => void {
   let stopped = false;
   let movesAt = 0;
   let again: ReturnType<typeof setTimeout> | undefined;
-  // Apps that moved to another DID (src/lib/did-moves.ts). One waiting for its app to be out of use is asked about again soon.
+  // Apps that moved to another DID (src/apps/moves/did-moves.ts). One waiting for its app to be out of use is asked about again soon.
   const follow = async () => {
     movesAt = Date.now();
     clearTimeout(again);
-    const { followMoves, MOVES_AGAIN_MS } = await import("../../lib/did-moves");
+    const { followMoves, MOVES_AGAIN_MS } = await import("../moves/did-moves");
     if ((await followMoves()) && !stopped) again = setTimeout(() => void background(follow()), MOVES_AGAIN_MS);
   };
   const scan = async () => {
     // Whatever becomes of it, the scan goes on.
     await import("./feeds-back").then((m) => m.giveFeedsBack()).catch(() => {});
     // Followed before their feeds are read.
-    if (Date.now() - movesAt >= (await import("../../lib/did-moves")).MOVES_EVERY_MS) await follow();
-    // Apps made here on an old key (src/lib/device-moves.ts): each scan, as one in use waits until it isn't.
-    await (await import("../../lib/device-moves")).moveDeviceApps();
+    if (Date.now() - movesAt >= (await import("../moves/did-moves")).MOVES_EVERY_MS) await follow();
+    // Apps made here on an old key (src/apps/moves/device-moves.ts): each scan, as one in use waits until it isn't.
+    await (await import("../moves/device-moves")).moveDeviceApps();
     const apps = await listApps().catch(() => [] as AppSummary[]);
     for (const app of apps) {
       if (stopped) return;

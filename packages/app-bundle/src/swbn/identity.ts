@@ -598,7 +598,7 @@ export async function checkIdentity(
 // or list it in `alsoKnownAs`. A did:key has no document, so its move is a signed op instead (MoveOp, below), which the
 // host takes when it is posted to it (workers/cloud/identity/did/did-moves.ts propose); the new document names it back the same way.
 // Alto's host (workers/cloud/identity/did/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
-// committed one (workers/dashboard/src/lib/did-moves.ts), carrying each copy's data to the new DID's origin
+// committed one (workers/dashboard/src/apps/moves/did-moves.ts), carrying each copy's data to the new DID's origin
 // (workers/sandbox/src/carry.ts). `proof`, a P-384 or Ed25519 signature by one of the old DID's assertion keys over
 // moveStatement(old, new), is required (checkMove): it is the old publisher's own word for the new one, which the app's
 // data and what people allowed it follow, and it lets an old copy check the move after its document is gone, against
@@ -683,7 +683,7 @@ export async function verifyMoveProof(from: string, to: string, proof: unknown, 
  *
  * A move to another did:key also carries `ack`: that key's signature over the whole op (ackBytes), its word that it
  * takes the old DID's app, as a document's alsoKnownAs is a did:web's. Only an app made on a device moves so, on that
- * device alone (workers/dashboard/src/lib/device-moves.ts); the host takes no such op (did-moves.ts propose).
+ * device alone (workers/dashboard/src/apps/moves/device-moves.ts); the host takes no such op (did-moves.ts propose).
  */
 export interface MoveOp {
   did: string;

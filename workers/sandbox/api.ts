@@ -11,7 +11,7 @@
 //   No proxy for apps from a URL: the app's service worker reads its server
 //   straight from the browser, which must send Access-Control-Allow-Origin
 //   (AUI-889; workers/sandbox/src/sw.ts serveRemote), and Alto reads its
-//   manifest the same way (workers/dashboard/src/lib/remote-apps.ts).
+//   manifest the same way (workers/dashboard/src/apps/install/remote-apps.ts).
 //   POST /__alto/clear
 //       Clear-Site-Data for the origin, to its own pages only (src/erase.ts): erasing an app, or its companion, whole.
 //   GET /__alto/warm

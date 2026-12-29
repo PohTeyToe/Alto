@@ -9,16 +9,16 @@
 // app, its installs over it wait (removalOf), and a removal cut short, by a reload or by its tab closing, goes on in the
 // next tab there is. It goes on only on the install it was asked for, unused since: for any other it stops, and says so.
 import { useSyncExternalStore } from "react";
-import { appWithBundleId, getApp, updateApp } from "../apps/records/store";
-import { replaced, sameInstall } from "../apps/records/model";
-import { firstPartyDids } from "../../app-moves";
-import { fileRemoveFailed, fileShellTiming } from "../platform/telemetry/error-filing";
-import { liveFilesOf } from "../files/livefile/records";
-import { removeAppWithFiles } from "../files/livefile/remove";
-import { eraseAppData, type EraseMark } from "../runtime/sandbox/erase";
-import { assistantRole } from "../agents/assistant/assistant";
-import { storeRole } from "./store-role";
-import { say } from "./say";
+import { appWithBundleId, getApp, updateApp } from "./store";
+import { replaced, sameInstall } from "./model";
+import { firstPartyDids } from "../../../app-moves";
+import { fileRemoveFailed, fileShellTiming } from "../../platform/telemetry/error-filing";
+import { liveFilesOf } from "../../files/livefile/records";
+import { removeAppWithFiles } from "../../files/livefile/remove";
+import { eraseAppData, type EraseMark } from "../../runtime/sandbox/erase";
+import { assistantRole } from "../../agents/assistant/assistant";
+import { storeRole } from "../catalog/store-role";
+import { say } from "../../lib/say";
 
 /** How many apps a Remove erases at once: each waits mostly on its own sandbox page, so ten take about as long as three. */
 const REMOVE_AT_ONCE = 4;

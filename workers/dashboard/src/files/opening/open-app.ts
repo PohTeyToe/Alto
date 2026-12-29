@@ -1,4 +1,4 @@
-import { noteAppOpened } from "../../lib/opened-apps";
+import { noteAppOpened } from "../../apps/records/opened-apps";
 import { askHostsAgain } from "../../runtime/live-workers/hosts";
 import { getApp } from "../../apps/records/store";
 import type { InstalledApp } from "../../apps/records/model";

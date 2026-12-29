@@ -17,7 +17,7 @@ import { docAt, isLegal, pageAt } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 import { Pictured, PlacesHere } from "./places";
 import { leave, signIn } from "../src/account/sign-in/sign-in";
-import { FOR_GUESTS } from "../src/lib/public-apps";
+import { FOR_GUESTS } from "../src/apps/catalog/public-apps";
 import { ErrorBoundary } from "../src/components/error-boundary";
 import { SOURCE, STORE_NAME } from "../src/name";
 
@@ -92,7 +92,7 @@ export interface InShell {
   menu?: AppMenu;
 }
 
-/** The apps that work signed out (src/lib/public-apps.ts). */
+/** The apps that work signed out (src/apps/catalog/public-apps.ts). */
 export const GUEST_APPS = new Set<string>(FOR_GUESTS.map((a) => a.id));
 
 export function Explore({ shell }: { shell?: InShell }) {

@@ -6,14 +6,14 @@ import { heldAfter, manifestFields, type AppSource, type AppSummary, type Instal
 import { showOnHome } from "../../shell/home/actions";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { committed, req, store } from "../../platform/storage/db";
-import { removalLock } from "../../lib/remove-app";
+import { removalLock } from "../records/remove-app";
 import { labelForId } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned, parseSignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { compareReleases, releaseLabel } from "../../../../../packages/app-bundle/src/swbn/release";
 import { rangeHash } from "../../../../../packages/app-bundle/src/swbn/range";
-import type { BundleAt } from "../../lib/read-hosted";
+import type { BundleAt } from "../bundles/read-hosted";
 import { didSource, hostedOverPin, keepPin } from "./app-source";
-import type { movedApp } from "../../lib/did-moves";
+import type { movedApp } from "../moves/did-moves";
 import { offered } from "./offered";
 import { appToInstallOver, installBundle } from "./install-bundle";
 import { servedFrom, readHosted, checkExpectedBuild, type FeedBuild, keepRead } from "../bundles/hosted";
@@ -140,7 +140,7 @@ export async function installFrom(
 ): Promise<AppSummary> {
   const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url), allowed, opened, until } = options;
   // The DID an app here moved from: that app, as it moved (did-moves.ts), not a second copy on the old DID.
-  const moved = did ? (await (options.moved ?? (await import("../../lib/did-moves")).movedApp(did))).app : undefined;
+  const moved = did ? (await (options.moved ?? (await import("../moves/did-moves")).movedApp(did))).app : undefined;
   if (moved && moved.bundleId !== did) return moved;
   // Asked before anything is read: a no is the answer, not a reason to download it whole.
   if (did) await allowed(did);

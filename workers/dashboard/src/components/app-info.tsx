@@ -36,8 +36,8 @@ import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { sandboxed, sandboxFile } from "../files/picker/picker";
 import { builtListing } from "../apps/bundles/contents";
 import { runsOn } from "../runtime/sandbox/origins";
-import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";
-import { holdsBack } from "../lib/did-moves";
+import { holdsBack as deviceHold, onOldKey, type Hold } from "../apps/moves/device-moves";
+import { holdsBack } from "../apps/moves/did-moves";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { GrantList, useGrants } from "../runtime/permissions/grant-list";
 import { backendApp } from "../runtime/backend/app";
@@ -616,7 +616,7 @@ function About({ app }: { app: AppSummary }) {
 const CANCELLED_SHOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * Where the app's move to another DID stands (src/lib/did-moves.ts): the host's word, which it reads again from both
+ * Where the app's move to another DID stands (src/apps/moves/did-moves.ts): the host's word, which it reads again from both
  * documents as App info opens (for an app whose document says it moved), so its publisher sees a pending move, and
  * anyone a move they didn't expect.
  */
@@ -687,7 +687,7 @@ const OLD_KEY_HOLDS: Record<Hold, string> = {
   busy: "Alto moves it to a new key, with its data, once its update is in.",
 };
 
-/** An app on a key from before Dec 19, 2026: that it moves to a new one by itself, or why it can't now (src/lib/device-moves.ts). */
+/** An app on a key from before Dec 19, 2026: that it moves to a new one by itself, or why it can't now (src/apps/moves/device-moves.ts). */
 function OldKey({ app }: { app: AppSummary }) {
   const [hold, setHold] = useState<Hold | "none">();
   useEffect(() => {

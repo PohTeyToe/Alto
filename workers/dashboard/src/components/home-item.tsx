@@ -3,7 +3,7 @@ import { onAppsChanged } from "../apps/records/store";
 import type { AppSummary } from "../apps/records/model";
 import { appOnHome } from "../shell/home/actions";
 import { getHomeLayout } from "../shell/home/layout";
-import { neverOnHome, slotKeys } from "../lib/public-apps";
+import { neverOnHome, slotKeys } from "../apps/catalog/public-apps";
 import { failed, say } from "../lib/say";
 import { shownName } from "../../../../packages/protocol/src/shown-name";
 import { MenuItem } from "./menu";

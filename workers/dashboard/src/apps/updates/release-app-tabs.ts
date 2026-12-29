@@ -66,7 +66,7 @@ async function here(appId: string, go: boolean): Promise<boolean> {
     }),
   );
   if (gone.length) {
-    void import("../../lib/did-moves")
+    void import("../moves/did-moves")
       .then(({ moveLock }) => navigator.locks.request(moveLock(appId), { mode: "shared" }, () => {}))
       .finally(() => {
         for (const h of gone) if (held.has(h)) h.resume();

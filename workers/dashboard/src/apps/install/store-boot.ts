@@ -1,12 +1,12 @@
 // A first Store install knows the DID before it knows the build or live file. Boot can start the publisher
 // lookup (never the worker: this frame may still be dropped). It receives neither app bytes nor a connection to the shell until launch() takes it.
-import type { InstalledApp } from "../apps/records/model";
-import { BOOT_PATH } from "../../../sandbox/src/config";
-import { getSalt, runsOn } from "../runtime/sandbox/origins";
-import { frameAllowFor } from "../runtime/permissions/permissions";
-import { sandboxOrigin } from "../runtime/sandbox/origin";
-import { createSandboxFrame, type SandboxFrame, type SandboxFrameOptions } from "../runtime/sandbox/sandbox-frame";
-import { chainOf, copyKey, labelInChain } from "../../../../packages/app-bundle/src/swbn/identity";
+import type { InstalledApp } from "../records/model";
+import { BOOT_PATH } from "../../../../sandbox/src/config";
+import { getSalt, runsOn } from "../../runtime/sandbox/origins";
+import { frameAllowFor } from "../../runtime/permissions/permissions";
+import { sandboxOrigin } from "../../runtime/sandbox/origin";
+import { createSandboxFrame, type SandboxFrame, type SandboxFrameOptions } from "../../runtime/sandbox/sandbox-frame";
+import { chainOf, copyKey, labelInChain } from "../../../../../packages/app-bundle/src/swbn/identity";
 
 export interface StoreBoot {
   iframe: HTMLIFrameElement;

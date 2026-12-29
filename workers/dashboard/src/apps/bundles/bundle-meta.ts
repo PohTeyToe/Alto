@@ -1,6 +1,6 @@
-import { cleanText } from "../../../../packages/protocol/src/shown-name.ts";
-import { findManifestAt } from "../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
-import { pathOfUrl, readWbn, wbnText, type WbnResponse } from "../../../../packages/app-bundle/src/swbn/wbn.ts";
+import { cleanText } from "../../../../../packages/protocol/src/shown-name.ts";
+import { findManifestAt } from "../../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
+import { pathOfUrl, readWbn, wbnText, type WbnResponse } from "../../../../../packages/app-bundle/src/swbn/wbn.ts";
 
 interface BundleMeta {
   /** Manifest name, else the primary document's <title>, on one line with nothing invisible in it (cleanText). */

@@ -21,7 +21,7 @@ import { listApps } from "../apps/records/store";
 import { showOnHome } from "../shell/home/actions";
 import { useAccount } from "../account/session";
 import { addedByPerson } from "../runtime/permissions/first-open";
-import { FOR_GUESTS } from "../lib/public-apps";
+import { FOR_GUESTS } from "../apps/catalog/public-apps";
 import { signIn } from "../account/sign-in/sign-in";
 import { catalogEntry, storeApp } from "../apps/catalog/catalog";
 import { useAdding } from "../apps/catalog/use-adding";

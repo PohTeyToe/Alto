@@ -95,7 +95,7 @@ export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
  */
 export async function eraseAppData(given: Pick<InstalledApp, "id" | "name" | "install" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins" | "moving">, mark?: (step: EraseMark) => void): Promise<void> {
   // A move of it under way ends first, and none starts meanwhile: it would copy what is being erased.
-  const { moveLock } = await import("../../lib/did-moves");
+  const { moveLock } = await import("../../apps/moves/did-moves");
   if (!navigator.locks) return eraseAll(given, mark);
   return navigator.locks.request(moveLock(given.id), { mode: "shared" }, () => eraseAll(given, mark));
 }

@@ -51,7 +51,7 @@ export function firstPartyDids(did: string): string[] {
 
 /**
  * The copy of the app `did` among `apps`: the one that runs as it, else the one on its other first-party DID. Alto's own
- * lists change to the new DIDs at once, and a copy follows its move later (src/lib/did-moves.ts), or not while a host
+ * lists change to the new DIDs at once, and a copy follows its move later (src/apps/moves/did-moves.ts), or not while a host
  * holds it back: it is the same app all along, never one to add again.
  */
 export function copyOf<T extends { bundleId?: string }>(apps: Iterable<T>, did: string): T | undefined {

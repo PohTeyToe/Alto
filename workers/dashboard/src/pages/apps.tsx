@@ -14,10 +14,10 @@ import { Menu, MenuItem } from "../components/menu";
 import { Skeleton, SkeletonReveal } from "../components/skeleton-reveal";
 import { openApp } from "../files/opening/open-app";
 import { useOpenApp } from "../files/opening/use-open-app";
-import { mine } from "../lib/brought";
-import { isOurPlace } from "../lib/public-apps";
+import { mine } from "../apps/records/brought";
+import { isOurPlace } from "../apps/catalog/public-apps";
 import { failed } from "../lib/say";
-import { useStorePlace } from "../lib/store-role";
+import { useStorePlace } from "../apps/catalog/store-role";
 import { setAppsOrder } from "../shell/home/actions";
 import { useHomeDrag } from "../shell/home/use-home-drag";
 

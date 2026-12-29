@@ -47,9 +47,9 @@ import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures }
 import { verifyHead } from "../../app-bundle/src/swbn/range.ts";
 import { sha256Hex, sha512Hex } from "../../app-bundle/src/swbn/digest.ts";
 import { checkUpdateUrl } from "../../app-bundle/src/swbn/updates.ts";
-import { readBundleAt, type BundleAt } from "../../../workers/dashboard/src/lib/read-hosted.ts";
+import { readBundleAt, type BundleAt } from "../../../workers/dashboard/src/apps/bundles/read-hosted.ts";
 import { type Release } from "../../app-bundle/src/swbn/release.ts";
-import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
+import { readBundleMeta } from "../../../workers/dashboard/src/apps/bundles/bundle-meta.ts";
 import { BASE_FRAME_ALLOW, frameAllow, readManifest, type FramePermission } from "../../app-bundle/src/swbn/manifest.ts";
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl } from "../../../workers/dashboard/src/runtime/sandbox/sandbox-frame.ts";

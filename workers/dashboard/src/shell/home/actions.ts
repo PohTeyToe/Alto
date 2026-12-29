@@ -1,5 +1,5 @@
 import { done, META, HOME_HIDDEN, req, transaction } from "../../platform/storage/db";
-import { neverOnHome, SLOTS, TUCKED, slotKeys } from "../../lib/public-apps";
+import { neverOnHome, SLOTS, TUCKED, slotKeys } from "../../apps/catalog/public-apps";
 import { STORE_ID } from "../tabs/tab-ids";
 import { notifyAppsChanged, listApps } from "../../apps/records/store";
 import { sortApps, iconNames, placed, renamed, ORDER_KEY, DOCK_KEY, getHomeLayout, standInsOf, putHidden, type HomePin, PINS_KEY, pinKey, WELCOME_FILE, pinsOf, getHomePins } from "./layout";
@@ -15,7 +15,7 @@ export async function showOnHome(keys: string[]): Promise<void> {
   const names = (await listApps()).map((a) => [a.id, ...standInsOf(a)]);
   await setIcons([...new Set([...keys, ...names.filter((of) => of.some((key) => keys.includes(key))).flat()])], "shown");
 }
-/** Puts the icon of an app here on Home, or takes it off: by its slot's key where it is one of Home's own (lib/public-apps.ts SLOTS), else by its id. */
+/** Puts the icon of an app here on Home, or takes it off: by its slot's key where it is one of Home's own (apps/catalog/public-apps.ts SLOTS), else by its id. */
 export async function appOnHome(id: string, on: boolean): Promise<void> {
   const slot = slotKeys(await listApps()).get(id);
   await (on ? showOnHome([id, ...(slot ? [slot] : [])]) : hideFromHome([slot ?? id]));

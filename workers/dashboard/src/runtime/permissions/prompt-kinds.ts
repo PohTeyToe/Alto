@@ -11,7 +11,7 @@ import { answerUrlInstallPrompt, currentUrlInstallPrompt, onUrlInstallPrompts } 
 import { answerConnectionPrompt, currentConnectionPrompt, onConnectionPrompts } from "../../account/connections/connections-account";
 import { answerLeavePrompt, currentLeavePrompt, onLeavePrompts } from "../dbat/dbcr";
 import { answerConnectPrompt, currentConnectPrompt, onConnectPrompts } from "../dbat/prompts";
-import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts } from "../../lib/network-question";
+import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts } from "../../apps/updates/network-question";
 import { answerPressPrompt, currentPressPrompt, onPressPrompts } from "./press-question";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../../agents/sessions/agent-start";
 import { answerFileQuestion, currentFileQuestion, onFileQuestions } from "../../agents/assistant/file-access";

@@ -17,7 +17,7 @@ import { getApp, onAppsChanged, updateApp } from "../../apps/records/store";
 import { showOnHome } from "../../shell/home/actions";
 import type { InstalledApp } from "../../apps/records/model";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
-import { mayListFiles } from "../../lib/public-apps";
+import { mayListFiles } from "../../apps/catalog/public-apps";
 import { sdkRequest } from "../sandbox/messages/sdk-requests";
 
 export const unpressed = (app: Pick<InstalledApp, "fromLink"> | undefined): boolean => app?.fromLink === "new";

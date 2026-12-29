@@ -1,7 +1,7 @@
 // What an embedding page keeps of each app it embeds, in its localStorage: one record per URL (or per DID, for URLs of
 // one build), written by the loader as it reads a bundle and by stageBundle as an update is applied.
 import { parseDid } from "../../app-bundle/src/swbn/identity.ts";
-import type { CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
+import type { CachedBundleMeta } from "../../../workers/dashboard/src/apps/bundles/read-hosted.ts";
 import type { ManifestInfo } from "../../app-bundle/src/swbn/manifest.ts";
 import type { Release } from "../../app-bundle/src/swbn/release.ts";
 import { BUNDLE_HASH } from "../../app-bundle/src/swbn/integrity.ts";

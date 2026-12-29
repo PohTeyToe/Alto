@@ -34,7 +34,7 @@ import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/
 import { useOnHome } from "../../components/home-item";
 import { PinButton } from "../../components/pin-button";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
-import { noteAppOpened } from "../../lib/opened-apps";
+import { noteAppOpened } from "../records/opened-apps";
 import { onLiveFilesChanged, type LiveFile } from "../../files/livefile/records";
 import { onHostsChanged } from "../../runtime/live-workers/saved-hosts";
 import { accountNeeded, newHosts, pickFiles, saveFile } from "../../files/picker/picker";
@@ -307,7 +307,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const starts = templates?.filter((t) => nameMatch(t.name, q) !== undefined) ?? [];
   const shown = inTemplates ? [] : all.filter((o) => (!spot || spot.has(o)) && (!q || [o.entry.name, o.entry.folder].some((s) => nameMatch(s, q) !== undefined)));
 
-  // On its start page, the app is open: it is in the sidebar's Recents (lib/opened-apps.ts), however the page was come to.
+  // On its start page, the app is open: it is in the sidebar's Recents (apps/records/opened-apps.ts), however the page was come to.
   const here = app?.id;
   useEffect(() => {
     if (active && here && !onPick) noteAppOpened(here);

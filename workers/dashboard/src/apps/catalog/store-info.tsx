@@ -1,9 +1,9 @@
 // The panel beside Explore, the app: the one its page has (explore-info.tsx), which Alto draws and answers itself. The app
-// only says whose it is (lib/store-shown.ts), so what the panel tells of the person's apps and files stays with Alto, and
+// only says whose it is (apps/catalog/store-shown.ts), so what the panel tells of the person's apps and files stays with Alto, and
 // a press on its Add is a press in Alto.
 import { Suspense, useState, useSyncExternalStore } from "react";
 import apps from "virtual:store-apps";
-import { onStoreShown, showInStore, storeShown } from "../../lib/store-shown";
+import { onStoreShown, showInStore, storeShown } from "./store-shown";
 import { useAdding } from "./use-adding";
 import { useStore } from "./use-store";
 import { ErrorBoundary } from "../../components/error-boundary";

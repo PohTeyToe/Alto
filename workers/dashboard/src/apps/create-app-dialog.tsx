@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { formatFileSize } from "@ui-sdk/react/file-input";
 import { APP_GLYPHS, ICON_COLORS, IMAGE_SIZE, emojiIcon, glyphIcon, imageIcon, letterIcon, type IconColor } from "./app-icon";
-import { EMOJI } from "../lib/emoji";
-import { MAX_ICON_BYTES } from "../lib/bundle-meta";
+import { EMOJI } from "../components/emoji";
+import { MAX_ICON_BYTES } from "./bundles/bundle-meta";
 import { devIcon, newDevAppId, DEV_ICON } from "../developer/dev-store";
 import { AppIcon } from "../components/app-icon";
 import { Dialog, dialogActions } from "../components/dialog";

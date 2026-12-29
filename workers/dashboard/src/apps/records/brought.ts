@@ -6,18 +6,18 @@
 // It stays in Recents for KEPT_MS after it was last open, then goes with what it kept on this device. One with a file
 // of the person's opened on this device stays: only they delete what they made.
 import { useEffect, useState } from "react";
-import { getApp, listApps, onAppsChanged, updateApp } from "../apps/records/store";
-import type { AppSummary } from "../apps/records/model";
-import { addedByPerson } from "../runtime/permissions/first-open";
-import { getLiveFile, listLiveFiles, liveFilesOf } from "../files/livefile/records";
-import { isAppItself } from "../files/livefile/names";
-import { removeAppsConfirm } from "../files/livefile/remove";
-import { authorLine } from "../apps/catalog/publisher";
+import { getApp, listApps, onAppsChanged, updateApp } from "./store";
+import type { AppSummary } from "./model";
+import { addedByPerson } from "../../runtime/permissions/first-open";
+import { getLiveFile, listLiveFiles, liveFilesOf } from "../../files/livefile/records";
+import { isAppItself } from "../../files/livefile/names";
+import { removeAppsConfirm } from "../../files/livefile/remove";
+import { authorLine } from "../catalog/publisher";
 import { removeApps } from "./remove-app";
-import { say } from "./say";
-import { shownName } from "../../../../packages/protocol/src/shown-name";
-import { isStartId, startAppId, startId } from "../shell/tabs/tab-ids";
-import { onTabsClosed, openAnywhere } from "../shell/tabs/tabs";
+import { say } from "../../lib/say";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
+import { isStartId, startAppId, startId } from "../../shell/tabs/tab-ids";
+import { onTabsClosed, openAnywhere } from "../../shell/tabs/tabs";
 
 const DAYS = 30;
 const KEPT_MS = DAYS * 24 * 3600_000;

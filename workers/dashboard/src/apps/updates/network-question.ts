@@ -1,7 +1,7 @@
 // "Mail's update wants to reach: api.example.com": a newer build whose alto.network lists hosts the installed one
 // doesn't waits for this answer (askHeld). Alto's own dialog (PermissionPrompts' NetworkUpdateDialog).
 
-import { promptQueue } from "../runtime/permissions/prompt-queue.ts";
+import { promptQueue } from "../../runtime/permissions/prompt-queue.ts";
 
 export interface NetworkUpdatePrompt {
   id: number;

@@ -34,11 +34,11 @@ const PROTOCOL_FILES = [
   // What an app's page hears through the kit: the shell names the account's changes from a variable (account/session.ts onSignIn).
   "packages/ui/src",
   "workers/dashboard/src/runtime/sandbox",
-  "workers/dashboard/src/lib/did-moves.ts",
+  "workers/dashboard/src/apps/moves/did-moves.ts",
   "workers/dashboard/src/apps/updates/apply.ts",
   "workers/dashboard/src/apps/updates/open.ts",
   "workers/dashboard/src/runtime/sandbox/origins.ts",
-  "workers/dashboard/src/lib/store-boot.ts",
+  "workers/dashboard/src/apps/install/store-boot.ts",
 ];
 
 // Internal strings used only for database names, dashboard events, Web Locks and localStorage keys.

@@ -212,7 +212,7 @@ export async function shownHere(g: LiveFile | undefined): Promise<LiveFile | und
   return personKnown() && is(g) === "others" ? undefined : g;
 }
 
-/** An app moved to another DID (src/lib/did-moves.ts): its live files name the new one. */
+/** An app moved to another DID (src/apps/moves/did-moves.ts): its live files name the new one. */
 export async function moveLiveFiles(appId: string, did: string): Promise<void> {
   const files = await store("readwrite", LIVE_FILES);
   for (const g of (await req(files.getAll())) as LiveFile[]) if (g.app === appId && g.did !== did) files.put({ ...g, did });

@@ -29,7 +29,7 @@ const GENERIC = "ai bank cloud code get hq inc io join labs my os real studio th
 
 /**
  * Alto's name and its maker's, and the marks only Alto gives, on the publisher line
- * (workers/dashboard/src/lib/publisher.ts publisherLabel): no public name is one of them or has one as a part,
+ * (workers/dashboard/src/apps/catalog/publisher.ts publisherLabel): no public name is one of them or has one as a part,
  * whatever its hyphens (app-os-team, aui-apps).
  */
 const BRANDS = "alto appos assistantui aui official verified";

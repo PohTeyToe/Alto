@@ -37,23 +37,23 @@
 // /actors), as its list of every file may leave some out. Else the app follows, data and all, at the first scan after
 // its files there are gone.
 
-import { getApp, listApps, updateApp } from "../apps/records/store";
-import { movedFromOf, type AppSummary, type InstalledApp } from "../apps/records/model";
-import { pinOf } from "../apps/install/app-source";
-import { firstToday } from "../platform/storage/daily";
-import { fileShellCount } from "../platform/telemetry/error-filing";
-import { bootTarget, newPlacement, onLegacyLabel } from "../runtime/sandbox/origins";
-import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
-import { moveDeviceGrants } from "../runtime/permissions/permissions";
-import { freeEverywhere, letGo } from "../apps/updates/release-app-tabs";
-import { moveLiveFiles } from "../files/livefile/records";
-import { canMoveTo, readDidDocument, updateFeedsFromDidDocument } from "../../../../packages/app-bundle/src/swbn/identity";
-import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
-import { DEV_ORIGINS } from "../apps/updates/dev-origins";
-import { hostKeeping } from "../runtime/live-workers/saved-hosts";
-import { removalOf } from "./remove-app";
-import { type DidMove, committedMoves, newestDid, appNamed } from "../apps/updates/identities";
-import { replaceBundle, verifySigned } from "../apps/install/install-bundle";
+import { getApp, listApps, updateApp } from "../records/store";
+import { movedFromOf, type AppSummary, type InstalledApp } from "../records/model";
+import { pinOf } from "../install/app-source";
+import { firstToday } from "../../platform/storage/daily";
+import { fileShellCount } from "../../platform/telemetry/error-filing";
+import { bootTarget, newPlacement, onLegacyLabel } from "../../runtime/sandbox/origins";
+import { hiddenBootFrame } from "../../runtime/sandbox/sandbox-frame";
+import { moveDeviceGrants } from "../../runtime/permissions/permissions";
+import { freeEverywhere, letGo } from "../updates/release-app-tabs";
+import { moveLiveFiles } from "../../files/livefile/records";
+import { canMoveTo, readDidDocument, updateFeedsFromDidDocument } from "../../../../../packages/app-bundle/src/swbn/identity";
+import { parseUpdateManifest, pickUpdate } from "../../../../../packages/app-bundle/src/swbn/updates";
+import { DEV_ORIGINS } from "../updates/dev-origins";
+import { hostKeeping } from "../../runtime/live-workers/saved-hosts";
+import { removalOf } from "../records/remove-app";
+import { type DidMove, committedMoves, newestDid, appNamed } from "../updates/identities";
+import { replaceBundle, verifySigned } from "../install/install-bundle";
 
 /**
  * The app `did` names now: the app here that runs as it or ran as it before (movedFrom), else the newest DID of its
@@ -200,7 +200,7 @@ async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" 
     if (!doc.reached) throw new Error(`Couldn't read ${to}'s document.`);
     const feed = updateFeedsFromDidDocument(doc.doc, to)[0];
     if (!feed) throw new Error(`${to}'s document names no update feed.`);
-    const { publishedFetch } = await import("../apps/updates/published");
+    const { publishedFetch } = await import("../updates/published");
     const listed = parseUpdateManifest(JSON.parse(new TextDecoder().decode(await publishedFetch("manifest", feed))), feed, DEV_ORIGINS);
     const entry = pickUpdate(listed, undefined);
     if (!entry) throw new Error(`${to}'s feed lists no build.`);

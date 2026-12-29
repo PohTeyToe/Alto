@@ -1,5 +1,5 @@
 import { equal, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
-import { readBundleMeta } from "../../lib/bundle-meta";
+import { readBundleMeta } from "../bundles/bundle-meta";
 import { committed, req, store } from "../../platform/storage/db";
 import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
@@ -8,7 +8,7 @@ import { manifestDid, readManifest } from "../../../../../packages/app-bundle/sr
 import { compareReleases, releaseLabel } from "../../../../../packages/app-bundle/src/swbn/release";
 import { bundleHash, verifyBundle, type VerifiedBundle } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { didSource, keepPin, pinRefuses } from "./app-source";
-import { removalLock, removalOf } from "../../lib/remove-app";
+import { removalLock, removalOf } from "../records/remove-app";
 import { type InstalledApp, movedFromOf, type UpdateState, type AppSource, type AppSummary, type Provenance, summarize, manifestFields, heldAfter } from "../records/model";
 import { type Opened, broughtMarks } from "./opened";
 import { addApp, readApps, appWithBundleId, notifyAppsChanged, getApp } from "../records/store";
@@ -135,7 +135,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { ope
 
 /** The app here that moved from this DID, as it moved (did-moves.ts): a build of the old DID installs nothing over it. */
 async function movedFrom(did: string): Promise<AppSummary | undefined> {
-  const { app } = await (await import("../../lib/did-moves")).movedApp(did);
+  const { app } = await (await import("../moves/did-moves")).movedApp(did);
   return app && app.bundleId !== did ? app : undefined;
 }
 

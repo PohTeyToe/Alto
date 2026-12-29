@@ -15,7 +15,7 @@ import { backendApp } from "../../runtime/backend/app";
 import { createLiveFile } from "../livefile/create";
 import { findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../livefile/records";
 import { appManifest } from "../../apps/bundles/manifest";
-import { mayListFiles } from "../../lib/public-apps";
+import { mayListFiles } from "../../apps/catalog/public-apps";
 import { dropTryFile } from "../../lib/try-list";
 import { CloudError } from "../../platform/cloud/request";
 import { loadAccount } from "../../account/session";

@@ -1,6 +1,6 @@
 import type { InstalledApp } from "../../../apps/records/model";
 import type { LiveFile } from "../../../files/livefile/records";
-import { CHAT_ENTRY } from "../../../lib/public-apps";
+import { CHAT_ENTRY } from "../../../apps/catalog/public-apps";
 import { watchAiGateway } from "../../../account/roles-account";
 import { giveTold } from "../../../agents/assistant/told";
 import { watchInstalled } from "../../../apps/install/app-install";

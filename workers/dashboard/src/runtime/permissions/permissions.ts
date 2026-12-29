@@ -648,7 +648,7 @@ export function dismissLimitNotice() {
 }
 
 /**
- * An app moved to another DID (src/lib/did-moves.ts): this device's grants, their scopes, signed-out tags and AI limit go from
+ * An app moved to another DID (src/apps/moves/did-moves.ts): this device's grants, their scopes, signed-out tags and AI limit go from
  * `from` to `to`, unless `to` has its own already. The account's (AI, notifications, providers) follow in the cloud,
  * which keeps them for the app under either DID (workers/cloud/identity/did/did-alias.ts).
  */

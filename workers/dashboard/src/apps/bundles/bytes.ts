@@ -2,7 +2,7 @@ import type { InstalledApp } from "../records/model";
 import { bundleHash, bytesHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { isSigned, parseSignedBundle, verifySignatures } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { limited } from "../../platform/cloud/answer-limit";
-import { hostSilent } from "../../lib/read-hosted";
+import { hostSilent } from "./read-hosted";
 
 /** The hash of the app's bundle (swbn/integrity.ts bytesHash): what the cloud, hosts and share links call a build. */
 export function appHash(app: Pick<InstalledApp, "bundleHash" | "bundle">): Promise<string> {

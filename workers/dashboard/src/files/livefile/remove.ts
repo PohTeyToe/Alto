@@ -5,7 +5,7 @@ import { ROLE_WORD, assistantNow } from "../../agents/assistant/assistant";
 import { accountNow } from "../../account/session";
 import { LIVE_FILES, META, HOME_HIDDEN, committed, req, store } from "../../platform/storage/db";
 import { setPinned } from "../../lib/pinned";
-import { CHAT_ENTRY, mayListFiles } from "../../lib/public-apps";
+import { CHAT_ENTRY, mayListFiles } from "../../apps/catalog/public-apps";
 import { canPublish } from "../../apps/catalog/publisher";
 import { publishing } from "../../developer/publishing";
 import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, allLiveFiles, listLiveFiles, getLiveFile, liveFilesOf } from "./records";

@@ -15,7 +15,7 @@ import type { LiveFile } from "../files/livefile/records";
 import { cloudSignIn } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import { classesOf, sandboxed, type Tried } from "../files/picker/picker";
-import { mayListFiles } from "./public-apps";
+import { mayListFiles } from "../apps/catalog/public-apps";
 import { dropTryFile, noteTryFile, tryFiles, type TryFile } from "./try-list";
 import { discardByDid } from "../runtime/live-workers/calls";
 

@@ -1,7 +1,7 @@
 // Alto's host for apps that move to another DID (AUI-1063; the document entries: packages/app-bundle/src/swbn/identity.ts).
 // An app's DID decides its origin and who signs it, so a move would let whoever holds the old did:web host hand every
 // install to another app. The host holds each move for 72 hours first, re-reading both documents, and devices follow
-// only what it commits (dashboard/src/lib/did-moves.ts): they already trust the host that serves them Alto.
+// only what it commits (dashboard/src/apps/moves/did-moves.ts): they already trust the host that serves them Alto.
 //
 //   (none)     watch(from): both documents point at each other now, the old one with its
 //              key's proof of the move (checkMove)                                     -> pending { to, since }
@@ -180,7 +180,7 @@ export class DidMoves extends DurableObject<Env> {
    */
   async propose(raw: unknown): Promise<DidMove | { state: "none"; why: string }> {
     const op = await verifyMoveOp(raw);
-    // Nor one to another did:key: an app made on a device moves there alone (dashboard/src/lib/device-moves.ts), and its
+    // Nor one to another did:key: an app made on a device moves there alone (dashboard/src/apps/moves/device-moves.ts), and its
     // DIDs, which nobody published, never come into the public list.
     if (!op || (op.to !== null && !canMoveTo(op.to))) throw new Error("Not a did:key's move op signed by its key (did, to, key, at, sig), to a DID with a document.");
     const from = op.did;
