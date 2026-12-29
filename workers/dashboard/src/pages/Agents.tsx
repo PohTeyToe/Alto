@@ -11,7 +11,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useCopy } from "alto-ui/use-copy";
 import { AppIcon } from "../components/AppIcon";
 import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../agents/sessions/BesideFiles";
-import { SignInAgain } from "../components/SignInAgain";
+import { SignInAgain } from "../account/sign-in/SignInAgain";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuWords } from "../components/Menu";

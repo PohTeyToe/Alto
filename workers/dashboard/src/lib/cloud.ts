@@ -30,7 +30,7 @@ import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, Gue
 import { fileName } from "./shown-name";
 import { forgetLeftDrafts } from "../drafts/drafts-left";
 import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson, pressedHere } from "./sign-in";
-import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
+import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "../account/sign-in/signing-out";
 import { ShellError } from "./shell-error";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */

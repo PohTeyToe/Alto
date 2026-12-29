@@ -11,7 +11,7 @@ import { DropToInstall } from "./install/DropToInstall";
 import { InstallLink } from "./install/InstallLink";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { serviceWorkers } from "../../sandbox/src/service-worker";
-import { signInProblem } from "./lib/sign-in-problem";
+import { signInProblem } from "./account/sign-in/sign-in-problem";
 import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./tabs/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
@@ -77,7 +77,7 @@ const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ defa
 const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ default: m.StoreInfo })));
 const FilePicker = lazy(() => import("./files/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./share/ShareSheet").then((m) => ({ default: m.ShareSheet })));
-const SignInProblem = lazy(() => import("./components/SignInProblem").then((m) => ({ default: m.SignInProblem })));
+const SignInProblem = lazy(() => import("./account/sign-in/SignInProblem").then((m) => ({ default: m.SignInProblem })));
 const PermissionPrompts = lazy(() => import("./permissions/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
 const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));
 const AgentBridge = lazy(() => import("./agents/tools/AgentBridge").then((m) => ({ default: m.AgentBridge })));

@@ -47,7 +47,7 @@ import { Icon } from "../components/Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
 import { ghostButton } from "../components/Button";
-import { SignInAgain } from "../components/SignInAgain";
+import { SignInAgain } from "../account/sign-in/SignInAgain";
 import { SESSION_APP } from "../agents/sessions/session-client";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { findTokens, panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "../components/looks";

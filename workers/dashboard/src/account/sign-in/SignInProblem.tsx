@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useAccount } from "../lib/cloud";
-import { signIn } from "../lib/sign-in";
-import { signInProblem } from "../lib/sign-in-problem";
-import { ConfirmDialog } from "./HomeSheets";
-import { useCloudSignIn } from "../lib/accounts";
-import { CLOUD_NAME } from "../lib/live-workers/model";
+import { useAccount } from "../../lib/cloud";
+import { signIn } from "../../lib/sign-in";
+import { signInProblem } from "./sign-in-problem";
+import { ConfirmDialog } from "../../components/HomeSheets";
+import { useCloudSignIn } from "../../lib/accounts";
+import { CLOUD_NAME } from "../../lib/live-workers/model";
 
 /** Says that a sign-in didn't finish, to someone who isn't signed in. */
 export function SignInProblem() {

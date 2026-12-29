@@ -7,7 +7,7 @@ import { personNow, signOut } from "./cloud";
 import { askSure } from "./delete-question";
 import { eraseOwn, openFrames } from "../sandbox/sandbox";
 import { sayWhile } from "./say";
-import { noteSigningOut } from "./signing-out";
+import { noteSigningOut } from "../account/sign-in/signing-out";
 
 /** Pages at once: each is a site of its own to load, beside the page the person sees. */
 const AT_ONCE = 3;

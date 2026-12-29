@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { renewSignIn } from "../lib/connections-account";
-import { Button, ghostButton } from "./Button";
-import { agentsError } from "./looks";
+import { renewSignIn } from "../../lib/connections-account";
+import { Button, ghostButton } from "../../components/Button";
+import { agentsError } from "../../components/looks";
 
 /** Sign in again for a connection whose sign-in stopped working: the new one takes the old one's place (renewSignIn).
  * `where`: the personal host it is on; none: Alto's. `over`: the sign-in is known to have ended, so it stands out. */
