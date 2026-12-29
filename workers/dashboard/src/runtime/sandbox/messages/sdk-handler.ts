@@ -3,7 +3,7 @@ import { getApp, type InstalledApp } from "../../../lib/apps";
 import { authorLine } from "../../../lib/publisher";
 import { backendApp, uploadedBuild } from "../../../lib/backend";
 import { appHash } from "../../../lib/hosted";
-import { accountNow, CloudError, driveChange, filesUnread, loadAccount } from "../../../lib/cloud";
+import { accountNow, CloudError, driveChange, loadAccount } from "../../../lib/cloud";
 import { CLOUD, parseLiveWorkerId } from "../../../lib/live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "../../live-workers/hosts";
 import { fileShellError } from "../../../lib/error-filing";
@@ -42,6 +42,7 @@ import { beginsInPage, signInFrom } from "../../../files/drafts/guest-files";
 import { moveToHost } from "../../../files/move-to-host";
 import { newOf } from "../../../files/create";
 import { createLiveText } from "../../../files/livefile/cloud";
+import { filesUnread } from "../../../files/listing/unread";
 
 /** Whether `liveWorker` is a file of this app's: the one it runs (`liveFile`), or another of its files the person has. */
 export const ownFile = async (appId: string, liveFile: LiveFile | undefined, liveWorker: string): Promise<boolean> =>

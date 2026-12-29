@@ -13,7 +13,6 @@ import type { Publishing } from "../../../cloud/apps/publishing/mint";
 import type { StorageUse } from "../../../cloud/files/storage/person-storage";
 import { CLOUD, type Role } from "./live-workers/model";
 import { dpopProof, dpopThumbprint, newDpopKey } from "../runtime/live-workers/host-client";
-import { signedOutOf } from "../runtime/live-workers/saved-hosts";
 import { forgetKeys } from "../platform/storage/kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
@@ -26,6 +25,7 @@ import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "../accoun
 import { signedInFetch, CloudError, cloudJson, readSoon, cloudAnswer } from "../platform/cloud/request";
 import { claimOpen } from "../files/drafts/cloud-drafts";
 import { noteUploaded } from "../apps/install/cloud-bundles";
+import { filesUnread } from "../files/listing/unread";
 
 export interface AccountUser {
   id: string;
@@ -793,21 +793,6 @@ export async function ownCloudTree(enough: Enough): Promise<{
     hostFolders: hostFolders(folders),
   };
 }
-
-/**
- * What to say when an answer needs what is on the hosts that didn't answer (`missing`, LiveWorkerList), or that refused this
- * shell's sign-in: it names them, for Alto's own pages only. An app gets other words (sandbox.ts told).
- */
-export const filesUnread = (missing: readonly string[] = [CLOUD]) => {
-  const signedOut = missing.filter(signedOutOf);
-  const off = missing.filter((h) => !signedOut.includes(h));
-  const names = off.map((h) => (h === CLOUD ? "the Alto cloud" : h));
-  const said = [
-    signedOut.length && `You're signed out of ${new Intl.ListFormat("en").format(signedOut)}.`,
-    off.length && `Alto can't reach ${names.join(" or ")} right now. Try again ${off.includes(CLOUD) ? "in a moment" : `when ${names.length > 1 ? "they're" : "it's"} on`}.`,
-  ];
-  return new CloudError("unreachable", said.filter(Boolean).join(" "));
-};
 
 /**
  * The file a path names (/<handle>/<folders>/<name>), for someone who may open it. Throws CloudError "not-found".

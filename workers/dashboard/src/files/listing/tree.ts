@@ -2,13 +2,14 @@ import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { signedOutOf } from "../../runtime/live-workers/saved-hosts";
 import { liveWorkerHosts, type LiveWorkerHost } from "../../runtime/live-workers/hosts";
 import { listApps, type AppSummary } from "../../lib/apps";
-import { filesUnread, dropCloudTreeCache } from "../../lib/cloud";
+import { dropCloudTreeCache } from "../../lib/cloud";
 import { getLiveFile, hiddenLiveWorkers, listLiveFiles, wentFromHere } from "../../lib/live-files";
 import { SO_FAR_MS } from "./partial-results";
 import type { FileHost } from "../location";
 import { type HomeFile, homeFiles, lastOpenedFirst, type HostFolder } from "./entries";
 import { type TrashFile, trashFiles } from "../trash/entries";
 import { type Listed, type CloudListed, askCloud, cloudWith, listHost, together, roundOf, goingRound, currentRound } from "./hosts";
+import { filesUnread } from "./unread";
 
 /** A host whose files aren't all in a listing: still being asked, or it couldn't be. */
 export type ListingState = "loading" | "unreachable" | "signed-out";

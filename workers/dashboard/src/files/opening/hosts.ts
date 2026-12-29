@@ -3,13 +3,14 @@ import { signedOutOf } from "../../runtime/live-workers/saved-hosts";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import type { InstalledApp } from "../../lib/apps";
 import { backendApp, liveWorkersByHost, type HostList } from "../../lib/backend";
-import { filesUnread, loadAccount } from "../../lib/cloud";
+import { loadAccount } from "../../lib/cloud";
 import { getLiveFile, liveFilesOf, appsOnHosts, updateLiveFile } from "../../lib/live-files";
 import { askWithout, tellOther, type WithoutQuestion } from "../../shell/home/home-question";
 import { firstPartyDids } from "../../../app-moves";
 import { DEVICE, hostInSentence } from "../location";
 import { liveFileForLiveWorker } from "./open-file";
 import { knownTrash } from "../trash/entries";
+import { filesUnread } from "../listing/unread";
 
 /** How long an opening app waits for a host before it goes by what this device knows (homeAt), or the person hears of it (goWithout) and can wait on or not. */
 const OPEN_WAIT_MS = 2_000;

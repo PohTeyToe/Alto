@@ -9,7 +9,7 @@ import { AppIcon } from "../../components/AppIcon";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/Icon";
 import type { InstalledApp } from "../../lib/apps";
-import { filesUnread, useAccount, type CloudFolder } from "../../lib/cloud";
+import { useAccount, type CloudFolder } from "../../lib/cloud";
 import { signIn } from "../../account/sign-in/sign-in";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { isServerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
@@ -34,6 +34,7 @@ import {
 } from "./picker";
 import { fileName } from "../../lib/shown-name";
 import { ghostButton } from "../../components/Button";
+import { filesUnread } from "../listing/unread";
 
 const pickerLabel = "picker-label text-ui text-muted-foreground";
 
