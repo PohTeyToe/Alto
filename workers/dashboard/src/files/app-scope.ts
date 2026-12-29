@@ -124,7 +124,7 @@ export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {
 export async function linksFor(did: string): Promise<Linkable[]> {
   const [{ files, states }, apps] = await Promise.all([loadFileTree(), listApps()]);
   if (states.get(CLOUD) === "unreachable") throw filesUnread();
-  // Chat's one file is the person's conversations. A link opens one only in Chat itself (pages/ChatOpen.tsx).
+  // Chat's one file is the person's conversations. A link opens one only in Chat itself (pages/chat-open.tsx).
   const chat = assistantNow();
   const chats = chat?.own ? files.find((f) => f.app.bundleId === chat.did && f.liveWorker && f.role === "owner") : undefined;
   return [

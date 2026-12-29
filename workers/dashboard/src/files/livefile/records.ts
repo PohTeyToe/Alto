@@ -47,7 +47,7 @@ export interface LiveFile {
   unmade?: true;
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
-  /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/AppView.tsx). */
+  /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/app-view.tsx). */
   theirs?: boolean;
   /** How it got here. */
   from: "home" | "link" | "file" | "new";

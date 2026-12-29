@@ -1,6 +1,6 @@
 // Drafts: files on the Alto cloud that are in none of the person's folders until they save them. Alto itself saves them,
 // for every app: ⌘S or Ctrl+S (in an app that does nothing with the key, sandbox.ts alto:save-key, or in the shell), the
-// Save over a draft's page (files/drafts/SaveBar.tsx), Share, and Move in Files.
+// Save over a draft's page (files/drafts/save-bar.tsx), Share, and Move in Files.
 import { useEffect, useState } from "react";
 import { getApp } from "../../apps/records/store";
 import type { InstalledApp } from "../../apps/records/model";
@@ -84,7 +84,7 @@ export async function takeBlank(app: InstalledApp): Promise<string | undefined> 
   }
 }
 
-/** What asks to sign in to keep a draft made without an account (GuestDraft.tsx). */
+/** What asks to sign in to keep a draft made without an account (guest-draft.tsx). */
 export const KEEP = "alto:keep-draft";
 const askToKeep = (id: string) => void window.dispatchEvent(new CustomEvent(KEEP, { detail: id }));
 

@@ -1,4 +1,4 @@
-// The drafts made in this browser without an account that a person said "not now" about (files/drafts/GuestDrafts.tsx): they
+// The drafts made in this browser without an account that a person said "not now" about (files/drafts/guest-drafts.tsx): they
 // aren't asked about them again. Each person's own answer: another who signs in here, maybe whoever made them, is asked
 // too. It goes with their sign-out (account/sign-in/sign-out.ts signOut).
 

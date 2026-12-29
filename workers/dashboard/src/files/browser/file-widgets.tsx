@@ -1,4 +1,4 @@
-// The files Home shows as widgets (pages/Dashboard.tsx; shell/home/layout.ts HomePin), themselves: each is the file in its own
+// The files Home shows as widgets (pages/dashboard.tsx; shell/home/layout.ts HomePin), themselves: each is the file in its own
 // app, read-only, in a frame of its own (runtime/sandbox/inline-frames.ts showFileIn), small, so a board or a page is seen whole.
 //
 // The frames are laid over their widgets' cards, as a page one app shows of another's is laid over its slot (runtime/sandbox/embeds.ts),
@@ -28,7 +28,7 @@ export interface FileWidget {
 
 /** How much smaller than a page each size's frame is drawn (.widget-frame's --k). */
 export const WIDGET_SCALE = { small: 0.34, medium: 0.42, large: 0.5 };
-/** A widget's sizes, as its menu has them (MenuParts.tsx MenuChoices). */
+/** A widget's sizes, as its menu has them (menu-parts.tsx MenuChoices). */
 export const WIDGET_SIZES = [
   { value: "small", label: "Small widget", icon: "square" },
   { value: "medium", label: "Medium widget", icon: "rectangular" },
@@ -94,7 +94,7 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
     const slot = document.querySelector<HTMLElement>(`[${WIDGET_SLOT}="${CSS.escape(widget.key)}"]`);
     const place = () => {
       const layer = el.parentElement!.getBoundingClientRect();
-      // In Home's own pixels: in all tabs it is on its card, scaled down (AllTabs.tsx).
+      // In Home's own pixels: in all tabs it is on its card, scaled down (all-tabs.tsx).
       const k = layer.width / el.parentElement!.offsetWidth || 1;
       const at = slot?.getBoundingClientRect();
       if (!at || !at.width || paused) return void (el.hidden = true);
