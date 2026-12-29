@@ -430,6 +430,10 @@ const coarse = matchMedia("(pointer: coarse)");
 /** Too narrow for anything beside the column (styles.css). */
 const narrow = matchMedia("(max-width: 720px)");
 const newId = () => `b${Math.random().toString(36).slice(2, 12)}`;
+/** A template as an edit to a page with nothing on it: its name, its icon and its writing. */
+const fromTemplate = (t: Template): Edit => ({ title: t.name, icon: t.icon, ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }), ...diff([], templateBlocks(t).map((b) => ({ id: newId(), ...b }))) });
+/** The template the address names, as Alto's start page asks for one (the manifest's alto.templates). */
+const templateAsked = () => TEMPLATES.find((t) => t.name === new URLSearchParams(location.search).get("template"));
 
 /** What a page's cover is picked from, and under it whether the cover flows. */
 function Covers({ value, motion, onPick, onMotion }: { value: string; motion: boolean; onPick: (cover: string) => void; onMotion: (motion: boolean) => void }) {
@@ -1823,19 +1827,17 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
    */
   function start(t: Template, anew = templates === "new") {
     setTemplates(false);
-    const made = templateBlocks(t);
-    if (anew || !blank || !canEdit) return onMake({ title: t.name, icon: t.icon, ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }), ...diff([], made.map((b) => ({ id: newId(), ...b }))) });
-    editor?.fill(made, { ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }) });
+    if (anew || !blank || !canEdit) return onMake(fromTemplate(t));
+    editor?.fill(templateBlocks(t), { ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }) });
   }
 
   // Opened from Alto's start page to begin from a template (the manifest's alto.templates), a page with nothing on it is filled in once it can be written on. The address
   // forgets it first, so a page emptied later isn't filled again as it reloads.
   useEffect(() => {
     const asked = () => {
-      const name = new URLSearchParams(location.search).get("template");
-      if (name === null || !editor || !canEdit) return;
+      if (!new URLSearchParams(location.search).has("template") || !editor || !canEdit) return;
+      const picked = templateAsked();
       history.replaceState(history.state, "", location.pathname);
-      const picked = TEMPLATES.find((t) => t.name === name);
       if (picked && blank) start(picked, false);
     };
     asked();
@@ -2282,9 +2284,11 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
                 {commenting}
                 <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => show(settings ? undefined : "settings")} />
               </div>
-              <p className="pill is-words">
-                <span>View only</span>
-              </p>
+              {!shownInside() && (
+                <p className="pill is-words">
+                  <span>View only</span>
+                </p>
+              )}
             </>
           )}
           {/* Who has the page open now, and Alto's Share sheet, in one pill at the bar's end. First the faces of who is
@@ -2766,6 +2770,19 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   );
 }
 
+/** A template as the page it makes, for a card of it on Alto's start page: only to look at, and no file's. */
+function TemplatePage({ template, onSettled }: { template: Template; onSettled: () => void }) {
+  const [state] = useState((): State => {
+    const page = emptyPage();
+    apply(page, fromTemplate(template));
+    return { ...page, comments: [], peers: [] };
+  });
+  const editor = useRef<Editor>(undefined);
+  useEffect(onSettled, [onSettled]);
+  const none = () => {};
+  return <Sheet file={`template:${template.name}`} state={state} canEdit={false} people={[]} onMembers={none} cursors={[]} onWhere={none} who={(id) => ({ id, me: false })} self={{ id: "", me: true }} send={async () => false} onComment={none} onResolve={none} onUncomment={none} onRecomment={none} onReact={none} say={none} onDuplicate={none} onDelete={none} onMake={none} onChange={async () => {}} onShare={none} editor={editor} />;
+}
+
 /** The page's shape while it is on its way: what was over its title, its title and its blocks, each where it will be. */
 function Wait({ shape }: { shape?: Shape }) {
   const [prefs] = usePrefs();
@@ -2871,6 +2888,8 @@ function App() {
       <SkeletonReveal loading={!shown?.problem && !settled} skeleton={<Wait shape={shape} />}>
         {shown?.worker ? (
           <Page worker={shown.worker} onSettled={settle} />
+        ) : shown?.template ? (
+          <TemplatePage template={shown.template} onSettled={settle} />
         ) : (
           shown?.problem && (
             <div className="alone" role="alert">
@@ -2883,11 +2902,14 @@ function App() {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks. `onFile`: which it is, as soon as that is known. */
-async function start(onFile: (id: string) => void): Promise<{ worker?: LiveWorker; problem?: string }> {
+/** The file Alto opened the app on, or one the person picks; with none, in a card of Alto's, the template it asks to see. `onFile`: which it is, as soon as that is known. */
+async function start(onFile: (id: string) => void): Promise<{ worker?: LiveWorker; template?: Template; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Pages" }))?.ids[0];
+    id = (await alto.liveFile())?.actor;
+    const template = !id && shownInside() && templateAsked();
+    if (template) return { template };
+    id ??= (await alto.files.open({ kind: "Pages" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Pages from Alto. (${errorText(e)})` };
   }
