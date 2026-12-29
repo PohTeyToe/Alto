@@ -43,6 +43,7 @@ import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";
 import { SignedOut } from "../src/auth.ts";
 import { configDir } from "../src/config.ts";
 import { installedDir } from "../src/edition.ts";
+import { printable } from "../src/remote.ts";
 import { DEFAULT_SITE, OLD_SITE, signedInSite, siteOf } from "../src/site.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../app-bundle/src/swbn/release.ts";
 
@@ -68,7 +69,7 @@ let keepAlive = false;
 
 function die(message) {
   if (keepAlive) throw new Error(message);
-  console.error(message);
+  console.error(printable(message));
   process.exit(1);
 }
 
@@ -597,7 +598,7 @@ async function publish(target, opts) {
   const { floor, feeds = [] } = (await checkDidCors(did)) ?? {};
   // Copies follow the DID document's feed (identity.ts followedFeed): alto.update only when it names none.
   if (feeds.length && update !== undefined && feeds[0] !== update) {
-    console.error(`Warning: ${did}'s DID document names the feed ${feeds[0]}, which copies follow, not alto.update (${update}). List the same one in both, or upload to the DID's.`);
+    console.error(printable(`Warning: ${did}'s DID document names the feed ${feeds[0]}, which copies follow, not alto.update (${update}). List the same one in both, or upload to the DID's.`));
   }
   const name = String(slot).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
   const outDir = pathArg(opts.out);
@@ -1150,7 +1151,7 @@ async function dev(target, opts) {
       const why = error instanceof Error ? error.message.split("\n")[0] : String(error);
       server.fail(why);
       if (json) tell({ error: why });
-      console.error(`\nNot built: ${why}`);
+      console.error(printable(`\nNot built: ${why}`));
       console.error("Open dev pages keep the last good build. Watching for changes…");
     } finally {
       first = false;
