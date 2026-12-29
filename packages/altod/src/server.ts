@@ -743,11 +743,12 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       // Once per build and one at a time, as a name's first read takes its whole bundle.
       const names = new Map<string, string | undefined>();
       for (const hash of new Set(rows.map((f) => f.build))) names.set(hash, await buildName({ store, dataDir }, hash));
+      const builds = new Map([...names].map(([hash, name]) => {
+        const bundle = bundleUrl(hash);
+        return [hash, { name, src: store.build(hash)?.record.update ?? bundle, bundle }];
+      }));
       return json({
-        files: rows.map((f) => {
-          const build = store.build(f.build);
-          return { ...entry(f), app: { did: f.did, name: names.get(f.build), src: build?.record.update ?? bundleUrl(f.build), bundle: bundleUrl(f.build) } };
-        }),
+        files: rows.map((f) => ({ ...entry(f), app: { did: f.did, ...builds.get(f.build)! } })),
       });
     }
     // The owner's agents (agents.ts).
