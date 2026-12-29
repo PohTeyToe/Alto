@@ -72,9 +72,11 @@ export function VideoDialog({ onClose }: { onClose: () => void }) {
                 <IconSwap name={small ? "picture-in-picture-exit" : "picture-in-picture-on"} />
               </IconButton>
             )}
-            <IconButton label={full ? "Exit full screen" : "Full screen"} tip={full ? "Exit full screen" : "Full screen"} onClick={fullScreen}>
-              <IconSwap name={full ? "arrow-shrink-01" : "arrow-expand-01"} />
-            </IconButton>
+            {fullScreen && (
+              <IconButton label={full ? "Exit full screen" : "Full screen"} tip={full ? "Exit full screen" : "Full screen"} onClick={fullScreen}>
+                <IconSwap name={full ? "arrow-shrink-01" : "arrow-expand-01"} />
+              </IconButton>
+            )}
           </div>
         </div>
       </SkeletonReveal>

@@ -31,11 +31,19 @@ export function Film({ src, poster, label, name }: { src: string; poster: string
   const time = (s: number) => clock(s / speed);
   // In a card, it stops once another is in its place, but not in a window of its own. The card is what is watched, as the player leaves it for a full screen.
   useEffect(() => {
-    const card = video.current!.closest("article");
+    const film = video.current!;
+    const card = film.closest("article");
     if (!card) return;
-    const seen = new IntersectionObserver(([entry]) => entry!.isIntersecting || inWindow(video.current) || video.current?.pause(), { root: card.closest(".carousel-view") });
+    let front = true;
+    const stop = () => front || inWindow(film) || film.pause();
+    // Less than half of it: beside the card in its place a phone still shows its edge.
+    const seen = new IntersectionObserver((told) => ((front = told.at(-1)!.intersectionRatio >= 0.5), stop()), { root: card.closest(".carousel-view"), threshold: 0.5 });
     seen.observe(card);
-    return () => seen.disconnect();
+    film.addEventListener("leavepictureinpicture", stop);
+    return () => {
+      seen.disconnect();
+      film.removeEventListener("leavepictureinpicture", stop);
+    };
   }, [video]);
   return (
     // The arrow keys are the scrubber's here, not the cards'.
@@ -69,7 +77,7 @@ export function Film({ src, poster, label, name }: { src: string; poster: string
             </Item>
           </Menu>
           {smallWindow && <IconButton icon={small ? PictureInPictureExitIcon : PictureInPictureOnIcon} swap label={small ? "Exit picture in picture" : "Picture in picture"} side="top" onClick={smallWindow} />}
-          <IconButton icon={full ? ArrowShrink01Icon : ArrowExpand01Icon} swap label={full ? "Exit full screen" : "Full screen"} side="top" onClick={fullScreen} />
+          {fullScreen && <IconButton icon={full ? ArrowShrink01Icon : ArrowExpand01Icon} swap label={full ? "Exit full screen" : "Full screen"} side="top" onClick={fullScreen} />}
         </Glass>
       </div>
     </div>

@@ -64,7 +64,8 @@
   right: calc(var(--edge, 0px) - 20px);
   left: auto;
 }
-.is-large > .glass-btn:has(> [data-disabled]) {
+/* Not while the keyboard is on it: hidden, it would lose the focus. */
+.is-large > .glass-btn:has(> [data-disabled]:not(:focus-visible)) {
   visibility: hidden;
   opacity: 0;
 }

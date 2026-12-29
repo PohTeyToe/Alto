@@ -7,6 +7,7 @@ const REST_MS = 1200;
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 type Phone = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+const ON_PHONE = typeof HTMLVideoElement !== "undefined" && "webkitEnterFullscreen" in HTMLVideoElement.prototype && !document.documentElement.requestFullscreen;
 
 /** Whether `video` is in the browser's small window, over every other. */
 export const inWindow = (video: Element | null) => !!video && document.pictureInPictureElement === video;
@@ -62,15 +63,22 @@ export function useFilm() {
 
   // It starts by itself; where the browser won't let it, it waits under Play. One left in its small window ends as this one starts.
   useEffect(() => {
-    if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => {});
+    const other = document.pictureInPictureElement as HTMLVideoElement | null;
+    if (!other) return;
+    // Leaving the window alone doesn't stop it.
+    other.pause();
+    void document.exitPictureInPicture().catch(() => {});
   }, []);
   useEffect(() => void video.current?.play().catch(() => setPlaying(false)), []);
 
   // As it plays or pauses, the keyboard goes from what leaves to what comes: to Play in the middle, or to the bar's first
-  // button. On a control that stays it stays too.
+  // button. On a control that stays it stays too, and once the player is there, wherever else on the page it is.
+  const began = useRef(false);
   useEffect(() => {
     const now = document.activeElement;
-    if (player.current?.contains(now) && !now!.closest("[inert]")) return;
+    const inside = player.current?.contains(now);
+    if (inside ? !now!.closest("[inert]") : began.current && now && now !== document.body) return;
+    began.current = true;
     (playing ? bar.current?.querySelector("button") : play.current)?.focus({ preventScroll: true });
   }, [playing]);
 
@@ -128,12 +136,12 @@ export function useFilm() {
   const goAt = (to: number) => {
     if (video.current) video.current.playbackRate = to;
   };
-  const fullScreen = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else if (player.current?.requestFullscreen) void player.current.requestFullscreen().catch(() => {});
-    // An iPhone fills its screen with a video alone, in its own player.
-    else (video.current as Phone | null)?.webkitEnterFullscreen?.();
-  };
+  /** Undefined where the page may not fill the screen, as in an app's frame. An iPhone fills it with a video alone, in its own player. */
+  const fullScreen = document.fullscreenEnabled
+    ? () => void (document.fullscreenElement ? document.exitFullscreen() : player.current?.requestFullscreen())?.catch(() => {})
+    : ON_PHONE
+      ? () => (video.current as Phone | null)?.webkitEnterFullscreen?.()
+      : undefined;
 
   /** Undefined where the browser has no such window for a page to open. */
   const smallWindow = document.pictureInPictureEnabled
