@@ -1,0 +1,124 @@
+// A blueprint's history (/b/<id>/history) and single version diff (/b/<id>/v/<n>), plus removing and restoring it.
+import { Button } from "alto-ui";
+import { DiffRows, lineDiff } from "alto-ui/diff";
+import { errorText } from "alto-ui/error-text";
+import { useMemo } from "react";
+import { Colophon, go, Header, isOwner, Link, post, Quiet, Row, Screen, Section, Time } from "./page";
+import type { HistoryShown, Shown } from "./routes";
+import { patchHistory } from "./state";
+
+/** You remove a blueprint (it leaves the list at once, and its versions stay), or restore a removed one. */
+async function onBlueprint(id: string, action: "remove" | "restore", version?: number) {
+  patchHistory({ busy: true, failed: undefined });
+  try {
+    await post(`/blueprints/${id}/${action}`, version === undefined ? {} : { version });
+    go(action === "remove" ? "/" : `/b/${id}`, true);
+  } catch (e) {
+    patchHistory({ busy: false, failed: errorText(e) });
+  }
+}
+
+export function HistoryScreen({ s }: { s: HistoryShown }) {
+  const { id, page: data, closed } = s;
+  const title = data.blueprint?.title ?? id;
+  const notTaken = closed.filter((p) => p.status === "rejected" || p.status === "withdrawn");
+  return (
+    <Screen header={<Header title={title} back={`/b/${id}`} />}>
+      <Section title="Versions">
+        {data.history.map((v) => (
+          <Row
+            key={v.version}
+            to={`/b/${id}/v/${v.version}`}
+            title={v.removed ? `Version ${v.version}: removed` : `Version ${v.version}`}
+            line={v.reason || undefined}
+            meta={
+              <>
+                {v.by ? `${v.by} · ` : ""}
+                <Time at={v.at} />
+              </>
+            }
+          />
+        ))}
+      </Section>
+      {notTaken.length > 0 && (
+        <Section title="Not taken" quiet>
+          {notTaken.map((p) => (
+            <Row
+              key={p.id}
+              to={`/b/${id}?p=${p.id}`}
+              line={p.reason}
+              meta={
+                <>
+                  {`${p.by} · ${p.status === "rejected" ? "rejected" : "withdrawn"} `}
+                  <Time at={p.decided ?? p.updated} />
+                </>
+              }
+            />
+          ))}
+        </Section>
+      )}
+      {data.blueprint && data.removed && isOwner() && (
+        <div className="mt-2 flex flex-col items-start gap-2">
+          <Button variant="outline" disabled={s.busy} onClick={() => void onBlueprint(id, "restore")}>
+            {s.busy ? "Restoring" : "Restore"}
+          </Button>
+          {s.failed && <p className="text-sm text-destructive">{s.failed}</p>}
+        </div>
+      )}
+      {data.blueprint && !data.removed && isOwner() && (
+        <div className="mt-2">
+          {s.removing ? (
+            <div className="flex flex-col gap-2.5 rounded-surface border p-3.5">
+              <p>{`Remove ${title}? It leaves your list, and you can restore it here.`}</p>
+              {s.failed && <p className="text-sm text-destructive">{s.failed}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="destructive" disabled={s.busy} className="max-sm:flex-1" onClick={() => void onBlueprint(id, "remove", data.blueprint?.version)}>
+                  {s.busy ? "Removing" : "Remove"}
+                </Button>
+                <Button variant="outline" className="max-sm:flex-1" onClick={() => patchHistory({ removing: false, failed: undefined })}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button variant="ghost" className="-ml-2.5 text-muted-foreground" onClick={() => patchHistory({ removing: true, failed: undefined })}>
+              Remove this blueprint
+            </Button>
+          )}
+        </div>
+      )}
+    </Screen>
+  );
+}
+
+export function VersionScreen({ s }: { s: Extract<Shown, { name: "version" }> }) {
+  const { id, version, page: data } = s;
+  const meta = data.history.find((v) => v.version === version);
+  const lines = useMemo(() => lineDiff(data.previous ?? "", data.text ?? ""), [data.previous, data.text]);
+  return (
+    <Screen header={<Header title={`${data.blueprint?.title ?? id}, version ${version}`} back={`/b/${id}/history`} />}>
+      {meta && (
+        <Colophon top>
+          {meta.reason ?? ""}
+          {meta.by ? ` · ${meta.by} · ` : " · "}
+          <Time at={meta.at} />
+          {meta.proposal ? " · " : ""}
+          {meta.proposal ? (
+            <Link to={`/b/${id}?p=${meta.proposal}`} className="underline underline-offset-2">
+              its conversation
+            </Link>
+          ) : (
+            ""
+          )}
+        </Colophon>
+      )}
+      {lines ? (
+        <div className="overflow-hidden rounded-surface border">
+          <DiffRows lines={lines} />
+        </div>
+      ) : (
+        <Quiet>Too large to show as a diff.</Quiet>
+      )}
+    </Screen>
+  );
+}
