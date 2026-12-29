@@ -214,6 +214,9 @@ const REPEAT_MS = 60_000;
 /** Distinct reports one tab files; past it, new ones aren't. */
 const MAX_KEPT = 500;
 
+/** A browser's notice that a size change is handled a frame later, in its two wordings: no error of anybody's, so never filed. */
+const RESIZE_NOTICE = /^ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)\.?$/;
+
 /**
  * Files reports, each app's code and message once: the first within FIRST_MS, batched by where it goes; repeats
  * only bump a count, sent at most once every REPEAT_MS. `send` failing drops the batch. `flushNow` sends everything
@@ -286,7 +289,7 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Pr
   };
   const file = (dest: ErrorDest, raw: unknown) => {
     const report = cleanReport(raw);
-    if (!report) return;
+    if (!report || RESIZE_NOTICE.test(report.message)) return;
     const key = JSON.stringify([dest.host, dest.app, dest.version, report.code, report.message]);
     const now = Date.now();
     const e = seen.get(key);
