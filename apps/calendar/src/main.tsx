@@ -1,6 +1,6 @@
-// Calendar's page: today's events and the next two weeks', from this app's LiveWorker (backend/src/index.ts), called straight from this page (../../shared/direct.ts), which
+// Calendar's page: today's events and the next two weeks', from this app's LiveWorker, called straight from this page, which
 // reads your Google Calendar through its publisher's Google OAuth client or your own; this page never sees a token.
-// Sign in with Google is the host's (apps/shared/google/sign-in.tsx: liveWorker.oauth(googleCalendar)), as Mail's is. Read-only. Drawn with alto-ui:
+// Sign in with Google is the host's (liveWorker.oauth(googleCalendar)), as Mail's is. Read-only. Drawn with alto-ui:
 // quiet, nothing moves.
 import "./styles.css";
 import { alto, type LiveWorker } from "@alto-os/sdk";
