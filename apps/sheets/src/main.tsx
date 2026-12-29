@@ -56,6 +56,7 @@ import {
   DEFAULT_WIDTH,
   display,
   evaluate,
+  isFormula,
   MAX_COLS,
   MAX_ROWS,
   MAX_WIDTH,
@@ -70,6 +71,7 @@ import {
   pointAfter,
   rangeAfter,
   rangeText,
+  references,
   rowAfter,
   rowsMoved,
   sameCell,
@@ -86,6 +88,7 @@ import {
   type Format,
   type Moves,
   type Range,
+  type RowMove,
   type Snapshot,
   type Values,
 } from "../shared/sheet";
@@ -121,7 +124,7 @@ type Pos = { r: number; c: number };
  * (`gone`) and the formulas that read them (`mend`: by address, as the opposite move leaves each and as it was).
  */
 type Step =
-  | { kind: "cells"; before: Snapshot; after: Snapshot }
+  | { kind: "cells"; before: Snapshot; after: Snapshot; n: number }
   | { kind: "sort"; before: Snapshot; after: Snapshot; g: Range; region: Snapshot; n: number }
   | { kind: "rows"; at: number; count: number; n: number; gone: Snapshot; mend: Record<string, { now: string; was: string }> };
 /**
@@ -147,6 +150,17 @@ const COPY_ID = "application/x-alto-sheets-copy";
 
 function* each(g: Range): Generator<Pos> {
   for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) yield { r, c };
+}
+
+/** A saved formula's references follow row changes too. A sort doesn't tell us where the rows it sorted went. */
+function cellAfter(cell: Cell | null, since: RowMove[]) {
+  if (!since.length || !cell || !isFormula(cell.input)) return cell;
+  let input = cell.input;
+  for (const move of since) {
+    if ("count" in move) input = rowsMoved(input, move.at, move.count);
+    else if (references(input).some((g) => g.r1 <= move.to && g.r2 >= move.at)) return undefined;
+  }
+  return { ...cell, input };
 }
 
 /**
@@ -417,7 +431,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       after[key] = next ?? null;
     }
     if (!Object.keys(after).length) return;
-    track(as ? as(before, after) : { kind: "cells", before, after }, send());
+    track(as ? as(before, after) : { kind: "cells", before, after, n: moves.n }, send());
   }
 
   /** The non-empty cells in `g` now, with `changed` over them. */
@@ -504,17 +518,22 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     redraw();
     if (!step) return;
     if (step.kind !== "cells") return replayWhole(step, back, to);
-    const [want, put] = back ? [step.after, step.before] : [step.before, step.after];
+    const since = movesSince(moves, step.n);
+    if (!since) return setProblem("The sheet no longer has the row moves needed to find those cells.");
     const changes: Changes = {};
-    const applied: Extract<Step, { kind: "cells" }> = { kind: "cells", before: {}, after: {} };
-    for (const key of Object.keys(want)) {
-      if (!sameCell(cells[key], want[key])) continue;
-      changes[key] = asChange(put[key]);
-      applied.before[key] = step.before[key];
-      applied.after[key] = step.after[key];
+    const applied: Extract<Step, { kind: "cells" }> = { kind: "cells", before: {}, after: {}, n: moves.n };
+    for (const key of Object.keys(step.before)) {
+      const at = addrAfter(key, since);
+      if (!at) continue;
+      const before = cellAfter(step.before[key], since);
+      const after = cellAfter(step.after[key], since);
+      if (before === undefined || after === undefined || !sameCell(cells[at], back ? after : before)) continue;
+      changes[at] = asChange(back ? before : after);
+      applied.before[at] = before;
+      applied.after[at] = after;
     }
     if (!Object.keys(changes).length) {
-      setProblem(`Someone changed those cells since, so there's nothing of yours to ${back ? "undo" : "redo"} there.`);
+      setProblem(`Those cells changed or can no longer be found, so there's nothing of yours to ${back ? "undo" : "redo"} there.`);
       return;
     }
     to.current.push(applied);
