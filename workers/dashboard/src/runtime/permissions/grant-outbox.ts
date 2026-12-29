@@ -23,7 +23,7 @@ type Policy = AiDecision | ConnectionPolicy | PushPolicy;
 /**
  * `at`: when the person made the change, on this device's clock. It goes with this device's clock as it is sent, and
  * the cloud compares times only on its own clock: the change's age on this one, taken from the cloud's now
- * (workers/cloud/shell-entry.ts decidedAt). So a clock that runs ahead or behind doesn't change which decision wins.
+ * by `decidedAt`. So a clock that runs ahead or behind doesn't change which decision wins.
  * `error`: why the last try failed; `refused`: the account answered it with a no, rather than being out of reach.
  */
 export type Op = { id: string; account: string; did: string; cap: AccountCap; at?: number; /** Its place among this device's decisions. */ seq?: number; error?: string; refused?: boolean } & (
