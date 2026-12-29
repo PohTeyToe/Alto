@@ -337,10 +337,10 @@ function DesktopAgents({ host }: { host: string | undefined }) {
   useEffect(() => {
     if (isOwn) navigate(THIS_MAC_PATH, { replace: true });
   }, [isOwn, navigate]);
-  const tab = (name: string, online: boolean) => (
+  const tab = (name: ReactNode, online: boolean) => (
     <span className="inline-flex items-center gap-2">
       <span className={online ? `${agentsDot} on [&.agents-dot]:bg-[#22a06b]` : agentsDot} aria-label={online ? "Online" : "Offline"} />
-      <Name>{name}</Name>
+      {name}
     </span>
   );
   return (
@@ -352,7 +352,7 @@ function DesktopAgents({ host }: { host: string | undefined }) {
         className="px-4 pb-2 border-b border-b-border"
         items={[
           { value: THIS_MAC, label: tab("This Mac", !!own?.online) },
-          ...others.map((h) => ({ value: h.id, label: tab(h.name, h.online) })),
+          ...others.map((h) => ({ value: h.id, label: tab(<Name>{h.name}</Name>, h.online) })),
           ...(some ? [{ value: NO_HOST, label: "On no host" }] : []),
         ]}
         value={at}
@@ -1071,7 +1071,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           ) : (
             <h1>
               {ended ? (
-                s.name
+                <Name>{s.name}</Name>
               ) : (
                 <button className="agents-name inline-flex items-center gap-2 max-w-full p-0 border-0 [background:none] text-inherit [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-start wrap-anywhere cursor-text [&.agents-name]:[&_svg]:flex-none [&_svg]:text-muted-foreground [&_svg]:opacity-0 [&_svg]:[transition:opacity_120ms] [&:is(:hover,_:focus-visible)_svg]:opacity-100" title="Rename" onClick={() => setRenaming(true)}>
                   <Name>{s.name}</Name>

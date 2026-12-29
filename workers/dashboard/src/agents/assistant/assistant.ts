@@ -65,6 +65,8 @@ const PAGES: Readonly<Record<string, Glance>> = {
   "page-agents": altoPage("Agents"),
   "page-apps": altoPage("Apps"),
 };
+/** Whether what it sees is one of Alto's own pages, whose name is a word like any other (Home). */
+export const seesAltoPage = (context: Glance["context"]) => Object.values(PAGES).some((page) => page.context === context);
 
 /**
  * What `assistant` sees of tab `id`, the one in front (the main window's): its app, its file's name, a draft it may change,

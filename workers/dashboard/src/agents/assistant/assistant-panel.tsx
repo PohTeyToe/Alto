@@ -19,7 +19,7 @@ import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/place-gone-not
 import { addRoleApp } from "../../apps/catalog/catalog";
 import { CHAT_ENTRY } from "../../lib/public-apps";
 import { HistoryButton } from "./history-button";
-import { front as newFront, useGlance, type Assistant, type Glance } from "./assistant";
+import { front as newFront, seesAltoPage, useGlance, type Assistant, type Glance } from "./assistant";
 import { useAccount } from "../../account/session";
 import type { AppAgentSession } from "../sessions/agent-start";
 import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../sessions/file-agents";
@@ -80,7 +80,7 @@ function Sees({ glance: { context, selection }, inside }: { glance: Glance; insi
       <span className="flex-none">{inside ? "In" : "Sees"}</span>
       {context ? (
         <>
-          <bdi className="min-w-0 overflow-hidden text-ellipsis text-ink"><Name>{context.file?.name ?? context.app.name}</Name></bdi>
+          <bdi className="min-w-0 overflow-hidden text-ellipsis text-ink">{seesAltoPage(context) ? context.app.name : <Name>{context.file?.name ?? context.app.name}</Name>}</bdi>
           {/* What the app in front calls it: its words, so they end before Alto's do. */}
           {selection && (
             <>

@@ -9,6 +9,7 @@ import { signIn } from "../account/sign-in/sign-in";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import type { AdminChangeView, AdminRole } from "../../../cloud/identity/accounts/admin-changes";
 import { useCloudSignIn } from "../account/identity/host-accounts";
+import { Name } from "../components/file-name";
 import { ShellError } from "../lib/shell-error";
 
 // /admin/share/<id>: an admin of Alto confirms, with their passkey, a change of who somebody's file or an app's key is
@@ -160,7 +161,7 @@ export function AdminShare() {
           <span>
             {appName && (
               <>
-                <strong>{appName}</strong>
+                <strong><Name>{appName}</Name></strong>
                 <br />
               </>
             )}
@@ -169,11 +170,11 @@ export function AdminShare() {
         </li>
         <li>
           <span>Owner</span>
-          <strong>{owner ? `@${owner}` : "Someone with no handle"}</strong>
+          <strong>{owner ? <Name>@{owner}</Name> : "Someone with no handle"}</strong>
         </li>
         <li>
           <span>Person</span>
-          <strong>@{person}</strong>
+          <strong><Name>@{person}</Name></strong>
         </li>
         {was && (
           <li>
