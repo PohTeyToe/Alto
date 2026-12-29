@@ -16,6 +16,7 @@
 // said for this app (AiAccount instead): each call carries that (AI_INSTEAD_HEADER). One the holder refuses for it
 // ("other-provider") is noted, for the shell to ask as the call fails, or once the app is next opened (insteadOf).
 // Alto's built-in AI, which only has Claude, asks the same way before it answers for another provider (builtInRefuses).
+import type { CloudExports } from "./platform/rpc";
 import { appRunner, appStore, storageDid } from "./identity/did/did-alias";
 import { fail } from "./answers";
 import { readRequestCapped } from "./platform/bodies";
@@ -29,7 +30,7 @@ import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import type { Deployed } from "./apps/deployment/deploy";
 
 /** The person's roles, as their Workspace keeps them. */
-export function rolesOf(exports: any, user: string): Promise<RolesState> {
+export function rolesOf(exports: CloudExports, user: string): Promise<RolesState> {
   return exports.Workspace.getByName(user).roles();
 }
 
@@ -38,7 +39,7 @@ export function rolesOf(exports: any, user: string): Promise<RolesState> {
  * declares the role (alto.roles), and one that may hold it (mayHoldRole, lacksHome). Answers the roles after, or a
  * refusal.
  */
-export async function pickHolder(exports: any, user: string, role: unknown, app: unknown): Promise<RolesState | Response> {
+export async function pickHolder(exports: CloudExports, user: string, role: unknown, app: unknown): Promise<RolesState | Response> {
   if (!isRole(role)) return fail("bad-role", "Name a role Alto knows, like ai-gateway.", 400);
   const workspace = exports.Workspace.getByName(user);
   if (app === null) return workspace.setRole(role, null);
@@ -62,7 +63,7 @@ const NO_FILE = (message: string) =>
  * as it is, but for the platform's headers. With no home file: undefined.
  */
 export async function toHome(
-  exports: any,
+  exports: CloudExports,
   opts: { user: string; holder: string; serving: Call["serving"] & {}; path: string; headers: Headers; body: Uint8Array<ArrayBuffer>; signal?: AbortSignal },
 ): Promise<Response | undefined> {
   const { user } = opts;
@@ -91,7 +92,7 @@ export async function toHome(
  * to the holder's home file (toHome).
  */
 export async function toHolder(
-  exports: any,
+  exports: CloudExports,
   opts: { user: string; role: RoleName; holder: string; caller: string; path: string; headers: Headers; body: Uint8Array<ArrayBuffer>; signal?: AbortSignal },
 ): Promise<Response> {
   const { role, caller, ...rest } = opts;
@@ -113,7 +114,7 @@ const refusal = (r: GatewayRefusal) =>
  * (AiAccount), checked first, a refusal in the gateway's shape.
  */
 export async function aiByRole(
-  exports: any,
+  exports: CloudExports,
   user: string,
   caller: string,
   call: { modelId: string | null; streaming: boolean; body: Uint8Array<ArrayBuffer> | Request; signal?: AbortSignal },
@@ -165,7 +166,7 @@ export interface AiGrant {
  * The question the shell is to ask before another provider answers `caller` (packages/ai/src/providers.ts OtherProvider), as the holder has
  * it now: a key added since leaves none. With no holder, Alto's built-in AI's. `answer`: what the person said to it before.
  */
-export async function insteadOf(exports: any, user: string, caller: string): Promise<{ question: OtherProvider; answer?: boolean } | null> {
+export async function insteadOf(exports: CloudExports, user: string, caller: string): Promise<{ question: OtherProvider; answer?: boolean } | null> {
   const holder = (await rolesOf(exports, user)).holders["ai-gateway"];
   const kept: { answers: InsteadAnswers; asked?: string } = await exports.AiAccount.getByName(user).instead(await storageDid(exports, caller));
   if (!holder) {

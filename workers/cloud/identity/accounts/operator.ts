@@ -28,6 +28,7 @@
 //
 // Never for someone on the team (isMember without the extra members), so a slip can't delete one's own.
 import { WorkerEntrypoint } from "cloudflare:workers";
+import type { CloudExports } from "../../platform/rpc";
 import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "../did/did-alias";
 import { fail, json } from "../../answers";
 import { log } from "../../platform/log";
@@ -131,10 +132,10 @@ const unwrap = <T>(a: { ok: T } | { refused: { message: string } }): T => {
 };
 
 export class Operator extends WorkerEntrypoint<Env> {
-  get #x(): any {
+  get #x() {
     return this.ctx.exports;
   }
-  get #dir(): any {
+  get #dir() {
     return this.#x.Directory.getByName("all");
   }
 
@@ -237,7 +238,7 @@ export class Operator extends WorkerEntrypoint<Env> {
   }
 
   /** Where the account may publish: its Mint store `slug`, and its own on alto.town (town.ts). */
-  #stores(user: string, slug: string | null): Map<string, any> {
+  #stores(user: string, slug: string | null) {
     return new Map([...(slug ? [[slug, this.#x.MintStore.getByName(`s:${slug}`)] as const] : []), ["alto.town", personStore(this.#x, user)] as const]);
   }
 
@@ -271,7 +272,7 @@ export class Operator extends WorkerEntrypoint<Env> {
   }
 
   /** Each app's store and what it has of them; `did`: the DID it is under (did-alias.ts), whose files are found by it. One an operator left out (`skip`) isn't asked. */
-  #apps(user: string, all: All, skip: ReadonlySet<string>): Promise<{ store: any; did: StorageDid | null; about: StoreAbout }[]> {
+  #apps(user: string, all: All, skip: ReadonlySet<string>): Promise<{ store: ReturnType<typeof appStore>; did: StorageDid | null; about: StoreAbout }[]> {
     const { AppStore } = this.#x;
     return each(all.AppStore.filter((id) => !skip.has(id)), async (id) => {
       const store = AppStore.get(AppStore.idFromString(id));
@@ -340,7 +341,7 @@ export class Operator extends WorkerEntrypoint<Env> {
     });
     const published: Plan["published"] = [];
     for (const [store, at] of this.#stores(user, slug)) {
-      const answer: { ok: { apps: { slug: string; unlisted?: number; production: unknown }[] } } | { refused: { code: string; message: string } } = await at.call(user, "apps", {});
+      const answer = await at.call(user, "apps", {});
       if ("refused" in answer && answer.refused.code === "no-store") continue;
       const mine = unwrap(answer).apps;
       if (mine.length) published.push({ store, apps: mine.map((a) => ({ slug: a.slug, listed: !a.unlisted, offered: !!a.production })) });
@@ -428,7 +429,7 @@ export class Operator extends WorkerEntrypoint<Env> {
             if (purged) await this.#dir.closingEnding(user, place, notEnded ? `${notEnded} of the sign-ins in it, Google's usually` : "");
             if (purged?.stays) throw new Error(purged.stays);
             await store.forget(f.className, f.name);
-            await x.Drive.getByName(user).forget(app, `cloud-${f.className}-${f.name}`);
+            await x.Drive.getByName(user).forget(app!, `cloud-${f.className}-${f.name}`);
             did.push(`file ${place}${notEnded ? `: ${notEnded} of its sign-ins NOT ended there` : ""}`);
             gone++;
           } catch (e) {
@@ -540,11 +541,12 @@ export class Operator extends WorkerEntrypoint<Env> {
     }
 
     if (at.part === "relays") {
+      type Targets = { [K in "HookRelay" | "Inbox"]: ReturnType<CloudExports[K]["get"]> };
       /** Asks every object of a class, but those left out; answers how many had something of theirs. */
-      const ask = async (of: "HookRelay" | "Inbox", run: (o: any) => Promise<boolean>) =>
+      const ask = async <K extends keyof Targets>(of: K, run: (o: Targets[K]) => Promise<boolean>) =>
         (
           await each(all[of].filter((id) => !skip.has(id)), (id) =>
-            within(() => run(x[of].get(x[of].idFromString(id)))).catch((e: unknown) => {
+            within(() => run(x[of].get(x[of].idFromString(id)) as Targets[K])).catch((e: unknown) => {
               failed.push(`${id}: ${said(e)} (${of === "Inbox" ? "someone's inbox, which may name them" : "a webhook relay, which may be theirs"})`);
               return false;
             }),
@@ -575,14 +577,14 @@ export class Operator extends WorkerEntrypoint<Env> {
     }
 
     if (at.part === "keys") {
-      const closing: Closing = await this.#dir.closingOf(user);
+      const closing = await this.#dir.closingOf(user);
       const { MintStore } = x;
       const of = new Map((await this.#keys(user, all, skip)).map((k) => [k.did, k]));
       // Every one of Mint's records: one may have a question of theirs that was never answered (key-challenge), and no key.
       await each(all.MintStore.filter((id) => !skip.has(id)), async (id) => {
         const held = MintStore.get(MintStore.idFromString(id));
         const key = await within(() => held.heldOf(user) as Promise<{ did: string } | null>);
-        const to = key ? closing.pass[key.did] : undefined;
+        const to = key ? closing!.pass[key.did] : undefined;
         // Their account may have closed in the 30 days since.
         const open = to !== undefined && (await this.#dir.standing(to, null)) === "member";
         const how: string | null = await within(() => held.heldLeave(user, open ? to : undefined));

@@ -1,5 +1,6 @@
 // Who is in each of a person's shared files (ShellEntry GET /actors/people), for Browse alone. A call of its own: it reads
 // one Inbox for each person in them, and nothing that opens a file waits for that.
+import type { CloudExports } from "../../platform/rpc";
 import { appStore, keptDid } from "../../identity/did/did-alias";
 import type { AppStore } from "../../apps/store/app-store";
 import type { Role } from "../../../../packages/protocol/src/live-workers";
@@ -33,7 +34,7 @@ function unshared(headers: Headers): Set<string> | undefined {
 }
 
 /** Each shared file's people, its owner first, by the file's id: the ones read in time, of `peopleCount`. A file with none read isn't in it. */
-export async function filePeople(exports: any, user: string, headers: Headers): Promise<Record<string, { people: FilePerson[]; peopleCount: number }>> {
+export async function filePeople(exports: CloudExports, user: string, headers: Headers): Promise<Record<string, { people: FilePerson[]; peopleCount: number }>> {
   const began = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const over = new Promise<undefined>((done) => (timer = setTimeout(() => done(undefined), ANSWER_MS)));

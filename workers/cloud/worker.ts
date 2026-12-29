@@ -36,6 +36,7 @@
 //                   sessions' state (agentbase.ts)
 //   AgentTrace      one per agent session on an Agentbase host: its agent's log as raw chunks (agentbase.ts)
 
+import type { CloudExports } from "./platform/rpc";
 import { OAuthClients } from "./identity/oauth/clients";
 import { FileQuota, LiveFile } from "./files/live/livefile";
 import { liveSessions } from "./agents/sessions/agentbase";
@@ -77,7 +78,7 @@ const SWEEP_PEOPLE = 25;
  * 2026) go there, for 30 days from then, instead of waiting for their person to open the Agents page. It deletes none.
  * Remove it, and Directory sweep and swept, on Jan 12, 2027.
  */
-async function sweepSessions(exports: any): Promise<void> {
+async function sweepSessions(exports: CloudExports): Promise<void> {
   const dir = exports.Directory.getByName("all");
   const people: string[] | null = await dir.sweep(SWEEP_PEOPLE);
   if (!people) return;
@@ -96,7 +97,7 @@ async function sweepSessions(exports: any): Promise<void> {
 }
 
 /** Everyone's storage once an hour (person-storage.ts): a line, an error line when it grew fast, and a first count of whoever has none. */
-async function storageHour(exports: any): Promise<void> {
+async function storageHour(exports: CloudExports): Promise<void> {
   const dir = exports.Directory.getByName("all");
   const { fast, ...now }: ReturnType<AllStorage["hour"]> = await dir.storageHour();
   log("storage-total", now);
@@ -120,7 +121,7 @@ export default {
    * go, what the Discord gate no longer needs, and the records of accounts deleted 6 months ago. And what an admin's change
    * still needs, when it was cut off.
    */
-  async scheduled(_event: unknown, _env: Env, ctx: { exports: any }): Promise<void> {
+  async scheduled(_event: unknown, _env: Env, ctx: { exports: CloudExports }): Promise<void> {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
     log("retention", { what: "oauth-registrations", ...r });
     await ctx.exports.Directory.getByName("all").discordSweep();

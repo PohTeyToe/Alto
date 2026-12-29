@@ -141,7 +141,7 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
     if (!ref || ref.host !== "cloud") throw new Error(`${file} isn't a cloud file's id (cloud-<Class>-<key>).`);
     if (!Number.isFinite(at) || at > Date.now() || at < Date.now() - HISTORY_MS) throw new Error("The time must be in the last 30 days.");
     const target = { app: await storageDid(this.ctx.exports, app), className: ref.name, name: ref.key };
-    const { error, ...seen }: { owner: string; bookmark: string; error?: string } = await this.#runner(target).platformRestoreLook(at);
+    const { error, ...seen } = await this.#runner(target).platformRestoreLook(at);
     // A copy is in its owner's Drive only once it is whole.
     const made: number | null = await this.ctx.exports.Drive.getByName(seen.owner).made(target.app, file);
     if (made === null) throw new Error("Its owner's Drive doesn't have this file, so when it was made can't be told.");
@@ -153,7 +153,7 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
   /** Begins to take `file` back to `at`: writes it down. finish() does the rest. */
   async start(app: string, file: string, at: number, by: string): Promise<string> {
     const seen = await this.look(app, file, at);
-    return this.#start({ file: seen.file, at, by, bookmark: seen.bookmark });
+    return this.#start({ file: seen.file, at, by, bookmark: seen.bookmark! });
   }
 
   /** Begins to take restore `id` back: the file as it was just before it. What was written since is lost. */
@@ -205,7 +205,7 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
     if (since.done) return this.#open(since);
     for (let tries = 1; !failed; tries++) {
       // It ends the object after each of its steps, so that call fails too, and the next one says how it stands.
-      const how: "restored" | "unchanged" | undefined = await runner()
+      const how = await runner()
         .platformRestored(id, tries)
         .catch((e: unknown) => {
           if (tries >= 10) throw new Error(`Restore ${id} isn't finished, and a file it rewound stays shut. Run: node scripts/restore.mjs finish ${id} (${e instanceof Error ? e.message : String(e)})`);

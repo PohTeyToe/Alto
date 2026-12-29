@@ -1,5 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
+import type { CloudExports } from "../../platform/rpc";
 import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestRows, guestRequest, guestUnheard, type GuestAccount } from "../../files/guests/account";
 import { pendingIndex, type Entry } from "../../files/drive/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "../../identity/did/did-alias";
@@ -160,7 +161,7 @@ const SECRETS_RETRY_MAX_MS = 60 * 60_000;
  * DID (did-alias.ts), the new DID's feeds too: the old one's lists only the old DID's builds. A did:key has no document
  * to name its feed, so its alto.update stays beside them.
  */
-async function trustedFeeds(env: Env, exports: any, record: Deployed, strict = false): Promise<string[]> {
+async function trustedFeeds(env: Env, exports: CloudExports, record: Deployed, strict = false): Promise<string[]> {
   const named: string[] = [];
   let own = false;
   for (const id of new Set([record.did, await publicDid(exports, record.did)])) {
@@ -360,7 +361,7 @@ const BLANK_KNOWN_MS = 7 * 86400_000;
 const full = () => `You have ${LIMITS.liveWorkersPerUser} files of this app, the most you can own. Blank drafts count too. Move some to Trash, then try again.`;
 
 /** Why a store didn't take a file that runs the build `hash` (AppStore.claimLiveWorker): the build was taken out, or its owner has all they may. */
-const unclaimed = async (store: any, hash: string) => ({
+const unclaimed = async (store: ReturnType<typeof appStore>, hash: string) => ({
   ...((await store.get(hash)) ? { error: "quota", message: full(), status: 507 } : { error: "bundle-unknown", message: "Upload this bundle to the cloud first.", status: 409 }),
   hash,
 });
@@ -1905,6 +1906,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** `error`: why Cloudflare gives no bookmark for `at`. */
   async platformRestoreLook(at: number) {
+    type Bookmark = { bookmark: string; error?: never } | { error: string; bookmark?: never };
     const meta = this.#meta();
     if (!meta || meta.purging || meta.forking) throw new Error("There is no such file. One deleted for good can't be taken back.");
     return {
@@ -1912,7 +1914,7 @@ export class AppRunner extends DurableObject<Env> {
       people: Object.keys(this.#grants().grants).length,
       ...(meta.deleted !== undefined ? { inTrash: true } : {}),
       attachments: await this.#blobPrefix(),
-      ...(await this.ctx.storage.getBookmarkForTime(at).then((bookmark) => ({ bookmark }), (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }))),
+      ...(await this.ctx.storage.getBookmarkForTime(at).then<Bookmark, Bookmark>((bookmark) => ({ bookmark }), (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }))),
     };
   }
 
@@ -2606,9 +2608,9 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** One call into this fork's copier (fork-copy.ts copyDatabase). */
-  async platformForkCopy(from: FileName, method: keyof CopySink, args: unknown[]): Promise<unknown> {
+  async platformForkCopy<K extends keyof CopySink>(from: FileName, method: K, args: Parameters<CopySink[K]>): Promise<void> {
     if (!this.#forking(from)) throw new Error("No such fork is under way.");
-    return (this.#copier()[method] as (...a: unknown[]) => Promise<unknown>)(...args);
+    return (this.#copier()[method] as (...a: Parameters<CopySink[K]>) => Promise<void>)(...args);
   }
 
   /** The fork didn't work: nothing of it stays. */
@@ -2955,7 +2957,7 @@ export class AppRunner extends DurableObject<Env> {
         }
       } else {
         // The publisher set new secrets (`alto secrets`): a new facet, with them, within a minute.
-        const rev: number = await store.secretsRev().catch(() => this.#secretsRev);
+        const rev = await store.secretsRev().catch(() => this.#secretsRev);
         if (rev !== this.#secretsRev && this.#attached) {
           log("facet-restarted", { app: meta.app, why: "secrets" });
           this.#endFacet(FACET_RESTARTED);
@@ -4605,7 +4607,7 @@ export class AppRunner extends DurableObject<Env> {
       await Promise.all(all.flatMap((h) => h.connections.map((id) => this.#connectionsAccount(h.from).removeCustom(id, meta.app, file))));
       const bound = this.#boundConnections();
       for (const user of formers) {
-        const { shared }: { shared: { id: string; by: string }[] } = await this.#connectionsAccount(user).summary();
+        const { shared } = await this.#connectionsAccount(user).summary();
         for (const s of shared.filter((s) => Object.hasOwn(bound, s.id))) {
           if (s.by !== to) await this.#connectionsAccount(to).noteShared(s);
           await this.#connectionsAccount(user).forgetShared(s.id);

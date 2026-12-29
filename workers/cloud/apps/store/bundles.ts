@@ -1,3 +1,4 @@
+import type { CloudExports } from "../../platform/rpc";
 import { DurableObject } from "cloudflare:workers";
 import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch";
 import { isStorePath } from "../../../dashboard/store";
@@ -92,7 +93,7 @@ async function readKept(env: Env, key: string, url: URL, max: number): Promise<{
   return { bytes, cacheControl: BUNDLE_HTTP.cacheControl };
 }
 
-async function readFeed(env: Env, exports: any, feed: string): Promise<UpdateEntry[]> {
+async function readFeed(env: Env, exports: CloudExports, feed: string): Promise<UpdateEntry[]> {
   // One on alto.town is the cloud's own (town.ts), read here like its DID document.
   const town = await ownTownFile(exports, feed);
   if (town && !town.ok) throw new Refused(new URL(feed).host, town.status);
@@ -118,7 +119,7 @@ interface FeedRead {
 }
 
 /** What each of `feeds` says, failed ones too. It decides nothing: whether a failure matters depends on what the caller asks. */
-export const readFeeds = (env: Env, exports: any, feeds: string[]): Promise<FeedRead[]> =>
+export const readFeeds = (env: Env, exports: CloudExports, feeds: string[]): Promise<FeedRead[]> =>
   Promise.all(feeds.map((feed) => readFeed(env, exports, feed).then((entries) => ({ feed, entries }), (failed: unknown) => ({ feed, failed }))));
 
 /**

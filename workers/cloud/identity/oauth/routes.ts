@@ -18,6 +18,7 @@
 //
 // A resource is a file's address, or a URL under it: its grants live on the file's runner. Or an agent session's MCP
 // server (/agents/<id>/mcp, sessions/protocol.ts): its grants live on the session (AgentSession), which answers the same calls.
+import type { CloudExports } from "../../platform/rpc";
 import { ipKey } from "../../ip-key";
 import { appRunner, appStore, keptDid, storageDid } from "../did/did-alias";
 import { parseLiveWorkerId, type Role } from "../../../../packages/protocol/src/live-workers";
@@ -73,7 +74,7 @@ import { membershipFrom, type AccountsAnswer } from "../auth/accounts-membership
 interface OAuthDeps {
   /** The issuer: the dashboard's origin (the first shell origin). */
   origin: string;
-  exports: any;
+  exports: CloudExports;
   keys(): Promise<{ signing: SigningKey; verifying: VerifyingKey }>;
   /** GETs a public https URL (no redirects, capped at `max` bytes), as anyone on the internet would: never an internal path. */
   fetchDoc(url: string, max: number): Promise<{ bytes: Uint8Array; cacheControl: string | null }>;
@@ -102,7 +103,7 @@ const oauthError = (error: string, description: string, status = 400) => ok({ er
 const pageError = (error: string, message: string, status = 400, extra: Record<string, unknown> = {}) => ok({ error, message, ...extra }, status);
 
 /** The file a request names, as a token's claims or a grant's: its app and LiveWorker id. */
-async function runnerOf(exports: any, app: string, id: string) {
+async function runnerOf(exports: CloudExports, app: string, id: string) {
   // An agent session's grants: on its own object, which answers as a runner does.
   if (app === SESSION_APP) return SESSION_ID.test(id) ? { stub: exports.AgentSession.getByName(id), className: "session" } : undefined;
   const ref = parseLiveWorkerId(id);
@@ -351,7 +352,7 @@ async function sessionFor(raw: unknown, user: string, deps: OAuthDeps): Promise<
  * The file a resource names, for a person who holds a role in it, and that role; undefined otherwise, the same for a
  * file that isn't there and one that isn't shared with them. Never under the platform's own names (`_…`).
  */
-async function fileFor(resource: { handle: string; segments: string[] }, user: string, exports: any): Promise<{ hit: Hit; role: Role } | undefined> {
+async function fileFor(resource: { handle: string; segments: string[] }, user: string, exports: CloudExports): Promise<{ hit: Hit; role: Role } | undefined> {
   const at = await fileAt(exports, resource.handle, resource.segments);
   if (!at || at.ref.host !== "cloud" || at.hit.rest[0]?.startsWith("_")) return undefined;
   const { hit, ref } = at;
@@ -468,12 +469,12 @@ async function fileAgents(user: string, deps: OAuthDeps): Promise<Response> {
   const agents = await Promise.all(
     noted.map(async (n) => {
       const runner = await runnerOf(deps.exports, n.app, n.lw);
-      const got: (Record<string, unknown> & { file: string; at: number }) | null = runner ? await runner.stub.platformAgentOf({ app: n.app, className: runner.className, user, grant: n.grant }).catch(() => undefined) : null;
+      const got = runner ? await runner.stub.platformAgentOf({ app: n.app, className: runner.className, user, grant: n.grant }).catch(() => undefined) : null;
       if (got === null) await ws.forgetFileAgent(n);
       return got ? { ...got, app: n.app, lw: n.lw } : undefined;
     }),
   );
-  return ok({ agents: agents.filter((a) => a !== undefined).sort((a, b) => (b.at as number) - (a.at as number)) });
+  return ok({ agents: agents.filter((a) => a !== undefined).sort((a, b) => b.at - a.at) });
 }
 
 /** The Accounts page's Sign out on an agent: ends the person's own grant on that file, as the Share sheet's Revoke does. */
@@ -539,7 +540,7 @@ async function decide(body: Record<string, unknown> | null, user: string, deps: 
  * device code itself, then hands it to the waiting CLI; Deny tells the CLI so. Nobody is sent anywhere. A code decided
  * or expired meanwhile is refused, and the grant just made goes again.
  */
-async function decideDevice(r: Record<string, unknown>, runner: { stub: any; className: string }, user: string, allow: boolean, deps: OAuthDeps): Promise<Response> {
+async function decideDevice(r: Record<string, unknown>, runner: NonNullable<Awaited<ReturnType<typeof runnerOf>>>, user: string, allow: boolean, deps: OAuthDeps): Promise<Response> {
   const str = (k: string) => (typeof r[k] === "string" ? (r[k] as string) : "");
   const devices = deps.exports.OAuthClients.getByName("device");
   const gone = () => pageError("expired", "This sign-in is no longer waiting: it expired, or was answered already. Start again where you got the code.");

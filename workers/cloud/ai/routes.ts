@@ -1,3 +1,4 @@
+import type { CloudExports } from "../platform/rpc";
 import { didBatch, forAccount, storageDid } from "../identity/did/did-alias";
 import { labelForUrl, parseDid } from "../../../packages/app-bundle/src/swbn/identity";
 import { normalizeAppUrl } from "../../../packages/protocol/src/remote-app-url";
@@ -31,7 +32,7 @@ function aiApp(app: string): boolean {
  * an app whose own the AI gateway app has no key for), and POST
  * /ai/call, the shell's own model calls for an app.
  */
-export async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
+export async function aiRoute(request: Request, path: string, user: string, env: Env, exports: CloudExports, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const account = exports.AiAccount.getByName(user);
   const body = () => objectBody(request, MAX_AI_REQUEST);
   try {

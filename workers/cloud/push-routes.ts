@@ -1,3 +1,4 @@
+import type { CloudExports } from "./platform/rpc";
 import { didBatch, forAccount } from "./identity/did/did-alias";
 import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import { decidedAt, decidedBy } from "./decided";
@@ -16,7 +17,7 @@ import { log } from "./platform/log";
  * with when each was turned on and its label, never an endpoint or a key; DELETE /push/devices/<id> removes one from
  * another device, a lost or stolen one, so it gets no more pushes.
  */
-export async function pushRoute(request: Request, path: string, user: string, env: Env, exports: any): Promise<Response> {
+export async function pushRoute(request: Request, path: string, user: string, env: Env, exports: CloudExports): Promise<Response> {
   const inbox = exports.Inbox.getByName(user);
   if (path === "/push" && request.method === "GET") {
     // A bad key is the cloud's to fix: the grants still read, and the shell offers no device.

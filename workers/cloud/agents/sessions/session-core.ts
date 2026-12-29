@@ -33,7 +33,7 @@ import { sha256B64, newSecret, type ClientKind, type Via } from "../../identity/
 import type { Role } from "../../../../packages/protocol/src/live-workers";
 import type { ConnectionAnswer } from "../../integrations/connections/connections";
 import { AGENT_REFUSED } from "../../names";
-import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, PAIR_MARK, closesWith, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, toolFilter, type ToolAccess, type EndedWhy, type LaneRow } from "./protocol";
+import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, PAIR_MARK, closesWith, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, toolFilter, type EndedWhy, type LaneRow } from "./protocol";
 
 /** A Durable Object's SQLite as the session uses it (ctx.storage.sql; on Node, the host kit's durable-sql.ts). */
 export interface SessionSql {
@@ -499,7 +499,7 @@ export class SessionCore {
    * person's, whom session.file.opened names as who opened it. `with`: a file of its app open here, which lists it: it
    * closes with that one.
    */
-  async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string; with?: string; access?: ToolAccess }, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
+  async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string; with?: string; access?: unknown }, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     // Before anything it has is looked at: another person learns nothing of what is open here.
     if (this.#live()?.owner !== user) return { error: "no-session", message: "No such session.", status: 404 };
     if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return { error: "open-already", message: "This file is open in this session already.", status: 409 };
@@ -522,7 +522,7 @@ export class SessionCore {
    * Opens one of the person's custom connections for their sessions (SessionPlace connections; in Cloud,
    * connections/account.ts, app SESSION_APP): its server's MCP, its tools as <alias>.<tool>, through the place's egress.
    */
-  async openConnection(user: string, input: { alias?: string; connection: string; access?: ToolAccess }): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
+  async openConnection(user: string, input: { alias?: string; connection: string; access?: unknown }): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     const m = this.#live();
     if (!m || m.owner !== user) return { error: "no-session", message: "No such session.", status: 404 };
     const listed = await this.#place.connections.list(user);
@@ -537,7 +537,7 @@ export class SessionCore {
    * `may`: why an agent's open may no longer go on ("" when it may), asked again right before the file is kept.
    * `suggested`: nobody asked for its alias (it is its name's), so it opens under the first free one of it.
    */
-  async #open(user: string, draft: OpenFile, handle?: string, may?: () => string, suggested = false, access?: ToolAccess): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
+  async #open(user: string, draft: OpenFile, handle?: string, may?: () => string, suggested = false, access?: unknown): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     const m = this.#live();
     if (!m || m.owner !== user) return { error: "no-session", message: "No such session.", status: 404 };
     const files = this.#files();

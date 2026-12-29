@@ -1,3 +1,4 @@
+import type { CloudExports } from "../../platform/rpc";
 import { appRunner, didBatch, forAccount, storageDid } from "../../identity/did/did-alias";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
@@ -48,7 +49,7 @@ const REFUSAL_STATUS: Record<RefusalCode, number> = {
  * - An app frame's calls, which the shell relays with what the app's signed manifest declares: POST
  *   /connections/call { app, declared, id, request } and POST /connections/list { app, declared }.
  */
-export async function connectionsRoute(request: Request, path: string, user: string, env: Env, exports: any): Promise<Response> {
+export async function connectionsRoute(request: Request, path: string, user: string, env: Env, exports: CloudExports): Promise<Response> {
   const account = exports.GithubAccount.getByName(user);
   const body = () => objectBody(request, 2 * 1024 * 1024);
   const refused = (r: { refused: RefusalCode; message: string }) => fail(r.refused, r.message, REFUSAL_STATUS[r.refused] ?? 403);

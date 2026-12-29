@@ -2,6 +2,7 @@
 // and the Drives name and place them. A store nobody asked for hours can take seconds to its first answer, so the listing
 // comes in parts (?parts): a line for the person's folders, their agent sessions in Trash (which are no app's) and the
 // apps to wait for, then one for each app, as it is in.
+import type { CloudExports } from "../../platform/rpc";
 import { errorKind, twice } from "../../agents/sessions/agentbase";
 import { appStore, didBatch, keptDid } from "../../identity/did/did-alias";
 import type { AppStore } from "../../apps/store/app-store";
@@ -21,7 +22,7 @@ const LATE_MS = 1_000;
 type AppFiles = { app: string; files: object[]; trash: object[] } | { app: string; silent: true };
 
 /** The person's folders, trashed agent sessions and the apps they have files of, at once, and each app's files as its store answers. No part rejects. */
-export async function listFiles(exports: any, user: string, accountHandle: string | undefined) {
+export async function listFiles(exports: CloudExports, user: string, accountHandle: string | undefined) {
   const began = Date.now();
   const directory = exports.Directory.getByName("all");
   // Their handle starts their files' paths (claimed here the first time, as on /me).

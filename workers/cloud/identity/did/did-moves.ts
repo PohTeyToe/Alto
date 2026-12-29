@@ -74,7 +74,8 @@ const RETRY_MS = 60 * 1000;
 /** A pending move whose documents haven't been read for this long is reported at each failed read. */
 const UNREAD_ALERT_MS = 6 * 60 * 60 * 1000;
 
-export type MoveState = "pending" | "committed" | "cancelled";
+type EndState = "committed" | "cancelled";
+export type MoveState = "pending" | EndState;
 
 /** One app's move, as the host knows it. */
 export interface DidMove {
@@ -223,7 +224,7 @@ export class DidMoves extends DurableObject<Env> {
   }
 
   /** Writes that `move`, as it is here now, ended: call it in the same turn as the write that ends it. */
-  #end(move: DidMove, state: "committed" | "cancelled", at: number): void {
+  #end(move: DidMove, state: EndState, at: number): void {
     if (!firstPartyMove(move.from, move.to)) return;
     this.ctx.storage.sql.exec(`INSERT INTO ended (from_did, to_did, state, at, seen) VALUES (?, ?, ?, ?, ?)`, move.from, move.to, state, at, this.#seen(move.from));
   }
@@ -237,7 +238,7 @@ export class DidMoves extends DurableObject<Env> {
   async #tell(): Promise<void> {
     for (const e of this.#untold()) {
       try {
-        await this.ctx.exports.RecoveryLog.getByName("log").note(String(e.state), String(e.from_did), String(e.to_did), Number(e.at), Number(e.seen));
+        await this.ctx.exports.RecoveryLog.getByName("log").note(String(e.state) as EndState, String(e.from_did), String(e.to_did), Number(e.at), Number(e.seen));
       } catch (error) {
         return log("recovery-log-failed", { from: String(e.from_did), message: `the log wasn't told: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}` });
       }

@@ -18,6 +18,7 @@
 //
 // The privacy policy says when we look at people's content (workers/dashboard/explore/legal/privacy.md, "Security, and
 // who can read your files"): what an admin does here is held to that.
+import type { CloudExports } from "../../platform/rpc";
 import { appRunner, keptDid, publicDid, storageDid } from "../did/did-alias";
 import { fileAtAddress, type Sql } from "../../files/drive/tree";
 import { fail, json } from "../../answers";
@@ -248,21 +249,21 @@ export type AdminMade = Record<string, number>;
 const MADE_MS = 30 * 86_400_000;
 export const withMade = (made: AdminMade | undefined, id: string, now: number): AdminMade => ({ ...Object.fromEntries(Object.entries(made ?? {}).filter(([, at]) => at > now - MADE_MS)), [id]: now });
 
-const target = (exports: any, c: Pick<AdminChange, "app" | "file">) => {
+const target = (exports: CloudExports, c: Pick<AdminChange, "app" | "file">) => {
   const at = c.file && { app: c.app, className: c.file.className };
   const runner = at && appRunner(exports, keptDid(c.app), c.file!);
   const mint = () => exports.MintStore.getByName(`k:${c.app}`);
   return {
-    look: (person: string, role: AdminRole | null): Promise<AdminLook> => (at ? runner.platformAdminLook({ ...at, person, role }) : mint().heldAdminLook(person)),
-    set: (set: AdminSet): Promise<{ ok: true } | { refused: AdminRefusal }> => (at ? runner.platformAdminSet({ ...at, ...set }) : mint().heldAdminSet(set)),
+    look: (person: string, role: AdminRole | null): Promise<AdminLook> => (at ? runner!.platformAdminLook({ ...at, person, role }) : mint().heldAdminLook(person)),
+    set: (set: AdminSet): Promise<{ ok: true } | { refused: AdminRefusal }> => (at ? runner!.platformAdminSet({ ...at, ...set }) : mint().heldAdminSet(set)),
     /** Whether it made the change `id`; null when the file is gone, and what it knew with it. */
-    made: (id: string): Promise<boolean | null> => (at ? runner.platformAdminMade(id) : mint().heldAdminMade(id)),
+    made: (id: string): Promise<boolean | null> => (at ? runner!.platformAdminMade(id) : mint().heldAdminMade(id)),
   };
 };
 /** The object doesn't answer, or runs the version before this for minutes after a deploy, which has no such call: nothing was written. */
 const NO_ANSWER: AdminRefusal = { code: "unavailable", message: "Alto's cloud can't do this right now, so nothing was changed. Try again in a few minutes.", status: 503 };
 const said = (e: unknown) => (e instanceof Error ? e.message.slice(0, 200) : String(e));
-const looked = (exports: any, c: Pick<AdminChange, "app" | "file" | "person" | "role">): Promise<AdminLook> =>
+const looked = (exports: CloudExports, c: Pick<AdminChange, "app" | "file" | "person" | "role">): Promise<AdminLook> =>
   target(exports, c)
     .look(c.person, c.role)
     .catch((e): AdminLook => {
@@ -272,10 +273,10 @@ const looked = (exports: any, c: Pick<AdminChange, "app" | "file" | "person" | "
 
 /** `unchanged`: said before anything could be written, so the page knows it wasn't (admin-share.tsx). */
 const refuse = (r: AdminRefusal) => fail(r.code, r.message, r.status, { unchanged: true });
-const directory = (exports: any) => exports.Directory.getByName("all");
+const directory = (exports: CloudExports) => exports.Directory.getByName("all");
 
 /** The file or key `what` names: an app's DID (its key), a file's address, or its /a/<DID>/<id> link. */
-async function named(exports: any, origins: string[], what: string): Promise<Pick<AdminChange, "app" | "file"> | AdminRefusal> {
+async function named(exports: CloudExports, origins: string[], what: string): Promise<Pick<AdminChange, "app" | "file"> | AdminRefusal> {
   if (parseDid(what)) return { app: parseDid(what)!.id };
   const elsewhere: AdminRefusal = { code: "elsewhere", message: "That isn't in Alto's cloud. A file on somebody's own computer is theirs alone to share.", status: 400 };
   const url = /^https?:/i.test(what) ? URL.parse(what) : URL.parse(what.replace(/^\/*/, "/"), origins[0]);
@@ -298,7 +299,7 @@ async function named(exports: any, origins: string[], what: string): Promise<Pic
 }
 
 /** POST /cli/admin/changes { what, person, role, reason }: a change for `by` to confirm in their browser. Changes nothing. */
-async function prepare(request: Request, by: string, origins: string[], exports: any): Promise<Response> {
+async function prepare(request: Request, by: string, origins: string[], exports: CloudExports): Promise<Response> {
   const b = (await jsonBody(request)) as { what?: unknown; person?: unknown; role?: unknown; reason?: unknown } | null;
   const reason = typeof b?.reason === "string" ? (fileName(b.reason) ?? "") : "";
   if (!reason || reason.length > MAX_REASON) return fail("bad-reason", `Say why, in at most ${MAX_REASON} characters: the owner reads it.`, 400);
@@ -353,14 +354,14 @@ export interface AdminChangeView {
 }
 
 /** Why the page can't say, or the admin can't confirm, `c` as it was prepared: its file has another address now, or can't be read. */
-async function notAsSaid(exports: any, c: AdminChange): Promise<AdminRefusal | undefined> {
+async function notAsSaid(exports: CloudExports, c: AdminChange): Promise<AdminRefusal | undefined> {
   const now = await looked(exports, c);
   // Any other refusal is the file's or key's own to say as the change is made, and the log's to keep.
   if ("refused" in now) return now.refused.status >= 500 ? now.refused : undefined;
   return now.ok.address === c.address ? undefined : CHANGED_SINCE;
 }
 
-async function view(exports: any, id: string, { change: c, expires }: AdminLink, passkeys: AdminPasskey[]): Promise<Response> {
+async function view(exports: CloudExports, id: string, { change: c, expires }: AdminLink, passkeys: AdminPasskey[]): Promise<Response> {
   const [no, owner, app, challenge] = await Promise.all([notAsSaid(exports, c), directory(exports).handleOf(c.owner) as Promise<string | null>, c.file ? publicDid(exports, c.app) : c.app, adminChallenge(id, c)]);
   if (no) return refuse(no);
   return json({ app, ...(c.address ? { address: c.address } : {}), ...(owner ? { owner } : {}), person: c.handle, role: c.role, was: c.was, ...(c.link ? { link: c.link } : {}), reason: c.reason, expires, challenge, passkeys: passkeys.map((p) => p.id) } satisfies AdminChangeView);
@@ -398,7 +399,7 @@ function noticeOf(id: string, c: LoggedChange & Partial<AdminChange>, unknown: b
 }
 
 /** `c`'s file's address now; undefined for a key, or when it can't be read. */
-async function addressNow(exports: any, c: LoggedChange): Promise<string | undefined> {
+async function addressNow(exports: CloudExports, c: LoggedChange): Promise<string | undefined> {
   if (!c.file) return undefined;
   const id = liveWorkerId({ host: "cloud", name: c.file.className, key: c.file.name });
   const [handle, [at]]: [string | null, ({ path?: string[] } | null)[]] = await Promise.all([directory(exports).handleOf(c.owner), exports.Drive.getByName(c.owner).names([{ app: c.app, id }]).catch(() => [null])]);
@@ -406,13 +407,13 @@ async function addressNow(exports: any, c: LoggedChange): Promise<string | undef
 }
 
 /** Tells the owner and writes that down. Told again, they still have one notice: it goes by the change's id. */
-async function tellOwner(exports: any, id: string, c: LoggedChange & Partial<AdminChange>, unknown = false): Promise<void> {
+async function tellOwner(exports: CloudExports, id: string, c: LoggedChange & Partial<AdminChange>, unknown = false): Promise<void> {
   await exports.Inbox.getByName(c.owner).addAdminNotice(ownerNotice(id, c, unknown, Date.now()));
   await directory(exports).adminNote(id, "owner-told");
 }
 
 /** POST /admin/changes/<id>, the passkey's answer: makes the change, once. */
-async function confirm(request: Request, id: string, by: string, passkeys: AdminPasskey[], exports: any): Promise<Response> {
+async function confirm(request: Request, id: string, by: string, passkeys: AdminPasskey[], exports: CloudExports): Promise<Response> {
   const dir = directory(exports);
   const link: AdminLink | null = await dir.adminLink(id, by);
   if (!link) return refuse(NO_LINK);
@@ -449,7 +450,7 @@ async function confirm(request: Request, id: string, by: string, passkeys: Admin
 }
 
 /** The hourly cleanup's: links that ran out go. And how a change that was cut off ended, by its id in the file or key, and its owner's notice, when that failed. It changes no sharing. */
-export async function settleAdminChanges(exports: any): Promise<void> {
+export async function settleAdminChanges(exports: CloudExports): Promise<void> {
   const dir = directory(exports);
   await dir.adminSweep();
   for (const { id, at, change, ...known } of (await dir.adminUnsettled()) as ReturnType<AdminChanges["unsettled"]>) {
@@ -468,7 +469,7 @@ export async function settleAdminChanges(exports: any): Promise<void> {
         await dir.adminNote(id, outcome);
       }
       if (outcome === "not-done") continue;
-      const [address, handle]: [string | undefined, string | null] = await Promise.all([addressNow(exports, change), dir.standing(change.person, null).then((s: string) => (s === "closed" ? null : dir.handleOf(change.person)))]);
+      const [address, handle]: [string | undefined, string | null] = await Promise.all([addressNow(exports, change), dir.standing(change.person, null).then((s) => (s === "closed" ? null : dir.handleOf(change.person)))]);
       await tellOwner(exports, id, { ...change, ...(address ? { address } : {}), ...(handle ? { handle } : {}) }, outcome === "unknown");
     } catch (e) {
       log("admin-settle-error", { id, message: said(e) });
@@ -483,7 +484,7 @@ const NO_LINK: AdminRefusal = { code: "no-link", message: "This link was used, r
  * /admin/changes/<id>, for the browser of the admin who prepared it: GET says it, POST with the passkey's answer makes it.
  * ShellEntry lets a CLI's sign-in reach /cli/ alone (#person), so none confirms. Anyone else hears there is nothing here.
  */
-export async function adminRoute(request: Request, path: string, user: string, env: Env, exports: any): Promise<Response> {
+export async function adminRoute(request: Request, path: string, user: string, env: Env, exports: CloudExports): Promise<Response> {
   const passkeys = adminPasskeys(env, user);
   const one = /^\/admin\/changes\/([\w-]{16,64})$/.exec(path)?.[1];
   if (!passkeys) return one ? refuse(NO_LINK) : fail("not-found", "Not found", 404);

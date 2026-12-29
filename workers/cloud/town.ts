@@ -1,6 +1,7 @@
 // What alto.town may know: the entrypoint its Worker (workers/town) reads, and the cloud's own reads of the same files.
 // Only what a person published, never whether a handle exists: first handles come from people's emails, so a name
 // answers here only once its person published under it (handles.ts confirm), and until then as one nobody has.
+import type { CloudExports } from "./platform/rpc";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { Holder } from "./identity/accounts/handles";
 import type { ShownApp } from "./apps/publishing/mint";
@@ -12,13 +13,13 @@ import type { Env } from "./platform/config";
 export type TownPage = { name: string; apps: ShownApp[] } | { moved: string };
 
 /** The store of the person `user` (mint.ts). */
-export const personStore = (exports: any, user: string): any => exports.MintStore.getByName(`p:${user}`);
+export const personStore = (exports: CloudExports, user: string) => exports.MintStore.getByName(`p:${user}`);
 
 /**
  * An app's DID document or feed on alto.town, null for none: the public's, or, with `own`, the cloud's own read, which
  * has the document before the app's first build is offered (that build is checked against it).
  */
-export async function townFile(exports: any, name: string, app: string, file: "did.json" | "updates.json", own = false): Promise<unknown | null> {
+export async function townFile(exports: CloudExports, name: string, app: string, file: "did.json" | "updates.json", own = false): Promise<unknown | null> {
   if (!isTownName(name) || !SLUG.test(app)) return null;
   const holder: Holder | null = await exports.Directory.getByName("all").holder(name);
   if (!holder || !(own || holder.confirmed)) return null;
@@ -26,7 +27,7 @@ export async function townFile(exports: any, name: string, app: string, file: "d
 }
 
 /** townFile for a URL the cloud would fetch, as its own; undefined for a URL that isn't one. */
-export async function ownTownFile(exports: any, url: string): Promise<Response | undefined> {
+export async function ownTownFile(exports: CloudExports, url: string): Promise<Response | undefined> {
   const u = new URL(url);
   const at = u.protocol === "https:" && u.host.endsWith(`.${TOWN}`) ? parseTownPath(u.pathname) : undefined;
   if (!at?.app || !at.file) return undefined;

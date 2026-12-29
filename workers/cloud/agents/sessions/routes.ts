@@ -67,6 +67,7 @@
 // A session on a host starts with agents opening files off. Starting one, every change to one (ending it, messages,
 // files, grants) and removing a host take the person's browser session: a CLI's device login (/cli/agents), which any
 // agent on any of their machines can use, only reads them.
+import type { CloudExports } from "../../platform/rpc";
 import { randomId } from "../../b64";
 import { fail, json } from "../../answers";
 import { jsonBody } from "../../runtime/requests";
@@ -90,7 +91,7 @@ const COMMAND_ID = /^[A-Za-z0-9_-]{10,64}$/;
 /** The default name of a session: "Session, Dec 15". */
 const defaultName = () => `Session, ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })}`;
 
-export async function agentsRoute(request: Request, path: string, user: string, cli: boolean, deps: { origin: string; exports: any; env: { ALTO_HOST_OWNERS?: string; ALTO_ASSISTANT_HOSTS?: string }; signedOut: () => Promise<boolean> }): Promise<Response> {
+export async function agentsRoute(request: Request, path: string, user: string, cli: boolean, deps: { origin: string; exports: CloudExports; env: { ALTO_HOST_OWNERS?: string; ALTO_ASSISTANT_HOSTS?: string }; signedOut: () => Promise<boolean> }): Promise<Response> {
   const { exports, origin } = deps;
   const ws = exports.Workspace.getByName(user);
   const session = (id: string) => exports.AgentSession.getByName(id);
@@ -191,7 +192,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if (opens && !open) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
       const onHost = placed && exports.AgentbaseHost.getByName(placed.host);
       if (placed) {
-        const v: { online: boolean; name: string; hello?: { confirms?: true; asksNew?: true; asks?: "terminal" | "agentbase" } } | null = await onHost.view(user);
+        const v = await onHost!.view(user);
         if (!v) return fail("no-host", "No such host.", 404);
         if (!v.online) return fail("host-offline", `${v.name} is offline: open ${appsOn(v)} on it.`, 409);
       }
@@ -222,7 +223,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if (placed) {
         const { provider, folder } = from ?? placed;
         await exports.AgentTrace.getByName(id).place({ owner: user, host: placed.host, provider, ...(folder ? { folder } : {}) });
-        const started: { ok: true } | { error: string; message: string; status: number } = goesOn && from ? await onHost.resume(user, { ...goesOn, from: from.session, provider, ...(folder ? { folder } : {}) }) : await onHost.start(user, { id, ...startAsSent(placed), ...proofOf(placed) });
+        const started = goesOn && from ? await onHost!.resume(user, { ...goesOn, from: from.session, provider, ...(folder ? { folder } : {}) }) : await onHost!.start(user, { id, ...startAsSent(placed), ...proofOf(placed) });
         if ("error" in started) {
           await unstarted();
           return fail(started.error, started.message, started.status);
@@ -230,7 +231,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
         log("agentbase-session-start", { provider, ...(goesOn && { resumed: true }) });
       }
       const made = await session(id).view(user);
-      await keepSession(exports, user, made);
+      await keepSession(exports, user, made!);
       return json({ session: made }, 201);
     }
     return fail("method", "GET or POST.", 405);
@@ -340,7 +341,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     if (!placed) return fail("no-session", "This session's agent runs on no host of yours.", 404);
     const body = (await jsonBody(request)) as { answer?: unknown; writer?: unknown; signature?: unknown } | null;
     const { answer, writer, signature } = body ?? {};
-    const said = answer === "start" || answer === "no" ? { answer, signature } : typeof writer === "string" && APPROVER_KEY.test(writer) ? { writer, signature } : undefined;
+    const said = answer === "start" || answer === "no" ? { answer, signature } as const : typeof writer === "string" && APPROVER_KEY.test(writer) ? { writer, signature } : undefined;
     if (!said || typeof signature !== "object" || !signature || JSON.stringify(signature).length > 4096) return fail("bad-request", "Send { answer, signature } or { writer, signature }.", 400);
     const counted: boolean | undefined = await exports.AgentbaseHost.getByName(placed.host).approve(user, id, said);
     if (counted === undefined) return fail("no-answer", "The server didn't answer. Look at the session's page.", 504);

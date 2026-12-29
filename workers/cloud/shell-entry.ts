@@ -1,5 +1,6 @@
 // ShellEntry: the Worker entrypoint the shell (the dashboard) calls: the cloud's API for the person signed in there.
 // Moved out of worker.ts as it was.
+import type { CloudExports } from "./platform/rpc";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { appRunner, appStore, didBatch, keptDid, movedTo, publicDid, storageDid, storeOf } from "./identity/did/did-alias";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
@@ -118,7 +119,7 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
  * { role, app } (app null: Alto's own). No app reaches these: an app's origin has no path to ShellEntry, so a role
  * changes only in Settings.
  */
-async function rolesRoute(request: Request, user: string, env: Env, exports: any): Promise<Response> {
+async function rolesRoute(request: Request, user: string, env: Env, exports: CloudExports): Promise<Response> {
   const workspace = exports.Workspace.getByName(user);
   if (request.method === "GET") return json({ ...(await workspace.roles()), ...(linesOn(env, user) ? { hosts: true as const } : {}), ...(named(env.ALTO_ASSISTANT_FILES, user) ? { files: true as const } : {}) });
   if (request.method !== "PUT") return fail("not-found", "Not found", 404);
