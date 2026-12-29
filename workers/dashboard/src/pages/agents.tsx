@@ -947,7 +947,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   };
   const putBack = () => void act(async () => (await restoreSession(id), dropCloudTreeCache(), getSession(where, id)));
   const purge = () => {
-    const { title, text } = goesForGood([{ title: `"${s.name}"`, session: true, ...(traced && { onHost: true as const }) }]);
+    const { title, text } = goesForGood([{ title: `"${s.name}"`, session: true, onHost: traced }]);
     if (confirm(`${title} ${text}`)) void act(async () => (await purgeSession(id, s.trashed, { pressed: true }), dropCloudTreeCache(), navigate("/agents")));
   };
   /** What is open in this session and the one that goes with it. */

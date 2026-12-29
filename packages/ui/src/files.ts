@@ -131,13 +131,13 @@ export function sharesAgain(files: readonly BackTo[]): string | undefined {
   return `Put back also shares it again with ${[people && `${people} ${people === 1 ? "person" : "people"}`, link && "anyone with the link"].filter(Boolean).join(" and ")}`;
 }
 
-/** A thing in Trash as Alto lists it, before it is deleted for good. `othersWork`: others may have work in it that only they can see. An agent session has `session` in the shell, and `opens` in an app; `onHost`: its agent ran on one of the person's hosts. */
+/** A thing in Trash as Alto lists it, before it is deleted for good. `othersWork`: others may have work in it that only they can see. An agent session has `session` in the shell, and `opens` in an app; `onHost`: whether its agent ran on one of the person's hosts, where that is known. */
 export interface ForGood {
   title: string;
   othersWork?: true;
   session?: true;
   opens?: true;
-  onHost?: true;
+  onHost?: boolean;
 }
 /** How many files the question names; it counts the others. */
 const NAMED = 5;
@@ -150,9 +150,9 @@ export function goesForGood(files: readonly ForGood[], all = false): { title: st
   const [only] = files.length === 1 ? files : [];
   const count = `${files.length} ${only ? "item" : "items"}`;
   const title = all ? "Empty Trash?" : `Delete ${only ? only.title : count} forever?`;
-  /** The one thing asked about is an agent session: only one whose agent ran on a host has a transcript, and is in Chat. */
+  /** The one thing asked about is an agent session: only one whose agent ran on a host has a transcript, and is in Chat. Where that isn't known, it may have a transcript. */
   const session = !all && !!(only?.session || only?.opens);
-  const lead = session ? (only!.onHost ? "Its transcript and its log in Alto are deleted for good, and it leaves Chat. The agent's own log stays on its host." : "Its log is deleted for good.") : `${all ? `${count} ${only ? "is" : "are"}` : only ? "It's" : "They're"} deleted for good, for everyone who had access.`;
+  const lead = session ? (only!.onHost ? "Its transcript and its log in Alto are deleted for good, and it leaves Chat. The agent's own log stays on its host." : only!.onHost === false ? "Its log is deleted for good." : "Its transcript and its log are deleted for good.") : `${all ? `${count} ${only ? "is" : "are"}` : only ? "It's" : "They're"} deleted for good, for everyone who had access.`;
   const action = all ? "Empty Trash" : "Delete forever";
   const theirs = files.filter((f) => f.othersWork);
   const more = theirs.length > NAMED + 1 ? theirs.length - NAMED : 0;

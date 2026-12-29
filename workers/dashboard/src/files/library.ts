@@ -813,7 +813,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
           title: t.title,
           app: { did: t.app.bundleId, name: t.app.name, ...((t.session ? agents : t.app.icon) ? { icon: t.session ? agents : t.app.icon } : {}) },
           ...(t.session ? { opens: true as const } : {}),
-          ...(t.onHost ? { onHost: true as const } : {}),
+          ...(t.onHost !== undefined ? { onHost: t.onHost } : {}),
           host: CLOUD,
           deleted: t.deleted,
           purgeAt: purgeAt(t.deleted),
