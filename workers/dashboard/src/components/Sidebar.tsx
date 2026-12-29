@@ -9,7 +9,7 @@ import { glassParts, onThemeChanged } from "../lib/theme";
 import { useKept } from "../lib/use-kept";
 import { TOGGLE_CHAT, askName, pickedApp, recheckAssistant, toggleChat, useAssistant } from "../lib/assistant";
 
-const AssistantPanel = lazy(() => import("./AssistantPanel"));
+const AssistantPanel = lazy(() => import("../agents/assistant/AssistantPanel"));
 
 const KEY = "alto:sidebar";
 /** As wide as a right panel at first, and the least and the most a drag of its edge makes it: 24, 16 and 42 of the shell's 14px rem. */

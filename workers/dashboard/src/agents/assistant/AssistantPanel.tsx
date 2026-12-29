@@ -7,26 +7,26 @@
 // and has the one press that lets the assistant's agent into the file in front.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { AgentDots } from "./AgentDots";
-import { AltoFace } from "./AltoFace";
-import { AppIcon } from "./AppIcon";
-import { Button, ghostButton, IconButton } from "./Button";
-import { Menu, MenuItem } from "./Menu";
-import { PageSkeleton } from "./SkeletonReveal";
-import { Tooltip } from "./Tooltip";
-import { useArmed } from "./useArmed";
-import { alone, appLoading, appMessage, panelTitle } from "./looks";
-import { PlaceGoneNotice, usePlaceGone } from "./PlaceGone";
-import { addChat, front as newFront, useGlance, type Assistant, type Glance } from "../lib/assistant";
-import { useAccount } from "../lib/cloud";
-import type { AppAgentSession } from "../agents/sessions/agent-start";
-import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../agents/sessions/file-agents";
-import { appManifest } from "../lib/hosted";
-import { focusFrame, letGo, opening } from "../sandbox/frame-focus";
-import { requestPermission } from "../permissions/permissions";
-import { showAssistant } from "../sandbox/sandbox";
-import { signIn } from "../lib/sign-in";
-import { useTabInfo } from "../tabs/tabs";
-import { useCloudSignIn } from "../lib/accounts";
+import { AltoFace } from "../../components/AltoFace";
+import { AppIcon } from "../../components/AppIcon";
+import { Button, ghostButton, IconButton } from "../../components/Button";
+import { Menu, MenuItem } from "../../components/Menu";
+import { PageSkeleton } from "../../components/SkeletonReveal";
+import { Tooltip } from "../../components/Tooltip";
+import { useArmed } from "../../components/useArmed";
+import { alone, appLoading, appMessage, panelTitle } from "../../components/looks";
+import { PlaceGoneNotice, usePlaceGone } from "../../components/PlaceGone";
+import { addChat, front as newFront, useGlance, type Assistant, type Glance } from "../../lib/assistant";
+import { useAccount } from "../../lib/cloud";
+import type { AppAgentSession } from "../sessions/agent-start";
+import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../sessions/file-agents";
+import { appManifest } from "../../lib/hosted";
+import { focusFrame, letGo, opening } from "../../sandbox/frame-focus";
+import { requestPermission } from "../../permissions/permissions";
+import { showAssistant } from "../../sandbox/sandbox";
+import { signIn } from "../../lib/sign-in";
+import { useTabInfo } from "../../tabs/tabs";
+import { useCloudSignIn } from "../../lib/accounts";
 
 /** Keeps `layer` over `slot`, inside its border, until the returned function is called. */
 function follow(slot: HTMLElement, layer: HTMLElement): () => void {
@@ -138,7 +138,7 @@ function LetIn({ file, name, app, sessions }: { file: TabFile; name: string; app
 /** Lets the assistant change the draft in front, which it didn't make (alto.drafts). As LetIn, it waits a moment for each draft. */
 function LetInDraft({ id, name, app, did }: { id: string; name: string; app: string; did: string }) {
   const armed = useArmed();
-  const allow = () => void import("../lib/dev-apps").then((m) => m.letIntoDraft(id, did)).catch((e: unknown) => window.alert(`Couldn't let ${app} in: ${e instanceof Error ? e.message : String(e)}`));
+  const allow = () => void import("../../lib/dev-apps").then((m) => m.letIntoDraft(id, did)).catch((e: unknown) => window.alert(`Couldn't let ${app} in: ${e instanceof Error ? e.message : String(e)}`));
   return (
     <Tooltip
       side="bottom"
@@ -311,10 +311,10 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
 /** Signed out, that this browser still has conversations of Alto's earlier chat, while it isn't known whose: Chat, which asks, opens only signed in. */
 function EarlierChats() {
   const { signInLabel } = useCloudSignIn();
-  const [any, setAny] = useState<Awaited<ReturnType<typeof import("../lib/old-chats").hasOldChats>>>();
+  const [any, setAny] = useState<Awaited<ReturnType<typeof import("../../lib/old-chats").hasOldChats>>>();
   useEffect(() => {
     let current = true;
-    import("../lib/old-chats").then(({ hasOldChats }) => hasOldChats()).then((has) => current && setAny(has), () => {});
+    import("../../lib/old-chats").then(({ hasOldChats }) => hasOldChats()).then((has) => current && setAny(has), () => {});
     return () => void (current = false);
   }, []);
   if (any === "some") return <p>This browser keeps conversations from Alto's earlier chat for the account that used it.</p>;

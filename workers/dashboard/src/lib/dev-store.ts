@@ -25,7 +25,7 @@ export interface DevApp {
   assets?: Record<string, Uint8Array>;
   /** The app that made it (alto.drafts, app-drafts.ts), by its DID then, and may change it. None: made in Alto itself. */
   madeBy?: string;
-  /** The other apps the person let change it (the assistant's Let in, components/AssistantPanel.tsx), by their DIDs. */
+  /** The other apps the person let change it (the assistant's Let in, agents/assistant/AssistantPanel.tsx), by their DIDs. */
   letIn?: string[];
   /** The installed app this dev app was last promoted to. */
   promotedAppId?: string;

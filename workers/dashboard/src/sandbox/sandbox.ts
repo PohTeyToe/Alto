@@ -34,7 +34,7 @@ import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASK
 import { ADD, addOthers, openedOther, openOther, OTHER } from "../lib/other-apps";
 import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "../lib/public-apps";
 import { watchAiGateway } from "../lib/roles-account";
-import { giveTold } from "../lib/told";
+import { giveTold } from "../agents/assistant/told";
 import { onStoreShown, showFor, toldTo } from "../lib/store-shown";
 import { askOwner } from "../lib/owner-prompts";
 import { askGone } from "../lib/delete-question";
@@ -1025,7 +1025,7 @@ async function openToUse(box: HTMLElement, find: () => Promise<LiveFile | undefi
   };
 }
 
-/** The assistant's panel (components/AssistantPanel.tsx): the app's home file in `box`, found or made as opening the app does, hearing `front`. `on.file`: its live file; `on.key`: the assistant's key was pressed in it. Answers what takes it away. */
+/** The assistant's panel (agents/assistant/AssistantPanel.tsx): the app's home file in `box`, found or made as opening the app does, hearing `front`. `on.file`: its live file; `on.key`: the assistant's key was pressed in it. Answers what takes it away. */
 export async function showAssistant(box: HTMLElement, appId: string, front: Front, on: InBox & { file(id: string): void; key(): void }): Promise<() => void> {
   const id = await openApp(appId);
   if (!id) throw new CloudError("cancelled", "Nothing was opened.");
@@ -1877,7 +1877,7 @@ export function launch(
         offGateway = watchAiGateway((held) => !disposed && frame.post({ type: "alto:ai-gateway", held }));
         break;
       case "alto:said":
-        // Chat's alone, the person's words with it: in its own tab, not in the assistant's panel (lib/told.ts).
+        // Chat's alone, the person's words with it: in its own tab, not in the assistant's panel (agents/assistant/told.ts).
         if (embed || app.bundleId !== CHAT_ENTRY.id) break;
         if (typeof data.took === "string") {
           said?.took(data.took);

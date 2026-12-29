@@ -32,7 +32,7 @@ import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, t
 import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";
 import { pickedApp, useAssistant } from "../lib/assistant";
-import { tellAssistant, type Told } from "../lib/told";
+import { tellAssistant, type Told } from "../agents/assistant/told";
 import { openMore } from "../lib/more";
 import { openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { isAppItself } from "../lib/live-files";

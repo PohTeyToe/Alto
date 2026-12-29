@@ -1,5 +1,5 @@
 // What the person said to Chat elsewhere in Alto (a new tab's field), for a new conversation's box: they send it. Alto
-// hands it to this page alone, with a message of its own that the SDK doesn't have (workers/dashboard/src/lib/told.ts), and
+// hands it to this page alone, with a message of its own that the SDK doesn't have (workers/dashboard/src/agents/assistant/told.ts), and
 // keeps it until it hears that Chat has it. So nothing is lost to a page that goes, and nothing is there twice: each has
 // an id, taken once in this browser.
 //

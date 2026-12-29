@@ -1,7 +1,7 @@
 // A tab's menu (right-click, or a touch held on it): its file's agents, and Close. The phone's menu of tabs
 // (Layout.tsx PhoneTabs) has the same agent rows for the tab shown.
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
-import { AgentDots } from "../components/AgentDots";
+import { AgentDots } from "../agents/assistant/AgentDots";
 import { appsOn } from "../../../cloud/agent-sessions";
 import { useSetUpWords } from "../lib/mac-app";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../agents/sessions/file-agents";

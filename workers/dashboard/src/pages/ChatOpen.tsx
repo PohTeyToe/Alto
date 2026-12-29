@@ -14,7 +14,7 @@ import { noteOpened, startAsLast } from "../lib/last-opened";
 import { getLiveFile } from "../lib/live-files";
 import { openAt } from "../lib/opening";
 import { signIn } from "../lib/sign-in";
-import { toldAssistant, toldTo } from "../lib/told";
+import { toldAssistant, toldTo } from "../agents/assistant/told";
 import { useCloudSignIn } from "../lib/accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
 
