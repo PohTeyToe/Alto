@@ -22,8 +22,8 @@ export interface FileWidget {
   key: string;
   /** Its size (shell/home/layout.ts HomePin): a larger one shows the file larger. */
   size: "small" | "medium" | "large";
-  /** What the frame runs: the file's app here, and the live file it runs as. Rejects when the file can't be shown. */
-  show: () => Promise<{ appId: string; liveFile: LiveFile }>;
+  /** What the frame runs: the file's app here, and the live file it runs as (none: the app's own start page). Rejects when the file can't be shown. */
+  show: () => Promise<{ appId: string; liveFile?: LiveFile }>;
 }
 
 /** How much smaller than a page each size's frame is drawn (.widget-frame's --k). */

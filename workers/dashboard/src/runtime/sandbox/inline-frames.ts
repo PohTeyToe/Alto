@@ -393,10 +393,10 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
    * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
    * to a host, and without the clipboard. Both are Alto's own pages, so it asks the file's app nothing: alto.embeddableFiles
    * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame
-   * alone, kept nowhere, so showing a file doesn't open it. It only draws (picture.ts). `reads`: the person may press and
+   * alone, kept nowhere, so showing a file doesn't open it; none for an app's own start page (alto.startPage). It only draws (picture.ts). `reads`: the person may press and
    * scroll in it (Info), so `box` is as its caller sets it. Answers what takes the frame away.
    */
-  async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void }, reads = false): Promise<() => void> {
+  async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile | undefined, on: { loaded(on: boolean): void; fail(why: string): void }, reads = false): Promise<() => void> {
     const app = await appForLaunch(appId);
     if (!app) {
       on.fail("Its app is gone.");

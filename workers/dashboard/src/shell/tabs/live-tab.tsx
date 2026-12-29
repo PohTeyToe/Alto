@@ -3,7 +3,7 @@
 // (pages/AppView.tsx AppHost) and is only moved over its picture by a transform, so no app loads again. A page of the
 // shell that isn't in front is shown as it was when it was left, or, not opened since Alto loaded, drawn for the picture.
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useParams } from "react-router";
 import { altoDesktop } from "../../lib/alto-desktop";
 import { HOME_TAB_ID, NEW_TAB_ID, pageTabAt } from "./tab-ids";
 import { onPersonHere } from "../../lib/person-here";
@@ -17,6 +17,7 @@ const Agents = lazy(() => import("../../pages/agents").then((m) => ({ default: m
 const Explore = lazy(() => import("../../pages/explore").then((m) => ({ default: m.Explore })));
 const Trash = lazy(() => import("../../pages/trash").then((m) => ({ default: m.Trash })));
 const NewTabPane = lazy(() => import("./new-tab-pane").then((m) => ({ default: m.NewTabPane })));
+const StartPane = lazy(() => import("../../apps/start/start-pane").then((m) => ({ default: m.StartPane })));
 
 /** The shell's pages as they were when the person last left each, by its tab: the page's own elements, which React has let go of. */
 const left = new Map<string, HTMLElement>();
@@ -87,6 +88,9 @@ export function TabPage({ id, icon, front }: { id: string; icon: ReactNode; fron
   return <DrawnPage at={at} icon={icon} page={page} />;
 }
 
+/** An app's start page, by the address it is drawn at. Its pane is as the new tab's below. */
+const Start = () => <div className="contents [&_.app-pane]:visible!"><StartPane id={useParams().id!} active={false} side drawn /></div>;
+
 /** The shell's page at the address `at`, filling what it is in: as it was left (`page`), or drawn for this; a skeleton while its code is on its way, and `icon` if it can't be. */
 export function DrawnPage({ at, icon, page }: { at: string; icon: ReactNode; page?: HTMLElement }) {
   const [drawn, setDrawn] = useState(false);
@@ -107,6 +111,7 @@ export function DrawnPage({ at, icon, page }: { at: string; icon: ReactNode; pag
                 <Route path="trash" element={draw(<Trash />)} />
                 {/* Not in front, so its pane is out of sight but for this, and it takes no focus. */}
                 <Route path={`apps/${NEW_TAB_ID}`} element={draw(<div className="contents [&_.app-pane]:visible!"><NewTabPane active={false} side /></div>)} />
+                <Route path="apps/:id" element={draw(<Start />)} />
               </Routes>
             </Suspense>
           </SkeletonReveal>

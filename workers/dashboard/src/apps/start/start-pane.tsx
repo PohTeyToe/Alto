@@ -128,9 +128,10 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * Home; selected cards are moved or deleted together, from the bar that shows
  * then. `onPick`: the page is shown outside a tab (Developer's preview), which gets the
  * file picked instead. An app that draws its own start page (alto.startPage) runs here instead, without a file, unless it
- * has nowhere for one signed out.
+ * has nowhere for one signed out. `drawn`: it is only a picture of the page (shell/tabs/live-tab.tsx), of no tab, whose cards
+ * have their files' names in place of the files, which would each run.
  */
-export function StartPane({ id, active, side, onPick }: { id: string; active: boolean; side?: boolean; onPick?: (file: string) => void }) {
+export function StartPane({ id, active, side, drawn, onPick }: { id: string; active: boolean; side?: boolean; drawn?: boolean; onPick?: (file: string) => void }) {
   const appId = startAppId(id);
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   const [own, setOwn] = useState<Own[] | undefined>(undefined);
@@ -193,7 +194,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   }, [appId]);
 
   useEffect(() => {
-    if (!app || onPick) return;
+    if (!app || onPick || drawn) return;
     setTabInfo(id, {
       name: app.name,
       icon: app.icon,
@@ -335,8 +336,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
 
   const settled = (!app?.startPage || needsAccount) && (stays || !!own?.length || !!listError || app === null);
   useEffect(() => {
-    if (settled) return ready(id);
-  }, [id, settled]);
+    if (settled && !drawn) return ready(id);
+  }, [id, settled, drawn]);
 
   /** This tab becomes the file, where it is (become.ts). `skip`: the page went to it by itself. */
   const show = (file: string, skip?: boolean) => {
@@ -433,7 +434,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           {/* The tile: a soft ground the page stands on, which runs off its bottom edge. Its tone deepens under the
              pointer and for the focused card, the one Enter opens. Selected, it has Home's wash of blue and its thin edge. */}
           <span className="start-sheet relative aspect-[7/5] mb-2 pt-[11%] px-[19%] pb-0 flex overflow-hidden rounded-widget bg-muted [transition:background-color_150ms_ease-out] [.start-item:is(:hover,_:focus-within,_[data-menu])_&]:bg-hover [&.start-sheet]:[.start-item[data-selected]_&]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] outline outline-border [.start-item[data-selected]_&]:outline-[color-mix(in_srgb,var(--kit-blue)_30%,transparent)]" {...{ [WIDGET_SLOT]: address }}>
-            {can && preview !== "failed" && preview !== "still" ? (
+            {can && !drawn && preview !== "failed" && preview !== "still" ? (
               // Until the file shows over it; its shimmer would go on in a page nobody sees.
               active && !preview && <span className="absolute inset-0 grid [&>.skeleton]:h-full"><Skeleton width="100%" radius={0} /></span>
             ) : (

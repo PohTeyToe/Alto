@@ -18,8 +18,8 @@ export type RowPreview = (on: boolean) => ReactNode;
 /** How long the pointer rests on a row before the card comes, which then follows it at once, and how long after it left the rows the card goes. */
 const REST_MS = 200;
 const LEFT_MS = 100;
-/** The card's height and width (preview-card.css), and its room to the sidebar and the window's edges. */
-const CARD = [170, 224] as const;
+/** The card's height and width (sidebar.css .sidebar-preview), and its room to the sidebar and the window's edges. */
+const CARD = [207, 280] as const;
 const GAP = 8;
 
 /** The rows' pictures by their ids, and what a row the pointer or the keyboard comes to (none: it left) or a press says to the card. */

@@ -51,7 +51,7 @@ import { useHelp } from "../../components/Help";
 import { Icon, IconSwap } from "../../components/Icon";
 import { UnderPanel } from "../../components/Panels";
 import { PinItem } from "../../components/PinButton";
-import { FilePicture, IconPicture, PagePicture } from "./row-picture";
+import { AppPicture, FilePicture, IconPicture, PagePicture } from "./row-picture";
 import { Tooltip } from "../../components/Tooltip";
 import { flatBar } from "../../components/looks";
 import type { HomeFile } from "../../files/listing/entries";
@@ -275,6 +275,7 @@ function MenuFold({ label, end, children }: { label: string; end?: ReactNode; ch
 // A row's picture, on the card beside the sidebar (RowPicture.tsx).
 const pageOf = (at: string, icon: ReactNode): RowPreview => (on) => <PagePicture at={at} icon={icon} on={on} />;
 const fileOf = (file: HomeFile): RowPreview => (on) => <FilePicture file={file} on={on} />;
+const appOf = (app: AppSummary, file?: HomeFile): RowPreview => (on) => <AppPicture app={app} file={file} on={on} />;
 const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () => <IconPicture colors={colors}>{icon}</IconPicture>;
 
 /**
@@ -659,7 +660,8 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
     media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />,
     // Its start page, or the home file it opens on.
     selected: !!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`)),
-    preview: iconOf(app.icon, <AppIcon name={app.name} icon={app.icon} appKey={app.key} />),
+    // Its home file, else the one opened last, as opening it does (files/opening/open-app.ts).
+    preview: appOf(app, files.find((f) => f.app.id === app.id && f.home) ?? files.find((f) => f.app.id === app.id)),
     onClick: () => openOf(app),
     end: <More name={app.name}>{acts.items(app)}</More>,
   });

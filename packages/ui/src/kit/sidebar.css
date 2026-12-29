@@ -301,7 +301,13 @@ button.sidebar-account:is(:hover, :focus-visible, [aria-expanded="true"]) {
   flex: none;
 }
 /* The card beside a sidebar whose rows have pictures. */
-.sidebar-preview {
+.preview-card.sidebar-preview {
+  /* A page is seen in it, so it is as large as the one under Alto's tabs (preview-card.css .is-across). */
+  --wide: 264px;
+  --high: 191px;
+  --room: 23px 24px;
+  --deep: 134px;
+  --eye: 536px;
   position: fixed;
   top: 0;
   z-index: 30;
