@@ -31,11 +31,12 @@ const CLOUD_PORT = 10034;
 const STAGING_ISSUER = "https://accounts.aui.dev";
 
 /** What the dev server hands the dashboard Worker. ws: the cloud's WebSockets (live files, app backends). */
-// An agent session's MCP server (/agents/<id>/mcp, its /static) and the OAuth metadata a CLI reads first (agentbase
-// login), as the dashboard Worker serves them: a page at /agents/<id> stays the dev server's.
+// An agent session's MCP server (/agents/<id>/mcp, its /static), the OAuth metadata a CLI reads first (agentbase
+// login) and the OAuth endpoints it names, as the dashboard Worker serves them: a page at /agents/<id>, and the
+// consent pages /oauth/authorize and /oauth/device, stay the dev server's.
 export const devBackendProxy: Record<string, ProxyOptions> = {
   ...Object.fromEntries(
-    ["/api/", "/dbat/", "/dbcr/", "^/agents/as_[A-Za-z0-9_-]{22}/mcp", "^/\\.well-known/oauth-"].map((path) => [path, { target: `http://localhost:${DASHBOARD_PORT}`, ws: true }]),
+    ["/api/", "/dbat/", "/dbcr/", "^/agents/as_[A-Za-z0-9_-]{22}/mcp", "^/\\.well-known/oauth-", "^/oauth/(?:register|token|revoke|device_authorization)$"].map((path) => [path, { target: `http://localhost:${DASHBOARD_PORT}`, ws: true }]),
   ),
   // The site's videos are only in the live site's bucket (the Worker's siteVideo). Without this browser's cookies.
   "/static/video/": { target: "https://alto-os.com", changeOrigin: true, headers: { cookie: "" } },

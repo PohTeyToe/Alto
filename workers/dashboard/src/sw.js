@@ -128,10 +128,12 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Sign-in, the cloud and the token broker always go to the network (offline, the broker's frame must not become the shell).
+  // Sign-in, the cloud and the token broker always go to the network (offline, the broker's frame must not become the
+  // shell), and so does an app's sign-in with a provider, there and back (/dbcr/<app>/start and /callback: the Worker's;
+  // /dbcr/callback, where it ends, is the shell's own page).
   const networkOnly =
     url.pathname.startsWith("/__alto/") || url.pathname.startsWith("/api/") || url.pathname === "/sw.js" ||
-    url.pathname.startsWith("/dbat/") || url.pathname.startsWith("/.well-known/");
+    url.pathname.startsWith("/dbat/") || url.pathname.startsWith("/.well-known/") || /^\/dbcr\/[^/]+\/(?:start|callback)$/.test(url.pathname);
 
   // Every navigation is answered here, with its navigation preload. One left to the browser goes to the network a
   // second time (Chrome sends the preload, then its own request), and a sign-in's callback would spend its code twice.
