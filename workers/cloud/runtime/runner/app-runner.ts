@@ -1,7 +1,7 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
 import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestMay, guestRequest, guestUnheard, type GuestAccount } from "../../files/guests/account";
-import { pendingIndex, type Entry } from "../../files/pending-index";
+import { pendingIndex, type Entry } from "../../files/drive/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "../../identity/did/did-alias";
 import { SESSION_ID } from "../../agents/sessions/protocol";
 import { randomId, timingSafeEqual } from "../../b64";

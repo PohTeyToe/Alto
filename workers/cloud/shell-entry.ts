@@ -36,8 +36,8 @@ import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/s
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { ROOT, fileAtAddress, filesOnceAt } from "./files/drive/tree";
-import { filePeople } from "./files/people";
-import { filesAsTheyCome, listFiles } from "./files/list";
+import { filePeople } from "./files/drive/people";
+import { filesAsTheyCome, listFiles } from "./files/drive/list";
 import { homeWrites } from "./files/drive/home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/platform/telemetry/error-reports";
