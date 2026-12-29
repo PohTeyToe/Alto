@@ -15,7 +15,7 @@ import { findManifestAt, linkManifest, manifestPath, manifestPaths } from "../..
 import { packedBundleError } from "../../app-bundle/src/swbn/manifest.ts";
 import { readWbn } from "../../app-bundle/src/swbn/wbn.ts";
 import { defaultManifest } from "./build/default-manifest.ts";
-import { isBuildOutput, packedFolder } from "./build/pack-walk.ts";
+import { isBuildOutput, packedFolder } from "../../app-bundle/src/pack-walk.ts";
 
 export interface PackOptions {
   /**

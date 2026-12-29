@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { packFiles } from "../../app-bundle/src/pack.ts";
-import { packedFolder, readPage } from "../../sdk/src/build/pack-walk.ts";
+import { packedFolder, readPage } from "../../app-bundle/src/pack-walk.ts";
 import { die, typedIn } from "./arguments.mjs";
 
 /** A Next.js app: its build runs with Alto's adapter, which writes <distDir>/cache/alto/. */

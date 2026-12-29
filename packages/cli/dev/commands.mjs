@@ -26,7 +26,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { manifestRewriter } from "../../app-bundle/src/pack.ts";
 import { readWbn } from "../../app-bundle/src/swbn/wbn.ts";
-import { isBuildOutput } from "../../sdk/src/build/pack-walk.ts";
+import { isBuildOutput } from "../../app-bundle/src/pack-walk.ts";
 import { didKeyFor, labelIn, parseDid } from "../../app-bundle/src/swbn/identity.ts";
 import { isSigned } from "../../app-bundle/src/swbn/integrity.ts";
 import { packedBundleError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
