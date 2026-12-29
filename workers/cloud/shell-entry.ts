@@ -34,7 +34,7 @@ import { filePeople } from "./files/drive/people";
 import { filesAsTheyCome, listFiles } from "./files/drive/list";
 import { homeWrites } from "./files/drive/home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
-import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../../packages/protocol/src/error-reports";
+import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent } from "../../packages/protocol/src/error-reports";
 import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/platform/telemetry/timings";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../../packages/protocol/src/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./identity/auth/token";

@@ -67,7 +67,7 @@ export class Directory extends DurableObject<Env> {
   adminPrepare(id: string, change: AdminChange) {
     return this.#admin.prepare(id, change, Date.now());
   }
-  adminLink(id: string, by: string) {
+  adminLink(id: string, by: string): ReturnType<AdminChanges["of"]> {
     return this.#admin.of(id, by, Date.now());
   }
   adminTake(id: string, by: string) {
