@@ -5,7 +5,7 @@ import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type 
 import { fileHost, onShellHost } from "../../../../../packages/sdk/src/dbat";
 import { clientMetadata } from "../../../client-metadata";
 import { REMOTE_BROKER_PATH } from "../../lib/broker-path";
-import { wordAfterSignIn } from "../../account/connections/connect-wait";
+import { wordAfterSignIn } from "./connect-wait";
 import { shellBroker } from "./shell";
 
 /** The brokers of other hosts framed here, by the host's origin. */

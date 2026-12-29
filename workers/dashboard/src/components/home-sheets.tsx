@@ -253,8 +253,7 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
             <span className={appRowText}>
               <span className="app-row-title [.home-column_&]:text-[length:13px] [.home-column_&]:leading-[18px] overflow-hidden text-ellipsis whitespace-nowrap text-body leading-body font-normal"><FileName name={a.name} ext={a.ext} /></span>
               {(a.update || a.status || a.description) && (
-                // What the app is, on one line: an app's description leads with a sentence short enough to fit
-                // (Dashboard's snippet).
+                // What the app is, on one line: an app's description leads with a sentence short enough to fit.
                 <span className={a.update ? `${appRowDesc} update [&.app-row-desc]:text-foreground` : appRowDesc}>
                   {a.update ? `Update available: ${a.update}` : [a.status, a.description].filter(Boolean).join(" · ")}
                 </span>

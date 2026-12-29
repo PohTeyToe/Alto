@@ -7,7 +7,7 @@ import { liveWorkersByHost, type HostList } from "../../runtime/live-workers/lis
 import { loadAccount } from "../../account/session";
 import { getLiveFile, liveFilesOf, updateLiveFile } from "../livefile/records";
 import { appsOnHosts } from "../livefile/hosts";
-import { askWithout, tellOther, type WithoutQuestion } from "../../shell/home/home-question";
+import { askWithout, tellOther, type WithoutQuestion } from "./host-question";
 import { firstPartyDids } from "../../../app-moves";
 import { DEVICE, hostInSentence } from "../location";
 import { liveFileForLiveWorker } from "./open-file";
@@ -128,7 +128,7 @@ async function planFor(app: InstalledApp, { missing, other }: NotFound): Promise
 /**
  * What an app with no file on the hosts that answered does. `find`: what is known now, undefined once its file is found.
  * One question at most for an opening: it stays up while hosts are asked, says what is known now, and goes once there is
- * nothing to ask (home-question.ts). Answers how the app goes on, "found", or undefined on a no; throws when nothing can
+ * nothing to ask (host-question.ts). Answers how the app goes on, "found", or undefined on a no; throws when nothing can
  * be done without a host that doesn't answer.
  */
 export async function goWithout(app: InstalledApp, hosts: Asking, find: () => Promise<NotFound | undefined>): Promise<({ host: string } & NotFound) | "found" | undefined> {

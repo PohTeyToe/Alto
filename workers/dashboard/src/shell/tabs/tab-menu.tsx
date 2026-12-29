@@ -1,6 +1,6 @@
 // A tab's menu (right-click, or a touch held on it): its file's agents, and Close.
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
-import { AgentDots } from "../../agents/assistant/agent-dots";
+import { AgentDots } from "../../agents/sessions/agent-dots";
 import { appsOn } from "../../../../cloud/agents/sessions/protocol";
 import { useSetUpWords } from "../../lib/mac-app";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../../agents/sessions/file-agents";

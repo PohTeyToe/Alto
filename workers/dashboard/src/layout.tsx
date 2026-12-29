@@ -25,7 +25,7 @@ import { TabIcon, tabHref, useCloseTab } from "./shell/tabs/tab-parts";
 import { AllTabs, type AllTabsHandle } from "./shell/tabs/all-tabs";
 import { useLeftPages } from "./shell/tabs/live-tab";
 import { PEEK_OUT_MS, TabPreview, type Peek } from "./shell/tabs/tab-preview";
-import { AgentDots as AgentMark } from "./agents/assistant/agent-dots";
+import { AgentDots as AgentMark } from "./agents/sessions/agent-dots";
 import { PinnedAgents } from "./agents/sessions/pinned-agents";
 import { useFileAgents, useTabFile } from "./agents/sessions/file-agents";
 import { AssistantButton, ChatPanel, useSidebar } from "./shell/sidebar/sidebar";

@@ -6,7 +6,7 @@
 // what the app sees of what is in front (the glance, agents/assistant/assistant.ts), always, so no page can pass one of its own for it,
 // and has the one press that lets the assistant's agent into the file in front.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { AgentDots } from "./agent-dots";
+import { AgentDots } from "../sessions/agent-dots";
 import { AltoFace } from "../../components/alto-face";
 import { AppIcon } from "../../components/app-icon";
 import { Button, ghostButton, IconButton } from "../../components/button";

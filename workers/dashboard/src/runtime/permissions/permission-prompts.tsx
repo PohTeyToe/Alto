@@ -20,7 +20,7 @@ import { answerOwnerPrompt, type OwnerPrompt } from "../../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../../files/trash/delete-question";
 import { hostInSentence } from "../../files/location";
 import { AI_BILLING_DOCS } from "../../name";
-import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../../shell/home/home-question";
+import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../../files/opening/host-question";
 import { signInAgain } from "../live-workers/saved-hosts";
 import { answerAddPrompt, type AddPrompt } from "../../apps/install/add-question";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../../apps/install/install-question";
