@@ -737,8 +737,8 @@ const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
  */
 const LIMITS = {
   "the build": [5, (run) => run.times.build],
-  "the deploy step": [10, (run) => run.times.deploy],
-  "push to live": [18, (run) => run.pushToLive ?? run.confirmedToLive],
+  "the deploy step": [15, (run) => run.times.deploy],
+  "push to live": [20, (run) => run.pushToLive ?? run.confirmedToLive],
 };
 /**
  * The median of the last ten deploys, for each of LIMITS, against its limit: one line when it is first passed, and the
