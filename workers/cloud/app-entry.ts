@@ -15,7 +15,7 @@ import { AI_REFUSED_HEADER, AI_SINCE_HEADER, CLIENT_IP_HEADER, DEVICE_HEADER, RO
 import { isDisplayVersion, parseBuild } from "../../packages/app-bundle/src/swbn/release";
 import { hostsText } from "../../packages/app-bundle/src/swbn/network";
 import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, proofOf, type InstanceTarget } from "./routing";
-import { proofKey } from "./auth";
+import { proofKey } from "./identity/auth/auth";
 import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { parseResource, parseResourcePath, resourceMetadataUrl, sha256B64, underResource } from "./identity/oauth/oauth";
 import { COMPATIBILITY_DATE, configVersion, serverModules } from "./runtime";
@@ -25,7 +25,7 @@ import { ALTO_GATEWAY_KEY } from "./ai";
 import { ROOT, baseName, fileAt } from "./drive";
 import { parseGitAddress } from "../dashboard/src/lib/address";
 import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./signed-url";
-import { withoutCookies } from "./cookies";
+import { withoutCookies } from "./identity/auth/cookies";
 import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./token";
 import { NO_STORE, fail, json } from "./answers";
 import type { AppPerson } from "./people";

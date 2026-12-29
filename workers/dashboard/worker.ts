@@ -18,7 +18,7 @@
 // or through AUI_ISSUER, and the local cloud. /api/cloud/app/* goes to the cloud's
 // AppEntry: app backend requests the shell relays from an app's handle, and
 // an app's own with its DBAT token, from its origin (app-direct.ts).
-import { cookieOf, cookiePairs } from "../cloud/cookies";
+import { cookieOf, cookiePairs } from "../cloud/identity/auth/cookies";
 import { DBCR_FLOW_HEADER, FLOW_COOKIE } from "../cloud/identity/oauth/sign-in";
 import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "aui-auth";
 import aui from "./aui.json";
@@ -37,7 +37,7 @@ import { DESKTOP_APP, END_SIGN_IN, PERSON_HEADER, SIGNED_IN_COOKIE, CLIENT_IP_HE
 import { FILE_KEY_HEADER } from "./src/files/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving, readRequestCapped } from "../cloud/bodies";
-import { withoutCookies } from "../cloud/cookies";
+import { withoutCookies } from "../cloud/identity/auth/cookies";
 import { cutAnswer, isRestart } from "../cloud/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "../../packages/app-bundle/src/swbn/range";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
@@ -50,7 +50,7 @@ import { OAUTH_FRONT } from "../cloud/identity/oauth/routes";
 import { ipKey } from "../cloud/ip-key";
 import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "./src/platform/telemetry/error-reports";
 import { GUEST_TIMINGS, MAX_TIMINGS_BYTES, readTimings, timingFields } from "./src/platform/telemetry/timings";
-import { MEMBERS_ONLY } from "../cloud/auth";
+import { MEMBERS_ONLY } from "../cloud/identity/auth/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
@@ -1004,7 +1004,7 @@ async function hook(request: Request, env: Env): Promise<Response> {
 
 /**
  * For the cloud, on a sign-in only it sees (a CLI's, an agent's refresh, an Agentbase host's owner): with ALTO_MEMBERS_ONLY
- * it lets only members through (workers/cloud/auth.ts MEMBERS_ONLY), and with ALTO_DISCORD_GATE only those in Alto's
+ * it lets only members through (workers/cloud/identity/auth/auth.ts MEMBERS_ONLY), and with ALTO_DISCORD_GATE only those in Alto's
  * Discord (workers/cloud/discord.ts DISCORD_GATE).
  */
 const gateHeaders = (env: Env): Record<string, string> => ({
@@ -1074,7 +1074,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
   }
   const auth = h.get("authorization");
   // A device login's token: `Bearer`, or `DPoP` with its proof (`dpop`) when the login is bound to a key, which the
-  // cloud holds it to (workers/cloud/auth.ts verifyRequest): both go on as they came.
+  // cloud holds it to (workers/cloud/identity/auth/auth.ts verifyRequest): both go on as they came.
   const device = /^(Bearer|DPoP) /.test(auth ?? "");
   const dpop = h.get("dpop");
   const write = isWrite(request);

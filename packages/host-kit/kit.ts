@@ -104,7 +104,7 @@ export { readErrorReports, type ErrorReport } from "../../workers/dashboard/src/
 // least once over the runtime's one wake primitive, the auth adapter (accounts, or a host's single account),
 // app tokens (a CLI's token trade), and the routing checks a CLI's requests pass.
 export { NotReached, SCHEDULE_LIMITS, Schedules, type Deliver, type ScheduleExec, type ScheduleOptions, type ScheduleRuntime, type WakeEnd } from "../../workers/cloud/schedules";
-export { AGENT_NAME, AGENT_SCOPES, agentScopes, accountsAuth, singleUserAuth, type AgentScope, type AuthAdapter, type AuthStore, type Login, type Person, type SingleUserAuth, type SingleUserOptions } from "../../workers/cloud/auth";
+export { AGENT_NAME, AGENT_SCOPES, agentScopes, accountsAuth, singleUserAuth, type AgentScope, type AuthAdapter, type AuthStore, type Login, type Person, type SingleUserAuth, type SingleUserOptions } from "../../workers/cloud/identity/auth/auth";
 export {
   TOKEN_LIFETIME_S,
   TokenError,
@@ -160,7 +160,7 @@ export {
 export { BROKER_COOKIE, REFRESH_COOKIE, dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps, type DbatSession } from "../../workers/dashboard/dbat";
 export { appPreflight, directAppOrigin, onSandbox, withAppCors } from "../../workers/dashboard/app-direct";
 export { shellOnlyCall } from "../protocol/src/shell-calls";
-export { cookieOf } from "../../workers/cloud/cookies";
+export { cookieOf } from "../../workers/cloud/identity/auth/cookies";
 // Host-owned sign-in (workers/cloud/identity/oauth/sign-in.ts; kit 23): the provider sends the code to https://<host>/dbcr/<DID>/callback,
 // and the host hands it to the file's runtime (env.alto.oauth, the runtime's __altoOAuth), as the cloud does.
 export {
@@ -263,7 +263,7 @@ export type _KitTypesMatch = [
   Holds<AllSame<import("./alto-host-kit").HostedApp, import("../../workers/dashboard/src/runtime/live-workers/hosts").HostedApp>>,
   Holds<AllSame<import("./alto-host-kit").LiveWorkerHost, import("../../workers/dashboard/src/runtime/live-workers/hosts").LiveWorkerHost>>,
   Holds<AllSame<import("./alto-host-kit").HostLogin, import("../../workers/dashboard/src/runtime/live-workers/host-client").HostLogin>>,
-  Holds<AllSame<import("./alto-host-kit").Person, import("../../workers/cloud/auth").Person>>,
+  Holds<AllSame<import("./alto-host-kit").Person, import("../../workers/cloud/identity/auth/auth").Person>>,
   Holds<AllSame<import("./alto-host-kit").Deployed, import("../../workers/cloud/deploy").Deployed>>,
   Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../../workers/cloud/deploy").DeployResult>>,
   Holds<AllSame<import("./alto-host-kit").HostSignIn, import("../../workers/dashboard/src/runtime/live-workers/host-client").HostSignIn>>,

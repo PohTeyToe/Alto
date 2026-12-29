@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import type { Membership } from "../../auth";
+import type { Membership } from "../auth/auth";
 import { Directory as HandleDirectory, type About, type Holder, type Standing } from "../../handles";
 import { DiscordLinks } from "../../discord";
 import { Closings, type Closing } from "../../closing";

@@ -538,7 +538,7 @@ export declare class Schedules {
   clear(): void;
 }
 
-// --- Auth (workers/cloud/auth.ts): the adapter a host plugs in
+// --- Auth (workers/cloud/identity/auth/auth.ts): the adapter a host plugs in
 export interface Person {
   id: string;
   name?: string;
@@ -571,7 +571,7 @@ export interface SingleUserOptions {
 }
 /** An agent's name, as the owner gives it on the approve page (`nom`). */
 export declare const AGENT_NAME: RegExp;
-/** What an agent may do on a host itself, outside any app's files: each scope, and how the approve page describes it (workers/cloud/auth.ts). Kit 17. */
+/** What an agent may do on a host itself, outside any app's files: each scope, and how the approve page describes it (workers/cloud/identity/auth/auth.ts). Kit 17. */
 export declare const AGENT_SCOPES: {
   readonly "apps:list": string;
   readonly "files:create": string;
@@ -581,7 +581,7 @@ export declare const AGENT_SCOPES: {
 export type AgentScope = keyof typeof AGENT_SCOPES;
 /** The host actions a device grant's `scope` asks for; null when it names one this host doesn't know. */
 export declare function agentScopes(scope: string | null | undefined): AgentScope[] | null;
-/** A device login on a host with one account: one of its agents, for one app or for host actions (`scopes`), never both (workers/cloud/auth.ts). */
+/** A device login on a host with one account: one of its agents, for one app or for host actions (`scopes`), never both (workers/cloud/identity/auth/auth.ts). */
 export interface Login {
   id: string;
   agent: string;

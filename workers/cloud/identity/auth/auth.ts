@@ -6,17 +6,17 @@
 //   - the Alto cloud: assistant-ui accounts (accountsAuth; the dashboard's aui-auth serves the routes);
 //   - a personal host (a Mac): its one account (singleUserAuth below), with no accounts service at all.
 // Nothing above this file knows which one it is.
-import { randomId } from "./b64";
+import { randomId } from "../../b64";
 import { createMemoryReplayStore, createVerifier, dpopProofKey, type Principal } from "aui-auth/verify";
-import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
-import { cleanImage, cleanName, generatePlatformKey, importSigningKey, importVerifyingKey, signPlatformJwt, verifyPlatformJwt } from "./token";
-import { DEVICE_GRANT, newUserCode, sha256B64 } from "./identity/oauth/oauth";
-import { cleanText } from "../dashboard/src/lib/shown-name";
-import { handleFrom } from "../dashboard/src/lib/handles";
-import { readRequestCapped } from "./bodies";
-import { isConfirmed, isMember } from "../dashboard/store";
-import { AGENT_SCOPES, agentScopes, type AgentScope } from "../dashboard/src/lib/agent-scopes";
-import { json } from "./answers";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
+import { cleanImage, cleanName, generatePlatformKey, importSigningKey, importVerifyingKey, signPlatformJwt, verifyPlatformJwt } from "../../token";
+import { DEVICE_GRANT, newUserCode, sha256B64 } from "../oauth/oauth";
+import { cleanText } from "../../../dashboard/src/lib/shown-name";
+import { handleFrom } from "../../../dashboard/src/lib/handles";
+import { readRequestCapped } from "../../bodies";
+import { isConfirmed, isMember } from "../../../dashboard/store";
+import { AGENT_SCOPES, agentScopes, type AgentScope } from "../../../dashboard/src/lib/agent-scopes";
+import { json } from "../../answers";
 
 /** What isMember (workers/dashboard/store.ts) reads of a sign-in. */
 export interface Membership {

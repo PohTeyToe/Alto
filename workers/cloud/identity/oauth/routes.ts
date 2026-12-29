@@ -64,11 +64,11 @@ import {
   type VerifyingKey,
 } from "../../token";
 import { json } from "../../answers";
-import { MEMBERS_ONLY, UNCONFIRMED_OWNER } from "../../auth";
+import { MEMBERS_ONLY, UNCONFIRMED_OWNER } from "../auth/auth";
 import type { Standing } from "../../handles";
 import { DISCORD_GATE, DISCORD_REQUIRED, type DiscordAccess } from "../../discord";
 import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "../../agents/sessions/protocol";
-import { membershipFrom, type AccountsAnswer } from "../../accounts-membership";
+import { membershipFrom, type AccountsAnswer } from "../auth/accounts-membership";
 
 interface OAuthDeps {
   /** The issuer: the dashboard's origin (the first shell origin). */

@@ -17,7 +17,7 @@
 // same token: accounts answers the second with the first's answer inside its grace, and both are written down alike.
 
 import { REFRESH_MARGIN_MS, type TokenCookieNames } from "aui-auth";
-import { cookiePairs } from "../cloud/cookies";
+import { cookiePairs } from "../cloud/identity/auth/cookies";
 import { sha256, sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 
 /** Where exchanges are written down: shared by every isolate (workers/cloud/renewals.ts). */

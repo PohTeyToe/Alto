@@ -33,10 +33,10 @@ import { UNLISTED } from "./unlisted-apps";
 import { copyOf } from "./app-moves";
 import { page, SIGN_IN_SCRIPT } from "./members-only";
 import { isConfirmed } from "./store";
-import { UNCONFIRMED } from "../cloud/auth";
+import { UNCONFIRMED } from "../cloud/identity/auth/auth";
 import { splitAddress } from "./src/shell/tabs/navigation/addresses";
 import { CLOUD, parseLiveWorkerId } from "./src/lib/live-workers/model";
-import { cookieOf } from "../cloud/cookies";
+import { cookieOf } from "../cloud/identity/auth/cookies";
 import { parseResourcePath } from "../cloud/identity/oauth/oauth";
 import { DISCORD_INVITE, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordFinishError } from "../cloud/discord";
 

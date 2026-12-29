@@ -3,7 +3,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { appRunner, appStore, didBatch, forAccount, keptDid, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
-import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./auth";
+import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./identity/auth/auth";
 import { labelForId, labelForUrl, parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, type Deployed } from "./deploy";
@@ -12,7 +12,7 @@ import { API_PREFIX, cliUrlApp, isPlatformHost, parseTarget } from "./routing";
 import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, parseFileRef, shellReturn } from "./identity/oauth/sign-in";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { membershipNow, oauthRoute } from "./identity/oauth/routes";
-import { accountsMembership } from "./accounts-membership";
+import { accountsMembership } from "./identity/auth/accounts-membership";
 import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./discord";
 import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./livefile";
 import { relayRoute } from "./agents/relay/relay";
@@ -813,10 +813,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /** The person a verified accounts token names, with the name and avatar it carries. */
   async #person(request: Request): Promise<({ sub: string; handle?: string } & Profile) | undefined> {
-    // `Bearer`, or `DPoP` with its proof: a CLI's login bound to a key (workers/cloud/auth.ts, verifyRequest).
+    // `Bearer`, or `DPoP` with its proof: a CLI's login bound to a key (workers/cloud/identity/auth/auth.ts, verifyRequest).
     if (!/^(Bearer|DPoP) /.test(request.headers.get("authorization") ?? "")) return undefined;
-    // This host's auth adapter (workers/cloud/auth.ts): assistant-ui accounts.
-    // Shared between requests, safely (workers/cloud/auth.ts, sharedVerify): this request is kept alive until its verify is done.
+    // This host's auth adapter (workers/cloud/identity/auth/auth.ts): assistant-ui accounts.
+    // Shared between requests, safely (workers/cloud/identity/auth/auth.ts, sharedVerify): this request is kept alive until its verify is done.
     verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE.split(/\s+/).filter(Boolean) }), (error) => log("verify-retry", { error }));
     const p = await verifyShared(request, (promise) => this.ctx.waitUntil(promise));
     if (p && isGuest(p.id)) return undefined;

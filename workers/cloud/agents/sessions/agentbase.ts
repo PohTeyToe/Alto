@@ -75,7 +75,7 @@ import { HOSTS_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, isChoice,
 import { DISCORD_REQUIRED } from "../../discord";
 import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
 import type { Role } from "../../../dashboard/src/lib/live-workers/model";
-import { UNCONFIRMED_OWNER } from "../../auth";
+import { UNCONFIRMED_OWNER } from "../../identity/auth/auth";
 import type { MembershipNow } from "../../identity/oauth/routes";
 
 export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;

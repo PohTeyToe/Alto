@@ -6,7 +6,7 @@
 //
 // Somebody signed in may hold it too: drafts made in this browser that they haven't said a word about yet (the shell asks,
 // files/drafts/GuestDraft.tsx). It gives them nothing then but the list of those, to add to their account or delete.
-import { cookieOf } from "../cloud/cookies";
+import { cookieOf } from "../cloud/identity/auth/cookies";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { GUEST_ID_HEADER, GUEST_SET_HEADER } from "../../packages/protocol/src/cloud-headers";
 import type { Requester } from "../cloud/identity/auth/dbat-record";

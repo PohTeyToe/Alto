@@ -9,7 +9,7 @@
  * Logins are kept in `~/.config/aui/credentials/` (0600), per issuer and host, and on a personal host per app (`auth`).
  * A login with accounts is bound to a key made at login (DPoP, RFC 9449; its private half in `~/.config/aui/keys/`):
  * each request carries a proof signed for it (`deviceHeaders`), and the cloud refuses that token without one, so a
- * copied token alone is no sign-in. A personal host binds them the same way (its own provider: workers/cloud/auth.ts
+ * copied token alone is no sign-in. A personal host binds them the same way (its own provider: workers/cloud/identity/auth/auth.ts
  * singleUserAuth, from host kit 28). A login kept from before keys stays unbound until the next `login`.
  * app tokens last an hour, so one is cached per board and replaced five minutes before it expires. The device access
  * token lasts ten minutes and is renewed with the refresh token, which rotates on every use; `guardRefresh` keeps a

@@ -15,7 +15,7 @@ import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../dashboard/src/
 import { isKeptBack, namesOf, plainName } from "./public-names";
 import { isConfirmed, isMember } from "../dashboard/store";
 import { sha256Sync } from "../../packages/app-bundle/src/swbn/sha256";
-import type { Membership } from "./auth";
+import type { Membership } from "./identity/auth/auth";
 
 /** One account changes its handle at most once in this long. */
 export const RENAME_MS = 30 * 24 * 3600_000;

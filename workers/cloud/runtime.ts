@@ -4,7 +4,7 @@
 // requests with the caller the supervisor verified, and adds the
 // __alto* methods only the supervisor calls (the facet's stub is never
 // handed to anyone else).
-import { AGENT_NAME } from "./auth";
+import { AGENT_NAME } from "./identity/auth/auth";
 import { BLOB_LIMITS } from "./blobs";
 import { FIRST_ORIGIN, KEPT_HEADERS } from "./egress";
 import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./identity/oauth/sign-in";

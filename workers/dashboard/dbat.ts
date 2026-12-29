@@ -19,7 +19,7 @@
 // Errors a requester sees: wrong_origin (its origin isn't what it says), interaction_required (a tap on the broker's
 // own button, then dbat:ready, then ask again), login_required (sign in at dbat_signin_endpoint), consent_required
 // (the same page asks), temporarily_unavailable.
-import { cookieOf } from "../cloud/cookies";
+import { cookieOf } from "../cloud/identity/auth/cookies";
 import { fetchCimd } from "./src/account/connections/cimd";
 import { cleanText, shownName } from "./src/lib/shown-name";
 import { CLICK_ARMING_SCRIPT } from "./src/platform/browser/click-arming";
@@ -71,7 +71,7 @@ export interface DbatDeps {
   };
   /** The web shims apps run on, `{key}` for the label. */
   sandboxes: string[];
-  /** Members-only's extra members, for the cloud's own check of a sign-in (workers/cloud/auth.ts MEMBERS_ONLY). */
+  /** Members-only's extra members, for the cloud's own check of a sign-in (workers/cloud/identity/auth/auth.ts MEMBERS_ONLY). */
   members?: string;
   /** What fetches a shell's CIMD (a test's stub). */
   fetch?: typeof fetch;
