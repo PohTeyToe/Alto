@@ -1,5 +1,5 @@
 // The App Store's entries everyone gets, not only its members (who alone may read public/apps/catalog.json): each word
-// for word as the catalog lists it, which scripts/apps/app-icons.ts checkCatalog holds them to at build. And the apps Home
+// for word as the catalog lists it, which scripts/apps/app-icons.ts checkCatalog holds them to at build, and before a push to main (scripts/checks/catalog.mjs). And the apps Home
 // has an icon for before the person has them (SLOTS), each of which can be removed as any app can.
 import { copyOf, firstPartyDids } from "../../app-moves.ts";
 import { OWN_ASSISTANT } from "../../../../packages/app-bundle/src/app-roles.ts";

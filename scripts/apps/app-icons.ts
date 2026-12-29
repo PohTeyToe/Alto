@@ -64,8 +64,16 @@ export function checkCatalog(publicDir: string) {
   // The entries everyone gets are the catalog's own, word for word (workers/dashboard/src/lib/public-apps.ts).
   for (const own of FOR_EVERYONE) {
     const listed = (catalog.apps as unknown as Record<string, unknown>[]).find((a) => a.id === own.id);
-    const same = listed && Object.keys(listed).length === Object.keys(own).length && Object.entries(own).every(([k, v]) => listed[k] === v);
-    if (!same) wrong.push(`${own.name}'s entry in workers/dashboard/src/lib/public-apps.ts isn't the catalog's: copy it from catalog.json.`);
+    if (!listed) {
+      wrong.push(`${own.name} (${own.id}) has an entry in workers/dashboard/src/lib/public-apps.ts, and none in catalog.json.`);
+      continue;
+    }
+    const copy: Record<string, unknown> = own;
+    for (const key of new Set([...Object.keys(listed), ...Object.keys(copy)]))
+      if (listed[key] !== copy[key])
+        wrong.push(
+          `${own.name}'s ${key} isn't the same in its two places. Both change in one commit:\n    workers/dashboard/public/apps/catalog.json: ${JSON.stringify(listed[key]) ?? "none"}\n    workers/dashboard/src/lib/public-apps.ts: ${JSON.stringify(copy[key]) ?? "none"}`,
+        );
   }
   // Every app of ours, by its folder: what the cloud may log of where a time was taken (workers/dashboard/src/platform/telemetry/timings.ts).
   const folders = readdirSync(join(publicDir, "apps")).filter((name) => existsSync(join(publicDir, "apps", name, "did.json")));
