@@ -17,6 +17,7 @@ export const APPS = new Set(["board"]);
 type HelpGroup = "files" | "hosts";
 type Command = {
   run: (args: string[], io: Out) => number | Promise<number>;
+  /** QUIET must also list the command or subcommand for the fallback launcher. */
   quiet?: true | { subcommand: string };
 } & ({ group: HelpGroup; help: string } | { alias: string } | { hidden: true });
 

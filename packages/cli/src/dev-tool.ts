@@ -2,7 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-type DevCommand = { optionalTarget?: true; hidden?: true; quiet?: true };
+type DevCommand = {
+  optionalTarget?: true;
+  hidden?: true;
+  /** QUIET must also list this command for the fallback launcher. */
+  quiet?: true;
+};
 export const DEV_COMMANDS = new Map<string, DevCommand>([
   ["push", {}],
   ["dev", {}],
