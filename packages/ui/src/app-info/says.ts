@@ -230,7 +230,7 @@ export const toolName = (t: { name: string; title?: string }) =>
 /** The first sentence of what it says of itself: the rest is for agents. */
 export const toolWords = (t: { description?: string }) => t.description?.replace(/`/g, "").split(/(?<=\.)\s|: |\s\(/)[0]!.replace(/\.$/, "");
 
-/** The address of an app's DID document, where its publisher lists the keys that may sign it (packages/app-bundle/src/swbn/identity.ts reads the same one). A did:key has none: it is its key. */
+/** The address of an app's DID document, where its publisher lists the keys that may sign it (parseDid reads the same one). A did:key has none: it is its key. */
 export function didDocument(did: string): string | undefined {
   if (did.startsWith("did:plc:")) return `https://plc.directory/${did}`;
   if (!did.startsWith("did:web:")) return;
