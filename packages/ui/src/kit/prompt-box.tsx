@@ -26,6 +26,7 @@ export function PromptBox({ label = "Say what you want done", children, add, onS
         aria-label={label}
         data-label={empty ? label : undefined}
         contentEditable="plaintext-only"
+        translate="no"
         suppressContentEditableWarning
         onInput={() => setEmpty(!read())}
         onKeyDown={(e) => {

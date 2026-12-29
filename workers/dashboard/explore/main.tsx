@@ -15,6 +15,7 @@ import { ENTRY_TRIES } from "../entry-retry";
 import { onChunkFailed } from "../src/lib/chunk-retry";
 import { chunkGone } from "../src/lib/stale-chunks";
 import { GUEST_REPORTS, SHELL_APP } from "../src/platform/telemetry/error-reports";
+import { watchTranslation } from "../src/platform/browser/translated";
 
 setTheme(theme(), false);
 try {
@@ -34,6 +35,8 @@ onChunkFailed(async (error) => {
 resumeHandoff();
 // The scrollbar's width, which the page keeps as room while a dialog holds it still (explore.css html:has).
 document.documentElement.style.setProperty("--scrollbar", `${innerWidth - document.documentElement.clientWidth}px`);
+
+watchTranslation();
 
 const places = { current: keepPlaces({ key: "alto:explore-places", page: () => location.pathname }) };
 

@@ -80,7 +80,7 @@ export function TagField({ box, label, placeholder, value, tags, onChange, onSel
   }, []);
   return (
     <>
-      <div ref={field} {...rest} className={cx("tag-field", className)} role="textbox" aria-multiline aria-label={label} aria-placeholder={placeholder} data-label={value ? undefined : placeholder} contentEditable="plaintext-only" suppressContentEditableWarning onInput={() => onChange(field.current!)} />
+      <div ref={field} {...rest} className={cx("tag-field", className)} role="textbox" aria-multiline aria-label={label} aria-placeholder={placeholder} data-label={value ? undefined : placeholder} contentEditable="plaintext-only" translate="no" suppressContentEditableWarning onInput={() => onChange(field.current!)} />
       <div ref={drawn} hidden>
         {tags.map((tag, i) => (
           <AppName key={i} media={tag.icon} color={tag.color}>{tag.name}</AppName>
