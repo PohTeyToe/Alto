@@ -9,7 +9,7 @@ import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/
 import { limited, type Asked } from "../../lib/answer-limit";
 import { hostSessionCall } from "../../lib/live-workers/saved-hosts";
 import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
-import { signStart, thisDevice, type ThisDevice } from "../../lib/device-key";
+import { signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
 import type { AddedDevice } from "../../../../cloud/agentbase";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../../cloud/agent-sessions";
 import { ShellError } from "../../lib/shell-error";

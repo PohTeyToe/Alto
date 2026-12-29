@@ -13,16 +13,16 @@
 // `confirms` has no question, and runs every start whose signature checks out. Nor does
 // this signature cover an agent that runs: what its files say reaches it through the cloud unsigned, and so does what the
 // person writes to it in an app that doesn't have their words signed. A start with no first message is signed as such, and that agent hears everything it is told that way.
-import { limited } from "./answer-limit";
+import { limited } from "../../lib/answer-limit";
 import { formatCode, pairingCode, sign, signedBytes } from "@statewire/signature";
-import type { HostStart } from "../../../cloud/agent-sessions";
-import { randomId } from "../../../cloud/b64";
-import { loadAccount } from "./cloud";
-import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "./kept";
+import type { HostStart } from "../../../../cloud/agent-sessions";
+import { randomId } from "../../../../cloud/b64";
+import { loadAccount } from "../../lib/cloud";
+import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "../../lib/kept";
 import { newPasskey, passkeySign } from "./passkey";
-import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
-import { cloudWord } from "./live-workers/hosts";
-import { ShellError } from "./shell-error";
+import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
+import { cloudWord } from "../../lib/live-workers/hosts";
+import { ShellError } from "../../lib/shell-error";
 
 const personNow = async (): Promise<string> => {
   const account = await loadAccount();

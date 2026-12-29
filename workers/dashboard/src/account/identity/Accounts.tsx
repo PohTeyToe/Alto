@@ -2,20 +2,20 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { useNavigate } from "react-router";
 import { Fold } from "alto-ui/kit/fold";
 import { useCopy } from "alto-ui/use-copy";
-import { Avatar } from "./Avatar";
-import { useAccounts, type ShellAccount } from "../lib/accounts";
-import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOutPressed, useAccount, type AllowedShell, type FileAgent } from "../lib/cloud";
-import { signIn } from "../lib/sign-in";
-import { CLOUD, CLOUD_NAME } from "../lib/live-workers/model";
-import { amount, type StorageUse } from "../../../cloud/person-storage";
-import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, signInAgain } from "../lib/live-workers/saved-hosts";
-import { refusedSignIn, type HostLogin } from "../lib/live-workers/host-client";
-import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
-import { connectAddedHost, takeConnectReturn } from "../lib/dbat";
-import { ghostButton } from "./Button";
-import { SharedFilesOwned } from "../share/HandOver";
-import { LegalLinks } from "./LegalLinks";
-import { settingsHead, settingsHint, settingsLead } from "./looks";
+import { Avatar } from "../../components/Avatar";
+import { useAccounts, type ShellAccount } from "../../lib/accounts";
+import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOutPressed, useAccount, type AllowedShell, type FileAgent } from "../../lib/cloud";
+import { signIn } from "../../lib/sign-in";
+import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";
+import { amount, type StorageUse } from "../../../../cloud/person-storage";
+import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, signInAgain } from "../../lib/live-workers/saved-hosts";
+import { refusedSignIn, type HostLogin } from "../../lib/live-workers/host-client";
+import { AGENT_SCOPES, AGENT_VIA } from "../../lib/agent-scopes";
+import { connectAddedHost, takeConnectReturn } from "../../lib/dbat";
+import { ghostButton } from "../../components/Button";
+import { SharedFilesOwned } from "../../share/HandOver";
+import { LegalLinks } from "../../components/LegalLinks";
+import { settingsHead, settingsHint, settingsLead } from "../../components/looks";
 
 const hostChoiceIcon = "host-choice-icon w-8 h-8 flex-none rounded-sm";
 

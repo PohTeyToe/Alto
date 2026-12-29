@@ -1,8 +1,8 @@
 // Passkeys of Alto's own page (WebAuthn), which sign with the person there and checked by their device: Face ID, Touch ID
 // or its password. One confirms starts of agents (device-key.ts), one what an admin changes for others (pages/AdminShare.tsx).
 // Each has its own name on the system's sheet, and asks only right at the press it is for.
-import { altoDesktop } from "./alto-desktop";
-import { fromBase64, toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
+import { altoDesktop } from "../../lib/alto-desktop";
+import { fromBase64, toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
 
 /**
  * Whether to offer one here. Not in Alto's own window on a Mac: Electron has no Touch ID there without rights the

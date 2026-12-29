@@ -36,7 +36,7 @@ import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
 import type { DevicePush } from "../lib/push";
 import { errorLine, noticeLine } from "../components/looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../agents/sessions/agent-start";
-import { NotConfirmed } from "../lib/device-key";
+import { NotConfirmed } from "../account/identity/device-key";
 import { useSetUpWords } from "../lib/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
 import { newFolderIn, readHosts, type AgentbaseHostView } from "../agents/sessions/session-client";

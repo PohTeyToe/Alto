@@ -5,7 +5,7 @@ import { Layout } from "./Layout";
 import { AppRoute } from "./pages/AppView";
 import { Dashboard } from "./pages/Dashboard";
 import { startUpdateChecks } from "./updates/updates";
-import { startOverForNextPerson } from "./lib/next-person";
+import { startOverForNextPerson } from "./account/identity/next-person";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
 import { watchInputMode } from "./lib/input-mode";

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { findByName } from "alto-ui/find";
 import { composing, escapes } from "alto-ui/keys";
-import { Accounts } from "../components/Accounts";
+import { Accounts } from "../account/identity/Accounts";
 import { Dialog } from "../components/Dialog";
 import { Menu, MenuItem } from "../components/Menu";
 import { useIsMobile } from "../components/Panels";

@@ -14,7 +14,7 @@ import { MESSAGE_MAX } from "../../../../cloud/agent-sessions";
 import { limited, type Asked } from "../../lib/answer-limit";
 import { loadAccount } from "../../lib/cloud";
 import { connection } from "../../lib/db.ts";
-import { deviceCode, deviceKey } from "../../lib/device-key";
+import { deviceCode, deviceKey } from "../../account/identity/device-key";
 import { nameFor } from "../../lib/storage-move";
 import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
 import { cloudWord } from "../../lib/live-workers/hosts";
