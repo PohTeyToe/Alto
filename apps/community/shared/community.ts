@@ -164,6 +164,9 @@ export type Message = {
  */
 export type Stream = { messages: Message[]; more: boolean; root?: Message };
 
+/** What a system message says happened to the person it is about. */
+export const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed", imported: "brought this community in from a copy" };
+
 /** A message's words without their Markdown, on one line. */
 const plain = (text: string) =>
   text

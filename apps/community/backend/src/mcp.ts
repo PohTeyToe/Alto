@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { tool, toolResult, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { sessionOf, type McpCommands } from "../../../shared/mcp";
-import { AGENT_RULES, LIMITS, STREAM_SIZE, type Message, type Thread } from "../../shared/community";
+import { AGENT_RULES, HAPPENED, LIMITS, STREAM_SIZE, type Message, type Thread } from "../../shared/community";
 import { copyOf } from "./copy";
 import type { Commands, CommunityDeps } from "./host";
 import { reject } from "./validate";
@@ -26,9 +26,6 @@ const PLACE = {
   at: { type: "integer", description: "When it was written (ms)." },
   mentionsYou: { type: "boolean" },
 } as const;
-
-/** What a system message says of the person it is about. */
-const HAPPENED: Record<string, string> = { removed: "was removed", imported: "brought this community in from a copy" };
 
 export function useCommunityMcp({ file, state, reaches, agentOf, within, siblings, live, channelOf, threadOf, orderOf }: CommunityDeps, commands: McpCommands<Commands, "send" | "threadNew" | "threadEdit" | "edit" | "delete" | "react">) {
   const nameOf = (id: string) => state.agents.find((a) => a.id === id)?.name ?? state.members.find((m) => m.id === id)?.name ?? id;
