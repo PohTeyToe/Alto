@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { accountNow, onAccount } from "../../account/session";
 import type { LiveFile } from "../livefile/records";
 import { NOT_DRAWN } from "../../runtime/sandbox/picture";
-import { showFileIn } from "../../runtime/sandbox/sandbox";
+import { showFileIn } from "../../runtime/sandbox/inline-frames";
 
 /** What a widget's card names its slot by: its icon's key on Home. */
 export const WIDGET_SLOT = "data-widget-slot";

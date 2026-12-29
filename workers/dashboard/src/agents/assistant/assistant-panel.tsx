@@ -26,7 +26,7 @@ import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "
 import { appManifest } from "../../apps/bundles/manifest";
 import { focusFrame, letGo, opening } from "../../runtime/sandbox/frame-focus";
 import { requestPermission } from "../../runtime/permissions/permissions";
-import { showAssistant } from "../../runtime/sandbox/sandbox";
+import { showAssistant } from "../../runtime/sandbox/inline-frames";
 import { signIn } from "../../account/sign-in/sign-in";
 import { useTabInfo } from "../../shell/tabs/tabs";
 import { useCloudSignIn } from "../../account/identity/host-accounts";

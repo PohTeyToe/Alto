@@ -50,7 +50,7 @@ import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/ke
 import { bootTarget, runsOn } from "./origins";
 import { SDK_REQUESTS, sdkRequest, READ_ONLY } from "./messages/sdk-requests";
 import { Signs, signWords } from "./sign-words";
-import { serveEmbeds, type EmbeddedSelection, type EmbedOf } from "./embeds";
+import type { serveEmbeds, EmbeddedSelection, EmbedOf } from "./embeds";
 import { addShellPart, askToLeave } from "../dbat/dbcr";
 import { hostSignIn } from "./sign-in-start";
 import { takeOpenStart } from "../../shell/tabs/opening";
@@ -58,7 +58,6 @@ import { sandboxOrigin, NO_APP_HOST } from "./origin";
 import { trackFrame } from "./erase";
 import { openShare } from "../../files/sharing/open-share";
 import { ownFile, told, cloudRequest } from "./messages/sdk-handler";
-import { inlineFrames } from "./inline-frames";
 import { framePorts } from "./messages/ports";
 import { frameCapabilities } from "./messages/capabilities";
 import { frameAccess } from "./messages/access";
@@ -242,9 +241,6 @@ export interface LaunchOptions {
 
 /** What a frame may say before it is `known` whose it is: that it painted, which gives it nothing. */
 const BEFORE_KNOWN = new Set(["alto:painted", "alto:hold", "alto:release"]);
-
-const { embedShell, showAssistant, tryApp, showFileIn } = inlineFrames(launch);
-export { showAssistant, tryApp, showFileIn };
 
 /** How often an app's badge changes on its tab at most (alto.setBadge). */
 const BADGE_MS = 250;
@@ -1021,6 +1017,9 @@ export function launch(
         // Which apps the person has, and which files they may open, show in what it answers.
         if (embed || app.remote) break;
         await started();
+        if (disposed) break;
+        // How Alto frames what an app shows comes with the first such page: few apps show one, and none as it starts.
+        const [{ serveEmbeds }, { embedShell }] = await Promise.all([import("./embeds"), import("./inline-frames")]);
         if (disposed) break;
         if (!embeds) {
           const { selected } = (embeds = serveEmbeds(iframe, { did: app.bundleId, name: app.name }, post, embedShell(app, hold)));

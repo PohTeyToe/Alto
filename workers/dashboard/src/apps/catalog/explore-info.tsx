@@ -23,7 +23,7 @@ import { stillComing, type FileTree } from "../../files/listing/tree";
 import { listedOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../../files/library";
 import { openOther, OTHER } from "./other-apps";
 import { usePinned } from "../../shell/sidebar/pinned";
-import { tryApp } from "../../runtime/sandbox/sandbox";
+import { tryApp } from "../../runtime/sandbox/inline-frames";
 import { say } from "../../shell/panels/say";
 import { hostsThat, useFiles } from "../../files/listing/use-files";
 import { useOpenApp } from "../../files/opening/use-open-app";
