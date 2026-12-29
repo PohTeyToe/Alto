@@ -34,7 +34,7 @@ A private cloud file still needs your account to open it. When you sign out, its
 1. [Move your boards](../01-start-here/02-sign-in.md#bring-a-board-with-you) and check your latest changes in **Library → Alto cloud** or on another device. For anything still under **This device**, use the app’s own download option if it has one, or copy out the content you need.
 2. If you made an app, open it in **Library**. Choose **Show code → Download zip**. [Try the ZIP on your own computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). It gives you the code for a new app. Only the original draft can update the app you already published.
 3. In **Settings → AI & voice**, choose **Remove from this device** beside your ElevenLabs key or your local Anthropic key. Both can remain after sign-out. Leave other people’s keys alone. **Keep your account key** if you use it on your own devices. [Check the labels](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key).
-4. In the account menu, choose **Manage accounts**, then **Sign out** beside your account. This ends your Alto and assistant-ui session in this browser. Your other devices stay signed in. If you added other hosts, sign out of them there too.
+4. In the account menu, choose **Manage accounts**, open your account and choose **Sign out**. This ends your Alto and assistant-ui session in this browser. Your other devices stay signed in. If you added other hosts, sign out of them there too.
 5. Close your windows and remove private downloads. Local files, app drafts and settings can remain in that browser. If you used a separate browser profile just for yourself, remove it once you have your copies.
 
 **You don’t need to clear site data to sign out.** Doing so in a shared profile can erase other people’s local work too. [Lending someone your phone?](../01-start-here/04-devices.md#before-you-lend-someone-your-phone) Check what’s still on it first.
@@ -57,6 +57,6 @@ Before you ask for closure, check three things.
 - **Your records.** [Check what you can keep outside Alto](../02-apps-and-files/04-copies-and-trash.md#keep-a-copy-outside-alto) and save your local app drafts. An export is an archive. Uploading it won’t restore a shared file.
 - **Published apps.** [Take down any public page](../05-building-apps/02-publish-an-app.md#take-the-page-down) you want removed. You can do this from Mint even if you lost the draft. People keep their copies. Alto keeps published builds so their files can still run.
 
-Open **Manage accounts → Close account → Write to privacy@assistant-ui.com**. Send the request from your account email. Say if you want to **keep your assistant-ui sign-in** for other products. The team handles requests by hand.
+Open **Manage accounts** and choose your account. Beside **Close account**, choose **Show steps → Write to privacy@assistant-ui.com**. Send the request from your account email. Say if you want to **keep your assistant-ui sign-in** for other products. The team handles requests by hand.
 
 **Can’t sign in?** Write directly to [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com). See the [privacy policy](https://alto-os.com/privacy) for what Alto keeps and for how long.

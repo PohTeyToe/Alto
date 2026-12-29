@@ -1,10 +1,19 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import "alto-ui/kit/badge.css?scoped=accounts-dialog";
+import "alto-ui/kit/list-row.css?scoped=accounts-dialog";
+import "alto-ui/kit/settings.css?scoped=accounts-dialog";
+import "alto-ui/kit/usage-meter.css?scoped=accounts-dialog";
+import { Children, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router";
+import { Badge } from "alto-ui/kit/badge";
 import { Fold } from "alto-ui/kit/fold";
+import { ListRow } from "alto-ui/kit/list-row";
+import { SettingsRow, SettingsSection } from "alto-ui/kit/settings";
+import { UsageMeter } from "alto-ui/kit/usage-meter";
+import { escapes } from "alto-ui/keys";
 import { useCopy } from "alto-ui/use-copy";
 import { Avatar } from "../../components/Avatar";
 import { useAccounts, type ShellAccount } from "./host-accounts";
-import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOutPressed, useAccount, type AllowedShell, type FileAgent } from "../../lib/cloud";
+import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOutPressed, useAccount } from "../../lib/cloud";
 import { signIn } from "../sign-in/sign-in";
 import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";
 import { amount, type StorageUse } from "../../../../cloud/files/storage/person-storage";
@@ -12,26 +21,30 @@ import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaul
 import { refusedSignIn, type HostLogin } from "../../runtime/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../../lib/dbat";
-import { ghostButton, IconButton } from "../../components/Button";
+import { Button, IconButton } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
+import { Icon } from "../../components/Icon";
+import { Menu, MenuItem } from "../../components/Menu";
 import { SharedFilesOwned } from "../../files/sharing/HandOver";
-import { LegalLinks } from "../../components/LegalLinks";
-import { settingsDialog, settingsHint } from "../../components/looks";
+import { alone, nameField } from "../../components/looks";
 import { seekIn } from "../../shell/settings/seek";
 
-const hostChoiceIcon = "host-choice-icon w-8 h-8 flex-none rounded-sm";
+/** The kit's tokens its pieces here draw with, under their names in an app. Focus looks as the pointer does. */
+const kitTokens = "[--surface:var(--kit-surface)] [--ink-2:var(--kit-ink-2)] [--ink-3:var(--kit-ink-3)] [--press:var(--kit-press)] [--line:var(--kit-line)] [--tint:var(--kit-tint)] [--tint-ink:var(--kit-tint-ink)] [--danger-ink:var(--kit-danger-ink)] [--ease:var(--kit-ease)]";
+const quietFocus = "[&_:is(button,h2):focus-visible]:outline-none! [&_button:not(.list-open):focus-visible]:bg-hover";
+/** As tall as a dialog may be: each view scrolls in itself, under its own header. */
+const view = "w-1/2 flex-none max-h-[min(720px,var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))] overflow-y-auto [overscroll-behavior:contain] px-(--dialog-gutter) pb-(--dialog-gutter) text-ui leading-ui";
+const viewHead = "sticky top-0 z-2 flex items-center gap-2 -mx-(--dialog-gutter) px-(--dialog-gutter) py-3 pr-3 bg-background [&_h2]:m-0 [&_h2]:text-body [&_h2]:leading-body [&_h2]:font-medium";
+const quiet = "m-0 text-kit-ink-2 text-pretty [&_a]:text-inherit";
+const oneLine = "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap";
 
-const hostChoice = "host-choice w-full h-auto min-h-14 flex items-center gap-3 py-2.5 px-3 border border-border rounded-md bg-background text-foreground font-normal text-left [&:hover:not(:disabled)]:[outline:none] [&:hover:not(:disabled)]:border-muted-foreground [&:hover:not(:disabled)]:bg-subtle focus-visible:[outline:none] focus-visible:border-muted-foreground focus-visible:bg-subtle [&>span:last-child]:grid [&>span:last-child]:min-w-0 [&_small]:text-muted-foreground [&_small]:text-caption [&_small]:overflow-hidden [&_small]:text-ellipsis [&_small]:whitespace-nowrap";
+const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-const accountAgent = "account-agent flex items-start justify-between gap-2 py-1.5 px-0 border-t border-t-border [&>div]:min-w-0 [&>div]:wrap-anywhere [&.account-agent]:[&_p]:m-0 [&_button]:flex-none";
-
-const accountLabel = "account-label m-0 text-muted-foreground text-caption";
-
-const accountAgents = "account-agents mt-3.5 text-caption [&_ul]:list-none [&_ul]:mt-1 [&_ul]:mx-0 [&_ul]:mb-0 [&_ul]:p-0";
-
-const accountDetail = "account-detail flex items-center justify-between gap-4 min-h-11 py-1.5 px-0 border-t border-t-(color:--dialog-line) text-ui last:pb-0 [&_dt]:flex-none [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:justify-end [&_dd]:gap-[4px_8px] [&_dd]:min-w-0 [&_dd]:m-0 [&_dd_code]:min-w-0 [&_dd_code]:overflow-hidden [&_dd_code]:text-ellipsis [&_dd_code]:whitespace-nowrap [&_dd_code]:text-caption [&_dd_form]:flex [&_dd_form]:items-center [&_dd_form]:gap-1 [&_dd_input]:w-45 [&_dd_input]:h-7 [&_dd_input]:py-0 [&_dd_input]:px-2 [&_dd_input]:border [&_dd_input]:border-input-line [&_dd_input]:rounded-sm [&_dd_input]:bg-background [&_dd_input]:text-foreground [&_dd_input]:[font-family:inherit] [&_dd_input]:text-[length:inherit] [&_dd_input]:[font-weight:inherit] [&_dd_input]:[font-style:inherit] [&_dd_input]:leading-[inherit] [&_button.ghost]:min-w-16 [&_button.ghost]:justify-center [&_dd:has(.accounts-error)]:flex-wrap";
-
-const accountsError = "accounts-error mt-0 mx-0 mb-4 py-2.5 px-3 border border-[color-mix(in_srgb,var(--danger)_40%,var(--border))] rounded-sm text-danger text-body [.account-detail_&]:basis-full [.account-detail_&]:m-0 [.account-detail_&]:text-right";
+const Problem = ({ children }: { children: ReactNode }) => (
+  <p className="m-0 py-2 px-3 rounded-md bg-danger-soft text-danger" role="alert">
+    {children}
+  </p>
+);
 
 /**
  * A host's answer to Add account → Custom, read once at load (it's in the URL), as the page to go to next: the file's
@@ -39,16 +52,19 @@ const accountsError = "accounts-error mt-0 mx-0 mb-4 py-2.5 px-3 border border-[
  */
 let answer: Promise<string | undefined> | undefined;
 
+/** The panel that asks for another host's address, beside the accounts', which go by their hosts. */
+const CUSTOM = "+";
+
 /**
  * Accounts, a dialog of its own (Manage accounts in Alto's menu, shell/header/HeaderMenus.tsx): every account this shell is signed in to, on the Alto
- * Cloud and on other hosts, and Add account. Apps and their files keep working
+ * Cloud and on other hosts, and Add account, a menu at its top. An account's row opens its settings in a panel, which
+ * slides in over the list. Apps and their files keep working
  * with the account on their own host; new files go to the default one. Layout opens it, and Search at a `setting` in it.
  */
 export function AccountsDialog({ setting, onClose }: { setting?: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
   const { accounts, cloud, saved } = useAccounts();
-  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string>();
   const navigate = useNavigate();
   // A host's sign-in sends the tab back to /accounts (Layout opens this there): finished once, and the address left.
@@ -66,113 +82,245 @@ export function AccountsDialog({ setting, onClose }: { setting?: string; onClose
           if (then) close();
         },
         (e: unknown) => {
-          setError(e instanceof Error ? e.message : String(e));
+          setError(words(e));
           navigate("/", { replace: true });
         },
       )
       .finally(() => (answer = undefined));
   }, []);
   const ready = saved !== null && cloud.status !== "loading";
+
+  const list = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  // Whose panel is there, kept while it slides out, and whether it is in.
+  const [shown, setShown] = useState<string>();
+  const [open, setOpen] = useState(false);
+  const from = useRef<Element>(null);
+  const show = (which: string) => {
+    from.current = document.activeElement;
+    setError(undefined);
+    setShown(which);
+    setOpen(true);
+  };
+  const back = () => setOpen(false);
+  const here = accounts.find((a) => a.host === shown);
+  const last = useRef(here);
+  if (here) last.current = here;
+  const account = here ?? last.current;
+  // Signed out of in its own panel: back to the others.
+  const gone = open && ready && shown !== CUSTOM && !here;
   useEffect(() => {
-    if (setting && dialog.current) return seekIn(dialog.current, setting);
-  }, [setting]);
+    if (gone) back();
+  }, [gone]);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open) (panel.current?.querySelector<HTMLElement>("input") ?? panel.current?.querySelector<HTMLElement>("h2"))?.focus({ preventScroll: true });
+    else if (wasOpen.current && from.current instanceof HTMLElement) from.current.focus({ preventScroll: true });
+    wasOpen.current = open;
+  }, [open]);
+  const height = useHeight(open ? panel : list);
+
+  const add = useRef<HTMLButtonElement>(null);
+  const [adding, setAdding] = useState(false);
+  // One Search found: Add account's menu, or what is in the first account's panel.
+  const first = ready ? accounts[0]?.host : undefined;
+  useEffect(() => {
+    if (!setting || !ready) return;
+    if (setting === "Add account") return setAdding(true);
+    if (setting === "Manage accounts" || !first) return;
+    show(first);
+    return dialog.current ? seekIn(dialog.current, setting) : undefined;
+  }, [setting, ready, first]);
+
+  const closeButton = <IconButton icon="cancel-01" label="Close" tip="Close" className="size-8" onClick={close} />;
   return (
     <Dialog
       ref={dialog}
       onClose={onClose}
       dismissOnBackdrop
-      focusHeading
-      className="accounts-dialog [--dialog-width:560px]"
-      heading="Accounts"
-      description={<p>Where your files are kept. Each file opens with its host's account; new files go to the default.</p>}
+      className={`accounts-dialog [&.accounts-dialog]:p-0 overflow-hidden outline-none [--dialog-width:480px] ${kitTokens} ${quietFocus}`}
+      aria-label="Accounts"
+      onKeyDown={(e) => {
+        // In a panel, Escape goes back to the list, as it closes any panel. A menu's own is its own.
+        if (e.key !== "Escape" || !open || !panel.current?.contains(e.target as Node)) return;
+        e.preventDefault();
+        if (escapes(e)) back();
+      }}
     >
-      <IconButton icon="cancel-01" label="Close" className="[&.icon-button]:absolute top-3 right-3" onClick={close} />
-      <div className={`${settingsDialog} settings-pane mt-5`}>
-      {error && (
-        <p className={accountsError} role="alert">
-          {error}
-        </p>
-      )}
-      {ready &&
-        (accounts.length === 0 ? (
-          <div className="accounts-empty mt-0 mx-0 mb-5 py-12 px-6 text-center">
-            <p className="accounts-empty-title m-0 font-book">No accounts yet</p>
-            <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 mt-1 mx-0 [&.settings-hint.settings-hint]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Add one to keep files on a server and open them anywhere.</p>
-          </div>
-        ) : (
-          <ul className="account-list mt-0 mx-0 mb-5 p-0 list-none border border-border rounded-md" aria-label="Accounts">
-            {accounts.map((a) => (
-              <AccountRow key={a.host} account={a} isDefault={saved?.default === a.host} />
-            ))}
-          </ul>
-        ))}
-      {ready && adding && <AddAccount cloudState={isUnread(cloud) ? "unread" : cloud.status} onCancel={() => setAdding(false)} onError={setError} />}
-      {ready && !adding && (
-        <button className="accounts-add mb-5" onClick={() => (setError(undefined), setAdding(true))}>
-          Add account
-        </button>
-      )}
-      <p className={`${settingsHint} accounts-legal flex gap-3 [&_a]:text-inherit`}>
-        <LegalLinks />
-      </p>
+      <div className={`overflow-clip ${shown === undefined ? "" : "[transition:height_300ms_var(--kit-ease)] motion-reduce:[transition:none]"}`} style={{ height }}>
+        <div
+          className={`flex items-start w-[200%] [transition:translate_300ms_var(--kit-ease)] motion-reduce:[transition-duration:1ms] ${open ? "-translate-x-1/2" : ""}`}
+          onTransitionEnd={(e) => e.target === e.currentTarget && !open && setShown(undefined)}
+        >
+          <section ref={list} className={view} inert={open}>
+            <header className={viewHead}>
+              <h2 className="flex-1">Accounts</h2>
+              <Button ref={add} outlined className="max-xs:px-3" aria-haspopup="menu" aria-expanded={adding} disabled={!ready} onClick={() => setAdding(true)}>
+                Add account
+                <Icon name="arrow-down-01" size={14} />
+              </Button>
+              {closeButton}
+            </header>
+            {adding && <AddMenu anchor={add} cloudState={isUnread(cloud) ? "unread" : cloud.status} onCustom={() => show(CUSTOM)} onClose={() => setAdding(false)} />}
+            <p className={`${quiet} mb-3`}>Where your files are kept. Each file opens with its host's account; new files go to the default.</p>
+            {error && <Problem>{error}</Problem>}
+            {ready &&
+              (accounts.length === 0 ? (
+                <div className={alone}>
+                  <p>
+                    <span className="block text-ink">No accounts yet</span>
+                    Add one to keep files on a server and open them anywhere.
+                  </p>
+                </div>
+              ) : (
+                <ul className="m-0 p-0 list-none" aria-label="Accounts">
+                  {accounts.map((a) => (
+                    <li key={a.host}>
+                      <ListRow title={a.label} about={whereOf(a)} media={<Avatar label={a.label} image={a.image} />} action={saved?.default === a.host && <Badge>Default</Badge>} onClick={() => show(a.host)} />
+                    </li>
+                  ))}
+                </ul>
+              ))}
+          </section>
+          <section ref={panel} className={view} inert={!open}>
+            {shown !== undefined && (
+              <>
+                <header className={viewHead}>
+                  <IconButton icon="arrow-left-02" label="Back" tip="Back" className="size-8 -ml-2" onClick={back} />
+                  {shown !== CUSTOM && account && <Avatar label={account.label} image={account.image} />}
+                  <div className="flex-1 min-w-0">
+                    <h2 tabIndex={-1} className={oneLine}>{shown === CUSTOM ? "Custom host" : account?.label}</h2>
+                    {shown !== CUSTOM && account && <p className={`${quiet} ${oneLine}`}>{whereOf(account)}</p>}
+                  </div>
+                  {closeButton}
+                </header>
+                {shown === CUSTOM ? <CustomHost /> : account && <AccountSettings key={account.host} account={account} isDefault={saved?.default === account.host} />}
+              </>
+            )}
+          </section>
+        </div>
       </div>
     </Dialog>
   );
 }
 
-function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefault: boolean }) {
-  const { said, copy } = useCopy(a.id ?? "");
+/** The height of the view that shows, as it is and as what is in it comes and goes. */
+function useHeight(shown: RefObject<HTMLElement | null>): number | undefined {
+  const [height, setHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const el = shown.current;
+    if (!el) return;
+    const read = () => setHeight(el.offsetHeight);
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [shown]);
+  return height;
+}
+
+const whereOf = (a: ShellAccount) => [a.hostLabel, a.email].filter(Boolean).join(" · ");
+
+/** Add account: where the account is, the Alto Cloud, off to its sign-in, or another host by its address. */
+function AddMenu({ anchor, cloudState, onCustom, onClose }: {
+  anchor: RefObject<HTMLButtonElement | null>;
+  cloudState: "signed-in" | "signed-out" | "unavailable" | "unread" | "loading";
+  onCustom: () => void;
+  onClose: () => void;
+}) {
+  const cloudNote = cloudState === "signed-in" ? "Signed in" : cloudState === "unread" ? "Can't check your sign-in right now" : cloudState === "unavailable" ? "Not available here" : location.host;
   return (
-    <li className="account-row p-4 [.account-row+&]:border-t [.account-row+&]:border-t-border [&_.avatar]:w-10 [&_.avatar]:h-10" aria-label={`${a.label} on ${a.hostLabel}`}>
-      <div className="account-row-head flex items-center flex-wrap gap-[8px_12px]">
-        <Avatar label={a.label} image={a.image} />
-        <div className="account-row-who [flex:1_1_220px] min-w-0 [&_p]:m-0 [&_p]:overflow-hidden [&_p]:text-ellipsis [&_p]:whitespace-nowrap">
-          <p className="account-name font-book flex items-center gap-2 [&>span:first-child]:min-w-0 [&>span:first-child]:overflow-hidden [&>span:first-child]:text-ellipsis">
-            <span>{a.label}</span>
-            {isDefault && (
-              <span className="account-badge flex-none py-0 px-1.5 border border-(color:--dialog-line) rounded-xs text-muted-foreground text-[length:11px] font-book leading-[18px]" title="New files go here">
-                Default
-              </span>
-            )}
-          </p>
-          <p className="account-row-host text-muted-foreground text-ui [&_code]:text-caption">
-            {a.host === CLOUD ? a.hostLabel : <code>{a.hostLabel}</code>}
-            {a.email && <span> · {a.email}</span>}
-          </p>
-        </div>
-        <span className="account-row-actions flex gap-1 ml-auto max-xs:ml-13">
-          {!isDefault && (
-            <button type="button" className={ghostButton} onClick={() => void setDefaultHost(a.host)}>
-              Make default
-            </button>
-          )}
-          <button type="button" className={ghostButton} onClick={() => (a.host === CLOUD ? signOutPressed() : void removeHost(a.host))}>
-            Sign out
-          </button>
+    <Menu label="Add account" anchor={anchor.current} align="end" onClose={onClose}>
+      <MenuItem media={<img className="size-4 rounded-xs" src="/icons/icon.svg" alt="" draggable={false} />} description={cloudNote} disabled={cloudState !== "signed-out"} onClick={() => void signIn("/accounts")}>
+        {CLOUD_NAME}
+      </MenuItem>
+      <MenuItem icon="server-stack-01" description="Another Alto host, like your own server" onClick={onCustom}>
+        Custom…
+      </MenuItem>
+    </Menu>
+  );
+}
+
+/** Another host, by its address, then off to its sign-in. */
+function CustomHost() {
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const hint = useId();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    addHost(address).catch((err: unknown) => {
+      setError(words(err));
+      setBusy(false);
+    });
+  };
+  return (
+    <form className="grid gap-3" onSubmit={submit}>
+      <label className="grid gap-1.5">
+        Host address
+        <span className={nameField} data-invalid={error ? "" : undefined}>
+          <input
+            type="text"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            placeholder="home.example.com"
+            aria-describedby={hint}
+            value={address}
+            onChange={(e) => (setAddress(e.target.value), setError(undefined))}
+            spellCheck={false}
+          />
         </span>
-      </div>
-      {a.id && (
-        // The account's details, as a ledger under it: its name for each on the left, the value and its action on the
-        // right.
-        <dl className="account-details mt-3.5 mx-0 mb-0">
-          {a.host === CLOUD && <HandleRow email={a.email ?? a.label} />}
-          {a.host === CLOUD && <StorageRows />}
-          <div className={accountDetail}>
-            <dt>Alto ID</dt>
-            <dd>
-              <code>{a.id}</code>
-              <button type="button" className={ghostButton} onClick={copy}>
-                {said ?? "Copy"}
-              </button>
-            </dd>
-          </div>
-        </dl>
-      )}
-      {a.host === CLOUD && a.id && <CloudAgents />}
-      {a.host === CLOUD && a.id && <AllowedShells />}
-      {a.host === CLOUD && a.id && <CloseAccount />}
-      {a.host !== CLOUD && <AgentSignIns host={a.host} />}
-    </li>
+      </label>
+      {error && <Problem>{error}</Problem>}
+      <p id={hint} className={quiet}>The host's address, or your account on it (you@home.example.com). You'll sign in there and approve Alto.</p>
+      <Button type="submit" className="justify-self-end" disabled={busy || !address.trim()}>
+        {busy ? "Checking…" : "Continue"}
+      </Button>
+    </form>
+  );
+}
+
+/** What there is to see and to change about one account. */
+function AccountSettings({ account: a, isDefault }: { account: ShellAccount; isDefault: boolean }) {
+  const { said, copy } = useCopy(a.id ?? "");
+  const inCloud = a.host === CLOUD;
+  return (
+    <div className="grid gap-6">
+      <SettingsSection>
+        {inCloud && <HandleRows email={a.email ?? a.label} />}
+        {a.id && (
+          <SettingsRow label="Alto ID">
+            <code>{a.id}</code>
+            <Button outlined onClick={copy}>
+              {said ?? "Copy"}
+            </Button>
+          </SettingsRow>
+        )}
+        <SettingsRow label="New files" about={isDefault ? "New files go to this account." : "Keep new files here. The ones you have stay where they are."}>
+          {isDefault ? (
+            <Badge>Default</Badge>
+          ) : (
+            <Button outlined onClick={() => void setDefaultHost(a.host)}>
+              Make default
+            </Button>
+          )}
+        </SettingsRow>
+      </SettingsSection>
+      {inCloud && <StorageMeters />}
+      {inCloud ? <CloudAgents /> : <AgentSignIns host={a.host} />}
+      {inCloud && <AllowedShells />}
+      <SettingsSection>
+        <SettingsRow label="Sign out" about="On this device. Your files stay in your account.">
+          <Button outlined onClick={() => (inCloud ? signOutPressed() : void removeHost(a.host))}>
+            Sign out
+          </Button>
+        </SettingsRow>
+        {inCloud && <CloseAccount />}
+      </SettingsSection>
+    </div>
   );
 }
 
@@ -189,13 +337,15 @@ function CloseAccount() {
   const id = useId();
   const body = `Please close my Alto account${email ? ` (${email})` : ""} and delete my files.\n\nMy assistant-ui sign-in (delete it too, or keep it): `;
   return (
-    <div className="mt-3.5">
-      <button type="button" className={`${ghostButton} -ml-2.5`} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        Close account
-      </button>
+    <>
+      <SettingsRow label="Close account" about="Deletes your files, chats and connections 30 days after you ask.">
+        <Button outlined aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          {open ? "Hide steps" : "Show steps"}
+        </Button>
+      </SettingsRow>
       <Fold id={id} open={open}>
-        <div className="text-ui text-muted-foreground max-w-[64ch] [&_p]:mt-2 [&_p]:mb-0 [&_ul]:mt-2 [&_ul]:mb-0 [&_ul]:pl-4.5 [&_li+li]:mt-1 [&_a]:text-foreground">
-          <p>Signing out keeps your files and everything else in your account. Closing the account deletes your files, chats and connections 30 days after you ask. Until then you can change your mind.</p>
+        <div className="text-kit-ink-2 text-pretty [&_p]:m-0 [&_p+p]:mt-2 [&_ul]:my-2 [&_ul]:mx-0 [&_ul]:pl-4.5 [&_li+li]:mt-1 [&_a]:text-foreground">
+          <p>Signing out keeps everything in your account. Once you ask to close it, you have those 30 days to change your mind.</p>
           <ul>
             <li>
               First save what you want to keep: in Library, open a file's menu and choose Export data (.zip). Some apps' files can't be exported.{" "}
@@ -213,9 +363,41 @@ function CloseAccount() {
           </p>
         </div>
       </Fold>
-    </div>
+    </>
   );
 }
+
+/** What was let in, read as its panel opens and again as one of it ends. `out`: what a failure is, where it isn't one to show. */
+function useGranted<T>(read: () => Promise<T[]>, out?: (e: unknown) => boolean) {
+  const [list, setList] = useState<T[]>([]);
+  const [error, setError] = useState<string>();
+  const failed = (e: unknown) => {
+    if (!out?.(e)) setError(words(e));
+  };
+  const load = () => read().then((l) => (setError(undefined), setList(l)), failed);
+  useEffect(() => void load(), []);
+  return { list, error, failed, end: (ending: Promise<unknown>) => void ending.then(load, failed) };
+}
+
+/** A section of what was let in, a row for each. Nothing while there is none. */
+const Granted = ({ name, error, children }: { name: string; error?: string; children: ReactNode }) =>
+  error || Children.count(children) > 0 ? (
+    <SettingsSection name={name}>
+      {error && <Problem>{error}</Problem>}
+      {children}
+    </SettingsSection>
+  ) : null;
+
+/** One of them: what is said of it, a line each, and the button that ends it. */
+const GrantedRow = ({ name, lines, end, onEnd }: { name: string; lines: ReactNode[]; end: string; onEnd: () => void }) => (
+  <SettingsRow label={name} about={lines.map((line, i) => line && <span key={i} className="block wrap-anywhere">{line}</span>)}>
+    <Button outlined aria-label={`${end} ${name}`} onClick={onEnd}>
+      {end}
+    </Button>
+  </SettingsRow>
+);
+
+const time = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** What a host login may do, in words: its actions (AGENT_SCOPES), or the one app an app login is for. */
 function loginReach(l: Pick<HostLogin, "app" | "scopes">): string {
@@ -225,55 +407,34 @@ function loginReach(l: Pick<HostLogin, "app" | "scopes">): string {
 
 /** A host's agent sign-ins (device logins): who, what each may do, what it did last, and Revoke. One that signed this Alto out says so instead, with the way back in. */
 function AgentSignIns({ host }: { host: string }) {
-  const [logins, setLogins] = useState<HostLogin[]>([]);
   const [signedOut, setSignedOut] = useState(false);
-  const [error, setError] = useState<string>();
-  const failed = (e: unknown) => (refusedSignIn(e) ? setSignedOut(true) : setError(e instanceof Error ? e.message : String(e)));
-  const load = () => hostLogins(host).then((l) => (setError(undefined), setLogins(l)), failed);
-  useEffect(() => void load(), [host]);
+  const { list, error, failed, end } = useGranted(() => hostLogins(host), (e) => refusedSignIn(e) && (setSignedOut(true), true));
   if (signedOut)
     return (
-      <>
-        <div className={`${accountDetail} mt-3.5`}>
-          <span className="min-w-0 wrap-anywhere">You're signed out of {host}.</span>
-          <button type="button" className={`${ghostButton} flex-none`} onClick={() => void signInAgain(host).catch(failed)}>
+      <SettingsSection>
+        <SettingsRow label="Signed out" about={`${host} ended this sign-in.`}>
+          <Button outlined onClick={() => void signInAgain(host).catch(failed)}>
             Sign in again
-          </button>
-        </div>
-        {error && <p className={accountsError}>{error}</p>}
-      </>
+          </Button>
+        </SettingsRow>
+        {error && <Problem>{error}</Problem>}
+      </SettingsSection>
     );
-  if (!logins.length && !error) return null;
   return (
-    <div className={accountAgents}>
-      <p className={accountLabel}>Agents signed in here</p>
-      {error && <p className={accountsError}>{error}</p>}
-      <ul aria-label={`Agents signed in to ${host}`}>
-        {logins.map((l) => {
-          const last = l.actions[0];
-          return (
-            <li key={l.id} className={accountAgent}>
-              <div>
-                <p className="account-agent-name font-book">
-                  {l.agent}
-                  {l.device && <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]"> · on {l.device}</span>}
-                </p>
-                <p className={settingsHint}>{loginReach(l)}</p>
-                {last && (
-                  <p className={settingsHint}>
-                    Last: {last.action}
-                    {last.file && <> · <code>{last.file}</code></>} · {new Date(last.at).toLocaleString()}
-                  </p>
-                )}
-              </div>
-              <button type="button" className={ghostButton} aria-label={`Revoke ${l.agent}`} onClick={() => void endHostLogin(host, l.id).then(load, failed)}>
-                Revoke
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <Granted name="Agents signed in here" error={error}>
+      {list.map((l) => {
+        const last = l.actions[0];
+        return (
+          <GrantedRow
+            key={l.id}
+            name={l.agent}
+            lines={[l.device && `On ${l.device}`, loginReach(l), last && [`Last: ${last.action}`, last.file, time(last.at)].filter(Boolean).join(" · ")]}
+            end="Revoke"
+            onEnd={() => end(endHostLogin(host, l.id))}
+          />
+        );
+      })}
+    </Granted>
   );
 }
 
@@ -283,107 +444,73 @@ function AgentSignIns({ host }: { host: string }) {
  * file's Share sheet does.
  */
 function CloudAgents() {
-  const [agents, setAgents] = useState<FileAgent[]>([]);
-  const [error, setError] = useState<string>();
-  const load = () => fileAgents().then((a) => (setError(undefined), setAgents(a)), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  useEffect(() => void load(), []);
-  if (!agents.length && !error) return null;
+  const { list, error, end } = useGranted(fileAgents);
   return (
-    <div className={accountAgents}>
-      <p className={accountLabel}>Agents in your files</p>
-      {error && <p className={accountsError}>{error}</p>}
-      <ul aria-label="Agents in your files">
-        {agents.map((g) => (
-          <li key={`${g.lw} ${g.id}`} className={accountAgent}>
-            <div>
-              <p className="account-agent-name font-book">{g.device ?? g.name}</p>
-              <p className={settingsHint}>
-                In <strong>{g.file}</strong> as {g.role}, by {AGENT_VIA[g.via]}
-              </p>
-              <p className={settingsHint}>
-                Since {new Date(g.at).toLocaleString()}
-                {g.used && <> · last used {new Date(g.used).toLocaleString()}</>}
-              </p>
-            </div>
-            <button type="button" className={ghostButton} aria-label={`Revoke ${g.device ?? g.name}`} onClick={() => void endFileAgent(g).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
-              Revoke
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Granted name="Agents in your files" error={error}>
+      {list.map((g) => (
+        <GrantedRow
+          key={`${g.lw} ${g.id}`}
+          name={g.device ?? g.name}
+          lines={[`In ${g.file} as ${g.role}, by ${AGENT_VIA[g.via]}`, `Since ${time(g.at)}${g.used ? ` · last used ${time(g.used)}` : ""}`]}
+          end="Revoke"
+          onEnd={() => end(endFileAgent(g))}
+        />
+      ))}
+    </Granted>
   );
 }
 
 /** The other sites the person let open their apps with this account (/dbat/signin), and Remove, which takes that back. */
 function AllowedShells() {
-  const [shells, setShells] = useState<AllowedShell[]>([]);
-  const [error, setError] = useState<string>();
-  const load = () => allowedShells().then((s) => (setError(undefined), setShells(s)), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  useEffect(() => void load(), []);
-  if (!shells.length && !error) return null;
+  const { list, error, end } = useGranted(allowedShells);
   return (
-    <div className={accountAgents}>
-      <p className={accountLabel}>Sites that open your apps</p>
-      {error && <p className={accountsError}>{error}</p>}
-      <ul aria-label="Sites that open your apps">
-        {shells.map((s) => (
-          <li key={s.origin} className={accountAgent}>
-            <div>
-              <p className="account-agent-name font-book wrap-anywhere">{s.origin}</p>
-              <p className={settingsHint}>Allowed {new Date(s.at).toLocaleString()}</p>
-            </div>
-            <button type="button" className={ghostButton} aria-label={`Remove ${s.origin}`} onClick={() => void removeShell(s.origin).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
-              Remove
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Granted name="Sites that open your apps" error={error}>
+      {list.map((s) => (
+        <GrantedRow key={s.origin} name={s.origin} lines={[`Allowed ${time(s.at)}`]} end="Remove" onEnd={() => end(removeShell(s.origin))} />
+      ))}
+    </Granted>
   );
 }
 
 /** How much of their storage in the Alto cloud the person's files take, and what counts. Under it the same of their app builds, once they uploaded one. */
-function StorageRows() {
+function StorageMeters() {
   const [use, setUse] = useState<Awaited<ReturnType<typeof myStorage>>>();
   useEffect(() => {
     myStorage().then(setUse, () => {});
   }, []);
   if (!use) return null;
   return (
-    <>
-      <StorageRow label="Storage" use={use}>
+    <div className="grid gap-4">
+      <StorageMeter label="Storage" use={use}>
         Your files with their attachments, those in Trash too. Files others share with you don't count.
-      </StorageRow>
+      </StorageMeter>
       {!!use.builds?.used && (
-        <StorageRow label="App builds" use={use.builds}>
+        <StorageMeter label="App builds" use={use.builds}>
           Versions you publish, and apps with a backend that Alto uploads when you run them.
           {use.builds.limit !== null && (
             <>
               {" "}
-              You can't delete single builds, so when this gets full, write to <a className="text-inherit" href="mailto:contact@assistant-ui.com">contact@assistant-ui.com</a> for more room.
+              You can't delete single builds, so when this gets full, write to <a href="mailto:contact@assistant-ui.com">contact@assistant-ui.com</a> for more room.
             </>
           )}
-        </StorageRow>
+        </StorageMeter>
       )}
-    </>
-  );
-}
-
-function StorageRow({ label, use, children }: { label: string; use: StorageUse; children: ReactNode }) {
-  return (
-    <div className={accountDetail}>
-      <dt>{label}</dt>
-      <dd className="flex-wrap text-right">
-        <span className={use.limit !== null && use.used >= use.limit ? "text-danger" : undefined}>
-          {amount(use.used)}
-          {use.limit !== null && ` of ${amount(use.limit)}`} used
-        </span>
-        {children && <span className={`${settingsHint} basis-full`}>{children}</span>}
-      </dd>
     </div>
   );
 }
+
+/** As a bar, or without a limit as the figure alone. */
+const StorageMeter = ({ label, use, children }: { label: string; use: StorageUse; children: ReactNode }) =>
+  use.limit === null ? (
+    <SettingsRow label={label} about={children}>
+      {amount(use.used)} used
+    </SettingsRow>
+  ) : (
+    <div className="grid gap-1.5">
+      <UsageMeter label={label} value={use.used} max={use.limit} text={`${amount(use.used)} of ${amount(use.limit)} used`} />
+      <p className={quiet}>{children}</p>
+    </div>
+  );
 
 /** Where the person's name and photo are changed: their sign-in account. */
 const PROFILE_AT = "https://accounts.assistant-ui.com/account";
@@ -400,165 +527,80 @@ function SeenByRow({ handle, email }: { handle: string; email: string }) {
   // A name can be the email itself.
   const told = `${seen.name ?? ""} ${handle}`.toLowerCase().includes(email.toLowerCase());
   return (
-    <div className={accountDetail}>
-      <dt>Others see</dt>
-      <dd className="flex-wrap text-right">
-        <Avatar label={seen.name ?? handle} image={seen.image} small />
-        {seen.name && <span className="min-w-0 wrap-anywhere">{seen.name}</span>}
-        <code>@{handle}</code>
-        <span className={`${settingsHint} basis-full`}>
-          What people see when they enter your handle.{!told && " Your email isn't shown to them."}{" "}
-          <a className="text-inherit" href={PROFILE_AT} target="_blank" rel="noopener">Change name or photo</a>
-        </span>
-      </dd>
-    </div>
+    <SettingsRow
+      label="Others see"
+      about={
+        <>
+          When they enter your handle.{!told && " Your email isn't shown to them."}{" "}
+          <a href={PROFILE_AT} target="_blank" rel="noopener">Change name or photo</a>
+        </>
+      }
+    >
+      <Avatar label={seen.name ?? handle} image={seen.image} small />
+      <span className={oneLine}>{seen.name ?? `@${handle}`}</span>
+    </SettingsRow>
   );
 }
 
 /** The person's handle in the Alto cloud: what others invite them by. Change it here. Under it, what it shows them. */
-function HandleRow({ email }: { email: string }) {
+function HandleRows({ email }: { email: string }) {
   const [handle, setHandle] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
   useEffect(() => {
     myHandle().then(setHandle, () => {});
   }, []);
+  useEffect(() => {
+    if (!editing) return;
+    // The fold's first frame is still hidden, where nothing takes the focus.
+    const soon = requestAnimationFrame(() => requestAnimationFrame(() => input.current?.focus({ preventScroll: true })));
+    return () => cancelAnimationFrame(soon);
+  }, [editing]);
   if (!handle) return null;
+  const edit = (on: boolean) => {
+    if (on && input.current) input.current.value = handle;
+    setError("");
+    setEditing(on);
+  };
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const next = String(new FormData(e.currentTarget).get("handle") ?? "");
+    setBusy(true);
     try {
-      setHandle(await setMyHandle(next));
-      setEditing(false);
-      setError("");
+      setHandle(await setMyHandle(input.current?.value ?? ""));
+      edit(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(words(err));
+    } finally {
+      setBusy(false);
     }
   };
   return (
     <>
-    <div className={`${accountDetail} account-handle`}>
-      <dt>Handle</dt>
-      <dd>
-        {editing ? (
-          <form onSubmit={(e) => void save(e)}>
-            <input name="handle" defaultValue={handle} aria-label="Handle" autoFocus maxLength={32} autoComplete="off" spellCheck={false} />
-            <button type="submit" className={ghostButton}>
+      <SettingsRow label="Handle" about="What others invite you by">
+        <code>@{handle}</code>
+        <Button outlined aria-label={editing ? "Cancel changing your handle" : "Change your handle"} aria-expanded={editing} aria-controls={id} onClick={() => edit(!editing)}>
+          {editing ? "Cancel" : "Change"}
+        </Button>
+      </SettingsRow>
+      <Fold id={id} open={editing}>
+        <form className="grid gap-2 pb-3" onSubmit={(e) => void save(e)}>
+          <span className="flex items-center gap-2">
+            <label className={nameField} data-invalid={error ? "" : undefined}>
+              @
+              <input ref={input} name="handle" defaultValue={handle} aria-label="Handle" maxLength={32} autoCapitalize="off" autoComplete="off" spellCheck={false} />
+            </label>
+            <Button type="submit" disabled={busy}>
               Save
-            </button>
-            <button type="button" className={ghostButton} onClick={() => (setEditing(false), setError(""))}>
-              Cancel
-            </button>
-            <p className={settingsHint}>You can change it once every 30 days. @{handle} stays yours, and nobody else can take it: old addresses go on leading to your files. If it is public on alto.town, anyone who opens it there is led to your new one.</p>
-          </form>
-        ) : (
-          <>
-            <code>@{handle}</code>
-            <button type="button" className={ghostButton} onClick={() => setEditing(true)}>
-              Change
-            </button>
-          </>
-        )}
-        {error && (
-          <span className="accounts-error mt-0 mx-0 mb-4 py-2.5 px-3 border border-[color-mix(in_srgb,var(--danger)_40%,var(--border))] rounded-sm text-danger text-body [.account-detail_&]:basis-full [.account-detail_&]:m-0 text-right" role="alert">
-            {error}
+            </Button>
           </span>
-        )}
-      </dd>
-    </div>
-    <SeenByRow handle={handle} email={email} />
-    </>
-  );
-}
-
-/** Add account: pick the host (the Alto Cloud, or Custom… by address), then off to its sign-in. */
-function AddAccount({
-  cloudState,
-  onCancel,
-  onError,
-}: {
-  cloudState: "signed-in" | "signed-out" | "unavailable" | "unread" | "loading";
-  onCancel: () => void;
-  onError: (message: string | undefined) => void;
-}) {
-  const [custom, setCustom] = useState(false);
-  const [address, setAddress] = useState("");
-  const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (custom) input.current?.focus();
-  }, [custom]);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    onError(undefined);
-    addHost(address).catch((err: unknown) => {
-      onError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
-    });
-  };
-  const cloudNote = cloudState === "signed-in" ? "Signed in" : cloudState === "unread" ? "Can't check your sign-in right now" : cloudState === "unavailable" ? "Not available here" : location.host;
-  return (
-    <section className="add-account mt-0 mx-0 mb-8 p-4 border border-border rounded-md [.settings_&]:border-t [.settings_&]:border-t-border [&_h2]:mt-0 [&_h2]:mx-0 [&_h2]:mb-1" aria-labelledby="add-account">
-      <h2 id="add-account">Add account</h2>
-      {!custom ? (
-        <>
-          <p className={settingsHint}>Where is your account?</p>
-          <ul className="host-choices mt-0 mx-0 mb-3 p-0 list-none grid gap-2" aria-label="Hosts">
-            <li>
-              <button
-                className={hostChoice}
-                disabled={cloudState !== "signed-out"}
-                onClick={() => signIn("/accounts")}
-              >
-                <img className={hostChoiceIcon} src="/icons/icon.svg" alt="" draggable={false} />
-                <span>
-                  <strong>{CLOUD_NAME}</strong>
-                  <small>{cloudNote}</small>
-                </span>
-              </button>
-            </li>
-            <li>
-              <button className={hostChoice} onClick={() => setCustom(true)}>
-                <span className={`${hostChoiceIcon} host-choice-custom grid place-items-center [border:1px_dashed_var(--muted)] text-muted-foreground text-[length:18px]`} aria-hidden>
-                  +
-                </span>
-                <span>
-                  <strong>Custom…</strong>
-                  <small>Another Alto host, like your own server</small>
-                </span>
-              </button>
-            </li>
-          </ul>
-          <button type="button" className={ghostButton} onClick={onCancel}>
-            Cancel
-          </button>
-        </>
-      ) : (
-        <form onSubmit={submit}>
-          <label className="host-address grid gap-1.5 text-body [&_input]:h-9 [&_input]:py-0 [&_input]:px-2.5 [&_input]:border [&_input]:border-border [&_input]:rounded-sm [&_input]:bg-background [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:w-full [&_input]:min-w-0 [&_input:focus]:[outline:none] [&_input:focus]:border-focus-line">
-            <span>Host address</span>
-            <input
-              ref={input}
-              type="text"
-              inputMode="url"
-              autoCapitalize="off"
-              autoCorrect="off"
-              placeholder="home.example.com"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              spellCheck={false}
-            />
-          </label>
-          <p className={settingsHint}>The host's address, or your account on it (you@home.example.com). You'll sign in there and approve Alto.</p>
-          <span className="add-account-actions flex justify-end gap-2">
-            <button type="button" className={ghostButton} onClick={() => (onError(undefined), setCustom(false))}>
-              Back
-            </button>
-            <button disabled={busy || !address.trim()}>{busy ? "Checking…" : "Continue"}</button>
-          </span>
+          {error && <Problem>{error}</Problem>}
+          <p className={quiet}>You can change it once every 30 days. @{handle} stays yours, and nobody else can take it: old addresses go on leading to your files. If it is public on alto.town, anyone who opens it there is led to your new one.</p>
         </form>
-      )}
-    </section>
+      </Fold>
+      <SeenByRow handle={handle} email={email} />
+    </>
   );
 }

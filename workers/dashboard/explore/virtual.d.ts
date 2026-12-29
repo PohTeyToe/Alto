@@ -23,3 +23,4 @@ declare module "virtual:doc-articles" {
 declare module "*.css?scoped";
 declare module "*.css?scoped=app-info";
 declare module "*.css?scoped=explore-top";
+declare module "*.css?scoped=accounts-dialog";

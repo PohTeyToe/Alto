@@ -4,7 +4,8 @@
 // it says of the page's element; <main> is its .ex-main; and the theme ([data-theme]) is read from the page's element
 // too. @keyframes, @font-face and @property stay outside: a scope holds no such rule.
 // And the kit's (?scoped=app-info), inside .app-info, for the panel beside Explore, which is Library's
-// (../src/apps/catalog/ExploreInfo.tsx), and inside .explore-top for the big cards at the page's top (Featured.tsx). An app follows the system's theme, where the shell has its own (<html data-theme>):
+// (../src/apps/catalog/ExploreInfo.tsx), inside .explore-top for the big cards at the page's top (Featured.tsx),
+// and inside .accounts-dialog for the pieces Accounts is made of (../src/account/identity/Accounts.tsx). An app follows the system's theme, where the shell has its own (<html data-theme>):
 // what is for a dark system is there for a dark shell. Its @imports are left out: each file is imported by itself.
 import type { Plugin } from "vite";
 

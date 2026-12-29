@@ -9,7 +9,7 @@ If someone sent **you** a file, [open their link or download](08-open-a-link.md)
 ## Invite someone
 
 1. In **Library**, open the menu of a file you own in **Alto cloud** and choose **Share…**. In apps with a **Share** button, you can start there too. Save the draft first if asked.
-2. Enter their **@handle or Alto ID**. They can find their ID in **Manage accounts**.
+2. Enter their **@handle or Alto ID**. They can find both in **Manage accounts**, in their account’s settings.
 3. Check the role before choosing **Invite**. **Editor** can make changes. **Viewer** can read. Neither role can invite others by name or change people’s roles.
 4. Check **People**. If the invitation is pending, they get access when they choose **Accept** on Home. You can **Withdraw** it before then.
 

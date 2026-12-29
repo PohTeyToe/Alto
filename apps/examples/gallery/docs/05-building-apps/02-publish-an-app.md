@@ -38,7 +38,7 @@ Suppose you published a scorekeeper and now want to add an **Undo** button. The 
 
 Existing users get the update when Alto checks for it. Test with files made by the earlier version too.
 
-Each published version counts toward your [app storage](../01-start-here/05-accounts.md#see-what-takes-up-space). So do apps with a backend that Alto uploads when you run them. Check **Manage accounts → App builds** to see how much you’ve used or request more space.
+Each published version counts toward your [app storage](../01-start-here/05-accounts.md#see-what-takes-up-space). So do apps with a backend that Alto uploads when you run them. Open your account in **Manage accounts** and check **App builds** to see how much you’ve used or request more space.
 
 If **Publish…** is missing, check that this is the installed app made or forked on this device. Simply adding someone else’s app or importing a bundle doesn’t make you its publisher.
 

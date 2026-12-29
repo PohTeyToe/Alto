@@ -96,7 +96,7 @@ written under it.
 | look through things side by side, a few at a time | `Carousel`; big cards, as at the top of Explore, with `large` |
 | type more, or anything else | `.field` around an `input` or a `textarea`, with `useDraft` when the words are the file's; `NumberField` for a number; `.field` around an `input type="time"` for a time |
 | list things on the page | rows in a `.card` |
-| list apps or services to add and manage | `ListRow`, with the brand's mark as its `icon` |
+| list apps, services or accounts to add and manage | `ListRow`, with the brand's mark as its `icon`; with `onClick` where a press opens its settings |
 | show files in a grid | `FileCard` |
 | show a place | `PlaceCard`, with a photo of the place itself |
 | let people comment, answer and react | `CommentThread`, and `CommentField` for a new one |
