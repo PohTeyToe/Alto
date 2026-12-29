@@ -12,13 +12,13 @@ export const idsOf = (ids: unknown): string[] => (Array.isArray(ids) && ids.leng
 
 const within = (value: unknown, min: number, max: number, what: string): number => (typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : reject(`${what} is from ${min} to ${max}.`, "invalid"));
 
-export function pointsOf(points: unknown, least: number, most = MAX_POINTS * 2): Points {
+function pointsOf(points: unknown, least: number, most = MAX_POINTS * 2): Points {
   if (!Array.isArray(points) || points.length % 2 || points.length < least * 2) return reject("Points come as x, y, x, y.", "invalid");
   if (points.length > most) reject("This line is too long. Draw it in parts.", "too-long");
   return points.map((n) => tenth(within(n, -100_000, 100_000, "A point")));
 }
 
-export function colorOf(color: unknown): string {
+function colorOf(color: unknown): string {
   return typeof color === "string" && (Object.hasOwn(INKS, color) || /^#[0-9a-f]{6}$/i.test(color)) ? inkOf(color) : reject(`A color is one of ${Object.keys(INKS).join(", ")}, or #rrggbb.`, "invalid");
 }
 
