@@ -528,7 +528,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         const from = mine.cells[i]![j];
         const moved = from && { ...from, input: mine.cut ? from.input : shift(from.input, p.r - (mine.g.r1 + i), p.c - (mine.g.c1 + j)) };
         changes[addr(p.r, p.c)] = asChange(moved);
-      } else changes[addr(p.r, p.c)] = { input: rows![i]![j] ?? "" };
+      } else {
+        const input = rows![i]![j];
+        if (input !== undefined) changes[addr(p.r, p.c)] = { input };
+      }
     }
     if (mine?.cut) copied.current = undefined;
     perform(changes);
@@ -550,7 +553,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     }
     const changes: Changes = {};
     rows.forEach((row, i) => {
-      for (let j = 0; j < w; j++) changes[addr(at.r + i, at.c + j)] = { input: row[j] ?? "" };
+      for (let j = 0; j < row.length; j++) changes[addr(at.r + i, at.c + j)] = { input: row[j]! };
     });
     setProblem(undefined);
     perform(changes);
