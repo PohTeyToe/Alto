@@ -237,6 +237,8 @@ export function toMarkdown(runs: Run[]): string {
     }
   }
   let out = "";
+  // Keep the last run until we know whether its final "=" would join a highlight's opening or closing "==".
+  let words = "";
   let marks = 0;
   let href: string | undefined;
   let color: Color | undefined;
@@ -249,7 +251,9 @@ export function toMarkdown(runs: Run[]): string {
     const changed = marks ^ next;
     const close = (changed & marks & BIT.highlight ? "==" : "") + (changed & marks & BIT.strike ? "~~" : "") + (changed & marks & BIT.underline ? "</u>" : "") + (changed & marks & BIT.italic ? "*" : "") + (changed & marks & BIT.bold ? "**" : "");
     const open = (changed & next & BIT.bold ? "**" : "") + (changed & next & BIT.italic ? "*" : "") + (changed & next & BIT.underline ? "<u>" : "") + (changed & next & BIT.strike ? "~~" : "") + (changed & next & BIT.highlight ? "==" : "");
-    out += (href && to !== href ? `](${href})` : "") + close + tint + open + (to && to !== href ? "[" : "");
+    const between = (href && to !== href ? `](${href})` : "") + close + tint + open + (to && to !== href ? "[" : "");
+    if (between.startsWith("==")) words = words.replace(/=$/, "\\=");
+    out += words + between;
     marks = next;
     href = to;
   };
@@ -259,7 +263,7 @@ export function toMarkdown(runs: Run[]): string {
     let end = i;
     while (end < letters.length && letters[end]!.marks === now && letters[end]!.href === to && letters[end]!.color === c && letters[end]!.bg === b) end++;
     const text = letters.slice(i, end).map((l) => l.ch).join("");
-    out += now & BIT.code ? `\`${text.replace(/[\\`]/g, "\\$&")}\`` : escaped(text);
+    words = now & BIT.code ? `\`${text.replace(/[\\`]/g, "\\$&")}\`` : escaped(text);
     i = end;
   }
   turn(0, undefined);
