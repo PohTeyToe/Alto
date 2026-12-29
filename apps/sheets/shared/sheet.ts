@@ -641,10 +641,10 @@ export function rowsMoved(input: string, at: number, count: number): string {
       // A range's ends as written may run either way (B5:B2); the top one is lo, an end with no row (A2:A) the sheet's.
       const [ra, rb] = [t.a.r ?? MAX_ROWS - 1, t.b.r ?? MAX_ROWS - 1];
       const [lo, hi] = [Math.min(ra, rb), Math.max(ra, rb)];
-      const [nlo, nhi] = [row(lo, "lo")!, row(hi, "hi")!];
-      const gone = count < 0 && lo >= at && hi <= last;
+      const [nlo, nhi] = [row(lo, "lo"), row(hi, "hi")];
+      const gone = nlo === undefined || (count < 0 && lo >= at && hi <= last);
       const top = (e: End, r: number) => (e.r === undefined ? undefined : r === lo ? nlo : nhi);
-      moved = gone || (count > 0 && lo + count >= MAX_ROWS) ? "#REF!" : `${text(t.a, top(t.a, ra))}:${text(t.b, top(t.b, rb))}`;
+      moved = gone ? "#REF!" : `${text(t.a, top(t.a, ra))}:${text(t.b, top(t.b, rb))}`;
     }
     out += src.slice(from, t.s) + moved;
     from = t.e;
