@@ -429,17 +429,14 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const startApp = useRef<() => Promise<void>>(undefined);
   /** The file never opened here, for `access`: FileShut stands over whatever its app draws instead. */
   const [unread, setUnread] = useState(false);
+  // Taken off the file while it was open here (frameAccess).
+  const [lost, setLost] = useState(false);
   /** Whether it shows anything (LaunchHandlers onDrawn). */
   const [drawn, setDrawn] = useState<boolean>();
   /** The app threw and shows nothing: where it can be edited on this device, with the error. */
   const [blank, setBlank] = useState<{ error?: BlankError } | null>(null);
   const store = storeRole.use();
   const account = useAccount();
-  // The account the file last answered here, by its id: a refusal of that same account since means its access was taken away.
-  const openedAs = useRef<string>(undefined);
-  const me = account.status === "signed-in" ? account.user.id : undefined;
-  const whoNow = useRef(me);
-  whoNow.current = me;
   const { signInLabel } = useCloudSignIn();
   // Signed in since, from another tab: an app that had no file starts over, and asks for one again.
   const retry = access === "needs-account" && account.status === "signed-in";
@@ -766,11 +763,11 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         },
         onHide: () => setLoaded(false),
         onIdentity: setIdentity,
-        onAccess: (problem, unread, start) => {
+        onAccess: (problem, unread, start, lost) => {
           startApp.current = start;
-          if (!problem) openedAs.current = whoNow.current;
           setAccess(problem);
           setUnread(unread);
+          setLost(lost);
         },
         onLocation: navigation.attach(iframe, origin),
         onBadge: (count) => setTabBadge(id, count),
@@ -1023,7 +1020,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       {app && access && access !== "needs-account" && access !== "needs-start" && access !== "missing" && !unread && (
         <AccessBar
           problem={access}
-          lost={access === "not-member" && !!me && openedAs.current === me}
+          lost={lost}
           onHome={() => navigate("/")}
           account={account}
           file={liveFile ? liveFileTitle(liveFile, app) : app.name}
@@ -1306,7 +1303,7 @@ function FileShut({ problem, app, account, onSignIn, onSwitch, onNew }: { proble
 /**
  * What's wrong with the person's access to the file the frame runs, said over it at once, with the one thing to do
  * (AUI-323: a signed-out window or a second account just sat there). Static text, no spinner; gone once a call
- * gets through. `lost`: the file opened here for this same account before, so somebody took their access away: nothing
+ * gets through. `lost`: the file had opened here for this same account, so somebody took their access away: nothing
  * to switch to, and the way on is Home. What the app still shows stays, to copy.
  */
 function AccessBar({

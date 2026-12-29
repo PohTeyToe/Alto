@@ -24,13 +24,16 @@ export function frameAccess({ liveFile, embed, onAccess, onRestart, startNow, po
 }) {
   // What the backend calls last found about the person's access (onAccess).
   let problem: AccessProblem | null = null;
-  // Whether the frame's file has answered it.
+  // Whether the frame's file has answered it, and the account it answered: refused as not on it since, that same account
+  // was taken off it (lost), where another account never was on it.
   let read = false;
+  let readAs: string | undefined;
+  const me = () => { const account = accountNow(); return account.status === "signed-in" ? account.user.id : undefined; };
   const unread = () => !read && !!liveFile?.actor && SHUT.has(problem);
   const found = (next: AccessProblem | null) => {
     if (next === problem) return;
     problem = next;
-    onAccess?.(next, unread(), startNow);
+    onAccess?.(next, unread(), startNow, next === "not-member" && readAs !== undefined && readAs === me());
   };
 
   // Signed in since, from another tab: signed out is over, though the app may make no call whose answer says so.
@@ -82,7 +85,10 @@ export function frameAccess({ liveFile, embed, onAccess, onRestart, startNow, po
       }
       return;
     }
-    if (own && access.state === "ok") read = true;
+    if (own && access.state === "ok") {
+      read = true;
+      readAs = me();
+    }
     // The cloud may not know for a moment what a draft may do: its page asks again (alto-ui's begun.ts openFile), and
     // nothing is said until that lasts.
     if (own && liveFile?.guest && access.state === "no-answer") return void (late ??= setTimeout(() => signal.aborted || read || found("no-answer"), LATE_MS));

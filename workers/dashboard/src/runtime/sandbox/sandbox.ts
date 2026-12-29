@@ -153,7 +153,8 @@ export interface LaunchHandlers {
    * found. A refusal from another LiveWorker than the file's says nothing about the file. `unread`: the file never
    * opened here, and won't as things are, so whatever the app draws isn't it. `start`: starts an app a link brought, for the person's press in Alto (needs-start).
    */
-  onAccess?: (problem: AccessProblem | null, unread: boolean, start: () => Promise<void>) => void;
+  /** `lost`: not on the file any more, which had opened here for this same account (frameAccess). */
+  onAccess?: (problem: AccessProblem | null, unread: boolean, start: () => Promise<void>, lost: boolean) => void;
   /**
    * The frame is shown outside a tab (Developer's preview): a file of its own the app opens or makes
    * (alto.files.open(address), newLiveFile(), openLiveFile()) comes here, by its live file's id, not to a tab.

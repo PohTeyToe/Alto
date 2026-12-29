@@ -42,6 +42,9 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
       return res;
     },
     onChange: (connection: Parameters<NonNullable<HttpOptions["onChange"]>>[0]) => {
+      // A 403 says nothing of why, and only one of its reasons is that this person was taken off the file: that one is
+      // named on the connection the page reads (the same object Statewire hands its hooks), for the page's notices.
+      if (connection.status === "stopped" && connection.reason === "forbidden" && removed) (connection as { code?: string }).code = "not-member";
       options.onChange?.(connection);
       // Why it stopped, in fixed words only: the reason, and the HTTP status when that is what Statewire says. A file
       // deleted while its page was open ends so, and is no error; nor is one whose owner took this person off it.

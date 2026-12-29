@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { keep } from "./keep";
 
 /** Whether the page reaches its file (useStatewire's `connection`): offline, it says so, and Try again once it stopped. */
-export type Connection = { reconnect: () => void } & ({ degraded: false } | { degraded: true; status: "retrying" | "stopped"; reason?: string; message?: string });
+export type Connection = { reconnect: () => void } & ({ degraded: false } | { degraded: true; status: "retrying" | "stopped"; reason?: string; code?: string; message?: string });
 
 /** Its mark says what it is before its words do: `good` a green tick, `problem` a red one to read, `busy` a ring that turns. `detail`: a second, quieter line. `media`: a picture or a logo in place of the mark. `action`: the way on. Any toast goes with a swipe up, but one that is `busy` with an `action`: closing it would hide the action while the work goes on, so it stays till that is over, with no Dismiss. An action that `stays` leaves the toast there, whose label then says what came of it. */
 export type Toast = { id: number; text: string; good?: boolean; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void; stays?: boolean }; detail?: string; media?: ReactNode };
@@ -62,8 +62,9 @@ export function ToastCard({ toast: t, offline, onClose, className, ...props }: {
 /** What went wrong, or is going on, and that the page is offline: at the top, over every dialog, and over what is open as they come; a menu opened later is over them. `at`: the middle of what they are about, from the left; `top`: how far down (the kit's, under its bars, unless given). No `connection`: no offline toast (a page with no file). */
 export function Toasts({ connection, canEdit = true, toasts = NONE, at = "50%", top, onClose }: { connection?: Connection; canEdit?: boolean; toasts?: Toast[]; at?: number | string; top?: number | string; onClose?: (id: number) => void }) {
   const stopped = !!connection?.degraded && connection.status === "stopped";
-  // Its host refused this person for good (they were taken off it): nothing connects again, so no "Offline" and no Try again.
-  const noAccess = !!connection?.degraded && connection.status === "stopped" && connection.reason === "forbidden";
+  // Its host says this person is no longer on the file (cloudTransport names it): nothing connects again, so no "Offline"
+  // and no Try again. Any other refusal keeps both.
+  const noAccess = !!connection?.degraded && connection.status === "stopped" && connection.code === "not-member";
   const node = useRef<HTMLDivElement>(null);
   // A toast that is closed stays a moment, where it was, to fade out.
   const [shown, setShown] = useState<(Toast & { leaving?: number })[]>(toasts);

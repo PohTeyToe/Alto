@@ -26,7 +26,7 @@ function useCanWrite(worker?: Pick<LiveWorker, "id" | "roles">): boolean {
 type Connection = { reconnect: () => void } & (
   | { degraded: false }
   | { degraded: true; status: "retrying"; message?: string; lastError?: string }
-  | { degraded: true; status: "stopped"; reason?: string; message?: string }
+  | { degraded: true; status: "stopped"; code?: string; message?: string }
 )
 
 /**
@@ -63,8 +63,8 @@ function Waiting({ connection, worker, loading, failed }: { connection: Connecti
 function Offline({ connection, unsaved, className }: { connection: Connection; unsaved?: boolean; className?: string }) {
   if (!connection.degraded) return null
   const stopped = connection.status === "stopped"
-  // Its host refused this person for good (they were taken off it): nothing connects again.
-  const noAccess = connection.status === "stopped" && connection.reason === "forbidden"
+  // Its host says this person is no longer on the file (cloudTransport names it): nothing connects again.
+  const noAccess = connection.status === "stopped" && connection.code === "not-member"
   return (
     <p role="status" className={cn("flex items-center gap-2 text-meta text-muted-foreground", className)}>
       <span className="min-w-0 flex-1">
