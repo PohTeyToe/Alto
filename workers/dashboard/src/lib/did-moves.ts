@@ -31,9 +31,11 @@
 // Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), one in use now (one that is
 // only open lets go for the moment of the carry: release-app-tabs.ts), and one with files on a host other than the Alto cloud (a saved host,
 // live-workers/saved-hosts.ts), or while one of those hosts doesn't answer. Such a host keeps what it holds for the app
-// (its LiveWorkers, sign-in scopes, config) under the old DID and knows nothing of the move, so the app stays on its old
-// DID there and here, and keeps working: no host says yet that it took a move (the planned GET
-// /alto-host/v1/did-moves). It follows, data and all, at the first scan after its files there are gone.
+// (its LiveWorkers, sign-in scopes, config) under the old DID, so the app stays on its old DID there and here, and keeps
+// working. A host says it took a move by listing the app's files under the new DID (GET /files): then it reaches them
+// by both, and doesn't keep the app back. A host that names no file of the app there is asked for the app itself (GET
+// /actors), as its list of every file may leave some out. Else the app follows, data and all, at the first scan after
+// its files there are gone.
 
 import { getApp, listApps, updateApp } from "../apps/records/store";
 import { movedFromOf, type AppSummary, type InstalledApp } from "../apps/records/model";
@@ -48,7 +50,7 @@ import { moveLiveFiles } from "../files/livefile/records";
 import { canMoveTo, readDidDocument, updateFeedsFromDidDocument } from "../../../../packages/app-bundle/src/swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
 import { DEV_ORIGINS } from "../apps/updates/dev-origins";
-import { appsOnSavedHosts } from "../runtime/live-workers/saved-hosts";
+import { hostKeeping } from "../runtime/live-workers/saved-hosts";
 import { removalOf } from "./remove-app";
 import { type DidMove, committedMoves, newestDid, appNamed } from "../apps/updates/identities";
 import { replaceBundle, verifySigned } from "../apps/install/install-bundle";
@@ -79,22 +81,22 @@ async function lookFor(did: string, listed?: ReadonlyMap<string, DidMove>): Prom
 }
 
 /**
- * Why this app doesn't follow a committed move now, or undefined when it does. `elsewhere`: the apps with files on
- * another host (appsOnSavedHosts), or undefined when one of those hosts didn't answer.
+ * Why this app doesn't follow a committed move to `to` now, or undefined when it does. Each saved host is asked whether it
+ * keeps files of the app under its old DID (hostKeeping).
  */
-export function holdsBack(app: InstalledApp, elsewhere: ReadonlyMap<string, string> | undefined): string | undefined {
+export async function holdsBack(app: InstalledApp, to: string): Promise<string | undefined> {
   if (app.remote) return "an app from a URL has no DID";
   if (pinOf(app.source)) return "it's pinned to its key";
   // Switched already (step 4), with what this device keeps by DID still to move: no host holds the new DID's files.
   if (app.moving?.to === app.bundleId) return undefined;
-  if (!elsewhere) return "a host it may have files on didn't answer";
-  const host = elsewhere.get(app.bundleId);
+  const host = await keptOnHost(app.bundleId, to);
+  if (host === null) return "a host it may have files on didn't answer";
   if (host) return `it has files on ${host}, which keeps them under its old DID`;
   return undefined;
 }
 
-/** The apps with files on another host than the Alto cloud, by DID; undefined when one of them didn't answer. */
-export const appsElsewhere = (): Promise<Map<string, string> | undefined> => appsOnSavedHosts().catch(() => undefined);
+/** The host other than the Alto cloud that keeps files of the app `did` under that DID, if one does; null when one of them didn't answer. `to`: as hostKeeping has it. */
+export const keptOnHost = (did: string, to?: string): Promise<string | undefined | null> => hostKeeping(did, to).catch(() => null);
 
 /** The Web Lock a follow holds for the app `id`, which its opens wait on. */
 export const moveLock = (id: string) => `alto:did-move:${id}`;
@@ -126,13 +128,12 @@ export async function followMoves(): Promise<boolean> {
   /** Apps here under their old and their new DID: from before a device kept from adding one beside the other (Dec 21, 2026). */
   let twice = 0;
   const apps = await listApps().catch(() => [] as AppSummary[]);
-  const elsewhere = apps.some((a) => a.moving ?? moves.has(a.bundleId)) ? await appsElsewhere() : undefined;
   for (const summary of apps) {
     const move = summary.moving ?? moves.get(summary.bundleId);
     // To a did:key: an app made here, moving to its new key (device-moves.ts).
     if (move && !canMoveTo(move.to)) continue;
     const app = move && (await getApp(summary.id));
-    if (!move || !app || holdsBack(app, elsewhere)) continue;
+    if (!move || !app || (await holdsBack(app, move.to))) continue;
     // The new DID installed here already, as an app of its own: its copy has run, and isn't this one's to overwrite.
     if (summary.bundleId !== move.to && apps.some((a) => a.bundleId === move.to)) {
       twice++;

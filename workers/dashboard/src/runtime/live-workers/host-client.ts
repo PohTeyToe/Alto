@@ -621,19 +621,29 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   }
 
   /**
-   * The DIDs of the apps with files here, from every row, one `files` leaves out as unreadable too. Throws when the
-   * host doesn't answer, or lists a file without saying whose it is.
+   * Whether the app `did` has files here, for a shell about to move it to another DID: its files here stay under the DID
+   * they have. GET /files says it has some; that it has none only GET /actors says (the wire, above), so an app GET /files
+   * doesn't name is asked for by itself. `to`: the DID a committed move takes it to. A host that lists files under that
+   * one took the move, and reaches them by both: it doesn't keep the app back. Throws when the host doesn't answer either
+   * call, or lists a file without saying whose it is.
    */
-  async fileApps(signal?: AbortSignal): Promise<Set<string>> {
+  async keeps(did: string, to?: string, signal?: AbortSignal): Promise<boolean> {
     const res = await this.#send(undefined, "GET", "/files", { signal });
     if (!res.ok) throw await errorOf(res);
     const { files } = (await res.json()) as { files: { app?: { did?: unknown } }[] };
-    return new Set(
+    const named = new Set(
       files.map((f) => {
         if (typeof f?.app?.did !== "string") throw new Error("The host lists a file without its app.");
         return f.app.did;
       }),
     );
+    if (named.has(did)) return true;
+    if (to && named.has(to)) return false;
+    const own = await this.#send({ did }, "GET", "/actors", { signal });
+    if (!own.ok) throw await errorOf(own);
+    const { actors } = (await own.json()) as { actors?: unknown };
+    if (!Array.isArray(actors)) throw new Error("The host didn't list the app's files.");
+    return actors.length > 0;
   }
 
   /** The person's agents signed in here (none on a host from before sign-ins were listed to the shell). */

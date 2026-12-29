@@ -229,19 +229,17 @@ export async function signInAgain(id: string, then?: string): Promise<void> {
   if (host) await addHost(host.url, then);
 }
 
-/** How long appsOnSavedHosts waits for each host. */
+/** How long hostKeeping waits for each host. */
 const FILES_WAIT_MS = 5_000;
 
 /**
- * The apps with files on a saved host, by DID, each with the first host that listed one (GET /files on every saved
- * host, with its token). Throws when the saved hosts can't be read or one of them doesn't answer within FILES_WAIT_MS: then nobody here can say an app
- * has no files there.
+ * The first saved host that keeps files of the app `did` under that DID, or undefined when none does (each saved host is
+ * asked with its token: LiveWorkerHostClient.keeps, where `to` is said). Throws when the saved hosts can't be read or one
+ * of them doesn't answer within FILES_WAIT_MS: then nobody here can say the app has no files there.
  */
-export async function appsOnSavedHosts(): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  const listed = await Promise.all((await readHosts()).hosts.map(async (h) => ({ id: h.id, apps: await hostClient(h).fileApps(AbortSignal.timeout(FILES_WAIT_MS)) })));
-  for (const { id, apps } of listed) for (const did of apps) if (!out.has(did)) out.set(did, id);
-  return out;
+export async function hostKeeping(did: string, to?: string): Promise<string | undefined> {
+  const asked = await Promise.all((await readHosts()).hosts.map(async (h) => ({ id: h.id, keeps: await hostClient(h).keeps(did, to, AbortSignal.timeout(FILES_WAIT_MS)) })));
+  return asked.find((h) => h.keeps)?.id;
 }
 
 /** Signs out of a host: forgets it here and revokes its token there. If it was the default, the cloud is. */

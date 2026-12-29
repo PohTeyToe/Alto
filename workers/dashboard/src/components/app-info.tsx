@@ -37,7 +37,7 @@ import { sandboxed, sandboxFile } from "../files/picker/picker";
 import { builtListing } from "../apps/bundles/contents";
 import { runsOn } from "../lib/origins";
 import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";
-import { appsElsewhere, holdsBack } from "../lib/did-moves";
+import { holdsBack } from "../lib/did-moves";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { GrantList, useGrants } from "../runtime/permissions/grant-list";
 import { backendApp } from "../runtime/backend/app";
@@ -639,9 +639,10 @@ function AppMove({ app }: { app: AppSummary }) {
     void moveStatus(app.bundleId).then(async (m) => {
       if (live) setMove(m);
       // Only for a move it follows: asking every host for its files takes a moment.
-      const full = (m?.state === "committed" || app.moving) && (await getApp(app.id));
+      const to = app.moving?.to ?? (m?.state === "committed" ? m.to : undefined);
+      const full = to && (await getApp(app.id));
       if (!full) return;
-      const held = holdsBack(full, await appsElsewhere());
+      const held = await holdsBack(full, to);
       if (live) setHeld(held);
     });
     return () => {

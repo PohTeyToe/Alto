@@ -24,7 +24,7 @@ import { loadAccount } from "../account/session";
 import { firstToday } from "./daily";
 import { APPS, KEYS, done, req, transaction } from "./db";
 import { listDevApps, moveReleaseKey } from "../developer/dev-store";
-import { appsElsewhere, carryOver, finish, moveLock } from "./did-moves";
+import { carryOver, finish, keptOnHost, moveLock } from "./did-moves";
 import { fileShellCount, fileShellError } from "./error-filing";
 import { freeEverywhere } from "../apps/updates/release-app-tabs";
 import { allLiveFiles } from "../files/livefile/records";
@@ -99,9 +99,9 @@ async function askElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise
   const res = await fetch(`/api/cloud/bundles/${encodeURIComponent(did)}/latest`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
   if (res?.ok) return yes();
   if (res?.status !== 404 || ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error !== "not-found") return "unknown";
-  const hosts = await appsElsewhere();
-  if (!hosts) return "unknown";
-  if (hosts.has(did)) return "cloud";
+  const host = await keptOnHost(did);
+  if (host === null) return "unknown";
+  if (host) return "cloud";
   // What the person allowed it in their account: AI and its limit, notifications, connections.
   const account = await loadAccount();
   if (account.status === "signed-out") return undefined;
