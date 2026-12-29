@@ -198,6 +198,8 @@ function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open
       const base = liveFile.kind === "cloud" && liveFile.actor && !liveFile.actors ? await appForHostFile(installed, liveFile.actor) : installed;
       const ready = await appForOpen(liveFile.app, base);
       if (!ready || over) return;
+      // What starts is `ready`: it stays this app's whatever build that turned out to be.
+      if (miniOf(ready.bundleId) !== app) return onGone();
       const [grants, network] = await Promise.all([grantsToOpen(ready, base, read), fileOnLocalNetwork(liveFile.actor)]);
       if (!over) stop = run(ready, liveFile, withFileNetwork(frameAllowFor(ready.permissions, grants, ready.apis), network));
     })().catch((e: unknown) => {
