@@ -31,7 +31,7 @@ export const DEV_HELP = `alto ${listed.join(" | ")} …
 type DevCommands = { devCommand(argv: string[]): Promise<void> };
 
 const here = dirname(fileURLToPath(import.meta.url));
-/** The copy an install ships: the whole CLI as one file, the commands built in (scripts/cli-bundle.ts, scripts/site.mjs). */
+/** The copy an install ships: the whole CLI as one file, the commands built in (bundleCli). */
 const SHIPPED = resolve(here, "../dev-tool/alto.mjs");
 
 /** The commands the one-file CLI has built in (dev/one-file.mjs): it runs those, and looks for no file. */

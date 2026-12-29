@@ -1,4 +1,4 @@
-// The Alto CLI as one file, all of it (bin/alto.js's CLI, the developer commands built in): scripts/cli-bundle.ts
+// The Alto CLI as one file, all of it (bin/alto.js's CLI, the developer commands built in): bundleCli
 // builds it from this file, with what it imports, for machines without the CLI installed (the dev server's
 // /__alto/cli.mjs) and for an install's developer commands (dev-tool/alto.mjs, src/dev-tool.ts).
 //   curl -fsSL "$ALTO_URL/__alto/cli.mjs" -o alto.mjs && node alto.mjs push .
