@@ -12,7 +12,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { apply, BLOCKS, diff, readEdit, type Block, type Edit } from "../backend/src/doc";
+import { apply, BLOCKS, diff, readEdit, type Block, type Edit } from "../shared/doc";
 import type { Commands, State } from "../backend/src/host";
 import { DocEditor } from "./base/DocEditor";
 import { DocOutline, type DocOutlineHeading } from "./base/DocOutline";

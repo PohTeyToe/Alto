@@ -1,4 +1,4 @@
-import { MAX, type Block } from "../backend/src/doc";
+import { MAX, type Block } from "../shared/doc";
 
 /** Only take over a paste when the whole list can be represented as editable blocks. */
 export function pasteList(text: string): Block[] | undefined {

@@ -17,7 +17,7 @@ import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { revsAfter, unreadBlocks } from "alto-ui/agent-blocks";
 import { notDone } from "alto-ui/as-seen";
-import { apply, BLOCKS, MARKS, MAX, readEdit, revOf, TYPES, type Block, type Doc, type Edit } from "./doc";
+import { apply, BLOCKS, MARKS, MAX, readEdit, revOf, TYPES, type Block, type Doc, type Edit } from "../../shared/doc";
 
 export type State = Doc;
 export type Commands = {

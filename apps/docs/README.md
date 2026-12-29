@@ -12,7 +12,7 @@ code, a table or a divider.
   makes the copy again; nothing in `src/base` is edited by hand. Its menus are UI SDK's (`@ui-sdk/react`), its icons
   Hugeicons. The look is light only.
 - **The file** (`backend/`): the document in the LiveWorker's SQLite, a row per block. Every change is an edit that
-  names blocks by id (`backend/src/doc.ts`): `put` whole blocks, `place` them after another, `remove` them. The page
+  names blocks by id (`shared/doc.ts`): `put` whole blocks, `place` them after another, `remove` them. The page
   sends one as the person types, with what each block was before it, and shows it before the file answers: two people's
   words in one block both stay, and where both changed the same words both versions stand, one below the other. Agents use its MCP tools: `read`, `edit` (the
   same edit), and `wait_for_events` for `changed`, raised once a second at most.

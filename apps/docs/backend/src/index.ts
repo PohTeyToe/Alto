@@ -11,7 +11,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
 import type { StatewireHost } from "statewire/host";
-import type { Doc } from "./doc";
+import type { Doc } from "../../shared/doc";
 import { docsHost, Store } from "./host";
 
 /** The least time between two `changed` events: the page edits as a person types. */
