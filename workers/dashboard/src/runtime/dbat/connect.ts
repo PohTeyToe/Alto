@@ -148,10 +148,14 @@ type ConnectSheet = Pick<ConnectPrompt, "reason" | "blocked" | "go"> & { opened?
  */
 async function askToConnect(host: string, gate: SheetGate, sheet: () => Promise<ConnectSheet | boolean>): Promise<boolean> {
   await gate.seen();
+  // The host's sheet may have opened during either wait: joined before anything read meanwhile counts, since an open
+  // sheet has marked its host asked.
+  const opened = connecting.get(host);
+  if (opened) return opened;
   const ask = await sheet();
-  if (typeof ask === "boolean") return ask;
   const open = connecting.get(host);
   if (open) return open;
+  if (typeof ask === "boolean") return ask;
   gate.count();
   ask.opened?.();
   const { opened: _, after, ...prompt } = ask;

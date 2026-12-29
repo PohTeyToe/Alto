@@ -759,7 +759,7 @@ export function launch(
       const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
       const actor = shares ? await moveIn() : undefined;
       if (!actor) {
-        const said = await cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture, gate);
+        const said = await cloudRequest(app, liveFile, msg, gate, embed, currentApp, onOpenFile, watches.agents, looked, press, picture);
         return markSpace && msg.type === "alto:hello" ? { ...said, markSpace } : said;
       }
       await openShare(app, actor, liveFile && (liveFile.title || app.name));
@@ -823,7 +823,7 @@ export function launch(
             pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
             return;
           }
-          void showing(() => cloudRequest(app, liveFile, { type: "alto:share-sheet", actor: liveWorker }, embed, currentApp)).catch((e: unknown) =>
+          void showing(() => cloudRequest(app, liveFile, { type: "alto:share-sheet", actor: liveWorker }, gate, embed, currentApp)).catch((e: unknown) =>
             pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() }),
           );
         },

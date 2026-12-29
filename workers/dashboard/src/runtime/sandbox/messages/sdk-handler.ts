@@ -75,6 +75,8 @@ export async function cloudRequest(
   app: InstalledApp,
   liveFile: LiveFile | undefined,
   msg: Record<string, unknown>,
+  /** The frame's way to a sheet, for a request that only sometimes asks the person (agents-attach, dbat-connect). */
+  gate: SheetGate,
   embed?: EmbedOf,
   loadCurrent?: () => Promise<InstalledApp>,
   open: (id: string) => void = (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
@@ -85,8 +87,6 @@ export async function cloudRequest(
   press?: Press,
   /** The frame only draws (picture.ts). */
   picture = false,
-  /** For a request that only sometimes asks the person: the frame's way to that sheet. None: a caller that sends no such request. */
-  gate: SheetGate = { seen: async () => {}, count: () => {} },
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). What an app does by itself as it opens is let go quietly (picture.ts).
