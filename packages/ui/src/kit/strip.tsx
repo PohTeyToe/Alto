@@ -12,8 +12,8 @@ export interface StripItem {
   fixed?: boolean;
 }
 
-// An entry of its own, with strip.css, so Alto's shell loads it without the rest of the kit.
-/** The tabs of a TabStrip (tabs.tsx), and of an app's panel in Alto. They get narrower as there are more, then scroll; `named`: each is as wide as its name. `add`: what is after the last one. */
+// An entry of its own, with alto-ui/kit/strip.css, so Alto's shell loads it without the rest of the kit.
+/** The tabs of a TabStrip, and of an app's panel in Alto. They get narrower as there are more, then scroll; `named`: each is as wide as its name. `add`: what is after the last one. */
 export function Strip({ label, tabs, value, onChange, named, add }: { label: string; tabs: StripItem[]; value: string; onChange: (id: string) => void; named?: boolean; add?: ReactNode }) {
   // The open one comes into sight. scrollIntoView would scroll what the strip is in too.
   const strip = useRef<HTMLDivElement>(null);

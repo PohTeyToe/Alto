@@ -5,10 +5,10 @@
   }
 }
 .shown-late {
-  /* It moves nothing, so it stays for who asked for less motion (kit.css). */
+  /* It moves nothing, so it stays for who asked for less motion (the base kit). */
   animation: shown-late 0.3s step-end !important;
 }
-/* A text with a word of thousands of letters (markdown-limits.ts). */
+/* A text with a word of thousands of letters (unkerned). */
 .unkerned {
   font-kerning: none;
 }

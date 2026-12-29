@@ -1,5 +1,5 @@
 // The other people in a file, where each of them is: a caret in what they are writing, what they have selected, a block
-// they picked whole, and their pointer over a board, each with their name on a flag. After Pages' (apps/pages peers.tsx).
+// they picked whole, and their pointer over a board, each with their name on a flag. After Pages'.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { cx } from "./cx";

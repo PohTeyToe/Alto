@@ -1,4 +1,4 @@
-// Dictation in an app (listen.ts). A frame gets the microphone only once the person allowed the app, as its page starts:
+// Dictation in an app (listen). A frame gets the microphone only once the person allowed the app, as its page starts:
 // the first time, the app asks and starts again. It names "microphone" in its manifest's alto.apis.
 import { alto } from "@alto-os/sdk";
 import { listen } from "./listen";

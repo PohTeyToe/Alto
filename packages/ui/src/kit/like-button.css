@@ -1,6 +1,6 @@
 /*
- * The kit's LikeButton (like-button.tsx), in the kit's tokens that Alto's shell has too (shared.css --kit-*), so the shell draws
- * its pin with it without the rest of kit.css.
+ * The kit's LikeButton, in the shared --kit-* tokens that Alto's shell has too, so the shell draws
+ * its pin with it without the rest of the base kit.
  */
 .like {
   display: inline-flex;

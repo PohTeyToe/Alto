@@ -1,4 +1,4 @@
-/* How far along a video or a sound is (media-track.tsx). A waveform is --wave high. */
+/* How far along a video or a sound is. A waveform is --wave high. */
 .media-track {
   position: relative;
   flex: 1;

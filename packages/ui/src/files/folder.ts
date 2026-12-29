@@ -1,6 +1,6 @@
 // A folder's picture: one drawing, in the color and with the icon the person gave it, for Browse and Alto's Home. It is
-// drawn as the apps' icons are: soft shapes over each other, lighter at the back. Its host keeps the two by the names
-// below (workers/cloud/files/drive/tree.ts), so a name stays what it is once a folder has it; one not known here is as none.
+// drawn as the apps' icons are: soft shapes over each other, lighter at the back. Its host's Drive keeps the two by the names
+// below, so a name stays what it is once a folder has it; one not known here is as none.
 import {
   Airplane01Icon,
   ArchiveIcon,

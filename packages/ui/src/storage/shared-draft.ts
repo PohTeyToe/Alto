@@ -1,5 +1,5 @@
 // A field of words that more than one person may write in at once (a sticky, a note): what others write shows in it
-// while its person types, laid together with theirs (lay.ts), and what they typed is saved with the words it was changed
+// while its person types, laid together with theirs (lay), and what they typed is saved with the words it was changed
 // from, so the file can lay it together too.
 import { useEffect, useRef, useState, type ChangeEvent, type CompositionEvent, type FocusEvent } from "react";
 import { Base, lay, layInto, layOn, type Kept, type Save } from "../text/lay";

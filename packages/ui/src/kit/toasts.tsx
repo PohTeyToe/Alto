@@ -1,6 +1,6 @@
 // What went wrong, or is going on, and that the page is offline: the kit's toasts (Toasts), on their own so a page that
-// doesn't load the rest of the kit draws them too: Alto's shell (workers/dashboard/src/pages/dashboard.tsx). Their look is
-// toasts.css, in the kit's tokens that the shell has as well (shared.css --kit-*).
+// doesn't load the rest of the kit draws them too: Alto's shell. Their look is
+// alto-ui/kit/toasts.css, in the shared --kit-* tokens that the shell has as well.
 import { useEffect, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon } from "./icons";

@@ -52,7 +52,7 @@ export class Once {
     if (typeof id === "string") this.#sql(`INSERT INTO once_made (id, made, at) VALUES (?, ?, ?)`, id, JSON.stringify(what), Date.now());
   }
 
-  /** What presses of `id` made: a page that got no answer to one can't name it, and it counts as seen (as-seen). */
+  /** What presses of `id` made: a page that got no answer to one can't name it, and it counts as seen (asSeen). */
   made<T extends string | number>(id: string | null | undefined): T[] {
     return typeof id === "string" ? this.#sql(`SELECT made FROM once_made WHERE id = ?`, id).map((r) => JSON.parse(String(r.made)) as T) : [];
   }

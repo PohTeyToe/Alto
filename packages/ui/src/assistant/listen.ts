@@ -1,5 +1,5 @@
 // The browser's own speech recognition, where it has one (Chrome and Edge, whose maker turns the sound into text, and
-// Safari), into a text field. An app's page has it by dictate.ts, which asks for the microphone; Alto's own, as it is.
+// Safari), into a text field. An app's page has it by `dictate`, which asks for the microphone; Alto's own, as it is.
 import { flushSync } from "react-dom";
 
 interface Recognition {

@@ -9,7 +9,7 @@
 // saw as well: when the backend refuses it, they were meant for a thing that isn't there.
 //
 // What a page sent itself and got no answer for counts as seen: it may have arrived, and the page can't name what it made.
-// The backend finds that by the id the press carried (once-host's made).
+// The backend finds that by the id the press carried (Once's made).
 //
 // A command whose `saw` only the backend can say (the stamp of a picture that is on its way) waits for that answer. Where
 // the one before it wasn't carried out, it goes on with what the page showed at the press. It isn't sent when the one

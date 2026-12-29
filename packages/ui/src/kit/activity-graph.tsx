@@ -1,5 +1,5 @@
 // A graph of activity, as Base has it: a square for each day, in columns of weeks, darker the more happened on it. Drawn
-// with chart.css. An entry of its own, so an app without one doesn't load it.
+// with the chart styles. An entry of its own, so an app without one doesn't load it.
 import { Tip } from "./tip";
 
 const DAY = 86_400_000;

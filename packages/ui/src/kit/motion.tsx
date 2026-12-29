@@ -1,5 +1,5 @@
 // The kit's small motions: each says that something changed, came or is on its way. Copied from the Base design system
-// (its Motion page), timings and all; drawn with motion.css. With less motion asked for, what they say just shows.
+// (its Motion page), timings and all. With less motion asked for, what they say just shows.
 import { Children, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { useChange } from "./change";
 import { Avatar } from "./avatar";

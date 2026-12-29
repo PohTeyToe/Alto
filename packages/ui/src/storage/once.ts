@@ -29,7 +29,7 @@ export const TRY_AGAIN = "This wasn't confirmed, as the connection ended. Try ag
  *
  * `lastWins`: a later press may ask for something else (Allow, then Don't allow; Format, then Clear). The presses share a
  * key and each sends its number `n` too: an earlier one may still arrive after it, and the file leaves that out
- * (once-host's newest). Where an earlier one may have reached the file, a later one that never left isn't taken back: it
+ * (Once's newest). Where an earlier one may have reached the file, a later one that never left isn't taken back: it
  * goes once connected again, or the earlier one would stand.
  */
 export function useOnce(outbox: Outbox, { keepId = false } = {}) {

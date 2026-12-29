@@ -12,12 +12,12 @@
 button.agent-dots:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--kit-press), var(--kit-ink) 7%);
 }
-/* Over the page: as a pill is (controls.css, which has its look under the pointer too). */
+/* Over the page: as a pill is (which has its look under the pointer too). */
 .agent-dots.is-pill {
   background: var(--kit-surface);
   box-shadow: var(--kit-shadow-pill);
 }
-/* On glass, which has the ground and the light (glass.css). */
+/* On glass, which has the ground and the light (Glass). */
 button.agent-dots.is-clear {
   display: grid;
   background: none;

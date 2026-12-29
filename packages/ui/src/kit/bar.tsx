@@ -7,7 +7,7 @@ import { Tip } from "./tip";
 import { useNarrow } from "./panel";
 import "./mark-space";
 
-/** The bar over an app's page: pills in two groups, `left` at its start and `right` at its end. It starts after a shell's own mark (mark-space.ts). */
+/** The bar over an app's page: pills in two groups, `left` at its start and `right` at its end. It starts after a shell's own mark (--mark-space). */
 export function Bar({ left, right }: { left: ReactNode; right?: ReactNode }) {
   return (
     <header className="bar">

@@ -2,10 +2,10 @@
 // while the file can't be reached: offline, its host away. Best effort: a browser that keeps nothing (a private window)
 // just has none. Each copy is `{ at, value }` under a key the app chooses; the origin is the app's for every file and
 // every person who signs in on this browser, so the key says whose and which file's it is (Mail: the file's LiveWorker
-// and a name; Pages: the key Alto's shell gives for one person and one file, apps/pages/src/kept-copy.ts).
+// and a name; Pages: the key Alto's shell gives for one person and one file).
 //
-// As the person signs out they all go: here while the app is open, else by Alto, which empties every database whose
-// name starts with COPIES (workers/sandbox/src/erase-page.ts). Until somebody is signed in again nothing is kept or read.
+// As the person signs out they all go: here while the app is open, else by Alto's erase page, which empties every database whose
+// name starts with COPIES. Until somebody is signed in again nothing is kept or read.
 import { COPIES } from "./kept-names";
 
 const STORE = "kept";

@@ -1,4 +1,4 @@
-/* The tools picked for a message (composer-tools.tsx), which Alto's shell draws too, and the mark that takes one off. */
+/* The tools picked for a message (ComposerTools), which Alto's shell draws too, and the mark that takes one off. */
 .composer-tools {
   display: flex;
   flex: 1;

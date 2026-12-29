@@ -1,7 +1,7 @@
 @import "../reading.css";
 /*
  * The kit's tokens Alto's shell draws with too (its header's bars and menus, Home's picked apps and their toolbar, and
- * the kit's toasts: toasts.css; the tips' light bulb, lit), under --kit-* so they never clash with the shell's own names. kit.css takes its
+ * the kit's Toasts; the tips' light bulb, lit), under --kit-* so they never clash with the shell's own names. The base kit takes its
  * --surface, --glass, --icon, --hover, --press, --shadow-pill, --shadow-menu, --shadow-float, --ink, --ink-2, --ink-3, --track, --blue, --tint,
  * --tint-2, --on-tint, --solid, --on-solid, --danger-soft, --danger-ink and --ease from here: one value of each,
  * wherever it shows. Dark follows the device (an app) or the shell's choice (data-theme on its <html>).
@@ -22,7 +22,7 @@
   /* A menu's corners, and what its glass does to what is under it. */
   --kit-menu-radius: 18px;
   --kit-menu-blur: blur(24px) saturate(1.4);
-  /* A toast's (toasts.css): its ink (a spinner's) and quiet ink, what went wrong, its ground, and how it comes in. */
+  /* A toast's (Toasts): its ink (a spinner's) and quiet ink, what went wrong, its ground, and how it comes in. */
   --kit-ink: #171717;
   --kit-ink-2: #666666;
   --kit-ink-3: #8f8f8f;

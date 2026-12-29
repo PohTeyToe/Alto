@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Icon, type AnyIcon } from "./icons";
 
-// A module of its own, so a piece the shell loads alone (sidebar.tsx) has it without the rest of the kit.
+// A module of its own, so a piece the shell loads alone (Sidebar) has it without the rest of the kit.
 /** A person's picture, or their initials. */
 export function Avatar({ name, image, size = 24, icon }: { name?: string; image?: string; size?: number; icon?: AnyIcon }) {
   const [failed, setFailed] = useState<string>();

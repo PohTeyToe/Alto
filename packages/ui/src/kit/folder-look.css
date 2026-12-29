@@ -1,4 +1,4 @@
-/* How a folder looks, chosen (folder-look.tsx), in the tokens the shell has too. */
+/* How a folder looks, chosen (LookPicture, LookFields), in the tokens the shell has too. */
 .look-named > span {
   display: block;
   margin-bottom: 6px;

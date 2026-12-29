@@ -1,6 +1,6 @@
-// What Alto says of an app, for the panel that shows it all (index.tsx): in Library (apps/browse), and beside Explore in
-// Alto itself (workers/dashboard/src/apps/catalog/explore-info.tsx). Each is asked for by a key, its kind before the app's
-// key ("tools:app:…"), and answered by the shell (its files/library.ts appSays): Library's through alto.files.openInApp().
+// What Alto says of an app, for the panel that shows it all (AppInfo): in Library, and beside Explore in
+// Alto itself (Explore's info panel). Each is asked for by a key, its kind before the app's
+// key ("tools:app:…"), and answered by the shell's appSays: Library's through alto.files.openInApp().
 // What was said is kept, once a version of the app.
 
 let ask = (_: string): Promise<unknown> => Promise.reject(new Error("Nobody answers here (answerWith)."));

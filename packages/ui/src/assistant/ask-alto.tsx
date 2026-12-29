@@ -1,8 +1,8 @@
-// Ask Alto, an assistant's chat (assistant.ts), after aiellie.apps' Decks (its chat.tsx): a bubble in the window's lower
+// Ask Alto, an assistant's chat (useAssistant), after aiellie.apps' Decks (its chat.tsx): a bubble in the window's lower
 // right corner, and once it is pressed a card of glass there, after Registry's Chat panel: its eyes over the chat's name, what was said in bubbles, and a field to write in. What is said is the
 // assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile. What
 // it is about, what to ask it first and what an "@" offers are the app's (Pages, Registry, Baseline, Design), and it goes by
-// the app's name (app-name.ts), as Alto's own assistant beside it is the one called Ask Alto. An app that says `more` has the whole of it: the
+// the app's name (useAppName), as Alto's own assistant beside it is the one called Ask Alto. An app that says `more` has the whole of it: the
 // chats from before in its title's menu, a menu of how it answers, and a card that is dragged anywhere, by its edges to another size, or is a panel beside the page.
 import { Cancel01Icon, Delete02Icon, HandGrabIcon, MinusSignIcon, PencilEdit02Icon, PictureInPictureOnIcon, SidebarRightIcon } from "@hugeicons/core-free-icons";
 import { memo, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";

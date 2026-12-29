@@ -27,14 +27,14 @@ export function kindOf(name: string, type: string): Kind {
   return type === "application/json" ? "text" : "other";
 }
 
-/** The extension of the app whose files are plain files (apps/preview): such a file goes by its own name, `photo.png`. */
+/** The extension of the app whose files are plain files (Preview): such a file goes by its own name, `photo.png`. */
 const PLAIN = "preview";
 const plain = (app: { ext?: string }, name: string | undefined): string => (app.ext === PLAIN && name ? extensionOf(name) : "");
 /** The kind of a plain file; undefined for any other app's, or one with no extension to tell by. */
 export const plainKind = (app: { ext?: string }, name: string | undefined): Kind | undefined => (plain(app, name) ? kindOf(name!, "") : undefined);
 /** What is shown after a file's name: its app's extension, or nothing for a plain file, whose name ends in its own. */
 export const shownExtension = (app: { ext?: string }, name: string | undefined): string | undefined => (plain(app, name) ? undefined : app.ext);
-/** The same with its dot, for a search that finds a file by its name as it shows (find.ts). */
+/** The same with its dot, for a search that finds a file by its name as it shows (nameMatch). */
 export const shownEnding = (app: { ext?: string }, name: string): string | undefined => {
   const ext = shownExtension(app, name);
   return ext && `.${ext}`;

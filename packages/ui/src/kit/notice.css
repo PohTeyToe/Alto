@@ -1,7 +1,7 @@
 /*
- * The kit's Notice (notice.tsx): something to know, in the page beside what it is about. In the kit's tokens that a page
- * without kit.css has too (shared.css --kit-*), so one in alto-ui's other look draws the same notice, with no tone or as a
- * `problem`: its buttons are drawn here too (as the kit's .tb and .ib). The other tones' colors are kit.css's.
+ * The kit's Notice: something to know, in the page beside what it is about. In the shared --kit-* tokens that a page
+ * without the base kit has too, so one in alto-ui's other look draws the same notice, with no tone or as a
+ * `problem`: its buttons are drawn here too (as the kit's .tb and .ib). The other tones' colors are the base kit's.
  */
 .notice {
   display: flex;

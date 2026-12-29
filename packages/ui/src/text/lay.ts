@@ -6,7 +6,7 @@ import { holds, rebase, stretch } from "./rebase";
  * `mine`, changed from `base`, over the file as it is now (`theirs`): both changes (alto-ui/rebase). Where both changed
  * the same words theirs stay, and the lines written in `mine` go below, so nobody's words go. `move` takes an offset
  * in `mine` to the new text, for the caret. `line`: a text of one line (a table's cell): what two wrote in an empty one
- * stands side by side, `mine` first, as the file has it (lay-blocks' bothCells). `later`: of two alike, `mine` is the one
+ * stands side by side, `mine` first, as the file has it (alto-ui/lay-blocks' bothCells). `later`: of two alike, `mine` is the one
  * that came to the file later, and stands below (above, in one line): its page knows, once the file has answered the first
  * words from there. That answer is `below`: `mine` were the first words of their writer, and somebody else's stood there.
  */
@@ -36,7 +36,7 @@ export function lay(base: string, mine: string, theirs: string, line = false, la
 
 /**
  * The same where a change may be laid over a text that has it already: a board kept in one browser lays its last ones again
- * (shared-kept), so does a draft's queue (begun, since), and an Undo pressed by two brings one text back. There, words begun in an empty text and found in this one
+ * (alto-ui/shared-kept), so does a draft's queue (alto-ui/begun, alto-ui/since), and an Undo pressed by two brings one text back. There, words begun in an empty text and found in this one
  * are the same words, not somebody else's like them.
  */
 export const layAgain = (base: string, mine: string, theirs: string): string => (!base.trim() && has(theirs, mine) ? theirs : lay(base, mine, theirs).text);

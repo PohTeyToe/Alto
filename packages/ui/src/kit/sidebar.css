@@ -1,6 +1,6 @@
 /*
- * The kit's sidebar (sidebar.tsx Sidebar) and what folds in it (fold.tsx Fold). In the kit's tokens that Alto's shell has
- * too (shared.css --kit-*), so the shell draws the same sidebar without the rest of kit.css.
+ * The kit's sidebar (Sidebar) and what folds in it (Fold). In the shared --kit-* tokens that Alto's shell has
+ * too, so the shell draws the same sidebar without the rest of the base kit.
  */
 .sidebar {
   display: flex;
@@ -39,7 +39,7 @@
 .sidebar-nav:last-child {
   padding-bottom: 8px;
 }
-/* The pages' own nav (sidebar.tsx Pages): one fill for all of its rows, under the open one. */
+/* The pages' own nav (Pages): one fill for all of its rows, under the open one. */
 .sidebar-nav:has(> .sidebar-fill) {
   position: relative;
   isolation: isolate;
@@ -390,7 +390,7 @@ button.sidebar-account:is(:hover, :focus-visible, [aria-expanded="true"]) {
 }
 /* The card beside a sidebar whose rows have pictures. */
 .preview-card.sidebar-preview {
-  /* A page is seen in it, so it is as large as the one under Alto's tabs (preview-card.css .is-across). */
+  /* A page is seen in it, so it is as large as the one under Alto's tabs (PreviewCard's .is-across). */
   --wide: 264px;
   --high: 191px;
   --room: 23px 24px;

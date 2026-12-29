@@ -1,6 +1,6 @@
-/* An app's info (index.tsx), and the pieces of it that Library draws its other things with too: after kit.css, whose tokens
+/* An app's info (AppInfo), and the pieces of it that Library draws its other things with too: after the base kit, whose tokens
    it is made of. Library imports it whole. Alto's shell keeps it inside the panel beside Explore
-   (workers/dashboard/explore/scoped-css.ts), so a rule here says nothing of the page itself. */
+   (Explore's scoped CSS), so a rule here says nothing of the page itself. */
 
 /* A line of words, before it is known: as high as the line is. */
 .words {
@@ -152,7 +152,7 @@
   flex: 1;
 }
 
-/* An app's sandbox or a file's preview (sandbox.tsx): what shows of it, on the colors of the app's icon, and its buttons on them too. */
+/* An app's sandbox or a file's preview: what shows of it, on the colors of the app's icon, and its buttons on them too. */
 .sandbox {
   --on-ground: color-mix(in srgb, var(--surface) 46%, transparent);
   position: relative;

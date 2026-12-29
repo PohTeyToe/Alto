@@ -1,4 +1,4 @@
-// A file that starts in the page (behind Alto's switch for drafts without an account, workers/dashboard/src/lib/guest.ts):
+// A file that starts in the page (behind Alto's switch for drafts without an account):
 // nothing is made for looking at it. Its page draws what it starts with, and the first change has Alto make the file,
 // while the page goes on. It is the file's own live page from the first draw: its transport (cloudTransport) stays
 // unconnected until that change (Statewire's isNew), holds every change made meanwhile, and connects once the file is there
@@ -267,7 +267,7 @@ export function useBegun<S, C>({ begun, queue: { queue, refused }, connection, c
     addEventListener("pagehide", leave);
     addEventListener("pageshow", back);
     document.addEventListener("visibilitychange", hidden);
-    // Alto's erase page says so (workers/sandbox/src/erase-page.ts).
+    // Alto's erase page says so.
     const told = typeof BroadcastChannel === "function" ? new BroadcastChannel(BEGUN_CHANNEL) : undefined;
     told?.addEventListener("message", (e: MessageEvent<{ file?: unknown; over?: unknown }>) => {
       if (e.data?.file !== queue.file || !e.data.over) return;

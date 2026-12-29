@@ -1,6 +1,6 @@
 /*
- * The kit's bars and what they hold: pills, icon buttons with their tooltips, and Segments. In the kit's tokens that
- * Alto's shell has too (shared.css --kit-*), so the shell draws the same without the rest of kit.css.
+ * The kit's bars and what they hold: pills, icon buttons with their tooltips, and Segments. In the shared --kit-* tokens that
+ * Alto's shell has too, so the shell draws the same without the rest of the base kit.
  */
 /* Pills: what the bars are made of. A 32px pill holds 28px round buttons, 2px apart. */
 .pill {

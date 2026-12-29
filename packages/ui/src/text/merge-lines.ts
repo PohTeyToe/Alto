@@ -1,5 +1,5 @@
 // Two changes to one text put together line by line (IDE's files, on its page and in its backend): the well-known
-// three-way merge, on line-hunks' diff.
+// three-way merge, on hunksOf.
 import { hunksOf } from "./line-hunks";
 
 /** `base`'s lines from `from` to `to`, and what they became. An empty range is lines added there. */

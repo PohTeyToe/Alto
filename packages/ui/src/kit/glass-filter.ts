@@ -1,4 +1,4 @@
-// The bend in glass, for what draws glass without the piece (glass.tsx) and its CSS: Registry's frames.
+// The bend in glass, for what draws glass without Glass and its CSS: Registry's frames.
 
 /** What the glass bends: how far each point's picture comes from, across in red and down in blue. Gray, the middle, stays where it is. */
 function glassMap(width: number, height: number, radius: number) {

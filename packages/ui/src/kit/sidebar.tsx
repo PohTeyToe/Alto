@@ -1,6 +1,6 @@
 // A sidebar, as Agentbase has it: the app's name, the pages, sections of rows that scroll on their own, and who is here at
 // its foot. It is as wide as its place: the left one of `Panels`, or a column of the page. An entry of its own, with
-// sidebar.css, so Alto's shell loads it without the rest of the kit.
+// alto-ui/kit/sidebar.css, so Alto's shell loads it without the rest of the kit.
 import { UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
@@ -19,7 +19,7 @@ export type RowPreview = (on: boolean) => ReactNode;
 /** How long the pointer rests on a row before the card comes, which then follows it at once, and how long after it left the rows the card goes. */
 const REST_MS = 200;
 const LEFT_MS = 100;
-/** The card's height and width (sidebar.css .sidebar-preview), and its room to the sidebar and the window's edges. */
+/** The card's height and width (.sidebar-preview), and its room to the sidebar and the window's edges. */
 const CARD = [207, 280] as const;
 const GAP = 8;
 

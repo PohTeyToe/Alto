@@ -1,5 +1,5 @@
 // Where one text differs from another in whole lines, as character offsets in both (Slides' replaced lines and putting
-// them back), or as line numbers (merge-lines): the `diff` package's line diff, its runs of removed and added lines joined into one hunk each.
+// them back), or as line numbers (mergeLines): the `diff` package's line diff, its runs of removed and added lines joined into one hunk each.
 import { diffArrays } from "diff";
 
 /** Where `b` differs from `a` in whole lines: `a`'s from `from` to `to` became `b`'s from `fromB` to `toB`, in characters (lineHunks) or lines (hunksOf). */

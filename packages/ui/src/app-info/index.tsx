@@ -1,7 +1,7 @@
-// An app's info: all there is to say of an app, and what can be done with it, in a panel. Library's (apps/browse), and the
-// one Explore opens beside its page in Alto itself (workers/dashboard/src/apps/catalog/explore-info.tsx), so they are one.
-// What is said comes from Alto (says.ts); what is done is the page's own to do (AppInfoProps). Drawn with app-info.css,
-// after kit.css. An entry of its own, so an app without it doesn't load the logos and the code's colors.
+// An app's info: all there is to say of an app, and what can be done with it, in a panel. Library's, and
+// Explore's info panel beside its page in Alto itself, so they are one.
+// What is said comes from Alto (answerWith); what is done is the page's own to do (AppInfoProps). Drawn with
+// alto-ui/app-info.css, after the base kit. An entry of its own, so an app without it doesn't load the logos and the code's colors.
 import { Add01Icon, ArrowUpRight01Icon, Delete02Icon, GitForkIcon, PinIcon } from "@hugeicons/core-free-icons";
 import type { ReactNode } from "react";
 import { Icon, IconButton, LikeButton, ScrollFade, Skeleton, Switch, Tip } from "../kit";

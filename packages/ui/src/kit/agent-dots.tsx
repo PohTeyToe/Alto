@@ -1,5 +1,5 @@
-// An assistant's eyes. On their own so a page that doesn't load the rest of the kit draws them too: Alto's shell, in its corner
-// (workers/dashboard/src/layout.tsx). Their look is agent-dots.css, in the kit's tokens that the shell has as well (shared.css --kit-*).
+// An assistant's eyes. On their own so a page that doesn't load the rest of the kit draws them too: Alto's shell, in its corner.
+// Drawn in the shared --kit-* tokens that the shell has as well.
 import type { ComponentProps, CSSProperties } from "react";
 import { cx } from "./cx";
 import { Glass } from "./glass";

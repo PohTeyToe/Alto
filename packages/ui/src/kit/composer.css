@@ -1,4 +1,4 @@
-/* A chat's composer (composer.tsx): a card to write in, and a gray tray that comes out from behind it. */
+/* A chat's composer (Composer): a card to write in, and a gray tray that comes out from behind it. */
 .composer-box {
   container-type: inline-size;
   display: flex;

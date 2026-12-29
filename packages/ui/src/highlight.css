@@ -1,5 +1,5 @@
-/* Code in color, for highlight.ts's HTML: highlight.js's classes in GitHub's colors, light and dark. An app that shows
-   code imports it beside styles.css (Forge, Bakeoff). */
+/* Code in color, for alto-ui/highlight's HTML: highlight.js's classes in GitHub's colors, light and dark. An app that shows
+   code imports it beside alto-ui/styles.css (Forge, Bakeoff). */
 :root {
   --hl-keyword: light-dark(#cf222e, #ff7b72);
   --hl-string: light-dark(#0a3069, #a5d6ff);

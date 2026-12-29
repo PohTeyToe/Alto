@@ -9,7 +9,7 @@ import { Notice } from "../kit/notice"
  * an app nothing. A page without the kit has alto-ui/kit/shared.css and alto-ui/kit/notice.css for it.
  *
  * `why`: the file's words, a sentence, for a write it refused. Not for one whose answer was lost, which may be saved
- * (error-text's carriedOut). `text`: all of it as it is here. `name`: what the download is called. `next`: the next
+ * (carriedOut). `text`: all of it as it is here. `name`: what the download is called. `next`: the next
  * change is another try, for somebody who can make one, while no try is on its way by itself.
  */
 export function Unsaved({ why, text, name, next }: { why: string; text: () => string; name: string; next?: boolean }) {

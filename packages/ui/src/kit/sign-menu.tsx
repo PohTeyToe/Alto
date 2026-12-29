@@ -1,4 +1,4 @@
-// The menu a sign opens in a field that keeps the focus: Pages' "/" and "@" (apps/pages), and the "@" of an assistant's
+// The menu a sign opens in a field that keeps the focus: Pages' "/" and "@", and the "@" of an assistant's
 // field, there and in Chat. What it offers is the app's own; here are its rows, its tabs, its keys, and in a plain text
 // field, where the "@" is and what is typed after it (useAt).
 import type { Linkable } from "@alto-os/sdk";
@@ -73,7 +73,7 @@ export function SignMenu<T extends SignRow, Tab extends string>({ label, tabs, t
 }
 
 /**
- * What floats over the page while `show`: it comes in (sign-menu.css, .floats) and, a little quicker, goes the way it
+ * What floats over the page while `show`: it comes in (.floats) and, a little quicker, goes the way it
  * came, showing as it goes what it showed last. `children` is asked only while it shows.
  */
 export function Float({ show, children }: { show: boolean; children: () => ReactNode }) {

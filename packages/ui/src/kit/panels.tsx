@@ -1,6 +1,6 @@
 // Panels: an app's layout. A main area with up to three panels around it (left, right, bottom), each with a 40px header and
 // its own toggle. ⌘B, ⌘I and ⌘J toggle them; a drag past a panel's smallest size snaps it shut. On a narrow page the left and
-// right ones are sheets. Drawn with panels.css. An entry of its own, so an app without it doesn't load the resizing.
+// right ones are sheets. An entry of its own, so an app without it doesn't load the resizing.
 import "./mark-space";
 import { LayoutAlignBottomIcon, LayoutAlignLeftIcon, LayoutAlignRightIcon, SidebarBottomIcon, SidebarLeftIcon, SidebarRightIcon } from "@hugeicons/core-free-icons";
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
@@ -48,7 +48,7 @@ export function PanelToggle({ side, close = false }: { side: Side; close?: boole
   return <IconButton {...rest} swap={!close} icon={close ? "close" : open ? shown : closed} label={`${open ? "Hide" : "Show"} ${side} panel`} shortcut={`mod+${key}`} data-open={(open && !close && side !== "left") || undefined} onClick={() => toggle(side)} />;
 }
 
-/** `first`: it is at the window's start, where a shell's own mark may be (mark-space.ts). */
+/** `first`: it is at the window's start, where a shell's own mark may be (--mark-space). */
 function Header({ title, start, end, border = false, glass, first }: { title?: ReactNode; start?: ReactNode; end?: ReactNode; border?: boolean; glass?: boolean; first?: boolean }) {
   return (
     <header className={cx("panels-head", border && "has-line", glass && "is-glass", first && "is-first")}>

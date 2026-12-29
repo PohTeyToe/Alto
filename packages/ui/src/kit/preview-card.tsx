@@ -1,4 +1,4 @@
-// The card a PreviewList (preview-list.tsx) shows beside the name pointed at, and a Sidebar (sidebar.tsx) beside its row: the
+// The card a PreviewList shows beside the name pointed at, and a Sidebar beside its row: the
 // pictures roll from one name to the next, as on the inside of a drum. Under names in a line, as Alto's tabs, they roll sideways.
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "./cx";

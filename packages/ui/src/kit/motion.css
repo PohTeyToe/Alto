@@ -1,4 +1,4 @@
-/* The kit's small motions (motion.tsx), with the Base design system's own timings. */
+/* The kit's small motions, with the Base design system's own timings. */
 :root {
   --spring: cubic-bezier(0.34, 1.36, 0.64, 1);
 }

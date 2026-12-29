@@ -1,4 +1,4 @@
-/* An app, or a thing in one, named in a sentence (app-name.tsx). */
+/* An app, or a thing in one, named in a sentence (AppName). */
 .app-tag {
   color: color-mix(in oklab, var(--color, var(--ink-2)) 80%, var(--ink));
   white-space: nowrap;

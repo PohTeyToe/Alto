@@ -1,6 +1,6 @@
 // An app's sandbox, at the top of its info. It has two sides: Preview, a copy of the app to use, and Code, every file of the
 // build it runs as a tree beside the one that is open, to read. Alto runs the copy on a file that is nobody's (`live`), and
-// reads the build (says.ts readCode). Both wait until it is in sight. It comes back after a reload on the side, the file
+// reads the build (readCode). Both wait until it is in sight. It comes back after a reload on the side, the file
 // and the folders it was left on, the line between the files and the code too.
 import { ReloadIcon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";

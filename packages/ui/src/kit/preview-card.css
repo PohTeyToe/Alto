@@ -1,6 +1,6 @@
 /*
- * PreviewCard (preview-card.tsx): the picture of the name pointed at. In the kit's tokens that Alto's shell has too
- * (shared.css --kit-*), as the shell's sidebar and its tabs show it.
+ * PreviewCard: the picture of the name pointed at. In the shared --kit-* tokens that Alto's shell has too,
+ * as the shell's sidebar and its tabs show it.
  */
 .preview-card {
   /* The drum's size, the room around the picture in front, how deep the drum is, and how far the eye is from it. */

@@ -1,5 +1,5 @@
 // The frame around a chart. The charts themselves are Diagrammatic's (`import { Line } from "diagrammatic"`), which take
-// their colors from the tokens in chart.css. An entry of its own, so an app without charts doesn't load this.
+// their colors from the kit's chart tokens. An entry of its own, so an app without charts doesn't load this.
 import { Fit, Root, Tooltip } from "diagrammatic/interactive";
 import type { ReactNode } from "react";
 

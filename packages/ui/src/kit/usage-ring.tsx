@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, Ref } from "react";
 import { cx } from "./cx";
 import "./usage-ring.css";
 
-// A module of its own, so Alto's shell has the ring without the rest of the kit: what it shows once pressed is account.tsx's UsageRing.
+// A module of its own, so Alto's shell has the ring without the rest of the kit: what it shows once pressed is UsageRing.
 /** The button of a `UsageRing`: a ring that empties, red for its last tenth. `left`: from 0 to 1; none while it isn't known, which leaves its track alone. */
 export function UsageRingButton({ left, className, ref, ...props }: { left?: number; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (

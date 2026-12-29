@@ -1,4 +1,4 @@
-// The models Chat and Ask Alto (assistant-look.ts) both offer, best first. Each says in its own words what one is good for.
+// The models Chat and Ask Alto both offer, best first. Each says in its own words what one is good for.
 
 /** Alto calls these by itself. */
 export const CLAUDE = [
@@ -6,7 +6,7 @@ export const CLAUDE = [
   { id: "claude-sonnet-5-6", name: "Sonnet 5.6" },
   { id: "claude-haiku-5-5", name: "Haiku 5.5" },
 ] as const;
-/** These are the AI Gateway app's to call (apps/aigateway), with the person's OpenAI key. */
+/** These are the AI Gateway app's to call, with the person's OpenAI key. */
 export const GPT = [
   { id: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol" },
   { id: "openai/gpt-6-luna", name: "GPT-6 Luna" },

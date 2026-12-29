@@ -1,4 +1,4 @@
-// What is behind Ask Alto (ask-alto.tsx): Alto's model (alto.LanguageModel, on the person's own account) with an app's own
+// What is behind Ask Alto: Alto's model (alto.LanguageModel, on the person's own account) with an app's own
 // tools, which the app says for each message (job()). What is said with it is kept here, in this browser for each file and
 // person (alto-ui/own-kept), so a reload brings it back, to them alone. A message goes to the model with what was said before it and what it is
 // about as that is then, so one that fails or is stopped leaves nothing but what it changed, and can be sent again.

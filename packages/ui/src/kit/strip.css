@@ -1,6 +1,6 @@
 /*
- * A strip of tabs (strip.tsx Strip). In the kit's tokens that Alto's shell has too (shared.css --kit-*), so the shell draws
- * the same strip without the rest of kit.css.
+ * A strip of tabs (Strip). In the shared --kit-* tokens that Alto's shell has too, so the shell draws
+ * the same strip without the rest of the base kit.
  */
 .tabstrip {
   display: flex;

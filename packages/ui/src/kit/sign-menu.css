@@ -1,4 +1,4 @@
-/* The menu of a field that keeps the focus (sign-menu.tsx), after Base's DocSlashMenu, in its sizes: sections under their names with a hairline between two, and
+/* The menu of a field that keeps the focus (SignMenu), after Base's DocSlashMenu, in its sizes: sections under their names with a hairline between two, and
    in each row its icon, its name, and at the row's end a few words on what it is. */
 .menu.floats.slash {
   width: 320px;

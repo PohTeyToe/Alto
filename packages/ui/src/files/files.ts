@@ -109,7 +109,7 @@ export const fileKind = (f: IndexedFile): string => {
   return isDraft(f) ? `${kind} draft` : kind;
 };
 
-/** What Trash says of itself. Its days are the Alto cloud's (packages/protocol/src/live-workers.ts TRASH_DAYS). */
+/** What Trash says of itself. Its days are the Alto cloud's (TRASH_DAYS). */
 export const TRASH_ABOUT = "What you deleted, and agent sessions that ended. Each is deleted for good after 30 days.";
 /** How long a thing in Trash has until it goes for good: "3 days", and "1 day" on its last. */
 export function daysLeft(purgeAt: number): string {

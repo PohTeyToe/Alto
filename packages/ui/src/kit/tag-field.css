@@ -1,4 +1,4 @@
-/* A field with tags in it (tag-field.tsx). It takes its place's sizes and type. */
+/* A field with tags in it (TagField). It takes its place's sizes and type. */
 .tag-field {
   min-width: 0;
   overflow-y: auto;

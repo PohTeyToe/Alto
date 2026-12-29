@@ -1,4 +1,4 @@
-/* In the kit's tokens that Alto's shell has too (shared.css --kit-*): its notifications are one. What an assistant offers, in a pile: each under the first is 8px lower and a little narrower, with nothing on it yet. */
+/* In the shared --kit-* tokens that Alto's shell has too: its notifications are one. What an assistant offers, in a pile: each under the first is 8px lower and a little narrower, with nothing on it yet. */
 .suggests {
   display: grid;
   width: 100%;

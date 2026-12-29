@@ -8,9 +8,9 @@ import { keep, kept } from "../storage/kept";
 
 const ABLE: Record<SharedModel, number> = { "claude-opus-5-6": 10, "claude-sonnet-5-6": 8, "claude-haiku-5-5": 5, "openai/gpt-6.2-sol": 10, "openai/gpt-6-luna": 6 };
 /**
- * The models it offers, by who makes them. Claude is Alto's own to call (models.ts).
- * The others are the AI Gateway app's (apps/aigateway), with the person's own key: Alto tells no app but Chat whether the
- * person has it, so they are always offered, and without it Alto asks whether Claude may answer (workers/dashboard/src/runtime/capabilities/ai-instead.ts).
+ * The models it offers, by who makes them. Claude is Alto's own to call (CLAUDE).
+ * The others are the AI Gateway app's, with the person's own key: Alto tells no app but Chat whether the
+ * person has it, so they are always offered, and without it Alto asks whether Claude may answer (the shell's AI capabilities).
  * `able`: how capable each is, of 10, as its maker places it among its own.
  */
 export const MAKERS = [

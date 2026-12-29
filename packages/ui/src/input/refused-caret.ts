@@ -11,7 +11,7 @@ export function useRefusedCaret(field: RefObject<HTMLInputElement | HTMLTextArea
     const el = field.current;
     if (!el) return;
     let was: Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd" | "selectionDirection"> | undefined;
-    // A key too: a field that writes on Tab itself (sandbox/code-field) hears no beforeinput for it.
+    // A key too: a field that writes on Tab itself (CodeField) hears no beforeinput for it.
     const before = () => void (was = { value: el.value, selectionStart: el.selectionStart!, selectionEnd: el.selectionEnd!, selectionDirection: el.selectionDirection! });
     const input = () => {
       const then = was;

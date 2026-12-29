@@ -6,7 +6,7 @@ import { Popover as PopoverPrimitive } from "radix-ui"
 /**
  * A box that hangs from a button and holds things a menu can't: a field to type in, links, a value to copy (a branch
  * picker with its filter, a clone address). Tab moves through it; Escape or a click elsewhere closes it. Shown as the
- * menus are (dropdown-menu.tsx): the popover's color, a hairline and a quick fade and zoom.
+ * menus are (DropdownMenu): the popover's color, a hairline and a quick fade and zoom.
  */
 function Popover({
   ...props

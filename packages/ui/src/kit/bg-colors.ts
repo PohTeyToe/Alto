@@ -1,4 +1,4 @@
-// The wallpapers' colors (bg.tsx), apart from the shader that moves them: for a small picture of one, and for what
+// The wallpapers' colors, apart from the shader that moves them: for a small picture of one, and for what
 // shows a wallpaper's colors before the shader is there.
 
 type Look = { light: string[]; dark: string[] };

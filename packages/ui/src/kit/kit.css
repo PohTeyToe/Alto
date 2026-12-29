@@ -1,9 +1,9 @@
 /*
- * The kit: how an Alto app looks (.claude/skills/alto-app/design.md says when to use what). White pills and panels
+ * The kit: how an Alto app looks (the alto-app skill's design guide says when to use what). White pills and panels
  * floating on a near-white ground, black ink, navy for what is selected; Geist in two weights; sizes in pixels at 1x.
- * Here are the tokens, light and dark, and the classes the components (index.tsx) and apps draw with. An app imports it
- * once, before its components and its own CSS, and not beside styles.css, which is another look. A piece that most apps
- * don't have brings its own CSS (composer.css, by composer.tsx), which comes after it; all.css is the kit with all of them.
+ * Here are the tokens, light and dark, and the classes the components and apps draw with. An app imports it
+ * once, before its components and its own CSS, and not beside alto-ui/styles.css, which is another look. A piece that most apps
+ * don't have brings its own CSS (Composer's, say), which comes after it; alto-ui/kit/all.css is the kit with all of them.
  */
 @import "@ui-sdk/core/layer.css";
 @import "./shared.css";
@@ -32,7 +32,7 @@
 @import "./panel.css";
 @import "./dialog.css";
 
-/* Geist and Geist Mono for Latin alphabets, from alto-ui's fonts (../../fonts/OFL.txt). Other scripts take the system's. */
+/* Geist and Geist Mono for Latin alphabets, from alto-ui's fonts (SIL OFL 1.1). Other scripts take the system's. */
 @font-face {
   font-family: "Geist";
   font-weight: 100 900;
@@ -65,7 +65,7 @@
   color-scheme: light dark;
 
   --ground: #fafafa;
-  /* These from shared.css, which the shell draws with too: light and dark there. */
+  /* These from the shared --kit-* tokens, which the shell draws with too: light and dark there. */
   --surface: var(--kit-surface);
   --glass: var(--kit-glass);
   --ink: var(--kit-ink);
@@ -262,7 +262,7 @@ canvas {
 .outline-btn:is(:hover, :focus-visible) {
   background: var(--hover);
 }
-/* The solid and the muted button are in buttons.css, which Alto's shell draws with too. */
+/* The solid and the muted button are drawn with the shared button styles, which Alto's shell draws with too. */
 /* An icon button too, so its hover isn't theirs. */
 .send:not([aria-disabled="true"]):is(:hover, :focus-visible) {
   background: var(--solid);
@@ -325,7 +325,7 @@ canvas {
   background: color-mix(in srgb, var(--danger-soft) 50%, transparent);
 }
 
-/* Popups: menus and popovers (a tooltip's are in controls.css). They are drawn in the browser's top layer, where they are written in the page. */
+/* Popups: menus and popovers (a tooltip's are with the bars and icon buttons). They are drawn in the browser's top layer, where they are written in the page. */
 .menu,
 .pop {
   margin: 0;

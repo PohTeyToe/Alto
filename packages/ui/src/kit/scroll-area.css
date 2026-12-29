@@ -1,4 +1,4 @@
-/* What scrolls in a place of its own: its bars look as every other does (kit.css). */
+/* What scrolls in a place of its own: its bars look as every other does in the base kit. */
 .scroll-area {
   display: flex;
   flex-direction: column;
