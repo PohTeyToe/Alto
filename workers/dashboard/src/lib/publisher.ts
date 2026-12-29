@@ -55,7 +55,7 @@ const provenanceOf = (app: PublisherOf) =>
   // Older installs: a local key on a file or URL means it came in unsigned.
   (app.source?.kind === "push" || app.source?.kind === "dev" ? "created" : app.signedHere ? "imported" : undefined);
 
-/** Whether the person can publish the app (developer/PublishDialog.tsx): one made or forked on this device. For each kind it allows, what it is published as (publishedAs) must outlive its removal (apps/records/remove.ts removeApp). */
+/** Whether the person can publish the app (developer/publish-dialog.tsx): one made or forked on this device. For each kind it allows, what it is published as (publishedAs) must outlive its removal (apps/records/remove.ts removeApp). */
 export const canPublish = (app: PublisherOf): boolean => !app.remote && parseDid(app.bundleId)?.method === "key" && provenanceOf(app) === "created";
 
 /**

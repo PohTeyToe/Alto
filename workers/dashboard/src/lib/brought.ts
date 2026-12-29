@@ -1,7 +1,7 @@
-// Apps that are only opened, not added (InstalledApp.brought): one from a link (ShareOpen.tsx, a file someone shared), or
+// Apps that are only opened, not added (InstalledApp.brought): one from a link (share-open.tsx, a file someone shared), or
 // one another app made and hands over (app-install.ts). It runs in its tab as any app does, apart from everything, waits for
 // the first press (first-open.ts) and asks for each permission. It isn't on Home, in Browse's apps or in Search, goes to no
-// other device, holds no role and sends no notices. A bar over it says so, with Add (OpenedBar.tsx); its tab's menu has Add too.
+// other device, holds no role and sends no notices. A bar over it says so, with Add (opened-bar.tsx); its tab's menu has Add too.
 //
 // It stays in Recents for KEPT_MS after it was last open, then goes with what it kept on this device. One with a file of
 // the person's (an app that keeps files, or a file on a host) stays: only they delete what they made.

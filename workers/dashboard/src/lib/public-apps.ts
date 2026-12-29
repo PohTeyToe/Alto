@@ -73,7 +73,7 @@ export const CHAT_ENTRY = {
   bundle: "chat/chat.wbn",
 };
 
-/** The apps that work with nobody signed in, which a guest may add (explore/Explore.tsx). Chat needs an account. */
+/** The apps that work with nobody signed in, which a guest may add (explore/explore.tsx). Chat needs an account. */
 export const FOR_GUESTS = [...STARTERS, BROWSE_ENTRY];
 /** Every entry here that Home shows, or Alto opens, whoever is signed in: each is held to the catalog's at build (scripts/apps/app-icons.ts checkCatalog). */
 export const FOR_EVERYONE = [...FOR_GUESTS, CHAT_ENTRY];
@@ -124,7 +124,7 @@ export const isExploreApp = (did: string | undefined): boolean => did === EXPLOR
 
 /**
  * Explore, the app (apps/explore) that is everyone's store until they pick another (store-role.ts), for someone signed in. The
- * one switch between it and the shell's own page (pages/Explore.tsx): undefined, and that page is there for everyone.
+ * one switch between it and the shell's own page (pages/explore.tsx): undefined, and that page is there for everyone.
  * It isn't in the catalog: a store doesn't list itself.
  */
 export const EXPLORE_ENTRY: (typeof BROWSE_ENTRY) | undefined = undefined;

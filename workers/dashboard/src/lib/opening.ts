@@ -87,7 +87,7 @@ export function cancelPreload(id: string) {
   drop(id);
 }
 
-/** Keeps the frame a hover or a press started for `id` past its time, while something shows it (shell/tabs/TabPreview.tsx). Answers what to call once nothing does. */
+/** Keeps the frame a hover or a press started for `id` past its time, while something shows it (shell/tabs/tab-preview.tsx). Answers what to call once nothing does. */
 export function keepOpening(id: string): () => void {
   const o = openings.get(id);
   if (!o || o.go) return () => {};
