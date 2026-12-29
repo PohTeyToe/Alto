@@ -21,7 +21,7 @@ import { openBrowse } from "../files/browser/open-browse";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { devLook } from "../components/looks";
-import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogsHead, DevLogsPanel, DevPreview, useDevApp, useDraftMenu, useLogs } from "./DevWorkspace";
+import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogsHead, DevLogsPanel, DevPreview, useDevApp, useDraftMenu, useLogs } from "./dev-workspace";
 import { downloadApp } from "../apps/install/bundle-file";
 import { openHomeFile } from "../files/opening/open-file";
 

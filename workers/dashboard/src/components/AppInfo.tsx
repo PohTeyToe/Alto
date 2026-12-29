@@ -394,7 +394,7 @@ type Side = "preview" | "code";
 const SIDES: Record<Side, string> = { preview: "Preview", code: "Code" };
 
 /** Developer's view of an app's code, loaded with Developer's page the first time it is asked for. */
-const AppCode = lazy(() => import("../pages/DevWorkspace").then((m) => ({ default: m.AppCode })));
+const AppCode = lazy(() => import("../pages/dev-workspace").then((m) => ({ default: m.AppCode })));
 
 /**
  * An app's sandbox, after aiellie.apps' Sandbox (apps/apps/src/sandbox.tsx): the app to try, and its code, a side

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
 import { Layout } from "./Layout";
 import { AppRoute } from "./pages/app-view";
-import { Dashboard } from "./pages/Dashboard";
+import { Dashboard } from "./pages/dashboard";
 import { startUpdateChecks } from "./apps/updates/updates";
 import { startOverForNextPerson } from "./account/identity/next-person";
 import { startPwa } from "./lib/pwa";
@@ -52,14 +52,14 @@ function DbcrCallback() {
 
 const PathOpen = lazy(() => import("./pages/path-open").then((m) => ({ default: m.PathOpen })));
 const FileOpen = lazy(() => import("./pages/file-open").then((m) => ({ default: m.FileOpen })));
-const Dev = lazy(() => import("./pages/Dev").then((m) => ({ default: m.Dev })));
-const ChatOpen = lazy(() => import("./pages/ChatOpen").then((m) => ({ default: m.ChatOpen })));
-const DevRun = lazy(() => import("./pages/DevRun").then((m) => ({ default: m.DevRun })));
-const ConnectionSignIn = lazy(() => import("./pages/ConnectionSignIn").then((m) => ({ default: m.ConnectionSignIn })));
+const Dev = lazy(() => import("./pages/dev").then((m) => ({ default: m.Dev })));
+const ChatOpen = lazy(() => import("./pages/chat-open").then((m) => ({ default: m.ChatOpen })));
+const DevRun = lazy(() => import("./pages/dev-run").then((m) => ({ default: m.DevRun })));
+const ConnectionSignIn = lazy(() => import("./pages/connection-sign-in").then((m) => ({ default: m.ConnectionSignIn })));
 const ShareOpen = lazy(() => import("./pages/share-open").then((m) => ({ default: m.ShareOpen })));
-const AdminShare = lazy(() => import("./pages/AdminShare").then((m) => ({ default: m.AdminShare })));
-const AdminPasskey = lazy(() => import("./pages/AdminShare").then((m) => ({ default: m.AdminPasskey })));
-const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
+const AdminShare = lazy(() => import("./pages/admin-share").then((m) => ({ default: m.AdminShare })));
+const AdminPasskey = lazy(() => import("./pages/admin-share").then((m) => ({ default: m.AdminPasskey })));
+const Authorize = lazy(() => import("./pages/authorize").then((m) => ({ default: m.Authorize })));
 /** /dev/chat/<thread>, at the address it has now. */
 function ChatMoved() {
   const { thread } = useParams();
@@ -68,7 +68,7 @@ function ChatMoved() {
 const Agents = lazy(() => import("./pages/agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("./pages/explore").then((m) => ({ default: m.Explore })));
 const StoreOpen = lazy(() => import("./pages/store-open").then((m) => ({ default: m.StoreOpen })));
-const BrowseOpen = lazy(() => import("./pages/BrowseOpen").then((m) => ({ default: m.BrowseOpen })));
+const BrowseOpen = lazy(() => import("./pages/browse-open").then((m) => ({ default: m.BrowseOpen })));
 const Trash = lazy(() => import("./pages/trash").then((m) => ({ default: m.Trash })));
 
 start();
