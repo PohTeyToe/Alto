@@ -219,8 +219,11 @@ function phonesAndAmounts(text: string) {
       const fits = wholePhone.test(before) && before.replace(/\D/g, "").length > 6;
       // Its last group is an amount: “+1 234 567 €” is one as a whole, “030 123 4567 €” stays a phone number.
       if (amountAhead.test(text.slice(at + last.index))) value = fits ? before : value[0] === "+" ? "" : value;
-      // Or it runs on as a decimal or a time (“… 1234567 10:30”, “… 1234567 12,50”; after a longer group a comma begins the next value).
-      else if (fits && (/^(?:0|[1-9]\d{0,2})$/.test(last[0].replace(/\D/g, "")) ? /^[.,:]\d/ : /^[.:]\d/).test(text.slice(at + value.length))) value = before;
+      // “… 1234567 12,50” ends in a decimal, but in “… 45 67 89,42” the last pair belongs to the phone.
+      else if (fits) {
+        const decimalComma = /^(?:0|[1-9]\d{0,2})$/.test(last[0].replace(/\D/g, "")) && !/\b\d{2}\D+\d{2}$/.test(value);
+        if ((decimalComma ? /^[.,:]\d/ : /^[.:]\d/).test(text.slice(at + value.length))) value = before;
+      }
       if (value !== before) break;
     }
     if (!value) continue;
