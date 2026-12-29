@@ -1,5 +1,5 @@
 // The tours over the guides' pictures. A picture's size and where each place is on it, in pixels, wide and on a phone, are in
-// tour-boxes.json, which scripts/guide-shots.ts writes as it takes them; for a picture taken by hand they are in tour-data.ts.
+// tour-boxes.json, which the guides' shots script writes as it takes them; for a picture taken by hand they are in the tours' own list.
 import { useState } from "react";
 import measured from "./tour-boxes.json";
 import { tours, type Box, type Place, type TourName } from "./tour-data.ts";

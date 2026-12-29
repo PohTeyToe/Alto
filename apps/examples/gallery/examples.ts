@@ -1,13 +1,13 @@
 // Every example and its files, from the examples/ folder at build time. An example is
 // examples/<nn>-<area>/<nn>-<slug>/ (README.md, "Layout"):
 //   README.md  its title (the first "# " line) and what it shows
-//   app/       the Alto app, a package of its own, packed into /apps/<slug>.wbn by its own build (scripts/build-apps.ts)
+//   app/       the Alto app, a package of its own, packed into /apps/<slug>.wbn by its own build
 //   host/      optional: the page that embeds the app, a package of its own: src/host.tsx (a React component as default
-//              export, or host.ts exporting mount(el)), and api/, its backend's routes at /api/<route> (gallery/server.ts)
+//              export, or host.ts exporting mount(el)), and api/, its backend's routes at /api/<route>
 //   prompt.md, trajectory.json   optional: what the agent that built it was asked, and its run as a trajectory
-//              (scripts/trajectory.ts writes it from the agent's session log), for the Agent run tab
-//   base.json  optional: the repository folder the agent started from, and its text of each file it changed
-//              (scripts/base.ts), so its Code tab highlights exactly what the agent changed
+//              (written from the agent's session log), for the Agent run tab
+//   base.json  optional: the repository folder the agent started from, and its text of each file it changed,
+//              so its Code tab highlights exactly what the agent changed
 // An example with host/ is a site and an app; without it, an app alone, which the gallery embeds with <AltoApp src>.
 import type { TrajectoryDocument } from "@assistant-ui/trajectory";
 import type { ComponentType } from "react";
@@ -29,7 +29,7 @@ export interface SourceFile {
   /** Its text; for an image, its URL. */
   load: () => Promise<string>;
   image?: boolean;
-  /** The 1-based lines this example is about in its text, highlighted (gallery/essentials.ts); none when it has none. */
+  /** The 1-based lines this example is about in its text, highlighted; none when it has none. */
   highlight?: (text: string) => number[];
 }
 

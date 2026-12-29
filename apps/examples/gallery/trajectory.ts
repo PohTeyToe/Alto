@@ -1,4 +1,4 @@
-// What the Agent run tab reads of a run beyond its steps (transcript.tsx): whether a call failed, how a call is named,
+// What the Agent run tab reads of a run beyond its steps: whether a call failed, how a call is named,
 // where the run worked, and what the whole run cost. @assistant-ui/trajectory's transcript works these out in its tree;
 // the gallery draws its own transcript, so it keeps them here.
 import type { Action, FinalMetrics, Step, TrajectoryDocument, TrajectoryWithSteps } from "@assistant-ui/trajectory";

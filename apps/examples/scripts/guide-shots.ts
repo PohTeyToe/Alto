@@ -1,5 +1,5 @@
 // The guides' pictures of Alto (gallery/docs/screens), wide and on a phone, taken from this checkout's own Alto with
-// made-up people and files, and where each place of a tour is on them (gallery/tour-boxes.json, read by gallery/tour.tsx).
+// made-up people and files, and where each place of a tour is on them (gallery/tour-boxes.json, read by the tours).
 //
 //   node scripts/guide-shots.ts [guest] [walk]
 //

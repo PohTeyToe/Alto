@@ -1,5 +1,5 @@
 // The guides' interactive tours: each screenshot's places and extra views. Kept plain (no React or JSON imports) so
-// both the browser component (tour.tsx) and the build-time doc renderer (doc-pages.ts, including under Node) share one list.
+// both the browser component and the build-time doc renderer (including under Node) share one list.
 
 export type Box = [x: number, y: number, width: number, height: number];
 export type Place = { picture?: string; label: string; description: string; desktop?: Box; phone?: Box };

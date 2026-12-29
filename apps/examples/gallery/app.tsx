@@ -61,7 +61,7 @@ export function App() {
   const current = files.find((f) => f.path === route.file) ?? example.codebases[0].main;
   const open = example.codebases.find((c) => c.files.includes(current))!;
   const hasRun = !!(example.prompt || example.trajectory);
-  // A nested app sends AI requests to the outer host (packages/shell/src/embed.ts).
+  // A nested app sends AI requests to the outer host.
   // Only a standalone site can demonstrate these particular services, permissions and budgets.
   const ownSite = import.meta.env.MODE === "app" && /^(04-ai|05-permissions-and-spend)\//.test(example.folder);
   const tab = route.file === "source" && hasRun ? "source"

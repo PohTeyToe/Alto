@@ -2,10 +2,10 @@
 // Reference gallery/api/, each page [<nn>-<folder>/]<nn>-<slug>.md: the numbers order folders and pages, the slug is
 // its route (#/<slug>), its folder its group in the sidebar, and its first "# " line its title. Relative links between
 // pages ([Boot](02-frame-protocol-boot.md#ready)) and heading links (#<id>) become routes (#/<slug>[/<id>]); a broken
-// .md link fails the build. Headings get ids (doc-names.ts headingId). `<!-- diagram:<name> -->` puts gallery/docs/
+// .md link fails the build. Headings get ids (headingId). `<!-- diagram:<name> -->` puts gallery/docs/
 // <name>.svg there, and a ```dock block is a row of app icons from gallery/icons/apps/.
 //
-// The gallery owns this: its page (docs.tsx) and Explore's docs (workers/dashboard/explore/guides.ts) both call it,
+// The gallery owns this: its page and Explore's docs both call it,
 // with the files' text and their diagrams and icons. Plain: no import.meta.glob, so Node runs it too.
 import { Marked } from "marked";
 import { PAGE_FILE, breakableCode, docTitle, headingId } from "./doc-names.ts";

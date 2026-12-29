@@ -1,7 +1,7 @@
 // An example's Agent run tab: the agent run that built it, converted from the agent's own session files to a trajectory
 // by @assistant-ui/trajectory's converters (as Bakeoff and Tracelake read traces), and written beside the example's
-// README as trajectory.json, the format's in-memory document (TrajectoryDocument), which the gallery draws as a chat
-// (gallery/transcript.tsx). The run is a Bakeoff run as `alto bakeoff get` gives it with its trace
+// README as trajectory.json, the format's in-memory document (TrajectoryDocument), which the gallery draws as a chat.
+// The run is a Bakeoff run as `alto bakeoff get` gives it with its trace
 // (`alto bakeoff get --id <n> --include '["trace"]' --json > run.json`): its agent (Claude Code, Antigravity) and its
 // session files by their paths in the agent's store.
 // The gallery is public, so email addresses in it (npm's maintainers, a git author) are written as <email>.
@@ -11,7 +11,7 @@ import { converters, traceFiles } from "@assistant-ui/trajectory/convert";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-/** Bakeoff's agents, by the converter that reads each one's files (apps/bakeoff's TRACE_CONVERTER). */
+/** Bakeoff's agents, by the converter that reads each one's files (Bakeoff's TRACE_CONVERTER). */
 const CONVERTER: Record<string, string> = { "claude-code": "claude-code", antigravity: "antigravity-cli" };
 
 const [file, folder] = process.argv.slice(2);

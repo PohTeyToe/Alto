@@ -1,7 +1,7 @@
 // A Code tab: one codebase of the example, its site's or its app's, as a file tree in a narrow column with the open
 // file's code beside it, as Bakeoff shows a run's files. Both are Pierre's and as they come: the tree is @pierre/trees,
-// the code @pierre/diffs's File (GitHub's light or dark theme, code-theme.ts, by the page's prefers-color-scheme), an image as itself.
-// The example's highlighted lines (what its agent changed, or its essential lines: essentials.ts) are highlighted, and
+// the code @pierre/diffs's File (GitHub's light or dark theme, by the page's prefers-color-scheme), an image as itself.
+// The example's highlighted lines (what its agent changed, or its essential lines) are highlighted, and
 // the tree marks the files that have them. Loaded on the first visit to a Code tab.
 import { useCopy } from "alto-ui/use-copy";
 import { getFiletypeFromFileName } from "@pierre/diffs";
