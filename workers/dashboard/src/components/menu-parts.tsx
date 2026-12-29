@@ -201,26 +201,26 @@ export function MenuItem({ children, icon, media, description, end, shortcut, di
 
 /**
  * A row of choices across a menu's top, each an icon with its name for a tip, as a phone's home screen has a widget's
- * sizes: the one in effect is filled. A pick closes the menu.
+ * sizes: the one in effect is filled. A pick closes the menu, or with `keepOpen` leaves it, so the change shows under it.
  */
-export function MenuChoices<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; label: string; icon: IconName }[]; onChange: (value: T) => void }) {
+export function MenuChoices<T extends string>({ label, value, options, keepOpen, className = "menu-choices flex gap-0.5 p-0.5", choice = "menu-choice flex-1 h-8 rounded-[calc(var(--radius-lg)_-_4px)] text-ink-subtle focus:bg-hover aria-checked:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] aria-checked:text-kit-blue", size = 18, onChange }: { label: string; value: T; options: readonly { value: T; label: string; icon: IconName }[]; keepOpen?: boolean; className?: string; choice?: string; size?: number; onChange: (value: T) => void }) {
   const dismiss = useContext(Dismiss);
   return (
-    <DropdownMenuRadioGroup className="menu-choices flex gap-0.5 p-0.5" aria-label={label} value={value}>
+    <DropdownMenuRadioGroup className={className} aria-label={label} value={value}>
       {options.map((o) => (
         <DropdownMenuRadioItem
           key={o.value}
           value={o.value}
-          className="menu-choice cursor-pointer grid place-items-center flex-1 h-8 min-h-0 p-0 rounded-[calc(var(--radius-lg)_-_4px)] text-ink-subtle focus:bg-hover aria-checked:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] aria-checked:text-kit-blue [&_svg]:block [&_svg:not([class*='size-'])]:size-[revert-layer] [&>[data-slot$=indicator]]:hidden"
+          className={cn("cursor-pointer grid place-items-center min-h-0 p-0 [&_svg]:block [&_svg:not([class*='size-'])]:size-[revert-layer] [&>[data-slot$=indicator]]:hidden", choice)}
           aria-label={o.label}
           title={o.label}
           onSelect={(e) => {
             e.preventDefault();
-            dismiss();
+            if (!keepOpen) dismiss();
             onChange(o.value);
           }}
         >
-          <Icon name={o.icon} size={18} />
+          <Icon name={o.icon} size={size} />
         </DropdownMenuRadioItem>
       ))}
     </DropdownMenuRadioGroup>

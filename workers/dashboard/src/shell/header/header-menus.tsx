@@ -1,11 +1,12 @@
 import { File01Icon, LifebuoyIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, PaintBoardIcon, SentIcon, Settings01Icon, SquareLock02Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
 import { copyText } from "alto-ui/clipboard";
 import { isUnread } from "../../account/session";
 import { signOutPressed } from "../../account/sign-in/sign-out";
 import { CLOUD } from "../../lib/live-workers/model";
 import { failed, say } from "../../lib/say";
+import { THEMES, onThemeChanged, setTheme, theme } from "../../lib/theme";
 import { signIn } from "../../account/sign-in/sign-in";
 import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
 import { SETTINGS_KEY, openSettings } from "../settings/open";
@@ -15,7 +16,7 @@ import { PRODUCT_NAME, PRODUCT_VERSION, DISCORD, SOURCE, X } from "../../name";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { DiscordLogo, GithubLogo, XLogo } from "alto-ui/kit/logos";
 import { Avatar, initials } from "../../components/avatar";
-import { Menu, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../components/menu";
+import { Menu, MenuChoices, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../components/menu";
 import { loadVideo, useHelp, type HelpRow } from "../../components/help";
 import { Icon } from "../../components/icon";
 import { Usage } from "../../account/usage/usage";
@@ -99,9 +100,9 @@ function invite() {
 
 /**
  * Alto's menu, the kit's account menu (apps/kit/src/examples/account-menu.tsx) with what Alto has: who is signed in, which leads
- * to their page (/<handle>, pages/person.tsx), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, which has the theme, Manage accounts,
+ * to their page (/<handle>, pages/person.tsx), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, Manage accounts,
  * which opens them in a dialog (account/identity/accounts.tsx), and Settings; then Help, a menu beside this one with what is
- * new (lib/whats-new.ts), `help`'s rows and where else Alto is, GitHub, and Sign out. The page's corner opens it (AccountButton), and the
+ * new (lib/whats-new.ts), `help`'s rows and where else Alto is, GitHub, and Sign out; and at its foot the theme, which Customize has too. The page's corner opens it (AccountButton), and the
  * sidebar's foot (nav-sidebar.tsx).
  */
 export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: HelpRow[] }) {
@@ -114,6 +115,7 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
   const inCloud = cloud.status === "signed-in";
   useEffect(() => void loadVideo().catch(() => {}), []);
   const news = useNews();
+  const shown = useSyncExternalStore(onThemeChanged, theme);
   useEffect(() => {
     if (inCloud) (page.current = myHandle()).catch(() => {});
   }, [inCloud]);
@@ -188,6 +190,21 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
           Sign out
         </MenuItem>
       )}
+      <MenuSeparator />
+      <div className="menu-foot flex items-center justify-between gap-2 pl-2 pr-1">
+        <span aria-hidden>Theme</span>
+        {/* Menu items to the arrow keys, but a choice here keeps the menu open, so the change shows under it. */}
+        <MenuChoices
+          keepOpen
+          label="Theme"
+          value={shown}
+          options={THEMES}
+          size={14}
+          className="theme-toggle relative isolate flex gap-0.5 p-0.5 rounded-full bg-muted [view-transition-name:account-theme] before:absolute before:-z-1 before:pointer-events-none before:inset-y-0.5 before:left-0.5 before:w-7 before:rounded-full before:bg-popover before:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] has-[>:nth-child(2)[aria-checked=true]]:before:translate-x-7.5 has-[>:nth-child(3)[aria-checked=true]]:before:translate-x-15 motion-safe:not-has-focus-visible:before:[transition:translate_240ms_var(--kit-ease)]"
+          choice="w-7 h-6 rounded-full text-ink-subtle focus:bg-transparent focus:text-ink focus-visible:bg-hover aria-checked:text-ink"
+          onChange={setTheme}
+        />
+      </div>
     </Menu>
   );
 }
