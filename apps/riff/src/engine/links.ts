@@ -16,9 +16,26 @@ const contentWords = (text: string) => {
   if (OTHER.test(lower)) for (const { segment: w } of WORDS.segment(lower)) if (OTHER.test(w) && !/[a-z0-9']{3}/.test(w) && w.length > (SHORT.test(w) ? 1 : 2)) words.add(w);
   return words;
 };
-const shared = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w)).length;
+/** A line's words, kept: every stamp reads the whole transcript. */
+const kept = new WeakMap<Segment, Set<string>>();
+const lineWords = (segment: Segment) => kept.get(segment) ?? (kept.set(segment, contentWords(segment.text)), kept.get(segment)!);
+type Weigh = (word: string) => number;
+/**
+ * How much a word counts, by how rare it is in this transcript: whole (1) in up to one line in twenty, less the more
+ * lines have it, nothing in all of them. So "это", "ます" or "meeting" link little by themselves, in any language. A
+ * recording's first lines can't tell yet: there nearly every word counts whole.
+ */
+function rarity(transcript: readonly Segment[]): Weigh {
+  const lines = new Map<string, number>();
+  for (const s of transcript) for (const w of lineWords(s)) lines.set(w, (lines.get(w) ?? 0) + 1);
+  const all = Math.log(Math.min(transcript.length, 20));
+  return (w) => (all > 0 && lines.has(w) ? Math.min(1, Math.log(transcript.length / lines.get(w)!) / all) : 1);
+}
+const weight = (words: Iterable<string>, weigh: Weigh) => [...words].reduce((sum, w) => sum + weigh(w), 0);
+/** The words two texts share, each by its weight. */
+const shared = (a: Set<string>, b: Set<string>, weigh: Weigh) => weight([...a].filter((w) => b.has(w)), weigh);
 /** "Uh...", "Yeah.", "Right, right." and the like: never the line a point or stretch is linked to. */
-const isFiller = (segment: Segment) => contentWords(segment.text).size < 2;
+const isFiller = (segment: Segment, weigh: Weigh) => weight(lineWords(segment), weigh) < 2;
 /** How far back from an entry's time its line is looked for. */
 export const LINK_WINDOW_SECONDS = 30;
 
@@ -26,7 +43,7 @@ export const LINK_WINDOW_SECONDS = 30;
  * Links points to the line that shares the most words with them, among non-filler lines near their time. Only
  * entries `needsLink` picks are touched; true when anything changed.
  */
-function linkPoints(file: SubjectsFile, segments: readonly Segment[], needsLink: (entry: SubjectsFile["timeline"][number]) => boolean) {
+function linkPoints(file: SubjectsFile, segments: readonly Segment[], weigh: Weigh, needsLink: (entry: SubjectsFile["timeline"][number]) => boolean) {
   let changed = false;
   for (const entry of file.timeline) {
     if (entry.kind !== "point" || !needsLink(entry)) continue;
@@ -34,8 +51,8 @@ function linkPoints(file: SubjectsFile, segments: readonly Segment[], needsLink:
     let match: Segment | undefined;
     let score = 1;
     for (const s of segments) {
-      if (s.end < entry.at - LINK_WINDOW_SECONDS || s.start > entry.at + LINK_WINDOW_SECONDS || isFiller(s)) continue;
-      const n = shared(target, contentWords(s.text));
+      if (s.end < entry.at - LINK_WINDOW_SECONDS || s.start > entry.at + LINK_WINDOW_SECONDS || isFiller(s, weigh)) continue;
+      const n = shared(target, lineWords(s), weigh);
       if (n > score) [match, score] = [s, n];
     }
     if (match && match.id !== entry.segmentId) {
@@ -47,12 +64,13 @@ function linkPoints(file: SubjectsFile, segments: readonly Segment[], needsLink:
   return changed;
 }
 
-/** Repairs links made before points were matched by their words: to filler, to a line sharing no words, or missing. */
+/** Repairs links made before points were matched by their words: to filler, to a line sharing less than one word's weight, or missing. */
 export function repairLinks(file: SubjectsFile, segments: readonly Segment[]) {
   const byId = new Map(segments.map((s) => [s.id, s]));
-  return linkPoints(file, segments, (entry) => {
+  const weigh = rarity(segments);
+  return linkPoints(file, segments, weigh, (entry) => {
     const line = entry.segmentId ? byId.get(entry.segmentId) : undefined;
-    return !line || isFiller(line) || (entry.kind === "point" && shared(contentWords(entry.text), contentWords(line.text)) === 0);
+    return !line || isFiller(line, weigh) || (entry.kind === "point" && shared(contentWords(entry.text), lineWords(line), weigh) < 1);
   });
 }
 
@@ -65,20 +83,21 @@ export function repairLinks(file: SubjectsFile, segments: readonly Segment[]) {
 export function stampEntry(segments: readonly Segment[], partial: Utterance | null, at: number | undefined, fallback: number, text?: string): Stamp {
   const time = at ?? fallback;
   const target = text ? contentWords(text) : undefined;
+  const weigh = rarity(segments);
   let best: Segment | undefined;
   let bestScore = 0;
   for (let i = segments.length - 1; i >= 0 && segments[i]!.end >= Math.min(time, fallback) - LINK_WINDOW_SECONDS; i--) {
     const segment = segments[i]!;
-    if (isFiller(segment)) continue;
+    if (isFiller(segment, weigh)) continue;
     // Shared words first, then closeness to the hinted time.
-    const score = (target ? shared(target, contentWords(segment.text)) : 0) * 100 - Math.abs(segment.start - time);
+    const score = (target ? shared(target, lineWords(segment), weigh) : 0) * 100 - Math.abs(segment.start - time);
     const contains = segment.start - 1 <= time && time <= segment.end + 1;
     if (!best || score > bestScore || (score === bestScore && contains)) {
       best = segment;
       bestScore = score;
     }
   }
-  if (target && partial && shared(target, contentWords(partial.text)) * 100 - Math.abs(partial.start - time) > bestScore) {
+  if (target && partial && shared(target, contentWords(partial.text), weigh) * 100 - Math.abs(partial.start - time) > bestScore) {
     return { at: partial.start };
   }
   if (!best || (target && bestScore < 100 && !(best.start - 1 <= time && time <= best.end + 1))) return { at: time };
@@ -88,12 +107,14 @@ export function stampEntry(segments: readonly Segment[], partial: Utterance | nu
 /**
  * Links entries from `from` on that were stamped while their words were still being spoken to the lines those words
  * became: points by their words, stretches to the first line said from their time. True when anything changed.
+ * `transcript`: every line so far, `fresh` among them, for how rare a word is.
  */
-export function linkFresh(file: SubjectsFile, fresh: readonly Segment[], from: number) {
-  let changed = linkPoints(file, fresh, (entry) => !entry.segmentId && entry.at >= from);
+export function linkFresh(file: SubjectsFile, fresh: readonly Segment[], from: number, transcript: readonly Segment[]) {
+  const weigh = rarity(transcript);
+  let changed = linkPoints(file, fresh, weigh, (entry) => !entry.segmentId && entry.at >= from);
   for (const entry of file.timeline) {
     if (entry.kind !== "span" || entry.segmentId || entry.at < from) continue;
-    const match = fresh.find((s) => !isFiller(s) && s.start >= entry.at - 1);
+    const match = fresh.find((s) => !isFiller(s, weigh) && s.start >= entry.at - 1);
     if (match) {
       entry.segmentId = match.id;
       entry.at = Math.min(entry.at, match.start);

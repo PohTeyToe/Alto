@@ -134,7 +134,7 @@ export class Session {
     const from = fresh[0]!.start - LINK_WINDOW_SECONDS;
     const file = parse(this.state.subjectsText);
     if (!file.timeline.some((e) => !e.segmentId && e.at >= from)) return;
-    if (!linkFresh(file, fresh, from)) return;
+    if (!linkFresh(file, fresh, from, this.state.transcript)) return;
     // A linked entry takes its line's time, which can move it past its neighbours.
     tidy(file);
     const before = this.state.subjectsText;
