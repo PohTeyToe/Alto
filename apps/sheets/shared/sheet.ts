@@ -245,14 +245,21 @@ export class SheetError {
 /** What a cell holds once computed: a number, text, TRUE or FALSE, nothing (null) or an error. */
 export type Value = number | string | boolean | null | SheetError;
 
+// Multiplying or dividing by 100 can move a decimal tie just below halfway (0.205 / 100 falls short of 0.00205).
+function shiftDecimal(n: number, places: number): number {
+  if (n === 0) return n;
+  const [mantissa, exponent] = n.toExponential().split("e");
+  return Number(`${mantissa}e${Number(exponent) + places}`);
+}
+
 /** A number as people type it: 12, -1.5, 1,234.5, 1e3, 12%, $5. Undefined for text that isn't one. */
 export function parseNumber(text: string): number | undefined {
   const m = /^([+-]?)(\$?)(\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?(%?)$/.exec(text.trim());
   if (!m) return undefined;
   let n = Number(m[3]!.replaceAll(",", "") + (m[4] ?? ""));
-  if (m[5]) n /= 100;
-  if (m[1] === "-") n = -n;
-  return Number.isFinite(n) ? n : undefined;
+  if (!Number.isFinite(n)) return undefined;
+  if (m[5]) n = shiftDecimal(n, -2);
+  return m[1] === "-" ? -n : n;
 }
 
 /** What a cell that isn't a formula holds: its input read as a number, TRUE or FALSE, or text. */
@@ -285,13 +292,11 @@ function grouped(n: number, digits: number): string {
 export function formatNumber(n: number, format: Format): string {
   if (format === "percent") {
     if (!Number.isFinite(n)) return `${n}%`;
-    // Multiplying by 100 can put a tie just below halfway (0.00035 becomes 0.034999999999999996).
-    const overflow = Math.abs(n) > Number.MAX_VALUE / 100;
-    const [mantissa, exponent] = (overflow ? general(n) : n.toExponential()).split("e");
-    const power = Number(exponent) + 2;
-    if (overflow) return `${mantissa}e+${power}%`;
-    const percent = Number(`${mantissa}e${power}`);
-    return `${grouped(percent, 2)}%`;
+    if (Math.abs(n) > Number.MAX_VALUE / 100) {
+      const [mantissa, exponent] = general(n).split("e");
+      return `${mantissa}e+${Number(exponent) + 2}%`;
+    }
+    return `${grouped(shiftDecimal(n, 2), 2)}%`;
   }
   if (format === "currency") {
     const text = grouped(n, 2);
@@ -1100,7 +1105,7 @@ function scalar(n: Node, run: Run): Value {
     }
     case "pct": {
       const v = toNumber(scalar(n.x, run));
-      return v instanceof SheetError ? v : v / 100;
+      return v instanceof SheetError ? v : shiftDecimal(v, -2);
     }
     case "bin":
       return binary(n.op, scalar(n.a, run), scalar(n.b, run));
