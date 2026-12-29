@@ -410,6 +410,8 @@ export function gridRows(text: string): Cell[][] {
   }
   if (!Array.isArray(list) || list.flat().length > GRID.cells || !list.every((row): row is [string, string][] => Array.isArray(row) && row.length <= GRID.across && row.every(isCell)))
     throw new Error(`A grid's text is its rows as JSON, each a list of up to ${GRID.across} [name, html] pairs, at most ${GRID.cells} in all: [[["Button","<button class=solid-btn>Create</button>"],["Field","<label class=field><input></label>"]]].`);
+  const long = list.flat().find(([name]) => name.length > GRID.name);
+  if (long) throw new Error(`A grid box's name is at most ${GRID.name} characters, and this one has ${long[0].length}: ${[...long[0]].slice(0, 30).join("")}…`);
   return list.map((row) => row.map(([name, html]) => ({ name, html })));
 }
 /** A grid's text from its rows: how the page keeps it, with no empty row. A name is one line, with no backtick, as a fence says it in Markdown (src/clip.ts). */
