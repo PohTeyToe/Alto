@@ -12,13 +12,14 @@ const [NARROWEST, WIDEST, USUAL] = [264, 480, 296];
  * the sheet starts). Escape closes it, and a sheet is dragged down to close too. The page leaves it its room: it floats over
  * what is there. `actions` go before Close. `left`: at the window's left side, where it comes in from, so a page can have one
  * open at each side. `width`: how wide it is beside the page, for one that holds more than a column of fields (296 without); a
- * sheet is as wide as its window. `onWidth`: its inner edge can be dragged, or stepped with the arrow keys, to another width.
+ * sheet is as wide as its window. `onWidth`: its inner edge can be dragged, or stepped with the arrow keys, to another width,
+ * up to `most`; two presses there make it as wide as it `usually` is.
  *
  * For what is selected, `cover` is a picture of it, over its name, and `about` a line under that. `of` says which it is, so that
  * another one fades in. The panel is then only as tall as what is in it. `foot`: the one thing to do with it, always in sight.
  * What is in it goes in `SettingsSection`s, a `SettingsRow` for each thing.
  */
-export function Panel({ name, about, cover, of, foot, sheet, left, width, onWidth, top = "40%", actions, onClose, children }: { name: string; about?: ReactNode; cover?: ReactNode; of?: string; foot?: ReactNode; sheet?: boolean; left?: boolean; width?: number; onWidth?: (width: number) => void; top?: number | string; actions?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Panel({ name, about, cover, of, foot, sheet, left, width, onWidth, usually = USUAL, most, top = "40%", actions, onClose, children }: { name: string; about?: ReactNode; cover?: ReactNode; of?: string; foot?: ReactNode; sheet?: boolean; left?: boolean; width?: number; onWidth?: (width: number) => void; usually?: number; most?: number; top?: number | string; actions?: ReactNode; onClose: () => void; children: ReactNode }) {
   const narrow = useNarrow();
   const isSheet = sheet ?? narrow;
   const node = useRef<HTMLElement>(null);
@@ -62,8 +63,6 @@ export function Panel({ name, about, cover, of, foot, sheet, left, width, onWidt
     onPointerUp: letGo,
     onPointerCancel: letGo,
   };
-  const wide = width ?? USUAL;
-  const size = (to: number) => onWidth!(Math.round(Math.min(WIDEST, Math.max(NARROWEST, to))));
   return (
     <aside
       ref={node}
@@ -95,31 +94,37 @@ export function Panel({ name, about, cover, of, foot, sheet, left, width, onWidt
         </div>
       </div>
       {foot && <footer className="panel-foot">{foot}</footer>}
-      {onWidth && !isSheet && (
-        <div
-          className="panel-size"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={`Width of ${name}`}
-          aria-valuenow={wide}
-          aria-valuemin={NARROWEST}
-          aria-valuemax={WIDEST}
-          tabIndex={0}
-          onPointerDown={(e) => e.button === 0 && e.currentTarget.setPointerCapture(e.pointerId)}
-          onPointerMove={(e) => {
-            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-            const box = node.current!.getBoundingClientRect();
-            size(left ? e.clientX - box.left : box.right - e.clientX);
-          }}
-          onDoubleClick={() => size(USUAL)}
-          onKeyDown={(e) => {
-            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-            e.preventDefault();
-            size(wide + ((e.key === "ArrowLeft") === !left ? 16 : -16));
-          }}
-        />
-      )}
+      {onWidth && !isSheet && <PanelSize name={name} left={left} width={width ?? usually} usually={usually} most={most} onWidth={onWidth} />}
     </aside>
+  );
+}
+
+/** The inner edge of a panel, to make it wider or narrower: in the Panel, or in what stands where one does (alto-ui/ask-alto.tsx). */
+export function PanelSize({ name, left, width, usually = USUAL, most = WIDEST, onWidth }: { name: string; left?: boolean; width: number; usually?: number; most?: number; onWidth: (width: number) => void }) {
+  const size = (to: number) => onWidth(Math.round(Math.max(NARROWEST, Math.min(most, to))));
+  return (
+    <div
+      className="panel-size"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Width of ${name}`}
+      aria-valuenow={width}
+      aria-valuemin={NARROWEST}
+      aria-valuemax={most}
+      tabIndex={0}
+      onPointerDown={(e) => e.button === 0 && e.currentTarget.setPointerCapture(e.pointerId)}
+      onPointerMove={(e) => {
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const box = e.currentTarget.parentElement!.getBoundingClientRect();
+        size(left ? e.clientX - box.left : box.right - e.clientX);
+      }}
+      onDoubleClick={() => size(usually)}
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        size(width + ((e.key === "ArrowLeft") === !left ? 16 : -16));
+      }}
+    />
   );
 }
 

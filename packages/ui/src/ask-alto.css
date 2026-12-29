@@ -41,11 +41,13 @@
   right: calc(var(--chat-aside, 0px) + 16px);
   bottom: 16px;
   z-index: 20;
+  /* As it was dragged to, or the usual size, and never more than the page has. */
+  --w: min(var(--chat-width, 372px), 100% - 32px);
+  --h: min(var(--chat-height, min(520px, 100% - 68px)), 100% - 16px);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  width: min(372px, calc(100% - 32px));
-  height: min(520px, calc(100% - 68px));
+  width: var(--w);
+  height: var(--h);
   border-radius: 22px;
   background: var(--surface);
   box-shadow: var(--shadow-float);
@@ -56,10 +58,10 @@
 }
 /* Dragged by its head, it is where it was let go, inside the page and beside a panel, however small the window is made. */
 .chat.is-moved {
-  right: clamp(calc(var(--chat-aside, 0px) + 8px), var(--chat-right), calc(100% - 380px));
-  bottom: clamp(8px, var(--chat-bottom), calc(100% - min(520px, 100% - 68px) - 8px));
+  right: clamp(calc(var(--chat-aside, 0px) + 8px), var(--chat-right), calc(100% - var(--w) - 8px));
+  bottom: clamp(8px, var(--chat-bottom), calc(100% - var(--h) - 8px));
 }
-.chat.is-moved:has(.chat-welcome) {
+.chat.is-moved:not(.is-tall):has(.chat-welcome) {
   bottom: clamp(8px, var(--chat-bottom), calc(100% - 200px));
 }
 .chat[data-held] {
@@ -70,7 +72,7 @@
   top: 53px;
   right: 8px;
   bottom: 8px;
-  width: 344px;
+  width: var(--panel-width, 344px);
   height: auto;
   border-radius: 16px;
   box-shadow: var(--shadow-card);
@@ -124,7 +126,7 @@
 /* With all of it, its buttons are first and its name has a menu. The card is dragged by what is left of the head. */
 .chat-head.is-whole {
   gap: 0;
-  padding: 0 14px 0 8px;
+  padding: 0 8px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -140,13 +142,49 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (min-width: 721px) {
-  .chat:not(.is-panel) > .is-whole {
-    cursor: grab;
-  }
-  .chat[data-held] > .is-whole {
-    cursor: grabbing;
-  }
+.chat:not(.is-panel) > .is-whole:has(> .chat-grip),
+.chat-head > .chat-grip {
+  cursor: grab;
+}
+.chat[data-held] > .is-whole,
+.chat[data-held] .chat-grip {
+  cursor: grabbing;
+}
+/* The sides and the corners it is sized by, half in it and half out. */
+.chat-edge {
+  position: absolute;
+  inset: -5px;
+  touch-action: none;
+}
+.chat-edge:is([data-edge="n"], [data-edge="s"]) {
+  inset-inline: 12px;
+  height: 10px;
+  cursor: ns-resize;
+}
+.chat-edge:is([data-edge="e"], [data-edge="w"]) {
+  inset-block: 12px;
+  width: 10px;
+  cursor: ew-resize;
+}
+.chat-edge:is([data-edge="ne"], [data-edge="se"], [data-edge="sw"], [data-edge="nw"]) {
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+}
+.chat-edge:is([data-edge="ne"], [data-edge="sw"]) {
+  cursor: nesw-resize;
+}
+.chat-edge[data-edge^="n"] {
+  bottom: auto;
+}
+.chat-edge[data-edge^="s"] {
+  top: auto;
+}
+.chat-edge[data-edge$="e"] {
+  left: auto;
+}
+.chat-edge[data-edge$="w"] {
+  right: auto;
 }
 /* A panel's name is first and its buttons last, as the others' are. */
 .is-panel > .chat-head {
@@ -175,7 +213,7 @@
 }
 /* With nothing said yet: a line on what it is for, and a few things to ask, which go into the field. The card is only
    as high as that, until there is something to read. */
-.chat:has(.chat-welcome) {
+.chat:not(.is-tall):has(.chat-welcome) {
   height: auto;
 }
 .chat-welcome {
@@ -345,6 +383,7 @@
 }
 .chat-field {
   display: flex;
+  min-width: 0;
   align-items: flex-end;
   gap: 4px;
 }

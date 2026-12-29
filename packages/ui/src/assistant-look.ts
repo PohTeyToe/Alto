@@ -1,5 +1,5 @@
 // How Ask Alto is set in an app on this device, whichever file it is open on: the model that answers and how long it
-// thinks, whether it may change what it is about, and where its card is.
+// thinks, whether it may change what it is about, and where its card is and how large.
 import { useSyncExternalStore } from "react";
 import { keep, kept } from "./storage/kept";
 
@@ -26,6 +26,10 @@ export type AssistantLook = {
   panel?: boolean;
   /** Where the card was dragged: how far from the page's right and lower edge. Without it, in the corner. */
   at?: { right: number; bottom: number };
+  /** The size the card was dragged to, each way by itself, and how wide the panel was. Without them, the usual ones. */
+  width?: number;
+  height?: number;
+  wide?: number;
 };
 const KEY = "ask-alto";
 const was = kept<Partial<AssistantLook>>(KEY);

@@ -72,7 +72,7 @@ import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type Li
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { ownKept } from "alto-ui/own-kept";
-import { AskAlto, useDocked } from "alto-ui/ask-alto";
+import { AskAlto, PANEL as CHAT, useDocked } from "alto-ui/ask-alto";
 import { setAssistantLook, useAssistantLook } from "alto-ui/assistant-look";
 import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
@@ -103,6 +103,7 @@ import { IconPicker } from "./icon-picker";
 import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type Writer } from "./comments";
 import { Peers, whereNow, type Cursor } from "./peers";
 import { useNamed } from "./named";
+import { Find } from "./find";
 import { usePrefs, type Prefs } from "./prefs";
 import { Settings } from "./settings";
 import { reach } from "./reach";
@@ -362,24 +363,33 @@ function measured(sheet: HTMLElement, adds: boolean, look: PageLook): Shape {
  * Which panels are open beside the page, kept on this device as its other view settings are: after a refresh, and on
  * the next page opened, they are as they were left.
  */
-type Open = { left?: "pages" | "about"; side?: "settings" | "people" | "comments"; wide?: number };
+type Open = { left?: "pages" | "about"; side?: "settings" | "people" | "comments"; widths?: Widths };
+/** The page's panels, with how wide each is until its edge is dragged, and how wide it can be made: the app's info holds more than a column of fields. */
+const PANELS = { pages: [296, 480], about: [480, 760], settings: [296, 480], people: [296, 480], comments: [328, 480], chat: [CHAT, 760] } as const;
+type PanelName = keyof typeof PANELS;
+type Widths = Partial<Record<PanelName, number>>;
+/** What the page keeps between its panels while they are made wider, and the least a panel is. */
+const [MIDDLE, LEAST] = [376, 264];
+/** How wide the window is, near enough: a panel gives way as it is made smaller. */
+const useAcross = () =>
+  useSyncExternalStore(
+    (changed) => (addEventListener("resize", changed), () => removeEventListener("resize", changed)),
+    () => Math.floor(innerWidth / 16) * 16,
+  );
 /** How a page is drawn: as the file has it set, and as this person likes pages. Its color is the document's, so what floats over it stands on it too. */
 function drawnAs(prefs: Prefs, look: PageLook = {}) {
   return { "data-size": prefs.size, "data-width": prefs.width, "data-font": look.font, "data-spacing": look.spacing, "data-center": look.center };
 }
 const paper = (look: PageLook) => (look.paper ? (document.documentElement.dataset.paper = look.paper) : delete document.documentElement.dataset.paper);
-/** How wide the app's info is beside the page, in what room the window has: it holds more than a column of fields. */
-const WIDE = 480;
-const wideIn = (width: number) => Math.round(Math.max(320, Math.min(width, 760, innerWidth - 376)));
 const OPEN = "pages.open";
 function openKept(): Open {
   try {
-    // `listing`: how the pages' panel was kept before the left side held either of two.
-    const kept = JSON.parse(localStorage.getItem(OPEN) ?? "{}") as Partial<Open> & { listing?: boolean };
+    // `listing`: how the pages' panel was kept before the left side held either of two; `wide`: the app's info, before the others had a width too.
+    const kept = JSON.parse(localStorage.getItem(OPEN) ?? "{}") as Partial<Open> & { listing?: boolean; wide?: number };
     return {
       left: kept.left === "pages" || kept.left === "about" ? kept.left : kept.listing === true ? "pages" : undefined,
       side: kept.side === "settings" || kept.side === "people" || kept.side === "comments" ? kept.side : undefined,
-      wide: typeof kept.wide === "number" && Number.isFinite(kept.wide) ? kept.wide : undefined,
+      widths: Object.fromEntries(Object.entries({ about: kept.wide, ...kept.widths }).filter(([name, n]) => name in PANELS && Number.isFinite(n))),
     };
   } catch {
     return {};
@@ -1414,17 +1424,17 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
    */
   const [left, setLeft] = useState(() => openKept().left);
   const listing = left === "pages";
-  /** How wide the app's info is: as the person dragged its edge, else WIDE. `sizing`: its edge is being dragged now. */
-  const [wide, setWide] = useState(() => wideIn(openKept().wide ?? WIDE));
-  const [sizing, setSizing] = useState(false);
+  /** How wide the person made each panel, by its edge. The chat's is its own (alto-ui/assistant-look). */
+  const [widths, setWidths] = useState(() => openKept().widths ?? {});
+  const across = useAcross();
   const tight = useNarrow();
   useEffect(() => {
     try {
-      localStorage.setItem(OPEN, JSON.stringify({ left, side, wide } satisfies Open));
+      localStorage.setItem(OPEN, JSON.stringify({ left, side, widths } satisfies Open));
     } catch {
       // They are as they are until the page closes.
     }
-  }, [left, side, wide]);
+  }, [left, side, widths]);
   // Two that were open in a wide window come back in a narrow one, where there is room for one sheet: the left one stays.
   useEffect(() => {
     if (tight && left && side) setSide(undefined);
@@ -1442,8 +1452,22 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     if (to && tight) setLeft(undefined);
   };
   const showLeft = (to: typeof left) => (setLeft(to), tight && to && setSide(undefined));
-  /** The room the left panel takes beside the page: the kit's own width for the pages, the dragged one for the app's info. */
-  const leftWidth = { "--left-width": `${left === "about" ? wide : 296}px` } as CSSProperties;
+  const { asks, wide: chatWide } = useAssistantLook();
+  /** A panel's width beside the page, with what the panel across takes: as it was made, for as long as the page keeps some room. */
+  const sizeOf = (name: PanelName, beside: number) => {
+    const [usually, top] = PANELS[name];
+    const most = Math.max(LEAST, Math.min(top, across - MIDDLE - beside));
+    return { width: Math.min((name === "chat" ? chatWide : widths[name]) ?? usually, most), usually: Math.min(usually, most), most, onWidth: (to: number) => setWidths((was) => ({ ...was, [name]: to })) };
+  };
+  const leftSize = sizeOf(left ?? "pages", 0);
+  const beside = left ? leftSize.width + 16 : 0;
+  const sideSize = sizeOf(panel ?? "settings", beside);
+  const chatSize = sizeOf("chat", beside);
+  // On the document: the page, the app's button and Ask Alto all make room for the panels (styles.css).
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty("--left-width", `${leftSize.width}px`);
+    document.documentElement.style.setProperty("--side-width", `${sideSize.width}px`);
+  }, [leftSize.width, sideSize.width]);
   const settings = panel === "settings";
   /** The threads of comments, each by its first, and the one whose card is open on the page. A thread that is gone since has no card. */
   const firsts = state.comments.filter((c) => !c.parent);
@@ -1453,6 +1477,9 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const [about, setAbout] = useState<Quoted>();
   /** The Comments panel's search is open. */
   const [finding, setFinding] = useState(false);
+  /** In a narrow bar the search is open: it has its button there (find.tsx). */
+  const [seeking, setSeeking] = useState(false);
+  const searching = tight && <IconButton icon={Search01Icon} label="Find in page" on={seeking} onClick={() => setSeeking(!seeking)} />;
   /** Starts a comment about what is selected: the block it is in, or the first of them, its words as they read, and where in the block they begin. */
   const commentOn = () => {
     const block = blocks.find((b) => b.id === chosen?.ids[0]);
@@ -1815,11 +1842,10 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const markdown = (title = named) => (state.skill === null ? (title ? `# ${title}\n\n` : "") : `---\nname: ${skillName(state.title)}\ndescription: ${JSON.stringify(state.skill)}\n---\n\n# ${named}\n\n`) + toText(blocks);
   /** Nothing is written on the page: there is nothing to clear. */
   /** It may change the page: the person can, and hasn't set it to answer alone. */
-  const { asks } = useAssistantLook();
   const writes = canEdit && !asks;
   const more = useMemo(
     () => ({
-      room: !tight,
+      panel: tight ? undefined : { width: chatSize.width, most: chatSize.most },
       menu: canEdit && (
         <Sub icon={PencilEdit02Icon} label="Mode" end={asks ? "Ask" : "Edit"} up width={232}>
           <Item checked={!asks} end="Changes the page" onSelect={() => setAssistantLook({ asks: false })}>
@@ -1831,7 +1857,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
         </Sub>
       ),
     }),
-    [tight, canEdit, asks],
+    [tight, canEdit, asks, chatSize.width, chatSize.most],
   );
   const everyone = [...people, ...away];
   const blank = blocks.every((b) => b.kind === "text" && !b.text);
@@ -1921,8 +1947,6 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
         data-numbers={state.look.numbers && headed.length ? shallowest : undefined}
         data-panel={panel}
         data-left={left}
-        data-sizing={sizing || undefined}
-        style={leftWidth}
         onPointerMove={hover}
         onPointerLeave={(e) => !gripOpen && !drop && !(e.relatedTarget instanceof Element && e.relatedTarget.closest(".grip")) && setGrip(undefined)}
         onScroll={() => {
@@ -2174,7 +2198,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
       )}
       {/* The app's own mark, in the window's lower left corner: a press shows what the app is, in the panel at the left. */}
       <Tip label={`About ${name}`} side="right">
-        <button type="button" className="pill app-btn" style={leftWidth} aria-label={`About ${name}`} aria-pressed={left === "about"} onClick={() => showLeft(left === "about" ? undefined : "about")}>
+        <button type="button" className="pill app-btn" aria-label={`About ${name}`} aria-pressed={left === "about"} onClick={() => showLeft(left === "about" ? undefined : "about")}>
           <img src="/icon.svg" alt="" />
         </button>
       </Tip>
@@ -2249,6 +2273,13 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
             <Line />
             {canEdit && (
               <>
+                <Item icon={Undo02Icon} shortcut="mod+z" disabled={!editor?.canUndo} onSelect={() => editor?.undo()}>
+                  Undo
+                </Item>
+                <Item icon={Redo02Icon} shortcut="mod+shift+z" disabled={!editor?.canRedo} onSelect={() => editor?.undo(true)}>
+                  Redo
+                </Item>
+                <Line />
                 <Item icon={PencilEdit02Icon} onSelect={() => ((renaming.current = true), go(title.current))}>
                   Rename
                 </Item>
@@ -2294,14 +2325,8 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
               Delete
             </Item>
           </Menu>
-          {/* Taking a change back, and making it again: beside the page's name, at the side the writing starts from. */}
-          {canEdit && (
-            <div className="pill">
-              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!editor?.canUndo} onClick={() => editor?.undo()} />
-              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!editor?.canRedo} onClick={() => editor?.undo(true)} />
-            </div>
-          )}
         </div>
+        {(!tight || seeking) && <Find root={root} blocks={blocks} el={(id) => editor?.el(id)} onClose={tight ? () => setSeeking(false) : undefined} />}
         <div className="bar-side">
           {canEdit ? (
             <>
@@ -2310,6 +2335,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
                 <Tip label={state.pinned ? "Unpin" : "Pin"}>
                   <LikeButton icon={PinIcon} liked={state.pinned} label={state.pinned ? "Unpin page" : "Pin page"} onChange={(pinned) => send({ pinned })} />
                 </Tip>
+                {searching}
                 {commenting}
                 <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => show(settings ? undefined : "settings")} />
               </div>
@@ -2317,6 +2343,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
           ) : (
             <>
               <div className="pill">
+                {searching}
                 {commenting}
                 <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => show(settings ? undefined : "settings")} />
               </div>
@@ -2488,6 +2515,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
         <Panel
           name={name}
           left
+          {...leftSize}
           top="auto"
           actions={
             <>
@@ -2502,7 +2530,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
           </section>
         </Panel>
       )}
-      {settings && <Settings page={state} facts={factsOf(state, blocks, author)} canEdit={canEdit} prefs={prefs} onEdit={(edit) => void send(edit)} onPrefs={setPrefs} onClear={blank ? undefined : () => setClearing(true)} onDelete={onDelete} onClose={() => setSide(undefined)} />}
+      {settings && <Settings size={sideSize} page={state} facts={factsOf(state, blocks, author)} canEdit={canEdit} prefs={prefs} onEdit={(edit) => void send(edit)} onPrefs={setPrefs} onClear={blank ? undefined : () => setClearing(true)} onDelete={onDelete} onClose={() => setSide(undefined)} />}
       {/* The file Import reads, picked in the browser's own dialog. */}
       <input ref={chooser} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onChange={(e) => (void bring(e.target.files?.[0]).catch(problem), (e.target.value = ""))} />
       <Dialog open={!!templates} onOpenChange={(open) => !open && setTemplates(false)} title="Templates" about={templates === "here" && blank && canEdit ? "Pick one to start this page with." : "Pick one to start a new page with."} width={960}>
@@ -2516,37 +2544,21 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
           ))}
         </div>
       </Dialog>
-      {/* The app's own info, in the panel at the left, where the pages are: one of the two at a time. It is wider than
-          a panel of fields, and its inner edge is dragged to make it wider or narrower. */}
+      {/* The app's own info, in the panel at the left, where the pages are: one of the two at a time. */}
       {left === "about" && (
-        <>
-          <Panel name="App info" left width={wide} top="auto" onClose={() => setLeft(undefined)}>
-            <About onCommands={() => setCommands(true)} say={say} />
-          </Panel>
-          {!tight && (
-            <div
-              className="panel-edge"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Width of App info"
-              style={leftWidth}
-              onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), setSizing(true))}
-              onPointerMove={(e) => sizing && setWide(wideIn(e.clientX - 8))}
-              onPointerUp={() => setSizing(false)}
-              onPointerCancel={() => setSizing(false)}
-            />
-          )}
-        </>
+        <Panel name="App info" left {...leftSize} top="auto" onClose={() => setLeft(undefined)}>
+          <About onCommands={() => setCommands(true)} say={say} />
+        </Panel>
       )}
       {/* The page's threads of comments: a press goes to one on the page. */}
       {panel === "comments" && (
-        <Panel name="Comments" top="auto" width={328} actions={<IconButton icon={Search01Icon} label="Search" on={finding} onClick={() => setFinding(!finding)} />} onClose={() => setSide(undefined)}>
+        <Panel name="Comments" top="auto" {...sideSize} actions={<IconButton icon={Search01Icon} label="Search" on={finding} onClick={() => setFinding(!finding)} />} onClose={() => setSide(undefined)}>
           <Threads comments={state.comments} who={who} canEdit={canEdit} finding={finding} onOpen={openThread} />
         </Panel>
       )}
       {/* Everybody the page is shared with: who has it open now, then who hasn't. */}
       {panel === "people" && (
-        <Panel name="People" top="auto" onClose={() => setSide(undefined)}>
+        <Panel name="People" top="auto" {...sideSize} onClose={() => setSide(undefined)}>
           <PeopleList name="Here now" people={people} />
           <PeopleList name="Not here" people={away} />
         </Panel>

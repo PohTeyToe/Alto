@@ -2,18 +2,18 @@
 // right corner, and once it is pressed a card there with what was said and a field to write in. What is said is the
 // assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile. What
 // it is about, what to ask it first and what an "@" offers are the app's (Pages, Registry, Baseline). An app that says `more` has the whole of it: the chats from
-// before in its title's menu, a menu of how it answers, and a card that is dragged anywhere or is a panel beside the page.
+// before in its title's menu, a menu of how it answers, and a card that is dragged anywhere, by its edges to another size, or is a panel beside the page.
 import { alto } from "@alto-os/sdk";
-import { Add01Icon, ArrowDownRight01Icon, ArrowUp02Icon, BrainIcon, Cancel01Icon, CpuIcon, Delete02Icon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, PictureInPictureOnIcon, PreferenceHorizontalIcon, SidebarRightIcon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { Add01Icon, ArrowDownRight01Icon, ArrowUp02Icon, BrainIcon, Cancel01Icon, CpuIcon, Delete02Icon, HandGrabIcon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, PictureInPictureOnIcon, PreferenceHorizontalIcon, SidebarRightIcon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { isBusy, nameOfChat, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
 import { agoShort } from "./ago";
-import { MODELS, setAssistantLook, THINKING, useAssistantLook } from "./assistant-look";
+import { assistantLook, MODELS, setAssistantLook, THINKING, useAssistantLook, type AssistantLook } from "./assistant-look";
 import { ACCEPT, attach } from "./attach";
 import { canDictate, dictate } from "./dictate";
 import { errorText } from "./error-text";
 import { commitFirst, composing, escapes } from "./keys";
-import { AgentDots, ComposerFiles, cx, Icon, IconButton, Item, keep, Line, Menu, Notice, ShimmerText, Sub, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
+import { AgentDots, ComposerFiles, cx, Icon, IconButton, Item, keep, Line, Menu, Notice, PanelSize, ShimmerText, Sub, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
 import { AltoLogo } from "./kit/logos";
 import { Float, linkIcon, menuKey, useAt, type SignRow } from "./kit/sign-menu";
 import { useFoot } from "./use-foot";
@@ -47,9 +47,11 @@ type UseOffers = (typed: string | undefined, first: SignRow[]) => Offers;
 const NOTHING: Offers = { rows: [], tab: "", next: () => {}, any: false, menu: () => null, pick: () => undefined };
 const useNothing: UseOffers = () => NOTHING;
 
-/** The whole of it. `room`: there is room for a panel beside the page. `menu`: the app's own rows in the menu of how it answers. */
-type More = { room: boolean; menu?: ReactNode };
-/** Whether the chat is open as a panel, which the page leaves its room. `room`: as `More` has it. */
+/** The whole of it. `panel`: there is room for a panel beside the page, this wide (as its look has it, or PANEL), and `most` at the most. `menu`: the app's own rows in the menu of how it answers. */
+type More = { panel?: { width: number; most: number }; menu?: ReactNode };
+/** How wide it is as a panel, until somebody drags its edge. */
+export const PANEL = 344;
+/** Whether the chat is open as a panel, which the page leaves its room. `room`: there is some for it. */
 export function useDocked(assistant: Assistant, room: boolean): boolean {
   const open = useAssistant(assistant, (a) => a.open);
   const { panel } = useAssistantLook();
@@ -65,9 +67,11 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
   const focus = useRef(false);
   const bubble = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLElement>(null);
-  const { at } = useAssistantLook();
-  const docked = useDocked(assistant, !!more?.room);
-  const drag = useDrag(card, !!more?.room && !docked);
+  const { at, width, height } = useAssistantLook();
+  const docked = useDocked(assistant, !!more?.panel);
+  /** A card, with the room to be moved and sized in. */
+  const loose = !!more?.panel && !docked;
+  const drag = useDrag(card);
   useLayoutEffect(() => {
     if (!open && focus.current) bubble.current?.focus();
     focus.current = false;
@@ -84,12 +88,14 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
     focus.current = keys;
     assistant.set({ open: false });
   };
-  const moved = !!more?.room && !docked && !!at;
+  const moved = loose && !!at;
+  const px = (n?: number) => n && `${n}px`;
+  const style = docked ? { "--panel-width": px(more!.panel!.width) } : loose && { "--chat-right": px(at?.right), "--chat-bottom": px(at?.bottom), "--chat-width": px(width), "--chat-height": px(height) };
   return (
     <section
       ref={card}
-      className={cx("chat", docked && "is-panel", moved && "is-moved")}
-      style={moved ? ({ "--chat-right": `${at.right}px`, "--chat-bottom": `${at.bottom}px` } as CSSProperties) : undefined}
+      className={cx("chat", docked && "is-panel", moved && "is-moved", loose && !!height && "is-tall")}
+      style={(style || undefined) as CSSProperties}
       role="dialog"
       aria-label="Ask Alto"
       onKeyDown={(e) => {
@@ -100,11 +106,12 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
       }}
     >
       {more ? (
-        <header className="chat-head is-whole" {...drag}>
+        <header className="chat-head is-whole" {...(loose && drag.head)}>
           <IconButton icon={docked ? Cancel01Icon : MinusSignIcon} label={docked ? "Close" : "Minimize"} side={docked ? "bottom" : "top"} onClick={(e) => away(!e.detail)} />
-          {more.room && <IconButton icon={docked ? PictureInPictureOnIcon : SidebarRightIcon} label={docked ? "Float over the page" : "Open as panel"} side={docked ? "bottom" : "top"} onClick={() => setAssistantLook({ panel: !docked })} />}
+          {more.panel && <IconButton icon={docked ? PictureInPictureOnIcon : SidebarRightIcon} label={docked ? "Float over the page" : "Open as panel"} side={docked ? "bottom" : "top"} onClick={() => setAssistantLook({ panel: !docked })} />}
           <Chats assistant={assistant} />
           {busy && <span className="spin chat-spin" role="status" aria-label="Working" />}
+          {loose && <IconButton icon={HandGrabIcon} label="Drag to move" side="top" className="chat-grip" onKeyDown={drag.step} />}
         </header>
       ) : (
         <header className="chat-head">
@@ -117,50 +124,88 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
       )}
       <Messages assistant={assistant} about={about} starts={starts} />
       <Composer assistant={assistant} placeholder={placeholder} useOffers={useOffers} more={more} moved={moved} />
+      {docked && <PanelSize name="Ask Alto" width={more!.panel!.width} usually={PANEL} most={more!.panel!.most} onWidth={(wide) => setAssistantLook({ wide })} />}
+      {loose && EDGES.map((edge) => <div key={edge} className="chat-edge" data-edge={edge} aria-hidden {...drag.edge(edge)} />)}
     </section>
   );
 });
 
-/** The card is dragged by its head, and stays inside the page. Two presses put it back in the corner. */
-function useDrag(card: { current: HTMLElement | null }, on: boolean) {
-  /** Where the pointer is from the card's lower right corner, and the card's room, as the drag began. */
-  const held = useRef<{ x: number; y: number; right: number; bottom: number; width: number; height: number }>(undefined);
-  const to = useRef<{ right: number; bottom: number }>(undefined);
-  if (!on) return {};
+/** The least there is between the card and the page's edge, and the least it can be made. */
+const GAP = 8;
+const LEAST = { width: 300, height: 220 };
+/** What it is sized by: its sides and its corners, each named by the sides it moves. */
+const EDGES = ["n", "e", "s", "w", "ne", "se", "sw", "nw"] as const;
+
+/**
+ * The card is dragged by its head, and by an edge to another size, inside the page either way. Two presses on the head put
+ * it back in the corner, on an edge back to its usual size. The arrow keys move it from its grip.
+ */
+function useDrag(card: { current: HTMLElement | null }) {
+  /** Where the pointer took it, and the card and the page as they were then, each side as it is in the window. */
+  const held = useRef<{ x: number; y: number; box: DOMRect; page: DOMRect }>(undefined);
+  const to = useRef<Partial<AssistantLook>>(undefined);
+  const rooms = () => ({ box: card.current!.getBoundingClientRect(), page: (card.current!.offsetParent ?? document.documentElement).getBoundingClientRect() });
+  const within = (n: number, least: number, most: number) => Math.round(Math.max(least, Math.min(n, most)));
+  const start = (e: PointerEvent<HTMLElement>) => {
+    if (e.button || !e.isPrimary) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    held.current = { x: e.clientX, y: e.clientY, ...rooms() };
+    card.current!.dataset.held = "";
+  };
   const end = () => {
+    if (!held.current) return;
     held.current = undefined;
     delete card.current?.dataset.held;
-    if (to.current) setAssistantLook({ at: to.current });
+    if (to.current) setAssistantLook(to.current);
     to.current = undefined;
   };
+  /** On the card itself: nothing in it is drawn again for each step. */
+  const show = (now: Partial<AssistantLook>) => {
+    to.current = now;
+    const self = card.current!;
+    if (now.at) self.classList.add("is-moved");
+    if (now.height) self.classList.add("is-tall");
+    for (const [name, n] of [["right", now.at?.right], ["bottom", now.at?.bottom], ["width", now.width], ["height", now.height]] as const) if (n !== undefined) self.style.setProperty(`--chat-${name}`, `${n}px`);
+  };
+  const by = (dx: number, dy: number, { box, page } = rooms()) => ({
+    at: { right: within(page.right - box.right - dx, GAP, page.width - box.width - GAP), bottom: within(page.bottom - box.bottom - dy, GAP, page.height - box.height - GAP) },
+  });
+  const ends = { onPointerUp: end, onPointerCancel: end };
   return {
-    onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (e.button || !e.isPrimary || (e.target as Element).closest("button")) return;
-      const box = card.current!.getBoundingClientRect();
-      const page = (card.current!.offsetParent ?? document.documentElement).getBoundingClientRect();
-      e.currentTarget.setPointerCapture(e.pointerId);
-      held.current = { x: box.right - e.clientX, y: box.bottom - e.clientY, right: page.right, bottom: page.bottom, width: page.width - box.width - EDGE, height: page.height - box.height - EDGE };
+    head: {
+      onPointerDown: (e: PointerEvent<HTMLElement>) => void ((e.target as Element).closest("button:not(.chat-grip)") || start(e)),
+      onPointerMove: (e: PointerEvent<HTMLElement>) => void (held.current && show(by(e.clientX - held.current.x, e.clientY - held.current.y, held.current))),
+      onDoubleClick: (e: { target: EventTarget }) => !(e.target as Element).closest("button:not(.chat-grip)") && setAssistantLook({ at: undefined }),
+      ...ends,
     },
-    onPointerMove: (e: PointerEvent<HTMLElement>) => {
-      const from = held.current;
-      if (!from) return;
-      const within = (far: number, most: number) => Math.round(Math.max(EDGE, Math.min(far, most)));
-      const now = { right: within(from.right - e.clientX - from.x, from.width), bottom: within(from.bottom - e.clientY - from.y, from.height) };
-      to.current = now;
-      // On the card itself: nothing in it is drawn again for each step.
-      const self = card.current!;
-      self.dataset.held = "";
-      self.classList.add("is-moved");
-      self.style.setProperty("--chat-right", `${now.right}px`);
-      self.style.setProperty("--chat-bottom", `${now.bottom}px`);
+    step: (e: KeyboardEvent) => {
+      const way = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
+      if (!way) return;
+      e.preventDefault();
+      setAssistantLook(by(way[0]!, way[1]!));
     },
-    onPointerUp: end,
-    onPointerCancel: end,
-    onDoubleClick: (e: { target: EventTarget }) => !(e.target as Element).closest("button") && setAssistantLook({ at: undefined }),
+    edge: (edge: (typeof EDGES)[number]) => ({
+      onPointerDown: start,
+      onPointerMove: (e: PointerEvent<HTMLElement>) => {
+        if (!held.current) return;
+        const { x, y, box, page } = held.current;
+        const [dx, dy] = [e.clientX - x, e.clientY - y];
+        const now: Partial<AssistantLook> = {};
+        if (edge.includes("w")) now.width = within(box.width - dx, LEAST.width, box.right - page.left - GAP);
+        if (edge.includes("e")) now.width = within(box.width + dx, LEAST.width, page.right - box.left - GAP);
+        if (edge.includes("n")) now.height = within(box.height - dy, LEAST.height, box.bottom - page.top - GAP);
+        if (edge.includes("s")) now.height = within(box.height + dy, LEAST.height, page.bottom - box.top - GAP);
+        // The side across from the one that is dragged stays where it is.
+        const right = page.right - (edge.includes("e") ? box.left + now.width! : box.right);
+        const bottom = page.bottom - (edge.includes("s") ? box.top + now.height! : box.bottom);
+        if (/[es]/.test(edge) || assistantLook().at) now.at = { right: Math.round(right), bottom: Math.round(bottom) };
+        show(now);
+      },
+      onDoubleClick: () => setAssistantLook({ width: undefined, height: undefined }),
+      ...ends,
+    }),
   };
 }
-/** The least there is between the card and the page's edge. */
-const EDGE = 8;
 
 /** The chat's name, and in its menu a new one and those from before. */
 function Chats({ assistant }: { assistant: Assistant }) {

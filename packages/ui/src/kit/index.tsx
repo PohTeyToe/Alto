@@ -88,7 +88,7 @@ export { useBack, Menu, Item, Sub, Line, Pop } from "./overlays/menu";
 export { IconButton } from "./controls/icon-button";
 export { Segments, Switch, Checkbox } from "./controls/selection";
 export { selectAll, NumberField, ChoiceField } from "./controls/fields";
-export { Panel, useNarrow } from "./overlays/panel";
+export { Panel, PanelSize, useNarrow } from "./overlays/panel";
 export { MODAL, Dialog, Confirm } from "./overlays/dialog";
 export { useDraft } from "./use-draft";
 export { Waiting } from "./waiting";

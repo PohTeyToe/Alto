@@ -1032,7 +1032,7 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   flex: 1;
   height: 40px;
 }
-/* The inner edge, to drag: a line in it shows where. */
+/* The inner edge, to drag: a line in it shows where, while the pointer is on the panel. */
 .panel-size {
   position: absolute;
   top: 16px;
@@ -1060,9 +1060,17 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   scale: 1 0.5;
   transition: opacity 150ms ease-out, scale 200ms var(--ease);
 }
+:hover > .panel-size::after {
+  opacity: 0.6;
+}
 .panel-size:is(:hover, :focus-visible, :active)::after {
   opacity: 1;
   scale: 1;
+}
+@media (hover: none) {
+  .panel-size::after {
+    opacity: 0.6;
+  }
 }
 
 /* Its sections, 32px apart. They keep their width beside a scrollbar that takes room of its own. */

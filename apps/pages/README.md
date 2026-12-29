@@ -64,7 +64,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   dictated.
   The chats about a page stay in its title's menu, and its options pick the
   model, how long it thinks, and whether it may change the page. Its card is
-  dragged anywhere, or is a panel at the right.
+  dragged anywhere, by its edges to another size, or is a panel at the right.
+- **Find.** The bar's search (`src/find.tsx`) goes through the words as they are
+  drawn, and marks them where they stand.
 - **Settings.** How a page is set (`Page.look`: its font, spacing, background,
   numbered headings, a title in the middle) is the file's, the same for everyone
   on it. How a person likes pages (`src/prefs.ts`) is theirs, on their device.

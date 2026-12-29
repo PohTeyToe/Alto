@@ -71,14 +71,14 @@
   padding: 0;
 }
 
-/* Ask Alto (alto-ui/ask-alto.css) steps aside for the panel at the page's right. */
+/* Ask Alto (alto-ui/ask-alto.css) steps aside for the panel at the page's right. How wide each side's is, is on the document (main.tsx). */
 @media (min-width: 721px) {
   .page[data-panel] ~ :is(.chat, .chat-bubble) {
-    --chat-aside: 304px;
+    --chat-aside: calc(var(--side-width) + 8px);
   }
-  /* The comments' panel is 32px wider than the others. */
-  .page[data-panel="comments"] ~ :is(.chat, .chat-bubble) {
-    --chat-aside: 336px;
+  /* While a panel's edge is dragged, what makes room for it keeps up, with no easing between. */
+  :root:has(.panel-size:active) :is(.page, .app-btn, .chat, .chat-bubble) {
+    transition: none;
   }
 }
 
@@ -98,16 +98,8 @@
   .page[data-left] ~ .app-btn {
     left: calc(var(--left-width) + 24px);
   }
-  .page[data-sizing] ~ .app-btn {
-    transition: none;
-  }
   /* The panel at the right brings the assistant's button here too. The app's own panel has its Close. */
   .page[data-left="about"][data-panel] ~ .app-btn {
-    display: none;
-  }
-}
-@media (min-width: 721px) and (max-width: 760px) {
-  .page[data-left]:is([data-panel="comments"], [data-panel="chat"]) ~ .app-btn {
     display: none;
   }
 }
@@ -137,27 +129,6 @@
     font-size: 13px;
     line-height: 20px;
   }
-}
-/* The inner edge of the app's info, to drag: a hairline shows under the pointer. */
-.panel-edge {
-  position: absolute;
-  top: 69px;
-  bottom: 24px;
-  left: calc(var(--left-width) + 4px);
-  z-index: 16;
-  width: 8px;
-  cursor: col-resize;
-  touch-action: none;
-}
-.panel-edge::after {
-  content: "";
-  position: absolute;
-  inset: 0 3px;
-  border-radius: 1px;
-  transition: background-color 120ms ease-out;
-}
-.panel-edge:is(:hover, :active)::after {
-  background: var(--ink-4);
 }
 .about p {
   margin: 0;
@@ -989,22 +960,10 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
       padding-left 300ms var(--ease);
   }
   .page[data-panel] {
-    padding-right: 312px;
-  }
-  /* The comments' panel is 32px wider than the others (comments.css). */
-  .page[data-panel="comments"] {
-    padding-right: 344px;
-  }
-  /* And Ask Alto's, as a panel, 48px (alto-ui/ask-alto.css). */
-  .page[data-panel="chat"] {
-    padding-right: 360px;
+    padding-right: calc(var(--side-width, 296px) + 16px);
   }
   .page[data-left] {
     padding-left: calc(var(--left-width, 296px) + 16px);
-  }
-  /* While the panel's edge is dragged the page keeps up with it, with no easing between. */
-  .page[data-sizing] {
-    transition: none;
   }
 }
 /* How this person likes pages: the size of their words, and how wide the column is. */

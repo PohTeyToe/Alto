@@ -35,7 +35,9 @@ const On = ({ name, on, onChange }: { name: string; on: boolean; onChange: (on: 
   </label>
 );
 
-export function Settings({ page, facts, canEdit, prefs, onEdit, onPrefs, onClear, onDelete, onClose }: {
+export function Settings({ size, page, facts, canEdit, prefs, onEdit, onPrefs, onClear, onDelete, onClose }: {
+  /** How wide it is beside the page, and may be made. */
+  size: { width: number; usually: number; most: number; onWidth: (width: number) => void };
   page: Page;
   /** What there is to say about the page, a name and a value each. */
   facts: readonly (readonly [string, string])[];
@@ -64,6 +66,7 @@ export function Settings({ page, facts, canEdit, prefs, onEdit, onPrefs, onClear
   return (
     <Panel
       name="Settings"
+      {...size}
       onClose={onClose}
       // What empties the page or takes it away.
       foot={
