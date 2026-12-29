@@ -37,7 +37,8 @@ import { holds } from "../apps/updates/release-app-tabs";
 import { startWork, workInFlight } from "../lib/work";
 import { failed } from "../lib/say";
 import { cleanAppPath } from "../shell/tabs/navigation/location";
-import { miniAt, miniOf, ownPage, readAddress, writeAddress } from "./apps";
+import { miniAt, ownPage, readAddress, writeAddress } from "./apps";
+import { opensHere } from "./opens";
 import { keepLast, lastFile } from "./last";
 import { askServerNext, signInHere } from "./kept-page";
 import { chromeWanted, onChromeWanted, OPEN_HERE, wantMenu, watchWanted } from "./wanted";
@@ -49,6 +50,8 @@ interface Open {
   id: string;
   page?: string;
 }
+/** What is in the app's place: one of them, so a message never stays over a file that was opened since. */
+type View = { open: Open } | { problem: string } | { none: true };
 
 /** Whether `was`, who was here last, is the one signed in now: what a frame started for them waits for. With nobody to ask (no network), it is them, as everywhere in Alto, unless another tab knows better by then. */
 const samePerson = (was: string): Promise<boolean> =>
@@ -57,12 +60,11 @@ const samePerson = (was: string): Promise<boolean> =>
 /** `whose`: who was here last, for whom the page starts on `first` before it is read who is signed in, and `known`, whether that is them (samePerson): both once, as the page starts. A frame begun after somebody was read needs it no more: they are the owner then. */
 function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: Promise<boolean> }) {
   const account = useAccount();
-  const [open, setOpen] = useState(first);
-  const [problem, setProblem] = useState<string>();
+  // What is in the app's place: a file, why none opens, or that they have none here yet. Nothing: it is being looked for.
+  const [view, setView] = useState<View | undefined>(first && { open: first });
   const [turn, setTurn] = useState(0);
   const [title, setTitle] = useState<string>();
-  /** They have no file of it on this device yet. */
-  const [none, setNone] = useState(false);
+  const open = view && "open" in view ? view.open : undefined;
   const somebody = account.status === "signed-in" ? account.user.id : undefined;
   // Whose the open file is. As somebody else turns out to be here, however late (a network that came back), it goes in this very
   // render, before anything of it is drawn again, and what is theirs is looked for.
@@ -70,30 +72,28 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
   if (somebody && somebody !== owner) {
     setOwner(somebody);
     if (owner) {
-      setOpen(undefined);
+      setView(undefined);
       setTitle(undefined);
-      setNone(false);
-      setProblem(undefined);
     }
   }
   // No file known for them here: found, or made where the app makes its own. Its code comes only then.
+  const looking = !view;
   useEffect(() => {
-    if (open || !somebody) return;
+    if (!looking || !somebody) return;
     let gone = false;
-    setProblem(undefined);
     void import("./find")
       .then((m) => m.findFile(app, readAddress(app, location), turn > 0))
-      .then((found) => !gone && (found ? setOpen(found) : setNone(true)))
+      .then((found) => !gone && setView(found ? { open: found } : { none: true }))
       .catch((e: unknown) => {
         if (gone) return;
         // What find.ts says itself of a link (NotOpened) is no fault to file.
         if (!(e as { said?: true }).said) fileShellError("open-failed", reportMessage(e));
-        setProblem(e instanceof Error ? e.message : String(e));
+        setView({ problem: e instanceof Error ? e.message : String(e) });
       });
     return () => void (gone = true);
-  }, [open, somebody, turn]);
+  }, [looking, somebody, turn]);
   useEffect(() => {
-    const other = (e: Event) => setOpen({ id: (e as CustomEvent<string>).detail });
+    const other = (e: Event) => setView({ open: { id: (e as CustomEvent<string>).detail } });
     window.addEventListener(OPEN_HERE, other);
     return () => window.removeEventListener(OPEN_HERE, other);
   }, []);
@@ -107,12 +107,12 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
       <main className="mini-page">
         {signedOut ? (
           <Says title={app.name} text={`Sign in to use ${app.name}. It keeps your files in your account.`} act="Sign in" onAct={signInHere} />
-        ) : problem ? (
-          <Says title={`${app.name} can't open`} text={problem} act="Try again" onAct={() => setTurn((n) => n + 1)} other="Open Alto" onOther={openAlto} />
-        ) : none && !open ? (
-          <Says title={app.name} text="Open one of your files, or start a new one." act="New" onAct={() => void import("./find").then((m) => m.newFile(app)).then((id) => id && setOpen({ id })).catch(failed)} other="Your files" onOther={() => wantMenu(true)} />
+        ) : view && "problem" in view ? (
+          <Says title={`${app.name} can't open`} text={view.problem} act="Try again" onAct={() => (setTurn((n) => n + 1), setView(undefined))} other="Open Alto" onOther={openAlto} />
+        ) : view && "none" in view ? (
+          <Says title={app.name} text="Open one of your files, or start a new one." act="New" onAct={() => void import("./find").then((m) => m.newFile(app)).then((id) => id && setView({ open: { id } })).catch(failed)} other="Your files" onOther={() => wantMenu(true)} />
         ) : (
-          open && <Frame key={`${owner} ${open.id}`} open={open} account={account} owner={owner} known={!somebody && owner === whose ? known : undefined} onTitle={setTitle} onGone={() => (keepLast(app, owner, undefined), setOpen(undefined))} onOther={() => setOpen(undefined)} />
+          open && <Frame key={`${owner} ${open.id}`} open={open} account={account} owner={owner} known={!somebody && owner === whose ? known : undefined} onTitle={setTitle} onGone={() => (keepLast(app, owner, undefined), setView(undefined))} onOther={() => setView(undefined)} />
         )}
       </main>
       <DbatBroker />
@@ -197,13 +197,13 @@ function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open
     void (async () => {
       const { liveFile, installed, grants: read } = await readPaneRecord(open.id);
       if (over) return;
-      // Only this app's own files open here, whatever the address or what was kept names: the name and icon on the window are this app's.
-      if (!liveFile || !installed || miniOf(installed.bundleId) !== app) return onGone();
+      // Every frame starts here, so here is asked whether this file opens in an app by itself at all (opens.ts), whatever named it: the address, what was kept as last, the menu.
+      if (!liveFile || !installed || !opensHere(app, installed, liveFile)) return onGone();
       const base = liveFile.kind === "cloud" && liveFile.actor && !liveFile.actors ? await appForHostFile(installed, liveFile.actor) : installed;
       const ready = await appForOpen(liveFile.app, base);
       if (!ready || over) return;
       // What starts is `ready`: it stays this app's whatever build that turned out to be.
-      if (miniOf(ready.bundleId) !== app) return onGone();
+      if (!opensHere(app, ready, liveFile)) return onGone();
       const [grants, network] = await Promise.all([grantsToOpen(ready, base, read), fileOnLocalNetwork(liveFile.actor)]);
       if (!over) stop = run(ready, liveFile, withFileNetwork(frameAllowFor(ready.permissions, grants, ready.apis), network));
     })().catch((e: unknown) => {

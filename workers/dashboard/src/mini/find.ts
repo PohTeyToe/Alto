@@ -9,13 +9,15 @@ import { openApp } from "../files/opening/open-app";
 import { liveFileForLiveWorker } from "../files/opening/open-file";
 import { fileAtHost, type AtHost } from "../files/opening/host-file";
 import { hostInSentence } from "../files/location";
-import { getLiveFile, liveFilesOf } from "../files/livefile/records";
+import { getLiveFile, liveFilesOf, type LiveFile } from "../files/livefile/records";
+import { rememberHome } from "../files/livefile/hosts";
 import { parseLiveWorkerId } from "../lib/live-workers/model";
 import { pressedInAlto } from "../lib/first-open";
 import { CHAT_ENTRY } from "../lib/public-apps";
 import { knownTrash } from "../files/trash/entries";
 import { newOf } from "../files/create";
 import { miniOf, type MiniApp } from "./apps";
+import { opensHere } from "./opens";
 import { openHere } from "./wanted";
 
 /** The app here, added from the store where it isn't. Its address or its icon is the person's press for it. */
@@ -58,24 +60,33 @@ function whyNot(there: Exclude<AtHost, { file: unknown }>): string {
 /** `again`: after a try that failed. An address that names a file on a host opens that file or says why not (NotOpened): never another in its place. */
 export async function findFile(app: MiniApp, at: { file?: string; page?: string }, again = false): Promise<{ id: string; page?: string } | undefined> {
   const installed = await theApp(app);
+  /** Only what an app by itself opens (opens.ts): the frame asks the same, and would send what it refuses back here. */
+  const own = (file: LiveFile | undefined) => opensHere(app, installed, file);
+  const notOwn = () => new NotOpened(`Only your own ${app.name} opens here. Open this one in Alto.`);
   if (at.file) {
     const here = await getLiveFile(at.file);
-    if (here?.app === installed.id) return { id: here.id, page: at.page };
-    // From another device: its file goes by its LiveWorker's id there. Its host says whose app it is of: only this app's is opened, or kept here at all.
+    // A file this device has a record of, by its id here or, from another device, by its LiveWorker's id there.
+    const had = here?.app === installed.id ? here : parseLiveWorkerId(at.file) ? (await liveFilesOf(installed.id)).find((g) => g.actor === at.file && !g.actors) : undefined;
+    if (had) {
+      if (!own(had)) throw notOwn();
+      return { id: had.id, page: at.page };
+    }
+    // None yet: its host says whose app it is of, and whose file. Only this app's is opened, or kept here at all.
     if (parseLiveWorkerId(at.file)) {
-      const had = (await liveFilesOf(installed.id)).find((g) => g.actor === at.file && !g.actors);
-      if (had) return { id: had.id, page: at.page };
       const there = await fileAtHost(at.file, again);
       if (!("file" in there)) throw new NotOpened(whyNot(there));
       if (miniOf(there.file.app.did) !== app) throw new NotOpened(`This link is to a file of another app, not of ${app.name}. Open it in Alto.`);
-      // An app that is one file shows no file's name: somebody else's would pass for the person's own.
-      if (!installed.extension && there.file.role !== "owner") throw new NotOpened(`This link is to somebody else's ${app.name}. Open it in Alto.`);
-      return { id: await liveFileForLiveWorker(installed, at.file, "link", there.file.title), page: at.page };
+      if (!installed.extension && !(there.file.role === "owner" && there.file.home)) throw notOwn();
+      const id = await liveFileForLiveWorker(installed, at.file, "link", there.file.title);
+      if (there.file.home) await rememberHome(installed.bundleId, there.host, at.file);
+      return { id, page: at.page };
     }
   }
   if (!installed.extension) {
     const id = await openApp(installed.id);
-    return id ? { id, page: at.page } : undefined;
+    if (!id) return undefined;
+    if (!own(await getLiveFile(id))) throw new NotOpened(`Alto found no ${app.name} of your own to open here. Open it in Alto.`);
+    return { id, page: at.page };
   }
   const files = (await liveFilesOf(installed.id)).filter((g) => !g.actor || !knownTrash().has(g.actor));
   const last = files.sort((a, b) => (b.openedAt ?? b.createdAt) - (a.openedAt ?? a.createdAt))[0];
@@ -84,9 +95,9 @@ export async function findFile(app: MiniApp, at: { file?: string; page?: string 
 
 export const newFile = async (app: MiniApp): Promise<string | null> => newOf(await theApp(app));
 
-/** A file the app asked to open: here where it is the app's own, else in Alto. */
+/** A file the app asked to open: here where an app by itself opens it (opens.ts), else in Alto. */
 export async function openFile(app: MiniApp, id: string): Promise<void> {
   const [file, installed] = await Promise.all([getLiveFile(id), theApp(app)]);
-  if (file?.app === installed.id) openHere(id);
+  if (opensHere(app, installed, file)) openHere(id);
   else window.open(`/apps/${encodeURIComponent(id)}`, "_blank", "noopener");
 }

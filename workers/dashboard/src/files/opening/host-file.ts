@@ -14,7 +14,7 @@ import { hostClient, loadHosts } from "../../runtime/live-workers/saved-hosts";
  * "add-host": this device isn't signed in to the host. "refused": the host no longer takes this device's sign-in.
  * "unavailable": no cloud here.
  */
-export type AtHost = { file: HostFile } | { no: "sign-in" | "add-host" | "unreachable" | "refused" | "missing" | "unavailable"; host: string };
+export type AtHost = { file: HostFile; host: string } | { no: "sign-in" | "add-host" | "unreachable" | "refused" | "missing" | "unavailable"; host: string };
 
 /** `again`: after a try that failed, so who is signed in is read anew. */
 export async function fileAtHost(id: string, again = false): Promise<AtHost> {
@@ -39,5 +39,5 @@ export async function fileAtHost(id: string, again = false): Promise<AtHost> {
       return { no: status === 401 || status === 403 ? "refused" : "unreachable", host };
     }
   }
-  return file ? { file } : { no: "missing", host };
+  return file ? { file, host } : { no: "missing", host };
 }
