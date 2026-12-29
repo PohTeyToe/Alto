@@ -23,12 +23,14 @@ const SAID_NO = "The person said no. Don't try again before their next message."
 const ASKED = "The person was asked something already for this message. Say what else you would do, and go on once they write again.";
 const OUTSIDE_NEXT = "The person let you work in this file. This step goes beyond it or can't be taken back, so they are asked about it on its own: say what you would do, and do it once they write again.";
 
+/** What the person pressed: this file, always in its app, or this file and the way back to those read before. */
+export type Answer = "file" | "always" | "both";
 /** The question on screen (file-question.tsx). `file`: none for the first app a conversation makes. `sends`: what the tool sends out of the file, whole; a yes to that is for this one call and kept nowhere. */
 export interface FileQuestion extends AssistantAsk {
   id: number;
   file?: { name: string; app: string; icon?: string; appKey: string; publisher: string };
   sends?: { tool: string; what: string };
-  answer: (how: "file" | "always" | undefined) => void;
+  answer: (how: Answer | undefined) => void;
 }
 const questions = promptQueue<FileQuestion>();
 export const currentFileQuestion = questions.current;
@@ -41,7 +43,7 @@ const refused = (said: Said, signal: AbortSignal): string => {
   return SAID_NO;
 };
 /** Asks, until `signal` says that it is asked for no more, which is a no. */
-async function ask(q: Omit<FileQuestion, "id" | "answer">, signal: AbortSignal): Promise<"file" | "always" | undefined> {
+async function ask(q: Omit<FileQuestion, "id" | "answer">, signal: AbortSignal): Promise<Answer | undefined> {
   if (signal.aborted) return undefined;
   const asked = questions.ask(q);
   const { id } = questions.queued().at(-1)!;
@@ -72,7 +74,7 @@ export async function mayWorkIn({ app, file }: AppOffer, turn: Turn, tool: Assis
     if ("ask" in may) {
       const how = await ask({ ...may.ask, file: shown }, signal);
       if (!how) return refused(said, signal);
-      const done = await post({ ...call, how: may.ask.yes ? how : "on" });
+      const done = await post({ ...call, how: may.ask.yes ? (how === "always" ? "always" : "file") : "on", ...(how === "both" && may.ask.both && { both: true }) });
       if (may.ask.yes) void kept.load(true);
       if (!("ok" in done)) return CANT_CHECK;
       return tool.outside ? OUTSIDE_NEXT : undefined;
