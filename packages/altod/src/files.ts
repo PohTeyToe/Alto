@@ -1078,6 +1078,14 @@ function openFile(o: FilesOptions) {
         throw e;
       }
     }
+    const finishWake = async () => {
+      const delivering = schedules === delivery;
+      schedules = pending;
+      // Even a failed delivery can leave a wake rounded up to the gap. Restore the row's time.
+      pending.forget();
+      // Setting a wake would also cancel the retry of a failed startup read.
+      if (delivering && !stopped && !o.unarmed.has(id)) await pending.arm();
+    };
     app.post("/control/wake", async () => {
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
@@ -1109,15 +1117,11 @@ function openFile(o: FilesOptions) {
         // This instance ended under a handler, and altod may go on without it: a wake that failed is tried again (wakes.ts).
         if (end === "waiting") throw boxStopped();
         if (end instanceof NotReached) throw end.why;
-        // Replace any wake set during startup or delivery, even if pending last saw the same time.
-        schedules = pending;
-        schedules.forget();
-        await schedules.arm();
+        await finishWake();
         return new Response(null, { status: 204 });
       } catch (e) {
-        // wakes.ts wakes the file again on its own: a schedule or a cancel until then sets the wake whatever it was.
-        schedules = pending;
-        schedules.forget();
+        // If the queue can't be read either, wakes.ts still needs the original failure.
+        await finishWake().catch(() => {});
         return answer(e, "wake-failed", 500);
       } finally {
         sawCommits("after a wake");
