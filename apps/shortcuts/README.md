@@ -117,4 +117,4 @@ reports that it runs inside Alto.
 
 Build with `pnpm exec vite build -c apps/shortcuts/vite.config.ts`. The app's Vite port is 10087.
 People add it from Explore. A change on main is released by itself, or with `pnpm app publish shortcuts` (Mint signs it). See the
-[file handoff decision](ADR-file-handoff.md).
+[file handoff decision](adr-file-handoff.md).
