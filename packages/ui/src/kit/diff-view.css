@@ -39,6 +39,13 @@
 .diff del {
   color: var(--danger-ink);
 }
+.diff-note {
+  margin: 0;
+  padding: 0 16px 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-3);
+}
 .diff-lines {
   overflow: auto;
   max-height: 420px;
@@ -72,4 +79,25 @@
 }
 .diff .is-new {
   background: var(--good-soft);
+}
+.diff .is-gap td {
+  padding-block: 2px;
+  color: var(--ink-3);
+}
+.diff-more {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 16px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink-3);
+  text-align: start;
+  cursor: pointer;
+}
+.diff-more:hover {
+  color: var(--ink);
 }
