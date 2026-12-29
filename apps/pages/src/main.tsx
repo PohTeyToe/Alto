@@ -704,6 +704,25 @@ function Skill({ name, about, canEdit, onChange }: { name: string; about: string
   );
 }
 
+function MoveParents({ all, page, move }: { all: ReturnType<typeof tree>; page: Listed; move: (parent: string) => void }) {
+  const from = all.findIndex((p) => p.file.address === page.file.address);
+  let to = from + 1;
+  while (to < all.length && all[to]!.depth > all[from]!.depth) to++;
+  const family = new Set(all.slice(from, to).map((p) => p.file.actor));
+  return (
+    <>
+      <Item checked={!all.some((p) => p.file.actor === page.parent)} onSelect={() => move("")}>
+        No page
+      </Item>
+      {all.filter((p) => p.file.actor && !family.has(p.file.actor)).map((p) => (
+        <Item key={p.file.address} media={<PageMark icon={p.icon} />} checked={p.file.actor === page.parent} onSelect={() => move(p.file.actor!)}>
+          {p.title || "Untitled"}
+        </Item>
+      ))}
+    </>
+  );
+}
+
 /**
  * The person's pages, in the panel the app's own button opens, in the kit's sidebar rows: those pinned under their own
  * label, then all of them as a tree. A press opens one in its tab, and each has a menu of its own: pin it, add a page
@@ -713,23 +732,16 @@ function Skill({ name, about, canEdit, onChange }: { name: string; about: string
 function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; say: (text: string, problem?: boolean) => void }) {
   const { pages, failed, reload } = usePages();
   useEffect(reload, [reload]);
+  const all = useMemo(() => tree(pages ?? []), [pages]);
   if (!pages && failed)
     return (
       <div className="alone page-list-none" role="alert">
         <p>{failed}</p>
       </div>
     );
-  const all = tree(pages ?? []);
   const problem = (e: unknown) => (e instanceof CloudError && e.code === "cancelled" ? undefined : say(errorText(e), true));
   /** A change to a page's own (its pin, the page it is under), then the list as it is after it. */
   const change = (p: Listed, edit: Edit) => void onChange(p.file.actor!, edit).then(lists.changed, problem);
-  /** A page with the pages under it: it can be moved under none of these. */
-  const family = (p: Listed) => {
-    const from = all.findIndex((x) => x.file.address === p.file.address);
-    let to = from + 1;
-    while (to < all.length && all[to]!.depth > all[from]!.depth) to++;
-    return new Set(all.slice(from, to).map((x) => x.file.actor));
-  };
   const menu = (p: Listed) => (
     <Menu label={p.title || "Untitled"} align="end" width={200} trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
       <Item icon={PinIcon} onSelect={() => change(p, { pinned: !p.pinned })}>
@@ -739,16 +751,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
         Add subpage
       </Item>
       <Sub icon={ArrowMoveDownRightIcon} label="Move under" width={224}>
-        <Item checked={!all.some((x) => x.file.actor === p.parent)} onSelect={() => change(p, { parent: "" })}>
-          No page
-        </Item>
-        {all
-          .filter((x) => x.file.actor && !family(p).has(x.file.actor))
-          .map((x) => (
-            <Item key={x.file.address} media={<PageMark icon={x.icon} />} checked={x.file.actor === p.parent} onSelect={() => change(p, { parent: x.file.actor })}>
-              {x.title || "Untitled"}
-            </Item>
-          ))}
+        <MoveParents all={all} page={p} move={(parent) => change(p, { parent })} />
       </Sub>
       <Line />
       {/* Alto asks the person first, saying what Delete does to that file. */}
