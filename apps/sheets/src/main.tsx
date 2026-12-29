@@ -116,6 +116,7 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 ];
 
 type Pos = { r: number; c: number };
+type UndoPress = { cancel: boolean; accepted: boolean };
 /** A key as the grid's key handling reads it: a real one, or one held while rows were on their way. */
 type Key = { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; preventDefault: () => void };
 /**
@@ -320,8 +321,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   drawn.current = state;
   /** The changes, undos and redos whose answers are still to come, one behind the other. */
   const turns = useRef<Promise<unknown>>(Promise.resolve());
-  /** Redo can pair with the preceding Undo only until that Undo starts. */
-  const queuedUndo = useRef<{ paired: boolean }>(undefined);
+  /** Redo takes the latest unanswered Undo that another Redo hasn't taken. */
+  const pendingUndos = useRef<UndoPress[]>([]);
+  /** Only an immediately following Redo can cancel a cell Undo before it starts. */
+  const queuedUndo = useRef<UndoPress>(undefined);
   const [refusedSteps] = useState(() => new Set<Step>());
   const waiting = useRef(0);
 
@@ -507,17 +510,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
    */
   function replay(back: boolean) {
     if (!canEdit || hold({ do: "replay", back }) || !commit()) return;
-    const undo = back ? { paired: false } : queuedUndo.current;
-    if (!back && undo) undo.paired = true;
-    queuedUndo.current = back ? undo : undefined;
+    const undo = back ? { cancel: false, accepted: false } : undefined;
+    const pair = back ? undefined : pendingUndos.current.pop();
+    if (pair && pair === queuedUndo.current) pair.cancel = true;
+    queuedUndo.current = undo;
     inTurn(() => {
       if (queuedUndo.current === undo) queuedUndo.current = undefined;
+      if (pair && !pair.accepted) return undefined;
       const [from, to] = back ? [undos, redos] : [redos, undos];
       const step = from.current.at(-1);
-      // Only now do we know which step Undo would take back. Cancel the pair for cells so a refused Undo
-      // can't make Redo apply an unrelated edit. Row moves still run in order, since sorts can't be redone.
-      if (back && undo?.paired && step?.kind !== "cells") undo.paired = false;
-      if (undo?.paired) return undefined;
+      if (undo?.cancel && step?.kind === "cells") return undefined;
       const sheet = getState();
       if (!step || !sheet) return undefined;
       if (refusedSteps.has(step)) return undefined;
@@ -533,6 +535,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         (next) => {
           from.current = from.current.filter((s) => s !== step);
           if (next) to.current.push(next);
+          if (undo) undo.accepted = true;
         },
         (e: unknown) => {
           // A sort or a row move that the file refuses because of what happened since will be refused every time:
@@ -549,6 +552,13 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         },
       );
     });
+    if (undo) {
+      pendingUndos.current.push(undo);
+      // Answers arrive in order. An Undo that Redo hasn't already taken is first in line.
+      void turns.current.then(() => {
+        if (pendingUndos.current[0] === undo) pendingUndos.current.shift();
+      });
+    }
   }
 
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
