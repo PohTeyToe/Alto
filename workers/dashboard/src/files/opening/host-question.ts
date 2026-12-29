@@ -35,7 +35,7 @@ type Ask = Extract<HomePrompt, { question: WithoutQuestion }>;
 type Tell = Extract<HomePrompt, { opens: string }>;
 
 const prompts = promptQueue<{ id: number; app: OfApp; answer: (go: string | undefined) => void }>();
-export const currentHomePrompt = prompts.current;
+export const currentHomePrompt = prompts.current as () => HomePrompt | undefined;
 export const onHomePrompts = prompts.on;
 export const answerHomePrompt = prompts.answer;
 

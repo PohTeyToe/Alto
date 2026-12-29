@@ -1,27 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Dialog, dialogActions } from "../../components/dialog";
 import { LazyPart } from "../../components/error-boundary";
 import { AppIcon } from "../../components/app-icon";
-import { currentLimitNotice, dismissLimitNotice, onPrompts, type Prompt, type SetupNotice } from "./permissions";
-import type { InsteadPrompt } from "../capabilities/ai-instead";
-import type { OwnerPrompt } from "./owner-prompts";
-import type { DeletePrompt } from "../../files/trash/delete-question";
-import type { HomePrompt } from "../../files/opening/host-question";
-import type { AddPrompt } from "../../apps/install/add-question";
-import type { UrlInstallPrompt } from "../../apps/install/install-question";
-import { promptLayerMounted, type NetworkUpdatePrompt } from "../../apps/updates/network-question";
-import type { PressPrompt } from "./press-question";
-import { onAnyPrompt, refuse, shownPrompt, shownValue, type PromptKind } from "./prompt-kinds";
-import type { ConnectionPrompt } from "../../account/connections/connections-account";
+import { currentLimitNotice, dismissLimitNotice, onPrompts } from "./permissions";
+import { promptLayerMounted } from "../../apps/updates/network-question";
+import { onAnyPrompt, refuse, shownPrompt, shownValue, type PromptKind, type PromptValues } from "./prompt-kinds";
 import { LimitNoticeBar } from "./spend-limit";
 import { useArmed } from "../../components/use-armed";
-import type { LeavePrompt } from "../dbat/dbcr";
-import type { ConnectPrompt } from "../dbat/prompts";
 import { errorLine, noticeLine } from "../../components/looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../../agents/sessions/agent-start";
-import type { FileQuestion } from "../../agents/assistant/file-access";
 import { FileQuestionDialog } from "../../agents/assistant/file-question";
-import type { StartSheet } from "../../agents/assistant/host-calls";
 import { StartSheetDialog } from "../../agents/assistant/start-sheet";
 import { NotConfirmed } from "../../account/identity/device-key";
 import { useSetUpWords } from "../../platform/desktop/mac-app";
@@ -52,7 +40,7 @@ export function PermissionPrompts() {
       {shown && (
         // Each question is its own part: one whose dialog fails is a no, and the next one shows.
         <LazyPart key={`${shown.kind} ${(shown.value as { id?: number }).id ?? ""}`} name="question" title="Alto's question" onFail={() => refuse(shown)}>
-          <ShownDialog {...shown} />
+          <ShownDialog kind={shown.kind} value={shown.value} />
         </LazyPart>
       )}
       {limit && (
@@ -65,75 +53,28 @@ export function PermissionPrompts() {
 }
 
 /** The dialog for the question on screen, by its kind. */
-function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
-  switch (kind) {
-    case "permission": {
-      const p = value as Prompt;
-      return <PromptDialog key={p.id} prompt={p} />;
-    }
-    case "setup":
-      return <SetupDialog notice={value as SetupNotice} />;
-    case "instead": {
-      const p = value as InsteadPrompt;
-      return <InsteadDialog key={p.id} prompt={p} />;
-    }
-    case "owner": {
-      const p = value as OwnerPrompt;
-      return <OwnerDialog key={p.id} prompt={p} />;
-    }
-    case "delete": {
-      const p = value as DeletePrompt;
-      return <DeleteDialog key={p.id} prompt={p} />;
-    }
-    case "home": {
-      const p = value as HomePrompt;
-      return p.other === undefined ? <WithoutHostDialog key={p.id} prompt={p} /> : <OtherFileDialog key={p.id} prompt={p} />;
-    }
-    case "press": {
-      const p = value as PressPrompt;
-      return <PressDialog key={p.id} prompt={p} />;
-    }
-    case "add": {
-      const p = value as AddPrompt;
-      return <AddDialog key={p.id} prompt={p} />;
-    }
-    case "url-install": {
-      const p = value as UrlInstallPrompt;
-      return <UrlInstallDialog key={p.id} prompt={p} />;
-    }
-    case "connection": {
-      const p = value as ConnectionPrompt;
-      return <ConnectionDialog key={p.id} prompt={p} />;
-    }
-    case "leave": {
-      const p = value as LeavePrompt;
-      return <LeaveDialog key={p.id} prompt={p} />;
-    }
-    case "connect-host": {
-      const p = value as ConnectPrompt;
-      return <ConnectHostDialog key={p.id} prompt={p} />;
-    }
-    case "network": {
-      const p = value as NetworkUpdatePrompt;
-      return <NetworkUpdateDialog key={p.id} prompt={p} />;
-    }
-    case "assistant-file": {
-      const q = value as FileQuestion;
-      return <FileQuestionDialog key={q.id} question={q} />;
-    }
-    case "agent-start": {
-      const p = value as AgentStartPrompt;
-      return <AgentStartDialog key={p.id} prompt={p} />;
-    }
-    case "assistant-start": {
-      const p = value as StartSheet;
-      return <StartSheetDialog key={p.id} sheet={p} />;
-    }
-    case "agent-attach": {
-      const p = value as AgentAttachPrompt;
-      return <AgentAttachDialog key={p.id} prompt={p} />;
-    }
-  }
+const DIALOGS: { [K in PromptKind]: (value: PromptValues[K]) => ReactNode } = {
+  permission: (p) => <PromptDialog key={p.id} prompt={p} />,
+  setup: (notice) => <SetupDialog notice={notice} />,
+  instead: (p) => <InsteadDialog key={p.id} prompt={p} />,
+  owner: (p) => <OwnerDialog key={p.id} prompt={p} />,
+  delete: (p) => <DeleteDialog key={p.id} prompt={p} />,
+  home: (p) => (p.other === undefined ? <WithoutHostDialog key={p.id} prompt={p} /> : <OtherFileDialog key={p.id} prompt={p} />),
+  press: (p) => <PressDialog key={p.id} prompt={p} />,
+  add: (p) => <AddDialog key={p.id} prompt={p} />,
+  "url-install": (p) => <UrlInstallDialog key={p.id} prompt={p} />,
+  connection: (p) => <ConnectionDialog key={p.id} prompt={p} />,
+  leave: (p) => <LeaveDialog key={p.id} prompt={p} />,
+  "connect-host": (p) => <ConnectHostDialog key={p.id} prompt={p} />,
+  network: (p) => <NetworkUpdateDialog key={p.id} prompt={p} />,
+  "assistant-file": (q) => <FileQuestionDialog key={q.id} question={q} />,
+  "agent-start": (p) => <AgentStartDialog key={p.id} prompt={p} />,
+  "assistant-start": (p) => <StartSheetDialog key={p.id} sheet={p} />,
+  "agent-attach": (p) => <AgentAttachDialog key={p.id} prompt={p} />,
+};
+
+function ShownDialog<K extends PromptKind>(shown: { kind: K; value: PromptValues[K] }) {
+  return DIALOGS[shown.kind](shown.value);
 }
 
 /** Models and efforts to offer for each agent, by the lists' ids. Any other the agent knows can be typed. */
