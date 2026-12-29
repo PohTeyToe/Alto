@@ -28,7 +28,7 @@ import { NotReached, SCHEDULE_LIMITS, Schedules } from "../schedules/schedules";
 import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "../../files/guests/guest-id";
 import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "../../files/storage/storage-warning";
-import { HAND_OVER, HOLDS_KEYS, NO_ASK, NOT_ASKED, STILL, agentsNotice, declinedNotice, handedNotice, no, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type No } from "../../files/sharing/hand-over";
+import { HAND_OVER, HOLDS_KEYS, NO_ASK, NOT_ASKED, NOT_LEFT, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, leftNotice, no, stoppedNotice, tookBackNotice, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type Left, type No } from "../../files/sharing/hand-over";
 import { appNoticeKey, noticeRecipient, noticeText } from "../../push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "../../identity/accounts/admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
@@ -205,7 +205,7 @@ class FileGone extends Error {
 class AccessChanged extends Error {}
 
 /** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, which of an admin's changes were made to that, and what agent sessions told it that waits. */
-const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "hand-over", "hand-reserved", "handed", "hand-last", "hand-declined", "hand-links", "session-events", "turn-ended-queue", "session-ended-queue", "admin-made", "private"];
+const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "hand-over", "hand-reserved", "handed", "hand-last", "hand-declined", "hand-links", "hand-none", "hand-left", "session-events", "turn-ended-queue", "session-ended-queue", "admin-made", "private"];
 
 /** What an admin of Alto asks a file (platformAdminLook). */
 type AdminAsks = { app: string; className: string; person: string; role: AdminRole | null };
@@ -619,7 +619,7 @@ export class AppRunner extends DurableObject<Env> {
         const maker = this.#kv.get<Maker>("maker");
         // While the app doesn't start, whatever arms this: a schedule its failing onUpgrade makes, say.
         const own = at === null ? Infinity : Math.max(at, this.#kv.get<NotStarted>("not-started")?.until ?? 0);
-        const next = Math.min(own, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#pendingIndex.read()?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity);
+        const next = Math.min(own, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#pendingIndex.read()?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity, this.#kv.get<HandOver>("hand-over")?.due ?? Infinity);
         return next === Infinity ? storage.deleteAlarm() : storage.setAlarm(next);
       },
       log: (event, fields) => log(event, { app: this.#meta()?.app, ...fields }),
@@ -1729,6 +1729,8 @@ export class AppRunner extends DurableObject<Env> {
     };
     drop<string>("agreed", (u) => u === user);
     drop<string>("old-people", (u) => u === user);
+    const left = this.#kv.get<Left>("hand-left");
+    if (left?.passed.includes(user)) this.#kv.put("hand-left", { ...left, passed: left.passed.filter((u) => u !== user) } satisfies Left);
     drop<AccessEvent>("access-queue", (e) => e.user === user);
     drop<SessionEvent>("session-events", (e) => e.user === user);
     // What still asks the store about them would write them down again, here and there: once it is over, from the start.
@@ -4153,9 +4155,13 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta || !this.#isHere() || (meta.owner !== user && h?.to !== user)) return meta?.owner === user ? no("no-file", "That file is in Trash.", 404) : NO_ASK;
     const [bytes, path] = await Promise.all([this.#stored(), this.#addressPath(meta).catch(() => undefined)]);
     const cant = this.#cantHandOver();
+    const [heir] = this.#heirs();
+    const left = this.#left(user);
     return {
-      ...(h ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt } } : {}),
+      ...(h ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt, ...(h.due === undefined ? {} : { due: h.due }) } } : {}),
       ...(cant ? { cant: cant.message } : {}),
+      ...(meta.owner === user && !cant ? { whenGone: this.#kv.get("hand-none") ? { deleted: "asked" as const } : heir ? { to: heir } : { deleted: "nobody" as const } } : {}),
+      ...(left ? { left: { id: left.id, until: left.until } } : {}),
       ...(path ? { path } : {}),
       bytes,
       people: 1 + Object.keys(this.#grants().grants).length,
@@ -4242,7 +4248,19 @@ export class AppRunner extends DurableObject<Env> {
     if (how === "decline") {
       this.#kv.put("hand-declined", { ...this.#kv.get<Record<string, number>>("hand-declined"), [user]: Date.now() });
       await this.#sayHandOver(h.from, user, declinedNotice);
+    } else if (h.due !== undefined) {
+      // They had accepted, and read that it is theirs in a day.
+      await this.#sayHandOver(h.to, user, tookBackNotice);
     }
+    return { ok: true };
+  }
+
+  /** The owner says whether the file is deleted with their account, or goes to somebody on it then (#heirs). */
+  async platformHandOverWhenGone(user: string, deleted: boolean): Promise<{ ok: true } | No> {
+    if (await this.#shut()) return no("restoring", RESTORING, 503);
+    if (this.#meta()?.owner !== user) return no("forbidden", "Only the file's owner can say that.", 403);
+    if (deleted) this.#kv.put("hand-none", true);
+    else this.#kv.delete("hand-none");
     return { ok: true };
   }
 
@@ -4255,31 +4273,98 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Who is asked accepts: from the one write in here on, the file is `user`'s. `keepOpen`: they saw it is open to the web,
-   * and said it stays so.
+   * Who is asked accepts: it is theirs HAND_OVER.waitMs later (`due`), and until then either of the two can end it
+   * (platformHandOverEnd). `keepOpen`: they saw it is open to the web, and said it stays so.
    */
-  async platformHandOverAccept(user: string, id: string, keepOpen: boolean): Promise<{ ok: true } | No> {
+  async platformHandOverAccept(user: string, id: string, keepOpen: boolean): Promise<{ ok: true; due?: number } | No> {
     if (await this.#shut()) return no("restoring", RESTORING, 503);
-    // Sent again after an answer that got lost.
-    if (this.#kv.get("hand-last") === id && this.#meta()?.owner === user) return { ok: true };
+    const refused = (): No | undefined => {
+      const h = this.#handOver();
+      return h?.id === id && h.to === user ? this.#cantHandOver() : NO_ASK;
+    };
+    const first = refused();
+    // Sent again after an answer that got lost, and it is theirs since.
+    if (first) return this.#kv.get("hand-last") === id && this.#meta()?.owner === user ? { ok: true } : first;
+    const was = this.#handOver()!;
+    if (was.due !== undefined) return { ok: true, due: was.due };
+    // What would stop it when it is due, they read now. Nothing is kept for them until then.
+    const meta = this.#meta()!;
+    if (!(await this.#mayTakeOver(user))) return no("cant-take", "Your account is being closed, so it can't take files over.");
+    if (((await this.#store(meta.app).ownedCount(user)) as number) >= LIMITS.liveWorkersPerUser) return no("quota", full(), 507);
+    const over = await this.#wontFit(user);
+    if (over) return over;
+    const again = refused();
+    if (again) return again;
+    const h = this.#handOver()!;
+    if (h.due !== undefined) return { ok: true, due: h.due };
+    const due = Date.now() + HAND_OVER.waitMs;
+    const expiresAt = due + HAND_OVER.askMs;
+    this.#kv.put("hand-over", { ...h, due, expiresAt, ...(keepOpen ? { keepOpen: true as const } : {}) } satisfies HandOver);
+    await this.#wakeForHandOver();
+    await this.ctx.exports.Inbox.getByName(user).dueHandOver(meta.app, this.#id(meta), id, due, expiresAt);
+    await this.#sayHandOver(h.from, user, acceptedNotice);
+    log("hand-over-accepted", { app: meta.app });
+    return { ok: true, due };
+  }
+
+  /** Wakes the file by when an accepted hand-over is due (alarm). Without one it does nothing. */
+  async #wakeForHandOver(): Promise<void> {
+    const due = this.#handOver()?.due;
+    if (due === undefined) return;
+    const set = await this.ctx.storage.getAlarm();
+    if (set !== null && set <= due) return;
+    this.#schedulesOnce?.forget();
+    await this.ctx.storage.setAlarm(due);
+  }
+
+  /** The accepted hand-over that is due by now: done, tried again soon, or given up, which both hear. */
+  async #handOverDue(): Promise<void> {
+    const h = this.#handOver();
+    if (h?.due === undefined || Date.now() < h.due) return;
+    const again = (): void => {
+      const now = this.#handOver();
+      if (now?.id === h.id) this.#kv.put("hand-over", { ...now, due: Date.now() + HAND_OVER.againMs } satisfies HandOver);
+    };
+    // Its owner's account is shut, and about to be deleted: whoever deletes it says what becomes of the file (platformPassOn).
+    const shut: boolean = await this.ctx.exports.Directory.getByName("all").standing(h.from, null).then((s: string | undefined) => s === "closed", () => true);
+    if (shut) return again();
+    const r = await this.#takeOver(h.to, h.id, h.keepOpen === true).catch((e: unknown): No => (log("hand-over-due-error", { message: e instanceof Error ? e.message : String(e) }), STILL));
+    if ("ok" in r) return;
+    if (r.status === 503) return again();
+    if (this.#handOver()?.id !== h.id) return;
+    this.#dropHandOver(this.#meta()!);
+    await Promise.all([this.#sayHandOver(h.from, h.to, (f, who) => stoppedNotice(f, who, "It couldn't be taken over. It's still yours.")), this.#sayHandOver(h.to, h.from, (f, who) => stoppedNotice(f, who, r.message))]);
+  }
+
+  /** The ask `id` that `user` accepted is carried out. */
+  #takeOver(user: string, id: string, keepOpen: boolean): Promise<{ ok: true } | No> {
+    return this.#give(user, id, keepOpen, () => {
+      const h = this.#handOver();
+      return h?.id === id && h.to === user ? this.#cantHandOver() : NO_ASK;
+    });
+  }
+
+  /**
+   * From the one write in here on, the file is `user`'s, unless `refused` says why not, asked first and again right before
+   * that write. `left`: nobody handed it over (#changeOwner).
+   */
+  async #give(user: string, id: string, keepOpen: boolean, refused: () => No | undefined, left?: { why: "closed" | "passed"; passed: string[] }): Promise<{ ok: true } | No> {
     if (this.#accepting) return STILL;
     this.#accepting = true;
     try {
-      const refused = (): No | undefined => {
-        const h = this.#handOver();
-        return h?.id === id && h.to === user ? this.#cantHandOver() : NO_ASK;
-      };
       const first = refused();
       if (first) return first;
       const meta = this.#meta()!;
       if (!(await this.#mayTakeOver(user))) return no("cant-take", "Your account is being closed, so it can't take files over.");
       if (((await this.#store(meta.app).ownedCount(user)) as number) >= LIMITS.liveWorkersPerUser) return no("quota", full(), 507);
-      const over = await this.#reserve(meta, user);
+      // Nobody asked them: a file that doesn't fit leaves no notice of their storage (Workspace storageSet).
+      const over = (left && (await this.#wontFit(user))) || (await this.#reserve(meta, user));
       if (over) return over;
       let taken = false;
       try {
-        // Owning it is a yes to the app, and its people, knowing who they are, as sharing one is.
-        await this.#agree(user);
+        // Owning it is a yes to the app, and its people, knowing who they are, as sharing one is. Who never pressed gave
+        // none: theirs is the Keep (platformHandOverLeft), or the app's own question.
+        if (!left) await this.#agree(user);
         const named = await this.#named(meta);
         const until = Date.now() + HAND_OVER.settleMs;
         while (this.#ownerCalls > 0) {
@@ -4289,7 +4374,7 @@ export class AppRunner extends DurableObject<Env> {
         // Nothing awaits from here until it is written (#changeOwner).
         const again = refused();
         if (again) return again;
-        this.#changeOwner(user, id, named, keepOpen);
+        this.#changeOwner(user, id, named, keepOpen, left);
         taken = true;
         // Everything open was let in under the owner before. These two's sockets close first, with the code that has their
         // pages ask for their role; then the app starts anew, which knew its owner as it started, and ends all others.
@@ -4306,6 +4391,93 @@ export class AppRunner extends DurableObject<Env> {
     } finally {
       this.#accepting = false;
     }
+  }
+
+  /**
+   * Who gets the file when its owner's account closes and it is still theirs: its editors, who has been on it longest
+   * first (in any role: "ever"), without who declined it or is in `not`. None when its owner said it is deleted with
+   * them, or it can't be handed over. Every editor counts, put on with a press of theirs or without (#linked): the owner
+   * named each. If a file can ever be shared with a whole organization, who has it only that way must not inherit.
+   */
+  #heirs(not: readonly string[] = []): string[] {
+    if (this.#kv.get("hand-none") || this.#cantHandOver()) return [];
+    const declined = this.#kv.get<Record<string, number>>("hand-declined") ?? {};
+    const ever = this.#ever();
+    return Object.entries(this.#grants().grants)
+      .filter(([user, role]) => role === "editor" && !(user in declined) && !not.includes(user))
+      .map(([user]) => user)
+      .sort((a, b) => (ever[a] ?? Infinity) - (ever[b] ?? Infinity) || (a < b ? -1 : 1));
+  }
+
+  /** The file goes from `from`, whose it is, to the first of #heirs who can take it. Throws while something is being done in it. */
+  async #passOn(from: string, not: string[], why: "closed" | "passed"): Promise<{ to: string } | { none: true }> {
+    // It can't say just now (no build runs in it yet): that isn't "nobody".
+    const cant = this.#cantHandOver();
+    if (cant?.status === 503) throw new Error(cant.message);
+    for (const to of this.#heirs(not)) {
+      const r = await this.#give(to, randomId(16), false, () => (this.#isHere() && this.#meta()!.owner === from && this.#heirs(not).includes(to) ? undefined : no("changed", "The file changed meanwhile.")), { why, passed: not });
+      if ("ok" in r) return { to };
+      if (r.status === 503) throw new Error(r.message);
+      // Their account is closing, or the file doesn't fit: the next.
+    }
+    return { none: true };
+  }
+
+  /**
+   * Its owner's account is deleted (operator.ts), and the file is still theirs and not in Trash: it goes to who accepted
+   * it, else to an editor (#passOn). Answers who has it now; `none` when nobody could take it, and it is deleted with the
+   * rest. Everything else has heard whose it is by then. Throws while it can't: asked again, it goes on.
+   */
+  async platformPassOn(owner: string): Promise<{ to: string } | { none: true }> {
+    await this.#notRestoring();
+    const meta = this.#meta();
+    if (!meta || meta.forking) return { none: true };
+    if (meta.owner === owner) {
+      if (!this.#isHere()) return { none: true };
+      const h = this.#handOver();
+      const taken = h?.due === undefined ? undefined : await this.#takeOver(h.to, h.id, h.keepOpen === true);
+      if (taken && !("ok" in taken) && taken.status === 503) throw new Error(taken.message);
+      if (!(taken && "ok" in taken)) {
+        // Who was asked and didn't answer is asked no more: it is somebody's without an answer now, or gone.
+        this.#dropHandOver(meta);
+        const passed = await this.#passOn(owner, [], "closed");
+        if ("none" in passed) return passed;
+      }
+    }
+    if (this.#kv.get("handed")) await this.#tellOwner();
+    return { to: this.#meta()!.owner };
+  }
+
+  /** What the file keeps of having come to `user` as its owner's account closed, while they can still pass it on. */
+  #left(user: string): Left | undefined {
+    const left = this.#kv.get<Left>("hand-left");
+    return left && this.#isHere() && left.to === user && this.#meta()!.owner === user && left.until > Date.now() ? left : undefined;
+  }
+
+  /** Who got the file as its owner's account closed keeps it, or passes it on to the next editor who can take it. */
+  async platformHandOverLeft(user: string, id: string, how: "keep" | "pass-on"): Promise<{ ok: true } | No> {
+    if (await this.#shut()) return no("restoring", RESTORING, 503);
+    const left = this.#left(user);
+    if (left?.id !== id) return NOT_LEFT;
+    const meta = this.#meta()!;
+    if (how === "pass-on") {
+      const passed = await this.#passOn(user, [...left.passed, user], "passed").catch((): No => STILL);
+      if ("error" in passed) return passed;
+      if ("none" in passed) return no("nobody", "Nobody else on it can take it. It stays yours: if nobody needs it, move it to Trash.");
+    } else {
+      // Their yes to the app, and its people, knowing who they are, as an owner's is (#give).
+      await this.#agree(user);
+      if (this.#left(user)?.id === id) this.#kv.delete("hand-left");
+    }
+    await this.ctx.exports.Inbox.getByName(user).dropHandOver(meta.app, this.#id(meta), id);
+    return { ok: true };
+  }
+
+  /** Why the file doesn't fit in `user`'s storage as that is now. Nothing is kept for them. */
+  async #wontFit(user: string): Promise<No | undefined> {
+    const bytes = await this.#stored();
+    const use: StorageUse = await this.ctx.exports.Workspace.getByName(user).storage(user, "files");
+    return use.limit !== null && use.used + bytes > use.limit ? no("quota", `This file needs ${amount(bytes)}. You have ${amount(Math.max(0, use.limit - use.used))} left.`, 507) : undefined;
   }
 
   /** `user`'s storage takes the file, before it is theirs. Kept first: cut off, #tellOwner gives it back. */
@@ -4332,7 +4504,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** The one write: whose it is, and all that goes with it. Nothing here awaits; what is open is its caller's to end. */
-  #changeOwner(user: string, id: string, named: DriveFile | null, keepOpen: boolean) {
+  #changeOwner(user: string, id: string, named: DriveFile | null, keepOpen: boolean, left?: { why: "closed" | "passed"; passed: string[] }) {
     const kv = this.#kv;
     const meta = this.#meta()!;
     const from = meta.owner;
@@ -4354,6 +4526,7 @@ export class AppRunner extends DurableObject<Env> {
       from,
       to: user,
       at: Date.now(),
+      ...(left ? { left: left.why } : {}),
       ...(named ? { name: named.name, named: named.named === true } : {}),
       connections: Object.keys(bound).filter((c) => bound[c] === from),
       invited: Object.keys(kv.get<InviteRecords>("invites") ?? {}),
@@ -4363,7 +4536,10 @@ export class AppRunner extends DurableObject<Env> {
     kv.put("hand-last", id);
     // The flows of a sign-in the owner before began, and what was said of their storage.
     for (const [key] of [...kv.list({ prefix: "oauth-" })]) kv.delete(key);
-    for (const key of ["invites", "hand-over", "hand-reserved", "hand-declined", "maker", "stored-full", "storage-warned", "refused:attachment", "refused:database", "schedules-held"]) kv.delete(key);
+    // Nobody asked them: they may pass it on (platformHandOverLeft).
+    if (left) kv.put("hand-left", { id, to: user, until: Date.now() + HAND_OVER.leftMs, passed: left.passed } satisfies Left);
+    else kv.delete("hand-left");
+    for (const key of ["invites", "hand-over", "hand-reserved", "hand-declined", "hand-none", "maker", "stored-full", "storage-warned", "refused:attachment", "refused:database", "schedules-held"]) kv.delete(key);
     const at = Date.now();
     this.#queueAccess({ type: "role", user: from, role: "editor", rev: this.#bump(), at });
     this.#queueAccess({ type: "role", user, ...(was ? { was } : {}), rev: this.#bump(), at });
@@ -4430,7 +4606,10 @@ export class AppRunner extends DurableObject<Env> {
       const handles: Record<string, string> = await x.Directory.getByName("all").handlesOf([to, last.from]);
       const who = (id: string) => ({ id, handle: handles[id] ?? null });
       const about = { app: meta.app, file, title: kept?.name, at: last.at };
-      await inbox(to).add(yoursNotice(about, who(last.from)));
+      // Its owner's account closed: the notice names nobody, and Home asks whether they keep it.
+      const passable = last.left ? this.#left(to) : undefined;
+      if (passable) await inbox(to).addLeft({ id: passable.id, from: "", to, at: last.at, expiresAt: passable.until, app: meta.app, file, ...(kept?.name ? { title: kept.name } : {}), left: last.left! });
+      await inbox(to).add(last.left ? leftNotice(about, last.left) : yoursNotice(about, who(last.from)));
       await Promise.all(formers.map((user) => inbox(user).add(handedNotice(about, who(to)))));
       const others = [...new Set(all.flatMap((h) => h.agents))].filter((user) => user !== to && !formers.includes(user));
       await Promise.all(others.map((user) => inbox(user).add(agentsNotice(about, who(to)))));
@@ -5975,9 +6154,11 @@ export class AppRunner extends DurableObject<Env> {
       within(INDEX_SEND_MS, Promise.all(entries.map((what) => this.#indexed(meta, what)))).catch(() => {}),
     );
     if (Date.now() >= (this.#kv.get<number>("sockets-until") ?? Infinity)) await this.#closeExpired();
+    await this.#handOverDue();
     await this.#woken();
     // Whatever wake that left, or none.
     await this.#wakeForIndex();
+    await this.#wakeForHandOver();
     await this.#wakeForSockets();
   }
 

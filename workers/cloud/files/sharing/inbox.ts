@@ -123,6 +123,15 @@ export class Inbox extends DurableObject<Env> {
     this.#keepHandOvers([ask, ...rest]);
     return true;
   }
+  /** The ask was accepted: Home says from when the file is theirs. */
+  dueHandOver(app: string, file: string, id: string, due: number, expiresAt: number) {
+    const all = this.ctx.storage.kv.get<HandOverAsk[]>("hand-overs") ?? [];
+    if (all.some((a) => a.app === app && a.file === file && a.id === id)) this.ctx.storage.kv.put("hand-overs", all.map((a) => (a.app === app && a.file === file && a.id === id ? { ...a, due, expiresAt } : a)));
+  }
+  /** A file that is theirs already, as its owner's account closed (`left`): Home asks whether they keep it. Never refused: it says what is. */
+  addLeft(left: HandOverAsk) {
+    this.#keepHandOvers([left, ...this.handOvers().filter((a) => !(a.app === left.app && a.file === left.file))]);
+  }
   /** Takes out that ask alone: another for the same file may have come since. */
   dropHandOver(app: string, file: string, id: string) {
     const all = this.ctx.storage.kv.get<HandOverAsk[]>("hand-overs") ?? [];
@@ -132,9 +141,11 @@ export class Inbox extends DurableObject<Env> {
   #keepHandOvers(asks: HandOverAsk[]) {
     const was = this.ctx.storage.kv.get<HandOverAsk[]>("hand-overs") ?? [];
     this.ctx.storage.kv.put("hand-overs", asks);
-    for (const from of new Set([...was, ...asks].map((a) => a.from))) {
-      const theirs = asks.filter((a) => a.from === from);
-      if (theirs.length === was.filter((a) => a.from === from).length && theirs.every((a) => was.some((w) => w.id === a.id))) continue;
+    // One that says a file is theirs already (`left`) has its own notice, from the file.
+    const asked = (list: HandOverAsk[], from: string) => list.filter((a) => a.from === from && !a.left);
+    for (const from of new Set([...was, ...asks].filter((a) => !a.left).map((a) => a.from))) {
+      const theirs = asked(asks, from);
+      if (theirs.length === asked(was, from).length && theirs.every((a) => was.some((w) => w.id === a.id))) continue;
       if (theirs.length) this.add(askNotice(from, theirs));
       else this.remove(askNoticeKey(from));
     }
@@ -236,7 +247,7 @@ export class Inbox extends DurableObject<Env> {
     const apps = this.pushApps();
     const held = new Set<string>();
     const invites = new Map(this.invites().map(({ app, id }) => [inviteNoticeKey(app, id), { app, id }]));
-    const asks = new Set(this.handOvers().map((a) => askNoticeKey(a.from)));
+    const asks = new Set(this.handOvers().filter((a) => !a.left).map((a) => askNoticeKey(a.from)));
     const out: Notice[] = (this.ctx.storage.kv.get<Notice[]>("admin-notices") ?? []).map(({ person: _, ...n }) => ({ ...n, own: true, unseen: true }));
     for (const { person: _, ...n } of this.ctx.storage.kv.get<Notice[]>("list") ?? []) {
       const policy = apps[n.app];

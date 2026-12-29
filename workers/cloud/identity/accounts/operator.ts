@@ -9,9 +9,11 @@
 //   cancel { user }
 //   due    {}                   every account asked for, with its dates
 //   lock   { user, by }         after the 30 days: shuts the account out
-//   run    { user, all, by, at?, unlist?, skip? }   deletes the next part, and answers { did, failed, next }: call again with at: next
+//   run    { user, all, by, at?, unlist?, skip?, abuse? }   deletes the next part, and answers { did, failed, next }: call again with at: next
 //                               until null. Safe to stop and start over: each part looks at what is still there. `skip`: what
-//                               failed, as it was named, to leave out for good
+//                               failed, as it was named, to leave out for good. `abuse`: we close the account ourselves, and
+//                               no file of theirs passes to somebody on it (hand-over.ts). Kept in the closing's record from the first
+//                               run that says it: one started again without it passes nothing on either
 //   told   { user, gone? }       the person was told which sign-ins weren't ended: the record's list of them goes; `gone`:
 //                               what was left out too, deleted by hand meanwhile
 //   reopen { user, by }         lets a deleted account in again, empty
@@ -50,8 +52,12 @@ type All = Record<(typeof ALL)[number], string[]>;
 
 interface AppPlan {
   app: string;
-  /** Theirs, in Trash too: deleted. `handOver`: somebody is asked to take it over and hasn't answered (hand-over.ts), or the file didn't say. */
-  files: (StoreAbout["owned"][number] & { called?: string; handOver?: "waits" | "unknown" })[];
+  /**
+   * Theirs, in Trash too: deleted, but for one that passes to somebody on it (hand-over.ts). `handOver`: somebody is asked to take
+   * it over and hasn't answered, or accepted and it isn't theirs yet, or the file didn't say. `passes`: who gets it if nobody
+   * took it over by then, by their handle, else their id.
+   */
+  files: (StoreAbout["owned"][number] & { called?: string; handOver?: "waits" | "accepted" | "unknown"; passes?: string })[];
   /** Other people's they are on: they leave them. */
   shared: number;
 }
@@ -189,7 +195,9 @@ export class Operator extends WorkerEntrypoint<Env> {
         if (!b!.at) await this.#check(await this.#plan(user, ids, { skip }), ids, unlist, skip);
         const at = (b!.at ?? { part: PARTS[0] }) as At;
         if (!PARTS.includes(at.part)) return fail("bad-request", "No such part.", 400);
-        const r = await this.#run(user, ids, at, unlist, by, skip);
+        if (b!.abuse === true) await this.#dir.closingAbuse(user);
+        const abuse = ((await this.#dir.closingOf(user)) as Closing | null)?.abuse !== false;
+        const r = await this.#run(user, ids, at, unlist, by, skip, this.env.ALTO_HAND_OVER === "1" && !abuse);
         log("closing-run", { part: at.part, did: r.did.length, ...(r.failed.length ? { failed: r.failed.length } : {}) });
         return json(r);
       }
@@ -324,8 +332,10 @@ export class Operator extends WorkerEntrypoint<Env> {
     });
     await each(apps.flatMap((a) => a.files.filter((f) => f.people > 0 && f.deleted === undefined).map((f) => ({ app: a.app, f }))), async ({ app, f }) => {
       const look: HandOverLook | No = await within(async () => (await appRunner(x, await storageDid(x, app), f).platformHandOverLook(user)) as HandOverLook | No).catch((): No => ({ error: "silent", message: "", status: 503 }));
-      if ("ask" in look && look.ask) f.handOver = "waits";
+      if ("ask" in look && look.ask) f.handOver = look.ask.due === undefined ? "waits" : "accepted";
       else if ("error" in look) f.handOver = "unknown";
+      const to = "ask" in look && look.ask?.due !== undefined ? look.ask.to : "whenGone" in look && look.whenGone && "to" in look.whenGone ? look.whenGone.to : undefined;
+      if (to && this.env.ALTO_HAND_OVER === "1") f.passes = ((await this.#dir.handleOf(to)) as string | null) ?? to;
     });
     const published: Plan["published"] = [];
     for (const [store, at] of this.#stores(user, slug)) {
@@ -362,11 +372,12 @@ export class Operator extends WorkerEntrypoint<Env> {
     if (await readShut(this.env.BLOBS)) throw new Error("Nothing was deleted. A file is being restored (RESTORE.md), and may be one of theirs: finish that first.");
   }
 
-  async #run(user: string, all: All, at: At, unlist: boolean, by: string, skip: ReadonlySet<string>): Promise<{ did: string[]; failed: string[]; next: At | null }> {
+  async #run(user: string, all: All, at: At, unlist: boolean, by: string, skip: ReadonlySet<string>, passOn: boolean): Promise<{ did: string[]; failed: string[]; next: At | null }> {
     const x = this.#x;
     const did: string[] = [];
     const failed: string[] = [];
     const to = (next: Omit<At, "failed"> | null) => ({ did, failed, next: next && { ...next, failed: (at.failed ?? 0) + failed.length } });
+    const handle = async (id: string) => (((await this.#dir.handleOf(id)) as string | null)?.replace(/^/, "@") ?? id);
     const following = PARTS[PARTS.indexOf(at.part) + 1];
     const next = following ? { part: following } : null;
 
@@ -396,8 +407,19 @@ export class Operator extends WorkerEntrypoint<Env> {
         for (const f of about.owned.filter((f) => !skip.has(nameOf(app!, f)))) {
           if (gone === BATCH) return to({ part: "files" });
           try {
-            // As Trash's own purge (AppStore.purge): the file, its attachments, invites, connections and sign-ins, then its rows.
             const place = nameOf(app!, f);
+            // One an editor is on goes to them, if it can (hand-over.ts): the file itself says, not the store's count of its
+            // people, which may be behind. They leave it in the next part, as any file of other people's. Never deleted after
+            // that: it refuses a purge for anybody but its owner.
+            if (passOn) {
+              const passed: { to: string } | { none: true } = await within(() => appRunner(x, app!, f).platformPassOn(user), PURGE_MS);
+              if ("to" in passed) {
+                did.push(`file ${place}: NOT DELETED, it is ${await handle(passed.to)}'s now`);
+                gone++;
+                continue;
+              }
+            }
+            // As Trash's own purge (AppStore.purge): the file, its attachments, invites, connections and sign-ins, then its rows.
             await this.#dir.closingEnding(user, place);
             const purged: Purged | null = await within(() => appRunner(x, app!, f).platformPurgeOf(user), PURGE_MS);
             // Null: an earlier run had it gone, and wrote down what it knew.

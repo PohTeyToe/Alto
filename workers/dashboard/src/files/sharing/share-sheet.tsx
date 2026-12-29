@@ -32,7 +32,7 @@ import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type S
 import { AGENT_VIA, type AgentVia } from "../../../../../packages/protocol/src/agent-scopes";
 import { Avatar } from "../../components/avatar";
 import { Dialog, dialogActions } from "../../components/dialog";
-import { HandOverDialog } from "./hand-over-dialogs";
+import { HandOverDialog, dueAt } from "./hand-over-dialogs";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { Icon } from "../../components/icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
@@ -503,7 +503,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
                   <span className={sharingWho}>
                     <span className={sharingName} translate="no">{name}</span>
                     {p?.name && p.handle && p.name !== p.handle && <small translate="no">@{p.handle}</small>}
-                    {asked && <small>Asked to take the file over, until {day(asked.expiresAt)}</small>}
+                    {asked && <small>{asked.due === undefined ? `Asked to take the file over, until ${day(asked.expiresAt)}` : `Accepted. Theirs on ${dueAt(asked.due)}`}</small>}
                   </span>
                   {asked && state.isOwner && (
                     <button type="button" className={sharingSecondary} disabled={busy} onClick={() => takeBack(asked.id, name)}>
@@ -680,7 +680,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
           to={handing}
           onClose={() => setHanding(undefined)}
           onAsked={() => {
-            setNote(`Asked ${nameOf(handing)}. The file stays yours until they accept.`);
+            setNote(`Asked ${nameOf(handing)}. The file stays yours until a day after they accept.`);
             void read().then(setState, () => {});
           }}
         />

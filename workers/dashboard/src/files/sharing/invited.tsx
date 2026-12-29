@@ -4,7 +4,7 @@ import { useArmed } from "../../components/use-armed";
 import { answerInvite, INVITE_ANSWERED, invites, type Invite } from "./invitations";
 import { dropLiveWorkersCache } from "../../runtime/live-workers/cache";
 import { ghostButton } from "../../components/button";
-import { TakeOverDialog, useHandOverAsks } from "./hand-over-dialogs";
+import { LeftDialog, TakeOverDialog, dueAt, useHandOverAsks } from "./hand-over-dialogs";
 import type { HandOverAsk } from "./hand-over";
 import { Name } from "../../components/file-name";
 
@@ -39,7 +39,7 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const keyOf = (i: Invite) => `${i.app} ${i.id}`;
   // Files somebody asks them to take over (hand-over.ts), above the invites.
-  const [asks, answeredAsk] = useHandOverAsks(account === "signed-in", visit);
+  const [asks, answeredAsk, acceptedAsk] = useHandOverAsks(account === "signed-in", visit);
   const [taking, setTaking] = useState<HandOverAsk>();
 
   useEffect(() => {
@@ -109,7 +109,11 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
                 <span className="file-row-text min-w-0 grid">
                   <span className="file-row-title overflow-hidden text-ellipsis whitespace-nowrap text-ui font-normal">{a.title ? <Name>{title}</Name> : title}</span>
                   <span className="file-row-meta overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">
-                    {a.byHandle ? `@${a.byHandle}` : "Someone"} wants to hand this file over to you
+                    {a.left
+                      ? `Yours now: its owner ${a.left === "passed" ? "passed it on" : "closed their account"}`
+                      : a.due !== undefined
+                        ? `Yours on ${dueAt(a.due)}, from ${a.byHandle ? `@${a.byHandle}` : "its owner"}`
+                        : `${a.byHandle ? `@${a.byHandle}` : "Someone"} wants to hand this file over to you`}
                   </span>
                 </span>
               </span>
@@ -151,12 +155,24 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
           );
         })}
       </ul>
-      {taking && (
+      {taking?.left && (
+        <LeftDialog
+          ask={taking}
+          onClose={() => setTaking(undefined)}
+          onAnswered={() => {
+            answeredAsk(taking);
+            dropLiveWorkersCache(taking.app);
+          }}
+        />
+      )}
+      {taking && !taking.left && (
         <TakeOverDialog
           ask={taking}
           onClose={() => setTaking(undefined)}
           onDeclined={() => answeredAsk(taking)}
-          onTaken={() => {
+          onTaken={(due) => {
+            // Theirs a day later: until then the row says when, and they can still stop it.
+            if (due !== undefined) return acceptedAsk(taking, due);
             answeredAsk(taking);
             dropLiveWorkersCache(taking.app);
           }}

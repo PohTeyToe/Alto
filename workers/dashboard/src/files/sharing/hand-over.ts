@@ -26,6 +26,10 @@ export interface HandOverAsk {
   title?: string;
   at: number;
   expiresAt: number;
+  /** They accepted, and it is theirs then. */
+  due?: number;
+  /** Theirs already, as its owner's account was closed, or who got it so passed it on: to keep, or to pass on. */
+  left?: "closed" | "passed";
 }
 export interface FilePerson {
   id: string;
@@ -72,7 +76,12 @@ export const takeBackHandOver = (f: OwnedFile, id: string) => press<{ ok: true }
 export const declineHandOver = (a: HandOverAsk) => press<{ ok: true }>(a, { op: "decline", id: a.id });
 /** They would take it after all: the owner hears so, and can ask them again. */
 export const wouldTakeOver = (f: Pick<OwnedFile, "app" | "file">) => press<{ ok: true }>(f, { op: "willing" });
-export const acceptHandOver = (a: HandOverAsk, keepOpen: boolean) => press<{ ok: true }>(a, { op: "accept", id: a.id, ...(keepOpen ? { keepOpen } : {}) });
+/** `due`: when it is theirs. */
+export const acceptHandOver = (a: HandOverAsk, keepOpen: boolean) => press<{ ok: true; due?: number }>(a, { op: "accept", id: a.id, ...(keepOpen ? { keepOpen } : {}) });
+/** The owner says what becomes of the file when their account closes and nobody took it over: deleted, or to an editor of it. */
+export const whenGoneHandOver = (f: OwnedFile, deleted: boolean) => press<{ ok: true }>(f, { op: "when-gone", deleted });
+/** Who got a file as its owner's account closed keeps it, or passes it on to the next editor. */
+export const answerLeft = (a: HandOverAsk, how: "keep" | "pass-on") => press<{ ok: true }>(a, { op: how, id: a.id });
 
 /** Who is on the file, its owner first. */
 export const filePeople = (f: Pick<OwnedFile, "app" | "file">): Promise<FilePerson[]> => shareCall<{ people: FilePerson[] }>({ did: f.app }, f.file, "_people").then((r) => r.people);

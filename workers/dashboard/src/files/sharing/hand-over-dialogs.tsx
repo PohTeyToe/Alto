@@ -5,7 +5,7 @@ import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
 import { amount } from "../../../../cloud/files/storage/person-storage";
 import { appWithBundleId } from "../../apps/records/store";
 import { useAccount } from "../../account/session";
-import { acceptHandOver, askHandOver, declineHandOver, filePeople, handOvers, lookHandOver, sharedFilesOwned, takeBackHandOver, type FilePerson, type HandOverAsk, type HandOverLook, type OwnedFile } from "./hand-over";
+import { acceptHandOver, answerLeft, askHandOver, declineHandOver, filePeople, handOvers, lookHandOver, sharedFilesOwned, takeBackHandOver, whenGoneHandOver, type FilePerson, type HandOverAsk, type HandOverLook, type OwnedFile } from "./hand-over";
 import { initials } from "./link-access";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { Avatar } from "../../components/avatar";
@@ -18,6 +18,8 @@ const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** What a file takes of somebody's storage. */
 const size = (bytes: number) => (bytes < 1024 ** 2 ? "less than 1 MB" : amount(bytes));
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+/** When an accepted hand-over takes effect: "Dec 30, 10:40 AM". */
+export const dueAt = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 /** Their handle, which they can't make up, else their name. */
 const called = (p: FilePerson | undefined) => (p?.handle ? `@${p.handle}` : (p?.name ?? "Someone"));
 
@@ -63,7 +65,7 @@ export function HandOverDialog({ file, to: given, onClose, onAsked }: { file: Ow
       onCancel={(e) => busy && e.preventDefault()}
       onClose={onClose}
       heading={`Hand over ${file.title}?`}
-      description={person && !cant && <p>{who} has to accept. Then the file is theirs: it counts toward their storage, and they decide who is on it. You stay as an editor. You can take it back until they accept.</p>}
+      description={person && !cant && <p>{who} has to accept. A day later the file is theirs: it counts toward their storage, and they decide who is on it. You stay as an editor. Until then, either of you can stop it.</p>}
       actions={
         <>
           <button className={ghostButton} autoFocus disabled={busy}>
@@ -145,6 +147,7 @@ export function SharedFilesOwned() {
   const read = useCallback(async (f: OwnedFile) => {
     const r: Row = await Promise.all([lookHandOver(f), filePeople(f)]).then(([look, people]) => ({ look, people }), (e: unknown) => ({ error: said(e) }));
     setRows((all) => ({ ...all, [f.file]: r }));
+    return r;
   }, []);
   useEffect(() => {
     if (!user) return;
@@ -169,32 +172,73 @@ export function SharedFilesOwned() {
   if (!files?.length) return null;
   const back = (f: OwnedFile, id: string) => {
     setBusy(f.file);
-    void takeBackHandOver(f, id).then(() => read(f), (e: unknown) => setRows((all) => ({ ...all, [f.file]: { error: said(e) } }))).finally(() => setBusy(undefined));
+    // Read again whatever came of it: over by itself meanwhile (declined, say), it is as taken back.
+    void takeBackHandOver(f, id)
+      .then(() => undefined, said)
+      .then(async (failed) => {
+        const now = await read(f);
+        if (failed && !("look" in now && now.look.ask?.id !== id)) setRows((all) => ({ ...all, [f.file]: { error: failed } }));
+      })
+      .finally(() => setBusy(undefined));
+  };
+  const whenGone = (f: OwnedFile, deleted: boolean) => {
+    setBusy(f.file);
+    void whenGoneHandOver(f, deleted)
+      .then(() => read(f), (e: unknown) => setRows((all) => ({ ...all, [f.file]: { error: said(e) } })))
+      .finally(() => setBusy(undefined));
   };
   return (
     <section className="mt-4 text-foreground" aria-labelledby="shared-files-owned">
       <h3 id="shared-files-owned" className="m-0 text-ui font-book">Shared files you own</h3>
-      <p className="text-muted-foreground">These go for everyone when your account closes. Hand over the ones others still need.</p>
+      <p className="text-muted-foreground">
+        When your account closes, each goes to whoever took it over. If nobody did, it goes to an editor who can take it, whoever has been on it longest first, and they can pass it on. Otherwise it is deleted.
+      </p>
       <ul className="list-none! pl-0! mt-1 max-h-[40dvh] overflow-y-auto" aria-label="Shared files you own">
         {files.map((f) => {
           const r = rows[f.file];
-          const ask = r && "look" in r ? r.look.ask : undefined;
-          const others = r && "people" in r ? r.people.length - 1 : 0;
+          const look = r && "look" in r ? r.look : undefined;
+          const ask = look?.ask;
+          const name = (id: string) => called(r && "people" in r ? r.people.find((p) => p.id === id) : undefined);
+          const gone = look?.whenGone;
+          const says = !r
+            ? "…"
+            : "error" in r
+              ? r.error
+              : ask
+                ? ask.due !== undefined
+                  ? `${name(ask.to)} accepted. It's theirs on ${dueAt(ask.due)}`
+                  : `Waiting for ${name(ask.to)} to accept, until ${day(ask.expiresAt)}`
+                : look!.cant
+                  ? `${look!.cant} It is deleted with your account.`
+                  : gone && "to" in gone
+                    ? `Goes to ${name(gone.to)}, an editor of it`
+                    : gone?.deleted === "asked"
+                      ? "Deleted with your account, as you chose"
+                      : "No editor is on it: deleted with your account";
           return (
-            <li key={f.file} className={`${row} mt-0! border-t border-t-(color:--dialog-line)`} data-file={f.file}>
-              <span className={words}>
+            <li key={f.file} className={`${row} flex-wrap mt-0! border-t border-t-(color:--dialog-line)`} data-file={f.file}>
+              <span className={`${words} basis-40`}>
                 <span translate="no">{f.title}</span>
-                <small role={r && "error" in r ? "alert" : undefined}>
-                  {!r ? "…" : "error" in r ? r.error : ask ? `Waiting for ${called(r.people.find((p) => p.id === ask.to))} to accept, until ${day(ask.expiresAt)}` : r.look.cant ? r.look.cant : `${others} other ${others === 1 ? "person" : "people"}`}
-                </small>
+                <small role={r && "error" in r ? "alert" : undefined}>{says}</small>
               </span>
-              {r && "error" in r ? (
-                <Button outlined onClick={() => void read(f)}>Try again</Button>
-              ) : ask ? (
-                <Button outlined disabled={busy === f.file} aria-label={`Take back ${f.title}`} onClick={() => back(f, ask.id)}>Take back</Button>
-              ) : r && !r.look.cant ? (
-                <Button outlined aria-haspopup="dialog" aria-label={`Hand over ${f.title}`} onClick={() => setAsking(f)}>Hand over</Button>
-              ) : null}
+              <span className="flex items-center gap-1.5">
+                {r && "error" in r ? (
+                  <Button outlined onClick={() => void read(f)}>Try again</Button>
+                ) : ask ? (
+                  <Button outlined disabled={busy === f.file} aria-label={`Take back ${f.title}`} onClick={() => back(f, ask.id)}>Take back</Button>
+                ) : look && !look.cant ? (
+                  gone && "deleted" in gone && gone.deleted === "asked" ? (
+                    <Button outlined disabled={busy === f.file} aria-label={`Don't delete ${f.title}`} onClick={() => whenGone(f, false)}>Don't delete</Button>
+                  ) : (
+                    <>
+                      {gone && "to" in gone && (
+                        <Button outlined disabled={busy === f.file} aria-label={`Delete ${f.title} instead`} onClick={() => whenGone(f, true)}>Delete instead</Button>
+                      )}
+                      <Button outlined aria-haspopup="dialog" aria-label={`Hand over ${f.title}`} onClick={() => setAsking(f)}>Hand over</Button>
+                    </>
+                  )
+                ) : null}
+              </span>
             </li>
           );
         })}
@@ -204,8 +248,19 @@ export function SharedFilesOwned() {
   );
 }
 
+/** Whether files can be handed over here: Close account says other things then. */
+export function useHandOverOn(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void handOvers().then((r) => live && setOn(r.on), () => {});
+    return () => void (live = false);
+  }, []);
+  return on;
+}
+
 /** What taking `ask`'s file over means, and the yes to it. */
-export function TakeOverDialog({ ask, onClose, onTaken, onDeclined }: { ask: HandOverAsk; onClose: () => void; onTaken: () => void; onDeclined: () => void }) {
+export function TakeOverDialog({ ask, onClose, onTaken, onDeclined }: { ask: HandOverAsk; onClose: () => void; onTaken: (due?: number) => void; onDeclined: () => void }) {
   const [look, setLook] = useState<HandOverLook>();
   const [app, setApp] = useState<string>();
   const [keepOpen, setKeepOpen] = useState(false);
@@ -220,31 +275,42 @@ export function TakeOverDialog({ ask, onClose, onTaken, onDeclined }: { ask: Han
     return () => void (live = false);
   }, [ask]);
   const from = ask.byHandle ? `@${ask.byHandle}` : "The owner";
-  const press = (run: Promise<unknown>, done: () => void) => {
+  const press = <T,>(run: Promise<T>, done: (r: T) => void) => {
     setBusy(true);
     setError(undefined);
-    run.then(() => (done(), onClose()), (e: unknown) => (setError(said(e)), setBusy(false)));
+    run.then((r) => (done(r), onClose()), (e: unknown) => (setError(said(e)), setBusy(false)));
   };
+  // Accepted already: it says when it is theirs, and they can still stop it.
+  const due = ask.due;
   return (
     <Dialog
       className={dialog}
       dismissOnBackdrop={!busy}
       onCancel={(e) => busy && e.preventDefault()}
       onClose={onClose}
-      heading={`Take over ${ask.title ?? "this file"}?`}
-      description={look && <p>You become its owner: it counts toward your Alto storage, and you decide who is on it. {from} stays as an editor.</p>}
+      heading={due === undefined ? `Take over ${ask.title ?? "this file"}?` : `${ask.title ?? "This file"} is yours on ${dueAt(due)}`}
+      description={
+        look &&
+        (due === undefined ? (
+          <p>A day after you accept, you become its owner: it counts toward your Alto storage, and you decide who is on it. {from} stays as an editor. Until then, either of you can stop it.</p>
+        ) : (
+          <p>You accepted. From then on it counts toward your Alto storage, and you decide who is on it. {from} stays as an editor. Until then, either of you can stop it.</p>
+        ))
+      }
       actions={
         <>
           {/* First, so that Enter as this opens answers nothing. */}
           <button className={ghostButton} autoFocus disabled={busy}>
-            Not now
+            {due === undefined ? "Not now" : "Close"}
           </button>
           <button type="button" className={ghostButton} disabled={!armed || busy} onClick={() => armed && press(declineHandOver(ask), onDeclined)}>
-            Decline
+            {due === undefined ? "Decline" : "Don't take it over"}
           </button>
-          <button type="button" disabled={!look || !armed || busy} aria-busy={busy} onClick={() => armed && press(acceptHandOver(ask, !!look?.openWeb && keepOpen), onTaken)}>
-            Take over
-          </button>
+          {due === undefined && (
+            <button type="button" disabled={!look || !armed || busy} aria-busy={busy} onClick={() => armed && press(acceptHandOver(ask, !!look?.openWeb && keepOpen), (r) => onTaken(r.due))}>
+              Take over
+            </button>
+          )}
         </>
       }
     >
@@ -265,7 +331,7 @@ export function TakeOverDialog({ ask, onClose, onTaken, onDeclined }: { ask: Han
           )}
         </ul>
       )}
-      {look?.openWeb && (
+      {look?.openWeb && due === undefined && (
         <label className="mt-3 flex items-start gap-2 text-ui">
           <input type="checkbox" className="flex-none mt-0.5 accent-foreground" checked={keepOpen} disabled={busy} onChange={(e) => setKeepOpen(e.target.checked)} />
           Keep it open to the web, at an address with your handle
@@ -280,8 +346,78 @@ export function TakeOverDialog({ ask, onClose, onTaken, onDeclined }: { ask: Han
   );
 }
 
-/** Home's rows of what this person is asked to take over: read again each time the window is back, and on `visit`. */
-export function useHandOverAsks(signedIn: boolean, visit: string): [HandOverAsk[], (a: HandOverAsk) => void] {
+/** A file that came to this person as its owner's account closed (`ask.left`): what that means, and whether they keep it. */
+export function LeftDialog({ ask, onClose, onAnswered }: { ask: HandOverAsk; onClose: () => void; onAnswered: () => void }) {
+  const [look, setLook] = useState<HandOverLook>();
+  const [app, setApp] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const armed = useArmed();
+  useEffect(() => {
+    let live = true;
+    lookHandOver(ask).then((l) => live && setLook(l), (e: unknown) => live && setError(said(e)));
+    void appWithBundleId(ask.app).then((a) => live && a && setApp(shownName(a.name, ask.app)), () => {});
+    return () => void (live = false);
+  }, [ask]);
+  const press = (how: "keep" | "pass-on") => {
+    setBusy(true);
+    setError(undefined);
+    answerLeft(ask, how).then(() => (onAnswered(), onClose()), (e: unknown) => (setError(said(e)), setBusy(false)));
+  };
+  return (
+    <Dialog
+      className={dialog}
+      dismissOnBackdrop={!busy}
+      onCancel={(e) => busy && e.preventDefault()}
+      onClose={onClose}
+      heading={`${ask.title ?? "This file"} is yours now`}
+      description={<p>{ask.left === "passed" ? "Its owner passed it on." : "Its owner's account was closed."} It went to you as one of its editors: it counts toward your Alto storage, and you decide who is on it.</p>}
+      actions={
+        <>
+          {/* First, so that Enter as this opens answers nothing. */}
+          <button className={ghostButton} autoFocus disabled={busy}>
+            Not now
+          </button>
+          <button type="button" className={ghostButton} disabled={!look || !armed || busy} onClick={() => armed && press("pass-on")}>
+            Pass it on
+          </button>
+          <button type="button" disabled={!look || !armed || busy} aria-busy={busy} onClick={() => armed && press("keep")}>
+            Keep it
+          </button>
+        </>
+      }
+    >
+      {!look && !error && <Reading />}
+      {look && (
+        <ul className={points}>
+          <li>
+            {app ? `A file of ${app}` : "A file of an app that isn't on this device"}, {size(look.bytes)}, with {look.people} {look.people === 1 ? "person" : "people"} on it.
+          </li>
+          <li>It was closed to the web, and agents were taken off it. Share links from before no longer work.</li>
+          <li>Pass it on, and it goes to the editor who has been on it longest after you. You stay as an editor.{look.left ? ` You can until ${day(look.left.until)}.` : ""}</li>
+          {look.path && (
+            <li>
+              <a className="text-foreground underline underline-offset-2" href={look.path} target="_blank" rel="noopener">
+                Open it
+              </a>
+            </li>
+          )}
+        </ul>
+      )}
+      {error && (
+        <p className={errorLine} role="alert">
+          {error}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+/**
+ * Home's rows of what this person is asked to take over: read again each time the window is back, and on `visit`. The
+ * second takes one out that was answered here; the third notes when an accepted one is theirs.
+ */
+export function useHandOverAsks(signedIn: boolean, visit: string): [HandOverAsk[], (a: HandOverAsk) => void, (a: HandOverAsk, due: number) => void] {
   const [asks, setAsks] = useState<HandOverAsk[]>([]);
   const over = useRef(new Set<string>());
   useEffect(() => {
@@ -296,5 +432,5 @@ export function useHandOverAsks(signedIn: boolean, visit: string): [HandOverAsk[
       window.removeEventListener("focus", read);
     };
   }, [signedIn, visit]);
-  return [asks, (a) => (over.current.add(a.id), setAsks((all) => all.filter((x) => x.id !== a.id)))];
+  return [asks, (a) => (over.current.add(a.id), setAsks((all) => all.filter((x) => x.id !== a.id))), (a, due) => setAsks((all) => all.map((x) => (x.id === a.id ? { ...x, due } : x)))];
 }

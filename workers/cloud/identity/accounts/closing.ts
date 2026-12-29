@@ -33,6 +33,8 @@ export interface Closing {
   skipped: string[];
   /** Each sign-in's place whose provider didn't say it ended it, with why: they remove Alto there themselves. */
   notEnded: Record<string, string>;
+  /** We close it ourselves, for abuse: no file of theirs passes to somebody on it (hand-over.ts). Once said, it stays. */
+  abuse: boolean;
 }
 /** What is said of a place whose ending was tried and not answered: a run that stops between leaves it null. */
 const NOT_KNOWN = "the run stopped meanwhile, so nobody knows";
@@ -42,6 +44,7 @@ export class Closings {
     sql.exec(`CREATE TABLE IF NOT EXISTS closings (user TEXT PRIMARY KEY, asked INTEGER NOT NULL, locked INTEGER, done INTEGER, by TEXT, pass TEXT, skipped TEXT)`);
     // Added after the table: place to why, "" for one that ended, until the account is done, and null while it isn't known.
     if (!sql.exec(`SELECT 1 FROM pragma_table_info('closings') WHERE name = 'endings'`).toArray().length) sql.exec(`ALTER TABLE closings ADD COLUMN endings TEXT`);
+    if (!sql.exec(`SELECT 1 FROM pragma_table_info('closings') WHERE name = 'abuse'`).toArray().length) sql.exec(`ALTER TABLE closings ADD COLUMN abuse INTEGER`);
     // A table from Dec 26, 2026 may have a column `past` too, which nothing reads.
   }
   of(user: string): Closing | null {
@@ -53,9 +56,13 @@ export class Closings {
   }
   /** Asked again while it waits: the first date stands, and who gets which key is as said now. Asked again after it was done and reopened: a new one. */
   ask(user: string, by: string, pass: Record<string, string>, now: number): Closing {
-    this.sql.exec(`INSERT INTO closings (user, asked, by) VALUES (?, ?, ?) ON CONFLICT (user) DO UPDATE SET asked = excluded.asked, by = excluded.by, done = NULL, skipped = NULL, endings = NULL WHERE closings.done IS NOT NULL AND closings.locked IS NULL`, user, now, by);
+    this.sql.exec(`INSERT INTO closings (user, asked, by) VALUES (?, ?, ?) ON CONFLICT (user) DO UPDATE SET asked = excluded.asked, by = excluded.by, done = NULL, skipped = NULL, endings = NULL, abuse = NULL WHERE closings.done IS NOT NULL AND closings.locked IS NULL`, user, now, by);
     this.sql.exec(`UPDATE closings SET pass = ?, by = ? WHERE user = ? AND done IS NULL AND locked IS NULL`, JSON.stringify(pass), by, user);
     return this.of(user)!;
+  }
+  /** A run said that we close it for abuse: every later run reads it here, with the flag or without. */
+  abuse(user: string): void {
+    this.sql.exec(`UPDATE closings SET abuse = 1 WHERE user = ? AND done IS NULL`, user);
   }
   /** Whether there was one to cancel: not once deleting may have begun. */
   cancel(user: string, now: number): boolean {
@@ -124,6 +131,7 @@ const read = (r: Record<string, unknown>): Closing => ({
   by: r.by as string | null,
   pass: r.pass ? JSON.parse(r.pass as string) : {},
   skipped: r.skipped ? JSON.parse(r.skipped as string) : [],
+  abuse: r.abuse === 1,
   notEnded: Object.fromEntries(Object.entries(endingsOf(r)).filter(([, why]) => why !== "").map(([place, why]) => [place, why ?? NOT_KNOWN])),
 });
 

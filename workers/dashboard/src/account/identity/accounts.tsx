@@ -26,7 +26,7 @@ import { Button, IconButton } from "../../components/button";
 import { Dialog } from "../../components/dialog";
 import { Icon } from "../../components/icon";
 import { Menu, MenuItem } from "../../components/menu";
-import { SharedFilesOwned } from "../../files/sharing/hand-over-dialogs";
+import { SharedFilesOwned, useHandOverOn } from "../../files/sharing/hand-over-dialogs";
 import { alone, nameField } from "../../components/looks";
 import { seekIn } from "../../shell/settings/seek";
 import { allowedShells, endFileAgent, fileAgents, removeShell } from "./access";
@@ -342,6 +342,7 @@ function CloseAccount() {
   const account = useAccount();
   const email = account.status === "signed-in" ? account.user.email : null;
   const id = useId();
+  const handOver = useHandOverOn();
   const body = `Please close my Alto account${email ? ` (${email})` : ""} and delete my files.\n\nMy assistant-ui sign-in (delete it too, or keep it): `;
   return (
     <>
@@ -358,7 +359,10 @@ function CloseAccount() {
               First save what you want to keep: in Library, open a file's menu and choose Export data (.zip). Some apps' files can't be exported.{" "}
               <a href="/docs/copies-and-trash#export-data-zip" target="_blank" rel="noopener">How to export</a>
             </li>
-            <li>Files you shared go for everyone on them. Copies others made stay, and so does what you wrote in their files.</li>
+            <li>
+              {handOver ? "Files you shared with an editor go to somebody on them, as listed below. Your other files are deleted." : "Files you shared go for everyone on them."} Copies others made stay, and so does what you wrote
+              in their files.
+            </li>
             <li>Apps you published can leave the store, but aren't deleted: other people's files run on them.</li>
           </ul>
           {open && <SharedFilesOwned />}

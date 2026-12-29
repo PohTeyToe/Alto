@@ -32,6 +32,9 @@ export class Directory extends DurableObject<Env> {
   closingCancel(user: string): boolean {
     return this.#closings.cancel(user, Date.now());
   }
+  closingAbuse(user: string): void {
+    this.#closings.abuse(user);
+  }
   closingLock(user: string, by: string): Closing | null {
     return this.#closings.lock(user, by, Date.now());
   }
