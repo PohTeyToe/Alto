@@ -112,7 +112,7 @@ export class AgentSession extends DurableObject<Env> {
     const stop = this.ctx.storage.kv.get<Stop>("stop");
     return v?.ended !== undefined && stop?.tries ? { ...v, stop: stop.next === undefined ? ("failed" as const) : ("trying" as const) } : v;
   }
-  openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string; with?: string; access?: ToolAccess }, handle?: string) {
+  openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string; with?: string; access?: ToolAccess }, handle?: string) {
     return this.#core.openFile(user, input, handle);
   }
   openConnection(user: string, input: { alias?: string; connection: string; access?: ToolAccess }) {

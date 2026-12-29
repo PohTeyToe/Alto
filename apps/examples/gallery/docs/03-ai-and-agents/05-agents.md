@@ -33,7 +33,7 @@ For example, to let an agent review a Pages file, choose **Selected tools**, ope
 
 **Read tools again** updates the list. In **Selected tools**, new names stay off even if you checked every previous tool. If a checked tool disappears, it stays selected for when it returns. Uncheck it while it’s marked **Unavailable** to revoke it.
 
-Switching modes replaces your previous choices. Your file role still applies. These settings cover calls through the session’s MCP URLs. They don’t change which events the agent receives or what it can do outside the session.
+Switching modes replaces your previous choices. Your file role still applies: a file you may only view gives the agent only its read-only tools. These settings cover calls through the session’s MCP URLs. They don’t change which events the agent receives or what it can do outside the session.
 
 ## Start from a phone or browser
 

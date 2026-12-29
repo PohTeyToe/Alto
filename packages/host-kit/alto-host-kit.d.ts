@@ -1051,14 +1051,13 @@ export interface OpenFile {
   tools: { name: string; title?: string; description?: string; inputSchema?: unknown; outputSchema?: unknown; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> }[];
   events: { name: string; description?: string; payloadSchema?: unknown }[];
 }
+/** Kit 70: without `viewing`. From kit 69 the session keeps every file opened as a viewer to the tools that say readOnlyHint, by its role: a host that still sent the field drops it. */
 export interface FileToOpen {
   alias: string;
   app: string;
   lw: string;
   name: string;
   role: Role;
-  /** Kit 69: not needed any more. The session keeps every file opened as a viewer to the tools that say readOnlyHint. */
-  viewing?: true;
   aud: string;
 }
 /** Where a session runs: its storage, alarm, log, its owner's connections and, where it has them, Alto files. */
