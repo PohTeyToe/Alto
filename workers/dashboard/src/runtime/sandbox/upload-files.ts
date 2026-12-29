@@ -162,7 +162,7 @@ export async function uploadFile({ upload, file, host, folder }: UploadAsk): Pro
         await again(() => (inCloud ? discardByDid(app.bundleId, id) : liveWorkerCall(backend, id, "_delete", { title: name })));
       } catch (left) {
         // Gone already, by a try whose answer was lost.
-        if (!(left instanceof CloudError && left.code === "no-actor")) throw new CloudError("left-behind", `${name} wasn't uploaded, but the part that was sent couldn't be deleted. Look for it in Library or its Trash, and delete it there.`);
+        if (!(left instanceof CloudError && left.code === "no-actor")) throw new CloudError("left-behind", `${name} wasn't uploaded, but the part that was sent couldn't be deleted. Look for it in Library or in Trash, and delete it there.`);
       }
       throw stop.signal.aborted ? new CloudError("cancelled", "Stopped.") : e;
     }
