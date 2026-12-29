@@ -361,6 +361,8 @@ export const agents: Pick<Source, "start" | "send" | "interrupt" | "set"> = {
 export function failed(e: unknown, host: Host): string | undefined {
   const code = (e as { code?: AgentError } | null)?.code;
   if (code === "cancelled") return undefined;
+  // Safari doesn't say where a press was, so one just made in Alto beside Chat keeps the next from counting for some seconds.
+  if (code === "no-press") return "Alto couldn't tell that you pressed this in Chat. Wait a few seconds, then press it again.";
   if (code === "too-long") return "That message is too long for an agent. Send it in parts.";
   if (code === "too-many-wait") return "The agent has 100 messages waiting already. Wait until it has read some.";
   if (code === "late") return "That took too long to reach the agent, so it wasn't handed on. Send it again.";
