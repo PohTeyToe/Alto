@@ -26,8 +26,8 @@ targets:
       - path: ../ios/Shared
         excludes: [LinkRule.swift]
     configFiles:
-      Debug: App/Signing.xcconfig
-      Release: App/Signing.xcconfig
+      Debug: App/signing.xcconfig
+      Release: App/signing.xcconfig
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
