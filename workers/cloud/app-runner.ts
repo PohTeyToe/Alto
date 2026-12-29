@@ -45,7 +45,7 @@ import { providerOf } from "./providers";
 import { ROOT, type DriveFile } from "./drive";
 import { addressPath } from "../dashboard/src/lib/address";
 import { appSealKey } from "./seal-key";
-import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, flowHost, isSignInPage, keepFlow, keptClient, networkRefusal, newNonce, oauthDefinition, redirectUriFor, startFlow, takeFlow, type Flow, type KeptClient } from "./oauth-signin";
+import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, flowHost, isSignInPage, keepFlow, keptClient, networkRefusal, newNonce, oauthDefinition, redirectUriFor, startFlow, takeFlow, type Flow, type KeptClient } from "./identity/oauth/sign-in";
 import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "./signed-url";
 import { drop, endable, isLongLived } from "./streams";
 import { cleanImage, cleanName } from "./token";

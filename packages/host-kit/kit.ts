@@ -161,7 +161,7 @@ export { BROKER_COOKIE, REFRESH_COOKIE, dbatRoute, endBrokerCookie, isDbatPath, 
 export { appPreflight, directAppOrigin, onSandbox, withAppCors } from "../../workers/dashboard/app-direct";
 export { shellOnlyCall } from "../protocol/src/shell-calls";
 export { cookieOf } from "../../workers/cloud/cookies";
-// Host-owned sign-in (workers/cloud/oauth-signin.ts; kit 23): the provider sends the code to https://<host>/dbcr/<DID>/callback,
+// Host-owned sign-in (workers/cloud/identity/oauth/sign-in.ts; kit 23): the provider sends the code to https://<host>/dbcr/<DID>/callback,
 // and the host hands it to the file's runtime (env.alto.oauth, the runtime's __altoOAuth), as the cloud does.
 export {
   FLOW_COOKIE,
@@ -187,7 +187,7 @@ export {
   type FlowStore,
   type KeptClient,
   type OAuthDefinition,
-} from "../../workers/cloud/oauth-signin";
+} from "../../workers/cloud/identity/oauth/sign-in";
 // Agent sessions (kit 33): the session itself (workers/cloud/agents/sessions/session-core.ts SessionCore), as Alto Cloud runs it in a
 // Durable Object, over a SessionPlace a host gives it (its own database, alarm, log and connections' egress); its
 // agents' sign-ins (workers/cloud/agents.ts AgentGrants); and the person's custom connections with their MCP sign-in

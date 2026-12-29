@@ -1,7 +1,7 @@
 // This shell's part in an app's sign-in, which is host-only (liveWorker.oauth: the tab goes to the file's host's
-// /dbcr/<DID>/start, workers/cloud/oauth-signin.ts; sign-in-start.ts is the only address it may go to). An app asks it
+// /dbcr/<DID>/start, workers/cloud/identity/oauth/sign-in.ts; sign-in-start.ts is the only address it may go to). An app asks it
 // to start a sign-in, and it adds where the tab comes back, which the host checks against the shells it knows
-// (workers/cloud/oauth-signin.ts, shellReturn). Back at /dbcr/callback (main.tsx), the shell reopens the
+// (workers/cloud/identity/oauth/sign-in.ts, shellReturn). Back at /dbcr/callback (main.tsx), the shell reopens the
 // window the state names and passes on how it went. Nothing here is secret: the host never tells the shell the code.
 
 import { DBCR_CALLBACK } from "../../client-metadata";

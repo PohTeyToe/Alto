@@ -76,7 +76,7 @@ import { DISCORD_REQUIRED } from "../../discord";
 import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
 import type { Role } from "../../../dashboard/src/lib/live-workers/model";
 import { UNCONFIRMED_OWNER } from "../../auth";
-import type { MembershipNow } from "../../oauth-routes";
+import type { MembershipNow } from "../../identity/oauth/routes";
 
 export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
 /** A page's watch of a host: the tag of its socket, the URL only agent-sessions-routes.ts asks for, and the header naming its owner. */

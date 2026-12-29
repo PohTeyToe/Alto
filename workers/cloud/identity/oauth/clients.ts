@@ -5,7 +5,7 @@
 // asked for, by its device code's hash and by its user code, until the person decides on Alto's page and the CLI
 // collects its tokens, or it expires.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { OAUTH, newUserCode, type ClientInfo } from "./oauth";
+import { OAUTH, newUserCode, type ClientInfo } from "../../oauth";
 
 /** What a CLI asked for with the device grant, as the page shows it and the grant is made of it. */
 interface DeviceAsk {

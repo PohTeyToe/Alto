@@ -19,7 +19,7 @@
 // AppEntry: app backend requests the shell relays from an app's handle, and
 // an app's own with its DBAT token, from its origin (app-direct.ts).
 import { cookieOf, cookiePairs } from "../cloud/cookies";
-import { DBCR_FLOW_HEADER, FLOW_COOKIE } from "../cloud/oauth-signin";
+import { DBCR_FLOW_HEADER, FLOW_COOKIE } from "../cloud/identity/oauth/sign-in";
 import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "aui-auth";
 import aui from "./aui.json";
 import { csp } from "./csp";
@@ -46,7 +46,7 @@ import { signInUnread, signInUnsure } from "./sign-in-state";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { sessionOfPath } from "../cloud/agents/sessions/protocol";
-import { OAUTH_FRONT } from "../cloud/oauth-routes";
+import { OAUTH_FRONT } from "../cloud/identity/oauth/routes";
 import { ipKey } from "../cloud/ip-key";
 import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "./src/platform/telemetry/error-reports";
 import { GUEST_TIMINGS, MAX_TIMINGS_BYTES, readTimings, timingFields } from "./src/platform/telemetry/timings";
@@ -1192,7 +1192,7 @@ async function secrets(request: Request, env: Env): Promise<Response> {
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
 
-/** Alto's OAuth endpoints for agents (workers/cloud/oauth-routes.ts), from their public paths. */
+/** Alto's OAuth endpoints for agents (workers/cloud/identity/oauth/routes.ts), from their public paths. */
 const OAUTH_PUBLIC: Record<string, string> = {
   "/.well-known/oauth-authorization-server": "/api/cloud/oauth/metadata",
   "/oauth/token": "/api/cloud/oauth/token",
@@ -1218,9 +1218,9 @@ async function oauth(request: Request, env: Env): Promise<Response> {
   const headers = pickHeaders(request, ["content-type", "content-length"]);
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
   headers.set(CLIENT_IP_HEADER, ip);
-  // The cloud serves registration, tokens and revocation only with this (workers/cloud/oauth-routes.ts OAUTH_FRONT).
+  // The cloud serves registration, tokens and revocation only with this (workers/cloud/identity/oauth/routes.ts OAUTH_FRONT).
   headers.set(OAUTH_FRONT, "1");
-  // Members only: an agent's refresh is asked again against today's list (workers/cloud/oauth-routes.ts membershipNow).
+  // Members only: an agent's refresh is asked again against today's list (workers/cloud/identity/oauth/routes.ts membershipNow).
   for (const [k, v] of Object.entries(gateHeaders(env))) headers.set(k, v);
   // Registration takes no sign-in: counted here, per address (an IPv6 /64), before it reaches the cloud's one store.
   // So does a device authorization (RFC 8628), which keeps a code for its person to approve.
@@ -1546,7 +1546,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
       ? Response.json({ resource: new URL(request.url).origin, authorization_servers: [new URL(iss).origin] }, { headers: { "Cache-Control": "public, max-age=300" } })
       : Response.json({ error: "sign-in-not-configured" }, { status: 501 });
   } else if (request.method === "GET" && /^\/dbcr\/[^/]+\/(start|callback)$/.test(pathname)) {
-    // Host-owned sign-in (workers/cloud/oauth-signin.ts): the way to a provider's page for an app's file, and the way
+    // Host-owned sign-in (workers/cloud/identity/oauth/sign-in.ts): the way to a provider's page for an app's file, and the way
     // back with its code, which the cloud routes to the file's backend. With the session, as /api/cloud, and the flow
     // cookie; its answers keep the cloud's own headers (a redirect, the flow cookie, a page's CSP, no referrer).
     // A start with no sign-in on this host (alto-os.com's app sign-ins start here, sign-in-start.ts) signs in first:

@@ -7,7 +7,7 @@
 import { AGENT_NAME } from "./auth";
 import { BLOB_LIMITS } from "./blobs";
 import { FIRST_ORIGIN, KEPT_HEADERS } from "./egress";
-import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./oauth-signin";
+import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./identity/oauth/sign-in";
 import { FACET_RESTARTED } from "./runner-reset";
 
 export const COMPATIBILITY_DATE = "2026-12-01";

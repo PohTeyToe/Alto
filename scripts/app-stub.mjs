@@ -19,7 +19,7 @@
 //     who else is on the file, which is nobody unless startStub's `platform` gives a `members` or `profiles` that says so.
 //     ?info=fail in the page's address has it fail there instead, as a cloud that doesn't answer.
 //   - <url>/__alto/actor/stub/_oauth and <url>/dbcr/<DID>/start and /callback are host-owned sign-in
-//     (workers/cloud/oauth-signin.ts), with this stub as the host and the owner always the one signed in: the clients the
+//     (workers/cloud/identity/oauth/sign-in.ts), with this stub as the host and the owner always the one signed in: the clients the
 //     page gives and the flows are kept in memory, and the way back from the callback is the page itself.
 //   - <url>/__alto/actor/kept/<path> reaches a second LiveWorker of the class, made when first asked for, with storage
 //     of its own (startStub's `kept()` answers it): another of the app's files, for a page that reads one (Draw).
@@ -144,7 +144,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     if (answer.body) await pipeline(Readable.fromWeb(answer.body), res).catch(() => {});
     else res.end();
   }
-  // Host-owned sign-in (workers/cloud/oauth-signin.ts), as AppRunner's _oauth and ShellEntry's /dbcr/<DID>/start and
+  // Host-owned sign-in (workers/cloud/identity/oauth/sign-in.ts), as AppRunner's _oauth and ShellEntry's /dbcr/<DID>/start and
   // /callback do it, over memory: the clients the page gives (by config name), the flows. This stub is the host: the
   // redirect URI is on its own origin, and the person signed in is the file's owner.
   let oauth;
@@ -334,7 +334,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   const { durableCtx, durableStorage } = await server.ssrLoadModule(join(repo, "packages/host-kit/durable-sql.ts"));
   const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/blobs.ts"));
   const { Schedules } = await server.ssrLoadModule(join(repo, "workers/cloud/schedules.ts"));
-  oauth = await server.ssrLoadModule(join(repo, "workers/cloud/oauth-signin.ts"));
+  oauth = await server.ssrLoadModule(join(repo, "workers/cloud/identity/oauth/sign-in.ts"));
   ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/cookies.ts")));
   modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
   const { stubInfo } = await server.ssrLoadModule(join(repo, "scripts/app-stub/info.ts"));

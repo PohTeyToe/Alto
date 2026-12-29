@@ -2343,7 +2343,7 @@ export function launch(
         break;
       }
       case "alto:sign-in-redirect": {
-        // liveWorker.oauth's signIn (host-owned sign-in, workers/cloud/oauth-signin.ts): the whole tab goes to the file's
+        // liveWorker.oauth's signIn (host-owned sign-in, workers/cloud/identity/oauth/sign-in.ts): the whole tab goes to the file's
         // host's /dbcr/<the app's DID, or one it had>/start, and nowhere else (no relay). From
         // the person's tap in the app only, with the shell's part (src/lib/dbcr.ts): its client metadata, its
         // /dbcr/callback, and a state naming this window, which opens again there.

@@ -867,7 +867,7 @@ export declare const APP_SANDBOXES: readonly ["https://{key}.apps.auiusercontent
 
 export declare const KIT_VERSION: number;
 
-// --- Host-owned sign-in (workers/cloud/oauth-signin.ts). Kit 23.
+// --- Host-owned sign-in (workers/cloud/identity/oauth/sign-in.ts). Kit 23.
 /** How long a sign-in waits for its code, from its start. */
 export declare const OAUTH_FLOW_MS: number;
 /** The flow cookie: which flow this browser started (set at /start, read at /callback). */

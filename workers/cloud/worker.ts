@@ -36,7 +36,7 @@
 //                   sessions' state (agentbase.ts)
 //   AgentTrace      one per agent session on an Agentbase host: its agent's log as raw chunks (agentbase.ts)
 
-import { OAuthClients } from "./oauth-clients";
+import { OAuthClients } from "./identity/oauth/clients";
 import { FileQuota, LiveFile } from "./livefile";
 import { liveSessions } from "./agents/sessions/agentbase";
 import { HookRelay } from "./agents/relay/relay";

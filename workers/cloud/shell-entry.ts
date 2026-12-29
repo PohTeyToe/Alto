@@ -9,9 +9,9 @@ import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, type Deployed } from "./deploy";
 import { normalizeAppUrl } from "../dashboard/src/lib/remote";
 import { API_PREFIX, cliUrlApp, isPlatformHost, parseTarget } from "./routing";
-import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, parseFileRef, shellReturn } from "./oauth-signin";
+import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, parseFileRef, shellReturn } from "./identity/oauth/sign-in";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
-import { membershipNow, oauthRoute } from "./oauth-routes";
+import { membershipNow, oauthRoute } from "./identity/oauth/routes";
 import { accountsMembership } from "./accounts-membership";
 import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./discord";
 import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./livefile";
@@ -1321,7 +1321,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         { whole: false },
       );
     }
-    // Alto as the OAuth server for agents (workers/cloud/oauth-routes.ts): the public endpoints need no
+    // Alto as the OAuth server for agents (workers/cloud/identity/oauth/routes.ts): the public endpoints need no
     // sign-in; the consent page's calls check it themselves.
     const oauth = await oauthRoute(request, path, {
       origin: shellOrigins(this.env)[0] ?? "",

@@ -18,9 +18,9 @@
 //
 // A resource is a file's address, or a URL under it: its grants live on the file's runner. Or an agent session's MCP
 // server (/agents/<id>/mcp, agent-sessions.ts): its grants live on the session (AgentSession), which answers the same calls.
-import { ipKey } from "./ip-key";
-import { appRunner, appStore, keptDid, storageDid } from "./did-alias";
-import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
+import { ipKey } from "../../ip-key";
+import { appRunner, appStore, keptDid, storageDid } from "../../did-alias";
+import { parseLiveWorkerId, type Role } from "../../../dashboard/src/lib/live-workers/model";
 import {
   ALTO_CLIENTS,
   DEVICE_GRANT,
@@ -48,10 +48,10 @@ import {
   type ClientInfo,
   type ClientKind,
   type Via,
-} from "./oauth";
-import { readJson, readRequestCapped } from "./bodies";
-import { fileAt } from "./drive";
-import { CLIENT_IP_HEADER } from "../../packages/protocol/src/cloud-headers";
+} from "../../oauth";
+import { readJson, readRequestCapped } from "../../bodies";
+import { fileAt } from "../../drive";
+import { CLIENT_IP_HEADER } from "../../../../packages/protocol/src/cloud-headers";
 import {
   AUTHZ_REQUEST_TYPE,
   FILE_TOKEN_TYPE,
@@ -62,13 +62,13 @@ import {
   verifyPlatformJwt,
   type SigningKey,
   type VerifyingKey,
-} from "./token";
-import { json } from "./answers";
-import { MEMBERS_ONLY, UNCONFIRMED_OWNER } from "./auth";
-import type { Standing } from "./handles";
-import { DISCORD_GATE, DISCORD_REQUIRED, type DiscordAccess } from "./discord";
-import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "./agents/sessions/protocol";
-import { membershipFrom, type AccountsAnswer } from "./accounts-membership";
+} from "../../token";
+import { json } from "../../answers";
+import { MEMBERS_ONLY, UNCONFIRMED_OWNER } from "../../auth";
+import type { Standing } from "../../handles";
+import { DISCORD_GATE, DISCORD_REQUIRED, type DiscordAccess } from "../../discord";
+import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "../../agents/sessions/protocol";
+import { membershipFrom, type AccountsAnswer } from "../../accounts-membership";
 
 interface OAuthDeps {
   /** The issuer: the dashboard's origin (the first shell origin). */
@@ -644,7 +644,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     if (!DEVICE_CODE.test(deviceCode)) return oauthError("invalid_grant", "This device code is not valid.");
     const devices = exports.OAuthClients.getByName("device");
     const deviceId = await sha256B64(deviceCode);
-    const polled: import("./oauth-clients").DevicePoll = await devices.pollDevice(deviceId, client);
+    const polled: import("./clients").DevicePoll = await devices.pollDevice(deviceId, client);
     if (polled.state !== "approved") {
       if (polled.state === "pending") return oauthError("authorization_pending", "Waiting for the person to approve.");
       if (polled.state === "slow_down") return oauthError("slow_down", `Ask at most every ${OAUTH.deviceIntervalS} seconds.`);

@@ -154,7 +154,7 @@ export async function importVerifyingKey(kid: string, jwk: JsonWebKey): Promise<
 
 /** A file token: an agent's access to one file, for its person, through the grant they consented to. */
 export const FILE_TOKEN_TYPE = "alto-file+jwt";
-/** An authorization request the consent page holds while its person decides (workers/cloud/oauth-routes.ts). */
+/** An authorization request the consent page holds while its person decides (workers/cloud/identity/oauth/routes.ts). */
 export const AUTHZ_REQUEST_TYPE = "alto-authz+jwt";
 
 interface FileTokenClaims {
