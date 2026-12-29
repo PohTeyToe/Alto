@@ -985,10 +985,13 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (e.button !== 0) return;
     e.preventDefault();
     if (!commit()) return;
-    const from = e.shiftKey ? active : at;
-    if (at.c !== undefined) selectRange(span({ r: 0, c: from.c ?? at.c }, { r: MAX_ROWS - 1, c: at.c }), false);
-    else if (at.r !== undefined) selectRange(span({ r: from.r ?? at.r, c: 0 }, { r: at.r, c: MAX_COLS - 1 }), false);
-    else selectRange({ r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1 }, false);
+    if (at.c !== undefined) {
+      setActive({ r: 0, c: e.shiftKey ? active.c : at.c });
+      setCorner({ r: MAX_ROWS - 1, c: at.c });
+    } else if (at.r !== undefined) {
+      setActive({ r: e.shiftKey ? active.r : at.r, c: 0 });
+      setCorner({ r: at.r, c: MAX_COLS - 1 });
+    } else selectRange({ r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1 }, false);
     focusGrid();
   }
 
