@@ -9,7 +9,7 @@ import { Dialog } from "../../components/Dialog";
 import { sheetLook } from "../../components/looks";
 import { claimDrafts, deleteDrafts, guestDrafts } from "./cloud-drafts";
 
-/** After the drafts open in the tab of the sign-in have gone to the account (lib/cloud.ts claimOpen). */
+/** After the drafts open in the tab of the sign-in have gone to the account (files/drafts/cloud-drafts.ts claimOpen). */
 const SETTLED_MS = 2_500;
 
 /**

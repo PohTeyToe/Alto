@@ -1,6 +1,6 @@
 // Someone without an account, a guest: what they make in Canvas and Stickies is a draft on the Alto cloud, a few at a time,
 // small, never shared, and deleted 24 hours after it was last open (workers/cloud/files/guests/guest.ts has the limits). Their browser
-// holds a cookie page scripts can't read (workers/dashboard/guest.ts); the shell knows the guest's id by it (cloud.ts
+// holds a cookie page scripts can't read (workers/dashboard/guest.ts); the shell knows the guest's id by it (account/session.ts
 // Account). Such an account stays "signed-out": whatever asks for a sign-in asks as before.
 //
 // A file starts in its page alone: nothing is made, and nothing asked of the cloud, for looking at it. Its app says when

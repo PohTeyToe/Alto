@@ -300,7 +300,7 @@ const openFor = deviceStore<string | undefined>("alto:store-open", (kept) => (ty
 /** Whether this person may see the App Store: the catalog loads. Checked once per sign-in state. */
 function storeAccess(key: string): Promise<boolean> {
   if (access?.key !== key) {
-    // Only the session Home started can use its access check. A session refresh drops both (cloud.ts).
+    // Only the session Home started can use its access check. A session refresh drops both (account/session.ts).
     const initial = window.altoHome?.store;
     delete window.altoHome;
     access = { key, open: initial ?? answers(CATALOG_URL) };

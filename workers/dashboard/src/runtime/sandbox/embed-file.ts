@@ -9,7 +9,7 @@ import { splitAddress } from "../../shell/tabs/navigation/addresses";
 import { cleanHandle } from "../../lib/handles";
 import { cloudWord } from "../live-workers/hosts";
 
-/** The cloud's answer for an address (cloud.ts resolvePath): the file's app (DID), its LiveWorker, the person's role. */
+/** The cloud's answer for an address (files/listing/cloud-tree.ts resolvePath): the file's app (DID), its LiveWorker, the person's role. */
 export type FileAt = { app: string; id: string; role: string; hash?: string };
 
 export const NOT_A_FILE = "This isn't the address of a file in Alto.";
@@ -48,7 +48,7 @@ type MayEmbed = { embeddableFiles?: boolean };
 export type EmbedFileDeps<App extends MayEmbed> = {
   /** The shell's origin: a file's address is on it. */
   origin: string;
-  /** The file at an address, for the person signed in here (cloud.ts resolvePath). Throws the cloud's refusal (`code`). */
+  /** The file at an address, for the person signed in here (files/listing/cloud-tree.ts resolvePath). Throws the cloud's refusal (`code`). */
   resolve(path: string): Promise<FileAt>;
   /** The file's app, ready to run (the build its `hash` names, when this device has none). Throws when it can't be got. */
   app(file: FileAt): Promise<App | null>;

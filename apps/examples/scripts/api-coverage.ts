@@ -32,7 +32,7 @@ const PROTOCOL_FILES = [
   "packages/sdk/src/language-model.ts",
   "packages/sdk/src/parent-origin.ts",
   "packages/sdk/src/next/page.ts",
-  // What an app's page hears through the kit: the shell names the account's changes from a variable (cloud.ts onSignIn).
+  // What an app's page hears through the kit: the shell names the account's changes from a variable (account/session.ts onSignIn).
   "packages/ui/src",
   "workers/dashboard/src/runtime/sandbox",
   "workers/dashboard/src/shell/shell-actions.ts",

@@ -13,7 +13,7 @@
 // plain file there to every program of the person's.
 //
 // The Alto cloud can be the default too, as "cloud", but its account is the
-// Alto Cloud sign-in (src/lib/cloud.ts), not added or removed here.
+// Alto Cloud sign-in (src/account/session.ts), not added or removed here.
 //
 // Adding one: addHost() reads the host's sign-in metadata and sends the page
 // to its authorization endpoint; the host sends it back to /accounts with a
