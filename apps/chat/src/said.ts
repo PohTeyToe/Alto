@@ -23,14 +23,23 @@ let hands: boolean | undefined;
 let taken: { text: string; at: number } | undefined;
 let changed = () => {};
 
-function fromAddress() {
-  const what = new URLSearchParams(location.hash.slice(1));
+/** What the address said, read at once: a press or a send may change the address before it is known whether it counts. */
+let addressed: { text: string; mode?: string }[] = [];
+const inAddress = () => new URLSearchParams(location.hash.slice(1));
+function readAddress() {
+  const what = inAddress();
   const text = what.get("say");
-  if (!text) return;
-  history.replaceState(history.state, "", location.pathname + location.search);
-  if (taken?.text === text && Date.now() - taken.at < TWICE_MS) return;
-  taken = { text, at: Date.now() };
-  add({ id: crypto.randomUUID(), text, mode: what.get("mode") ?? undefined });
+  if (text && !addressed.some((a) => a.text === text)) addressed.push({ text, mode: what.get("mode") ?? undefined });
+  if (hands === false) takeAddressed();
+}
+function takeAddressed() {
+  if (inAddress().has("say")) history.replaceState(history.state, "", location.pathname + location.search);
+  for (const { text, mode } of addressed) {
+    if (taken?.text === text && Date.now() - taken.at < TWICE_MS) continue;
+    taken = { text, at: Date.now() };
+    add({ id: crypto.randomUUID(), text, mode });
+  }
+  addressed = [];
 }
 
 function add(said: Said) {
@@ -42,15 +51,17 @@ if (window.parent !== window) {
   addEventListener("message", (e: MessageEvent<{ type?: unknown; id?: unknown; text?: unknown; mode?: unknown } | null>) => {
     if (e.source !== window.parent || e.data?.type !== "alto:said") return;
     hands = true;
+    addressed = [];
     const { id, text, mode } = e.data;
     if (typeof id === "string" && typeof text === "string" && text) add({ id, text, ...(typeof mode === "string" && { mode }) });
   });
   window.parent.postMessage({ type: "alto:said" }, "*");
   setTimeout(() => {
     hands ??= false;
-    if (!hands) fromAddress();
+    if (!hands) takeAddressed();
   }, ANSWER_MS);
-  addEventListener("popstate", () => hands === false && fromAddress());
+  readAddress();
+  addEventListener("popstate", () => !hands && readAddress());
 }
 
 /**
