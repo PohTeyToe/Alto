@@ -7,7 +7,7 @@
 //
 // Formulas: numbers, "text", TRUE and FALSE; references (B3, $B$3), ranges (A1:B9, A:A, A2:A, 2:5); + - * / ^ (power),
 // & (joins text), = <> < > <= >=, a % after a number; and SUM, AVERAGE, MIN, MAX, COUNT, SUMIF, COUNTIF, IF, AND,
-// OR, NOT, ABS, ROUND, CONCAT. Errors show in the cell: #REF! (a reference off the sheet, or a circular one), #DIV/0!,
+// OR, NOT, ABS, ROUND, NPV, IRR, PMT, CONCAT. Errors show in the cell: #REF! (a reference off the sheet, or a circular one), #DIV/0!,
 // #NAME? (an unknown function or name), #VALUE! (text where a number goes), #NUM!, #N/A (the wrong number of
 // arguments), #ERROR! (a formula that can't be read) and #CALC! (more calculation than one run does: MAX_WORK). Each
 // comes with a sentence saying why.
@@ -1017,6 +1017,9 @@ const ARITY: Record<string, [number, number]> = {
   NOT: [1, 1],
   ABS: [1, 1],
   ROUND: [1, 2],
+  NPV: [2, 255],
+  IRR: [1, 2],
+  PMT: [3, 5],
   CONCAT: [1, 255],
   CONCATENATE: [1, 255],
 };
@@ -1354,9 +1357,10 @@ function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetE
 
 /**
  * The numbers an aggregate (SUM, AVERAGE, MIN, MAX) takes: from a reference, only its numbers (its text and TRUE or
- * FALSE are left out); any other argument read as a number. The first error is the answer.
+ * FALSE are left out); any other argument read as a number. The first error is the answer. `byRow` for NPV and IRR,
+ * whose payments come in the order people read them.
  */
-function numbers(args: Node[], run: Run): number[] | SheetError {
+function numbers(args: Node[], run: Run, byRow = false): number[] | SheetError {
   const out: number[] = [];
   const stopped = eachArg(args, run, (v, ref) => {
     if (v instanceof SheetError) return v;
@@ -1367,8 +1371,72 @@ function numbers(args: Node[], run: Run): number[] | SheetError {
     const n = toNumber(v);
     if (n instanceof SheetError) return n;
     out.push(n);
-  });
+  }, byRow);
   return stopped ?? out;
+}
+
+/** What `payments`, one a period, are worth at `rate` a period, the first of them now; and how fast that changes with the rate. */
+function worth(payments: number[], rate: number): [number, number] {
+  const x = 1 / (1 + rate);
+  let [sum, slope] = [0, 0];
+  for (let i = payments.length - 1; i >= 0; i--) {
+    slope = slope * x + sum;
+    sum = sum * x + payments[i]!;
+  }
+  return [sum, -slope * x * x];
+}
+
+/** The rate at which `payments` are worth nothing: Newton's steps from `guess`, and where they lead nowhere, the crossing nearest to it. */
+function irr(payments: number[], guess: number, run: Run): number | SheetError {
+  if (!payments.some((n) => n > 0) || !payments.some((n) => n < 0)) return new SheetError("#NUM!", "IRR needs at least one payment out (a negative number) and one in (a positive one).");
+  if (guess <= -1) return new SheetError("#NUM!", "IRR's guess is a rate above -100%.");
+  // The rate is the same for payments of any size, and tiny ones are slow to work with.
+  const most = payments.reduce((n, payment) => Math.max(n, Math.abs(payment)), 0);
+  const sized = payments.map((payment) => payment / most);
+  const at = (rate: number) => {
+    spend(run, Math.ceil(sized.length / 16));
+    return worth(sized, rate);
+  };
+  let rate = guess;
+  for (let i = 0; i < 40; i++) {
+    const [sum, slope] = at(rate);
+    const next = rate - sum / slope;
+    if (!Number.isFinite(next) || next <= -1) break;
+    if (Math.abs(next - rate) <= 1e-12 * Math.max(1, Math.abs(next))) return next;
+    rate = next;
+  }
+  // Steps of an eighth of 1 + rate's size each way: from -99.99% to about a million times the money a period.
+  const side = (up: boolean): [number, number] | undefined => {
+    let [was, sum] = [guess, at(guess)[0]];
+    for (let i = 0; i < 120; i++) {
+      const next = up ? (1 + was) * 1.125 - 1 : (1 + was) / 1.125 - 1;
+      const there = at(next)[0];
+      if (sum === 0 || sum > 0 !== there > 0) return [was, next];
+      [was, sum] = [next, there];
+    }
+    return undefined;
+  };
+  const [below, above] = [side(false), side(true)];
+  const found = below && above ? (guess - below[0] <= above[0] - guess ? below : above) : (below ?? above);
+  if (!found) return new SheetError("#NUM!", "IRR found no rate for these payments. Give it a guess near the answer, such as IRR(B2:B9, 50%).");
+  let [lo, hi] = found;
+  const positive = at(lo)[0] > 0;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (at(mid)[0] > 0 === positive) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** The payment each period that pays `pv` off to `fv` in `periods`, at the period's end, or with `early` its start: money out is negative. */
+function pmt(rate: number, periods: number, pv: number, fv: number, early: boolean): number | SheetError {
+  if (periods === 0) return new SheetError("#NUM!", "PMT's second argument, the number of payments, can't be 0.");
+  if (rate <= -1) return new SheetError("#NUM!", "PMT's rate is above -100% a period.");
+  if (rate === 0) return -(pv + fv) / periods;
+  // (1 + rate) ^ periods - 1, exact for a small rate too.
+  const growth = Math.expm1(periods * Math.log1p(rate));
+  return (-(pv + (pv + fv) / growth) * rate) / (early ? 1 + rate : 1);
 }
 
 function ifBranch(args: Node[], run: Run): Node {
@@ -1471,7 +1539,7 @@ function call(name: string, args: Node[], run: Run): Value {
         .join(", ")}.`,
     );
   if (args.length < arity[0] || args.length > arity[1]) {
-    const want = arity[0] === arity[1] ? `${arity[0]}` : arity[1] === 255 ? `at least ${arity[0]}` : `${arity[0]} or ${arity[1]}`;
+    const want = arity[0] === arity[1] ? `${arity[0]}` : arity[1] === 255 ? `at least ${arity[0]}` : `${arity[0]} ${arity[1] - arity[0] === 1 ? "or" : "to"} ${arity[1]}`;
     return new SheetError("#N/A", `${name} takes ${want} argument${want === "1" ? "" : "s"}, not ${args.length}.`);
   }
   switch (name) {
@@ -1560,6 +1628,32 @@ function call(name: string, args: Node[], run: Run): Value {
       const d = args[1] ? toNumber(scalar(args[1], run)) : 0;
       if (d instanceof SheetError) return d;
       return round(n, d);
+    }
+    case "NPV": {
+      const rate = toNumber(scalar(args[0]!, run));
+      if (rate instanceof SheetError) return rate;
+      const payments = numbers(args.slice(1), run, true);
+      if (payments instanceof SheetError) return payments;
+      if (!payments.length) return new SheetError("#VALUE!", "NPV has no payments to add up: its cells are empty, or text.");
+      if (rate === -1) return new SheetError("#DIV/0!", "NPV at a rate of -100% divides by zero.");
+      // The first payment is a period from now.
+      return worth(payments, rate)[0] / (1 + rate);
+    }
+    case "IRR": {
+      const payments = numbers(args.slice(0, 1), run, true);
+      if (payments instanceof SheetError) return payments;
+      const guess = args[1] ? toNumber(scalar(args[1], run)) : 0.1;
+      return guess instanceof SheetError ? guess : irr(payments, guess, run);
+    }
+    case "PMT": {
+      const given: number[] = [];
+      for (const arg of args) {
+        const n = toNumber(scalar(arg, run));
+        if (n instanceof SheetError) return n;
+        given.push(n);
+      }
+      const [rate, periods, pv, fv = 0, early = 0] = given;
+      return pmt(rate!, periods!, pv!, fv, early !== 0);
     }
     default: {
       let text = "";

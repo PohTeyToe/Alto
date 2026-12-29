@@ -58,9 +58,11 @@ The page and the worker use the same formula engine in `shared/sheet.ts`. Agents
 
 Start with `=`. Use numbers, `"text"`, `TRUE`, `FALSE`, references (`B3`, `$B$3`) and ranges (`A1:C9`, `A:C`, `2:5`). Use `+ - * / ^` for arithmetic, `&` to join text, `%` after a number and `= <> < > <= >=` to compare values.
 
-Functions include `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `SUMIF`, `COUNTIF`, `IF`, `AND`, `OR`, `NOT`, `ABS`, `ROUND`, `CONCAT` and `CONCATENATE`. Only the selected branch of `IF` contributes dependencies. In B1, `=IF(FALSE,B1,42)` gives `42` and `=IF(TRUE,B1,42)` gives `#REF!`.
+Functions include `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `SUMIF`, `COUNTIF`, `IF`, `AND`, `OR`, `NOT`, `ABS`, `ROUND`, `NPV`, `IRR`, `PMT`, `CONCAT` and `CONCATENATE`. Only the selected branch of `IF` contributes dependencies. In B1, `=IF(FALSE,B1,42)` gives `42` and `=IF(TRUE,B1,42)` gives `#REF!`.
 
 `SUMIF` and `COUNTIF` take a criterion of up to 255 characters. It is either a value (`5`, `"done"`, `TRUE`) or text that starts with `=`, `<>`, `<`, `>`, `<=` or `>=` (`">10"`, `"<>done"`). Text matches regardless of case. `*` matches any characters, `?` matches one, and `~*` and `~?` match the characters themselves. `""` matches empty cells and `"<>"` matches the rest. `=SUMIF(A2:A9,"Tea*",B2:B9)` adds the B values on rows whose A starts with Tea.
+
+`=PMT(rate, payments, loan)` gives the payment each period, below zero because it is money out; a fourth argument is what is left at the end, and `1` as a fifth means payments at the start of each period. `=NPV(rate, B2:B6)` counts its first payment one period from now, so add what is paid today outside it: `=NPV(8%,B3:B7)+B2`. `=IRR(B2:B7)` needs at least one payment out and one in. Where more than one rate fits, it gives one near its second argument, the guess (10% when left out). `NPV` and `IRR` read a range row by row and leave out text and empty cells.
 
 One calculation does at most 2,000,000 steps: one for each cell a function reads in a range, and one for each formula found in a range. After that, the formulas not yet calculated show `#CALC!`. A function over the same range, such as `=SUM(A:F)` in many cells, is calculated once and costs its range only once.
 
