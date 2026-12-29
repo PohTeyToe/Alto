@@ -32,7 +32,7 @@ import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, dec
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
-import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadIsFailed, loadWorked, startFailed, unread } from "./loads";
+import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadPendingOrFailed, loadWorked, startFailed, unread } from "./loads";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
@@ -392,8 +392,6 @@ const NAME_SHOWN = 80;
 const INDEX_SEND_MS = 10_000;
 
 const GUEST_FAST = "This draft changes too fast. Try again in a moment.";
-/** The loads whose code our store was asked for and hasn't answered yet, by id: they outlive a file's object, as loads.ts's do. */
-const loading = new Set<string>();
 /** The time a call pays for that leaves nothing open. */
 const GUEST_CALL_MS = 30_000;
 /** The rows that keep it: the account, "sockets-until" and the alarm. */
@@ -2943,8 +2941,7 @@ export class AppRunner extends DurableObject<Env> {
         this.#loadOpen = false;
       }
       const worker = this.env.LOADER.get(load, async () => {
-        loadAsked(name);
-        loading.add(load);
+        const finish = loadAsked(name, load);
         try {
           const code = await within(LOAD_MS, this.#code(running));
           // Before any of it runs, and for good: tables stay when a later build has none (#forgetPrivate).
@@ -2962,7 +2959,7 @@ export class AppRunner extends DurableObject<Env> {
           log("load-failed", { app: running.did, message: e instanceof Error ? e.message : String(e) });
           throw unread(e);
         } finally {
-          loading.delete(load);
+          finish();
         }
       });
       // With an update due, the constructor has its room too, for this start alone (runtime.ts ROOM_MS).
@@ -2987,7 +2984,7 @@ export class AppRunner extends DurableObject<Env> {
   /** A facet starts, and what its code is loaded under isn't known yet. */
   #loadOpen = false;
   /** No line of the app has run in the facet that starts, or was to: nothing it may have done is counted (#guestDue). */
-  #codeMissing = () => this.#loadOpen || (!!this.#load && (loading.has(this.#load.id) || loadIsFailed(this.#load.name, this.#load.id)));
+  #codeMissing = () => this.#loadOpen || (!!this.#load && loadPendingOrFailed(this.#load.name, this.#load.id));
 
   /** The secrets' revision the facet started with (-1: they didn't open), and when it was last compared with the store's. */
   #secretsRev?: number;

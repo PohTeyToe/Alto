@@ -19,6 +19,7 @@ export const LOAD_MS = 30_000;
 /** `worked`: its code came, in this isolate. */
 type Load = { id: string; worked?: true; failedAt?: number; wait: number };
 const loads = new Map<string, Load>();
+const pending = new Map<string, number>();
 /** So many are remembered, the oldest forgotten first: a failure kept for one of them is known again by its words. */
 const LOADS_KEPT = 10_000;
 function keep(name: string, load: Load): void {
@@ -36,9 +37,15 @@ export function loadId(name: string): string {
 }
 
 /** The loader asks for the code of `name`, for the first time or again: whether it comes is open. */
-export function loadAsked(name: string): void {
+export function loadAsked(name: string, id: string) {
   const load = loads.get(name);
   if (load) delete load.worked;
+  pending.set(id, (pending.get(id) ?? 0) + 1);
+  return () => {
+    const left = pending.get(id)! - 1;
+    if (left) pending.set(id, left);
+    else pending.delete(id);
+  };
 }
 
 /** The code of `name` didn't come for `id`. Told again of the same failure, it changes nothing. */
@@ -47,10 +54,10 @@ export function loadFailed(name: string, id: string): void {
   if (load.id === id && load.failedAt === undefined) keep(name, { id, failedAt: Date.now(), wait: load.wait });
 }
 
-/** Whether the last load of `name`, under `id`, failed. */
-export function loadIsFailed(name: string, id: string): boolean {
+/** Whether the app has yet to receive its code under this loader id. */
+export function loadPendingOrFailed(name: string, id: string): boolean {
   const load = loads.get(name);
-  return load?.id === id && load.failedAt !== undefined;
+  return pending.has(id) || (load?.id === id && load.failedAt !== undefined);
 }
 
 /** The code came: `id` stays, and should it ever fail, the first wait is short again. */
