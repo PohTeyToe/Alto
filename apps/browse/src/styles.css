@@ -942,6 +942,17 @@ wbr {
   grid-column: 2;
   color: var(--ink);
 }
+/* Who Put back lets in again has a line of its own, whole on a phone too. */
+.table-foot.is-told {
+  height: auto;
+  min-height: 56px;
+  padding-block: 8px;
+}
+.table-foot.is-told > .path-note {
+  grid-column: 1 / -1;
+  text-align: center;
+  white-space: normal;
+}
 .table-pages,
 .table-chosen {
   display: flex;

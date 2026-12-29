@@ -25,7 +25,7 @@ Open your **Alto Cloud** account and check **Storage**. During the developer pre
 
 1. In **Library**, [export the data](../02-apps-and-files/04-copies-and-trash.md#export-data-zip) of anything you want to keep. Check the download. The ZIP won’t reopen as the original Alto file.
 2. Choose **Delete…** on files you own and no longer need. Confirm the move to Trash. Removing a Home icon won’t free space.
-3. **Trash still counts** for up to 30 days. To free space now, open **Trash** in the sidebar and choose **… → Delete now** on just the files you checked. This permanently deletes them for everyone. Check **Storage** again.
+3. **Trash still counts** for up to 30 days. To free space now, open **Trash** in the sidebar and choose **… → Delete forever** on just the files you checked. This permanently deletes them for everyone. Check **Storage** again.
 
 ## Add a different host
 

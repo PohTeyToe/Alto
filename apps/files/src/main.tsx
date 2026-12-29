@@ -253,9 +253,8 @@ async function newFolder(host: string, parent: string) {
 async function emptyTrash() {
   // Only what the person was shown goes.
   const shown = trash;
-  const n = shown.length;
-  const { text, action } = goesForGood(shown, `${n} ${n === 1 ? "file is" : "files are"} deleted for good, for everyone who had access.`, "Empty Trash");
-  if (!(await confirmIt("Empty Trash?", text, action))) return;
+  const { title, text, action } = goesForGood(shown, true);
+  if (!(await confirmIt(title, text, action))) return;
   await run(() => alto.files.emptyTrash(shown), "Couldn't empty Trash");
   await loadTrash();
 }
@@ -762,7 +761,6 @@ function Host({ v, view }: { v: typeof shown; view: Extract<View, { level: "host
 function Trash({ v }: { v: typeof shown }) {
   if (!v.trash.length) return trashStatus ? null : <Empty>Trash is empty.</Empty>;
   return v.trash.map((t) => {
-    const left = daysLeft(t.purgeAt);
     // The shell says who gets in again, in no SDK type.
     const again = sharesAgain([t as BackTo]);
     return (
@@ -770,7 +768,7 @@ function Trash({ v }: { v: typeof shown }) {
         <AppIcon name={t.app.name} icon={t.app.icon} />
         <span className="grid min-w-0">
           <span className="truncate text-13 font-medium">{t.title}</span>
-          <span className="truncate text-meta text-muted-foreground">{`${t.app.name} · deleted ${ago(t.deleted)} · gone for good in ${left} ${left === 1 ? "day" : "days"}`}</span>
+          <span className="truncate text-meta text-muted-foreground">{`${t.app.name} · deleted ${ago(t.deleted)} · gone for good in ${daysLeft(t.purgeAt)}`}</span>
           {again && <span className="text-meta text-pretty text-muted-foreground">{again}</span>}
         </span>
         <span className="flex gap-1.5 max-sm:col-start-2">
@@ -781,8 +779,8 @@ function Trash({ v }: { v: typeof shown }) {
             variant="destructive"
             size="sm"
             onClick={async () => {
-              const { text, action } = goesForGood([t], "It's deleted for good, for everyone who had access.", "Delete forever");
-              if (!(await confirmIt(`Delete ${t.title} forever?`, text, action))) return;
+              const { title, text, action } = goesForGood([t]);
+              if (!(await confirmIt(title, text, action))) return;
               // As it was shown: put back and deleted again meanwhile, it stays.
               await run(() => alto.files.emptyTrash([t]), `Couldn't delete ${t.title}`);
               await loadTrash();

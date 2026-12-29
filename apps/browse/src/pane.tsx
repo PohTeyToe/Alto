@@ -373,11 +373,6 @@ const kindOf = (entry: Entry) => (entry.kind === "location" ? "Location" : entry
 /** The same for Details, where the app a file is of has a row of its own. */
 const typeOf = (entry: Entry) => (entry.kind === "file" && isDraft(entry.file) ? "Draft" : "file" in entry && !opensInTrash(entry) ? "File" : kindOf(entry));
 const openedOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.added === undefined ? "not added" : `added ${ago(entry.app.added)}`) : entry.kind === "draft" ? `edited ${ago(entry.draft.edited)}` : entry.kind === "trashed" ? `deleted ${ago(entry.file.deleted)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
-/** How long a thing stays in Trash. */
-const leftOf = (file: TrashedFile) => {
-  const days = daysLeft(file.purgeAt);
-  return `${days} ${days === 1 ? "day" : "days"}`;
-};
 /** A file's size, or how much there is in a folder or of an app: nothing while there may be more. */
 function sizeOf(index: FileIndex, entry: Entry): string {
   if ("folder" in entry) return !isCounted(index, entry.folder.host) ? "" : items(countIn(index, entry.folder));
@@ -511,7 +506,7 @@ function columnsOf(b: Browse): Column[] {
       track: "128px",
       cell: (entry) => sentence(entry.kind === "trashed" ? ago(entry.file.deleted) : openedOf(entry)),
     },
-    trash ? { id: "left", label: "Gone for good in", least: 128, track: "128px", cell: (entry) => entry.kind === "trashed" && leftOf(entry.file) } : undefined,
+    trash ? { id: "left", label: "Gone for good in", least: 128, track: "128px", cell: (entry) => entry.kind === "trashed" && daysLeft(entry.file.purgeAt) } : undefined,
   ];
   return orderOf(b).flatMap((id) => all.find((c) => c?.id === id) ?? []);
 }
@@ -538,7 +533,7 @@ function useColumns(b: Browse, table: RefObject<HTMLElement | null>) {
 }
 
 /** The same in one line, where there are no columns: in the list, a table with little room, and the gallery. */
-const lineOf = (b: Browse, entry: Entry): string => [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry), entry.kind === "trashed" && `${leftOf(entry.file)} left`].filter(Boolean).join(" · ");
+const lineOf = (b: Browse, entry: Entry): string => [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry), entry.kind === "trashed" && `${daysLeft(entry.file.purgeAt)} left`].filter(Boolean).join(" · ");
 
 // --- The menus. The bar has each of them, and a right press on the page all of them; a right press on a thing, and the
 // "…" at the end of its row, have what can be done with it.
@@ -1079,7 +1074,7 @@ function Grouped({ entries, children }: { entries: Entry[]; children: (entry: En
 
 function Tile({ entry, lead }: { entry: Entry; lead: boolean }) {
   const namesake = useBrowse().namesakes?.get(entry.id);
-  const where = entry.kind === "trashed" ? `${leftOf(entry.file)} left` : namesake;
+  const where = entry.kind === "trashed" ? `${daysLeft(entry.file.purgeAt)} left` : namesake;
   return (
     <div className="tile" {...useOption(entry, lead)}>
       <Glyph entry={entry} size={48} />
@@ -1159,7 +1154,7 @@ function OnCard({ address }: { address: string }) {
 /** A file is a sheet with the file on it, as it is now, or its app's icon alone in Trash, where none runs; anything else is its own picture. */
 function Card({ entry, lead }: { entry: Entry; lead: boolean }) {
   const b = useBrowse();
-  const where = entry.kind === "trashed" ? `${leftOf(entry.file)} left` : b.namesakes?.get(entry.id);
+  const where = entry.kind === "trashed" ? `${daysLeft(entry.file.purgeAt)} left` : b.namesakes?.get(entry.id);
   const address = entry.kind === "file" ? picturedAt(b.index!, entry.file) : undefined;
   return (
     <div className="tile big" {...useOption(entry, lead)}>
@@ -1468,9 +1463,10 @@ export function TableFoot() {
   // With no more than the least a page may have, there is nothing to choose.
   const sized = (b.index ? b.entries.length : b.had.here) > Number(PAGE_SIZES[0]);
   const pages = waiting || (b.entries.length > 0 && (sized || !b.short));
-  const note = b.index && unlisted(b.index, { at: "library" }, "");
+  const again = backTo(chosen);
+  const note = again ?? (b.index && unlisted(b.index, { at: "library" }, ""));
   return (
-    <footer className="table-foot">
+    <footer className={cx("table-foot", again && "is-told")}>
       <span className="path-note" role="status">
         {note}
       </span>
@@ -1657,6 +1653,7 @@ function Gallery() {
         <span className="gallery-shared">
           <SharedMark entry={shown} lead />
         </span>
+        {backTo([shown]) && <p>{backTo([shown])}</p>}
         <MainButton entry={shown} className="outline-btn" />
       </div>
       <div className="gallery-strip" ref={strip}>
@@ -2011,7 +2008,7 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
           {type}
           {!opensInTrash(entry) && app(f.app)}
           <When name="Deleted" at={f.deleted} />
-          <Fact name="Gone for good">In {leftOf(f)}</Fact>
+          <Fact name="Gone for good">In {daysLeft(f.purgeAt)}</Fact>
         </Facts>
       </>
     );

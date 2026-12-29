@@ -109,8 +109,13 @@ export const fileKind = (f: IndexedFile): string => {
   return isDraft(f) ? `${kind} draft` : kind;
 };
 
-/** Days until a file in Trash goes for good, at least 0. */
-export const daysLeft = (purgeAt: number) => Math.max(0, Math.ceil((purgeAt - Date.now()) / 86400_000));
+/** What Trash says of itself. Its days are the Alto cloud's (workers/dashboard/src/lib/live-workers/model.ts TRASH_DAYS). */
+export const TRASH_ABOUT = "What you deleted, and agent sessions that ended. Each is deleted for good after 30 days.";
+/** How long a thing in Trash has until it goes for good: "3 days", and "1 day" on its last. */
+export function daysLeft(purgeAt: number): string {
+  const days = Math.max(1, Math.ceil((purgeAt - Date.now()) / 86400_000));
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
 
 /** Who can open a file in Trash again once it is put back, as Alto lists it: how many people besides its owner, and anyone with a link that still works. */
 export interface BackTo {
@@ -126,23 +131,30 @@ export function sharesAgain(files: readonly BackTo[]): string | undefined {
   return `Put back also shares it again with ${[people && `${people} ${people === 1 ? "person" : "people"}`, link && "anyone with the link"].filter(Boolean).join(" and ")}`;
 }
 
-/** A file in Trash as Alto lists it, before it is deleted for good. `othersWork`: others may have work in it that only they can see. */
+/** A thing in Trash as Alto lists it, before it is deleted for good. `othersWork`: others may have work in it that only they can see. An agent session has `session` in the shell, and `opens` in an app. */
 export interface ForGood {
   title: string;
   othersWork?: true;
+  session?: true;
+  opens?: true;
 }
 /** How many files the question names; it counts the others. */
 const NAMED = 5;
 /**
- * The question before these files in Trash are deleted for good: `lead` says what goes, `action` what the button says. Where
+ * The question before these things in Trash are deleted for good (`all`: Empty Trash's), and what its button says. Where
  * others have work in one that only they can see (the owner can't tell by looking), it says so, of several files by name,
  * and the button says who loses something.
  */
-export function goesForGood(files: readonly ForGood[], lead: string, action: string): { text: string; action: string } {
+export function goesForGood(files: readonly ForGood[], all = false): { title: string; text: string; action: string } {
+  const [only] = files.length === 1 ? files : [];
+  const count = `${files.length} ${only ? "item" : "items"}`;
+  const title = all ? "Empty Trash?" : `Delete ${only ? only.title : count} forever?`;
+  const lead = !all && (only?.session || only?.opens) ? "Its transcript and its log are deleted for good." : `${all ? `${count} ${only ? "is" : "are"}` : only ? "It's" : "They're"} deleted for good, for everyone who had access.`;
+  const action = all ? "Empty Trash" : "Delete forever";
   const theirs = files.filter((f) => f.othersWork);
   const more = theirs.length > NAMED + 1 ? theirs.length - NAMED : 0;
   const names = theirs.slice(0, more ? NAMED : undefined).map((f) => `“${f.title}”`);
   const which = files.length === 1 ? "this file" : new Intl.ListFormat("en").format([...names, ...(more ? [`${more} more files`] : [])]);
   const work = theirs.length ? `Other people have work in ${which} that only they can see. It will be deleted, too.` : "";
-  return { text: [lead, work, "This can't be undone."].filter(Boolean).join(" "), action: work ? "Delete for everyone" : action };
+  return { title, text: [lead, work, "This can't be undone."].filter(Boolean).join(" "), action: work ? "Delete for everyone" : action };
 }

@@ -16,13 +16,13 @@ import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Menu, S
 import { Panels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
-import { canMove, dropMoves, goesForGood, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { canMove, dropMoves, goesForGood, isDraft, ownsFile, pathTo, TRASH_ABOUT } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { readTools, canSay, customLimitText, askFor, onSaid, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
-import { addsLocations, allAnswered, appsOf, ASKS, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, namesakes, ofKind, othersComing, filters, entrySearch, folderId, gathers, hostLabel, inOrder, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashSearch, trashUnread, unlisted, unlistedOf, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
+import { addsLocations, allAnswered, appsOf, ASKS, awaited, backTo, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, namesakes, ofKind, othersComing, filters, entrySearch, folderId, gathers, hostLabel, inOrder, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashSearch, trashUnread, unlisted, unlistedOf, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { Picture } from "alto-ui/app-info";
@@ -179,7 +179,7 @@ function Search({ box }: { box: RefObject<HTMLInputElement | null> }) {
 /** The line under the page's name: what Library or its Trash is, or for a folder what it is in, which it leads to. */
 function About() {
   const { index, place, query, go } = useBrowse();
-  if (place.at === "trash") return <p>What you deleted, and agent sessions that ended. Each is deleted for good after 30 days.</p>;
+  if (place.at === "trash") return <p>{TRASH_ABOUT}</p>;
   if (place.at === "library" || query) return <p>Your files, folders and apps, all in one place.</p>;
   if (!index)
     return (
@@ -557,9 +557,9 @@ function App() {
     await work();
     setBinned((was) => (Array.isArray(was) ? was.filter((t) => !files.some((f) => f.key === t.key && f.deleted === t.deleted)) : was));
   }
-  /** Asks before these go for good. Only as they were shown: one put back and deleted again meanwhile stays. */
-  const askForever = (files: TrashedFile[], title: string, lead: string, action: string, failing: string) =>
-    asks({ kind: "confirm", title, ...goesForGood(files, lead, action), done: () => run(() => outOfTrash(files, () => alto.files.emptyTrash(files)), failing) });
+  /** Asks before these go for good (`all`: with Empty Trash). Only as they were shown: one put back and deleted again meanwhile stays. */
+  const askForever = (files: TrashedFile[], failing: string, all = false) =>
+    asks({ kind: "confirm", ...goesForGood(files, all), done: () => run(() => outOfTrash(files, () => alto.files.emptyTrash(files)), failing) });
 
   /** A tab's file as it is listed now, or as it was when the tab was opened. */
   const nowOf = (tab: FileEntry) => (index && (entryOf(index, tab.id) as FileEntry | undefined)) ?? tab;
@@ -950,7 +950,7 @@ function App() {
     open(entry) {
       if (entry.kind === "app" && entry.app.soon) say(`${entry.name} has no build to open yet.`, true);
       else if ("folder" in entry) go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
-      else if (entry.kind === "trashed" && !opensInTrash(entry)) say(`${entry.name} is in Trash. Put it back to open it.`, false, { label: "Put back", run: () => b.putBack([entry.file]) });
+      else if (entry.kind === "trashed" && !opensInTrash(entry)) say(`${entry.name} is in Trash. Put it back to open it.${backTo([entry]) ? ` ${backTo([entry])}.` : ""}`, false, { label: "Put back", run: () => b.putBack([entry.file]) });
       else return alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.kind === "draft" ? entry.draft.key : entry.kind === "trashed" ? `trashed:${entry.file.key}` : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
     },
     canRename,
@@ -1024,7 +1024,7 @@ function App() {
         void run(gone, failing);
       } else if (entry.kind === "folder") void run(() => alto.files.folders.delete(entry.folder.host, entry.folder.id), failing);
       else if (entry.kind === "trashed")
-        askForever([entry.file], `Delete ${entry.name} forever?`, opensInTrash(entry) ? "Its transcript and its log are deleted for good." : "It is deleted for good, for everyone who had access.", "Delete forever", `Couldn't delete ${entry.name}.`);
+        askForever([entry.file], `Couldn't delete ${entry.name}.`);
     },
     moveAll(entries) {
       const to = index && sharedTargets(index, entries);
@@ -1045,7 +1045,7 @@ function App() {
       if (!word) return;
       const failing = `Couldn't ${word.toLowerCase()} them all.`;
       if (word === "Delete forever")
-        return askForever(entries.flatMap((e) => (e.kind === "trashed" ? [e.file] : [])), `Delete ${items(entries.length)} forever?`, "They are deleted for good, for everyone who had access.", "Delete forever", failing);
+        return askForever(entries.flatMap((e) => (e.kind === "trashed" ? [e.file] : [])), failing);
       const keys = entries.flatMap((e) => (e.kind === "app" ? [e.app.key] : e.kind === "file" ? [e.file.key] : []));
       // The deepest first, so one goes before the one it is in.
       const folders = entries.flatMap((e) => (e.kind === "folder" ? [e.folder] : [])).sort((a, c) => pathTo(index, c.host, c.id).length - pathTo(index, a.host, a.id).length);
@@ -1074,7 +1074,7 @@ function App() {
         say(files.length > 1 ? `Put ${items(files.length)} back.` : `Put ${files[0]!.title} back.`);
       }, files.length > 1 ? "Couldn't put them all back." : `Couldn't put ${files[0]!.title} back.`),
     // Only what the person was shown goes.
-    emptyTrash: () => askForever(trash, "Empty Trash?", `${items(trash.length)} ${trash.length === 1 ? "is" : "are"} deleted for good, for everyone who had access.`, "Empty Trash", "Couldn't empty Trash."),
+    emptyTrash: () => askForever(trash, "Couldn't empty Trash.", true),
     homeAll: (entries, on) =>
       void run(async () => {
         await each(entries, (e) => {

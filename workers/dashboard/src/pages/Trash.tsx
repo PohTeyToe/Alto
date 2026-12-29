@@ -1,7 +1,7 @@
 // Trash (/trash): the files the person deleted, and their agent sessions that ended, each with its days left, a page of the shell's own as well
-// as a place in Browse. A row has Put back and Delete now; Empty Trash deletes them all. Only the Alto cloud keeps a
+// as a place in Browse. A row has Put back and Delete forever; Empty Trash deletes them all. Only the Alto cloud keeps a
 // Trash, for 30 days (lib/live-workers/model.ts). "trash" is a reserved handle.
-import { goesForGood, sharesAgain } from "alto-ui/files";
+import { daysLeft, goesForGood, sharesAgain, TRASH_ABOUT } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { FileName, extOf } from "../components/FileName";
@@ -11,13 +11,12 @@ import { ConfirmDialog } from "../components/HomeSheets";
 import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { alone, errorLine, pageGrows } from "../components/looks";
-import { dropCloudTreeCache } from "../lib/cloud";
+import { dropCloudTreeCache, useAccount } from "../lib/cloud";
 import { loadTrash, SESSIONS_UNREAD, onTrashChanged, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
-import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
+import { purgeAt } from "../lib/live-workers/model";
 import { failed } from "../lib/say";
 import { endedWhy } from "../agents/sessions/session-client";
 
-const DAY = 24 * 60 * 60 * 1000;
 /** How often a Trash that shows is read again: a file may be put back on another device. */
 const READ_MS = 30_000;
 
@@ -26,7 +25,7 @@ export function Trash() {
   /** The agent sessions in Trash couldn't be read: what shows is the files alone. */
   const [unread, setUnread] = useState(false);
   const [again, setAgain] = useState(0);
-  /** What Delete now, or Empty Trash (`all`), asks about first: the files listed as it was pressed, and only those go. */
+  /** What Delete forever, or Empty Trash (`all`), asks about first: the files listed as it was pressed, and only those go. */
   const [asking, setAsking] = useState<{ files: TrashFile[]; all: boolean } | null>(null);
   /** While files go, the list stays as it was asked about; it is read again once they went. */
   const deleting = useRef(false);
@@ -65,14 +64,14 @@ export function Trash() {
   }, [again]);
   const changed = () => setAgain((n) => n + 1);
   const list = Array.isArray(files) ? files : [];
-  const now = Date.now();
+  const guest = useAccount().status === "signed-out";
   return (
     // A column down the middle, as Explore's is.
     <div className={`trash ${pageGrows} @container flex-1 min-w-0 box-border w-full max-w-252 mx-auto pt-12 px-6 pb-[var(--corner-room)] text-body leading-body max-desk:pt-6 max-[360px]:px-4`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="m-0 text-title-lg leading-8 font-medium tracking-[-0.01em]">Trash</h1>
-          <p className="mt-1 mx-0 mb-0 text-muted-foreground text-pretty">What you deleted, and agent sessions that ended. Each is deleted for good after {TRASH_DAYS} days.</p>
+          <p className="mt-1 mx-0 mb-0 text-muted-foreground text-pretty">{guest ? "With an account, what you delete waits here for 30 days. Signed out, it's deleted for good right away." : TRASH_ABOUT}</p>
         </div>
         {list.length > 0 && (
           <Button className="secondary" onClick={() => setAsking({ files: list, all: true })}>
@@ -102,14 +101,13 @@ export function Trash() {
             {!files || (unread && !list.length) ? null : list.length ? (
               <ul className="grid grid-cols-2 gap-x-8 gap-y-1 @max-[640px]:grid-cols-1 m-0 p-0 list-none [&>li]:min-w-0" aria-label="In Trash">
                 {list.map((t) => {
-                  const left = Math.max(1, Math.ceil((purgeAt(t.deleted) - now) / DAY));
                   const again = sharesAgain([t]);
                   return (
                     <li key={t.key} className="flex flex-wrap content-start items-center gap-x-3 py-1.5 [--icon:40px]">
                       <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
                       <span className="flex-1 min-w-0 flex flex-col [&>span]:truncate">
                         <span className="text-body leading-body font-medium">{t.session ? <Link className="text-inherit no-underline hover:underline" to={`/agents/${t.key}`}>{t.title}</Link> : <FileName name={t.title} ext={extOf(t)} />}</span>
-                        <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name}${t.why ? ` · Ended: ${endedWhy(t.why)}` : ""} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>
+                        <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name}${t.why ? ` · Ended: ${endedWhy(t.why)}` : ""} · ${daysLeft(purgeAt(t.deleted))} left`}</span>
                       </span>
                       <More file={t} onRestore={() => void restoreFile(t).then(changed, failed)} onPurge={() => setAsking({ files: [t], all: false })} />
                       {again && <p className="m-0 basis-full pl-13 text-ui leading-ui text-muted-foreground text-pretty">{again}</p>}
@@ -129,12 +127,7 @@ export function Trash() {
       {asking && (
         <ConfirmDialog
           key={asking.all ? "all" : asking.files[0]!.key}
-          title={asking.all ? "Empty Trash?" : `Delete ${asking.files[0]!.title} now?`}
-          {...goesForGood(
-            asking.files,
-            asking.all ? `${asking.files.length === 1 ? "The item shown is" : `The ${asking.files.length} items shown are`} deleted for good, for everyone who had access.` : asking.files[0]!.session ? "Its transcript and its log are deleted for good." : "It's deleted for good, for everyone who had access.",
-            asking.all ? "Empty Trash" : "Delete now",
-          )}
+          {...goesForGood(asking.files, asking.all)}
           busy="Deleting"
           onClose={() => setAsking(null)}
           onConfirm={async () => {
@@ -154,7 +147,7 @@ export function Trash() {
   );
 }
 
-/** At a deleted file's end: put it back, or delete it now. */
+/** At a deleted file's end: put it back, or delete it forever. */
 function More({ file, onRestore, onPurge }: { file: TrashFile; onRestore: () => void; onPurge: () => void }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -167,7 +160,7 @@ function More({ file, onRestore, onPurge }: { file: TrashFile; onRestore: () => 
       {open && (
         <Menu label={file.title} anchor={trigger.current} align="end" onClose={() => setOpen(false)}>
           <MenuItem icon="delete-02" danger onClick={onPurge}>
-            Delete now
+            Delete forever
           </MenuItem>
         </Menu>
       )}
