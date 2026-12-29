@@ -22,14 +22,19 @@ export function FileQuestionDialog({ question: { id, file, yes, always, viewer, 
     ? [`Let Alto make an app from ${read}?`, "An app can send what is in it anywhere."]
     : sends
       ? [`Let Alto do this in ${file.name}?`, "It can't be taken back, or goes beyond this file."]
-      : both
-        ? [
-            `Let Alto work in ${file.name} and in ${read} together?`,
-            `${viewer ? "" : `${file.name} is shared: others see changes there at once, and what Alto read in ${read} may end up in it. `}What others write in ${file.name} can influence what Alto does in ${read}.`,
-          ]
-        : yes
-          ? [`Let Alto work in ${file.name}?`, `It can read everything there${viewer ? "" : ", change what you can, and what it writes goes to the app"}.${shared && !viewer ? " Others may be able to open this file, and see a change at once." : ""}${read ? ` It has read ${read}, which may end up there.` : ""}`]
-          : [`Let Alto go on in ${file.name}?`, `It has read ${read}, which may end up there.`];
+      : [
+          both ? `Let Alto work in ${file.name} and in ${read} together?` : yes ? `Let Alto work in ${file.name}?` : `Let Alto go on in ${file.name}?`,
+          // Each flag has its own sentence, so that none drops another's: three at most.
+          [
+            yes && `It can read everything ${both ? `in ${file.name}` : "there"}${viewer ? "" : ", change what you can, and what it writes goes to the app"}.`,
+            both
+              ? viewer
+                ? `What Alto read in ${read} may end up in ${file.name}.`
+                : `${file.name} is shared: others see changes there at once, and what Alto read in ${read} may end up in it.`
+              : [shared && !viewer && "Others may be able to open this file, and see a change at once.", read && `It has read ${read}, which may end up there.`].filter(Boolean).join(" "),
+            both && `What others write in ${file.name} can influence what Alto does in ${read}.`,
+          ].filter(Boolean).join(" "),
+        ];
   const two = !!file && !!both && !sends;
   return (
     <Dialog onClose={() => answer()} heading={heading} icon={file ? <AppIcon name={file.app} icon={file.icon} appKey={file.appKey} /> : <AltoFace size={20} />} description={file && <p>{file.app}. {file.publisher}</p>}>

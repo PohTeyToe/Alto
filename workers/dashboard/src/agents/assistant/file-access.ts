@@ -74,9 +74,10 @@ export async function mayWorkIn({ app, file }: AppOffer, turn: Turn, tool: Assis
     if ("ask" in may) {
       const how = await ask({ ...may.ask, file: shown }, signal);
       if (!how) return refused(said, signal);
-      const done = await post({ ...call, how: may.ask.yes ? (how === "always" ? "always" : "file") : "on", ...(how === "both" && may.ask.both && { both: true }) });
+      const done = await post({ ...call, how: may.ask.yes ? (how === "always" ? "always" : "file") : "on", named: may.ask.named ?? [], ...(how === "both" && may.ask.both && { both: true }) });
       if (may.ask.yes) void kept.load(true);
-      if (!("ok" in done)) return CANT_CHECK;
+      // Something was read meanwhile that the question didn't name: that is asked at their next message.
+      if (!("ok" in done)) return ASKED;
       return tool.outside ? OUTSIDE_NEXT : undefined;
     }
     const how = await ask({ yes: false, always: false, from: [], viewer: false, shared: false, file: shown, sends: { tool: tool.name, what: plainly(JSON.stringify(input, null, 2) ?? "") } }, signal);

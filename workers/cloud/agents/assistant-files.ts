@@ -56,7 +56,7 @@ export interface Chat {
   at: number;
 }
 /** What the shell is to ask. `always`: with "Always in <app>". `yes`: they never said it may work here. `from`: the files this conversation has read that they are to know of. `shared`: others can open the file it would begin to work in. */
-export type AssistantAsk = { yes: boolean; always: boolean; from: string[]; viewer: boolean; shared: boolean; /** The way back can be allowed in the same press: every file in `from` has a name. */ both?: boolean };
+export type AssistantAsk = { yes: boolean; always: boolean; from: string[]; /** The same files by their ids here, to send back with the answer. */ named?: string[]; viewer: boolean; shared: boolean; /** The way back can be allowed in the same press: every file in `from` has a name. */ both?: boolean };
 export type AssistantMay = { ok: true } | { ask: AssistantAsk };
 
 /** As much of a Durable Object's storage as this uses. */
@@ -184,11 +184,16 @@ const RANK: Record<Role, number> = { viewer: 0, editor: 1, owner: 2 };
 
 /** One call the assistant is about to make, in conversation `chat`, and `how` the person said yes to it, once they have: to this file, always in its app, or only to going on there with what was read. */
 type How = "file" | "always" | "on";
-type Asked = { chat: string; app: string; file: string; name: string; appName: string; how?: How; /** With `how`: and back, from this file to each of those read before, in this conversation. */ both?: boolean } & Worked;
+type Asked = { chat: string; app: string; file: string; name: string; appName: string } & Worked & (
+  | { how?: undefined }
+  /** `named`: the files the question the person answered named, by the ids it came with: the answer is for those, and no file read since. `both`: and back, from this file to each of them, in this conversation. */
+  | { how: How; named: readonly string[]; both?: boolean }
+);
 /** `worked`: the assistant says this conversation has worked in files before. Without a record of it here, what it read isn't known. */
 type Worked = { worked?: boolean };
 /** Whether the call may go, by what stands now. With a yes that covers it, and with one just given, the file counts as read. */
-export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "talk" | "putChat">, now: Look, { chat, file, name, appName, how, both, worked }: Asked): AssistantMay {
+export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "talk" | "putChat">, now: Look, { chat, file, name, appName, worked, ...said }: Asked): AssistantMay {
+  const how = said.how;
   const grants = kept.grants();
   const talk = kept.talk(chat, worked === true);
   const own = now.role === "owner";
@@ -212,12 +217,16 @@ export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "talk" | "p
     else grants.files[file] = { app: now.app, name, appName, role: now.role, ...(now.shared && { shared: true as const }), at: Date.now() };
     kept.put(grants);
   }
-  if (how) talk.went[file] = before.map(([id]) => id);
-  // The way back too, said in the same press: only where the question offered it, and only to the files it named.
-  if (how && both && asked.both) for (const [id] of asked.news) if (!talk.went[id]?.includes(file)) talk.went[id] = [...(talk.went[id] ?? []), file];
+  if (said.how) {
+    // The answer is for the files its question named: one read since is asked about, in both directions.
+    const named = asked.news.filter(([id]) => said.named.includes(id)).map(([id]) => id);
+    talk.went[file] = [...new Set([...(talk.went[file] ?? []).filter((id) => before.some(([b]) => b === id)), ...named])];
+    // The way back too, said in the same press: only where the question offered it.
+    if (said.both && asked.both) for (const id of named) if (!talk.went[id]?.includes(file)) talk.went[id] = [...(talk.went[id] ?? []), file];
+  }
   const { yes, news, always, both: offered } = asking();
   const from = news.map(([, r]) => r.name);
-  if (yes || from.length) return { ask: { yes, always, from, viewer: now.role === "viewer", shared: yes && now.shared, both: offered } };
+  if (yes || from.length) return { ask: { yes, always, from, named: news.map(([id]) => id), viewer: now.role === "viewer", shared: yes && now.shared, both: offered } };
   if (read(talk, file, name, now.alone) || how) {
     // Its room is for what it read last.
     fold(talk);
@@ -238,7 +247,7 @@ export function decideDraft(kept: Pick<AssistantFiles, "talk" | "putChat">, chat
 }
 
 /**
- * GET: what the person allowed. POST { do }: "may" a call go ({ chat, app, file, name, appName, how?, both? }), may a conversation make an app
+ * GET: what the person allowed. POST { do }: "may" a call go ({ chat, app, file, name, appName, how?, named?, both? }), may a conversation make an app
  * ("draft" { chat, said? }), or it was copied ("copied" { from, to }); each with `worked`, the assistant's word that the conversation
  * (the one copied from) has worked in files, and "copied" with `toWorked` for the one copied to. DELETE { file } or { app } takes a yes back.
  */
@@ -267,6 +276,9 @@ export async function assistantFilesRoute(request: Request, user: string, export
   if (body.do !== "may" || typeof app !== "string" || !parseDid(app) || typeof file !== "string" || (how !== undefined && how !== "file" && how !== "always" && how !== "on")) return fail("bad-request", "Name the app and the file.", 400);
   const now = await look(exports, user, app, file);
   if (!now) return fail("no-access", "This file can't be opened any more.", 403);
-  const asked: Asked = { chat, app, file, name: cleanText(body.name, 200) ?? "a file", appName: cleanText(body.appName, 40) ?? "this app", ...(how && { how: how as How }), ...(how && body.both === true && { both: true }), ...(body.worked === true && { worked: true }) };
+  const base = { chat, app, file, name: cleanText(body.name, 200) ?? "a file", appName: cleanText(body.appName, 40) ?? "this app", ...(body.worked === true && { worked: true }) };
+  // An answer without the names it was shown allows the file alone, and nothing read on from anywhere.
+  const named = Array.isArray(body.named) ? body.named.filter((id: unknown): id is string => typeof id === "string").slice(0, READS_MAX + 1) : [];
+  const asked: Asked = how ? { ...base, how: how as How, named, ...(body.both === true && { both: true }) } : base;
   return json(await workspace.assistantMay(now, asked));
 }
