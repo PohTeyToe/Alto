@@ -2,7 +2,7 @@ import { Toggle as Root, ToggleGroup as Group, ToggleIcon } from "@ui-sdk/react/
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
-import { Tip } from "./index";
+import { Tip } from "./overlays/tip";
 import "./toggle.css";
 
 const InGroup = createContext(false);

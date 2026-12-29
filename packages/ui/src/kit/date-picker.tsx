@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Month, MONTH } from "./calendar";
 import { useName } from "./field";
 import { Icon } from "./icons";
-import { Tip } from "./index";
+import { Tip } from "./overlays/tip";
 import { ErrorShake } from "./motion";
 import "./date-picker.css";
 

@@ -5,7 +5,10 @@ import { TABLE } from "../file-rules";
 import { commitFirst, composing } from "../keys";
 import { carried, lay } from "../lay";
 import { movedCell } from "../lay-blocks";
-import { cx, Icon, Item, Line, Menu, Tip } from "./index";
+import { cx } from "./cx";
+import { Icon } from "./icons";
+import { Item, Line, Menu } from "./overlays/menu";
+import { Tip } from "./overlays/tip";
 import "./edit-table.css";
 
 type At = { r: number; c: number };
