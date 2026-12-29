@@ -3,7 +3,7 @@
 // goes as they sign out (cloud.ts signOut). While Chat hasn't taken it, a toast has it, to copy (components/Said.tsx).
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
-import { onAccountChanged, onSignIn, personNow, useAccount } from "./cloud";
+import { onAccount, onAccountChanged, onSignIn, personNow, useAccount } from "./cloud";
 import { say } from "./say";
 import { TOLD } from "./sign-in";
 
@@ -74,7 +74,9 @@ export function giveTold(file: string | undefined, post: (said: Partial<Told>) =
   post({});
   give();
   listeners.add(give);
-  return { took: (id) => given.has(id) && forget([id]), stop: () => void listeners.delete(give) };
+  // And once it is read who is signed in: a page that starts again may ask before that.
+  const off = onAccount(give);
+  return { took: (id) => given.has(id) && forget([id]), stop: () => (off(), void listeners.delete(give)) };
 }
 
 const subscribe = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));

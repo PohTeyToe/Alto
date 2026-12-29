@@ -55,6 +55,8 @@ Put it under the category Explore lists it in for the team, by what it is for: `
 **Data**
 - Real data goes in the file's backend. The page's own storage is a cache that Safari empties at every quit: a view
   setting at most. Every browser tab shares `localStorage`; `sessionStorage` is one browser tab's, shared by every file of the app open in Alto there, so what is true of one file has the file's id in its key.
+- What waits on who is signed in listens for the account too, not only to its own data: a page that starts again may ask
+  before the sign-in is read, and nothing of its own changes once it is.
 - `alto.liveFile()` with no `actor` is a file on this device that no host has taken yet. That happens signed in too
   (the host can't be reached), so it is no proof that nobody is signed in: only a `signed-out` CloudError is.
 - A person's id is their host's own: the same person has another on each host. What they wrote is kept in the browser with
