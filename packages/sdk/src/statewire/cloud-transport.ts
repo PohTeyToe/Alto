@@ -21,6 +21,8 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
   const url = `${liveWorker.path}/sw`;
   /** The file's host said that the file was deleted. */
   let deleted = false;
+  /** The file's host said that this person isn't on the file (any more). */
+  let removed = false;
   return StatewireHttp<TState, TCommands>({
     refusalGraceMs: REFUSAL_GRACE_MS,
     // "Disconnected" loses nothing: once connected again they go under their own numbers, each once.
@@ -35,13 +37,15 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
       if (typeof input !== "string" || !input.startsWith(`${url}/`)) throw new TypeError("cloudTransport sends the LiveWorker's backend paths only.");
       const res = await send(`/sw${input.slice(url.length)}`, init);
       if (res.status === 404) deleted = ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error === "no-actor";
+      if (res.status === 403) removed = ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error === "not-member";
+      else if (res.ok) removed = false;
       return res;
     },
     onChange: (connection: Parameters<NonNullable<HttpOptions["onChange"]>>[0]) => {
       options.onChange?.(connection);
       // Why it stopped, in fixed words only: the reason, and the HTTP status when that is what Statewire says. A file
-      // deleted while its page was open ends so, and is no error.
-      if (connection.status === "stopped" && !(deleted && connection.message === "HTTP 404"))
+      // deleted while its page was open ends so, and is no error; nor is one whose owner took this person off it.
+      if (connection.status === "stopped" && !(deleted && connection.message === "HTTP 404") && !(removed && connection.reason === "forbidden"))
         reportError("stream-stopped", `${connection.reason}${/^HTTP \d{3}$/.test(connection.message ?? "") ? ` (${connection.message})` : ""}`);
     },
   } as HttpOptions);

@@ -429,6 +429,11 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const startApp = useRef<() => Promise<void>>(undefined);
   /** The file never opened here, for `access`: FileShut stands over whatever its app draws instead. */
   const [unread, setUnread] = useState(false);
+  // The account the file last answered here, by its id: a refusal of that same account since means its access was taken away.
+  const openedAs = useRef<string>(undefined);
+  const me = account.status === "signed-in" ? account.user.id : undefined;
+  const whoNow = useRef(me);
+  whoNow.current = me;
   /** Whether it shows anything (LaunchHandlers onDrawn). */
   const [drawn, setDrawn] = useState<boolean>();
   /** The app threw and shows nothing: where it can be edited on this device, with the error. */
@@ -763,6 +768,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         onIdentity: setIdentity,
         onAccess: (problem, unread, start) => {
           startApp.current = start;
+          if (!problem) openedAs.current = whoNow.current;
           setAccess(problem);
           setUnread(unread);
         },
@@ -1017,6 +1023,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       {app && access && access !== "needs-account" && access !== "needs-start" && access !== "missing" && !unread && (
         <AccessBar
           problem={access}
+          lost={access === "not-member" && !!me && openedAs.current === me}
+          onHome={() => navigate("/")}
           account={account}
           file={liveFile ? liveFileTitle(liveFile, app) : app.name}
           onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)}
@@ -1298,10 +1306,13 @@ function FileShut({ problem, app, account, onSignIn, onSwitch, onNew }: { proble
 /**
  * What's wrong with the person's access to the file the frame runs, said over it at once, with the one thing to do
  * (AUI-323: a signed-out window or a second account just sat there). Static text, no spinner; gone once a call
- * gets through.
+ * gets through. `lost`: the file opened here for this same account before, so somebody took their access away: nothing
+ * to switch to, and the way on is Home. What the app still shows stays, to copy.
  */
 function AccessBar({
   problem,
+  lost,
+  onHome,
   account,
   file,
   onSignIn,
@@ -1309,6 +1320,8 @@ function AccessBar({
   onRetry,
 }: {
   problem: Exclude<AccessProblem, "needs-account" | "needs-start" | "missing">;
+  lost: boolean;
+  onHome: () => void;
   account: Account;
   file: string;
   onSignIn: () => void;
@@ -1322,7 +1335,9 @@ function AccessBar({
       : problem === "sign-in-required"
         ? [`${signInLabel} to use this app.`, signInLabel, onSignIn]
       : problem === "not-member"
-          ? [`You're signed in as ${whoIs(account)}, who isn't on ${file}.`, "Switch account", onSwitch]
+          ? lost
+            ? [`You no longer have access to ${file}.`, "Home", onHome]
+            : [`You're signed in as ${whoIs(account)}, who isn't on ${file}.`, "Switch account", onSwitch]
       : problem === "no-answer"
           ? ["Alto can't reach this file right now.", "Try again", onRetry]
           : ["Alto can't reach your account right now. It keeps trying.", "Try again", onRetry];

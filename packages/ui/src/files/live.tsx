@@ -26,7 +26,7 @@ function useCanWrite(worker?: Pick<LiveWorker, "id" | "roles">): boolean {
 type Connection = { reconnect: () => void } & (
   | { degraded: false }
   | { degraded: true; status: "retrying"; message?: string; lastError?: string }
-  | { degraded: true; status: "stopped"; message?: string }
+  | { degraded: true; status: "stopped"; reason?: string; message?: string }
 )
 
 /**
@@ -63,12 +63,14 @@ function Waiting({ connection, worker, loading, failed }: { connection: Connecti
 function Offline({ connection, unsaved, className }: { connection: Connection; unsaved?: boolean; className?: string }) {
   if (!connection.degraded) return null
   const stopped = connection.status === "stopped"
+  // Its host refused this person for good (they were taken off it): nothing connects again.
+  const noAccess = connection.status === "stopped" && connection.reason === "forbidden"
   return (
     <p role="status" className={cn("flex items-center gap-2 text-meta text-muted-foreground", className)}>
       <span className="min-w-0 flex-1">
-        {stopped ? (unsaved ? "Disconnected. Changes aren't saved." : "Disconnected.") : unsaved ? "Offline. Keep this tab open so changes save." : "Offline, reconnecting…"}
+        {noAccess ? "You don't have access to this file. What's here stays until you leave." : stopped ? (unsaved ? "Disconnected. Changes aren't saved." : "Disconnected.") : unsaved ? "Offline. Keep this tab open so changes save." : "Offline, reconnecting…"}
       </span>
-      {stopped && (
+      {stopped && !noAccess && (
         <Button variant="outline" size="xs" onClick={() => connection.reconnect()}>
           Try again
         </Button>
