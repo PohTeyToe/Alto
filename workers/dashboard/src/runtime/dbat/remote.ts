@@ -21,6 +21,7 @@ export async function brokerHelloFor(actor: string | undefined, quiet = false): 
   const broker = remote.get(host) ?? frameRemote(host);
   if (!broker) return {};
   const hello = await hostBrokerHello(broker);
+  if (remote.get(host) !== broker) return {};
   if (!hello) {
     // Still loading (its metadata or its page): kept, so a late load serves the next ask. A host that said it has no
     // broker isn't asked again for a while, in any window; one that gave no answer (offline, 5xx), or whose broker
@@ -28,7 +29,7 @@ export async function brokerHelloFor(actor: string | undefined, quiet = false): 
     const named = await Promise.race([brokerNamed(broker), new Promise<"pending">((done) => setTimeout(() => done("pending"), 0))]);
     // One still not loaded after a while loaded broken: dropped, and tried again after the retry wait.
     const stale = Date.now() - (framedAt.get(broker) ?? 0) > STALE_MS;
-    if (named === false || named === undefined || stale) {
+    if (remote.get(host) === broker && (named === false || named === undefined || stale)) {
       broker.destroy();
       remote.delete(host);
       if (named === false) noteMiss(host);
