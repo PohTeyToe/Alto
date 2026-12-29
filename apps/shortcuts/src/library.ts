@@ -89,27 +89,53 @@ export function useHosted(id: string, worker: LiveWorker, moveIn: boolean) {
   const { state, getState, commands, invoke, outbox, connection } = useStatewire<Library | undefined, Commands>({ transport, optimistic });
   const sendMove = useMoveSend({ invoke, outbox, connection });
   const moved = useMoveIn(!!state && moveIn, () => [moveOf(id, worker.id, getState as () => Library, (change) => sendMove("edit", change))], MOVE_WORDS);
-  /** The last change this page sent of each field of a shortcut, by both names. */
-  const last = useRef(new Map<string, Edit>()).current;
+  /** The last change this page sent of each field of a shortcut, by both names: what it makes of it, and `over`, once nothing more comes of it. */
+  const last = useRef(new Map<string, { n: number; to: unknown; over?: Promise<void> }>()).current;
+  /** The newest of them that the file has, by its number. */
+  const had = useRef(new Map<string, number>()).current;
+  const count = useRef(0);
   /**
    * A change nobody answered (the file restarted, the line broke) may be in the file. It goes again as it is: the file does
-   * nothing where it has it already (edited). Not a field a later change went out for, made over this one: that one's
-   * answer tells of both.
+   * nothing where it has it already (edited), and takes a later one, made over this one, only after it.
    */
-  async function edit(change: Edit) {
-    const fields = change.kind === "change" ? Object.keys(change.after) : [];
-    const at = (field: string) => `${(change as { id: string }).id}/${field}`;
-    for (const field of fields) last.set(at(field), change);
-    let left = change;
+  function edit(change: Edit): Promise<{ rev: number }> {
+    if (change.kind !== "change") return send(change);
+    const n = ++count.current;
+    const names = Object.keys(change.after).map((field) => `${change.id}/${field}`);
+    const earlier = names.flatMap((name) => last.get(name)?.over ?? []);
+    const sent = send(change, n, earlier);
+    const over = sent.then(
+      () => names.forEach((name) => had.set(name, Math.max(n, had.get(name) ?? 0))),
+      () => {},
+    );
+    names.forEach((name, i) => last.set(name, { n, to: Object.values(change.after)[i], over }));
+    void over.then(() => names.forEach((name) => last.get(name)!.n === n && delete last.get(name)!.over));
+    return sent;
+  }
+  /** `n`: its number. `earlier`: those of the same fields that weren't over when it went out. */
+  async function send(change: Edit, n = 0, earlier: Promise<void>[] = []): Promise<{ rev: number }> {
     for (let tries = 1; ; tries++) {
       try {
-        return await commands.edit(left);
+        return await commands.edit(change);
       } catch (e) {
-        if (carriedOut(e) !== "maybe" || tries === TRIES) throw e;
-        if (left.kind !== "change") continue;
-        const own = (values: object) => Object.fromEntries(Object.entries(values).filter(([field]) => last.get(at(field)) === change));
-        left = { ...left, before: own(left.before), after: own(left.after) };
-        if (!Object.keys(left.after).length) return { rev: getState()?.rev ?? 0 };
+        const did = carriedOut(e);
+        if (did === "no" || (did && tries >= TRIES) || (!did && change.kind !== "change")) throw e;
+        if (change.kind !== "change") continue;
+        // Refused, maybe as an earlier one hadn't reached the file: that one has gone again by then, and so does this one.
+        const final = !did && !earlier.length;
+        if (!did) await Promise.all(earlier.splice(0));
+        const { id, before } = change;
+        // Not a field the file has a later one of, or a later one puts back as it was: this one would undo it. Refused for
+        // good, not one a later one went out for at all: its answer tells of both.
+        const done = (field: string) => {
+          const [name, by] = [`${id}/${field}`, last.get(`${id}/${field}`)!];
+          return (had.get(name) ?? 0) > n || (by.n > n && (final || same(by.to, before[field as keyof typeof before])));
+        };
+        const left = <T extends object>(values: T) => Object.fromEntries(Object.entries(values).filter(([field]) => !done(field))) as T;
+        const after = left(change.after);
+        if (final && Object.keys(after).length === Object.keys(change.after).length) throw e;
+        if (!Object.keys(after).length) return { rev: getState()?.rev ?? 0 };
+        change = { ...change, before: left(before), after };
       }
     }
   }
