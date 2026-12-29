@@ -67,35 +67,26 @@ export function remapCopiedItems(
     groupOf,
     dx,
     dy,
-    top,
-    round = false,
   }: {
     idOf: (id: string) => string | undefined;
     groupOf: (group: string) => string;
     dx: number;
     dy: number;
-    top?: number;
-    round?: boolean;
   },
 ): Item[] {
-  const ordered = top !== undefined ? [...items].sort((a, b) => a.z - b.z) : items;
-  return ordered.map((item, i) => {
-    const copy = { ...item, id: idOf(item.id)!, ...(top !== undefined ? { z: top + 1 + i } : {}) } as Item;
+  return items.map((item) => {
+    const copy = { ...item, id: idOf(item.id)! } as Item;
     if (item.group) copy.group = groupOf(item.group);
     if (copy.kind === "line") {
-      if (round) Object.assign(copy, lineBox(item as LineItem, byId));
-      else {
-        const { a, b } = endsOf(item as LineItem, byId);
-        Object.assign(copy, { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
-      }
+      Object.assign(copy, lineBox(item as LineItem, byId));
       for (const end of ["from", "to"] as const) {
         const to = copy[end] && idOf(copy[end]);
         if (to) copy[end] = to;
         else delete copy[end];
       }
     }
-    copy.x = round ? R(copy.x + dx) : copy.x + dx;
-    copy.y = round ? R(copy.y + dy) : copy.y + dy;
+    copy.x = R(copy.x + dx);
+    copy.y = R(copy.y + dy);
     return copy;
   });
 }
@@ -105,16 +96,15 @@ export function remapCopiedItems(
  * and a line joined to another of them joined to that one's copy. One joined to anything else lets go, where it was.
  */
 export function copies(items: readonly Item[], byId: ById, dx: number, dy: number, top: number): Item[] {
-  const ids = new Map(items.map((item) => [item.id, newId()]));
+  const ordered = [...items].sort((a, b) => a.z - b.z);
+  const ids = new Map(ordered.map((item) => [item.id, newId()]));
   const groups = new Map<string, string>();
-  return remapCopiedItems(items, byId, {
+  return remapCopiedItems(ordered, byId, {
     idOf: (id) => ids.get(id),
     groupOf: (group) => groups.get(group) ?? groups.set(group, newId()).get(group)!,
     dx,
     dy,
-    top,
-    round: true,
-  });
+  }).map((item, i) => ({ ...item, z: top + 1 + i }));
 }
 
 /** The changes that move `picked` in the pile: to its top or bottom, or past the next item that way. */
