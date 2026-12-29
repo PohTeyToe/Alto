@@ -1,8 +1,8 @@
 # XcodeGen makes Alto.xcodeproj from this (run.sh does). The project is not committed: edit this file.
 name: Alto
 options:
-  # What a link may open (Shared/Linked.swift), from the shell's own lists.
-  preGenCommand: node ../../scripts/link-rule.mjs Shared/LinkRule.swift
+  # What a link may open (Shared/linked.swift), from the shell's own lists.
+  preGenCommand: node ../../scripts/link-rule.mjs Shared/link-rule.swift
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
@@ -16,7 +16,10 @@ targets:
   Alto:
     type: application
     platform: iOS
-    sources: [Alto, Shared]
+    sources:
+      - Alto
+      - path: Shared
+        excludes: [LinkRule.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alto-os.ios

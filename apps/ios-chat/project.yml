@@ -1,8 +1,8 @@
 # `xcodegen` in this folder writes AltoChat.xcodeproj and App/Info.plist, which git ignores: edit this file instead.
 name: AltoChat
 options:
-  # What a link may open (apps/ios/Shared/Linked.swift), from the shell's own lists.
-  preGenCommand: node ../../scripts/link-rule.mjs ../ios/Shared/LinkRule.swift
+  # What a link may open (apps/ios/Shared/linked.swift), from the shell's own lists.
+  preGenCommand: node ../../scripts/link-rule.mjs ../ios/Shared/link-rule.swift
   deploymentTarget:
     iOS: "26.0"
   developmentLanguage: en
@@ -21,7 +21,10 @@ targets:
   AltoChat:
     type: application
     platform: iOS
-    sources: [App, ../ios/Shared]
+    sources:
+      - App
+      - path: ../ios/Shared
+        excludes: [LinkRule.swift]
     configFiles:
       Debug: App/Signing.xcconfig
       Release: App/Signing.xcconfig

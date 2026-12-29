@@ -2,7 +2,7 @@
 // What a link that anyone wrote may open in Alto, for the apps around it, from the shell's own lists
 // (workers/dashboard/src/shell/shell-paths.ts linkedPage, handles.ts), so there is one list.
 //
-//   node scripts/link-rule.mjs <file.swift>   the iPhone apps' (apps/ios/Shared/Linked.swift reads it). XcodeGen runs this
+//   node scripts/link-rule.mjs <file.swift>   the iPhone apps' (apps/ios/Shared/linked.swift reads it). XcodeGen runs this
 //                                             as it makes either project (project.yml preGenCommand); it isn't committed.
 //   node scripts/link-rule.mjs                as JSON, for Alto for Mac, in assistant-ui/harness-sdk:
 //                                             apps/alto-desktop/src/alto-links.json. Copy it there when a list changes.

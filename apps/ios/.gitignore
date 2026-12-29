@@ -3,3 +3,4 @@ Alto/Info.plist
 Alto/Alto.entitlements
 build
 Shared/LinkRule.swift
+Shared/link-rule.swift
