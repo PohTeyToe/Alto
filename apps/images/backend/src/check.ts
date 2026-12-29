@@ -1,6 +1,6 @@
 // What a page or an agent may put in the file: each part checked, and refused in words a person can act on.
 import { StatewireReject } from "statewire/host";
-import { cropKept, INKS, inkOf, lookKept, markKept, MARKS, MAX_PIXELS, MAX_POINTS, MAX_SIDE, MAX_TEXT, MAX_WORDS, strokeKept, tenth, type Color, type Cut, type Look, type Mark, type Points, type Rect, type Size, type Stroke } from "../../shared/picture";
+import { cropKept, INKS, inkOf, lookKept, markKept, MARKS, MAX_PIXELS, MAX_POINTS, MAX_SIDE, MAX_TEXT, MAX_WORDS, strokeKept, STROKES, tenth, type Color, type Cut, type Look, type Mark, type Points, type Rect, type Size, type Stroke } from "../../shared/picture";
 
 export const reject = (message: string, code: string): never => {
   throw new StatewireReject(message, { code });
@@ -64,9 +64,11 @@ export function lookOf(sent: unknown, full: Size): Partial<Look> {
   return lookKept(to, full);
 }
 
+const isStrokeKind = (kind: unknown): kind is Stroke["kind"] => typeof kind === "string" && (STROKES as readonly string[]).includes(kind);
+
 export function strokeOf(sent: unknown): Stroke {
   const { id, kind, size, points } = (sent ?? {}) as Partial<Stroke>;
-  if (kind !== "fill" && kind !== "erase" && kind !== "restore") return reject("A stroke is fill, erase or restore.", "invalid");
+  if (!isStrokeKind(kind)) return reject("A stroke is fill, erase or restore.", "invalid");
   return strokeKept({ id: idOf(id), kind, size: within(size, 0.5, MAX_SIDE, "How wide it is"), points: pointsOf(points, 1) });
 }
 
