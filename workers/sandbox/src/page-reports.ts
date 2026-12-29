@@ -7,8 +7,8 @@ export type PageCode = "uncaught" | "rejection" | "console-error" | "console-war
  * load is handed to `report` as a code ("uncaught", "rejection", "console-error", "console-warn", "csp", "resource")
  * and a message; an app's page leaves its console-warn out (inject.ts: its own log panel's). Only what an error is,
  * never what people wrote: a console line is its first argument's text and the other arguments' types, a URL is
- * without its query (a data: or blob: URL by its scheme). Another site's script's errors, a browser extension's, and
- * another site's fonts and pictures the CSP keeps out are noise: not reported. `skip` leaves out what the page files
+ * without its query (a data: or blob: URL by its scheme). Another site's script's errors, a browser extension's, a browser's
+ * resize notice, and another site's fonts and pictures the CSP keeps out are noise: not reported. `skip` leaves out what the page files
  * its own way (the shell's stale chunks). Console lines are still printed. React's word that it drew the page again
  * after an error (#520) names none: the error it came from (its cause) is reported in its place, with where it was thrown.
  *
@@ -59,6 +59,8 @@ export function watchPageReports(report: (code: PageCode, message: string, at?: 
         report("resource", `${el.tagName.toLowerCase()} ${urlShape(url)}`.trim());
         return;
       }
+      // A browser's notice that a size change is handled a frame later, in its two wordings: it comes without an error, and is none.
+      if (!e.error && /^ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)\.?$/.test(e.message)) return;
       const again = e.error instanceof Error && /React error #520;|error during concurrent rendering/.test(e.error.message) && e.error.cause;
       const reason = again || (e.error ?? e.message);
       if (skip(reason) || foreign(e.filename) || foreign(firstFrame(reason))) return;
