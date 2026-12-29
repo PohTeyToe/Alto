@@ -87,7 +87,7 @@ export function TemplateCards({ app, templates, live, disabled, onStart }: { app
 export function AppCover({ app, children }: { app: InstalledApp; children: ReactNode }) {
   return (
     <>
-      <AppGlow app={app} className="absolute -z-1 -inset-x-[10%] -inset-y-[40%] w-[120%] h-[180%] object-cover [filter:blur(48px)_saturate(1.4)] opacity-45 pointer-events-none" />
+      <AppGlow app={app} className="absolute -z-1 -inset-x-[10%] -inset-y-[40%] w-[120%] h-[180%] object-cover [filter:blur(48px)_saturate(1.4)] pointer-events-none" />
       {children}
     </>
   );

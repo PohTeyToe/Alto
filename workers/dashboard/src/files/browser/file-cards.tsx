@@ -53,7 +53,7 @@ function FileCard({ file, used, live, onOpen }: { file: HomeFile; used: number; 
   return (
     <li ref={card} className="group relative min-w-0 flex flex-col overflow-hidden rounded-[16px] bg-popover [box-shadow:0_0_0_1px_var(--tile-edge)]">
       <div className="relative aspect-[2/1] overflow-hidden bg-muted pointer-events-none select-none" aria-hidden inert>
-        <AppGlow app={file.app} className="absolute inset-0 size-full object-cover scale-200 blur-2xl opacity-35" />
+        <AppGlow app={file.app} className="absolute inset-0 size-full object-cover scale-200 blur-2xl" />
         <div className="absolute inset-x-[12%] top-[20%] -bottom-2 overflow-hidden rounded-t-[8px] bg-popover [box-shadow:0_0_0_1px_var(--tile-edge),0_2px_8px_#0000000f] motion-safe:[transition:translate_200ms_var(--kit-ease)] group-hover:-translate-y-1 group-focus-within:-translate-y-1">
           <div className="absolute inset-0 grid place-items-center [--icon:32px]">
             <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />
