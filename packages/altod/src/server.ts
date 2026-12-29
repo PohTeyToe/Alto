@@ -18,7 +18,6 @@ import {
   CAPACITY_REFUSAL,
   DEFAULT_STORAGE_MB,
   REFUSAL_HEADER,
-  armSchedules,
   boxDir,
   boxLog,
   checkColdData,
@@ -49,8 +48,6 @@ import {
   parseLiveWorkerId,
   rangeAnswer,
   readErrorReports,
-  releaseLess,
-  releaseOf,
   shellOnlyCall,
   withAppCors,
   type DbatClaims,
@@ -60,7 +57,7 @@ import { statusPage } from "./pages.ts";
 import { createSessions } from "./session.ts";
 import { createSignIn, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, roleCapOf } from "../../protocol/src/cloud-headers.ts";
-import { releaseLabel } from "../../app-bundle/src/swbn/release.ts";
+import { fileBuilds } from "./file-builds.ts";
 import { fileMinute, holdFolder, openStore, type FileRow } from "./store.ts";
 import { checkPlace, storePath } from "./data-folder.ts";
 import { LinkedBoxDatabase } from "./sqlite-pages.ts";
@@ -273,20 +270,10 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   startup.defer(() => worker.close());
   worker.start();
   const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, restores };
+  const { readSchedules, classGone, settle, settledFile, checkCall } = fileBuilds(scheduleOptions, wakes);
   for (const file of store.files()) {
     unarmed.add(file.id);
     wakes.readEnded(file.id, await readSchedules(file));
-  }
-
-  /** Settles which build a file's data is from and sets its next wake, or says why it couldn't. */
-  async function readSchedules(file: FileRow, timeoutMs?: number): Promise<NotWoken | undefined> {
-    try {
-      await armSchedules(scheduleOptions, file, timeoutMs);
-    } catch (e) {
-      // SQLite's own words for a folder it may not write are "disk I/O error": the path says where to look.
-      const why = e instanceof Error ? e.message : String(e);
-      return { why: `could not read its schedules in ${hostDir(dataDir, file.id)}: ${why}` };
-    }
   }
 
   /** Every call to a file. One whose answer breaks off midway says so in the file's log. */
@@ -346,93 +333,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   });
   const bundleUrl = (hash: string) => `${origin}/apps/${hash}.wbn`;
   const hostName = new URL(origin).host;
-
-  /**
-   * The build the shell runs (x-alto-client-hash) against the file's: a newer one the host keeps moves the file to it.
-   * Once a file has run, it never moves to a build older than its own. Only the owner's call moves it (`isOwner`): a
-   * view-only one waits, since the move runs the app's onUpgrade on the file's data. The cloud also moves a file, on
-   * anyone's call, to a build its trusted feed lists; altod reads no feeds. `file` is settled (settle), as a row behind
-   * its file's data would be refused for a build the file isn't on.
-   */
-  async function gate(
-    file: FileRow,
-    hash: string | null,
-    isOwner: boolean,
-  ): Promise<Response | undefined> {
-    if (!hash) return fail(400, "client-version", "Send x-alto-client-hash: the hash of the build the shell runs.");
-    const build = await keptBuild({ store, dataDir }, hash);
-    if (!build || build.did !== file.did) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
-    if (hash === file.build) return;
-    const running = store.build(file.build);
-    // The owner's own newer client is the owner's approval, as in the cloud; an older one is served by the newer build.
-    const newer = running && releaseLess(releaseOf(running.record), releaseOf(build.record));
-    if (!newer && running && (await runnableBuild({ store, dataDir }, file.build))) return;
-    // Recovery can take long enough for another call to switch builds or delete the file.
-    const current = store.file(file.id);
-    if (!current) return fail(404, "no-actor", "There's no such live file here.");
-    if (current.build !== file.build) return gate(current, hash, isOwner);
-    // The file's build can't run here (its files are gone). The shell's own build takes over unless it's older and the
-    // file has run: older code never runs on data a newer build's onUpgrade changed, and one that failed or was cut
-    // short may have changed some with file.ran still naming the build before it.
-    if (current.ran && (!running || releaseLess(releaseOf(build.record), releaseOf(running.record))))
-      return fail(409, "build-gone", "This file is on a newer build of the app than this one, and that build's files are gone from this host. Open it from an Alto that runs that build; it sends the build again.", { hash: file.build });
-    if (!isOwner)
-      return fail(409, "upgrade-pending", `This file isn't on version ${releaseLabel(releaseOf(build.record))} of the app yet. Open the file itself to update it.`);
-    store.setBuild(file.id, hash);
-  }
-
-  /** The cloud's check (app-runner.ts): a build whose backend dropped the file's class runs nothing for it. */
-  function classGone(row: FileRow | undefined): Response | undefined {
-    if (!row) return fail(404, "no-actor", "There's no such live file here.");
-    const { id } = row;
-    const record = store.build(row.build)?.record;
-    const restoreError = restores.get(id);
-    if (restoreError && record) {
-      const error = restoreError(record);
-      if (error) return fail(error.status, error.code, error.message);
-      // The owner selected a build at least as new as the missing one.
-      restores.delete(id);
-    }
-    if (record?.backend?.classes.includes(row.className)) return undefined;
-    return fail(404, "no-class", `This app's backend has no class ${row.className}.`);
-  }
-
-  /**
-   * The file on the build its data is from. A startup read that failed can leave the row on an older build, whose release,
-   * classes, MCP or missing files say nothing about the file. So read it again before asking them, without waiting for a
-   * lock. A file's start calls settleBuild too, in its own database.
-   */
-  async function settle(id: string): Promise<FileRow | undefined> {
-    const file = store.file(id);
-    if (file && unarmed.has(id)) {
-      const failed = await readSchedules(file, 0);
-      if (store.file(id)) wakes.readEnded(id, failed);
-    }
-    return store.file(id);
-  }
-
-  /** The settled file for a caller that can't move it to another build, or why nothing of it can run. */
-  async function settledFile(id: string): Promise<FileRow | Response> {
-    const file = await settle(id);
-    return classGone(file) ?? file!;
-  }
-
-  /** Why the shell's call can't run. The settled build's own refusal comes after gate, which may move the file off it. */
-  async function checkCall(
-    id: string,
-    request: Request,
-    isOwner: boolean,
-  ): Promise<Response | undefined> {
-    const hash = request.headers.get("x-alto-client-hash");
-    const file = await settle(id);
-    const refused = file && (await gate(file, hash, isOwner));
-    if (refused) return refused;
-    const current = store.file(id);
-    // Another call or a retried read may have selected a build that gate hasn't checked.
-    if (file && current && current.build !== file.build && current.build !== hash)
-      return checkCall(id, request, isOwner);
-    return classGone(current);
-  }
 
   async function actor(request: Request, app: string, segments: string[], ended: Ended): Promise<Response> {
     const id = segments[0] ?? "";
