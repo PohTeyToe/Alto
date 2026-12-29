@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { SecretInput } from "../../components/SecretInput";
 import { Dialog, dialogActions } from "../../components/Dialog";
 import { AppIcon } from "../../components/AppIcon";
 import {
@@ -198,7 +197,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
           if (armed) run(() => addWithKey(prompt.target, key.trim() || undefined));
         }}
       >
-        <SecretInput aria-label={`Key for ${prompt.host}`} placeholder={prompt.oauth ? "Or a key" : "Key, if it needs one"} value={key} disabled={busy} onChange={(e) => setKey(e.target.value)} />
+        <input type="password" autoComplete="off" aria-label={`Key for ${prompt.host}`} placeholder={prompt.oauth ? "Or a key" : "Key, if it needs one"} value={key} disabled={busy} onChange={(e) => setKey(e.target.value)} />
         {error && (
           <p className={promptNote} role="alert">
             {error}
