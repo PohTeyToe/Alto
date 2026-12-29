@@ -9,6 +9,7 @@ import {
   AlertDialogTitle,
 } from "alto-ui";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
+import { beside, same } from "../shared/versions";
 import { showMarks } from "alto-ui/hidden-marks";
 import { changes, draftSoon, message, put, setMessage } from "./changes";
 import { slugOf } from "./clone-view";
@@ -43,8 +44,6 @@ export function download(name: string, bytes: Uint8Array) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-const sameBytes = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLength && a.every((x, i) => x === b[i]);
-
 /** Asks whether an upload replaces `paths`, files with changes not committed yet, goes beside them, or doesn't happen. */
 function ask(paths: string[]): Promise<Answer> {
   return new Promise((resolve) => {
@@ -62,15 +61,8 @@ function ask(paths: string[]): Promise<Answer> {
 
 /** `p` renamed "name (copy).ext", or "(copy 2)" and on, to a path nothing has: no committed file, change or upload. */
 async function copyPath(p: string, taken: Map<string, Uint8Array>): Promise<string> {
-  const dir = parentDir(p);
-  const name = baseName(p);
-  const dot = name.lastIndexOf(".");
-  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
-  const there = await committed(dir);
-  for (let n = 1; ; n++) {
-    const next = `${dir ? `${dir}/` : ""}${stem} (copy${n > 1 ? ` ${n}` : ""})${ext}`;
-    if (!taken.has(next) && changes.get(next) == null && !there.has(baseName(next))) return next;
-  }
+  const there = await committed(parentDir(p));
+  return beside(p, "copy", { has: (next) => taken.has(next) || changes.get(next) != null || there.has(baseName(next)) });
 }
 
 /** Stages uploaded files; a file with changes not committed yet is replaced only once the person says so. False: cancelled. */
@@ -82,7 +74,7 @@ async function stageFiles(files: Map<string, Uint8Array>, into: string, label: s
   const at = new Map([...files].map(([p, data]) => [into ? `${into}/${p}` : p, data]));
   const clash = [...at].filter(([p, data]) => {
     const had = changes.get(p);
-    return had != null && !sameBytes(had, data);
+    return had != null && !same(had, data);
   });
   if (clash.length) {
     const answer = await ask(clash.map(([p]) => p));

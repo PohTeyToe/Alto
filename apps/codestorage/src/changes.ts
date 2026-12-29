@@ -296,7 +296,7 @@ export async function stageText(p: string, text: string, from: Uint8Array): Prom
   const base = head && (await isCommitted(p)) ? await repo.read(head, p) : undefined;
   const baseOid = await oidAt(p);
   if (mine !== edits) return false;
-  if (base && base.byteLength === bytes.byteLength && base.every((b, i) => b === bytes[i])) changes.delete(p);
+  if (base && same(base, bytes)) changes.delete(p);
   else put(p, bytes, baseOid);
   draftSoon();
   return true;

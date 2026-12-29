@@ -12,6 +12,7 @@
 // Those that no person's name is on are never shown: the person is asked whether they are theirs, once, and hears nothing of
 // what is in them. One they said isn't theirs stays as it is, whatever else they claim.
 import { inDrafts, PARTING, putParting, type Draft, type Sent } from "./store";
+import { hexOf } from "../shared/hex";
 import { beside, same } from "../shared/versions";
 
 /** Each changed path with what it is now (null: deleted). */
@@ -204,5 +205,5 @@ export async function blobId(data: Uint8Array): Promise<string> {
   const all = new Uint8Array(head.length + data.byteLength);
   all.set(head);
   all.set(data, head.length);
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-1", all))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return hexOf(new Uint8Array(await crypto.subtle.digest("SHA-1", all)));
 }

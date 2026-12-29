@@ -8,6 +8,7 @@
 import git, { type TreeEntry } from "isomorphic-git";
 import { exportBundle, fillFromBundle, importBundle, reachedFrom } from "./bundle";
 import type { RepoFs } from "./fs";
+import { hexOf } from "./hex";
 import {
   activity,
   changedBlobIn,
@@ -139,7 +140,6 @@ function packedCache(packed: PackedObjects): object {
   return new Proxy({}, { get: (target, key) => (typeof key === "symbol" && key.description === "PackfileCache" ? indexes : Reflect.get(target, key)) });
 }
 
-const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 const byKind = (a: Entry, b: Entry) => (a.type === "tree") === (b.type === "tree") ? (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) : a.type === "tree" ? -1 : 1;
 
 /**
@@ -549,7 +549,7 @@ export class Repo<F extends GitFs = GitFs> {
   async storePack(pack: Uint8Array): Promise<void> {
     const { idx, entries } = await indexPack(pack, { max: OBJECT_MAX, blobMax: BLOB_MAX });
     // The pack first: git and isomorphic-git find a pack by its index.
-    const name = `pack-${hex(pack.subarray(pack.length - 20))}`;
+    const name = `pack-${hexOf(pack, pack.length - 20)}`;
     const file = `${GITDIR}/objects/pack/${name}`;
     await this.fs.promises.writeFile(`${file}.pack`, pack);
     await this.fs.promises.writeFile(`${file}.idx`, idx);

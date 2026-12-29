@@ -30,7 +30,7 @@ export interface GitToken {
 }
 
 /** Someone else's git tokens here, as the owner sees them. */
-export interface PersonsTokens {
+interface PersonsTokens {
   user: string;
   tokens: number;
   used: number | null;
@@ -39,14 +39,14 @@ export interface PersonsTokens {
 const uploadId = () => `u${crypto.randomUUID().replace(/-/g, "")}`;
 
 /** What the server has of a person's uncommitted changes (backend/drafts.ts DraftState). */
-export interface DraftThere {
+interface DraftThere {
   /** The last number of the person's own; 0 where nothing is left. What this device says it knows at its next call. */
   v: number;
   message: { text: string; v: number };
   files: { path: string; v: number; base?: string | null; size: number | null }[];
 }
 /** What a device changed since the server last had it. `was`: the version it was changed over; `oid`: the bytes' blob id. */
-export interface DraftSend {
+interface DraftSend {
   put: { path: string; was?: number; base?: string | null; data: Uint8Array | null; oid: string | null }[];
   drop: { path: string; was: number }[];
   message?: { text: string; was?: number };

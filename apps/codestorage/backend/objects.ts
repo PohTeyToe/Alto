@@ -20,6 +20,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { unzlibSync } from "fflate";
 import { GITDIR, OBJECT_MAX, type ObjectType, type PackedObjects } from "../shared/git";
+import { bytesOf, hexOf } from "../shared/hex";
 import { BLOCK_COST, deltaSizes, EntryReader, entryAt, INFLATE_COST, OBJECT_COST, OFS_DELTA, READ_COST, REF_DELTA, TYPES, type PackEntries } from "../shared/pack";
 import { PART, type Sql, type SqlFs } from "./sqlfs";
 
@@ -40,7 +41,7 @@ const CHAIN_MAX = 10_000;
 /** Rows whose type their base gives, filled in at a time, and steps of it a request (see #backfill). */
 const TYPE_FILL = { step: 5000, steps: 20 };
 
-/** Reading this request asked for is more work than one request may be. `fatal`: no read takes it for "not there" (shared/git.ts). */
+/** Reading this request asked for is more work than one request may be. `fatal`: no read takes it for "not there" (unlessFatal). */
 export class ReadTooMuch extends Error {
   readonly fatal = true;
   constructor(message = "this repository's objects are more work to read than one request may be") {
@@ -129,20 +130,6 @@ interface Row {
   base: string | undefined;
 }
 
-const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
-const NIBBLE = new Uint8Array(128);
-for (let i = 0; i < 16; i++) NIBBLE["0123456789abcdef".charCodeAt(i)] = i;
-/** A 20-byte id (at `at` of `b`) as hex. */
-export const hexOf = (b: Uint8Array, at = 0) => {
-  let s = "";
-  for (let i = at; i < at + 20; i++) s += HEX[b[i]];
-  return s;
-};
-/** A hex id as its 20 bytes. */
-export const bytesOf = (hex: string, out = new Uint8Array(20), at = 0) => {
-  for (let i = 0; i < 20; i++) out[at + i] = (NIBBLE[hex.charCodeAt(2 * i)] << 4) | NIBBLE[hex.charCodeAt(2 * i + 1)];
-  return out;
-};
 const blob = (v: unknown) => (v == null ? undefined : v instanceof Uint8Array ? v : new Uint8Array(v as ArrayBuffer));
 
 export class PackObjects implements PackedObjects {

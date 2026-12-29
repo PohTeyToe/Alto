@@ -2,6 +2,7 @@
 // whole folder for one name in it that a disk could take for another (`a\b.txt`, one of only spaces). git allows those, and
 // Forge writes no files to a disk, so a folder a push brought is read with every name it has, and written back so.
 import type { TreeEntry } from "isomorphic-git";
+import { bytesOf, hexOf } from "./hex";
 
 // A name may begin with a byte order mark, which a decoder drops unless told: read without it, it would be written back as another.
 const text = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -14,7 +15,7 @@ export function readTree(bytes: Uint8Array): TreeEntry[] {
     const end = bytes.indexOf(0, space);
     if (space < 0 || end < 0 || end + 21 > bytes.length) throw new Error("A folder of this repository is damaged.");
     const mode = text.decode(bytes.subarray(at, space)).padStart(6, "0");
-    const oid = Array.from(bytes.subarray(end + 1, end + 21), (b) => b.toString(16).padStart(2, "0")).join("");
+    const oid = hexOf(bytes, end + 1);
     out.push({ mode, path: text.decode(bytes.subarray(space + 1, end)), oid, type: mode === "040000" ? "tree" : mode === "160000" ? "commit" : "blob" });
     at = end + 21;
   }
@@ -35,7 +36,7 @@ export function treeBytes(entries: readonly TreeEntry[]): Uint8Array {
     const head = enc.encode(`${e.mode.replace(/^0+/, "")} ${e.path}\0`);
     const row = new Uint8Array(head.length + 20);
     row.set(head);
-    for (let i = 0; i < 20; i++) row[head.length + i] = parseInt(e.oid.slice(i * 2, i * 2 + 2), 16);
+    bytesOf(e.oid, row, head.length);
     return row;
   });
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));

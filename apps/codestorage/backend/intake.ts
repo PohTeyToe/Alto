@@ -9,6 +9,7 @@
 // mid-body) is dropped by the next request of any kind past UNFINISHED_MS (sqlfs.ts, SqlFs.sweepSync): a file over its
 // storage quota gets only GETs, and those sweep too.
 import { BLOB_MAX, GITDIR, OBJECT_MAX } from "../shared/git";
+import { hexOf } from "../shared/hex";
 import { indexPack, PackError, type PackSource } from "../shared/pack";
 import type { PackObjects } from "./objects";
 import { Sha1 } from "../shared/sha1";
@@ -36,7 +37,7 @@ export class PackIntake {
     private fs: SqlFs,
   ) {
     const now = Date.now();
-    const random = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const random = hexOf(crypto.getRandomValues(new Uint8Array(8)), 0, 8);
     this.name = `pack-${now}-${random}`;
     this.#path = `${PACKS}/${this.name}.pack`;
     fs.beginSync(this.#path, now);

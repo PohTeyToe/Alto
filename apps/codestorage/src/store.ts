@@ -15,8 +15,6 @@ export interface RepoMeta {
   name: string;
   /** Moved to the server: the file that holds it now. Nothing of it is left here. */
   movedTo?: string;
-  /** v1: when an older build first offered to move it to a new file on the server. Unused now. */
-  moveAsked?: number;
 }
 
 export interface Draft {

@@ -1,7 +1,8 @@
 import { Button, cn, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea } from "alto-ui";
 import { Copy, Download, Pencil, Trash2 } from "lucide-react";
 import { type ReactNode } from "react";
-import { asText, formatSize, imageType, imageUrl } from "../shared/content";
+import { formatSize } from "alto-ui/files";
+import { asText, imageType, imageUrl } from "../shared/content";
 import { highlight } from "alto-ui/highlight";
 import { beside } from "../shared/versions";
 import { Boundary } from "alto-ui/boundary";
