@@ -12,7 +12,7 @@ import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
 import { CloudError } from "../../platform/cloud/request";
 import { loadAccount, onSignIn } from "../../account/session";
-import { fileHost } from "../../../../../packages/sdk/src/page/dbat.ts";
+import { fileHost } from "../../../../../packages/protocol/src/file-host.ts";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { liveWorkerHost } from "../live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../platform/telemetry/error-filing";

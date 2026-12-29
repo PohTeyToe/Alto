@@ -1,5 +1,6 @@
 import { parentOrigin } from "./parent-origin.ts";
-import { askBroker, callTarget, backendUrlAt, DbatError, directHeaders, directHost, hostOrigin, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./dbat.ts";
+import { askBroker, callTarget, backendUrlAt, DbatError, directHeaders, directHost, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./dbat.ts";
+import { hostOrigin } from "../../../protocol/src/file-host.ts";
 import { withKeepalive } from "../../../protocol/src/keepalive.ts";
 import { CloudError } from "./cloud-error.ts";
 import { originProof, PERSON_MS, ask } from "./shell-ask.ts";

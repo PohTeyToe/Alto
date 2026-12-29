@@ -12,3 +12,16 @@ export const shellOnlyCall = (path: string, method: string) =>
   // Who is on a file the app may read, and the owner's app may take someone off it (liveWorkers.revoke): only adding
   // someone or changing a role is the Share sheet's.
   (/^\/actor\/[^/?]+\/_members(?:[/?]|$)/.test(path) && method !== "GET" && method !== "DELETE");
+
+/**
+ * Alto's controls on the backend, which only go through the shell (it answers them, or refuses them, itself): the
+ * app's files (/actors, /trash), one file's info, people, room and upgrade, and every call only the shell makes
+ * (shellOnlyCall). Everything else is the app's own data.
+ */
+export function controlCall(path: string, method: string): boolean {
+  return (
+    shellOnlyCall(path, method) ||
+    /^\/actors(?:[/?]|$)/.test(path) ||
+    /^\/actor\/[^/?]+\/_(?:info|members|profiles|upgrade|invite|join)(?:[/?]|$)/.test(path)
+  );
+}

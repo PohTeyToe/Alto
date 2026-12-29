@@ -9,7 +9,7 @@
 // connected. What the shell gives the Files app (alto.files.all() and the rest) is a small local index.
 // Anything else that asks the shell fails as it does outside Alto.
 import { alto, backend, CloudError, LiveWorker, type Connection, type Selection } from "../../packages/sdk/src/index.ts";
-import { controlCall } from "../../packages/sdk/src/page/dbat.ts";
+import { controlCall } from "../../packages/protocol/src/shell-calls.ts";
 import { appAnswer } from "../../packages/sdk/src/page/answer.ts";
 import { leaving } from "../../packages/sdk/src/page/leaving.ts";
 import "./files.ts";

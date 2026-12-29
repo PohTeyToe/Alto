@@ -4,9 +4,7 @@
 // goes only to a frame on the host's origin, and only an answer from there counts. A shell that points elsewhere can
 // only keep the token from coming; it can't read or fake one (the host signs it). The app's own calls with it
 // (backend.fetch) go only to the host of what they reach (callTarget), never to one the shell names.
-import { loopback, webOrigin } from "../../../protocol/src/web-origin.ts";
-import { CLOUD, parseLiveWorkerId } from "../../../protocol/src/live-workers.ts";
-import { shellOnlyCall } from "../../../protocol/src/shell-calls.ts";
+import { fileHost, hostOrigin } from "../../../protocol/src/file-host.ts";
 
 export interface BrokerInfo {
   /** The broker's frame name in the shell. */
@@ -39,9 +37,6 @@ export class DbatError extends Error {
     this.name = "DbatError";
   }
 }
-
-/** The host's origin as the shell gave it: https (http on this machine), an origin and nothing more. */
-export const hostOrigin = (raw: unknown): string | undefined => webOrigin(raw, 2048);
 
 /** The windows that may be the broker: the shell's frame of that name, else each of the shell's frames. */
 function candidates(frame: string): Window[] {
@@ -121,19 +116,6 @@ export async function withConnect<T>(first: () => Promise<T>, connect: () => Pro
   }
 }
 
-/**
- * Alto's controls on the backend, which only go through the shell (it answers them, or refuses them, itself): the
- * app's files (/actors, /trash), one file's info, people, room and upgrade, and every call only the shell makes
- * (shellOnlyCall). Everything else is the app's own data.
- */
-export function controlCall(path: string, method: string): boolean {
-  return (
-    shellOnlyCall(path, method) ||
-    /^\/actors(?:[/?]|$)/.test(path) ||
-    /^\/actor\/[^/?]+\/_(?:info|members|profiles|upgrade|invite|join)(?:[/?]|$)/.test(path)
-  );
-}
-
 // ---- The app's own calls to its backend on the host, with its token (backend.fetch())
 
 /** Where the host serves app backends to an app's own calls (workers/dashboard/app-direct.ts). */
@@ -149,24 +131,6 @@ export function backendUrlAt(host: string, path: unknown): URL | undefined {
     return undefined;
   }
   return url.origin === new URL(host).origin && url.pathname.startsWith(`${BACKEND_BASE}/`) ? url : undefined;
-}
-
-/** Whether a file is on the host that runs the shell: an Alto cloud file, one on this device, or none. */
-export const onShellHost = (actor: string | undefined): boolean => {
-  const named = parseLiveWorkerId(actor)?.host;
-  return !named || named === CLOUD;
-};
-
-/**
- * The host an app's own calls go to (backend.fetch()), from the file this frame was opened on, never from the host the
- * page names: a file names its host, as its address does (its id is "<host>-<Class>-<key>"). A file in the Alto cloud
- * ("cloud-…"), one on this device, or none lives on the host that runs the shell: the origin the browser says framed this
- * page (`framedBy`), which the page can't choose. A lying page can only hand the app another file, on its own host.
- */
-export function fileHost(actor: string | undefined, framedBy: string | undefined): string | undefined {
-  const named = parseLiveWorkerId(actor)?.host;
-  if (!named || named === CLOUD) return hostOrigin(framedBy);
-  return hostOrigin(`${loopback(named.replace(/:\d+$/, "")) ? "http" : "https"}://${named}`);
 }
 
 /** Where one of an app's own calls goes: the host's origin, and what names it to the shell (`to`). */

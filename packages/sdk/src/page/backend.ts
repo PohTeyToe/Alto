@@ -1,6 +1,7 @@
 import { appAnswer, bodiless, PLATFORM_HEADERS } from "./answer.ts";
 import { parentOrigin } from "./parent-origin.ts";
-import { callTarget, directFetch, hostOrigin } from "./dbat.ts";
+import { callTarget, directFetch } from "./dbat.ts";
+import { hostOrigin } from "../../../protocol/src/file-host.ts";
 import { CloudError } from "./cloud-error.ts";
 import { ask } from "./shell-ask.ts";
 import { type Hello, getHello } from "./hello.ts";

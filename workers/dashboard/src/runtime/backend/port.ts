@@ -2,7 +2,7 @@
 // calls and backend.connect go straight from the app's origin to the host they reach, with the app's own token
 // (DBAT: @alto-os/sdk's ownCall, and workers/dashboard/app-direct.ts on the cloud's side). What the port carries:
 //
-//   - Alto's controls (@alto-os/sdk's controlCall): /actors and /trash, a file's _info, _members, _profiles,
+//   - Alto's controls (controlCall): /actors and /trash, a file's _info, _members, _profiles,
 //     _upgrade, _invite and _join, and what only the shell does (shellOnlyCall). They go to
 //     /api/cloud/app/v1/<path> on this origin with the app's token and its running build, which the shell adds
 //     itself, or to the host a file is on (the LiveWorker router, src/runtime/live-workers/hosts.ts, which also picks a

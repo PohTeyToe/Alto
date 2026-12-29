@@ -1,4 +1,4 @@
-import { fileHost, onShellHost } from "../../../../../packages/sdk/src/page/dbat";
+import { fileHost, onShellHost } from "../../../../../packages/protocol/src/file-host";
 import { clientMetadata } from "../../../client-metadata";
 import { dbatSignInUrl, hostFrom, returnFrom, returnNote, stillHere } from "./connect-wait";
 import { remoteBroker, brokerStatus, frameRemote, restartBroker, waitForBroker, missedLately } from "./remote";

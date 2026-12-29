@@ -2,7 +2,7 @@
 // first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (@alto-os/shell's unstable_dbatBroker:
 // the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../../packages/shell/src/dbat";
-import { fileHost, onShellHost } from "../../../../../packages/sdk/src/page/dbat";
+import { fileHost, onShellHost } from "../../../../../packages/protocol/src/file-host";
 import { clientMetadata } from "../../../client-metadata";
 import { REMOTE_BROKER_PATH } from "./broker-path";
 import { wordAfterSignIn } from "./connect-wait";
