@@ -632,16 +632,43 @@ function gitSetup(target) {
 }
 
 export const devCommand = developerCommands({
-  push,
-  dev,
-  sign,
-  pack: packCmd,
-  publish,
-  promote,
-  prune,
-  keygen,
-  origin,
-  secrets,
-  "git-credential": gitCredential,
-  "git-setup": gitSetup,
+  push: [push, `<dir|file.wbn> [--name <slot>] [--key <keyfile>] [--did <did>]
+             [--url <alto-url>] [--token <token>] [--no-build]`],
+  dev: [dev, `<dir> [--url <alto-url>] [--port <port>] [--no-build] [--no-open] [--json]
+             serve the app on this computer in dev mode, open the link it prints (Alto's /dev/run), and
+             rebuild on every change; the link is the only way a dev build opens, and only while this runs.
+             A manifest's did:web or did:plc runs as the dev key's did:key. --url: the Alto the link names
+             ($ALTO_URL, default https://alto-os.com). --port: another port than the folder's own.
+             --json: one JSON line per event ({"link"}, {"build"}, {"error"})`],
+  sign: [sign, `<dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn> | --in-place]
+             [--build <n>] [--no-build]
+             prints the file it wrote: <dir>.wbn for a folder; for app.wbn a second file beside it, app.signed.wbn,
+             app.wbn staying as it is (before Dec 27, 2026 it was overwritten). --in-place: overwrite it. --out:
+             the file to write
+             --build: the build, for a manifest with no alto.build and no update feed`],
+  pack: [packCmd, `<dir> [--out <file.wbn>] [--no-build]
+             an unsigned .wbn, for a site that embeds it (@alto-os/sdk)`],
+  publish: [publish, `<dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]
+                [--keep <n>] [--no-build]
+             a manifest without alto.build gets 1 + the highest build its feeds list`],
+  prune: [prune, `<dir|feed.json> --keep <n>
+             a feed keeps its newest n builds and those marked "pinned": true; the others' bundles go
+             unless another .json feed in the folder lists them`],
+  promote: [promote, `<dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]`],
+  keygen: [keygen, `[<keyfile>] [--did did:web:<host>[:path]]`],
+  origin: [origin, `<did> --parent <origin> [--sandbox <origin template>]
+             the app's origin in the page at <origin> that embeds it. A page that adds a salt (Alto does)
+             runs it on an origin only it knows: in Alto, App info shows it`],
+  secrets: [secrets, `<dir> [--key <keyfile> | --mint <origin>] [--did <did>] [--env <file> | --clear] [--cloud <Alto origin>]
+             the app's server env (not NEXT_PUBLIC_*), for its server Worker and LiveWorkers in the Alto
+             cloud: a Next app's .env files, else <dir>/.env; --env <file> (relative to <dir>) reads only that file; without --key, Mint signs their digest
+             with the key it holds for the app (alto login): the Alto cloud's, or --mint's for another host.
+             Each upload replaces the app's whole set: a secret it doesn't name is removed. It says which
+             names it set and removed, never a value. With no secret to send it stops, and changes nothing;
+             --clear removes them all, reading no .env`],
+  "git-setup": [gitSetup, `[<Alto origin>]
+             git signs in to Alto's files (git clone <Alto>/<handle>/<name>.git) through alto git-credential:
+             sets credential.<Alto origin>.helper and .useHttpPath in your global Git config, nothing else`],
+  "git-credential": [gitCredential, `--origin <Alto origin> <get|store|erase>
+             git's credential helper (git runs it)`],
 });
