@@ -1,6 +1,6 @@
 // Whose this device's memory of the Alto cloud is to show: the files a person had here (files/livefile/records.ts), their tabs and what
 // they put on Home. Who is signed in says so; before that is read, or offline, whoever it was last (kept here).
-import { onAccountChanged, personNow } from "../account/session";
+import { accountNow, onAccountChanged, personNow, useAccount, type Account, type AccountUser } from "../account/session";
 import { committed, META, req, store } from "./db";
 import { deviceStore } from "../platform/storage/device-store";
 import { PERSON_KEY, signInEnded } from "../account/sign-in/sign-in";
@@ -17,6 +17,25 @@ export const personHere = (): string | null | undefined => {
   const was = last.read();
   return was === undefined ? undefined : was || null;
 };
+
+/** Their name and picture, as last read: what shows of them until the sign-in is read again. */
+const face = deviceStore<AccountUser | null>("alto:person-face", (kept) => (typeof (kept as AccountUser | null)?.id === "string" ? (kept as AccountUser) : null));
+/** Signed out: nothing of theirs stays. */
+export const forgetFace = (): void => face.change(() => null);
+const keepFace = () => {
+  const now = accountNow();
+  if (now.status !== "signed-in") return void (now.status === "signed-out" && forgetFace());
+  const { id, name, email, image } = now.user;
+  face.change((was) => (was?.id === id && was.name === name && was.email === email && was.image === image ? was : { id, name, email, image }));
+};
+keepFace();
+onAccountChanged(keepFace);
+/** The sign-in to show: as it is, and while it is still being read, whoever was here last, so that nothing of theirs comes in late. For showing alone: only useAccount says that they are signed in. */
+export function useAccountShown(): Account {
+  const account = useAccount();
+  const last = face.use();
+  return account.status === "loading" && last && last.id === personHere() ? { status: "signed-in", user: last } : account;
+}
 
 const listeners = new Set<() => void>();
 /** Calls `fn` once it is known, and when it is somebody else, or nobody any more. */

@@ -53,6 +53,8 @@ export function signOut() {
   // What the account alone has on Home goes with it (home-sync.ts).
   const left = import("../../shell/home/home-sync").then((m) => m.leaveHome()).catch(() => {});
   const opened = import("../../lib/last-opened").then((m) => m.forgetOpened()).catch(() => {});
+  const files = import("../../files/listing/kept-files").then((m) => m.forgetFiles()).catch(() => {});
+  const face = import("../../lib/person-here").then((m) => m.forgetFace()).catch(() => {});
   // And what was written to agents.
   try {
     localStorage.setItem(LEFT, JSON.stringify({ at: Date.now(), tries: 0 } satisfies Left));
@@ -65,7 +67,7 @@ export function signOut() {
   const words = written.catch(() => {});
   // The open apps' last words, while the sign-in they go with still counts.
   const apps = appsLeave();
-  void Promise.race([Promise.all([pushEnded, left, opened, words, apps]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))])
+  void Promise.race([Promise.all([pushEnded, left, opened, files, face, words, apps]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))])
     .then(endSignIn)
     // An app that still hangs had its time.
     .then((to) => (to ? goWithoutFrames(() => location.assign(to)) : goWithoutFrames(() => form.submit(), () => location.assign("/"))));

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { loadHosts, onHostsChanged, type SavedHosts } from "../../runtime/live-workers/saved-hosts";
 import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";
 import { type Account, useAccount } from "../session";
+import { useAccountShown } from "../../lib/person-here";
 
 export interface ShellAccount {
   /** "cloud", or the host's name in file ids (its URL's host). */
@@ -59,11 +60,12 @@ function useSavedHosts(): SavedHosts | null {
   return saved;
 }
 
-/** Every signed-in account, with the cloud's sign-in state and the saved hosts it came from. */
+/** Every signed-in account, as it shows (useAccountShown), with the cloud's sign-in state and the saved hosts it came from. */
 export function useAccounts(): { accounts: ShellAccount[]; cloud: Account; saved: SavedHosts | null } {
   const cloud = useAccount();
+  const shown = useAccountShown();
   const saved = useSavedHosts();
-  return { accounts: accountsOf(cloud, saved), cloud, saved };
+  return { accounts: accountsOf(shown, saved), cloud, saved };
 }
 
 /**

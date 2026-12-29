@@ -66,6 +66,8 @@ export const onAppsChanged = appsMemo.onChange;
 
 /** Installed app summaries in home-screen order, memoized in memory until an app record changes in any tab. */
 export const listApps = appsMemo.get;
+/** The same as last read, at once: for a page to start with. */
+export const lastApps = appsMemo.last;
 
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;

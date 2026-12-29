@@ -1,7 +1,7 @@
 import { Notification01Icon } from "@hugeicons/core-free-icons";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useAccount } from "../../account/session";
+import { useAccountShown } from "../../lib/person-here";
 import { sawUpdate } from "../../lib/pwa";
 import { useUpdate } from "../../apps/updates/update";
 import { closeNotices, loadNotices, lookedAtNotices, toggleNotices, useNotices, useNoticesOpen, type Note } from "./use-notices";
@@ -14,7 +14,7 @@ const NoticeList = lazy(() => loadPile().then((m) => ({ default: m.NoticeList })
 
 /** The person's notifications and a waiting new version of Alto, which is one of them; signed out, only that. */
 function useAll() {
-  const signedIn = useAccount().status === "signed-in";
+  const signedIn = useAccountShown().status === "signed-in";
   const update = useUpdate();
   const { notes, fresh } = useNotices();
   return { any: signedIn || !!update, notes: signedIn ? notes : [], update, fresh: fresh + (update && !update.seen ? 1 : 0) };

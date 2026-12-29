@@ -1,6 +1,6 @@
 import { UsageRingButton } from "alto-ui/kit/usage-ring";
 import { lazy, useRef, useState } from "react";
-import { useAccount } from "../session";
+import { useAccountShown } from "../../lib/person-here";
 import { LazyPart } from "../../components/error-boundary";
 import { Tooltip } from "../../components/tooltip";
 import { useUsage } from "./use-usage";
@@ -14,7 +14,7 @@ const UsagePanel = lazy(() => loadPanel().then((m) => ({ default: m.UsagePanel }
  * (header-menus.tsx AccountButton). A press shows the rest over it (usage-panel.tsx). Only signed in to the Alto Cloud, which counts it.
  */
 export function Usage() {
-  const signedIn = useAccount().status === "signed-in";
+  const signedIn = useAccountShown().status === "signed-in";
   const usage = useUsage();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);

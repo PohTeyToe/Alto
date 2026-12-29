@@ -5,6 +5,7 @@
 export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
   const event = `alto:${name}-changed`;
   let cached: Promise<T[]> | undefined;
+  let last: T[] | undefined;
   // A read still running when a write lands may hold old records: it answers its callers but is no longer kept.
   const drop = () => {
     cached = undefined;
@@ -26,8 +27,10 @@ export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
         });
         cached = promise;
       }
-      return (await cached).slice();
+      return (last = await cached).slice();
     },
+    /** The list as last read, for what shows at once and reads it again. */
+    last: (): T[] | undefined => last,
     /** After a write no one needs telling about: every tab reads afresh next time. */
     invalidate() {
       drop();

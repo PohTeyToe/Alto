@@ -323,6 +323,9 @@ export function UnderPanel({ at = "left", sheet, floating, flat = false, clear, 
   const [column, setColumn] = useState(flat);
   if (open && column !== flat) setColumn(flat);
   if (open && !there) setThere(true);
+  // Open from the start, as the page came with it, it is in its place: only one that somebody opens comes in.
+  const [still, setStill] = useState(open);
+  if (!open && still) setStill(false);
   // The drag that is on: where the card's outer side is to the pointer, and how wide the card was.
   const drag = useRef<{ side: number; width: number }>(undefined);
   const [held, setHeld] = useState(false);
@@ -358,7 +361,7 @@ export function UnderPanel({ at = "left", sheet, floating, flat = false, clear, 
     <>
       <aside
         ref={ref}
-        className={`under-panel absolute z-5 ${column ? `top-[var(--header-h)] bottom-0 pb-[var(--safe-bottom)] ${at === "left" ? "[box-shadow:1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]" : "[box-shadow:-1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]"}` : `${sheet ? "inset-x-2 max-h-[60%] shadow-kit-menu" : `top-[calc(var(--header-h)_+_5px)] ${floating ? "shadow-kit-menu" : "shadow-kit-pill"}`} bottom-[max(8px,var(--safe-bottom))] rounded-[16px]`} flex flex-col overflow-hidden ${clear ? `${glass} [--glass:42%] [--kit-hover:color-mix(in_srgb,var(--fg)_7%,transparent)] [--kit-tint:color-mix(in_srgb,var(--kit-blue)_12%,transparent)]` : "bg-kit-surface"} [translate:0_0] starting:[translate:var(--away)] inert:[translate:var(--away)] motion-safe:[transition:translate_300ms_var(--kit-ease)] ${className}`}
+        className={`under-panel absolute z-5 ${column ? `top-[var(--header-h)] bottom-0 pb-[var(--safe-bottom)] ${at === "left" ? "[box-shadow:1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]" : "[box-shadow:-1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]"}` : `${sheet ? "inset-x-2 max-h-[60%] shadow-kit-menu" : `top-[calc(var(--header-h)_+_5px)] ${floating ? "shadow-kit-menu" : "shadow-kit-pill"}`} bottom-[max(8px,var(--safe-bottom))] rounded-[16px]`} flex flex-col overflow-hidden ${clear ? `${glass} [--glass:42%] [--kit-hover:color-mix(in_srgb,var(--fg)_7%,transparent)] [--kit-tint:color-mix(in_srgb,var(--kit-blue)_12%,transparent)]` : "bg-kit-surface"} [translate:0_0] ${still ? "" : "starting:[translate:var(--away)]"} inert:[translate:var(--away)] motion-safe:[transition:translate_300ms_var(--kit-ease)] ${className}`}
         style={{ "--away": away, ...place } as CSSProperties}
         aria-label={label}
         data-flat={column || undefined}

@@ -11,10 +11,10 @@ import { Sidebar, SidebarAccount, SidebarFold, SidebarGroup, SidebarItem, Sideba
 import { usePeek } from "alto-ui/kit/peek";
 import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
 import { useAssistant } from "../../agents/assistant/assistant";
-import { isBrowseApp, isExploreApp } from "../../lib/public-apps";
+import { CHAT_ENTRY, isBrowseApp, isExploreApp } from "../../lib/public-apps";
 import { mine } from "../../lib/brought";
 import { useAddMenu } from "../../apps/new-app";
-import { listApps, onAppsChanged } from "../../apps/records/store";
+import { lastApps, listApps, onAppsChanged } from "../../apps/records/store";
 import type { AppSummary } from "../../apps/records/model";
 import { glassParts, onThemeChanged, sidebarFloats } from "../../lib/theme";
 import { useAddedApps } from "../../apps/catalog/added-apps";
@@ -31,6 +31,7 @@ import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
 import { stillComing } from "../../files/listing/tree";
+import { hasKept } from "../../files/listing/kept-files";
 import { useFiles } from "../../files/listing/use-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { CLOUD } from "../../lib/live-workers/model";
@@ -495,6 +496,7 @@ const FILE_SORTS: { value: FilesView["sort"]; label: string }[] = [
 /** With `it`, or without it if it was there. */
 const flip = <T,>(all: T[], it: T) => (all.includes(it) ? all.filter((a) => a !== it) : [...all, it]);
 const none: never[] = [];
+const idsOf = (apps: AppSummary[] | undefined) => apps && new Set(apps.map((a) => a.id));
 /** What an empty section says. */
 const hint = "m-0 py-1.5 px-2.5 text-kit-ink-2";
 /** How many calendar days before `now` a time is: 0 for today. Rounded, as a day the clocks change on is an hour longer or shorter. */
@@ -525,20 +527,22 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
     return onDevAppsChanged(read);
   }, []);
   // One put on Home is that app there, not a draft.
-  const [installed, setInstalled] = useState<Set<string>>();
+  const [installed, setInstalled] = useState(() => idsOf(lastApps()));
   // The apps here, and when each was opened as an app (lib/opened-apps.ts). Not one being removed, which is off Home already.
-  const [listed, setApps] = useState<AppSummary[]>([]);
+  const [listed, setApps] = useState<AppSummary[]>(() => lastApps() ?? []);
   const { removing } = useRemovals();
   const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);
   const opened = useOpenedApps();
   const added = useAddedApps();
   // The apps the rows above are: the assistant's and the store's, and Library.
-  const assistant = useAssistant()?.did;
+  const holder = useAssistant();
+  // Until it is read who that is, it is Chat, which it is for most: its row doesn't come and go.
+  const assistant = holder === undefined ? CHAT_ENTRY.id : holder?.did;
   const store = useStorePlace().did;
   useEffect(() => {
     const read = () =>
       void listApps().then(
-        (apps) => (setApps(apps), setInstalled(new Set(apps.map((a) => a.id)))),
+        (apps) => (setApps(apps), setInstalled(idsOf(apps))),
         () => setInstalled(new Set()),
       );
     read();
@@ -783,8 +787,8 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
   /** Its files and apps are read, so what is empty is. */
   const ready = !!tree && !(tree instanceof Error) && !!installed;
   const filesShow = !off.includes("files") && (inTree.length > 0 || folders.length > 0);
-  /** Apps is there while there are any, also with none its filter leaves, so that can be changed. Without it and Files, Recents always is: one of the three has the menu that shows the others. */
-  const appsShow = !off.includes("apps") && all.length > 0;
+  /** Apps is there while there are any, also with none its filter leaves, so that can be changed. Without it and Files, Recents always is: one of the three has the menu that shows the others. As Alto starts it comes with the files kept here, not a moment before them, over which it would stand. */
+  const appsShow = !off.includes("apps") && all.length > 0 && (!!tree || !hasKept());
   const recentsShow = !off.includes("recents") || (ready && !appsShow && !filesShow);
   const add = useAddMenu();
   const menuButton = (of: "files" | "apps" | "recents", set: boolean) => (
