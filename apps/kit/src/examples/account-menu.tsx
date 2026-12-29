@@ -9,7 +9,7 @@ export default function Account() {
   return (
     <div className="card" style={{ width: 272, padding: 0 }}>
       <div className="sidebar-foot" style={{ border: 0 }}>
-        <Menu label="Account" side="top" width={248} trigger={<SidebarAccount name="Ana Reis" />}>
+        <Menu label="Account" side="top" width="trigger" trigger={<SidebarAccount name="Ana Reis" />}>
           <MenuWho name="Ana Reis" detail="Pro" />
           <Line />
           <Item icon={SentIcon} onSelect={go}>Invite a friend</Item>
