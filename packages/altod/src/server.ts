@@ -62,7 +62,6 @@ import { createSignIn, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
 import { releaseLabel } from "../../app-bundle/src/swbn/release.ts";
 import {
-  LinkedBoxDatabase,
   checkPlace,
   fileMinute,
   holdFolder,
@@ -70,6 +69,7 @@ import {
   storePath,
   type FileRow,
 } from "./store.ts";
+import { LinkedBoxDatabase } from "./sqlite-pages.ts";
 import { createWakes, type NotWoken, type WakeDetail } from "./wakes.ts";
 
 interface AltodOptions {

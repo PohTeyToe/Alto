@@ -35,9 +35,15 @@ import { HOP, boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, NotReached, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
 import { isDisplayVersion, parseBuild, releaseLabel } from "../../app-bundle/src/swbn/release.ts";
 import {
+  SQLITE_BUSY,
+  noRoomToOpen,
+  transaction,
+  type FileRow,
+  type Store,
+} from "./store.ts";
+import {
   LinkedBoxDatabase,
   MIN_PAGE_BYTES,
-  SQLITE_BUSY,
   WalTooBig,
   boxDatabaseBytes,
   boxEndsShort,
@@ -45,15 +51,11 @@ import {
   checkPages,
   hasWalHeader,
   headerOf,
-  noRoomToOpen,
   rollsBack,
   shortPageError,
   shortWithoutRecovery,
-  transaction,
   walChange,
-  type FileRow,
-  type Store,
-} from "./store.ts";
+} from "./sqlite-pages.ts";
 import type { WakeDetail } from "./wakes.ts";
 import { isPlatformHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
 
