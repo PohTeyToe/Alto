@@ -1,7 +1,7 @@
-// The main module of a host's box for one LiveWorker (box.ts boxModules), run in the box as it is: Node strips its
+// The main module of a host's box for one LiveWorker (boxModules), run in the box as it is: Node strips its
 // types. It makes the app's class, wrapped as the cloud wraps it (alto.js), over the box's own SQLite file, and answers
-// the host's calls into it (box.ts boxedLiveWorker), which arrive as requests carrying CALL_HEADER. env.alto's platform
-// calls go to the host through the box's PLATFORM_BINDING (box.ts boxPlatform), the facet's InstanceApi in the cloud. It
+// the host's calls into it (boxedLiveWorker), which arrive as requests carrying CALL_HEADER. env.alto's platform
+// calls go to the host through the box's PLATFORM_BINDING (boxPlatform), the facet's InstanceApi in the cloud. It
 // runs beside the app's code, so it holds nothing that code may not have: the host takes every answer from here as the
 // app's, and answers its platform calls for this LiveWorker alone.
 import { registerHooks } from "node:module";
@@ -11,9 +11,9 @@ import { PLATFORM_CALLS, ask, type Binding } from "./box-wire.ts";
 import { durableCtx, durableStorage } from "./durable-sql.ts";
 import "./cloud-request.ts";
 
-/** The header on the host's own calls (box.ts's CALL_HEADER), which a client's request never keeps. */
+/** The header on the host's own calls (the host's CALL_HEADER), which a client's request never keeps. */
 const CALL_HEADER = "x-alto-call";
-/** The binding in the box's env whose fetch reaches the host's platform (box.ts BOX_PLATFORM). Not in the class's env. */
+/** The binding in the box's env whose fetch reaches the host's platform (BOX_PLATFORM). Not in the class's env. */
 const PLATFORM_BINDING = "ALTO_PLATFORM";
 /** The LiveWorker's storage: one SQLite file in the box's folder, its working directory. */
 const DATABASE = "liveworker.sqlite";
