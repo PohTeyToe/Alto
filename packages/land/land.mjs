@@ -1,6 +1,6 @@
 // pnpm land: puts a worktree's commits on main, for Alto and every repo that lands the same way
-// (the Board and nomOS pin this package from git and run it from their own land scripts). Each repo may do something of its own after
-// a landing (`landed`); the rest is the same everywhere:
+// (the Board and nomOS pin this package from git and run it from their own land scripts). Each repo may check the rebased
+// branch (`check`) and do something of its own after a landing (`landed`); the rest is the same everywhere:
 //   1. fetch main, and rebase onto it (HEAD moved during the fetch stops it; a conflict stops it, naming the files; the
 //      rebase is left for you to finish).
 //      It refuses first a branch with a merge commit (a rebase would flatten it) and a commit subject over 72 characters.
@@ -10,28 +10,29 @@
 //      keeps, or, for one traced after it was made (`tracehub backfill`), by its hash, which a rebase loses: its
 //      pre-push hook would then refuse the rebased commit. So before rebasing, a commit with no Assisted-by trailer
 //      that TraceHub has a trace of gets that trace's trailer (carryTraces).
-//   2. install when the lockfile moved
+//   2. install when the lockfile moved, and run the repo's `check`, when it has one
 //   3. name the files about to go out, those that go back to an earlier version first, and stop when they take a commit of
 //      another run's back whole (undoneBy): an old tree committed over a newer main (read-tree, reset or checkout of an
 //      old commit) is an ordinary edit to git, and rebases without a conflict. A git revert goes through by itself;
 //      anything else meant that way with pnpm land --undo "<why>", which each landed commit keeps as an `Undo:` trailer.
 //   4. take this machine's turn for the repository (below), then push what it rebased to main (HEAD moved meanwhile, by
 //      a branch switch or a commit, stops it). Main having moved
-//      meanwhile: fetch, rebase, look at the files and push again, up to 5 times. The pre-push hook's notes ("pre-push: note: …") are passed on
+//      meanwhile: fetch, rebase, install, check, look at the files and push again, up to 5 times. The pre-push hook's notes ("pre-push: note: …") are passed on
 //   5. say which landed files .github/CODEOWNERS gives to someone else, and to whom (noteOwners); it stops nothing
 // Turns: with many lands on one machine, main moved under each push and five refused pushes ended a land. So the last
 // part, from a fetch of main to the push, is one land at a time for a repository (its origin), first come first
 // served: a land waits in a line (a file each, by its time, in ~/.local/state/alto/land-turns/<origin>/) and goes when
 // it is the first whose process still runs, saying meanwhile who is ahead. The turn ends with the push or the process.
 // LAND_FIRST=1 puts a land at the front of those waiting (one that holds Alto's cloud turn already).
-// What is slow before it (the first rebase, an install) is done outside the turn; main as it is when the
+// What is slow before it (the first rebase, an install, the check) is done outside the turn; main as it is when the
 // turn comes is fetched inside it. A push from elsewhere can still move main: that is what the tries are left for.
-// A land that fails at a step (fetch, rebase, install, push) leaves a line in the machine's failure log,
+// A land that fails at a step (fetch, rebase, install, check, push) leaves a line in the machine's failure log,
 // ~/.local/state/alto/land-failures.log (nomOS Server reads it as error cases): the repo, the step and the error's
 // first line. It never stashes, force-pushes or skips the pre-push hook.
 //
-// land({ name, landed }) — `name` says whose land it is in the failure log ("Alto", "Board"); `landed` (optional) is called
-// once the push is through, with { base, sha, run, files }: main before it, the landed commit, the run named and the files it
+// land({ name, check, landed }) — `name` says whose land it is in the failure log ("Alto", "Board"). `check` (optional) looks at the
+// branch as it would be on main, after each rebase and its install: it throws with what fails, which stops the landing, or
+// answers what it checked, for land's line. `landed` (optional) is called once the push is through, with { base, sha, run, files }: main before it, the landed commit, the run named and the files it
 // changed. It starts what the repo looks at after a landing and returns: the landing is done.
 import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -231,8 +232,8 @@ function appendFailure(line) {
   } catch {}
 }
 
-export async function land({ name, landed, argv = process.argv.slice(2), ...unknown }) {
-  // One it had once (`checks`) must not go quiet at a caller's next pin.
+export async function land({ name, check, landed, argv = process.argv.slice(2), ...unknown }) {
+  // One it had once must not go quiet at a caller's next pin.
   if (Object.keys(unknown).length) throw new Error(`land() doesn't take ${Object.keys(unknown).join(", ")}: packages/land/land.mjs says what it does.`);
   argv = argv.filter((a) => a !== "--");
   const takes = { "--run": /^[\w.-]{1,100}$/, "--undo": /^[^\n]{1,300}$/ };
@@ -397,6 +398,13 @@ export async function land({ name, landed, argv = process.argv.slice(2), ...unkn
     phase("install", "the lockfile moved");
   }
 
+  /** The repo's own check of the branch, on main as it was last fetched. */
+  async function checkBranch() {
+    if (!check) return;
+    step = "check";
+    phase("check", await check());
+  }
+
   /** Says which landed files belong to someone else by CODEOWNERS, and to whom. Only a note: nothing waits or stops for it. */
   async function noteOwners(base, sha) {
     try {
@@ -476,6 +484,7 @@ export async function land({ name, landed, argv = process.argv.slice(2), ...unkn
     let prepared = (await git(["rev-parse", "HEAD"])).trim();
     phase("rebase", `${(await git(["rev-list", "--count", `${main}..HEAD`])).trim()} commit(s) onto main`);
     await installIfMoved(start, "HEAD");
+    await checkBranch();
 
     // From here to the push, one land at a time on this machine. Main as it is now first: what landed while this one
     // waited is rebased onto here, not found out by a refused push.
@@ -484,7 +493,7 @@ export async function land({ name, landed, argv = process.argv.slice(2), ...unkn
     const release = await turn(origin, `${runId ?? "a land"} in ${ROOT}`, (ahead) => console.log(`land: waiting for its turn behind ${ahead}`));
     phase("turn");
     for (let attempt = 1; ; attempt++) {
-      // What this attempt pushes is what it rebased (and installed): a checkout switched or committed to
+      // What this attempt pushes is what it rebased (and installed and checked): a checkout switched or committed to
       // meanwhile stops it, never rebases or lands in its place.
       const before = (await git(["rev-parse", "HEAD"])).trim();
       if (before !== prepared) {
@@ -504,6 +513,7 @@ export async function land({ name, landed, argv = process.argv.slice(2), ...unkn
         prepared = (await git(["rev-parse", "HEAD"])).trim();
         phase("rebase", `onto ${main.slice(0, 8)}`);
         await installIfMoved(before, "HEAD");
+        await checkBranch();
       }
       await lookOver(main, prepared);
       const result = await push(prepared);
