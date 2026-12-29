@@ -86,7 +86,7 @@ export interface FilesOptions {
   setWake: (file: string, at: number | null) => void;
   /** A wake began, its box started: the next one comes no sooner than the wake gap after it, even if this one fails. */
   onWoke: (file: string, at: number) => void;
-  /** Files whose schedules still need to be read: on a retry, for a request (server.ts settle) or when the file opens. */
+  /** Files whose schedules still need to be read: on a retry, for a request (settle) or when the file opens. */
   unarmed: Set<string>;
   /** For a restored file, a check that the selected build can run on its data. */
   restores: Map<string, (record: Deployed) => FileError | undefined>;
