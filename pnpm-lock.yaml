@@ -1843,15 +1843,6 @@ importers:
 
   packages/cli-npm: {}
 
-  packages/host:
-    dependencies:
-      '@alto-os/shell':
-        specifier: workspace:0.0.x
-        version: link:../shell
-      react:
-        specifier: ^19.0.0
-        version: 19.3.1
-
   packages/land: {}
 
   packages/sdk:

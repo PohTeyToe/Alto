@@ -1,7 +1,7 @@
-# Publishes @alto-os/sdk (packages/sdk), @alto-os/shell, @alto-os/host (its old name, which re-exports it) and
-# @alto-os/cli (packages/cli-npm: a starter for the CLI, which the Alto site releases) when a push to main bumps a version
-# npm doesn't have. A push publishes only 0.0.x patches; any other version waits for a person: a manual run, and then a
-# required reviewer's yes on the environment npm-release. A manual run is a dry run unless dry_run is unticked.
+# Publishes @alto-os/sdk (packages/sdk), @alto-os/shell and @alto-os/cli (packages/cli-npm: a starter for the CLI, which
+# the Alto site releases) when a push to main bumps a version npm doesn't have. A push publishes only 0.0.x patches; any
+# other version waits for a person: a manual run, and then a required reviewer's yes on the environment npm-release. A
+# manual run is a dry run unless dry_run is unticked.
 # The publish job holds the npm identity (trusted publishing over OIDC, from the environment npm-publish, main only) and
 # runs no package code: it publishes only a tarball that says the name and version the check job read from the commit.
 # A new package first needs its name on npm (a 0.0.0 placeholder) and a trusted publisher: this file, the environment
@@ -13,7 +13,7 @@ name: npm Publish
 on:
   push:
     branches: [main]
-    paths: [packages/sdk/package.json, packages/shell/package.json, packages/host/package.json, packages/cli-npm/package.json]
+    paths: [packages/sdk/package.json, packages/shell/package.json, packages/cli-npm/package.json]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -42,7 +42,6 @@ jobs:
     outputs:
       sdk: ${{ steps.versions.outputs.sdk }}
       shell: ${{ steps.versions.outputs.shell }}
-      host: ${{ steps.versions.outputs.host }}
       cli: ${{ steps.versions.outputs.cli }}
       person: ${{ steps.versions.outputs.person }}
     steps:
@@ -57,7 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           person=false
-          for package in sdk shell host cli; do
+          for package in sdk shell cli; do
             dir=packages/$package
             if [ "$package" = cli ]; then dir=packages/cli-npm; fi
             version=$(jq -r .version "$dir/package.json")
@@ -70,6 +69,7 @@ jobs:
             echo "@alto-os/$package@$version is new."
             echo "$package=$version" >> "$GITHUB_OUTPUT"
             if ! [[ "$version" =~ ^0\.0\.[0-9]+$ ]]; then
+              if [ "$package" = shell ]; then echo "::warning::@alto-os/host, the old name of @alto-os/shell (last 0.0.11, no longer in this repository), depends on @alto-os/shell 0.0.x: release it once more with a wider range first, or the sites that still install it stay on 0.0.x."; fi
               if [ "$GITHUB_EVENT_NAME" = push ]; then
                 echo "::error::@alto-os/$package@$version is not a 0.0.x patch, so it doesn't publish on push. A person publishes it with a manual run of this workflow, dry_run unticked."
                 exit 1
@@ -97,7 +97,6 @@ jobs:
         include:
           - { package: sdk, dir: packages/sdk, build: "client:build" }
           - { package: shell, dir: packages/shell, build: "shell:build" }
-          - { package: host, dir: packages/host, build: "host:build" }
           - { package: cli, dir: packages/cli-npm, build: "cli-npm:build" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,8 +107,7 @@ jobs:
       - if: matrix.package != 'cli'
         run: node scripts/check-exports.mjs --publish=${{ matrix.dir }}
       - run: pnpm ${{ matrix.build }}
-      # In the repository @alto-os/host re-exports @alto-os/shell's source, which plain Node can't load.
-      - if: matrix.package != 'cli' && matrix.package != 'host'
+      - if: matrix.package != 'cli'
         run: node scripts/check-dist-imports.mjs ${{ matrix.dir }}
       - name: Pack
         working-directory: ${{ matrix.dir }}
@@ -149,7 +147,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [sdk, shell, host, cli]
+        package: [sdk, shell, cli]
     concurrency:
       group: npm-publish-${{ matrix.package }}
       cancel-in-progress: false

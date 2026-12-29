@@ -22,8 +22,8 @@ function targetOf(file, spec) {
 function violation(file, spec) {
   const target = targetOf(file, spec)?.replace(/\.[cm]?[jt]sx?$/, "");
   if (file.startsWith(protocol + "/")) {
-    const consumer = /^(?:apps|workers|scripts|packages\/(?:sdk|host|host-kit|altod|ui))\//;
-    if (consumer.test(target) || /^(?:@alto-os\/(?:sdk|host)|alto-ui|altod)(?:\/|$)/.test(spec)) return "Keep protocols independent of their consumers.";
+    const consumer = /^(?:apps|workers|scripts|packages\/(?:sdk|shell|host-kit|altod|ui))\//;
+    if (consumer.test(target) || /^(?:@alto-os\/(?:sdk|shell)|alto-ui|altod)(?:\/|$)/.test(spec)) return "Keep protocols independent of their consumers.";
   }
   if (!target) return;
   const [, app, area] = appModule.exec(file) ?? [];
