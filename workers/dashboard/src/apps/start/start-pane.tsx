@@ -322,7 +322,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   /** Beside the files that are here: as many as are still missing of last time's, whatever Search and Filter show of those here. */
   const moreComing = cardWidths.slice(0, Math.max(count - all.length, 1));
 
-  // On its start page, the app is open: it is in the sidebar's Recents (apps/records/opened-apps.ts), however the page was come to.
+  // On its start page, the app is open: it is in the sidebar's Recents, however the page was come to.
   const here = app?.id;
   useEffect(() => {
     if (active && here && !onPick) noteAppOpened(here);
