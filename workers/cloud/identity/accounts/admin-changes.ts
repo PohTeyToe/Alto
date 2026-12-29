@@ -187,7 +187,7 @@ export function adminPasskeys(env: { ALTO_ADMINS?: string }, user: string): Admi
 }
 
 /** What the passkey signs (its challenge): this very change, on this link. */
-export const adminChallenge = async (id: string, c: AdminChange): Promise<string> =>
+const adminChallenge = async (id: string, c: AdminChange): Promise<string> =>
   toBase64Url(await sha256(new TextEncoder().encode(JSON.stringify(["alto admin change 1", id, c.app, c.file?.className ?? "", c.file?.name ?? "", c.address ?? "", c.owner, c.person, c.handle, c.role, c.was, !!c.link, c.reason, c.by]))));
 
 /** An ECDSA signature from DER, as a passkey gives it, to r and s, 32 bytes each, as WebCrypto takes it. */
@@ -208,7 +208,7 @@ function rawSignature(der: Uint8Array): Uint8Array<ArrayBuffer> | undefined {
 }
 
 /** Whether `said` is one of `passkeys` signing `challenge` on `origin`'s own page, its person there and checked by their device (WebAuthn, section 7.2). */
-export async function passkeySigned(said: unknown, passkeys: AdminPasskey[], challenge: string, origin: string): Promise<boolean> {
+async function passkeySigned(said: unknown, passkeys: AdminPasskey[], challenge: string, origin: string): Promise<boolean> {
   const s = said as Record<"id" | "authenticatorData" | "clientDataJSON" | "signature", string> | null;
   const passkey = passkeys.find((p) => p.id === s?.id);
   if (!passkey) return false;
@@ -372,7 +372,7 @@ async function view(exports: CloudExports, id: string, { change: c, expires }: A
  * (Notice `said`), so that it can't pass for them. `unknown`: whether the change was made. With it goes how it reads once
  * the person's account is deleted (`person`), when nobody's Inbox may name them any more.
  */
-export function ownerNotice(id: string, c: LoggedChange & Partial<AdminChange>, unknown: boolean, at: number): Notice {
+function ownerNotice(id: string, c: LoggedChange & Partial<AdminChange>, unknown: boolean, at: number): Notice {
   const { handle, ...unnamed } = c;
   if (!handle) return noticeOf(id, unnamed, unknown, at);
   const { title, body, said } = noticeOf(id, { ...unnamed, reason: withoutHandles(c.reason) }, unknown, at);
