@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AgentDots } from "alto-ui/kit/agent-dots";
+import { MAC } from "alto-ui/keys";
 import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
 import { setHomeView } from "./home-view";
 import { Icon } from "../../components/icon";
@@ -21,8 +22,6 @@ const tipDrop = "tip-drop grid place-items-center w-6 h-6 rounded-[50%] bg-kit-s
 const tipArt = "tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px]";
 
 const tipTile = "tip-tile [--size:28px] relative flex-none w-[var(--size)] h-[var(--size)] rounded-[22%] bg-[oklch(0.62_0.11_var(--hue))] [.tip-open>&]:[--size:32px] [&&.tip-tile]:[.tip-tab>&]:[--size:14px] [&&.tip-tile.tip-tile]:[.tip-dock>&]:[--size:22px] [&&.tip-tile.tip-tile.tip-tile]:[.tip-more>&]:[--size:32px] [.tip-more>&]:mr-24 [.tip-select>&:not(:nth-child(3))]:[outline:2px_solid_var(--kit-blue)] [.tip-select>&:not(:nth-child(3))]:outline-offset-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[animation:tip-press_250ms_ease-in-out_900ms_both] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-select>&:nth-child(1)]:[animation:tip-picked_150ms_ease-out_600ms_both] [&.tip-tile]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-select>&:nth-child(2)]:[animation:tip-picked_150ms_ease-out_800ms_both] [&.tip-tile]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-pin>&]:[animation:tip-press_250ms_ease-in-out_600ms_both]";
-
-const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform);
 
 const all = (selector: string) => [...document.querySelectorAll(selector)];
 /** Home's icons, as the grid has them. */
