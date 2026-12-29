@@ -148,7 +148,7 @@ export const DOES = { reads: "Read-only", destroys: "Destructive" };
 
 const MAY: Readonly<Record<string, IconSvgElement>> = { ai: SparklesIcon, microphone: Mic01Icon, github: GithubIcon, atproto: AtIcon, clipboard: ClipboardIcon, "local-network": Wifi01Icon, agents: BotIcon, names: Files01Icon, notifications: Notification03Icon };
 /** An icon for what an app may use. */
-export const mayIcon = ({ cap }: { cap: string }) => MAY[cap] ?? SquareLock02Icon;
+export const mayIcon = ({ cap }: { cap: string }) => (Object.hasOwn(MAY, cap) ? MAY[cap]! : SquareLock02Icon);
 
 /** What the person answered an app that asked. */
 export const STATES = { granted: "Allowed", asks: "Asks first", denied: "Not allowed", unread: "Not known" };
