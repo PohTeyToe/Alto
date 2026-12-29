@@ -665,7 +665,7 @@ export async function appForHostFile(app: InstalledApp, actor: string): Promise<
 
 /**
  * Installs the build of this app at a host's `url` when it is newer than the one here (appForHostFile): read by range
- * where it is served (hosted.ts), else downloaded whole. `now` says, once the build is read and checked, whether it
+ * where it is served (apps/bundles/hosted.ts), else downloaded whole. `now` says, once the build is read and checked, whether it
  * swaps in now; if not, a whole build is queued for the next launch (as a feed's), and a range read is left for the
  * next open of the host's file.
  */

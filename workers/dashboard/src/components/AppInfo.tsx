@@ -239,7 +239,7 @@ export function AppUpdatesPanel({ app }: { app: InstalledApp }) {
   );
 }
 
-/** Tools in a panel of its own, for an app that serves agents (servesMcp in lib/hosted.ts). */
+/** Tools in a panel of its own, for an app that serves agents (servesMcp in apps/bundles/manifest.ts). */
 export function AppToolsPanel({ app, tree }: { app: InstalledApp } & Pick<AppFilesProps, "tree">) {
   const own = (tree instanceof Error ? [] : (tree?.files ?? [])).filter((f) => f.app.id === app.id);
   return (

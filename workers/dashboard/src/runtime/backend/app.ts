@@ -21,7 +21,7 @@ export interface BackendApp {
   network?: true;
   /** The signed bundle; empty for an app its host serves (`hosted` then names it). */
   bundle: ArrayBuffer;
-  /** An app its host serves (src/lib/hosted.ts): its build's hash, and its bytes only when a host must be sent them. */
+  /** An app its host serves (src/apps/bundles/bytes.ts): its build's hash, and its bytes only when a host must be sent them. */
   hosted?: LazyBundle & { declares: boolean };
 }
 

@@ -50,7 +50,7 @@ export interface AppRef {
   name?: string;
   /** Where to get it: its signed bundle (.wbn) or its update feed (JSON). Relative to the host. */
   src: string;
-  /** The build the file runs, as the host keeps it: a signed bundle by hash that it serves by range (src/lib/hosted.ts). */
+  /** The build the file runs, as the host keeps it: a signed bundle by hash that it serves by range (src/apps/bundles/bytes.ts). */
   bundle?: string;
 }
 
@@ -78,7 +78,7 @@ export interface HostedApp {
   name?: string;
   /** Its signed bundle (.wbn), for hosts that run its LiveWorker code from it. */
   bundle?: ArrayBuffer;
-  /** An app its host serves (src/lib/hosted.ts): no bundle here, its hash, and its bytes once a host asks for them. */
+  /** An app its host serves (src/apps/bundles/bytes.ts): no bundle here, its hash, and its bytes once a host asks for them. */
   hosted?: LazyBundle;
 }
 

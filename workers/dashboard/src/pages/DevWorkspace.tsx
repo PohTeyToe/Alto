@@ -800,7 +800,7 @@ const NO_FLUSH = { current: async () => {} };
 type FilesRead = { build: string | undefined; files: ReturnType<typeof buildFiles> };
 /**
  * The files AppCode read of each app, by its id, while the build is the same: shown again, they aren't read again. The
- * last FILES_KEPT apps shown only, as appBytes keeps a few bundles (hosted.ts): the one shown longest ago goes first.
+ * last FILES_KEPT apps shown only, as appBytes keeps a few bundles (apps/bundles/bytes.ts): the one shown longest ago goes first.
  */
 const filesRead = new Map<string, FilesRead>();
 const FILES_KEPT = 8;

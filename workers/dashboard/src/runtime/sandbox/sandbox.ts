@@ -456,7 +456,7 @@ export function launch(
       // An app from a URL: the boot page checks the origin is its URL's.
       frame.post({ type: "alto:remote", url: app.remote.url, start: app.remote.start, path: startPath });
     } else if (app.bundleUrl) {
-      // An app its host serves (src/lib/hosted.ts): the boot page reads its head (streamed when cold), checks it like an install,
+      // An app its host serves (src/apps/bundles/hosted.ts): the boot page reads its head (streamed when cold), checks it like an install,
       // and the service worker streams and serves the rest. Pinned to its build (`hash`) unless it follows its URL.
       path = "boot-range";
       const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};

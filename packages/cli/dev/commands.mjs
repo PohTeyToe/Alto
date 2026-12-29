@@ -758,7 +758,7 @@ function keepCount(value) {
  * feed in the same folder still lists them (promote shares bundles across
  * channels). Only bundles in the feed's own folder are deleted. Clients only
  * ever take a build above the one they run, but an app its host serves
- * (workers/dashboard/src/lib/hosted.ts) reads its build's file by range: a session open as a
+ * (workers/dashboard/src/apps/bundles/hosted.ts) reads its build's file by range: a session open as a
  * new build lands, or an app whose updates are ask or off, can't read what it
  * hadn't cached once its build's file is gone. The publish scripts keep 2.
  */

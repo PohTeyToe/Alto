@@ -33,7 +33,7 @@ function isBundleUrl(raw: string): boolean {
 }
 
 /**
- * Opens the signed bundle at `raw` without downloading it (src/lib/hosted.ts): its head, primary document, manifest
+ * Opens the signed bundle at `raw` without downloading it (src/apps/bundles/hosted.ts): its head, primary document, manifest
  * and icon are streamed by one GET (by range for what it skips) and checked against its signed file list. The sandbox checks it all again, as
  * for an install, before anything runs. It follows the URL: each launch reads what the URL serves now. Returns the
  * live file.

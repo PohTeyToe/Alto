@@ -122,7 +122,7 @@ export interface InstalledApp {
    */
   remote?: { url: string; start: string };
   /**
-   * An app its host serves (src/lib/hosted.ts): a signed bundle read from this URL (one streamed GET when cold, by range
+   * An app its host serves (src/apps/bundles/hosted.ts): a signed bundle read from this URL (one streamed GET when cold, by range
    * for the gaps) and checked against its signed head (packages/app-bundle/src/swbn/range.ts). `bundle` is empty: the code stays
    * on its host, and the sandbox caches each file it checks, so the app opens offline once it has run. Its identity is
    * the DID that signed it, as for any bundle, and its backend, LiveWorkers and updates work as for an installed app.

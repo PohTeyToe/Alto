@@ -8,7 +8,7 @@ export interface LoadedClaim {
   bundleHash?: unknown;
 }
 
-/** The head the shell read at the app's URL, as far as this check needs it (hosted.ts HostedRead). */
+/** The head the shell read at the app's URL, as far as this check needs it. */
 export interface ReadHead {
   did: string;
   /** Its build hash (swbn/integrity.ts bytesHash). */
