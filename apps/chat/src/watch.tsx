@@ -8,8 +8,8 @@ import { AiMagicIcon, BrowserIcon, ComputerIcon, ComputerTerminal01Icon, File01I
 import { AgentDots, type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
 import { AntigravityLogo, ClaudeCodeLogo, CodexLogo } from "alto-ui/kit/logos";
 import { useFoot } from "alto-ui/use-foot";
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
-import { agents, failed, useAgents, useThread, type Agent, type CallPart, type Host, type Message, type Model, type Thread, type Watched as Now } from "./agents";
+import { useLayoutEffect, useRef, useState } from "react";
+import { agents, failed, useAgents, useThread, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now } from "./agents";
 import { Picker, settle, type Picked, type Place, type Provider } from "./pick";
 
 /** A tool as a line of the trace: while it runs, once it ran, when it couldn't; and what of its input says which. */
@@ -34,9 +34,18 @@ function Call({ call }: { call: CallPart }) {
   );
 }
 
+/** A text, and that it is only the beginning where the computer sent no more. */
+const Words = ({ part }: { part: TextPart }) => (
+  <>
+    {part.text.trim() && <p>{part.text}</p>}
+    {part.bytes !== undefined && <Notice title="Too long to show whole">{`This is the beginning of ${size(part.bytes)}. The rest is on the computer.`}</Notice>}
+  </>
+);
+/** That more of a message is on the computer than it sent. */
+const More = ({ message: { more } }: { message: Message }) => !!more && <Notice title="Too long to show whole">{more === 1 ? "One more part of it is on the computer." : `${more} more parts of it are on the computer.`}</Notice>;
+
 function Said({ message }: { message: Message }) {
-  const words = (text: string) => text.trim() && <p>{text}</p>;
-  if (message.role === "user") return <li className="chat-asked">{message.children.map((part, i) => part.type === "text" && <Fragment key={i}>{words(part.text)}</Fragment>)}</li>;
+  if (message.role === "user") return <li className="chat-asked">{message.children.map((part, i) => part.type === "text" && <Words key={i} part={part as TextPart} />)}<More message={message} /></li>;
   // Calls in a row are one trace.
   const groups: Message["children"][] = [];
   for (const part of message.children) {
@@ -49,14 +58,14 @@ function Said({ message }: { message: Message }) {
     <li className="chat-answer">
       {groups.map((group, i) => {
         const [first] = group;
-        if (first!.type === "text") return <Fragment key={i}>{words(first!.text)}{first!.bytes !== undefined && <Notice title="Too long to show whole">{`This is the beginning of ${size(first!.bytes)}. The rest is on the computer.`}</Notice>}</Fragment>;
-        if (first!.type === "reasoning") return <Trace key={i}><TraceStep icon={AiMagicIcon} title="Thought"><p>{first!.text}</p></TraceStep></Trace>;
+        if (first!.type === "text") return <Words key={i} part={first as TextPart} />;
+        if (first!.type === "reasoning") return <Trace key={i}><TraceStep icon={AiMagicIcon} title="Thought"><Words part={first as TextPart} /></TraceStep></Trace>;
         if (first!.type === "error") return <Notice key={i} tone="problem" title="The agent ran into a problem">{first!.message}</Notice>;
         if (first!.type === "call") return <Trace key={i}>{group.map((part) => part.type === "call" && <Call key={part.id} call={part} />)}</Trace>;
         return null;
       })}
       {message.status === "streaming" && last?.type !== "text" && !(last?.type === "call" && last.status === "running") && <span role="status"><ShimmerText>Thinking</ShimmerText></span>}
-      {!!message.more && <Notice title="Too long to show whole">{`${message.more === 1 ? "One more part" : `${message.more} more parts`} of this answer ${message.more === 1 ? "is" : "are"} on the computer.`}</Notice>}
+      <More message={message} />
       {message.status === "interrupted" && <Notice title="Interrupted" />}
       {message.status === "failed" && !message.children.some((part) => part.type === "error") && <Notice tone="problem" title="This answer failed" />}
     </li>
