@@ -75,13 +75,10 @@
   color: var(--kit-ink);
 }
 .sidebar-label > button > svg,
-.sidebar-text + svg {
-  transition:
-    rotate 200ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 120ms ease-out;
+.sidebar-chevron > button > svg {
+  transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-.sidebar-label > [aria-expanded="true"] > svg,
-[aria-expanded="true"] > .sidebar-text + svg {
+:is(.sidebar-label, .sidebar-chevron) > [aria-expanded="true"] > svg {
   rotate: 90deg;
 }
 .sidebar-end {
@@ -114,13 +111,6 @@
 .sidebar-fold > .fold .sidebar-text {
   margin-left: 24px;
 }
-/* Its chevron is by its name, as a section's is. */
-.sidebar-item > [aria-expanded] > .sidebar-text {
-  flex: 0 1 auto;
-}
-.sidebar-item > [aria-expanded] > .sidebar-text + svg {
-  margin-left: -4px;
-}
 .sidebar-item > :is(a, button) {
   display: flex;
   align-items: center;
@@ -146,6 +136,55 @@
 }
 .sidebar-item > [aria-current] {
   background: var(--kit-hover) !important;
+}
+/* One that folds (SidebarFold): its chevron is by its name, as a section's is, and the rest of the row is still its press. */
+.sidebar-item.has-fold {
+  display: flex;
+  isolation: isolate;
+  align-items: center;
+}
+.sidebar-item.has-fold > :is(a, button) {
+  position: static;
+  width: auto;
+  min-width: 0;
+  padding-right: 0;
+  background: none !important;
+}
+.sidebar-item.has-fold > :is(a, button)::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 14px;
+  content: "";
+  transition: background-color 120ms ease-out;
+}
+.sidebar-item.has-fold:hover > :is(a, button)::before,
+.sidebar-item.has-fold > :is(a, button):focus-visible::before {
+  background: color-mix(in srgb, var(--kit-hover) 70%, transparent);
+}
+.sidebar-item.has-fold > [aria-current]::before {
+  background: var(--kit-hover) !important;
+}
+.sidebar-chevron {
+  position: relative;
+  flex: none;
+  margin: 0 34px 0 3px;
+  transition: opacity 120ms ease-out;
+}
+.sidebar-chevron > button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--kit-ink-2);
+}
+.sidebar-chevron > button:is(:hover, :focus-visible) {
+  background: var(--kit-hover);
+  color: var(--kit-ink);
 }
 .sidebar-text {
   flex: 1;
@@ -187,12 +226,19 @@
   top: 2px;
   right: 2px;
 }
+/* A finger's. */
+@media (hover: none) {
+  .sidebar-chevron > button {
+    width: 40px;
+    height: 32px;
+  }
+}
 @media (hover: hover) {
   .sidebar-item:not(:hover) > .sidebar-end:not(:focus-within, :has([aria-expanded="true"])),
   .sidebar-section:not(:hover) > .sidebar-label > .sidebar-end:not(:focus-within, :has([aria-expanded="true"])) {
     opacity: 0;
   }
-  .sidebar-item:not(:hover) > :not(:focus-visible) > .sidebar-text + svg {
+  .sidebar-item:not(:hover) > .sidebar-chevron:not(:focus-within) {
     opacity: 0;
   }
 }

@@ -211,7 +211,7 @@ function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHo
         {/* What a fold has is the kit's sidebar rows (sidebar.css), at the size Base's menu has what is under a row: 40px, 16px words, 10px corners; a row that is a button is plain here as in the sidebar, whose own rule for that this isn't in. A pick of one puts the menu away; a button that opens a menu, or folds rows, isn't one. */}
         <div
           className={`${navLook} text-[length:16px]! leading-[22px]! [&_.sidebar-item>:is(a,button)]:h-10! [&_.sidebar-item>:is(a,button)]:rounded-[10px]! [&_.sidebar-item>:is(a,button)]:pl-4! [&_.sidebar-item>button]:border-0 [&_.sidebar-item>button]:bg-transparent [&_.sidebar-item>button]:[font:inherit] [&_.sidebar-item>.sidebar-end]:top-1.5! [&_.sidebar-end]:opacity-100!`}
-          onClick={(e) => (e.target as Element).closest(".sidebar-item > :is(a, button):not([aria-expanded])") && onClose()}
+          onClick={(e) => (e.target as Element).closest(".sidebar-item > :is(a, button)") && onClose()}
         >
           <Recents Section={MenuFold} />
         </div>
@@ -564,14 +564,14 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
     const order = view.group === "date" ? ["Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"] : KINDS.map((k) => k.label);
     return order.flatMap((name) => (by.has(name) ? [{ name, rows: by.get(name)! }] : []));
   }, [shown, view.group]);
-  // By app: each where its newest is, with its files. One not here has them too, and a draft is an app of its own.
+  // By app: each with its files, by name whatever the order of those, so using one never moves it. One not here has them too, and a draft is an app of its own.
   const byApp = useMemo(() => {
     if (view.group !== "app") return undefined;
     const by = new Map<string, Recent[]>();
     for (const r of shown) by.set(appOf(r), [...(by.get(appOf(r)) ?? []), r]);
     const all = [...by].map(([id, rows]) => ({ id, rows, name: rows[0]!.kind === "file" ? rows[0]!.file.app.name : rows[0]!.name }));
-    return view.sort === "name" ? all.sort((a, b) => a.name.localeCompare(b.name)) : all;
-  }, [shown, view.group, view.sort]);
+    return all.sort((a, b) => a.name.localeCompare(b.name));
+  }, [shown, view.group]);
   const [folded, setFolded] = useKept<string[]>("alto:folded-apps", []);
 
   // A link, so it opens in a new browser tab as one does.
@@ -609,37 +609,37 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
   const openOf = (app: AppSummary) => (app.extension ? goFromHere()(startId(app.id)) : void launch(app.id));
   // An app's menu, as Home's has it for one, and its App info.
   const acts = useAppActs(apps, { openApp: openOf, open: (what) => void what().then(goFromHere(), failed), fail: failed });
+  const appParts = (app: AppSummary) => ({
+    media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />,
+    // Its start page, or the home file it opens on.
+    selected: !!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`)),
+    preview: iconOf(app.icon, <AppIcon name={app.name} icon={app.icon} appKey={app.key} />),
+    onClick: () => openOf(app),
+    end: <More name={app.name}>{acts.items(app)}</More>,
+  });
   const appRow = (app: AppSummary) => (
-    <SidebarItem
-      key={app.id}
-      media={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
-      // Its start page, or the home file it opens on.
-      selected={!!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`))}
-      preview={iconOf(app.icon, <AppIcon name={app.name} icon={app.icon} appKey={app.key} />)}
-      onClick={() => openOf(app)}
-      end={<More name={app.name}>{acts.items(app)}</More>}
-    >
+    <SidebarItem key={app.id} {...appParts(app)}>
       {app.name}
     </SidebarItem>
   );
   /** The tabs that are an app itself, by the app's id. */
   const appTabs = new Set(files.flatMap((f) => (isApp(f) && f.liveFile ? [`${f.app.id} ${f.liveFile.id}`] : [])));
   const pinned = pinnedThings(pins, apps, files, tree && !(tree instanceof Error) ? tree.folders : undefined);
-  /** An app with its files under it. One with none is its row alone. */
+  /** An app with its files under it: it opens as any app's row, and the chevron folds them. One with none is its row alone. */
   const appRows = ({ id, rows }: { id: string; rows: Recent[] }) => {
     const its = rows.filter((r) => r.kind === "file");
     if (!its.length) return row(rows[0]!);
     const { app } = its[0]!.file;
     const open = !folded.includes(id);
+    const fold = () => setFolded(open ? [...folded, id] : folded.filter((f) => f !== id));
     return (
       <SidebarFold
         key={id}
         label={app.name}
-        media={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
         open={open}
-        onFold={() => setFolded(open ? [...folded, id] : folded.filter((f) => f !== id))}
-        // One that isn't here has no menu.
-        end={app.id && <More name={app.name}>{acts.items(app)}</More>}
+        onFold={fold}
+        // One that isn't here has nothing to open, and no menu.
+        {...(app.id ? appParts(app) : { media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />, onClick: fold })}
       >
         {its.map((r) => row(r, true))}
       </SidebarFold>
