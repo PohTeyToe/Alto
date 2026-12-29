@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Mous
 import { isTitle, titleOf } from "../shared/deck";
 import { slideAfter } from "./merge";
 
-/** One slide at whatever width its box has: its type is sized to the box (styles.css, `cqw`), so it reads the same small and full. */
+/** One slide at whatever width its box has: its type is sized to the box (`cqw`), so it reads the same small and full. */
 export function Slide({ text, onOverflow }: { text: string; onOverflow?: (overflows: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);

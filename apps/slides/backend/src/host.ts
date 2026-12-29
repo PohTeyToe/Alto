@@ -1,6 +1,6 @@
 // Slides' Statewire host: the file's deck for the page, its commands, and its MCP server for agents, all one instance,
 // served by @alto-os/sdk/statewire's statewireFile (slidesHost). The deck is one Markdown text in the file's SQLite (Store),
-// slides split by `---` (deck.ts); the state is what the page shows, read from there when the host is built and kept in
+// slides split by `---`; the state is what the page shows, read from there when the host is built and kept in
 // step by each command.
 //
 //   State   { text, rev, at, saves?, replaced?, beforeAgents? }   the deck's Markdown, its revision (1 up per change), when
@@ -11,7 +11,7 @@
 //   Events  changed   the deck changed, on the page or by an agent
 //
 // The page writes the whole deck as the person types, with the revision it is based on: each change it hears is merged
-// into the person's typing first (main.tsx, rebase), and a save over a stale revision is refused here, so the page
+// into the person's typing first (rebase), and a save over a stale revision is refused here, so the page
 // merges the newer deck and saves again. An agent's change to another part of the deck stays; where both changed the
 // same stretch, the person's typing wins and the agent hears `changed`. A save that wins that way says so (write's
 // `replacing`: the revisions whose lines it replaced, and its text on just those lines): the version it replaced is
@@ -24,7 +24,7 @@
 // never take a person's kept typing: a run of them in a row keeps the one from before the first, which the page offers
 // to restore.
 // Hooks come from "react", which this package's build
-// (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below runs as tap's.
+// and `pnpm app:stub` read as tap's react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
@@ -55,7 +55,7 @@ export type BeforeAgents = { rev: number; over: number; at: number };
 export type State = { text: string; rev: number; at: number; saves?: Record<string, number>; replaced?: Replaced; beforeAgents?: BeforeAgents };
 export type Commands = {
   /**
-   * `replacing`: the page's typing overrode others' lines (main.tsx, rebase), so the deck's version is kept (Replacing).
+   * `replacing`: the page's typing overrode others' lines (rebase), so the deck's version is kept (Replacing).
    * From pages before that: a number, changes made since that revision; `true`, the last revision's change only.
    * `page` and `n`: the page's name and the number of this save (State's `saves`).
    */
@@ -169,7 +169,7 @@ export class Store {
   }
 }
 
-/** The file as the host reads and writes it. Slides (index.ts) gives it. */
+/** The file as the host reads and writes it. Slides gives it. */
 interface SlidesFile {
   deck: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
@@ -314,7 +314,7 @@ const SlidesHost = resource((file: SlidesFile) => {
       return { rev: g!.rev, text: g!.text };
     },
     // The one-slide commands change only that slide's part of the deck, byte for byte everywhere else, so the page can
-    // lay a person's typing elsewhere in the deck over them (main.tsx, rebase).
+    // lay a person's typing elsewhere in the deck over them (rebase).
     setSlide(slide: number, markdown: string) {
       mustWrite(this);
       const deck = state.text;

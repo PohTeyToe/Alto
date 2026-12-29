@@ -1,6 +1,6 @@
 // A deck is Markdown: a line of `---` with a blank line before it starts the next slide, as in Marp and reveal.js. The
 // blank line is what tells a slide break from a setext heading ("Title" over "---" is an h2, as in any Markdown), and a
-// `---` inside a fenced code block is code. The LiveWorker (host.ts) and the page both read decks with these, whose lines
+// `---` inside a fenced code block is code. The LiveWorker and the page both read decks with these, whose lines
 // end in \n: both make them so where a text comes in (lf).
 
 import { markOf } from "alto-ui/as-seen";

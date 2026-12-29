@@ -1,4 +1,4 @@
-// How the page lays one person's typing and others' changes together (main.tsx): typing over a deck that moved (rebase),
+// How the page lays one person's typing and others' changes together: typing over a deck that moved (rebase),
 // and, where the typing won over someone's lines, just those lines (lineRanges, conflicts) and putting them back (restore).
 import { hunksOf, lineHunks } from "alto-ui/line-hunks";
 import { mergeLines } from "alto-ui/merge-lines";

@@ -13,7 +13,7 @@ import { conflicts, lineRanges, rebase, restore, shiftRanges, type Range } from 
 
 const SAVE_MS = 400;
 
-/** The LiveWorker refused a save over a revision that isn't the deck's any more (host.ts, `conflict`). */
+/** The LiveWorker refused a save over a revision that isn't the deck's any more (`conflict`). */
 const isConflict = (e: unknown) => e instanceof StatewireSendError && "code" in e.failure && e.failure.code === "conflict";
 
 type DeckCommands = {
