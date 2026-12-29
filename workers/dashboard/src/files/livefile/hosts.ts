@@ -45,7 +45,7 @@ export async function noteHostApps(host: string, listed: Iterable<string> | { di
 export async function moveLiveFileTo(id: string, actor: string, guest = false): Promise<LiveFile | undefined> {
   const g = await getLiveFile(id);
   if (!g || g.kind !== "local" || g.live || g.actors) return g;
-  const moved = owned({ ...g, kind: "cloud", actor, unmade: undefined, ...(guest && { guest: true as const }) });
+  const moved = owned({ ...g, kind: "cloud", actor, unmade: undefined, once: undefined, folder: undefined, ...(guest && { guest: true as const }) });
   await putLiveFile(moved);
   // Home finds it by its id here too (files/library.ts); Pinned by its key alone.
   movePin(id, actor);

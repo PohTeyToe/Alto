@@ -9,7 +9,7 @@ import { loadAccount } from "../account/session";
 import { getLiveFile, type LiveFile } from "./livefile/records";
 import { moveLiveFileTo } from "./livefile/hosts";
 import { canMakeOnHosts, firstClass, classMovedTo } from "./picker/picker";
-import { noteDraft, startsAsDraft } from "./drafts/drafts";
+import { noteDraft, noteUnsaved, startsAsDraft } from "./drafts/drafts";
 import { guestDraftOf } from "./drafts/guest-files";
 import { buildOf, backendApp } from "../runtime/backend/app";
 
@@ -23,6 +23,8 @@ function withMoveLock<T>(id: string, move: () => Promise<T>): Promise<T> {
  * LiveWorker: every window that asks for this file gets the same one. Throws why not; its page asks again by itself.
  */
 export async function makeBegun(app: InstalledApp, id: string): Promise<string> {
+  // Its page has something the cloud doesn't, from now until it is made (Save says so).
+  noteUnsaved(id);
   const make = async () => {
     const g = await getLiveFile(id);
     if (!g || g.app !== app.id) throw new CloudError("no-file", "This file is no longer here.");
@@ -35,11 +37,15 @@ export async function makeBegun(app: InstalledApp, id: string): Promise<string> 
     if (g.of && (account.status !== "signed-in" || account.user.id !== g.of)) throw new CloudError("no-file", "This file is no longer here.");
     // Nobody could be told apart from the next visitor: said, not made for nobody.
     if (guest && !navigator.cookieEnabled) throw new CloudError("guest-cookies", "This browser blocks cookies, so Alto can't keep it. Allow them for this site, then reload.");
-    const once = await onceFor(g);
+    // New's own create may have gone out under g.once and made a file whose answer was lost: the same one again.
+    const once = g.once ?? (await onceFor(g));
+    // In the folder picked for it, as New makes it there: not a draft then.
+    const draft = !g.folder && startsAsDraft(app);
     const actor = guest
       ? await guestDraftOf(app.bundleId, cls, await buildOf(backendApp(app)), once)
-      : (await newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), ...(app.home ? { home: "if-free" as const } : { draft: startsAsDraft(app) }), once })).id;
-    noteDraft(id, guest || startsAsDraft(app));
+      : (await newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), ...(app.home ? { home: "if-free" as const } : { draft }), ...(g.folder ? { folder: g.folder } : {}), once })).id;
+    noteUnsaved(id, false);
+    noteDraft(id, guest || draft);
     await moveLiveFileTo(id, actor, guest);
     dropCloudTreeCache();
     return actor;
@@ -53,6 +59,9 @@ export async function makeBegun(app: InstalledApp, id: string): Promise<string> 
     throw e;
   }
 }
+
+/** What a create is sent under so that the same one, sent again, finds the file the first made (the cloud's ?once=). */
+export const newOnce = (): Promise<string> => bytesHash(crypto.getRandomValues(new Uint8Array(32)));
 
 /** A host that can't take a new file now: signed out, no cloud here, or it doesn't answer. */
 const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host", "no-answer"]);

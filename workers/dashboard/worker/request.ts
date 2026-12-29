@@ -1,5 +1,18 @@
 import { CLIENT_IP_HEADER } from "../../../packages/protocol/src/cloud-headers";
 
+/** What a forward carries on: never how to treat a redirect, which forwardTo alone says. */
+export type Forward = Pick<RequestInit, "method" | "headers" | "body">;
+
+/**
+ * Sends a request on to the cloud (its ShellEntry or AppEntry), the one way every forward goes. A redirect the cloud
+ * answers is the browser's to follow, never this Worker's: followed here it would go back into the cloud, and a sign-in's
+ * way to its provider, with its flow cookie, would never reach the person. The request is made before anything is sent,
+ * so one that can't be made throws at once, as this Worker's own fault.
+ */
+export function forwardTo(to: { fetch(request: Request): Promise<Response> }, url: URL | string, forward: Forward = {}): Promise<Response> {
+  return to.fetch(new Request(url, { ...forward, redirect: "manual" }));
+}
+
 /** Whether the request may change something (it has a body to pass on). */
 export const isWrite = (request: Request) => request.method !== "GET" && request.method !== "HEAD";
 

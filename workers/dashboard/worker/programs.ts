@@ -2,7 +2,7 @@ import { NEW_HOST, OLD_HOST } from "../app-moves";
 import { CLIENT_IP_HEADER, isPlatformHeader, isProxyHeader } from "../../../packages/protocol/src/cloud-headers";
 import { FILE_KEY_HEADER } from "../src/files/livefile/protocol";
 import type { Env } from "./env";
-import { isWrite, pickHeaders, SOCKET_HEADERS, fromBrowser, setClientIp } from "./request";
+import { forwardTo, isWrite, pickHeaders, SOCKET_HEADERS, fromBrowser, setClientIp } from "./request";
 import { toCloudApp } from "./cloud";
 import { gateHeaders } from "./sign-in/gates";
 
@@ -33,7 +33,7 @@ export async function hook(request: Request, env: Env): Promise<Response> {
     if (name === "cookie" || name === "authorization" || isPlatformHeader(name) || isProxyHeader(name) || name === "host") continue;
     headers.set(k, v);
   }
-  return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body, redirect: "manual" }));
+  return forwardTo(env.CLOUD, request.url, { method: "POST", headers, body: request.body });
 }
 
 /**
@@ -46,7 +46,7 @@ export async function mintFile(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
   if (url.hostname === NEW_HOST) return new Response(null, { status: 301, headers: { Location: `https://${OLD_HOST}${url.pathname}`, "Access-Control-Allow-Origin": "*" } });
-  return env.CLOUD.fetch(new Request(new URL(`/api/cloud${url.pathname}`, url), { method: request.method, redirect: "manual" }));
+  return forwardTo(env.CLOUD, new URL(`/api/cloud${url.pathname}`, url), { method: request.method });
 }
 
 /**
@@ -62,7 +62,7 @@ export async function agentbase(request: Request, env: Env): Promise<Response> {
   const headers = pickHeaders(request, ["authorization", "content-type", "content-length", "offset", "prefix-digest", "complete", "restart", ...SOCKET_HEADERS]);
   // The cloud checks the host's owner is still a member where its token reaches past the host's own routes.
   for (const [k, v] of Object.entries(gateHeaders(env))) headers.set(k, v);
-  return env.CLOUD.fetch(new Request(request.url, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
+  return forwardTo(env.CLOUD, request.url, { method: request.method, headers, body: isWrite(request) ? request.body : undefined });
 }
 
 /**
@@ -109,7 +109,7 @@ export async function cli(request: Request, env: Env): Promise<Response> {
     const target = new URL(`/v1/${app[2]}${url.search}`, "https://alto-cloud.internal");
     const headers = new Headers(h);
     setClientIp(headers, request);
-    return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" }));
+    return toCloudApp(env.CLOUD_APP, target, { method: request.method, headers, body: write ? request.body : undefined });
   }
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   // The webhook relay's host side (workers/cloud/agents/relay/relay.ts), the person's file tree (workers/cloud/files/drive/tree.ts), a file's address
@@ -120,7 +120,7 @@ export async function cli(request: Request, env: Env): Promise<Response> {
     if (dpop) headers.set("dpop", dpop);
     const type = h.get("content-type");
     if (type) headers.set("content-type", type);
-    return env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" }));
+    return forwardTo(env.CLOUD, url, { method: request.method, headers, body: write ? request.body : undefined });
   }
   if (url.pathname !== "/api/cloud/cli/token") return Response.json({ error: "not-found" }, { status: 404, headers: noStore });
   if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405, headers: noStore });
@@ -131,7 +131,7 @@ export async function cli(request: Request, env: Env): Promise<Response> {
   headers.set("Authorization", auth!);
   if (dpop) headers.set("dpop", dpop);
   for (const [k, v] of Object.entries(gateHeaders(env))) headers.set(k, v);
-  return env.CLOUD.fetch(new Request(url, { method: "POST", headers, body: request.body, redirect: "manual" }));
+  return forwardTo(env.CLOUD, url, { method: "POST", headers, body: request.body });
 }
 
 /**
@@ -150,7 +150,7 @@ export async function address(request: Request, env: Env): Promise<Response> {
   const headers = new Headers();
   for (const [k, v] of request.headers) if (!isPlatformHeader(k)) headers.set(k, v);
   const target = new URL(`/v1/at${url.pathname}${url.search}`, "https://alto-cloud.internal");
-  return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
+  return toCloudApp(env.CLOUD_APP, target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined });
 }
 
 /**
@@ -166,7 +166,7 @@ export async function sessionMcp(request: Request, env: Env): Promise<Response> 
   const headers = new Headers();
   for (const [k, v] of request.headers) if (!isPlatformHeader(k)) headers.set(k, v);
   const target = new URL(`/v1${url.pathname}${url.search}`, "https://alto-cloud.internal");
-  return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
+  return toCloudApp(env.CLOUD_APP, target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined });
 }
 
 /**
@@ -186,7 +186,7 @@ export async function files(request: Request, env: Env): Promise<Response> {
     return Response.json({ error: "cross-origin" }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const headers = pickHeaders(request, ["content-type", "content-length", FILE_KEY_HEADER, ...SOCKET_HEADERS]);
-  return env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" }));
+  return forwardTo(env.CLOUD, url, { method: request.method, headers, body: write ? request.body : undefined });
 }
 
 /**
@@ -199,5 +199,5 @@ export async function secrets(request: Request, env: Env): Promise<Response> {
   const headers = pickHeaders(request, ["content-type", "content-length"]);
   // The cloud counts uploads per network: they come with no sign-in.
   headers.set(CLIENT_IP_HEADER, request.headers.get("cf-connecting-ip") ?? "unknown");
-  return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body, redirect: "manual" }));
+  return forwardTo(env.CLOUD, request.url, { method: "POST", headers, body: request.body });
 }

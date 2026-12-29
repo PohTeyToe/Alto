@@ -9,7 +9,7 @@ import { guestAnswer, guestIn, takesGuest } from "../guest";
 import { discordRefusal } from "./sign-in/discord-gate";
 import type { Env, Ctx } from "./env";
 import { sessionOf } from "./sign-in/session";
-import { isWrite, pickHeaders, SOCKET_HEADERS, setClientIp, isPageLoad } from "./request";
+import { forwardTo, isWrite, pickHeaders, SOCKET_HEADERS, setClientIp, isPageLoad, type Forward } from "./request";
 import { unread, withCookies } from "./answers";
 import { storeOnlyLatest } from "./store/store-files";
 import { toBundle } from "./store/app-files";
@@ -56,13 +56,14 @@ async function buildFiles(request: Request, did: string, hash: string, ctx: Ctx)
  * A request to the cloud's AppEntry. A call a deploy or Cloudflare cut off (workers/cloud/runtime/runner/runner-reset.ts
  * isRestart) gets the 503 the cloud answers for one; anything else throws as it came.
  */
-export async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, request: Request): Promise<Response> {
+export async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, url: URL | string, forward: Forward): Promise<Response> {
   try {
-    return await app.fetch(request);
+    return await forwardTo(app, url, forward);
   } catch (e) {
     if (!isRestart(e)) throw e;
-    console.log(JSON.stringify({ src: "alto", event: "cloud-app-cut", method: request.method }));
-    return cutAnswer(request.method);
+    const method = forward.method ?? "GET";
+    console.log(JSON.stringify({ src: "alto", event: "cloud-app-cut", method }));
+    return cutAnswer(method);
   }
 }
 
@@ -90,7 +91,7 @@ export async function appBackend(request: Request, env: Env, direct: string | un
   setClientIp(headers, request);
   headers.delete(GUEST_HEADER);
   const target = new URL(url.pathname.slice("/api/cloud/app".length) + url.search, "https://alto-cloud.internal");
-  return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
+  return toCloudApp(env.CLOUD_APP, target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined });
 }
 
 /** /api/cloud/* to the cloud, as the signed-in person (or anonymously). */
@@ -155,13 +156,11 @@ export async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<
     if (guest && !(session && url.pathname === "/api/cloud/token")) headers.set(GUEST_HEADER, guest);
     setClientIp(headers, request);
   }
-  // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer. A redirect
-  // the cloud answers is the browser's to follow (a sign-in's way to its provider, with the flow cookie): followed here, it
-  // would go back into the cloud.
-  const forward = new Request(url, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" });
+  // Made before the wait (forwardTo): a request this Worker can't make is its own fault, not a cloud that didn't answer.
+  const sent = forwardTo(env.CLOUD, url, { method: request.method, headers, body: write ? request.body : undefined });
   let res: Response;
   try {
-    res = await env.CLOUD.fetch(forward);
+    res = await sent;
   } catch (e) {
     // The cloud worker threw: say so as JSON the shell can read, never a bare 500, and to a write that it may be done.
     console.error("cloud", url.pathname, e instanceof Error ? e.message : String(e));

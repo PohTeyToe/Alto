@@ -12,8 +12,10 @@ type NewLiveFile = {
   live?: { id: string; key: string };
   from: LiveFile["from"];
   title?: string;
-  /** It begins in its page (LiveFile.unmade). */
+  /** It begins in its page (LiveFile.unmade); `once` and `folder` as there. */
   unmade?: true;
+  once?: string;
+  folder?: string;
   /** A draft made without an account (LiveFile.guest). */
   guest?: true;
 };
@@ -60,7 +62,7 @@ export async function findOrCreateLiveFile(
     ...(opts.guest ? { guest: true as const } : {}),
     ...(kind === "cloud" ? (opts.actors ? { actors: [...opts.actors] } : { actor: opts.actor }) : {}),
     ...(kind === "local" && opts.live ? { live: { id: opts.live.id, key: opts.live.key } } : {}),
-    ...(kind === "local" && opts.unmade ? { unmade: true as const, ...(person && { of: person }) } : {}),
+    ...(kind === "local" && opts.unmade ? { unmade: true as const, ...(person && { of: person }), ...(opts.once && { once: opts.once }), ...(opts.folder && { folder: opts.folder }) } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: nextName(app.name, existing) } : {}),
     from: opts.from,
     ...(first ? { primary: true } : {}),

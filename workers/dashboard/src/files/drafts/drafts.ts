@@ -84,6 +84,11 @@ export async function takeBlank(app: InstalledApp): Promise<string | undefined> 
   }
 }
 
+/** The files that began in their page whose page said that something changed, and that aren't made yet: in this window. */
+const unsaved = new Set<string>();
+/** Notes that the page of such a file has work no host has (files/move-to-host.ts makeBegun), until it is made. */
+export const noteUnsaved = (id: string, is = true): void => void (is ? unsaved.add(id) : unsaved.delete(id));
+
 /** What asks to sign in to keep a draft made without an account (guest-draft.tsx). */
 export const KEEP = "alto:keep-draft";
 const askToKeep = (id: string) => void window.dispatchEvent(new CustomEvent(KEEP, { detail: id }));
@@ -137,7 +142,8 @@ export async function saveTab(id: string): Promise<void> {
   // A draft made without an account: keeping it takes one. Signed in, this tab is back on it, and it is the person's.
   if (file.guest && (await loadAccount()).status === "signed-out") return askToKeep(id);
   if (!file.actor) {
-    if (file.unmade) return say("Nothing to save yet");
+    // It began in its page: with something on it that no host has yet (the cloud is out of reach), that is said, as its page does.
+    if (file.unmade) return say(unsaved.has(id) ? "Not saved yet. Keep this page open." : "Nothing to save yet");
     if (file.live) return say("Saved");
     if ((await loadAccount()).status !== "signed-out") return say("Saved on this device");
     // Signing in moves only some apps' files (files/move-to-host.ts moveToHost).

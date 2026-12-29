@@ -49,6 +49,9 @@ export interface LiveFile {
    * with what its page keeps of it here: shown and made only while they are signed in.
    */
   unmade?: true;
+  /** Of one New began while the cloud couldn't be asked: what its create was sent under, if it went out at all, so that the one at its first change finds a file that made (makeBegun); and the folder picked for it. Gone once it is made. */
+  once?: string;
+  folder?: string;
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
   /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/app-view.tsx). */

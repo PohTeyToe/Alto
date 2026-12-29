@@ -171,13 +171,13 @@ function marksHome(app: Pick<InstalledApp, "home">, classes: readonly string[], 
 }
 
 /** A new file of the app on `host`: of `kind`, else its first declared LiveWorker class, named and placed when the host keeps names (the cloud). `exact`: a person typed the name, so a taken one is refused, not numbered. */
-export async function newOnHost(app: InstalledApp, host: string, kind?: string, { name, folder, exact }: { name?: string; folder?: string; exact?: boolean } = {}): Promise<string> {
+export async function newOnHost(app: InstalledApp, host: string, kind?: string, { name, folder, exact, once }: { name?: string; folder?: string; exact?: boolean; once?: string } = {}): Promise<string> {
   const classes = classesOf(app);
   const cls = kind ?? classes[0];
   if (!cls) throw new CloudError("no-class", `${app.name} has no files on hosts.`);
   const home = app.home ? marksHome(app, classes, cls, host, (await listLiveWorkers(backendApp(app), liveWorkerHosts().filter((h) => h.id === host))).entries) : false;
   // New makes a file: never the home file there is, whatever an older list said (home "if-free").
-  return (await newLiveWorker(backendApp(app), cls, { host, ...(home && { home: "if-free" as const }), ...(name ? { title: name } : {}), ...(folder ? { folder } : {}), ...(exact && { exact }) })).id;
+  return (await newLiveWorker(backendApp(app), cls, { host, ...(home && { home: "if-free" as const }), ...(name ? { title: name } : {}), ...(folder ? { folder } : {}), ...(exact && { exact }), ...(once && { once }) })).id;
 }
 
 /** What the dialog browses: the cloud's folders and each file's name and folder there; signed out, none (and `signedIn` false). Throws filesUnread while the cloud can't be read. `did`: the one app whose files it is about. */

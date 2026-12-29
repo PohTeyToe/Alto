@@ -6,6 +6,7 @@ import { discordRefusal } from "../sign-in/discord-gate";
 import type { Env, Ctx } from "../env";
 import { sessionOf } from "../sign-in/session";
 import { unread, withCookies } from "../answers";
+import { forwardTo } from "../request";
 import { appFile } from "./app-files";
 
 // --- The App Store: assistant-ui accounts and a short list of others.
@@ -91,7 +92,7 @@ export async function storeUpload(request: Request, env: Env): Promise<Response>
   const headers = new Headers();
   const length = request.headers.get("content-length");
   if (length) headers.set("content-length", length);
-  return env.CLOUD.fetch(new Request(new URL(`/api/cloud/store/${encodeURIComponent(did)}${parts}${url.search}`, url.origin), { method: request.method, headers, body: request.body, redirect: "manual" }));
+  return forwardTo(env.CLOUD, new URL(`/api/cloud/store/${encodeURIComponent(did)}${parts}${url.search}`, url.origin), { method: request.method, headers, body: request.body });
 }
 
 /**

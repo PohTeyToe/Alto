@@ -2,7 +2,7 @@ import { CLIENT_IP_HEADER } from "../../../packages/protocol/src/cloud-headers";
 import { OAUTH_FRONT } from "../../cloud/identity/oauth/routes";
 import { ipKey } from "../../cloud/ip-key";
 import type { Env } from "./env";
-import { isWrite, pickHeaders } from "./request";
+import { forwardTo, isWrite, pickHeaders } from "./request";
 import { gateHeaders } from "./sign-in/gates";
 
 /** Alto's OAuth endpoints for agents (workers/cloud/identity/oauth/routes.ts), from their public paths. */
@@ -43,7 +43,7 @@ export async function oauth(request: Request, env: Env): Promise<Response> {
   if (counted && !(await counted.limit({ key: ipKey(ip) })).success) {
     return Response.json({ error: "too_many_requests", error_description: "Too many requests from here; try again in a minute." }, { status: 429, headers: { ...cors, "Retry-After": "60", "Cache-Control": "no-store" } });
   }
-  const res = await env.CLOUD.fetch(new Request(new URL(target, url.origin), { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
+  const res = await forwardTo(env.CLOUD, new URL(target, url.origin), { method: request.method, headers, body: isWrite(request) ? request.body : undefined });
   const out = new Response(res.body, res);
   for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
   return out;

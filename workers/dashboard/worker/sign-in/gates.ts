@@ -3,6 +3,7 @@ import { MEMBERS_ONLY } from "../../../cloud/identity/auth/auth";
 import { discordGateOn } from "./discord-gate";
 import { DISCORD_GATE, DISCORD_GATE_LISTED } from "../../../cloud/integrations/discord";
 import type { Env, Ctx } from "../env";
+import { forwardTo } from "../request";
 
 /**
  * A sign-in refused as no member's now still reaches the cloud once, in the background: the cloud keeps what each
@@ -11,8 +12,8 @@ import type { Env, Ctx } from "../env";
  */
 export function noteRefusedSignIn(request: Request, session: { accessToken: string }, env: Env, ctx: Ctx): void {
   if (!env.CLOUD) return;
-  const note = new Request(new URL("/api/cloud/me", request.url), { headers: { Authorization: `Bearer ${session.accessToken}`, ...gateHeaders(env) }, redirect: "manual" });
-  ctx.waitUntil(env.CLOUD.fetch(note).then((r) => r.body?.cancel(), () => {}));
+  const noted = forwardTo(env.CLOUD, new URL("/api/cloud/me", request.url), { headers: { Authorization: `Bearer ${session.accessToken}`, ...gateHeaders(env) } });
+  ctx.waitUntil(noted.then((r) => r.body?.cancel(), () => {}));
 }
 
 /**

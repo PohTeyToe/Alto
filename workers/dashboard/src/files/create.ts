@@ -15,6 +15,7 @@ import { type FileHost, DEVICE } from "./location";
 import { liveFileForLiveWorker } from "./opening/open-file";
 import { beginsInPage } from "./drafts/guest-files";
 import { nameKey } from "../../../../packages/protocol/src/file-names";
+import { newOnce } from "./move-to-host";
 
 /**
  * Whether the app has nowhere to keep a file without an account: its files are LiveWorkers, and it moves none in that
@@ -33,12 +34,19 @@ const unasked = (e: unknown): boolean => e instanceof CloudError && ((e.code ===
 /**
  * The new file the cloud couldn't be asked for (`e`), for an app whose files begin in their page (beginsInPage): it
  * begins there, and is made at the first change to it once the cloud answers (move-to-host.ts makeBegun): for whoever was
- * signed in last, and them alone; where nobody was, for whoever is then. Its page says that it isn't saved yet. `title`: its name, else New's for a file on this device. Throws `e` for anything else.
+ * signed in last, and them alone; where nobody was, for whoever is then. Its page says that it isn't saved yet. `title`: its
+ * name, else New's for a file on this device; `once`: what the create went under; `folder`: the one picked for it. Throws `e` for anything else.
  */
-async function begunInstead(app: InstalledApp, e: unknown, title?: string): Promise<string> {
+async function begunInstead(app: InstalledApp, e: unknown, { title, once, folder }: { title?: string; once?: string; folder?: string } = {}): Promise<string> {
   if (!unasked(e) || !beginsInPage(app)) throw e;
-  return (await createLiveFile(app, { from: "new", unmade: true, ...(title && { title }) })).id;
+  return (await createLiveFile(app, { from: "new", unmade: true, ...(title && { title }), ...(once && { once }), ...(folder && { folder }) })).id;
 }
+
+/**
+ * What New's create goes under, for an app whose files begin in their page: a create that went out as the line dropped may
+ * have made a file, and the one at the first change (makeBegun) then finds that one in place of making a second.
+ */
+const onceOf = async (app: InstalledApp): Promise<string | undefined> => (beginsInPage(app) ? newOnce() : undefined);
 
 /**
  * New: a LiveWorker on `host` (the default one) when the app has LiveWorkers, else a file on this device. Returns the live
@@ -47,13 +55,14 @@ async function begunInstead(app: InstalledApp, e: unknown, title?: string): Prom
 export async function newFile(app: InstalledApp, host?: string): Promise<string> {
   const cls = app.remote ? undefined : firstClass(app);
   if (!cls) return (await newLiveFile(app)).id;
+  const once = host === undefined || host === CLOUD ? await onceOf(app) : undefined;
   try {
-    return await liveFileForLiveWorker(app, (await newLiveWorker(backendApp(app), cls, { host })).id, "new");
+    return await liveFileForLiveWorker(app, (await newLiveWorker(backendApp(app), cls, { host, ...(once && { once }) })).id, "new");
   } catch (e) {
     if (e instanceof CloudError && e.code === "signed-out" && keepsFilesOnHosts(app)) return startId(app.id);
     // No host to make it on (signed out of the cloud, or no cloud here): a file on this device, and the app says why.
     if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app, beginsInPage(app))).id;
-    return begunInstead(app, e);
+    return begunInstead(app, e, { once });
   }
 }
 
@@ -77,10 +86,11 @@ export async function newOf(app: InstalledApp): Promise<string | null> {
     const blank = await takeBlank(app);
     if (blank) return found(blank);
     let made: { id: string };
+    const once = await onceOf(app);
     try {
-      made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled" });
+      made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled", ...(once && { once }) });
     } catch (e) {
-      return found(await begunInstead(app, e, "Untitled"));
+      return found(await begunInstead(app, e, { title: "Untitled", once }));
     }
     dropCloudTreeCache();
     const id = await liveFileForLiveWorker(app, made.id, "new", "Untitled");
@@ -112,12 +122,13 @@ export async function makeFile(app: InstalledApp, { host, folder, name }: NewFil
   if (host === CLOUD && !name && !folder && startsAsDraft(app)) return newOf(app);
   const named = name || app.name;
   let id: string;
+  const once = host === CLOUD ? await onceOf(app) : undefined;
   try {
-    id = await newOnHost(app, host, undefined, { name: named, folder, exact: exact && !!name });
+    id = await newOnHost(app, host, undefined, { name: named, folder, exact: exact && !!name, once });
   } catch (e) {
     if (host !== CLOUD) throw e;
-    // It keeps its name. Where it starts as a draft (makeBegun), its folder is asked again as it is saved.
-    return found(await begunInstead(app, e, name));
+    // It keeps its name and the folder picked for it (makeBegun).
+    return found(await begunInstead(app, e, { title: name, once, folder }));
   }
   dropCloudTreeCache();
   return found(await liveFileForLiveWorker(app, id, "new", host === CLOUD && named !== app.name ? named : undefined));
