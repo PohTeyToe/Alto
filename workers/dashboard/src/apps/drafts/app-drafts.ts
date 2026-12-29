@@ -16,17 +16,17 @@
 // the role again. Each call reaches only the drafts this app made (DevApp.madeBy)
 // or the person let it into (DevApp.letIn): any other's id answers as one that isn't there. What a draft asks the person
 // names these apps (draft-changers.ts, publisher.ts), as they may change it after a yes.
-import { assistantNow, isAssistant } from "../agents/assistant/assistant";
-import { type InstalledApp } from "../lib/apps";
-import { CloudError } from "../lib/cloud";
-import { createDevApp, getDevApp, MAX_FILE_CHARS, writeFiles } from "../developer/dev-apps";
-import { listDevApps } from "../developer/dev-store";
+import { assistantNow, isAssistant } from "../../agents/assistant/assistant";
+import { type InstalledApp } from "../../lib/apps";
+import { CloudError } from "../../lib/cloud";
+import { createDevApp, getDevApp, MAX_FILE_CHARS, writeFiles } from "../../developer/dev-apps";
+import { listDevApps } from "../../developer/dev-store";
 import { madeBy, mayChange } from "./draft-changers";
 import { startNow, writing } from "./draft-writes";
-import { getLogs, runningApps } from "../lib/logs";
-import { OPEN_DRAFT, type DraftShown } from "../lib/shell-actions";
-import { normalizePath } from "../../../../packages/app-bundle/src/pack";
-import { cleanText, shownName } from "../lib/shown-name";
+import { getLogs, runningApps } from "../../lib/logs";
+import { OPEN_DRAFT, type DraftShown } from "../../lib/shell-actions";
+import { normalizePath } from "../../../../../packages/app-bundle/src/pack";
+import { cleanText, shownName } from "../../lib/shown-name";
 
 /** The most drafts one app may have here at once. */
 const MAX_DRAFTS = 50;
