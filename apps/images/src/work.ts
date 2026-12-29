@@ -1,8 +1,7 @@
 // The page's side of the pixels worker: one worker, kept while the page is open, that does one thing after another. It is a
 // file of the app's bundle, as an app page's policy asks.
 import type { Cut, Points } from "../shared/picture";
-import type { Pixels } from "./pixels";
-import type { Answer, Ask } from "./pixels-worker";
+import type { Answer, Ask, Pixels } from "./pixels-worker";
 
 type Done = Extract<Answer, { data: unknown }>;
 const TOO_LONG = 60_000;

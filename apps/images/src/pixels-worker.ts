@@ -1,7 +1,9 @@
 // The worker behind work(): one piece of work on pixels after another.
 import type { Cut, Points } from "../shared/picture";
-import { cutOut, fillIn, type Pixels } from "./pixels";
+import { cutOut } from "./cut-out";
+import { fillIn } from "./fill-in";
 
+export type Pixels = { data: Uint8ClampedArray<ArrayBuffer>; w: number; h: number };
 export type Ask = { id: number; pixels: Pixels } & ({ cut: Cut } | { fill: { points: Points; size: number } });
 export type Answer = { id: number; data: Uint8ClampedArray<ArrayBuffer>; plain?: boolean; gone?: number } | { id: number; problem: string };
 

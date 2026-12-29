@@ -1,0 +1,200 @@
+// How a picture arrives in a file: upload, drop, paste, model generation, or starting from a template prompt.
+import { Upload04Icon } from "@hugeicons/core-free-icons";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { formatSize } from "alto-ui/files";
+import { Icon, IconButton, ImageGeneration, type Toast } from "alto-ui/kit";
+import { MAX_BYTES, PART } from "alto-ui/original";
+import { send } from "alto-ui/original-parts";
+import { useTemplateAsked } from "alto-ui/templates";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import type { State } from "../backend/src/host";
+import type { Look, Size } from "../shared/picture";
+import { pictureIn, takeIn } from "./intake";
+import { typing } from "./interact";
+import { CLAUDE, make, modelOf, shapeOf, type Ask } from "./make";
+import { Maker, pickedModel, pickedShape, type Start, type Wanted } from "./maker";
+import type { Shown } from "./picture";
+import { fileOf } from "./render";
+import { templateNamed, Templates, type Template } from "./templates";
+import type { Live } from "./wire";
+
+export const bare = (name: string) => name.replace(/\.[^.]+$/, "");
+const startOf = ({ prompt, shape }: Template): Start => ({ words: prompt, shape: shapeOf(shape) });
+
+export type Sending = { url: string; name: string; share: number; stop: () => void };
+export type Making = { words: string; ratio: string; change: boolean; stop: () => void };
+
+type ArriveInput = {
+  worker: LiveWorker;
+  state: State | undefined;
+  picture: State["picture"] | undefined;
+  shown: Shown | undefined;
+  why: string | undefined;
+  look: Look;
+  size: Size;
+  clear: boolean;
+  canEdit: boolean;
+  mine: RefObject<{ id: string; file: File } | undefined>;
+  own: RefObject<string | undefined>;
+  wire: Live;
+  swapped: (before: string, after: string) => void;
+  say: (toast: Omit<Toast, "id">) => () => void;
+  problem: (e: unknown) => void;
+};
+
+/** Upload, paste, model generation, template prompt intake, and restart protection while a picture is arriving. */
+export function useArrive({ worker, state, picture, shown, why, look, size, clear, canEdit, mine, own, wire, swapped, say, problem }: ArriveInput) {
+  const [sending, setSending] = useState<Sending>();
+  /** One a model makes, until it is here. `change`: out of the one that shows, which stays in sight. */
+  const [making, setMaking] = useState<Making>();
+  const busy = !!sending || !!making;
+
+  /** `made`: by a model, out of the picture `from`. That one stays among the versions, so it goes in place of whichever is here by then. */
+  async function bring(given: File, { made, from }: { made?: AbortController; from?: string } = {}): Promise<boolean> {
+    if (sending) return false;
+    const id = crypto.randomUUID();
+    // What it takes the place of, as this was asked.
+    const saw = wire.getState()?.picture?.id ?? "";
+    const stopping = made ?? new AbortController();
+    let url: string | undefined;
+    let begun = false;
+    try {
+      const { file, size, resized } = await takeIn(given);
+      if (file.size > MAX_BYTES) throw new Error(`${given.name} is ${formatSize(file.size)}. A picture is at most ${MAX_BYTES / PART} MB.`);
+      url = URL.createObjectURL(file);
+      setSending({ url, name: given.name, share: 0, stop: () => stopping.abort() });
+      begun = true;
+      await wire.commands.begin(id, file.name, file.type, file.size);
+      await send(worker, id, file, (share) => setSending((was) => was && { ...was, share }), stopping.signal);
+      mine.current = { id, file };
+      own.current = id;
+      await wire.commands.finish(id, size, made ? undefined : saw, from);
+      if (saw) swapped(saw, id);
+      if (saw && !made) say({ text: "Replaced", detail: "The one before is under Versions, in the file's menu." });
+      if (resized) say({ text: `Made smaller, to ${size.w} × ${size.h}`, detail: "It was larger than Images works with." });
+      if (!from) void alto.setTitle(bare(given.name)).catch(() => {});
+      return true;
+    } catch (e) {
+      stopping.abort();
+      if (begun) void wire.commands.cancel(id).catch(() => {});
+      if (!(e instanceof DOMException && e.name === "AbortError")) problem(e);
+      return false;
+    } finally {
+      setSending(undefined);
+      if (url) setTimeout(URL.revokeObjectURL, 1000, url);
+    }
+  }
+  /** The picture there is, for a model to change. Throws where it isn't painted, so that nothing is asked of a model without it. */
+  const toChange = (): NonNullable<State["picture"]> => {
+    if (!picture) throw new Error("There is no picture here to change.");
+    if (!shown) throw new Error(why ? "This picture can't be opened, so it can't be changed." : "The picture is still opening. Try again in a moment.");
+    return picture;
+  };
+  /** The picture as it shows, for a model to change: without what is drawn on it, which stays. */
+  const sent = async () => {
+    const by = Math.min(1, 1536 / Math.max(size.w, size.h));
+    const whole = clear && (await fileOf(shown!.painted, look, shown!.full, [], { by, kind: "png" }));
+    // A call is at most 4 MB, in base64.
+    return whole && whole.size < 2_500_000 ? whole : fileOf(shown!.painted, look, shown!.full, [], { by, kind: "jpeg", quality: 0.9 });
+  };
+  /** Asks a model for a picture and puts it here. `from`: the one to change (toChange), which shows; without it a new one. Throws why there is none; false where it was stopped. */
+  const generate = async ({ words, from, model = pickedModel().id, shape = pickedShape() }: { words: string; from?: NonNullable<State["picture"]> } & Partial<Pick<Ask, "model" | "shape">>): Promise<boolean> => {
+    if (busy) throw new Error("A picture is on its way here already.");
+    const stopping = new AbortController();
+    setMaking({ words, ratio: `${shape.w} / ${shape.h}`, change: !!from, stop: () => stopping.abort() });
+    try {
+      const of = from && { picture: await sent(), size };
+      const { file, drawn } = await make({ words, model: from && model === CLAUDE ? modelOf().id : model, shape, of }, stopping.signal);
+      const here = await bring(file, { made: stopping, from: from?.id });
+      if (here && drawn && model !== CLAUDE) say({ text: "Claude drew this one", detail: `For photos, add ${modelOf(model).by} in AI Gateway.` });
+      return here;
+    } catch (e) {
+      if (stopping.signal.aborted) return false;
+      throw e;
+    } finally {
+      setMaking(undefined);
+    }
+  };
+  const wanted = (ask: Wanted & { model?: string }) =>
+    (async () => generate({ words: ask.words, model: ask.model, shape: ask.shape, from: ask.change ? toChange() : undefined }))().then(
+      () => undefined,
+      (e) => {
+        const { by, name } = modelOf(ask.model ?? pickedModel().id);
+        if (!(e instanceof CloudError && e.code === "not-configured" && by)) return problem(e);
+        say({ text: `${name} needs ${by}`, detail: "Add one in AI Gateway, then try again.", problem: true, ...(!ask.change && { action: { label: "Have Claude draw it", run: () => void wanted({ ...ask, model: CLAUDE }) } }) });
+      },
+    );
+
+  /** What a template put in the box of an empty file. */
+  const [start, setStart] = useState<Start>();
+  useTemplateAsked(!!state && canEdit, (name) => {
+    const template = templateNamed(name);
+    if (template) setStart(startOf(template));
+  });
+  const going = useRef(busy);
+  going.current = busy;
+  // One on its way is lost if the page starts again.
+  useEffect(() => alto.onRestart(() => (going.current ? false : undefined)), []);
+  const take = (files: Iterable<File>) => {
+    if (!canEdit || busy) return;
+    const { file, more, other } = pictureIn(files);
+    if (!file) return void (other && problem(new Error(`${other.name} isn't a picture.`)));
+    if (more > 0) say({ text: "One file is one picture, so the first was taken" });
+    void bring(file);
+  };
+  const taking = useRef(take);
+  taking.current = take;
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (typing(e.target) || !e.clipboardData?.files.length) return;
+      e.preventDefault();
+      taking.current(e.clipboardData.files);
+    };
+    addEventListener("paste", onPaste);
+    return () => removeEventListener("paste", onPaste);
+  }, []);
+
+  return { sending, making, busy, start, setStart, generate, toChange, wanted, take };
+}
+
+/** Full-page progress overlay while a new picture is uploading or being generated. */
+export function Arriving({ sending, making }: { sending?: Sending; making?: Making }) {
+  if (!(sending || making) || making?.change) return null;
+  return (
+    <div className="arriving" role="status">
+      {making ? (
+        <div className="making" style={{ "--ratio": making.ratio } as CSSProperties}>
+          <ImageGeneration prompt={making.words} src={sending?.url} ratio={making.ratio} />
+        </div>
+      ) : (
+        <figure>
+          <img src={sending!.url} alt="" />
+        </figure>
+      )}
+      <div className="pill is-words">
+        <span>{making ? "This can take a minute or two" : `Uploading ${Math.round(sending!.share * 100)}%`}</span>
+        <IconButton icon="close" label="Cancel" onClick={making?.stop ?? sending!.stop} />
+      </div>
+    </div>
+  );
+}
+
+/** A file with no picture yet: one is made from words, brought here, or started from a template's prompt. */
+export const Empty = ({ canEdit, busy, onMake, onFiles, start, onStart }: { canEdit: boolean; busy: boolean; onMake: (ask: Wanted) => void; onFiles: (files?: File[]) => void; start?: Start; onStart: (start: Start) => void }) =>
+  canEdit ? (
+    <main className="empty" inert={busy}>
+      <Maker start={start} busy={busy} onMake={onMake} onFiles={onFiles} />
+      <div className="yours">
+        <button type="button" className="pill is-words" onClick={() => onFiles()}>
+          <Icon name={Upload04Icon} size={16} />
+          <span>Upload a picture</span>
+        </button>
+        or drop or paste one
+      </div>
+      <Templates onUse={(template) => onStart(startOf(template))} />
+    </main>
+  ) : (
+    <div className="alone">
+      <p>There is no picture here yet.</p>
+    </div>
+  );

@@ -37,7 +37,7 @@
 .yours > .pill {
   color: var(--ink);
 }
-/* The templates (templates.tsx): a row of cards, each a picture with its name at the foot, and its prompt on the back. */
+/* The templates: a row of cards, each a picture with its name at the foot, and its prompt on the back. */
 .templates {
   flex: none;
   width: 100%;
