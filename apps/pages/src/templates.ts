@@ -15,95 +15,7 @@ export interface Template {
   text: string;
   /** Makes the page a skill (doc.ts Page.skill), with this for what it does and when to use it. */
   skill?: string;
-  /** The files of a sandbox page, which its examples draw from. */
-  files?: Record<string, string>;
 }
-
-/** A sandbox page to start from: two components and their styles, written about with each of them live. */
-const PROJECT: Template = {
-  name: "Design system",
-  icon: "🎨",
-  about: "Your components live in a document, all from one set of files.",
-  text: `Write about your components here, with each one live beside the words. **Run** at the top starts them all.
-> [!TIP] The page's **Code** tab has the files every example uses: change one there and it changes everywhere. Type \`/\` and a component's name to add an example of it.
-## Button
-For the one thing to do next. Use \`quiet\` for everything beside it.
-\`\`\`tsx example
-<Button>Save</Button>
-<Button tone="quiet">Cancel</Button>
-<Button disabled>Saved</Button>
-\`\`\`
-## Card
-A few things that belong together.
-\`\`\`tsx example
-<Card title="Lisbon" about="Four nights in May">
-  <Button>Book</Button>
-</Card>
-\`\`\`
-`,
-  files: {
-    "button.tsx": `import type { ComponentProps } from "react";
-
-export function Button({ tone = "solid", ...props }: ComponentProps<"button"> & { tone?: "solid" | "quiet" }) {
-  return <button type="button" className={\`button is-\${tone}\`} {...props} />;
-}
-`,
-    "card.tsx": `import type { ReactNode } from "react";
-
-export function Card({ title, about, children }: { title: string; about?: string; children?: ReactNode }) {
-  return (
-    <section className="card">
-      <h3>{title}</h3>
-      {about && <p>{about}</p>}
-      {children}
-    </section>
-  );
-}
-`,
-    "styles.css": `:root {
-  --ink: light-dark(#171717, #f5f5f5);
-  --quiet: light-dark(#f0f0f0, #333333);
-  --ground: light-dark(#ffffff, #262626);
-  --line: light-dark(#e5e5e5, #404040);
-  --round: 10px;
-}
-
-.button {
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--round);
-  background: var(--quiet);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-.button.is-solid {
-  background: var(--ink);
-  color: var(--ground);
-}
-.button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.card {
-  width: 260px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: calc(var(--round) + 6px);
-}
-.card h3,
-.card p {
-  margin: 0 0 4px;
-}
-.card p {
-  margin-bottom: 16px;
-  opacity: 0.6;
-}
-`,
-  },
-};
 
 export const TEMPLATES: Template[] = [
   {
@@ -590,7 +502,6 @@ Where does Scorekeeper keep the score? Today it's only on the page, and gone whe
 - [ ] Check that in the file's backend, not only by hiding the button
 - [ ] Look at this again once someone asks for three players`,
   },
-  PROJECT,
   {
     name: "Components",
     icon: "🧩",

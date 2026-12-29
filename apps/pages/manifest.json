@@ -16,7 +16,6 @@
       { "name": "Launch week", "path": "/?template=Launch%20week" },
       { "name": "Meeting notes", "path": "/?template=Meeting%20notes" },
       { "name": "Decision", "path": "/?template=Decision" },
-      { "name": "Design system", "path": "/?template=Design%20system" },
       { "name": "Components", "path": "/?template=Components" },
       { "name": "Make an Alto app", "path": "/?template=Make%20an%20Alto%20app" }
     ],

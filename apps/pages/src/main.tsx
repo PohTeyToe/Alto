@@ -436,7 +436,7 @@ const coarse = matchMedia("(pointer: coarse)");
 const narrow = matchMedia("(max-width: 720px)");
 const newId = () => `b${Math.random().toString(36).slice(2, 12)}`;
 /** A template as an edit to a page with nothing on it: its name, its icon and its writing. */
-const fromTemplate = (t: Template): Edit => ({ title: t.name, icon: t.icon, ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }), ...diff([], templateBlocks(t).map((b) => ({ id: newId(), ...b }))) });
+const fromTemplate = (t: Template): Edit => ({ title: t.name, icon: t.icon, ...(t.skill !== undefined && { skill: t.skill }), ...diff([], templateBlocks(t).map((b) => ({ id: newId(), ...b }))) });
 const templateNamed = (name: string) => TEMPLATES.find((t) => t.name === name);
 
 /** What a page's cover is picked from, and under it whether the cover flows. */
@@ -2033,7 +2033,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   function start(t: Template, anew = templates === "new") {
     setTemplates(false);
     if (anew || !blank || !canEdit) return onMake(fromTemplate(t));
-    editor?.fill(templateBlocks(t), { ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }) });
+    editor?.fill(templateBlocks(t), { ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.skill !== undefined && { skill: t.skill }) });
   }
 
   useTemplateAsked(!!editor && canEdit, (name) => {
