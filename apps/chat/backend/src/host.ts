@@ -9,7 +9,7 @@ import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/state
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import type { Originals } from "./originals";
 import { markOf } from "alto-ui/as-seen";
-import { beganBy, DIFFERS, endOf, ID, MAX_CHATS, MAX_MESSAGE, titleOf, type Head, type Made, type Message, type Saw, type State } from "./chat";
+import { beganBy, DIFFERS, endOf, ID, MAX_CHATS, MAX_MESSAGE, titleOf, type Head, type Made, type Message, type Saw, type State } from "../../shared/chat";
 
 /** A conversation from elsewhere: named, and with the time it was last added to. */
 export type Brought = Pick<Head, "id" | "title" | "at" | "made">;

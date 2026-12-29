@@ -28,7 +28,7 @@ import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
 import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
-import type { Attached, Head, Linked, Made, Message, Part, State, Stop } from "../backend/src/chat";
+import type { Attached, Head, Linked, Made, Message, Part, State, Stop } from "../shared/chat";
 import type { Commands } from "../backend/src/host";
 import { markOf } from "alto-ui/as-seen";
 import { answer, isCut, type Progress } from "./assistant";

@@ -9,7 +9,7 @@ import { type AnyIcon, byTags, Icon, type Tag } from "alto-ui/kit";
 import { linkIcon, SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
 import { ownPicture } from "alto-ui/own-picture";
 import { useEffect, useState, type CSSProperties } from "react";
-import type { Attached, Head, Linked, Message } from "../backend/src/chat";
+import type { Attached, Head, Linked, Message } from "../shared/chat";
 
 const TABS = ["All", "Files", "Apps", "Chats"] as const;
 type Tab = (typeof TABS)[number];

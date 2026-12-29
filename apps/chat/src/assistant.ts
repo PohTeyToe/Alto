@@ -9,7 +9,7 @@ import { aiCall, alto, CloudError, type StreamPart } from "@alto-os/sdk";
 import { NOT_RUN, runToolLoop, type LoopMessage, type LoopTool } from "../../../packages/sdk/src/tool-loop.ts";
 import { SKILLS } from "../../../workers/dashboard/src/lib/dev-skills.ts";
 import type { Mode } from "./modes";
-import { MAX_KEPT, type Made, type Message, type Part } from "../backend/src/chat";
+import { MAX_KEPT, type Made, type Message, type Part } from "../shared/chat";
 
 /** The most model calls one question gets: enough to write an app's files and read back what they log. */
 const MAX_STEPS = 24;

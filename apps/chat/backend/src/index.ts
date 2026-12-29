@@ -3,7 +3,7 @@
 // was said in one conversation; what came whole from Alto's earlier chat is at /old (originals.ts). Who calls is the person
 // the platform verified, with their role on the file; nobody gets in without one.
 import { DurableObject } from "cloudflare:workers";
-import type { Head, Message } from "./chat";
+import type { Head, Message } from "../../shared/chat";
 import { chatHost, Store } from "./host";
 import { Originals, type Blobs } from "./originals";
 
