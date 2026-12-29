@@ -2,7 +2,7 @@ import type { StatewireHost } from "statewire/host";
 import { tool, type StatewireMcp } from "statewire/mcp";
 import { CRAFT_LIMITS, MODES, OFFERED, PLACES, STEPS, type Answer, type Mode, type Place, type Report } from "../../shared/craft";
 import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TESTS, TEST_NAMES, TRACE_RECORD, defaultModel, type Agent, type Commit, type Entry, type File, type Kind, type Run, type RunBase, type SetupRan, type Test, type TracePart } from "../../shared/runs";
-import type { BakeoffFile, Piece, State } from "./host";
+import type { BakeoffFile, Commands, Piece, State } from "./host";
 
 const BASE = {
   type: "object",
@@ -48,21 +48,7 @@ export const MCP_INSTRUCTIONS =
 
 type McpCommands = {
   as(caller: StatewireHost.Caller): {
-    start(prompt: string | undefined, agent?: Agent, model?: string, effort?: string, base?: RunBase | null, test?: Test | null, once?: string): Promise<{ id: number }>;
-    play(id: number): Promise<{ id: number }>;
-    cancel(id: number): Promise<Run>;
-    remove(id: number): Promise<{}>;
-    craft(request: string, target?: string | null, mode?: Mode, on?: Place, once?: string): Promise<{ id: number }>;
-    answer(id: number, card: string, answer: Answer, once?: string, n?: number): Promise<{}>;
-    claim(runner: string, agents: Agent[], kinds?: Kind[], on?: Place, ticket?: string): Promise<{ run: Run | null }>;
-    progress(id: number, report: Report, delivered?: unknown): Promise<{ answers: (Answer & { id: string })[]; stop?: true }>;
-    addImage(id: number, name: string, part: number, data: string): Promise<{ size: number }>;
-    addApp(id: number, part: number, data: string, app?: { name: string; did: string }): Promise<{ size: number }>;
-    log(id: number, entries: Omit<Entry, "at">[], model?: string, ticket?: string, commit?: string, setup?: SetupRan[]): Promise<{ entries: number; stop?: true }>;
-    addFiles(id: number, files: File[], removed?: string[]): Promise<{ files: number }>;
-    addTrace(id: number, parts: TracePart[]): Promise<{ chars: number }>;
-    finish(id: number, status: "done" | "failed", commits: Commit[], error?: string): Promise<Run>;
-    copy(id: number, piece: Piece): Promise<{ run: Run }>;
+    [K in Exclude<keyof Commands, "open">]: (...args: Parameters<Commands[K]>) => Promise<ReturnType<Commands[K]>>;
   };
 };
 

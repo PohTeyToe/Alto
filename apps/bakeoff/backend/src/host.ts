@@ -78,16 +78,16 @@ import { appKey, convertPrompt, type Store } from "./store";
 export type State = { runs: Run[]; agents: Agent[] };
 export type Commands = {
   /** `once`, here, in craft and in answer: the page's id for this run or card, the same when it is sent again (alto-ui/once). */
-  start(prompt: string | undefined, agent?: Agent, model?: string, effort?: string, base?: RunBase, test?: Test, once?: string): { id: number };
+  start(prompt: string | undefined, agent?: Agent, model?: string, effort?: string, base?: RunBase | null, test?: Test | null, once?: string): { id: number };
   open(id: number): Record<string, never>;
   play(id: number): { id: number };
   cancel(id: number): Run;
   remove(id: number): Record<string, never>;
-  craft(request: string, target?: string, mode?: Mode, on?: Place, once?: string): { id: number };
+  craft(request: string, target?: string | null, mode?: Mode, on?: Place, once?: string): { id: number };
   /** `n`: which press on the card it is, of those with that id. The last one pressed is the answer. */
   answer(id: number, card: string, answer: Answer, once?: string, n?: number): Record<string, never>;
   claim(runner: string, agents: Agent[], kinds?: Kind[], on?: Place, ticket?: string): { run: Run | null };
-  progress(id: number, report: Report): { answers: (Answer & { id: string })[]; stop?: true };
+  progress(id: number, report: Report, delivered?: unknown): { answers: (Answer & { id: string })[]; stop?: true };
   addImage(id: number, name: string, part: number, data: string): { size: number };
   addApp(id: number, part: number, data: string, app?: { name: string; did: string }): { size: number };
   log(id: number, entries: Omit<Entry, "at">[], model?: string, ticket?: string, commit?: string, setup?: SetupRan[]): { entries: number; stop?: true };
