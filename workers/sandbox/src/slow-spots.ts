@@ -6,8 +6,8 @@
  * Gathered by what they share and handed on every 15 s at most, 20 groups at a time and 120 an hour. Times, element
  * shapes (tag and data-slot or role, never text) and script URLs without queries only, and the device and page state
  * as fixed words (`device`: cores, memory, browser engine and form, power, and whether the frame came as the page was
- * hidden or shown). A frame that overlaps a time the page was away (hidden, frozen, in the back-forward cache, or
- * held by a native dialog) or runs past 30 s isn't one: its clock ran while nothing was drawn. The same goes for the
+ * hidden or shown). A frame that overlaps a time the page was away (hidden, scrolled out of sight in the page around it,
+ * frozen, in the back-forward cache, or held by a native dialog) or runs past 30 s isn't one: its clock ran while nothing was drawn. The same goes for the
  * interactions INP is taken from. INP also says when its interaction began (`times`) and how its time split
  * (`phases`): waiting for the page to take the input, its handlers, and waiting for the next paint.
  * A long frame after a tap or a key also names the element pressed (`target`, as INP's), and every long frame says how
@@ -113,7 +113,9 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   // of a background tab. Frames (loaf, longtask) and INP's interaction are checked against it, by their own start; LCP
   // and CLS aren't: their time isn't a frame's.
   let shownAt = -Infinity;
-  // The spans the page was away (hidden, frozen, in the back-forward cache, or held by a native dialog), the last few: a
+  // A frame in another page (an app's in the shell) may be scrolled out of sight there, and then nothing of it is drawn.
+  let inSight = true;
+  // The spans the page was away (hidden, out of sight, frozen, in the back-forward cache, or held by a native dialog), the last few: a
   // frame that overlaps one ran its clock while nothing was drawn (a hidden tab's throttling, a laptop asleep, a person
   // reading a dialog), so it isn't a slow frame.
   const away: [number, number][] = [];
@@ -125,7 +127,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   const leave = () => void (awayFrom ??= performance.now());
   // Back only once it can be seen: a pageshow or resume while still hidden (a tab opened in the background) stays away.
   const back = () => {
-    if (awayFrom === undefined || document.visibilityState !== "visible") return;
+    if (awayFrom === undefined || !inSight || document.visibilityState !== "visible") return;
     shownAt = performance.now();
     away.push([awayFrom, shownAt]);
     if (away.length > 20) away.shift();
@@ -219,10 +221,20 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
     watch("longtask", {}, (e) => document.visibilityState === "visible" && !wasAway(e.startTime, e.startTime + e.duration) && e.duration <= MAX_FRAME_MS && addPerf("longtask", pathAt(e.startTime), e.duration, actOf(e.startTime), {}, e.startTime));
   let lcp: { ms: number; target?: string; route: string } | undefined;
   let lcpDone = false;
-  // A page loaded or left in the background paints its LCP whenever it's shown, minutes later: only count paints from
-  // before it was first hidden (web-vitals' rule).
+  // A page loaded or left in the background, or out of sight, paints its LCP whenever it's shown, minutes later: only
+  // count paints from before it was first hidden (web-vitals' rule).
   let firstHidden = document.visibilityState === "hidden" ? 0 : (away[0]?.[0] ?? Infinity);
   addEventListener("visibilitychange", () => document.visibilityState === "hidden" && (firstHidden = Math.min(firstHidden, performance.now())), { capture: true });
+  // Out of sight in the page around it, whatever that one is: the browser tells a frame of another site too.
+  if (window.parent !== window && typeof IntersectionObserver === "function")
+    new IntersectionObserver((told) => {
+      const now = told.at(-1)!;
+      // Or its first screen is, where the page scrolls past that itself.
+      inSight = now.isIntersecting || now.boundingClientRect.bottom <= 0;
+      if (inSight) return back();
+      firstHidden = Math.min(firstHidden, now.time);
+      leave();
+    }).observe(document.documentElement);
   // The browser goes on until a press in this page. One in a frame of it (an app's, in the shell) is the person's too, and
   // what it brings here (a tab's name) isn't the load's: only the activation, which a frame gives its parents, tells of it.
   const pressed = () => lcpDone || !!(navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
