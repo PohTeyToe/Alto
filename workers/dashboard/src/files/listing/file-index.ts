@@ -8,8 +8,6 @@ import { type FileHost, DEVICE, hostLabel, fileLocation } from "../location";
 import type { HomeFile, HostFolder } from "./entries";
 import type { ListingState } from "./tree";
 
-// --- The Files app
-
 /** A file's address: its host's path for it, with its app's extension (for show; the path is the same without). */
 export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: string): string | undefined {
   if (!f.path || f.host !== CLOUD) return undefined;
@@ -35,36 +33,47 @@ export function fileIndex(
   states: ReadonlyMap<FileHost, ListingState> = new Map(),
   people: Record<string, FilePeople> = {},
 ): FileIndex {
+  const forksByApp = new Map<AppSummary, typeof apps>();
   const ids = [DEVICE, CLOUD, ...savedHosts];
   for (const f of files) if (!ids.includes(f.host)) ids.push(f.host);
   return {
     hosts: ids.map((id) => ({ id, label: hostLabel(id), ...(id === CLOUD ? { folders: true as const, ...(personHere() !== null ? { trash: true as const } : {}), looks: true } : {}), ...(states.has(id) ? { state: states.get(id) === "loading" ? "loading" : "unreachable" } : {}) })),
     folders: folders.map(({ id, host, name, parent, color, icon }) => ({ id, host, name, parent, ...(color ? { color } : {}), ...(icon ? { icon } : {}) })),
-    files: files.map((f) => ({
-      key: f.key,
-      title: f.title,
-      app: { did: f.app.bundleId, name: f.app.name, ...(f.app.icon ? { icon: f.app.icon } : {}), ...(f.app.extension ? { ext: f.app.extension } : {}) },
-      host: f.host,
-      hostLabel: hostLabel(f.host),
-      location: fileLocation(f),
-      // When it last changed: read by Browse (changedAt), in no SDK type yet.
-      ...(f.updated !== undefined ? { updated: f.updated } : {}),
-      // Read by alto-ui/files (isDraft), in no SDK type yet.
-      ...(f.draft ? { draft: true } : {}),
-      ...(f.size !== undefined ? { size: f.size } : {}),
-      ...(f.at !== undefined ? { at: f.at } : {}),
-      ...(isShared(f) ? { shared: true as const } : {}),
-      // Read by Browse (apps/browse/src/files.ts peopleIn, hasLink), in no SDK type yet. The cloud's word alone, not another host's.
-      ...(f.host === CLOUD && f.shared ? people[f.key] : {}),
-      ...(f.host === CLOUD && f.link ? { link: true } : {}),
-      ...(f.workspace ? { workspace: f.workspace.length } : {}),
-      ...(f.install ? { install: true as const } : {}),
-      ...(f.openWeb ? { openWeb: true as const } : {}),
-      ...(f.role ? { role: f.role } : {}),
-      ...(f.folder ? { folder: f.folder } : {}),
-      ...(fileUrl(f, location.origin) ? { url: fileUrl(f, location.origin) } : {}),
-      // The installed forks of its app, for a file that can be forked (alto.files.fork).
-      ...(mayFork(f) && forksOf(f.app, apps).length ? { forks: forksOf(f.app, apps).map((a) => ({ did: a.bundleId, name: a.name })) } : {}),
-    })),
+    files: files.map((f) => {
+      const url = fileUrl(f, location.origin);
+      let forks: typeof apps | undefined;
+      if (mayFork(f)) {
+        forks = forksByApp.get(f.app);
+        if (!forks) {
+          forks = forksOf(f.app, apps);
+          forksByApp.set(f.app, forks);
+        }
+      }
+      return {
+        key: f.key,
+        title: f.title,
+        app: { did: f.app.bundleId, name: f.app.name, ...(f.app.icon ? { icon: f.app.icon } : {}), ...(f.app.extension ? { ext: f.app.extension } : {}) },
+        host: f.host,
+        hostLabel: hostLabel(f.host),
+        location: fileLocation(f),
+        // When it last changed: read by Browse (changedAt), in no SDK type yet.
+        ...(f.updated !== undefined ? { updated: f.updated } : {}),
+        // Read by alto-ui/files (isDraft), in no SDK type yet.
+        ...(f.draft ? { draft: true } : {}),
+        ...(f.size !== undefined ? { size: f.size } : {}),
+        ...(f.at !== undefined ? { at: f.at } : {}),
+        ...(isShared(f) ? { shared: true as const } : {}),
+        // Read by Browse (apps/browse/src/files.ts peopleIn, hasLink), in no SDK type yet. The cloud's word alone, not another host's.
+        ...(f.host === CLOUD && f.shared ? people[f.key] : {}),
+        ...(f.host === CLOUD && f.link ? { link: true } : {}),
+        ...(f.workspace ? { workspace: f.workspace.length } : {}),
+        ...(f.install ? { install: true as const } : {}),
+        ...(f.openWeb ? { openWeb: true as const } : {}),
+        ...(f.role ? { role: f.role } : {}),
+        ...(f.folder ? { folder: f.folder } : {}),
+        ...(url ? { url } : {}),
+        ...(forks?.length ? { forks: forks.map((a) => ({ did: a.bundleId, name: a.name })) } : {}),
+      };
+    }),
   };
 }
