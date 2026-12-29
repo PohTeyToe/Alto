@@ -52,8 +52,7 @@ import {
   type FileRow,
   type Store,
 } from "./store.ts";
-import { scheduleOpenError, scheduleReadFailure } from "./schedule-read.ts";
-import type { NotWoken, WakeDetail } from "./wakes.ts";
+import type { WakeDetail } from "./wakes.ts";
 import { isPlatformHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
 
 /** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
@@ -91,14 +90,12 @@ export interface FilesOptions {
   onScheduleError?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
-  /** When the wake began after box startup. A failed wake counts if it reached a handler. */
+  /** A wake began, its box started: the next one comes no sooner than the wake gap after it, even if this one fails. */
   onWoke: (file: string, at: number) => void;
-  /** Queues a schedule read unless one is already waiting. */
-  retryRead: (file: string, failed: NotWoken) => void;
-  /** Files whose schedules still need to be read on a retry or when the file opens. */
+  /** Files whose schedules still need to be read: on a retry, for a request (server.ts settle) or when the file opens. */
   unarmed: Set<string>;
-  /** A note we couldn't settle, or a check that the selected build can run on the restored data. */
-  restores: Map<string, "unread" | ((record: Deployed) => FileError | undefined)>;
+  /** For a restored file, a check that the selected build can run on its data. */
+  restores: Map<string, (record: Deployed) => FileError | undefined>;
   /** The file's box started and is up to date. */
   onStarted?: (file: string) => void;
   /**
@@ -115,7 +112,6 @@ export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id
 const HOST_DATABASE = "host.sqlite";
 /** How long a write there waits while something else, such as a backup tool, reads it. */
 const LOCK_MS = 1_000;
-const SQLITE_READONLY = 8;
 /** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
 const SEAL_KEY = "seal-key";
 /** Its 32 bytes in base64url. */
@@ -340,7 +336,6 @@ function settleBuild(
 export async function armSchedules(
   o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "restores">,
   file: FileRow,
-  onNoteError: (why: string) => void,
   timeoutMs?: number,
 ): Promise<void> {
   const { id, ran } = file;
@@ -350,31 +345,13 @@ export async function armSchedules(
     // One that never ran has none yet.
     if (!ran) return;
     throw new Error(
-      `expected a regular database file of at least ${MIN_PAGE_BYTES} bytes at ${path}. Schedules wait until the file's data is restored.`,
+      `expected a regular database file of at least ${MIN_PAGE_BYTES} bytes at ${HOST_DATABASE}. Schedules wait until the file's data is restored.`,
     );
   }
-  let db: DatabaseSync;
+  const db = openHostDb(path, timeoutMs);
   try {
-    db = openHostDb(path, timeoutMs);
-  } catch (e) {
-    throw scheduleOpenError(path, e);
-  }
-  try {
-    try {
-      settleBuild(db, o, file);
-    } catch (e) {
-      if (scheduleReadFailure(e).kind === "timer") throw e;
-      if (e instanceof FileError) {
-        onNoteError(e.message);
-      } else {
-        o.restores.set(id, "unread");
-        onNoteError(
-          `Could not note which build its data is from; its next call tries again: ${messageOf(e)}`,
-        );
-      }
-    }
-    // A note can fail while its alarm is readable. Retrying just the note mustn't repeat a wake in progress.
-    if (o.unarmed.has(id)) await schedulesIn(() => db, id, o).arm();
+    settleBuild(db, o, file);
+    await schedulesIn(() => db, id, o).arm();
   } finally {
     db.close();
   }
@@ -453,10 +430,10 @@ interface DatabaseIdentities {
 // Keep local paths with this wake for logging, out of the response and separate from concurrent calls.
 export const wakeDetail = new AsyncLocalStorage<WakeDetail>();
 
-function logOpenError(o: Pick<FilesOptions, "onLog">, id: string, line: string) {
-  const wake = wakeDetail.getStore();
-  if (wake) wake.hostDetail = line;
-  else o.onLog?.(id, line);
+/** Logs a failure now or, in a wake, leaves it to wakes.ts, which logs each `reason` once. */
+function logFailure(wake: WakeDetail | undefined, reason: string, log: () => void) {
+  if (wake) Object.assign(wake, { reason, log });
+  else log();
 }
 
 /**
@@ -484,7 +461,7 @@ export function checkData(
   o.unarmed.add(id);
   if (!missing.length) throw new FileError("box-stopped", "This file's data was replaced on this host. Call it again to open what is there now.", 503);
   const line = `Did not open this file because its data is missing or incomplete at ${missing.join(", ")}. Stop altod first, then replace the file's whole boxes/${id} and host/${id} folders from a backup (README, "Attachment storage and backups").`;
-  logOpenError(o, id, line);
+  logFailure(wakeDetail.getStore(), line, () => o.onLog?.(id, line));
   throw new FileError(
     "data-missing",
     "This file's data is missing or incomplete on this host, so it can't open. Stop altod first, then replace the file's boxes/<id> and host/<id> folders from a backup. altod's log names the affected paths.",
@@ -492,7 +469,7 @@ export function checkData(
   );
 }
 
-type OpenOptions = Pick<FilesOptions, "dataDir" | "unarmed" | "onLog" | "retryRead">;
+type OpenOptions = Pick<FilesOptions, "dataDir" | "unarmed" | "onLog">;
 
 /** Only for a closed file. Reading a header here could drop SQLite's locks on an open database. */
 export function checkColdData(o: OpenOptions, file: FileRow) {
@@ -515,13 +492,9 @@ interface Live {
 
 function openError(o: OpenOptions, id: string, e: unknown) {
   if (e instanceof FileError) return e;
-  if (o.unarmed.has(id)) {
-    const failure = scheduleReadFailure(e);
-    if (failure.kind === "timer") o.retryRead(id, failure.retry);
-  }
   const full = noRoomToOpen(e, o.dataDir);
   const line = `Could not open this file${full ? " (the disk is full)" : ""}: ${messageOf(e)}`;
-  logOpenError(o, id, line);
+  logFailure(wakeDetail.getStore(), line, () => o.onLog?.(id, line));
   const message = full
     ? "This host's disk is full, so it can't open this file. Free some space there, then try again."
     : "altod couldn't open this file; its log says why.";
@@ -594,10 +567,11 @@ function openFile(o: FilesOptions) {
     const blobs = fileBlobs(getDb, join(own, "blobs"), (line) => o.onLog?.(id, line));
     // Write access can return during an RPC or a stream, after withWorker checked it.
     function hostWrite<T>(operation: () => Promise<T>) {
-      if (openedReadOnly && canWrite()) {
-        const row = file();
-        checkData(o, row, inUse);
-        reopenHostDb(row);
+      try {
+        if (openedReadOnly && canWrite()) reopenHostDb(file());
+      } catch (e) {
+        // The app hears why in openError's words. It may catch them, so the log has the error even if a wake succeeds.
+        throw wakeDetail.exit(() => openError(o, id, e));
       }
       return operation();
     }
@@ -708,35 +682,17 @@ function openFile(o: FilesOptions) {
       return extra;
     };
 
-    const logBoxError = (e: SandboxError, detail?: WakeDetail) => {
+    const logBoxError = (e: SandboxError, wake: WakeDetail | undefined) => {
       const prefix = e.code === "handler-error" ? "a call failed" : "its box ended";
-      const line = `${prefix}: ${boxLog(e)}`;
-      if (!detail) return o.onAppLog?.(id, line);
-      // Both log lines include the measured usage, which can change on every try.
-      detail.boxLimit = e.code === "memory-limit" || e.code === "cpu-limit";
-      if (detail.boxLimit) {
-        detail.boxDetail = { key: e.code, line };
-        return;
-      }
-      // Each start puts a fresh temporary path in the stack. Pinboard gives us the whole message without it.
-      const reason = [e.code, e.sentence, e.thrown?.name, e.thrown?.message];
-      detail.boxDetail = { key: hash("sha256", JSON.stringify(reason)), line };
+      // A limit's sentence has the measured use, and a stack a fresh temporary path: both differ on every try.
+      const limit = e.code === "memory-limit" || e.code === "cpu-limit";
+      const reason = limit ? e.code : JSON.stringify([e.code, e.sentence, e.thrown?.name, e.thrown?.message]);
+      logFailure(wake, hash("sha256", reason), () => o.onAppLog?.(id, `${prefix}: ${boxLog(e)}`));
     };
 
     const start = async (row: FileRow): Promise<Live> => {
-      // Setting even a null alarm cancels the startup read that can still correct a stale build.
-      let from;
-      try {
-        from = finishUpgrade(row);
-      } catch (e) {
-        if (o.unarmed.has(id)) {
-          // A file missing at startup has no retry yet. A missing build still needs its wake.
-          const failure = scheduleReadFailure(e);
-          if (failure.kind === "timer") o.retryRead(id, failure.retry);
-          else await arm();
-        }
-        throw e;
-      }
+      // First, as arming ends the retries of a read that can still correct a stale build.
+      const from = finishUpgrade(row);
       if (o.unarmed.has(id)) await arm();
       const build = await runnableBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
@@ -1007,47 +963,33 @@ function openFile(o: FilesOptions) {
     });
     const checkScheduleWrite = (scheduleId: string) => {
       // Only changing a page makes SQLite create its journal beside host.sqlite.
-      const probe = (connection: DatabaseSync) => {
-        connection.exec("BEGIN");
-        try {
-          const update = connection.prepare(
-            "UPDATE schedules SET attempts = attempts + 1 WHERE id = ?",
-          );
-          return update.run(scheduleId).changes === 1;
-        } finally {
-          if (connection.isTransaction) connection.exec("ROLLBACK");
-        }
-      };
+      db.exec("BEGIN");
       try {
-        return probe(db);
-      } catch (e) {
-        if ((e as { errcode?: number }).errcode !== SQLITE_READONLY) throw e;
+        const update = db.prepare("UPDATE schedules SET attempts = attempts + 1 WHERE id = ?");
+        return update.run(scheduleId).changes === 1;
+      } finally {
+        if (db.isTransaction) db.exec("ROLLBACK");
       }
-      const row = file();
-      checkData(o, row, inUse);
-      return reopenHostDb(row, probe);
     };
-    function reopenHostDb(row: FileRow, probe?: (connection: DatabaseSync) => boolean) {
+    function reopenHostDb(row: FileRow) {
+      checkData(o, row, inUse);
       const next = openHostDb(hostDb);
       try {
         checkData(o, row, inUse);
         setDeleteJournal(next);
-        const pending = probe?.(next);
         db.close();
         db = next;
         openedReadOnly = false;
-        return pending;
       } catch (e) {
         next.close();
         throw e;
       }
     }
     app.post("/control/wake", async () => {
-      let wakeToReport: number | undefined;
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
         await withWorker(async () => {});
-        const wokeAt = o.now();
+        o.onWoke(id, o.now());
         // A build switch between deliveries can fail before the next handler is called.
         const end = await schedules.run(
           async (...due) => {
@@ -1061,10 +1003,8 @@ function openFile(o: FilesOptions) {
                 return worker.scheduled(...due).finally(() => sawCommits("during a wake"));
               });
               if (answer) return new NotReached(forCaller(answer.why));
-              if (admitted) wakeToReport = wokeAt;
             } catch (e) {
               if (!admitted) return new NotReached(e);
-              wakeToReport = wokeAt;
               throw e;
             }
           },
@@ -1076,7 +1016,6 @@ function openFile(o: FilesOptions) {
         // Settling the file as its box started can have set the wake that run() takes as spent.
         schedules.forget();
         await schedules.arm();
-        wakeToReport = wokeAt;
         return new Response(null, { status: 204 });
       } catch (e) {
         // wakes.ts wakes the file again on its own: a schedule or a cancel until then sets the wake whatever it was.

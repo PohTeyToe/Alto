@@ -68,7 +68,6 @@ import {
   type FileRow,
   type Store,
 } from "./store.ts";
-import { scheduleReadFailure } from "./schedule-read.ts";
 import { createWakes, type NotWoken, type WakeDetail } from "./wakes.ts";
 
 export interface AltodOptions {
@@ -199,31 +198,23 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const activeFiles = new Map<string, ActiveFile>();
   const deletions = new Map<string, Promise<void>>();
   const unarmed = new Set<string>();
-  // Listings retry these reads on every request. Timed retries log their own reasons in wakes.ts.
-  // The build note and the next wake can both fail on the same read.
-  type ReadErrors = { note?: string; schedules?: string };
-  const loggedReadErrors = new Map<string, ReadErrors>();
   const restores: FilesOptions["restores"] = new Map();
-  const needsRead = (id: string) => unarmed.has(id) || restores.get(id) === "unread";
   const wakes = createWakes({
     now,
     atOnce: Math.max(1, Math.min(WAKES_AT_ONCE, maxBoxes - 1)),
     read: async (id) => {
       const file = store.file(id);
       // A retry runs while serving. Waiting for a SQLite lock would hold up every request.
-      if (file && needsRead(id)) return readSchedules(file, 0);
+      if (file && unarmed.has(id)) return readSchedules(file, 0);
     },
     wake: wakeFile,
     log,
-    onLog,
-    onAppLog,
     scheduleError,
   });
   async function finishDeletion(id: string) {
     if (!parseHostLiveWorkerId(id)) throw new Error("Invalid file id in the deletion queue.");
     wakes.gone(id);
     unarmed.delete(id);
-    loggedReadErrors.delete(id);
     restores.delete(id);
     await activeFiles.get(id)?.close();
     await rm(boxDir(dataDir, id), { recursive: true, force: true });
@@ -260,12 +251,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   // Pinboard's routes are never served: only this process calls them (worker.fetch below), so the attestation local
   // mode turns off guards nothing here, and its "not for production" banner and refusal don't apply.
   process.env.PINBOARD_ALLOW_DEV_IN_PRODUCTION ??= "1";
-  const openOptions = {
-    dataDir,
-    unarmed,
-    onLog,
-    retryRead: wakes.retryRead,
-  };
+  const openOptions = { dataDir, unarmed, onLog };
   const worker = createWorker({
     hosts: {
       "/file": {
@@ -306,32 +292,18 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, restores };
   for (const file of store.files()) {
     unarmed.add(file.id);
-    const failed = await readSchedules(file);
-    if (failed) wakes.retryRead(file.id, failed);
+    wakes.readEnded(file.id, await readSchedules(file));
   }
 
+  /** Settles which build a file's data is from and sets its next wake, or says why it couldn't. */
   async function readSchedules(file: FileRow, timeoutMs?: number): Promise<NotWoken | undefined> {
-    const { id } = file;
-    const errors: ReadErrors = {};
-    const onNoteError = (why: string) => {
-      errors.note = why;
-    };
-    let retry: NotWoken | undefined;
     try {
-      await armSchedules(scheduleOptions, file, onNoteError, timeoutMs);
+      await armSchedules(scheduleOptions, file, timeoutMs);
     } catch (e) {
-      const failure = scheduleReadFailure(e);
-      if (failure.kind === "restore") errors.schedules = failure.why;
-      else retry = failure.retry;
+      // SQLite's own words for a folder it may not write are "disk I/O error": the path says where to look.
+      const why = e instanceof Error ? e.message : String(e);
+      return { why: `could not read its schedules in ${hostDir(dataDir, file.id)}: ${why}` };
     }
-    if (deletions.has(id)) return;
-    const previous = loggedReadErrors.get(id);
-    if (needsRead(id) && (errors.note || errors.schedules)) loggedReadErrors.set(id, errors);
-    else loggedReadErrors.delete(id);
-    if (errors.note && errors.note !== previous?.note) onLog(id, errors.note);
-    if (errors.schedules && errors.schedules !== previous?.schedules)
-      log(`${id}: ${errors.schedules}`);
-    return retry;
   }
 
   /** Every call to a file. One whose answer breaks off midway says so in the file's log. */
@@ -369,7 +341,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const refused = file instanceof Response;
     // Restoring the note can arm an overdue wake before the shell has checked the build's files.
     if (!refused && !activeFiles.has(id) && !(await runnableBuild({ store, dataDir }, file.build)))
-      return { why: "This file's build isn't on this host any more.", busy: false };
+      return { why: "This file's build isn't on this host any more." };
     const call = new Request(`${INTERNAL}/${id}/control/wake`, { method: "POST" });
     const detail: WakeDetail = {};
     const res = refused ? file : await wakeDetail.run(detail, callFile, id, call, () => undefined);
@@ -378,7 +350,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     // Deleted meanwhile.
     if (!store.file(id)) return;
     if (res.headers.get(REFUSAL_HEADER) === CAPACITY_REFUSAL) return { why: `all ${maxBoxes} box slots are in use (--max-boxes).`, busy: true };
-    return { ...detail, why: message ?? `its box answered ${res.status}.`, busy: false };
+    return { ...detail, why: message ?? `its box answered ${res.status}.` };
   }
 
   const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...cors(), ...headers } });
@@ -434,7 +406,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const { id } = row;
     const record = store.build(row.build)?.record;
     const restoreError = restores.get(id);
-    if (typeof restoreError === "function" && record) {
+    if (restoreError && record) {
       const error = restoreError(record);
       if (error) return fail(error.status, error.code, error.message);
       // The owner selected a build at least as new as the missing one.
@@ -447,14 +419,13 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   /**
    * The file on the build its data is from. A startup read that failed can leave the row on an older build, whose release,
    * classes, MCP or missing files say nothing about the file. So read it again before asking them, without waiting for a
-   * lock or bypassing its backoff. A file's start settles it too (files.ts), in its own database.
+   * lock. A file's start settles it too (files.ts), in its own database.
    */
   async function settle(id: string): Promise<FileRow | undefined> {
     const file = store.file(id);
-    if (file && needsRead(id) && wakes.canReadNow(id)) {
+    if (file && unarmed.has(id)) {
       const failed = await readSchedules(file, 0);
-      // A missing or damaged database ends a pending permission retry.
-      if (!failed || (store.file(id) && needsRead(id))) wakes.retryRead(id, failed);
+      if (store.file(id)) wakes.readEnded(id, failed);
     }
     return store.file(id);
   }
@@ -511,7 +482,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       switch (first) {
         case "_info": {
           if (method !== "GET") return fail(405, "method", "GET.");
-          const file = needsRead(id) ? await settle(id) : row;
+          const file = await settle(id);
           if (!file) return fail(404, "no-actor", "There's no such live file here.");
           const running = store.build(file.build)?.record;
           return json({
@@ -734,9 +705,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (head === "token" && segments.length === 1 && method === "DELETE") return signIn.revoke(auth);
     if (head === "files" && segments.length === 1 && method === "GET") {
       // The shell needs the listed bundle before it can make a call that would settle the file.
-      for (const id of new Set([...unarmed, ...restores.keys()])) {
-        if (needsRead(id)) await settle(id);
-      }
+      for (const id of [...unarmed]) await settle(id);
       const rows = store.files();
       // Once per build and one at a time, as a name's first read takes its whole bundle.
       const names = new Map<string, string | undefined>();

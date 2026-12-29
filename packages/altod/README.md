@@ -170,9 +170,10 @@ Anything else is refused at `start`, before altod serves.
     machine awake. A handler cut off by altod stopping runs again after the next start.
   - When every box slot is in use (`--max-boxes`), a due schedule waits for a free one, and the log says so. It never
     cuts off a call or an open stream, so files left open in Alto can hold it up.
-  - If the file can't run (its build is gone from this host, say), its schedules wait without using up a try, and
-    altod tries again at most 5 minutes apart. The log says why, once for each reason. It also has a line each time an
-    app's `onSchedule` fails.
+  - If the file can't run (its app fails at the start, its build or data is gone, altod may not write its folder, the
+    disk is full), its schedules wait without using up a try. altod tries again after 5 seconds, then less and less
+    often, at most 5 minutes apart, and the log says why, once for each reason. It also has a line each time an app's
+    `onSchedule` fails.
 - **Moves a file to a newer build** when the shell runs one. A new file starts on the build of the shell that makes
   it, even if altod keeps a newer one. Calls already in the box get until their usual deadline to finish.
   A streamed answer counts as finished at its headers, so an open stream can disconnect at the switch.

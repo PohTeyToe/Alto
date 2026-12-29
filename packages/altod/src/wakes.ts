@@ -11,29 +11,28 @@ const { wakeGapMs } = SCHEDULE_LIMITS;
 
 type Next = number | "read";
 
-/** Why, how many tries in a row failed, and when the next may come on the monotonic clock. */
-type Retry = Omit<NotWoken, "boxDetail"> & {
-  boxKey: string | undefined;
+/** The reason last logged, how many tries in a row failed, and when the next may come on the monotonic clock. */
+interface Retry {
+  reason: string;
   tries: number;
   until: number;
-};
-
-export interface WakeDetail {
-  /** Different host errors and paths can give the caller the same message. */
-  hostDetail?: string;
-  /** The app log gets the full startup error. Only its key survives until the next try. */
-  boxDetail?: { key: string; line: string };
-  /** For a resource limit the box key also identifies why the schedules wait. */
-  boxLimit?: boolean;
 }
 
-/** Why a file's schedules couldn't be read or run. Neither costs a handler a try. */
+/** What a failed wake has for the log beyond what its caller hears. It is logged only when `reason` is a new one. */
+export interface WakeDetail {
+  /** Tells one failure from another, without what differs on every try (a box's measured use, a temporary path). */
+  reason?: string;
+  log?: () => void;
+}
+
+/**
+ * Why a file's schedules couldn't be read or run. Neither costs a handler a try. Whatever failed, the rule is one: it is
+ * tried again after 5 seconds, doubling up to 5 minutes, and logged once for each reason (its `why` unless it has one).
+ */
 export interface NotWoken extends WakeDetail {
   why: string;
-  /** Every box slot is in use. */
-  busy: boolean;
-  /** A call can recheck permissions before the next timed read. */
-  retryOnCall?: boolean;
+  /** Every box slot is in use: tried again sooner. */
+  busy?: boolean;
 }
 
 export function createWakes(o: {
@@ -45,8 +44,6 @@ export function createWakes(o: {
   /** Runs a file's due schedules. */
   wake: (id: string) => Promise<NotWoken | undefined>;
   log: (line: string) => void;
-  onLog: (id: string, line: string) => void;
-  onAppLog: (id: string, line: string) => void;
   /** Logs a reason an app may have written: its onUpgrade's error, or why its module doesn't load. */
   scheduleError: (id: string, line: string) => void;
 }) {
@@ -102,7 +99,7 @@ export function createWakes(o: {
       }
       const ended = Promise.resolve(id)
         .then(at === "read" ? o.read : o.wake)
-        .catch((e: unknown): NotWoken => ({ why: String(e), busy: false }))
+        .catch((e: unknown): NotWoken => ({ why: String(e) }))
         .then((failed) => {
           const { asked } = waking.get(id)!;
           waking.delete(id);
@@ -136,56 +133,33 @@ export function createWakes(o: {
       else if (asked === "none") next.delete(id);
       return;
     }
-    const before = retries.get(id);
-    // A lock can clear long before the next permission check, and calls can't retry it.
-    const tries =
-      at === "read" && before?.retryOnCall && !failed.retryOnCall ? 0 : (before?.tries ?? 0);
-    const { boxDetail, ...retry } = failed;
-    const boxChanged = boxDetail?.key !== before?.boxKey;
-    const whyChanged =
-      failed.boxLimit || before?.boxLimit ? boxChanged : failed.why !== before?.why;
-    // Once for each reason, however often it is tried again.
-    if (failed.hostDetail && failed.hostDetail !== before?.hostDetail)
-      o.onLog(id, failed.hostDetail);
-    if (boxDetail && boxChanged) o.onAppLog(id, boxDetail.line);
-    if (whyChanged) {
+    const { reason: before, tries = 0 } = retries.get(id) ?? {};
+    const reason = failed.reason ?? failed.why;
+    if (reason !== before) {
+      failed.log?.();
       const line = at === "read" ? failed.why : `its due schedules wait: ${failed.why}`;
       if (at === "read" || failed.busy) o.log(`${id}: ${line}`);
       else o.scheduleError(id, line);
     }
-    const until =
-      performance.now() +
-      (failed.busy
-        ? BUSY_MS
-        : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs));
+    const wait = failed.busy
+      ? BUSY_MS
+      : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs);
     retries.set(id, {
-      ...retry,
-      boxKey: boxDetail?.key,
+      reason,
       tries: failed.busy ? tries : tries + 1,
-      until,
+      until: performance.now() + wait,
     });
     if (at !== "read" && asked !== "none") next.set(id, asked ?? at);
   }
 
   return {
-    canReadNow(id: string) {
+    /** How a read ended that the timer didn't start: at startup, or for a request, which never waits for the next try. */
+    readEnded(id: string, failed: NotWoken | undefined) {
+      if (waking.get(id)?.asked === "gone") return;
       const pending = reads.get(id);
-      return !pending || pending.retryOnCall === true;
-    },
-    /**
-     * At startup or when a file opens, retries failures to open the database, settle the build
-     * or read the next alarm. A call that still lacks permission keeps the scheduled retry.
-     */
-    retryRead(id: string, failed: NotWoken | undefined) {
-      const pending = reads.get(id);
-      if (pending && !pending.retryOnCall) return;
-      if (pending && failed?.retryOnCall) {
-        if (pending.why !== failed.why) o.log(`${id}: ${failed.why}`);
-        pending.why = failed.why;
-        return;
-      }
-      if ((!pending && !failed) || waking.get(id)?.asked === "gone") return;
       after(id, "read", failed, undefined);
+      // However often requests ask, the timer's next try stays when it was.
+      if (failed && pending) reads.set(id, { ...pending, reason: reads.get(id)!.reason });
       tick();
     },
     /**

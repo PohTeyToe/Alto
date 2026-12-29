@@ -83,15 +83,12 @@ const REPORTS_PER_APP = 200;
 const STORE_LOCK_MS = 1_000;
 export const SQLITE_BUSY = 5;
 const SQLITE_FULL = 13;
-export const SQLITE_CANTOPEN = 14;
+const SQLITE_CANTOPEN = 14;
 /** What opening a database again gives on a full disk: no room for its -shm. SQLite's own words are "disk I/O error". */
 const SQLITE_IOERR_SHMSIZE = 4874;
 
-class DiskFullOnOpen extends Error {}
-
 /** Whether a write failed for want of room on the disk, or in the user's quota there (Node has no code for that one). */
 export function diskFull(e: unknown): boolean {
-  if (e instanceof DiskFullOnOpen) return true;
   const { code, errno, errcode } = e as { code?: string; errno?: number; errcode?: number };
   return code === "ENOSPC" || errno === -constants.errno.EDQUOT || errcode === SQLITE_FULL || errcode === SQLITE_IOERR_SHMSIZE;
 }
@@ -119,7 +116,7 @@ export function noRoomToOpen(e: unknown, dataDir: string): boolean {
 /** Why a database in `dir` didn't open: the disk is full, in words of altod's, or the error as it is. */
 export const openingFailed = (e: unknown, dir: string) =>
   noRoomToOpen(e, dir)
-    ? new DiskFullOnOpen(
+    ? new Error(
         `${(e as Error).message}: the disk with ${JSON.stringify(dir)} is full. Free some space there, then try again.`,
         { cause: e },
       )
@@ -216,18 +213,6 @@ const hasSqliteHeader = (header: Buffer) =>
 /** A clean close can remove both sidecars. The database still says it reads and writes in WAL mode. */
 function hasWalHeader(header: Buffer | undefined): boolean {
   return header?.[18] === 2 && header[19] === 2 && hasSqliteHeader(header);
-}
-
-export function isWalDatabase(path: string): boolean {
-  return hasWalHeader(mainPages(path, false)?.header);
-}
-
-/** Leave a non-file at either name to SQLite to report. */
-export function walSidecars(path: string) {
-  const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
-  const shm = lstatSync(`${path}-shm`, { throwIfNoEntry: false });
-  if ((wal && !wal.isFile()) || (shm && !shm.isFile())) return;
-  return { wal, shm, missing: !wal || !shm };
 }
 
 /** Before taking a slot, leave any possible rollback or WAL recovery to the normal open checks. */
@@ -436,7 +421,8 @@ export function checkPages(path: string, db?: DatabaseSync): Buffer | undefined 
 export function checkBeforeOpen(path: string): void {
   const header = rollsBack(path) ? headerOf(path) : checkPages(path);
   // Even a read can create a -wal or -shm that stays read-only after write access to the database returns.
-  if (hasWalHeader(header) && walSidecars(path)?.missing) accessSync(path, fsConstants.W_OK);
+  const missing = !existsSync(`${path}-wal`) || !existsSync(`${path}-shm`);
+  if (missing && hasWalHeader(header)) accessSync(path, fsConstants.W_OK);
 }
 
 /**
