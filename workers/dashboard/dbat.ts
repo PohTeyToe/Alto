@@ -311,6 +311,7 @@ function call(path, requester, goes) {
   };
   return (busy = busy.then(locked, locked));
 }
+// Every ask goes through shared (below), so that those that wait together make one request.
 async function mint(requester, goes) {
   const r = await call("/dbat/token", requester, goes);
   if (r.token || r.error !== "no_refresh") return r;
@@ -331,7 +332,7 @@ const shellKnown = () => (shell || shellError ? Promise.resolve(shell) : new Pro
 // Apps are served only in a shell that named itself and that the host let use the account. A refusal is this answer's
 // alone: the next app's ask asks again, so a sign-in that came back (or a broker cookie the host renewed) serves it.
 async function askForShell() {
-  const r = await mint(shellAsk);
+  const r = await shared(shellAsk);
   if (r.token || r.error === "interaction_required") { shell = shellAsk.origin; shellError = undefined; }
   else if (r.error === "login_required" || r.error === "consent_required") shellError = r.error;
   return r;
