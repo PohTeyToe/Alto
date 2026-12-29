@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { isBuiltinId } from "../shell/tabs/tab-ids";
 import { markOpenStart } from "../runtime/sandbox/sandbox";
 import { appUrl } from "../shell/tabs/navigation/location";
-import { isAwake } from "../tabs/tabs";
+import { isAwake } from "../shell/tabs/tabs";
 import { asked } from "./timing-watch";
 
 // Opening an app (AUI-876). Its pane mounts behind what shows (AppHost), where its frame loads and paints out of

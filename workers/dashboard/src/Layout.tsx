@@ -12,7 +12,7 @@ import { InstallLink } from "./apps/install/InstallLink";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { serviceWorkers } from "../../sandbox/src/service-worker";
 import { signInProblem } from "./account/sign-in/sign-in-problem";
-import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./tabs/tabs";
+import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./shell/tabs/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
 import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./shell/panels/PagePanels";

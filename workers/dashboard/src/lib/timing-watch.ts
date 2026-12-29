@@ -10,7 +10,7 @@ import { tabAt } from "../shell/tabs/navigation/addresses";
 import { OPEN_LIVE_FILE } from "../runtime/sandbox/sandbox";
 import { OPEN_DRAFT } from "./shell-actions";
 import { NEW_TAB_ID, isStartId } from "../shell/tabs/tab-ids";
-import { getTabInfo } from "../tabs/tabs";
+import { getTabInfo } from "../shell/tabs/tabs";
 import { appPlace, timingRows, type NETS, type Part, type Timing, type What } from "./timings";
 
 const PAGE: Readonly<Record<string, string>> = { "": "home", agents: "agents", library: "library", trash: "trash", explore: "explore", docs: "docs", mac: "docs", privacy: "docs", terms: "docs", chat: "chat", dev: "dev", settings: "settings", accounts: "settings", oauth: "consent", dbcr: "consent" };

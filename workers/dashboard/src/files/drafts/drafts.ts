@@ -13,7 +13,7 @@ import { cloudSignIn } from "../../lib/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { classesOf, currentPick, saveFile } from "../picker/picker";
 import { failed, say } from "../../lib/say";
-import { onTabsClosed, openAnywhere } from "../../tabs/tabs";
+import { onTabsClosed, openAnywhere } from "../../shell/tabs/tabs";
 
 /**
  * Whether New makes a draft of this app at once, asking nothing: an app of documents. Not one with a home file

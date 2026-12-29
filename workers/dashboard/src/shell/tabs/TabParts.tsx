@@ -2,7 +2,7 @@
 import { useNavigate } from "react-router";
 import { abandon } from "../../lib/opening";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "./tab-ids";
-import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "../../tabs/tabs";
+import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "./tabs";
 import { AppIcon } from "../../components/AppIcon";
 import { Icon, type IconName } from "../../components/Icon";
 

@@ -1,4 +1,4 @@
-import type { TabInfo } from "../tabs/tabs";
+import type { TabInfo } from "../shell/tabs/tabs";
 import type { HomeFile } from "../lib/files";
 import { shownExtension } from "alto-ui/file-kinds";
 

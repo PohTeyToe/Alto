@@ -12,7 +12,7 @@ import { lay, panesOf, release } from "./LiveTab";
 import { IconPicture, PagePicture } from "../sidebar/RowPicture";
 import { keepOpening, useOpenings, useShowing } from "../../lib/opening";
 import { HOME_TAB_ID, NEW_TAB_ID, isBuiltinId, isPageId } from "./tab-ids";
-import { useTabInfo, useTabs } from "../../tabs/tabs";
+import { useTabInfo, useTabs } from "./tabs";
 import { TabIcon, tabHref } from "./TabParts";
 
 /** The card's width, that of the picture in front, and the room over and under it (alto-ui/kit/preview-card.css .is-across). */

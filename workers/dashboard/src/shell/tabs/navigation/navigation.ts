@@ -2,7 +2,7 @@ import type { Location, NavigateFunction } from "react-router";
 import { cleanAppPath, moveFor, otherLoad, pageAt, type AppPlace } from "./location";
 import { countWrite, showInUrl, shows, stepHere, stepNow, waiting } from "./history";
 import type { LocationHandler } from "../../../runtime/sandbox/sandbox";
-import { setTabPath } from "../../../tabs/tabs";
+import { setTabPath } from "../tabs";
 
 type Destination = { kind: "frame" } | { kind: "history"; path: string; load: boolean; tries: number; phase?: "leaving" | "asked" };
 type Route = { active: boolean; side?: boolean; navigate: NavigateFunction };

@@ -42,7 +42,7 @@ import { failed } from "../../lib/say";
 import { useStorePlace } from "../../lib/store-role";
 import { DOCS, DOCS_NAME } from "../../name";
 import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "./tab-ids";
-import { closeTab, replaceTab, setTabInfo } from "../../tabs/tabs";
+import { closeTab, replaceTab, setTabInfo } from "./tabs";
 import { useFiles } from "../../files/use-files";
 import { useKept } from "../../lib/use-kept";
 import { become } from "../../apps/start/become";

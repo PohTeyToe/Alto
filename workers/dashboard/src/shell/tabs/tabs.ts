@@ -1,9 +1,9 @@
-import type { DevApp } from "../developer/dev-store";
-import type { EmbeddedSelection } from "../runtime/sandbox/embeds";
+import type { DevApp } from "../../developer/dev-store";
+import type { EmbeddedSelection } from "../../runtime/sandbox/embeds";
 import { useSyncExternalStore } from "react";
-import { deviceStore } from "../lib/device-store";
-import { LIBRARY_ID, STORE_ID, isBuiltinId } from "../shell/tabs/tab-ids";
-import { noteActivity, startWork } from "../lib/work";
+import { deviceStore } from "../../lib/device-store";
+import { LIBRARY_ID, STORE_ID, isBuiltinId } from "./tab-ids";
+import { noteActivity, startWork } from "../../lib/work";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the
 // tabs (and the in-app page each was on) come back after a reload. Because

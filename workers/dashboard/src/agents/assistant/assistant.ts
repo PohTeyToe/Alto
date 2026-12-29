@@ -10,7 +10,7 @@ import { pickedApp, roleHolder, type Holder } from "../../lib/role-holder";
 import { plainName } from "../../lib/shown-name";
 import { HOME_TAB_ID, NEW_TAB_ID } from "../../shell/tabs/tab-ids";
 import { STORE_NAME } from "../../name";
-import { useTabInfo, useTabSelection } from "../../tabs/tabs";
+import { useTabInfo, useTabSelection } from "../../shell/tabs/tabs";
 
 /** What the role is called inside a sentence ("your assistant"). */
 export const ROLE_WORD = ROLES.assistant.title.toLowerCase();

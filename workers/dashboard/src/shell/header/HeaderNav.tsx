@@ -8,7 +8,7 @@ import { useLocation } from "react-router";
 import { useStorePlace } from "../../lib/store-role";
 import { isBrowseApp } from "../../lib/public-apps";
 import { LIBRARY_PATH, PAGE_TABS, STORE_PATH } from "../tabs/tab-ids";
-import { useTabInfo } from "../../tabs/tabs";
+import { useTabInfo } from "../tabs/tabs";
 import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/AppIcon";
 import { Icon } from "../../components/Icon";
