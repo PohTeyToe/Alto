@@ -80,14 +80,14 @@ export function WhatsNew() {
     return () => io.disconnect();
   }, [coming, all, failed]);
 
-  // A link may name a day (the feed's do, and the menu's): the page loads as far back as that one, and goes to it once it is there, and again as such a link is followed.
+  // A link may name a day (the feed's do, and the menu's): the page loads that one and a few older ones, so that there is room to scroll it to the top, and then goes to it; and again as such a link is followed.
   const { hash, key } = useLocation();
   const named = hash.slice(1);
   const at = index ? index.findIndex((d) => d.day === named) : -1;
   useEffect(() => {
-    if (at >= 0) setAsked((n) => Math.max(n, at + 1));
+    if (at >= 0) setAsked((n) => Math.max(n, at + 1 + STEP));
   }, [at]);
-  const there = days.some((d) => d.day === named);
+  const there = at >= 0 && days.length >= Math.min(index!.length, at + 1 + STEP);
   useEffect(() => {
     if (there) document.getElementById(named)!.scrollIntoView();
   }, [there, named, key]);
