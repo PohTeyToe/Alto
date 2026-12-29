@@ -110,6 +110,8 @@ const NATIVE_BAR = /\bAltoAgents\//.test(navigator.userAgent);
 /** The room the sidebar's toggle, Back, Forward and Home take before the tabs while the sidebar is shut, or on the page while the header is put away too, in px: the four, and 6 after them; and what Search takes among them then. */
 const NAV_ROOM = 178;
 const SEARCH_ROOM = 60;
+/** What Back and Forward take before the tabs while the sidebar is open. They stand over the row, not in it: as they come and go the tabs don't jump by it. */
+const HISTORY_ROOM = 66;
 
 /** The least a page keeps beside More: with less, More lies over it. */
 const PAGE_LEAST = 320;
@@ -503,7 +505,7 @@ export function Layout() {
         {!NATIVE_BAR && (
           <header style={{ left: afterNav }} className={`header absolute top-0 right-0 z-10 h-[var(--bar-h)] motion-safe:[transition:left_300ms_var(--kit-ease),translate_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] ${barOut ? "not-has-focus-visible:-translate-y-full" : ""} min-w-0 flex flex-col ${headerGlass ? glass : "bg-background"} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
             {/* A phone's open menu is under this row, over the page: any press here but the menu's own button puts it away, also one that goes nowhere (All tabs, the tab in front). */}
-            <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] ${sidebar.phone ? "pl-[max(8px,env(titlebar-area-x,0px),var(--safe-left))]" : "pl-2 motion-safe:[transition:margin_300ms_var(--kit-ease)]"} ${titleBar ? `${windowDrag} ${windowEnd}` : ""}`} style={{ marginLeft: sidebar.phone || nav.open ? 0 : `calc(max(8px, env(titlebar-area-x, 0px), var(--safe-left)) + ${navRoom - 10}px)` }}>
+            <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] ${sidebar.phone ? "pl-[max(8px,env(titlebar-area-x,0px),var(--safe-left))]" : "pl-2 motion-safe:[transition:margin_300ms_var(--kit-ease)]"} ${titleBar ? `${windowDrag} ${windowEnd}` : ""}`} style={{ marginLeft: sidebar.phone ? 0 : nav.open ? HISTORY_ROOM : `calc(max(8px, env(titlebar-area-x, 0px), var(--safe-left)) + ${navRoom - 10}px)` }}>
               {sidebar.phone && (
                 <>
                   <NavToggle nav={nav} />
@@ -511,8 +513,10 @@ export function Layout() {
                 </>
               )}
               {!sidebar.phone && nav.open && (
-                <div className={floatBar}>
-                  <HistoryButtons />
+                <div className="absolute left-2 top-[var(--safe-top)] bottom-0 flex items-center">
+                  <div className={floatBar}>
+                    <HistoryButtons />
+                  </div>
                 </div>
               )}
               <AppTabs side={side} onPick={allTabs ? (id) => zoom.current?.leave(id) : undefined} />

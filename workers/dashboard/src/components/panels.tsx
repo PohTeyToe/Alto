@@ -287,6 +287,19 @@ export function Split({ id, side, at = "left", size, open, onOpenChange, childre
   );
 }
 
+/**
+ * How a panel under the header comes and goes. One that the page makes room for moves by its place, as the page and the
+ * header do: a transform would be the compositor's, ahead of them by a frame, or by many while the page is busy, with a
+ * gap between. One over the page has nothing to keep up with.
+ */
+const comes = {
+  left: "left-(--here) starting:left-(--away) inert:left-(--away) motion-safe:[transition:left_300ms_var(--kit-ease)]",
+  right: "right-(--here) starting:right-(--away) inert:right-(--away) motion-safe:[transition:right_300ms_var(--kit-ease)]",
+  leftOver: "left-(--here) [translate:0_0] starting:[translate:calc(-100%_-_8px)_0] inert:[translate:calc(-100%_-_8px)_0] motion-safe:[transition:translate_300ms_var(--kit-ease)]",
+  rightOver: "right-(--here) [translate:0_0] starting:[translate:calc(100%_+_8px)_0] inert:[translate:calc(100%_+_8px)_0] motion-safe:[transition:translate_300ms_var(--kit-ease)]",
+  sheet: "[translate:0_0] starting:[translate:0_calc(100%_+_8px)] inert:[translate:0_calc(100%_+_8px)] motion-safe:[transition:translate_300ms_var(--kit-ease)]",
+};
+
 /** How long a panel under the header takes to come and go: as long as the page takes to make its room (layout.tsx `.main`). */
 const SLIDE = 300;
 
@@ -350,8 +363,9 @@ export function UnderPanel({ at = "left", sheet, floating, flat = false, clear, 
   if (!there) return null;
 
   const edge = column ? `var(--safe-${at})` : `max(8px, var(--safe-${at}))`;
-  const place: CSSProperties = sheet ? {} : column ? { [at]: 0, width: `calc(${width}px + ${edge})`, [at === "left" ? "paddingLeft" : "paddingRight"]: edge } : { [at]: edge, width };
-  const away = column ? (at === "left" ? "-100% 0" : "100% 0") : sheet ? "0 calc(100% + 8px)" : at === "left" ? "calc(-100% - 8px) 0" : "calc(100% + 8px) 0";
+  const place: CSSProperties = sheet ? {} : column ? { width: `calc(${width}px + ${edge})`, [at === "left" ? "paddingLeft" : "paddingRight"]: edge } : { width };
+  // Where it is along its side, and where it goes to and comes from.
+  const [here, away] = column ? ["0px", `calc(-${width}px - ${edge})`] : [edge, `calc(${edge} - ${width + 8}px)`];
   const fit = (to: number) => Math.round(Math.min(max, Math.max(min, to)));
   const letGo = () => {
     setHeld(false);
@@ -361,8 +375,8 @@ export function UnderPanel({ at = "left", sheet, floating, flat = false, clear, 
     <>
       <aside
         ref={ref}
-        className={`under-panel absolute z-5 ${column ? `top-[var(--header-h)] bottom-0 pb-[var(--safe-bottom)] ${at === "left" ? "[box-shadow:1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]" : "[box-shadow:-1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]"}` : `${sheet ? "inset-x-2 max-h-[60%] shadow-kit-menu" : `top-[calc(var(--header-h)_+_5px)] ${floating ? "shadow-kit-menu" : "shadow-kit-pill"}`} bottom-[max(8px,var(--safe-bottom))] rounded-[16px]`} flex flex-col overflow-hidden ${clear ? `${glass} [--glass:42%] [--kit-hover:color-mix(in_srgb,var(--fg)_7%,transparent)] [--kit-tint:color-mix(in_srgb,var(--kit-blue)_12%,transparent)]` : "bg-kit-surface"} [translate:0_0] ${still ? "" : "starting:[translate:var(--away)]"} inert:[translate:var(--away)] motion-safe:[transition:translate_300ms_var(--kit-ease)] ${className}`}
-        style={{ "--away": away, ...place } as CSSProperties}
+        className={`under-panel absolute z-5 ${column ? `top-[var(--header-h)] bottom-0 pb-[var(--safe-bottom)] ${at === "left" ? "[box-shadow:1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]" : "[box-shadow:-1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]"}` : `${sheet ? "inset-x-2 max-h-[60%] shadow-kit-menu" : `top-[calc(var(--header-h)_+_5px)] ${floating ? "shadow-kit-menu" : "shadow-kit-pill"}`} bottom-[max(8px,var(--safe-bottom))] rounded-[16px]`} flex flex-col overflow-hidden ${clear ? `${glass} [--glass:42%] [--kit-hover:color-mix(in_srgb,var(--fg)_7%,transparent)] [--kit-tint:color-mix(in_srgb,var(--kit-blue)_12%,transparent)]` : "bg-kit-surface"} ${comes[sheet ? "sheet" : floating ? `${at}Over` : at]} ${still ? "[transition:none]!" : ""} ${className}`}
+        style={{ "--here": here, "--away": away, ...place } as CSSProperties}
         aria-label={label}
         data-flat={column || undefined}
         inert={!open}
