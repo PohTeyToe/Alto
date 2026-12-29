@@ -19,7 +19,7 @@ import { useAccount } from "../../account/session";
 import { leaveAsk } from "../trash/delete-question";
 import { fileApp } from "../file-app";
 import { handOverOf, handOvers, takeBackHandOver, wouldTakeOver, type Declined, type HandOverLook } from "./hand-over";
-import { appHash } from "../../lib/hosted";
+import { appHash } from "../../apps/bundles/bytes";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../../lib/live-files";
 import { fileName } from "../../lib/shown-name";
 import { parseLiveWorkerId, type GrantRole, type Role } from "../../lib/live-workers/model";

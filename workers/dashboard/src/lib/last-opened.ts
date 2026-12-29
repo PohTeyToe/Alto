@@ -7,7 +7,7 @@
 import { appWithBundleId } from "./apps";
 import { accountNow, appToken, loadAccount } from "../account/session";
 import { deviceStore } from "../platform/storage/device-store";
-import { appHash } from "./hosted";
+import { appHash } from "../apps/bundles/bytes";
 import { listLiveFiles, type LiveFile } from "./live-files";
 import { cancelPreload, keepOpening, preload } from "./opening";
 import { cloudHolds } from "../apps/install/cloud-bundles";

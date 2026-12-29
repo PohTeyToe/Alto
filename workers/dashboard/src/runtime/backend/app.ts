@@ -1,10 +1,11 @@
 import type { InstalledApp } from "../../lib/apps";
 import { unpressed } from "../../lib/first-open";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
-import { appBytes, isHosted } from "../../lib/hosted";
+import { appBytes } from "../../lib/hosted";
 import { innerBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { readManifest } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import type { LazyBundle } from "../../apps/install/cloud-bundles";
+import { isHosted } from "../../apps/bundles/bytes";
 
 /** What the bridge needs to know about the app on the other end. */
 export interface BackendApp {

@@ -16,7 +16,7 @@ import { compareReleases } from "../../../../packages/app-bundle/src/swbn/releas
 import { checkUpdateUrl, fetchPublished } from "../../../../packages/app-bundle/src/swbn/updates";
 import { relaunchTab } from "../shell/tabs/tabs";
 import { installCloudBuild } from "../apps/updates/updates";
-import { appHash, installBuild } from "../lib/hosted";
+import { installBuild } from "../lib/hosted";
 import { offered, offeredWith } from "../apps/install/offered";
 import { bundleUrl } from "../lib/bundle-url";
 import { askLink, joinByLink, noteShellJoin, type LinkGives } from "../runtime/live-workers/sharing";
@@ -33,6 +33,7 @@ import { pageWait, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { liveWorkerStartPath } from "../files/sharing/links";
 import { cloudBundleInfo, fetchCloudBundle, latestCloudBundle } from "../apps/install/cloud-bundles";
+import { appHash } from "../apps/bundles/bytes";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 //
