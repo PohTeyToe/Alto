@@ -310,7 +310,7 @@ const agents = {
     await ask("alto:agents-end", { ...pageFile(), session: id }, PERSON_MS);
   },
   /**
-   * Calls `fn` with each of list()'s sessions as it is now, then with each one whose state (or name) changes, as it
+   * Calls `fn` with each of list()'s sessions as it is now, then with each one whose state (or name, `why` or `until`) changes, as it
    * changes; a session that ends, or whose file is closed in it, comes once more with state "ended". Returns the
    * unsubscribe.
    */

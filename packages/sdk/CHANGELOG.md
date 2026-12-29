@@ -17,6 +17,11 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   - `LiveFile` has `unmade` (the file begins in the page and isn't made yet) and `guest` (a draft made without an account).
   - `alto.files.openInApp()` (the Files app and Library) answers a record, not nothing.
 
+- `alto.agents`: a session (`AgentSession`) may say why its agent doesn't answer now, in `why` (experimental: it may
+  change or go at any time): `"limit"`, its usage limit is used up until `until` (ISO 8601); `"asks"`, its start waits for
+  the person's yes on its host; `"stopped"`. A session that none of the person's hosts lists is no longer `"idle"`: it is
+  `"starting"` in its first minute and `"offline"` after, with `host` and `provider` `""`. `list()` and `watch()` give all
+  of it, whatever version the app is built with.
 - `alto.shareFile()` makes no new link any more, for anybody: it rejects with code `"no-new-links"` and a message the
   person can read. This holds for every app, whatever version it is built with. A file that already has such a link still
   answers it, and opening and editing by a link is as before. Share with `alto.share()`, which opens Alto's Share sheet.
