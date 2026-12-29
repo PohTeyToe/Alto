@@ -4,7 +4,7 @@ Turn a small task into a tool you can use again. Try a counter for a board game.
 
 ## Describe the first screen
 
-[Sign in](../01-start-here/02-sign-in.md) and [set up AI](03-ai-and-voice.md) if you haven’t yet. Open **New**, choose **+ → Build** in the search field and send a request like this.
+[Sign in](../01-start-here/02-sign-in.md) and [set up AI](03-ai-and-voice.md) if you haven’t yet. Open **New**, choose **+ → Chat** in the search field and send a request like this.
 
 > Make a two-player scorekeeper. Start Ada and Jo at zero. Give each a big +1 button. Show the higher score in bold. Add Undo for the last point. Keep scores just for this game.
 
@@ -18,7 +18,7 @@ If something is wrong, tell Chat what you did, what happened and what you expect
 
 > After I undo the first point, Undo still subtracts one. Disable it when there’s nothing left to undo. Leave the scores and layout alone.
 
-Choose **Plan** to think through the next change first. Use **Edit** to apply it. Review any unexpected request for permissions. A scorekeeper like this shouldn’t need your microphone or a GitHub connection.
+To think through the next change first, ask for a plan and say *don’t change it yet*. Then tell Chat to go ahead, in the same conversation. Review any unexpected request for permissions. A scorekeeper like this shouldn’t need your microphone or a GitHub connection.
 
 ## Keep a version on Home
 

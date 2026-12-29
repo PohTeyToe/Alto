@@ -30,11 +30,9 @@ const route: Place[] = [
 ];
 
 const chat: Place[] = [
-  { label: "Modes", description: "Open + or press the mode beside it to pick another. Ask and Plan leave the draft alone. Build and Edit can change it.", desktop: [25, 34, 248, 115], phone: [25, 34, 248, 115] },
-  { label: "Ask", description: "The mode beside + is what your next message uses. Check it before sending. With Ask selected you can talk through a question without changing an app.", desktop: [49, 225, 67, 32], phone: [49, 225, 67, 32] },
-  { label: "Files", description: "Attach sends the file’s contents. Linking a file sends its name and address. Linking a chat can include its messages.", desktop: [25, 157, 248, 58], phone: [25, 157, 248, 58] },
-  { label: "Model", description: "Choose a model before you send. For a short question, look for one that costs less.", desktop: [363, 225, 97, 32], phone: [213, 225, 97, 32] },
-  { label: "Dictate", description: "Use the microphone to fill the message box. Review the words before choosing Send.", desktop: [460, 225, 32, 32], phone: [310, 225, 32, 32] },
+  { label: "Files", description: "Attach sends the file’s contents. Linking a file sends its name and address. Linking a chat can include its messages.", desktop: [9, 58, 260, 69], phone: [25, 58, 260, 69] },
+  { label: "Model", description: "Choose a model before you send. For a short question, look for one that costs less.", desktop: [16, 175, 103, 38], phone: [32, 175, 103, 38] },
+  { label: "Dictate", description: "Use the microphone to fill the message box. Review the words before choosing Send.", desktop: [460, 130, 40, 40], phone: [294, 130, 40, 40] },
 ];
 
 const desk: Place[] = [
@@ -68,7 +66,7 @@ const tours = {
   skill: { places: skill, label: "Find the instructions and export a skill", start: 0 },
   walk: { places: walk, label: "Find the folder and share a file", start: 0 },
   desk: { places: desk, label: "Explore the counter screenshot", start: 0 },
-  chat: { places: chat, label: "Find in Chat", start: 1 },
+  chat: { places: chat, label: "Find in Chat", start: 0 },
   home: { places: home, label: "Find on Home", start: 0 },
   library: { places: library, label: "Find in Library", start: 0 },
   route: { places: route, label: "Find a step", start: 1 },

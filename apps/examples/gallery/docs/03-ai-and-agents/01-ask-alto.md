@@ -1,17 +1,16 @@
 # Ask Alto
 
-On Home, choose Alto’s eyes in the corner to open an assistant beside your work. The default assistant is **Chat**. Use **Ask** for a question or **Build** to make an app. You can use Alto without either.
+On Home, choose Alto’s eyes in the corner to open an assistant beside your work. The default assistant is **Chat**. Ask it a question, or say what you want and it can [make an app](04-make-an-app.md). You can use Alto without it.
 
 ## Start a conversation
 
 1. [Sign in](../01-start-here/02-sign-in.md) and [set up an AI provider](03-ai-and-voice.md). Your provider bills you for calls. Chat saves conversations and attachments in your Alto account.
 2. Choose **Ask Alto** on Home or press **⌘.** on Mac or **Ctrl+.** elsewhere. The same shortcut closes the panel.
-3. Press the mode beside **+**, **Build** at first, and choose **Ask**. It always shows what your next message will use. Chat remembers your choice.
-4. Type *What should I pack for a two-day train trip with a toddler?* Choose **Send** or press **Enter**. **Shift+Enter** adds a line. If Chat asks to use AI, check any daily limit before choosing **Allow**.
+3. Type *What should I pack for a two-day train trip with a toddler?* Choose **Send** or press **Enter**. **Shift+Enter** adds a line. If Chat asks to use AI, check any daily limit before choosing **Allow**.
 
-![Chat’s plus menu with Ask checked, and the mode, Ask, beside the plus. Build, Edit and Plan are above Ask. Attach files and Link a file, app or chat are below it.](../screens/chat.png)
+![A new conversation in Chat with the plus menu open. It has Attach files and Link a file, app or chat. The model’s name is under the message box, and Dictate and Send are at the box’s right.](../screens/chat.png)
 
-The model name beside **Send** opens a list of choices. Prices vary by model. Choosing a suggested question or project puts the full request in the message box. Read or change it, then choose **Send**.
+The model name under the message box opens a list of choices. Prices vary by model. Choosing a suggested question or project puts the full request in the message box. Read or change it, then choose **Send**.
 
 ## Give it the right context
 
@@ -25,10 +24,14 @@ While the panel is open, the assistant can see the name of the app and file in f
 
 Remove unwanted selections or attachments first. Keep keys, private links and other people’s secrets out of messages. [What happens to your data](../04-help/02-your-data.md).
 
-## Choose what Chat may do
+## Say what you want
 
-- **Ask** answers a question. **Plan** works through how an app should behave. Neither mode changes your draft.
-- **Build** can [make an app](04-make-an-app.md). Use **Edit** to change one you already made. Pick the app when prompted.
+Chat works out from your words what to do. There is nothing to pick first.
+
+- **A question** gets an answer in words. Nothing is made or changed.
+- **A request for an app**, such as *Make a scorekeeper for board games*, [makes one](04-make-an-app.md).
+- **A change** to an app is asked for in the conversation the app was made in. Open that conversation from the list and say what to change.
+- **Not ready yet?** Say *don’t make it yet* and Chat works through a plan with you first.
 
 **Inside an app**, the eyes in the corner can open that app’s own assistant. In [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) it can read the page and its comments, including resolved threads. If you have edit access, it can also change the page. To open Chat instead, use the keyboard shortcut or the face beside **+** in Alto’s top bar on a phone.
 

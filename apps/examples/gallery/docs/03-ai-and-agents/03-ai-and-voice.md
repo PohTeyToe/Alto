@@ -12,7 +12,7 @@ If you use Claude, [API billing is separate from your subscription](https://supp
 
 1. Sign in to Alto. Open the account menu and choose **Settings → AI & voice**.
 2. Under **Anthropic API key**, enter your key and choose **Save**. If **Key on this device** shows your key, check the last characters and account email. **Save to account** moves that key into your account. If it belongs to someone else, leave it alone and enter yours in the field above.
-3. Open [Ask Alto](01-ask-alto.md#start-a-conversation), choose **+ → Ask** and send a short question. When Chat asks to use AI, check any daily limit before you choose **Allow**.
+3. Open [Ask Alto](01-ask-alto.md#start-a-conversation) and send a short question. When Chat asks to use AI, check any daily limit before you choose **Allow**.
 
 ## Remove a key
 
@@ -78,7 +78,7 @@ Open **Settings → App permissions** and find Canvas.
 1. Open **Settings → Roles → AI gateway**. Choose **Get AI Gateway** if offered, or add **AI Gateway** from [Explore](https://alto-os.com/explore).
 2. Open the app. Save a key under the provider’s name.
 3. Return to **Settings → Roles → AI gateway** and select **AI Gateway**.
-4. In Chat, choose the model name beside **Send**. GPT choices need a gateway and an OpenAI key to reach OpenAI. Try a short request with sample text. In AI Gateway check **Calls, last 30 days**. Check the provider’s own usage page for charges.
+4. In Chat, choose the model name under the message box. GPT choices need a gateway and an OpenAI key to reach OpenAI. Try a short request with sample text. In AI Gateway check **Calls, last 30 days**. Check the provider’s own usage page for charges.
 
 To switch back, select **Alto (built in)** under **AI gateway**. That changes the service. To remove a saved gateway key, open AI Gateway and choose **Remove** beside it.
 
