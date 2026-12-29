@@ -10,7 +10,7 @@ import { byName } from "alto-ui/files";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "../lib/apps";
 import { assistantNow } from "../agents/assistant/assistant";
 import { backendApp } from "../runtime/backend/app";
-import { chatNames } from "../lib/backend";
+import { chatNames } from "../runtime/live-workers/files";
 import { filesOfApp } from "./listing/cloud-tree";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
 import { loadFileTree } from "./listing/tree";

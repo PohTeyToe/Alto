@@ -32,7 +32,7 @@ import { authorLine } from "../../lib/publisher";
 import { fetchBundle, getApp, listApps, sameInstall, updateApp, sandboxTrust, type AppSummary, type InstalledApp, type UpdateState, type VerifiedSummary } from "../../lib/apps";
 import { runningApps } from "../../lib/logs";
 import { backendApp } from "../../runtime/backend/app";
-import { runningBuild } from "../../lib/backend";
+import { runningBuild } from "../../runtime/live-workers/files";
 import { bundleUrl } from "../../lib/bundle-url";
 import { appHash, isHosted, readHosted, saveHosted, servedFrom } from "../../lib/hosted";
 import { addedHosts, hostsText } from "../../../../../packages/app-bundle/src/swbn/network";

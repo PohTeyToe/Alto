@@ -11,7 +11,7 @@ import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../../lib/live-workers/mod
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import { asTheyCome } from "../listing/partial-results";
 import { backendApp } from "../../runtime/backend/app";
-import { fileTitle, newLiveWorker } from "../../lib/backend";
+import { newLiveWorker } from "../../lib/backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../../lib/live-files";
 import { appManifest } from "../../apps/install/app-manifest";
 import { mayListFiles } from "../../lib/public-apps";
@@ -23,6 +23,7 @@ import { type CloudFolder, filesOfApp, WHOLE } from "../listing/cloud-tree";
 import { ownCloudFile, ownCloudTree } from "../listing/own-cloud";
 import { driveChange, dropCloudTreeCache } from "../listing/cloud-cache";
 import { listLiveWorkers, liveWorkersByHost } from "../../runtime/live-workers/listing";
+import { fileTitle } from "../../runtime/live-workers/files";
 
 export interface PickRequest {
   id: number;

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { getApp, type InstalledApp } from "../../lib/apps";
 import { backendApp } from "../../runtime/backend/app";
-import { isBlank } from "../../lib/backend";
+import { isBlank } from "../../runtime/live-workers/files";
 import { accountNow, guestOf, loadAccount } from "../../account/session";
 import type { TabFile } from "../../agents/sessions/file-agents";
 import { followEntry } from "../browser/drive-entry";
