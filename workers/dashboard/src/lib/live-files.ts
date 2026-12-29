@@ -7,7 +7,7 @@
 // Every live file of an app runs on the app's one origin (label(DID)), so local
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
-import { WELCOME_FILE, keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
+import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { ROLE_WORD, assistantNow } from "../agents/assistant/assistant";
 import { WHOLE, accountNow, cloudTree, driveChange, loadAccount, publishing } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
@@ -211,22 +211,6 @@ export async function draftsClaimed({ id: user, name, email }: { id: string; nam
   if (moved.length) say(moved.length === 1 ? `Your draft is in ${account} now.` : `Your ${moved.length} drafts are in ${account} now.`);
 }
 
-/** The person says nothing about these drafts for now: they keep. One that is Home's Welcome gets an id of its own, so that Home has a new one. */
-export async function draftsAside(ids: readonly string[]): Promise<void> {
-  const files = await store("readwrite", LIVE_FILES);
-  const moved: LiveFile[] = [];
-  for (const g of (await req(files.getAll())) as LiveFile[]) {
-    if (!g.guest || !g.actor || g.id !== WELCOME_FILE || !ids.includes(g.actor)) continue;
-    moved.push(g);
-    files.delete(g.id);
-    files.put({ ...g, id: crypto.randomUUID(), primary: undefined });
-  }
-  await done(files.transaction);
-  notifyLiveFilesChanged();
-  // It is kept by the file's id, which is the new Welcome's now: it would go into that.
-  await unsentGone(moved);
-}
-
 /** What pages of these files kept here of a person's that the files don't have goes: words that never got further. Where it can't be reached now, the app's next page clears it once it is a day old. */
 async function unsentGone(gone: readonly LiveFile[]): Promise<void> {
   if (!gone.length) return;
@@ -340,8 +324,6 @@ type NewLiveFile = {
   unmade?: true;
   /** A draft made without an account (LiveFile.guest). */
   guest?: true;
-  /** The id it takes, for a file Home knows before it is made (apps.ts WELCOME_FILE): never the app's first, which takes the app's id. */
-  id?: string;
 };
 
 /** Makes a live file of `app`, a new one each time: for one there may be already, findOrCreateLiveFile. The first live file of an app takes the app's id. */
@@ -374,13 +356,10 @@ export async function findOrCreateLiveFile(
     notifyLiveFilesChanged();
     return own;
   }
-  // Under the id it is to have there is a draft from before the person signed in, which they haven't said a word about: it isn't written over.
-  const waiting = opts.id === undefined ? undefined : all.find((g) => g.id === opts.id && g.guest);
-  if (waiting) return waiting;
-  const first = !opts.id && !all.some((g) => g.app === app.id || g.id === app.id);
+  const first = !all.some((g) => g.app === app.id || g.id === app.id);
   const kind = opts.kind ?? "local";
   const liveFile = owned({
-    id: opts.id ?? (first ? app.id : crypto.randomUUID()),
+    id: first ? app.id : crypto.randomUUID(),
     app: app.id,
     did: app.bundleId,
     kind,

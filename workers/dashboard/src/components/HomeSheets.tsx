@@ -8,7 +8,6 @@ import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
 import { WIDGET_SLOT } from "../files/browser/FileWidgets";
-import type { ReactNode } from "react";
 import type { HomeDrag } from "../shell/home/useHomeDrag";
 import { chooses } from "alto-ui/marquee";
 import { appFieldError, appGrid, homeGridCells, iconLift, sheetLook, widgetCard } from "./looks";
@@ -77,10 +76,10 @@ export interface AppsItem {
    * A file or a folder shown as a widget (lib/apps.ts HomePin), as a phone's home screen has one: in Home's grid, a
    * card over several cells (`size`) with its name under it. A file's card is the file itself: its frame is laid over
    * the card (files/browser/FileWidgets.tsx finds it by its key), and until that shows the card is its skeleton, or says
-   * it can't be shown (`state`). Welcome's has `picture` instead of either (WelcomeCard.tsx). A folder's card lists what it holds (`rows`, the first few). The list
+   * it can't be shown (`state`). A folder's card lists what it holds (`rows`, the first few). The list
    * shows it as any icon.
    */
-  widget?: { size: "small" | "medium" | "large"; state?: "shown" | "failed"; picture?: ReactNode; rows?: Pick<AppsItem, "key" | "name" | "ext" | "icon" | "appKey" | "folder">[] };
+  widget?: { size: "small" | "medium" | "large"; state?: "shown" | "failed"; rows?: Pick<AppsItem, "key" | "name" | "ext" | "icon" | "appKey" | "folder">[] };
 }
 
 /** An item's picture: its app's icon, a file's too; or a folder's, as Browse has it. */
@@ -208,8 +207,6 @@ export function AppGrid({ items, className = "", label = "Apps", drag: listDrag,
                     ) : (
                       <span className={widgetSays}>Nothing in it</span>
                     )
-                  ) : widget.picture ? (
-                    widget.picture
                   ) : widget.state === "failed" ? (
                     <span className={widgetSays}>{a.folder ? "Can't list what's in it" : "Can't show this file"}</span>
                   ) : (

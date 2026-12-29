@@ -119,7 +119,7 @@ const SINCE: Alone = (said, opened) => said === undefined || opened;
 
 async function local(tx: Tx, kept: Kept, alone = SINCE): Promise<LocalHome> {
   const home = await readHome(tx);
-  // The app the Welcome board brought by being on a signed-out Home (Dashboard.tsx pinShown), until the person makes or
+  // The app the Welcome board brought by being on a signed-out Home (apps.ts unwelcomeHome), until the person makes or
   // opens a file of it, or docks it: nobody asked for it, so it goes on no other device. Nor does one a link brought
   // that they haven't pressed in (first-open.ts) or docked, or haven't added (brought.ts), or one another account's person added.
   const welcome = (await req(tx.objectStore(LIVE_FILES).get(WELCOME_FILE))) as LiveFile | undefined;
@@ -265,7 +265,7 @@ interface Arranged {
   synced?: true;
 }
 const WELCOME = pinKey({ kind: "file", id: WELCOME_FILE });
-/** What a signed-out Home places by itself (apps.ts welcomeHome): nobody arranged it. */
+/** What a signed-out Home placed by itself until Dec 28, 2026 (apps.ts unwelcomeHome): nobody arranged it. */
 const placedAtFirst = (key: string) => key === WELCOME || key.startsWith(STARTER);
 /** When this browser's Home was last arranged, as far as it shows: 0 for one nobody arranged. Nothing kept the time before the first sync. */
 function arrangedAt(home: LocalHome): number {

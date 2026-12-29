@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { claimDrafts, deleteDrafts, guestDrafts, useAccount } from "../../lib/cloud";
 import { leaveDrafts, leftDrafts, LEFT_DRAFTS } from "./drafts-left";
-import { WELCOME_FILE, listApps } from "../../lib/apps";
-import { allLiveFiles, draftsAside, liveFileTitle, onLiveFilesChanged } from "../../lib/live-files";
+import { listApps } from "../../lib/apps";
+import { allLiveFiles, liveFileTitle, onLiveFilesChanged } from "../../lib/live-files";
 import { failed, say } from "../../lib/say";
 import { ghostButton } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
@@ -22,7 +22,6 @@ export function GuestDrafts() {
   const [drafts, setDrafts] = useState<{ id: string; name: string; app?: string; known: boolean }[]>([]);
   const ids = drafts.map((d) => d.id);
   const setIds = (left: readonly string[]) => setDrafts((all) => all.filter((d) => left.includes(d.id)));
-  const [onHome, setOnHome] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setIds([]);
@@ -33,9 +32,7 @@ export function GuestDrafts() {
         async (there) => {
           const asks = there.filter((d) => !leftDrafts(user).includes(d.id));
           const [files, apps] = await Promise.all([allLiveFiles(), listApps()]);
-          const welcome = files.find((g) => g.id === WELCOME_FILE && g.guest)?.actor;
           if (!live) return;
-          setOnHome(asks.some((d) => d.id === welcome));
           setDrafts(
             asks.map(({ id, app: did }) => {
               const app = apps.find((a) => a.bundleId === did);
@@ -76,17 +73,12 @@ export function GuestDrafts() {
   const one = ids.length === 1;
   const close = () => {
     leaveDrafts(user, ids);
-    void draftsAside(ids).then(over, failed);
-  };
-  /** Home shows its Welcome anew where that is one of these: it left it out till now (pages/Dashboard.tsx welcomeFile). */
-  const over = () => {
     setIds([]);
-    if (onHome && location.pathname === "/") location.reload();
   };
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
     void work()
-      .then(over, failed)
+      .then(() => setIds([]), failed)
       .finally(() => setBusy(false));
   };
   return (

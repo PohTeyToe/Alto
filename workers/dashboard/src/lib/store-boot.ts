@@ -18,11 +18,10 @@ export interface StoreBoot {
 const waiting = new Map<string, { cancel(): void; boot?: StoreBoot }>();
 
 /**
- * Only on Open, or for a file Home shows itself (`slot`: where its frame will be, so it needs no move, which not every
- * browser can). A failed install, a second click or a file picker left open must not leave hidden frames.
+ * Only on Open. A failed install, a second click or a file picker left open must not leave hidden frames.
  */
-export function startStoreBoot(did: string, slot?: HTMLElement): () => void {
-  if (!slot && typeof document.body.moveBefore !== "function") return () => {};
+export function startStoreBoot(did: string): () => void {
+  if (typeof document.body.moveBefore !== "function") return () => {};
   waiting.get(did)?.cancel();
   const item: { cancel(): void; boot?: StoreBoot } = { cancel };
   waiting.set(did, item);
@@ -67,7 +66,7 @@ export function startStoreBoot(did: string, slot?: HTMLElement): () => void {
     };
     frame.setOrigin(origin);
     frame.openBoot(`${origin}${BOOT_PATH}`, { allow: frameAllowFor(undefined, {}) });
-    (slot ?? document.body).append(iframe);
+    document.body.append(iframe);
   })().catch(cancel);
   return cancel;
 }

@@ -42,8 +42,7 @@ export function csp(apps: string, issuer?: string, broker?: string, formTo?: str
     "default-src 'self'",
     `script-src 'self' ${inline}${scripts ? ` ${scripts}` : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    // data: Welcome's font, in the page of a first visit (scripts/first-home.ts).
-    "font-src 'self' data:",
+    "font-src 'self'",
     // https: for account avatars (Google, GitHub, …); connect-src allows as much.
     "img-src 'self' data: blob: https:",
     // Install from URL fetches bundles from anywhere over https. Hosts are

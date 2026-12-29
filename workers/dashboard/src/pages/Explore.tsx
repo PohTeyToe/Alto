@@ -19,9 +19,11 @@ import { PlacesHere } from "../../explore/places";
 import type { App } from "../../explore/AppDetails";
 import { listApps, showOnHome } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
-import { standInKeys } from "../lib/public-apps";
+import { addedByPerson } from "../lib/first-open";
+import { FOR_GUESTS } from "../lib/public-apps";
 import { failed } from "../lib/say";
 import { signIn } from "../account/sign-in/sign-in";
+import { catalogEntry, storeApp } from "../apps/catalog/catalog";
 import { useStore } from "../apps/catalog/use-store";
 import type { Shown } from "../apps/catalog/ExploreInfo";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -47,10 +49,12 @@ export function Explore() {
   const { named, signInLabel } = useCloudSignIn();
   const store = useStore();
   const toHome = ({ did }: App) => {
-    // Off Home under what stands for it before it is here, or, hidden there since, under its own id.
-    void listApps()
-      .then((apps) => showOnHome([...standInKeys(did), ...(copyOf(apps, did) ? [copyOf(apps, did)!.id] : [])]))
-      .then(() => navigate("/"), failed);
+    void (async () => {
+      const app = copyOf(await listApps(), did) ?? (await storeApp(catalogEntry(FOR_GUESTS.find((e) => e.id === did)!)!));
+      // Theirs from now on, also when a link had brought it here; and back on Home, where they had hidden it.
+      await addedByPerson(app.id);
+      await showOnHome([app.id]);
+    })().then(() => navigate("/"), failed);
   };
   /** The app whose + someone signed out pressed: it says why it leaves for sign-in, before it does. */
   const [wanted, setWanted] = useState<App>();

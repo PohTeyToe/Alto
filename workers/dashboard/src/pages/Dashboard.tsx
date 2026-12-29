@@ -18,8 +18,7 @@ import {
 import { openMore } from "../shell/panels/more";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
-import { WelcomeCard } from "../shell/home/WelcomeCard";
-import { FileWidgets, WIDGET_SCALE, WIDGET_SIZES, type FileWidget, type WidgetState } from "../files/browser/FileWidgets";
+import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../files/browser/FileWidgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag } from "../shell/home/useHomeDrag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
@@ -30,14 +29,12 @@ import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
 import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../shell/tabs/tabs";
-import { PIN, WELCOME_FILE, addHomePin, downloadApp, firstHome, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
-import { prioritizeApp } from "../lib/pwa";
-import { startStoreBoot } from "../lib/store-boot";
+import { PIN, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, unwelcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../apps/fork/fork";
 import { personHere } from "../lib/person-here";
 import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAsked, useStoreAccess, type CatalogApp } from "../apps/catalog/catalog";
-import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
+import { BROWSE_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, mayListFiles, slotKeys, standInKeys } from "../lib/public-apps";
 import { mine } from "../lib/brought";
 import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../shell/home/home-sync";
 import { browseAt, openBrowse } from "../files/browser/open-browse";
@@ -47,7 +44,6 @@ import { useFiles } from "../files/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, accountNow, isUnread, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
-import { guestDraftsOn } from "../lib/guest";
 import { signIn, signingIn } from "../account/sign-in/sign-in";
 import type { Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
@@ -69,7 +65,7 @@ import {
   type ListingState,
   type HostName,
 } from "../lib/files";
-import { findOrCreateLiveFile, hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
+import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { showHome } from "../shell/home/first-picture";
 import { useHomeView } from "../shell/home/home-view";
@@ -111,18 +107,10 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
  * list of what can be removed: every app can (removeIcons).
  */
 const SHELL_KEYS = new Set([STORE_ID, ...Object.keys(SLOTS)]);
-/**
- * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Canvas and Stickies): their folders
- * here are public, so they are for everyone, not only for who has the store, and each entry is the catalog's. One is
- * there until the person has the app, which the first click adds. Removed, it stays off Home, and the store puts it back.
- */
-const starters = () => STARTERS.flatMap((raw) => catalogEntry(raw) ?? []);
-
 /** How long Home waits, the first time in a browser, to know whose it is, and for someone who signs in, what they have on it. Its icons show then all the same. */
 const [WHOSE_MS, THEIRS_MS] = [1_500, 3_000];
 /** The build draws Home into the page for a first visit (src/first-home.tsx), as it is while nobody knows yet whose it is. */
 const FIRST_PICTURE = !!import.meta.env.ALTO_FIRST_HOME;
-const FIRST_HOME = firstHome(CANVAS_ENTRY.id);
 
 /** Whether the person is on touch now (platform/browser/input-mode.ts): which gesture a toast names. */
 const touched = () => document.documentElement.dataset.input === "touch";
@@ -153,7 +141,7 @@ function withHidden(next: string[], saved: SavedHome, keep: (key: string) => boo
 export function Dashboard() {
   const [apps, setApps] = useState<Map<string, AppSummary> | null>(FIRST_PICTURE ? new Map() : null);
   /** Home's layout as last saved (`saved`, below, names its icons as they are now), and, while an icon is dragged, as the drag has it. */
-  const [keptHere, setSaved] = useState<SavedHome>({ order: [] });
+  const [kept, setSaved] = useState<SavedHome>({ order: [] });
   const view = useHomeView();
   const [dragged, setDragged] = useState<string[] | null>(null);
   /** The store's catalog, for the icons of its apps that aren't here (SLOTS). */
@@ -165,20 +153,11 @@ export function Dashboard() {
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
   /** The files and folders on Home (lib/apps.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
-  const [pinsHere, setPins] = useState<HomePin[]>([]);
+  const [pins, setPins] = useState<HomePin[]>([]);
   const [folders, setFolders] = useState<HostFolder[]>([]);
   /** What each file shown as a widget has to say under its frame (files/browser/FileWidgets.tsx): shown, or can't be. */
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
   const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
-  /** Welcome has no file yet, or one nobody changed (LiveFile.unmade), as Home was first read: its card has the board's picture (shell/home/WelcomeCard.tsx) until the frame is over it. */
-  const [pictured, setPictured] = useState<boolean | undefined>(FIRST_PICTURE || undefined);
-  const welcomeShown = widgetStates[FIRST_HOME.pin.key] === "shown";
-  useEffect(() => {
-    if (!welcomeShown) return;
-    // The frame comes in over 400 ms (FileWidgets.tsx).
-    const t = setTimeout(() => setPictured(false), 500);
-    return () => clearTimeout(t);
-  }, [welcomeShown]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   /** Apps being removed (lib/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
   const { removing, failure: removeFailure } = useRemovals();
@@ -252,17 +231,14 @@ export function Dashboard() {
   }, []);
   const late = waited >= (signing || account === "signed-in" ? THEIRS_MS : WHOSE_MS);
   const begun = settled || late;
-  // Still not known whose: it looks as a guest's will, so nothing moves for one. None of it is kept, so nothing on it can be moved or taken off, and Welcome doesn't start, until it is.
-  const asGuest = late && !settled && !signing && account !== "signed-in" && !keptHere.order.length && !pinsHere.length;
-  const kept = asGuest ? FIRST_HOME : keptHere;
-  const pins = asGuest ? [FIRST_HOME.pin] : pinsHere;
-  // A signed-out Home starts with Welcome, a Canvas board with a few things to try: once (lib/apps.ts welcomeHome).
+  // Still not known whose: it looks as a guest's will, so nothing moves for one. Nothing on it can be moved or taken off until it is.
+  const asGuest = late && !settled && !signing && account !== "signed-in" && !kept.order.length && !pins.length;
   useEffect(() => {
     if (unknown) return;
     void (async () => {
       const now = accountNow();
       if (guest) {
-        if (await welcomeHome(CANVAS_ENTRY.id)) await readHome.current();
+        if (await unwelcomeHome()) await readHome.current();
       } else if (now.status === "signed-in") {
         // Their first time in this browser: their Home and the store come from the account.
         if (!(await homeHere(now.user.id))) {
@@ -291,7 +267,6 @@ export function Dashboard() {
           setPins(pinned);
           setApps(new Map(list.map((a) => [a.id, a])));
           setLiveFiles(all);
-          setPictured((was) => was ?? !all.some((f) => f.id === WELCOME_FILE && !f.unmade));
           setHidden(hide);
         },
         (e: Error) => {
@@ -551,14 +526,6 @@ export function Dashboard() {
     const id = icons.get(key)?.appId;
     return id ? apps?.get(id) : undefined;
   };
-  // Signed out (or where there is no sign-in), Home starts with the apps everyone gets: each until the person has it.
-  // One they removed is off Home (`off`, below).
-  const first = apps && (guest || asGuest) ? starters().filter((e) => !copyOf(homeApps, e.id) && !leaving(e.id)) : [];
-  for (const e of first) {
-    const key = starterKey(e.id);
-    notHere.set(key, e);
-    icons.set(key, { key, name: e.name, icon: e.icon, appKey: e.id, description: e.description, open: () => openFromStore(e) });
-  }
   // Files and folders on Home (Browse's Add to Home; lib/apps.ts HomePin), each an icon as an app's: a file's is that
   // of its kind, a folder's is a folder. Shown as a widget (its menu's View as), one says more: where a
   // file is and when it was opened, or what a folder holds (HomeSheets.tsx AppGrid).
@@ -567,44 +534,22 @@ export function Dashboard() {
   const pinName = (pin: Pick<HomePin, "name">) => fileName(pin.name) ?? "File";
   const isPinned = (pin: HomePin) => (f: HomeFile) => f.key === pin.id || f.liveFile?.id === pin.id;
   /**
-   * What a file or a folder on Home opens: a file's tab, or for a folder Browse at a path (openBrowse). A file's is its own, in its app; Welcome isn't made until its first open,
-   * which adds Canvas as Canvas's own first open does, and Canvas draws the board (apps/canvas/src/welcome.ts). A
+   * What a file or a folder on Home opens: a file's tab, or for a folder Browse at a path (openBrowse). A file's is its own, in its app; a
    * folder's is Browse's, in the folder its address names (apps/browse/src/main.tsx placeAt).
    */
   async function pinTab(pin: HomePin): Promise<OpenAt | undefined> {
     if (pin.kind === "folder") return openBrowse(browseAt(pin.host ?? "", pin.id));
-    const f = await pinnedFile(pin);
-    return { id: f ? await openHomeFile(f) : (await welcomeFile(pin)).id };
+    return { id: await openHomeFile(await pinnedFile(pin)) };
   }
-  /** One of the store's apps everyone gets (lib/public-apps.ts): its copy here, or added as its first open adds it. */
-  const appFor = async (entry: { id: string }) => copyOf(homeApps, entry.id) ?? (await storeApp(catalogEntry(entry)!));
-  /** The file a pin stands for, among the person's files as Home has them, or as its host lists it now (findFile: it throws while that host doesn't answer). None: it is gone, or it is Welcome before its first open. */
-  const pinnedFile = async (pin: HomePin) => files.find(isPinned(pin)) ?? (await findFile(pin.id));
-  /** Welcome's file, made when it isn't yet: only Welcome is on Home before its file is. Any other pin whose file is gone says so. */
-  async function welcomeFile(pin: HomePin): Promise<LiveFile> {
-    if (pin.id !== WELCOME_FILE) throw new Error(`${pinName(pin)} is gone. Its menu takes it off Home.`);
-    // What a visitor waits for: Alto's own offline downloads begin once it shows (sandbox.ts reveal).
-    prioritizeApp(CANVAS_ENTRY.id);
-    const file = await findOrCreateLiveFile(await appFor(CANVAS_ENTRY), (all) => all.find((g) => g.id === WELCOME_FILE), { id: WELCOME_FILE, from: "new", title: pin.name, ...(guestDraftsOn() && { unmade: true as const }) });
-    if (file.guest && accountNow().status === "signed-in") throw new Error(`${pinName(pin)} is a draft made here before you signed in. Alto asks whether it's yours.`);
-    return file;
+  /** The file a pin stands for, among the person's files as Home has them, or as its host lists it now (findFile: it throws while that host doesn't answer). One that is gone says so. */
+  async function pinnedFile(pin: HomePin): Promise<HomeFile> {
+    const f = files.find(isPinned(pin)) ?? (await findFile(pin.id));
+    if (!f) throw new Error(`${pinName(pin)} is gone. Its menu takes it off Home.`);
+    return f;
   }
-  /**
-   * What a file runs as when Home shows it itself, as a widget (files/browser/FileWidgets.tsx; lib/files.ts fileShown).
-   * Only Welcome, on a Home that starts with it, brings its app, Canvas, and not once the person has removed that.
-   */
-  async function pinShown(pin: HomePin, box: HTMLElement): Promise<{ appId: string; liveFile: LiveFile }> {
+  /** What a file runs as when Home shows it itself, as a widget (files/browser/FileWidgets.tsx; lib/files.ts fileShown). */
+  async function pinShown(pin: HomePin): Promise<{ appId: string; liveFile: LiveFile }> {
     const f = await pinnedFile(pin);
-    if (!f) {
-      if (!copyOf(homeApps, CANVAS_ENTRY.id) && (leaving(CANVAS_ENTRY.id) || saved.hidden?.includes(starterKey(CANVAS_ENTRY.id)))) throw new Error("Canvas was removed.");
-      // Its sandbox starts beside the download, as at a press on Open (apps/catalog/catalog.ts openStoreApp).
-      const cancel = copyOf(homeApps, CANVAS_ENTRY.id) ? () => {} : startStoreBoot(CANVAS_ENTRY.id, box);
-      const liveFile = await welcomeFile(pin).catch((e: unknown) => {
-        cancel();
-        throw e;
-      });
-      return { appId: liveFile.app, liveFile };
-    }
     if (f.install) throw new Error(`${pinName(pin)}'s app isn't here.`);
     return fileShown(f);
   }
@@ -637,8 +582,8 @@ export function Dashboard() {
       continue;
     }
     const f = files.find(isPinned(pin));
-    // Its app: the file's, or before the file is made (Welcome) the one here or the store's entry, for its name and icon.
-    const app = f?.app ?? (pin.app ? (copyOf(homeApps, pin.app) ?? starters().find((e) => firstPartyDids(e.id).includes(pin.app!))) : undefined);
+    // Its app: the file's, or until its host lists it the one here or the store's entry, for its name and icon.
+    const app = f?.app ?? (pin.app ? (copyOf(homeApps, pin.app) ?? STARTERS.flatMap((raw) => catalogEntry(raw) ?? []).find((e) => firstPartyDids(e.id).includes(pin.app!))) : undefined);
     const what = app ? `${app.name} file` : "File";
     icons.set(pin.key, {
       key: pin.key,
@@ -649,14 +594,14 @@ export function Dashboard() {
       running: !!f?.liveFile && tabs.includes(f.liveFile.id),
       description: f ? `${what} · ${fileLocation(f)}` : what,
       open: () => openPin(pin),
-      ...(pin.view && { widget: { size: pin.view, state: widgetStates[pin.key], ...(pictured && pin.id === WELCOME_FILE && { picture: <WelcomeCard scale={WIDGET_SCALE[pin.view]} /> }) } }),
+      ...(pin.view && { widget: { size: pin.view, state: widgetStates[pin.key] } }),
     });
   }
   // One of SLOTS that isn't here is the store's, for its members, until the first click adds it. Browse's entry is
-  // everyone's (lib/public-apps.ts), signed in or not.
+  // for everyone signed in (lib/public-apps.ts): signed out, Home starts with nothing on it.
   for (const [key, did] of apps ? Object.entries(SLOTS) : []) {
     if (icons.has(key) || leaving(did)) continue;
-    const entry = (store ? catalog?.find((c) => standInKeys(c.id).includes(key)) : undefined) ?? (key === "browse" ? catalogEntry(BROWSE_ENTRY) : undefined);
+    const entry = (store ? catalog?.find((c) => standInKeys(c.id).includes(key)) : undefined) ?? (key === "browse" && !guest && !asGuest ? catalogEntry(BROWSE_ENTRY) : undefined);
     if (!entry) continue;
     notHere.set(key, entry);
     icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, description: entry.description, open: () => openFromStore(entry) });
@@ -751,7 +696,7 @@ export function Dashboard() {
   // The files shown as widgets where Home's grid has them now: not in the list, which shows icons.
   const fileWidgets: FileWidget[] =
     apps && !waiting && !asGuest && view.show === "grid"
-      ? pins.flatMap((pin) => (pin.kind === "file" && pin.view && layout.includes(pin.key) ? [{ key: pin.key, size: pin.view, show: (box: HTMLElement) => pinShown(pin, box) }] : []))
+      ? pins.flatMap((pin) => (pin.kind === "file" && pin.view && layout.includes(pin.key) ? [{ key: pin.key, size: pin.view, show: () => pinShown(pin) }] : []))
       : [];
   // A drag moves an icon, or all the picked ones when it is one of them; a touch held still on an app opens its menu.
   const drag = useHomeDrag({

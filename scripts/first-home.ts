@@ -1,25 +1,24 @@
 // Home in the page of a first visit. dist/first-home.html is index.html with Home already in it, as the shell's own
 // components draw it (workers/dashboard/src/first-home.tsx); the Worker answers a browser with it that has no sign-in
 // (workers/dashboard/worker.ts firstHome). Every build draws it, so nobody keeps a copy of anything: Home in each look,
-// the rules it uses of the shell's own stylesheet, and its icons. The whole stylesheet comes after it, so on a slow line
+// and the rules it uses of the shell's own stylesheet. The whole stylesheet comes after it, so on a slow line
 // Home shows some seconds before the shell's scripts and styles are here. Over it is Welcome
 // (workers/dashboard/src/shell/home/Welcome.tsx), opened right after Home is drawn, so the first picture has both.
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { brotliCompressSync } from "node:zlib";
 import postcss, { type AtRule } from "postcss";
 import { scriptHash } from "../workers/dashboard/csp.ts";
-import { appIcons } from "./app-icons.ts";
 import { build, type Plugin, type Rolldown } from "vite";
 
 const LOOKS = [
   { name: "phone", width: 390 },
   { name: "desk", width: 1440 },
 ];
-type Drawn = { html: string; script: string; welcome: string; welcomeScript: string; font: { name: string; file: string }; icons: string[] };
+type Drawn = { html: string; script: string; welcome: string; welcomeScript: string };
 
 /** The shell's modules for Node: what a store gives a component is what it gives the server, and an open popup is nowhere. */
 const forNode: Plugin = {
@@ -97,18 +96,14 @@ export function rulesFor(css: string, html: string): string {
 const OWN_CSS = `#first{position:fixed;inset:0;z-index:1}#first [aria-busy]{opacity:.5}#first~#root{visibility:hidden}`;
 /** Welcome where no script runs: its words and Sign in, which are plain HTML. */
 const NO_SCRIPT = `<noscript><style>#welcome{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;height:fit-content;padding:0}#welcome :is([type=submit],[data-close]){display:none}</style></noscript>`;
-/** The Welcome board's font comes after the picture, in the page too, and its words wait for it: in another they would stand elsewhere. The link to the stylesheet comes last, so it says that the whole font is there. */
-const FONT_CSS = `#first:not(:has(~link)) [data-welcome] *{color:transparent!important}`;
-
 export function firstHome(): Plugin {
   let root = "";
-  let publicDir = "";
   let define: Record<string, unknown> = {};
   return {
     name: "alto-first-home",
     apply: "build",
     configResolved(config) {
-      ({ root, publicDir, define = {} } = config);
+      ({ root, define = {} } = config);
     },
     generateBundle: {
       // After Vite's own plugins have added index.html to the bundle.
@@ -136,26 +131,15 @@ export function firstHome(): Plugin {
             return JSON.parse(stdout) as Drawn;
           };
           const drawn = await Promise.all(LOOKS.map(draw));
-          const { script, welcome, welcomeScript, font, icons } = drawn[0]!;
-          const files = appIcons(publicDir);
-          const inPage = (html: string) =>
-            icons.reduce((all, icon) => {
-              // The shell says an icon's whole address.
-              const src = new RegExp(`src="(?:https://alto-os\\.com)?${icon.replaceAll(".", "\\.")}"`, "g");
-              if (!src.test(all)) throw new Error(`first-home: ${icon} isn't on Home`);
-              return all.replace(src, `src="data:image/svg+xml;base64,${readFileSync(files.get(icon) ?? join(publicDir, icon)).toString("base64")}"`);
-            }, html);
-          const file = bundle[font.file.slice(1)];
-          if (file?.type !== "asset") throw new Error(`first-home: the shell has no ${font.file}`);
-          const face = `@font-face{font-family:"${font.name}";src:url("data:font/woff2;base64,${Buffer.from(file.source).toString("base64")}");font-weight:100 900;font-display:block}`;
+          const { script, welcome, welcomeScript } = drawn[0]!;
           // What a part that loads later leaves in its place is for a server that goes on: nothing here does.
-          const pages = drawn.map((d) => inPage(d.html).replace(/<template\b[^>]*><\/template>|<!--.*?-->/g, ""));
-          const rules = rulesFor(css, welcome + pages.join("")) + OWN_CSS + FONT_CSS;
+          const pages = drawn.map((d) => d.html.replace(/<template\b[^>]*><\/template>|<!--.*?-->/g, ""));
+          const rules = rulesFor(css, welcome + pages.join("")) + OWN_CSS;
           // Keep the integrity checked React preload ahead of the inline stylesheet.
           const page = index
             .replace(link[0], "")
             .replace("</head>", () => `<style>${rules}</style></head>`)
-            .replace('<div id="root"></div>', () => `${pages.map((html, i) => `<template data-first="${LOOKS[i]!.name}">${html}</template>`).join("")}<div id="root"></div><script data-first-home>${script}</script>${welcome}${NO_SCRIPT}<script data-first-home>${welcomeScript}</script><style data-first-font>${face}</style>${link[0]}`);
+            .replace('<div id="root"></div>', () => `${pages.map((html, i) => `<template data-first="${LOOKS[i]!.name}">${html}</template>`).join("")}<div id="root"></div><script data-first-home>${script}</script>${welcome}${NO_SCRIPT}<script data-first-home>${welcomeScript}</script>${link[0]}`);
           if (!page.includes("data-first-home") || !page.includes("</head>")) throw new Error("first-home: index.html needs a head and root");
           // The Worker can read the hashes with the shell's preloads without fetching the uncompressed Home.
           const hashes = (await Promise.all([script, welcomeScript].map(scriptHash))).join(" ");

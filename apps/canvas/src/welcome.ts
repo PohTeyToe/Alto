@@ -1,5 +1,5 @@
-// The board a signed-out Home starts with: Alto's Home has a Canvas file called Welcome on it, under one id
-// (workers/dashboard/src/lib/apps.ts WELCOME_FILE), and the first time that file opens in a browser that has nothing
+// The board a signed-out Home started with until Dec 28, 2026, for whoever has it still: a Canvas file called Welcome,
+// under one id (workers/dashboard/src/lib/apps.ts WELCOME_FILE), and the first time that file opens in a browser that has nothing
 // kept for it, this is the board. It gives someone who has just arrived a few things to try, in the board's own items, so
 // every part of it can be moved, changed or removed: after that it is the person's board as any other.
 import { addItems, DEFAULTS, itemOf, type Item, type State } from "../backend/src/board";

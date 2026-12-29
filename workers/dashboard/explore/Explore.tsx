@@ -107,7 +107,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   function open(app?: App) {
     // In the shell, signed in: the app is added right here, and one that is here opens.
     if (app && shell?.store) return shell.store.has(app) ? shell.store.open(app) : shell.store.add(app);
-    // Canvas, Stickies and Browse work signed out, on Home as a guest's: their Add goes there, not to sign-in.
+    // Canvas, Stickies and Browse work signed out: their Add puts them on Home, with no sign-in.
     if (app && GUEST_APPS.has(app.did)) return shell ? shell.toHome(app) : go(HOME);
     if (shell?.member) return go(HOME);
     if (app && shell) return shell.needsAccount(app);

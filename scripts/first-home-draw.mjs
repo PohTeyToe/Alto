@@ -53,5 +53,5 @@ for (const [name, value] of Object.entries(window)) Object.defineProperty(global
 Object.assign(globalThis, { window: globalThis, self: globalThis, top: globalThis, parent: globalThis });
 document.documentElement.dataset.theme = scheme;
 
-const { draw, script, welcome, welcomeScript, font, icons } = await import(pathToFileURL(bundle).href);
-process.stdout.write(JSON.stringify({ html: await draw(), script, welcome, welcomeScript, font, icons }), () => process.exit());
+const { draw, script, welcome, welcomeScript } = await import(pathToFileURL(bundle).href);
+process.stdout.write(JSON.stringify({ html: await draw(), script, welcome, welcomeScript }), () => process.exit());

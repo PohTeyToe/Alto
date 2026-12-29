@@ -14,7 +14,6 @@ import {
   onAppsChanged,
   sourceLabel,
   updateApp,
-  WELCOME_FILE,
   type AppSummary,
   type InstalledApp,
   type VerifiedSummary,
@@ -1081,7 +1080,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
 function OpenInSafari({ id, live }: { id: string; live?: LiveFile["live"] }) {
   const address = fileAddress(id);
   const link = linkedPage(launchLinks.get(id)) ?? (live ? liveFileUrl(location.origin, live.id, live.key) : address && location.origin + address);
-  const detail = link ? "" : id === WELCOME_FILE ? "In Safari, choose Continue as guest, then tap Welcome on Home." : "Files saved only in this window stay here.";
+  const detail = link ? "" : "Files saved only in this window stay here.";
   return (
     <>
       <p>This window can't run Alto apps. {detail}</p>

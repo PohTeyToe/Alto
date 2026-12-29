@@ -6,13 +6,11 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { Layout } from "./Layout";
 import { Dashboard } from "./pages/Dashboard";
-import { FONT, WELCOME_FONT_FILE, WELCOME_ROOM, welcomeView } from "./shell/home/WelcomeCard";
 import { loadAccount } from "./lib/cloud";
 import { Welcome } from "./shell/home/Welcome";
 import { showFirst } from "./first-home-page";
 import { WELCOME_KEY, showWelcome } from "./welcome-page";
 import { LEAVING_MS } from "./account/sign-in/sign-in";
-import { FOR_GUESTS } from "./lib/public-apps";
 
 /** The page's markup, in the look the stand-ins of the browser's own say (scripts/first-home.ts). */
 export async function draw(): Promise<string> {
@@ -30,10 +28,7 @@ export async function draw(): Promise<string> {
 }
 
 /** The page's own script, which shows it. */
-export const script = `(${showFirst})(${welcomeView}, ${JSON.stringify(WELCOME_ROOM)}, ${JSON.stringify(WELCOME_KEY)});`;
+export const script = `(${showFirst})(${JSON.stringify(WELCOME_KEY)});`;
 /** The dialog over Home until it is answered, the same in every look, and the script that says who sees it. */
 export const welcome = renderToString(<Welcome />);
 export const welcomeScript = `(${showWelcome})(${JSON.stringify(WELCOME_KEY)}, ${LEAVING_MS});`;
-export const font = { name: FONT, file: WELCOME_FONT_FILE };
-/** The icons on it, which the page has in itself. */
-export const icons = FOR_GUESTS.map((e) => `/apps/${e.icon}`);

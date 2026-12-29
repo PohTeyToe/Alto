@@ -26,7 +26,7 @@ pnpm dev
 
 Open [Alto](http://localhost:10031) or [the docs](http://localhost:10031/docs). To open apps, also run `pnpm sandbox` in a second terminal. It serves the sandbox on port 10032.
 
-Signing in to a local Alto works for the team only for now. Signed out, you can use Canvas and Stickies on Home. Their data stays in this browser.
+Signing in to a local Alto works for the team only for now. Signed out, you can add Canvas and Stickies from Explore. Their data stays in this browser.
 
 ### Run one app
 

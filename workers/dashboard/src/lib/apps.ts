@@ -981,7 +981,6 @@ export async function setAppsOrder(ids: readonly string[], store: boolean): Prom
   const all = [
     ...new Set([
       ...apps.map((a) => keyOf(a.id)),
-      ...STARTERS.filter((e) => !copyOf(apps, e.id)).map((e) => starterKey(e.id)),
       ...pins.map((p) => p.key),
       ...(store ? Object.keys(SLOTS) : ["browse"]),
       ...(saved.away ?? []).map((a) => a.key),
@@ -1028,10 +1027,7 @@ const WELCOMED_KEY = "home-welcomed";
 /** What the key of a file's or a folder's icon on Home begins with. */
 export const PIN = "pin:";
 export const pinKey = (pin: Pick<HomePin, "kind" | "id" | "host">) => (pin.kind === "file" ? `${PIN}file:${pin.id}` : `${PIN}folder:${pin.host}:${pin.id}`);
-/**
- * The Welcome board a signed-out Home starts with (welcomeHome): a Canvas file on this device under this id, which
- * Canvas draws the first time it opens (apps/canvas/src/welcome.ts names the same id). No file is made until then.
- */
+/** The id of Welcome, a Canvas board (apps/canvas/src/welcome.ts) a signed-out Home started with until Dec 28, 2026 (unwelcomeHome). */
 export const WELCOME_FILE = "welcome";
 
 const pinsOf = (kept: unknown): HomePin[] => (Array.isArray(kept) ? (kept as HomePin[]) : []);
@@ -1084,27 +1080,19 @@ export async function forgetFavorites(): Promise<void> {
 export const setHomePinView = (key: string, view: HomePin["view"]) =>
   changePins((pins) => pins.map((p) => (p.key === key ? { ...p, view } : p)));
 
-/** What a signed-out Home starts with: Welcome, a file of the app `app`, and where it and the first apps stand. */
-export function firstHome(app: string): { pin: HomePin; order: string[] } {
-  const pin: HomePin = { key: pinKey({ kind: "file", id: WELCOME_FILE }), kind: "file", id: WELCOME_FILE, name: "Welcome", app, view: "medium" };
-  return { pin, order: [pin.key, ...STARTERS.map((e) => starterKey(e.id))] };
-}
-
 /**
- * A signed-out Home starts with Welcome, first among its icons and shown as a medium widget, so the board that says
- * what Alto is can be read on Home itself: once per browser, so one taken off Home stays off, and one made an icon
- * stays an icon. The apps it starts with have their places from then on too, where nothing has one yet: each keeps its
- * own once it is here (iconNames), and what comes later goes after them. `app`: Canvas's DID, whose file it is. Whether it put anything there.
+ * Takes Welcome off a signed-out Home that started with it, once, so one put back stays. Its file, where one was made,
+ * is still in Library: they may have drawn on it. Whether it took it off. This can go Jan 28, 2027.
  */
-export async function welcomeHome(app: string): Promise<boolean> {
+export async function unwelcomeHome(): Promise<boolean> {
   const tx = await transaction(META, "readwrite");
   const meta = tx.objectStore(META);
-  if (await req(meta.get(WELCOMED_KEY))) return false;
-  const { pin, order: first } = firstHome(app);
-  const order = ((await req(meta.get(ORDER_KEY))) as string[] | undefined) ?? [];
-  meta.put([...pinsOf(await req(meta.get(PINS_KEY))).filter((p) => p.key !== pin.key), pin], PINS_KEY);
-  meta.put(order.length ? [pin.key, ...order.filter((k) => k !== pin.key)] : first, ORDER_KEY);
-  meta.put(true, WELCOMED_KEY);
+  if (!(await req(meta.get(WELCOMED_KEY)))) return false;
+  const key = pinKey({ kind: "file", id: WELCOME_FILE });
+  const order = await req(meta.get(ORDER_KEY));
+  meta.put(pinsOf(await req(meta.get(PINS_KEY))).filter((p) => p.key !== key), PINS_KEY);
+  if (Array.isArray(order)) meta.put((order as string[]).filter((k) => k !== key), ORDER_KEY);
+  meta.delete(WELCOMED_KEY);
   await done(tx);
   notifyAppsChanged();
   return true;
