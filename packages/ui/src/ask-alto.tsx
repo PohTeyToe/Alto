@@ -1,12 +1,12 @@
 // Ask Alto, an assistant's chat (assistant.ts), after aiellie.apps' Decks (its chat.tsx): a bubble in the window's lower
-// right corner, and once it is pressed a card there with what was said and a field to write in. What is said is the
+// right corner, and once it is pressed a card of glass there, after Registry's Chat panel: its eyes over the chat's name, what was said in bubbles, and a field to write in. What is said is the
 // assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile. What
 // it is about, what to ask it first and what an "@" offers are the app's (Pages, Registry, Baseline, Design), and it goes by
 // the app's name, as Alto's own assistant beside it is the one called Ask Alto. An app that says `more` has the whole of it: the
 // chats from before in its title's menu, a menu of how it answers, and a card that is dragged anywhere, by its edges to another size, or is a panel beside the page.
 import { alto } from "@alto-os/sdk";
 import { Add01Icon, ArrowDownRight01Icon, ArrowUp02Icon, BrainIcon, Cancel01Icon, CpuIcon, Delete02Icon, HandGrabIcon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, PictureInPictureOnIcon, PreferenceHorizontalIcon, SidebarRightIcon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
-import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { isBusy, nameOfChat, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
 import { agoShort } from "./ago";
 import { assistantLook, MAKERS, MODELS, setAssistantLook, THINKING, useAssistantLook, type AssistantLook } from "./assistant-look";
@@ -14,8 +14,7 @@ import { ACCEPT, attach } from "./attach";
 import { canDictate, dictate } from "./dictate";
 import { errorText } from "./error-text";
 import { commitFirst, composing, escapes } from "./keys";
-import { AgentDots, ComposerFiles, cx, Icon, IconButton, Item, keep, Line, Menu, Notice, PanelSize, ShimmerText, StripeMeter, Sub, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
-import { AltoLogo } from "./kit/logos";
+import { AgentDots, Bubbles, ComposerFiles, cx, Glass, Icon, IconButton, Item, keep, Line, Menu, Notice, PanelSize, StripeMeter, Sub, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
 import { Float, linkIcon, menuKey, useAt, type SignRow } from "./kit/sign-menu";
 import { useFoot } from "./use-foot";
 import "./ask-alto.css";
@@ -91,6 +90,7 @@ export const AskAlto = memo(function AskAlto({ assistant, app, about, starts, pl
     assistant.set({ open: false });
   };
   const moved = loose && !!at;
+  const minimize = <IconButton icon={docked ? Cancel01Icon : MinusSignIcon} label={docked ? "Close" : "Minimize"} side={docked ? "bottom" : "top"} onClick={(e) => away(!e.detail)} />;
   const px = (n?: number) => n && `${n}px`;
   const style = docked ? { "--panel-width": px(more!.panel!.width) } : loose && { "--chat-right": px(at?.right), "--chat-bottom": px(at?.bottom), "--chat-width": px(width), "--chat-height": px(height) };
   return (
@@ -107,23 +107,23 @@ export const AskAlto = memo(function AskAlto({ assistant, app, about, starts, pl
         away(true);
       }}
     >
-      {more ? (
-        <header className="chat-head is-whole" {...(loose && drag.head)}>
-          <IconButton icon={docked ? Cancel01Icon : MinusSignIcon} label={docked ? "Close" : "Minimize"} side={docked ? "bottom" : "top"} onClick={(e) => away(!e.detail)} />
-          {more.panel && <IconButton icon={docked ? PictureInPictureOnIcon : SidebarRightIcon} label={docked ? "Float over the page" : "Open as panel"} side={docked ? "bottom" : "top"} onClick={() => setAssistantLook({ panel: !docked })} />}
-          <Chats assistant={assistant} />
-          {busy && <span className="spin chat-spin" role="status" aria-label="Working" />}
+      <Glass frosted className="chat-ground">
+        {null}
+      </Glass>
+      <header className="chat-head" {...(loose && drag.head)}>
+        <div>
+          {more ? !docked && minimize : said && <IconButton icon={PencilEdit02Icon} label="New chat" side="top" onClick={() => assistant.clear()} />}
+          {more?.panel && <IconButton icon={docked ? PictureInPictureOnIcon : SidebarRightIcon} label={docked ? "Float over the page" : "Open as panel"} side={docked ? "bottom" : "top"} onClick={() => setAssistantLook({ panel: !docked })} />}
+        </div>
+        <div className="chat-who">
+          <AgentDots label={app} size={40} looking={busy} />
+          {more ? <Chats assistant={assistant} /> : <span className="chat-name">{name}</span>}
+        </div>
+        <div>
           {loose && <IconButton icon={HandGrabIcon} label="Drag to move" side="top" className="chat-grip" onKeyDown={drag.step} />}
-        </header>
-      ) : (
-        <header className="chat-head">
-          <Icon name={AltoLogo} size={18} />
-          <span className="chat-title">{name}</span>
-          {busy && <span className="spin chat-spin" role="status" aria-label="Working" />}
-          {said && <IconButton icon={PencilEdit02Icon} label="New chat" side="top" onClick={() => assistant.clear()} />}
-          <IconButton icon={MinusSignIcon} label="Minimize" side="top" onClick={(e) => away(!e.detail)} />
-        </header>
-      )}
+          {(!more || docked) && minimize}
+        </div>
+      </header>
       <Messages assistant={assistant} about={about} starts={starts} />
       <Composer assistant={assistant} app={app} placeholder={placeholder} useOffers={useOffers} more={more} moved={moved} />
       {docked && <PanelSize name={name} width={more!.panel!.width} usually={PANEL} most={more!.panel!.most} onWidth={(wide) => setAssistantLook({ wide })} />}
@@ -134,7 +134,7 @@ export const AskAlto = memo(function AskAlto({ assistant, app, about, starts, pl
 
 /** The least there is between the card and the page's edge, and the least it can be made. */
 const GAP = 8;
-const LEAST = { width: 300, height: 220 };
+const LEAST = { width: 300, height: 260 };
 /** What it is sized by: its sides and its corners, each named by the sides it moves. */
 const EDGES = ["n", "e", "s", "w", "ne", "se", "sw", "nw"] as const;
 
@@ -302,24 +302,19 @@ function Options({ menu, moved }: { menu?: ReactNode; moved: boolean }) {
   );
 }
 
-/** The messages, at the newest words for as long as the person doesn't scroll away from them. With none yet, what to ask first. */
+/** The messages, at the newest words for as long as the person doesn't scroll away from them, going under the head and the field. With none yet, what to ask first. */
 function Messages({ assistant, about, starts }: { assistant: Assistant } & Pick<Words, "about" | "starts">) {
   const turns = useAssistant(assistant, (a) => a.turns);
   const box = useRef<HTMLDivElement>(null);
   // A long answer is drawn a moment after its words came (markdown.tsx).
   const foot = useFoot(box, 24);
+  const writing = useWriting(turns);
   useEffect(() => void markdown(), []);
   return (
     <div ref={box} className="chat-scroll" {...foot.handlers}>
-      {turns.length ? (
-        <div className="chat-messages" role="log" aria-label="Messages" aria-busy={turns.some(isBusy)}>
-          {turns.map((t) => (
-            <Said key={t.id} assistant={assistant} turn={t} last={t === turns.at(-1)} />
-          ))}
-        </div>
-      ) : (
-        <div className="chat-welcome">
-          <p>{about}</p>
+      <div className="chat-messages" aria-busy={turns.some(isBusy)}>
+        <Bubbles label="Messages" messages={turns.length ? turns.flatMap((t) => saidIn(assistant, t, t === turns.at(-1))) : [{ id: "about", text: about }]} typing={writing} />
+        {!turns.length && (
           <div className="chat-starts" role="group" aria-label="Things to ask">
             {starts.map((words) => (
               <button key={words} type="button" className="chat-start" onMouseDown={keep} onClick={() => assistant.set({ words })}>
@@ -327,16 +322,14 @@ function Messages({ assistant, about, starts }: { assistant: Assistant } & Pick<
               </button>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
 
-/** A message and its answer. `last`: nothing was said after it, so what it offers to do next can be done. */
-const Said = memo(function Said({ assistant, turn, last }: { assistant: Assistant; turn: Turn; last: boolean }) {
-  const { id, words, files, parts, state, error } = turn;
-  const busy = isBusy(turn);
+/** A message and its answer, in bubbles, with what isn't said between them: files, what it did, how it ended. `last`: nothing was said after it, so what it offers to do next can be done. */
+function saidIn(assistant: Assistant, { id, words, files, parts, state, error }: Turn, last: boolean): ComponentProps<typeof Bubbles>["messages"] {
   // What it did, one after another, is one list.
   const pieces: (Part | Part[])[] = [];
   for (const part of parts) {
@@ -344,49 +337,66 @@ const Said = memo(function Said({ assistant, turn, last }: { assistant: Assistan
     if ("did" in part && Array.isArray(before)) before.push(part);
     else pieces.push("did" in part ? [part] : part);
   }
-  return (
-    <div className="chat-turn">
-      {files && <ComposerFiles files={files.map(chipOf)} />}
-      {words && <p className="chat-said">{words}</p>}
-      <div className="chat-answer">
-        {pieces.map((piece, i) =>
-          Array.isArray(piece) ? (
-            <Trace key={i}>
-              {piece.map((p, n) => "did" in p && <TraceStep key={n} icon={p.failed ? undefined : Tick02Icon} title={p.did} status={p.failed ? "failed" : undefined} />)}
-            </Trace>
-          ) : (
-            "text" in piece && <Words key={i} text={piece.text} />
-          ),
-        )}
-        {busy && <Now parts={parts} />}
-        {state === "stopped" && <p className="chat-quiet">Stopped</p>}
-        {state === "cut" && (
-          <div className="chat-more">
-            <p className="chat-quiet">It ran out of room before it was done.</p>
-            {last && (
-              <button type="button" className="outline-btn" onClick={() => assistant.send("Go on")}>
-                Go on
-              </button>
-            )}
-          </div>
-        )}
-        {error && (
-          <Notice
-            tone="problem"
-            title={error.message}
-            action={
-              ["not-configured", "denied", "over-limit"].includes(error.code)
-                ? { label: "Open Settings", run: () => void alto.openSettings().catch(() => {}) }
-                : last && error.code !== "no-shell"
-                  ? { label: "Try again", run: () => assistant.again(id) }
-                  : undefined
-            }
-          />
-        )}
-      </div>
-    </div>
-  );
-});
+  const said: ComponentProps<typeof Bubbles>["messages"] = [];
+  if (files) said.push({ id: `${id} files`, mine: true, plain: true, text: <ComposerFiles files={files.map(chipOf)} /> });
+  if (words) said.push({ id, mine: true, text: <span className="chat-said">{words}</span> });
+  pieces.forEach((piece, i) => {
+    if (Array.isArray(piece))
+      said.push({
+        id: `${id} ${i}`,
+        plain: true,
+        text: <Trace>{piece.map((p, n) => "did" in p && <TraceStep key={n} icon={p.failed ? undefined : Tick02Icon} title={p.did} status={p.failed ? "failed" : undefined} />)}</Trace>,
+      });
+    else if ("text" in piece && piece.text.trim()) said.push({ id: `${id} ${i}`, text: <Words text={piece.text} /> });
+  });
+  if (state === "stopped") said.push({ id: `${id} end`, plain: true, text: <p className="chat-quiet">Stopped</p> });
+  if (state === "cut")
+    said.push({
+      id: `${id} end`,
+      plain: true,
+      text: (
+        <div className="chat-more">
+          <p className="chat-quiet">It ran out of room before it was done.</p>
+          {last && (
+            <button type="button" className="outline-btn" onClick={() => assistant.send("Go on")}>
+              Go on
+            </button>
+          )}
+        </div>
+      ),
+    });
+  if (error)
+    said.push({
+      id: `${id} error`,
+      plain: true,
+      text: (
+        <Notice
+          tone="problem"
+          title={error.message}
+          action={
+            ["not-configured", "denied", "over-limit"].includes(error.code)
+              ? { label: "Open Settings", run: () => void alto.openSettings().catch(() => {}) }
+              : last && error.code !== "no-shell"
+                ? { label: "Try again", run: () => assistant.again(id) }
+                : undefined
+          }
+        />
+      ),
+    });
+  return said;
+}
+
+/** Whether it is at it while nothing else says so: before its first words, and when they stop coming for a second. */
+function useWriting(turns: Turn[]): boolean {
+  const parts = turns.find(isBusy)?.parts;
+  const [quiet, setQuiet] = useState<Part[]>();
+  useEffect(() => {
+    const timer = setTimeout(() => setQuiet(parts), 1000);
+    return () => clearTimeout(timer);
+  }, [parts]);
+  const last = parts?.at(-1);
+  return !!parts && (!last || !("text" in last) || quiet === parts);
+}
 
 /** What draws Markdown is a good part of an app's code, so it comes once the chat is open. Until then, and without it, words are drawn as they were written. */
 const markdown = () => import("./markdown").then((m) => ({ default: m.Markdown }), () => ({ default: Plain }));
@@ -405,19 +415,6 @@ const Words = memo(function Words({ text }: { text: string }) {
     </Suspense>
   );
 });
-
-/** Says that the assistant is at it while nothing else does: before its first words, and when they stop coming. */
-function Now({ parts }: { parts: Part[] }) {
-  // The answer, once nothing has come to it for a second.
-  const [quiet, setQuiet] = useState<Part[]>();
-  useEffect(() => {
-    const timer = setTimeout(() => setQuiet(parts), 1000);
-    return () => clearTimeout(timer);
-  }, [parts]);
-  const last = parts.at(-1);
-  if (last && "text" in last && quiet !== parts) return null;
-  return <ShimmerText className="chat-quiet">{last ? "Working" : "Thinking"}</ShimmerText>;
-}
 
 /** What goes with a message, as the kit shows a file. */
 const chipOf = (f: Given, i: number): ComposerFile => ({
@@ -447,8 +444,18 @@ function Composer({ assistant, app, placeholder, useOffers, more, moved }: { ass
   }, []);
   useLayoutEffect(() => {
     const el = field.current!;
-    el.style.height = "0";
-    el.style.height = `${Math.min(FIELD, el.scrollHeight)}px`;
+    let wide: number;
+    const fit = () => {
+      if (wide === el.clientWidth) return;
+      wide = el.clientWidth;
+      el.style.height = "0";
+      el.style.height = `${Math.min(FIELD, el.scrollHeight)}px`;
+    };
+    fit();
+    // Send comes in beside it, and the chat is made wider or narrower.
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(el);
+    return () => sizes.disconnect();
   }, [words]);
   const give = async (name: string, read: () => Given | Promise<Given>) => {
     setProblem(undefined);
@@ -470,6 +477,15 @@ function Composer({ assistant, app, placeholder, useOffers, more, moved }: { ass
   // The "@" menu, over the field.
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  // What is said ends over it, however high it is.
+  useLayoutEffect(() => {
+    const self = box.current!;
+    const measure = () => self.parentElement!.style.setProperty("--chat-foot", `${self.offsetHeight}px`);
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(self);
+    return () => sizes.disconnect();
+  }, []);
   const sign = useAt(field, words, (words) => assistant.set({ words }));
   const { query, put, close } = sign;
   const [row, setRow] = useState(0);
@@ -529,49 +545,51 @@ function Composer({ assistant, app, placeholder, useOffers, more, moved }: { ass
           return offers.menu({ at, onAt: setRow, onPick: pick, style: { left: left + 6, bottom: innerHeight - top + 6, width: width - 12, maxHeight: Math.min(400, top - 14) } });
         }}
       </Float>
-      {problem && (
-        <p className="chat-problem" role="alert">
-          {problem}
-        </p>
-      )}
-      {files.length + reading.length > 0 && (
-        <ComposerFiles
-          files={[...files.map(chipOf), ...reading.map((one) => ({ ...one, waiting: true }))]}
-          onRemove={(id) => (leave(id), assistant.set({ files: files.filter((_, i) => String(i) !== id) }))}
-        />
-      )}
-      <div className="chat-field">
-        <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={(e) => (add([...e.target.files!]), (e.target.value = ""))} />
-        <IconButton icon={Add01Icon} label="Attach" side="top" data-plus aria-expanded={useOffers === useNothing ? undefined : query !== undefined} onClick={useOffers === useNothing ? () => picker.current!.click() : sign.toggle} />
-        <textarea
-          ref={field}
-          rows={1}
-          aria-label={`Message to ${app}`}
-          placeholder={hearing ? "Listening" : placeholder}
-          enterKeyHint="send"
-          value={words}
-          onChange={(e) => sign.typed(e.target)}
-          onSelect={(e) => sign.selected(e.currentTarget)}
-          onPaste={(e) => {
-            if (!e.clipboardData.files.length) return;
-            e.preventDefault();
-            add([...e.clipboardData.files]);
-          }}
-          onKeyDown={(e) => {
-            if (query !== undefined && offers.any && menuKey(e, { rows: offers.rows, at, onAt: setRow, onPick: pick, onTab: offers.next, onClose: close })) return e.preventDefault();
-            if (e.key !== "Enter" || e.shiftKey || composing(e) || commitFirst(e)) return;
-            e.preventDefault();
-            send();
-          }}
-        />
-        {more && <Options menu={more.menu} moved={moved} />}
-        {canDictate && <IconButton swap icon={hearing ? StopIcon : Mic01Icon} label={hearing ? "Stop dictation" : "Dictate"} side="top" className={hearing && "is-hearing"} onClick={hearing ? () => hearing.stop() : speak} />}
-        <Tip label={busy ? "Stop" : "Send"} side="top">
-          <button type="button" className={busy ? "send is-stop" : "send"} aria-label={busy ? "Stop" : "Send"} aria-disabled={(!busy && !ready) || undefined} onMouseDown={keep} onClick={() => (busy ? assistant.stop() : send())}>
-            <Icon name={busy ? StopIcon : ArrowUp02Icon} />
-          </button>
-        </Tip>
-      </div>
+      <Glass live frosted className="chat-glass">
+        {problem && (
+          <p className="chat-problem" role="alert">
+            {problem}
+          </p>
+        )}
+        {files.length + reading.length > 0 && (
+          <ComposerFiles
+            files={[...files.map(chipOf), ...reading.map((one) => ({ ...one, waiting: true }))]}
+            onRemove={(id) => (leave(id), assistant.set({ files: files.filter((_, i) => String(i) !== id) }))}
+          />
+        )}
+        <div className="chat-field">
+          <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={(e) => (add([...e.target.files!]), (e.target.value = ""))} />
+          <IconButton icon={Add01Icon} label="Attach" side="top" data-plus aria-expanded={useOffers === useNothing ? undefined : query !== undefined} onClick={useOffers === useNothing ? () => picker.current!.click() : sign.toggle} />
+          <textarea
+            ref={field}
+            rows={1}
+            aria-label={`Message to ${app}`}
+            placeholder={hearing ? "Listening" : placeholder}
+            enterKeyHint="send"
+            value={words}
+            onChange={(e) => sign.typed(e.target)}
+            onSelect={(e) => sign.selected(e.currentTarget)}
+            onPaste={(e) => {
+              if (!e.clipboardData.files.length) return;
+              e.preventDefault();
+              add([...e.clipboardData.files]);
+            }}
+            onKeyDown={(e) => {
+              if (query !== undefined && offers.any && menuKey(e, { rows: offers.rows, at, onAt: setRow, onPick: pick, onTab: offers.next, onClose: close })) return e.preventDefault();
+              if (e.key !== "Enter" || e.shiftKey || composing(e) || commitFirst(e)) return;
+              e.preventDefault();
+              send();
+            }}
+          />
+          {more && <Options menu={more.menu} moved={moved} />}
+          {canDictate && <IconButton swap icon={hearing ? StopIcon : Mic01Icon} label={hearing ? "Stop dictation" : "Dictate"} side="top" className={hearing && "is-hearing"} onClick={hearing ? () => hearing.stop() : speak} />}
+          <Tip label={busy ? "Stop" : "Send"} side="top">
+            <button type="button" className={busy ? "send is-stop" : "send"} aria-label={busy ? "Stop" : "Send"} aria-disabled={(!busy && !ready) || undefined} onMouseDown={keep} onClick={() => (busy ? assistant.stop() : send())}>
+              <Icon name={busy ? StopIcon : ArrowUp02Icon} />
+            </button>
+          </Tip>
+        </div>
+      </Glass>
     </div>
   );
 }
