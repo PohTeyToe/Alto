@@ -13,7 +13,7 @@
 // accounts ties it to the origin by its rule and Cloudflare's routing. Tokens live in host-only
 // cookies page scripts never see. /api/cloud/* goes to the cloud worker's ShellEntry with the
 // person's access token as a bearer, so the cloud verifies who they are
-// itself. On a laptop (`pnpm dev`, scripts/dev-backend.ts) it runs with
+// itself. On a laptop (`pnpm dev`, scripts/dev/dev-backend.ts) it runs with
 // AUI_ENV=dev: sign-in goes through staging accounts as http://localhost:10031,
 // or through AUI_ISSUER, and the local cloud. /api/cloud/app/* goes to the cloud's
 // AppEntry: app backend requests the shell relays from an app's handle, and

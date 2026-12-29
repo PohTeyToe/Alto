@@ -21,8 +21,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { TOOL_DEFS } from "../workers/dashboard/src/agents/tools/tool-defs.ts";
-import { bundleCli } from "./cli-bundle.ts";
+import { TOOL_DEFS } from "../../workers/dashboard/src/agents/tools/tool-defs.ts";
+import { bundleCli } from "../cli-bundle.ts";
 
 /**
  * The biggest upload the relay takes. 128 MiB: the Code app's signed bundle is 111 MiB, most of it Code-OSS's
@@ -33,7 +33,7 @@ const PUSH_TIMEOUT_MS = 20_000;
 const CALL_TIMEOUT_MS = 60_000;
 /** How long an app's first build from source may take: Code's is minutes. */
 const REPO_BUILD_TIMEOUT_MS = 600_000;
-const REPO = join(import.meta.dirname, "..");
+const REPO = join(import.meta.dirname, "../..");
 const REPO_APPS = join(REPO, "apps");
 
 /** The apps Developer's sidebar lists, for now: these folders of apps/. */
@@ -441,7 +441,7 @@ export function altoRelay(): Plugin {
     apply: "serve",
     configureServer(server) {
       // At the repo's root, where `pnpm alto` looks for it, whichever folder the dev server serves.
-      const token = loadToken(join(import.meta.dirname, "../.alto-token"), join(import.meta.dirname, "../.appos-token"));
+      const token = loadToken(join(import.meta.dirname, "../../.alto-token"), join(import.meta.dirname, "../../.appos-token"));
       const relay = createRelay(token, { cli: bundleCli });
       server.middlewares.use((req, res, next) => void relay.handle(req, res, next));
       server.httpServer?.once("close", relay.stop);

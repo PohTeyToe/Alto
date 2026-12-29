@@ -20,7 +20,7 @@ const VERSION = "1.151.1";
 const COMMIT = "5333c1dd678257d8b3d71cbd683e0923ad2d3d0d";
 
 /**
- * What `alto push` takes (scripts/relay.ts, 128 MiB), less the 43 MiB the app adds (its page, extensions, Linux kernel
+ * What `alto push` takes (scripts/dev/relay.ts, 128 MiB), less the 43 MiB the app adds (its page, extensions, Linux kernel
  * and distro image); the build warns past it.
  */
 const RELAY_CAP = 85 * 2 ** 20;

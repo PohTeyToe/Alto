@@ -10,8 +10,8 @@ import { altoPwa } from "../../scripts/build/pwa.ts";
 import { brotli } from "../../scripts/build/brotli.ts";
 import { firstHome } from "../../scripts/build/first-home.ts";
 import { reactRuntime, reactTemplate } from "../../scripts/build/react-runtime.ts";
-import { altoRelay } from "../../scripts/relay.ts";
-import { devBackend, devBackendProxy } from "../../scripts/dev-backend.ts";
+import { altoRelay } from "../../scripts/dev/relay.ts";
+import { devBackend, devBackendProxy } from "../../scripts/dev/dev-backend.ts";
 import { STARTUP } from "./startup.ts";
 import { fileRetry } from "../../scripts/build/file-retry.ts";
 import { clientMetadata } from "./client-metadata.ts";
@@ -69,7 +69,7 @@ export default defineConfig(() => ({
     tailwindcss(),
     reactRuntime(),
     altoRelay(),
-    // Sign-in and the cloud: the dashboard Worker and the cloud under wrangler dev (scripts/dev-backend.ts).
+    // Sign-in and the cloud: the dashboard Worker and the cloud under wrangler dev (scripts/dev/dev-backend.ts).
     devBackend(),
     firstHome(),
     altoPwa(),

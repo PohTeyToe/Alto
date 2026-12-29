@@ -23,7 +23,7 @@ import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 import type { Plugin, ProxyOptions } from "vite";
 
-const ROOT = join(import.meta.dirname, "..");
+const ROOT = join(import.meta.dirname, "../..");
 const ORIGIN = "http://localhost:10031";
 const DASHBOARD_PORT = 10033;
 const CLOUD_PORT = 10034;

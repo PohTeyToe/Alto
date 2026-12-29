@@ -11,7 +11,7 @@ clones the pinned tag (1.151.1, pinned there) into
 its `.nvmrc` (through fnm) and copies the build, trimmed
 (`apps/code/workbench/trim.ts`), into `apps/code/public/vscode/`
 (gitignored), which `vite build` puts in the bundle. The signed bundle is
-111 MiB, under the 128 MiB the local relay takes (`scripts/relay.ts`), with
+111 MiB, under the 128 MiB the local relay takes (`scripts/dev/relay.ts`), with
 TypeScript's language features, the extension runner's esbuild and the
 terminal's Linux in; Mermaid, HTML's language server, Markdown math, the Agents
 window, tree-sitter and KaTeX are out. The patches apply in name order;
