@@ -49,13 +49,14 @@ function Said({ message }: { message: Message }) {
     <li className="chat-answer">
       {groups.map((group, i) => {
         const [first] = group;
-        if (first!.type === "text") return <Fragment key={i}>{words(first!.text)}</Fragment>;
+        if (first!.type === "text") return <Fragment key={i}>{words(first!.text)}{first!.bytes !== undefined && <Notice title="Too long to show whole">{`This is the beginning of ${size(first!.bytes)}. The rest is on the computer.`}</Notice>}</Fragment>;
         if (first!.type === "reasoning") return <Trace key={i}><TraceStep icon={AiMagicIcon} title="Thought"><p>{first!.text}</p></TraceStep></Trace>;
         if (first!.type === "error") return <Notice key={i} tone="problem" title="The agent ran into a problem">{first!.message}</Notice>;
         if (first!.type === "call") return <Trace key={i}>{group.map((part) => part.type === "call" && <Call key={part.id} call={part} />)}</Trace>;
         return null;
       })}
       {message.status === "streaming" && last?.type !== "text" && !(last?.type === "call" && last.status === "running") && <span role="status"><ShimmerText>Thinking</ShimmerText></span>}
+      {!!message.more && <Notice title="Too long to show whole">{`${message.more === 1 ? "One more part" : `${message.more} more parts`} of this answer ${message.more === 1 ? "is" : "are"} on the computer.`}</Notice>}
       {message.status === "interrupted" && <Notice title="Interrupted" />}
       {message.status === "failed" && !message.children.some((part) => part.type === "error") && <Notice tone="problem" title="This answer failed" />}
     </li>

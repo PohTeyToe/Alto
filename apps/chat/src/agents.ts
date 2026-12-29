@@ -21,12 +21,16 @@ export interface Message {
   harness: string;
   model?: string;
   children: MessagePart[];
+  /** How many more parts it has on the computer, where it didn't send them all. */
+  more?: number;
 }
 /** One of a type this page doesn't know is drawn as nothing. */
 export type MessagePart = TextPart | CallPart | ErrorPart | { type: "request" | "media" | "compaction" };
 export interface TextPart {
   type: "text" | "reasoning";
   text: string;
+  /** How big it is whole, only where the computer sent the first of it. */
+  bytes?: number;
 }
 /** A tool call, whole: what went in, and the first of what came out. */
 export interface CallPart {
