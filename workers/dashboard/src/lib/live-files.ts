@@ -19,7 +19,7 @@ import { canPublish } from "./publisher";
 import { fileName } from "./shown-name";
 import { say } from "./say";
 import { signingIn } from "./sign-in";
-import { tabMemo } from "../tabs/tab-memo";
+import { tabMemo } from "../shell/tabs/tab-memo";
 
 export interface LiveFile {
   id: string;

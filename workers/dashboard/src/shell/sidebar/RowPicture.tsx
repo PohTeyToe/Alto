@@ -1,13 +1,13 @@
 // What a row of the sidebar (NavSidebar.tsx) has on the card that comes beside it under the pointer (alto-ui/kit/sidebar
 // `preview`): a page of the shell's as it is, small; a file itself, live and only to see; and of an app, a draft or a
 // folder its icon, on the icon's own colors. A page and a file are drawn once their row is pointed at, over their icon,
-// and stay while an edge of them shows. A tab's card has its pages and icons from here too (tabs/TabPreview.tsx).
+// and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/TabPreview.tsx).
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { fileShown, type HomeFile } from "../../lib/files";
 import { HOME_TAB_ID, pageTabAt } from "../../tabs/tab-ids";
 import { WIDGET_SCALE, useLiveFile } from "../../files/browser/FileWidgets";
 import { AppIcon } from "../../components/AppIcon";
-import { DrawnPage, TabPage } from "../../components/LiveTab";
+import { DrawnPage, TabPage } from "../tabs/LiveTab";
 
 /** How long the pointer stays on a file's row before the file runs: one passed by doesn't. */
 const RUN_MS = 250;

@@ -19,11 +19,11 @@ import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, useP
 import { Menu, MenuItem, loadMenus } from "./components/Menu";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Tooltip } from "./components/Tooltip";
-import { TabMenu, showAgent } from "./tabs/TabMenu";
-import { TabIcon, tabHref, useCloseTab } from "./tabs/TabParts";
-import { AllTabs, type AllTabsHandle } from "./tabs/AllTabs";
-import { useLeftPages } from "./components/LiveTab";
-import { PEEK_OUT_MS, TabPreview, type Peek } from "./tabs/TabPreview";
+import { TabMenu, showAgent } from "./shell/tabs/TabMenu";
+import { TabIcon, tabHref, useCloseTab } from "./shell/tabs/TabParts";
+import { AllTabs, type AllTabsHandle } from "./shell/tabs/AllTabs";
+import { useLeftPages } from "./shell/tabs/LiveTab";
+import { PEEK_OUT_MS, TabPreview, type Peek } from "./shell/tabs/TabPreview";
 import { AgentDots as AgentMark } from "./agents/assistant/AgentDots";
 import { PinnedAgents } from "./agents/sessions/PinnedAgents";
 import { useFileAgents, useTabFile } from "./agents/sessions/file-agents";
@@ -384,7 +384,7 @@ export function Layout() {
     window.addEventListener("alto:voice-notice", show, { once: true });
     return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
-  // All tabs (tabs/AllTabs.tsx): put away as another tab or page comes to the front, but not as one takes the place of a tab closed there.
+  // All tabs (shell/tabs/AllTabs.tsx): put away as another tab or page comes to the front, but not as one takes the place of a tab closed there.
   const [allTabs, setAllTabs] = useState(false);
   const allOpen = useMemo(() => [HOME_TAB_ID, ...tabs], [tabs]);
   const zoom = useRef<AllTabsHandle>(null);

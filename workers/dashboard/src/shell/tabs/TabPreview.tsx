@@ -1,18 +1,18 @@
 // What is on a tab, under it while the pointer rests on it in the strip: the kit's PreviewCard, as beside a row of the
 // sidebar, whose pictures here roll sideways from one tab to the next, over the tab's whole name, which the strip may
 // cut. A page of the shell's rolls as it is (shell/sidebar/RowPicture.tsx); an app's tab as its icon, and once it is in
-// front its own content is over that, live (components/LiveTab.tsx). A tab whose app sleeps wakes for it, as a hover on
+// front its own content is over that, live (shell/tabs/LiveTab.tsx). A tab whose app sleeps wakes for it, as a hover on
 // any tab wakes its app (lib/opening.ts), and has its icon until the app has painted. None for what is on the page
 // already, nor for a finger.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { PreviewCard } from "alto-ui/kit/preview-card";
-import { TabName } from "../components/FileName";
-import { lay, panesOf, release } from "../components/LiveTab";
-import { IconPicture, PagePicture } from "../shell/sidebar/RowPicture";
-import { keepOpening, useOpenings, useShowing } from "../lib/opening";
-import { HOME_TAB_ID, NEW_TAB_ID, isBuiltinId, isPageId } from "./tab-ids";
-import { useTabInfo, useTabs } from "./tabs";
+import { TabName } from "../../components/FileName";
+import { lay, panesOf, release } from "./LiveTab";
+import { IconPicture, PagePicture } from "../sidebar/RowPicture";
+import { keepOpening, useOpenings, useShowing } from "../../lib/opening";
+import { HOME_TAB_ID, NEW_TAB_ID, isBuiltinId, isPageId } from "../../tabs/tab-ids";
+import { useTabInfo, useTabs } from "../../tabs/tabs";
 import { TabIcon, tabHref } from "./TabParts";
 
 /** The card's width, that of the picture in front, and the room over and under it (alto-ui/kit/preview-card.css .is-across). */

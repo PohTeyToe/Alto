@@ -1,10 +1,10 @@
 // What a tab is drawn and closed with, wherever it is drawn: in the strip (Layout.tsx), in all tabs (AllTabs.tsx) and in More (shell/panels/MorePanel.tsx).
 import { useNavigate } from "react-router";
-import { abandon } from "../lib/opening";
-import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "./tab-ids";
-import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "./tabs";
-import { AppIcon } from "../components/AppIcon";
-import { Icon, type IconName } from "../components/Icon";
+import { abandon } from "../../lib/opening";
+import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "../../tabs/tab-ids";
+import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "../../tabs/tabs";
+import { AppIcon } from "../../components/AppIcon";
+import { Icon, type IconName } from "../../components/Icon";
 
 /** The icons of the shell's pages that open as tabs, as they have them where they are listed (HeaderNav.tsx). */
 const PAGE_ICONS: Record<string, IconName> = { "page-agents": "robot-01", "page-explore": "discover-circle" };

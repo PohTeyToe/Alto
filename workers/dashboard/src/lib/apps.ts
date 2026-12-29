@@ -11,7 +11,7 @@ import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/s
 import { bundleHash, verifyBundle, type VerifiedBundle } from "../../../../packages/app-bundle/src/swbn/verify";
 import type { UpdateEntry, UpdateMode } from "../../../../packages/app-bundle/src/swbn/updates";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
-import { tabMemo } from "../tabs/tab-memo";
+import { tabMemo } from "../shell/tabs/tab-memo";
 import { limited } from "./answer-limit";
 import { hostSilent } from "./read-hosted";
 import { appBytes, appManifest, installFrom } from "./hosted";

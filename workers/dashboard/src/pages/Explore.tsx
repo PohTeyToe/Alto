@@ -66,7 +66,7 @@ export function Explore() {
   const close = () => (setOpen(false), setKept(null));
   const opened = open && info?.path === path;
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
-  // Each of them starts at its top, but at a heading its link names, or on the way back where it was left: the shell's page is what scrolls. Drawn for its tab's picture (components/LiveTab.tsx) it is in no page.
+  // Each of them starts at its top, but at a heading its link names, or on the way back where it was left: the shell's page is what scrolls. Drawn for its tab's picture (shell/tabs/LiveTab.tsx) it is in no page.
   const root = useRef<HTMLDivElement>(null);
   const places = useRef<Places>(null);
   useLayoutEffect(() => {

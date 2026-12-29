@@ -9,7 +9,7 @@ import { useRef, useState, type MouseEvent } from "react";
 import { useLocation } from "react-router";
 import { AgentDots } from "../assistant/AgentDots";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
-import { showAgent } from "../../tabs/TabMenu";
+import { showAgent } from "../../shell/tabs/TabMenu";
 import { barButton, barWords, headerBar } from "../../components/looks";
 import { useAccount } from "../../lib/cloud";
 import { activeAppId } from "../../tabs/navigation/addresses";

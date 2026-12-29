@@ -16,7 +16,7 @@ import { useTopBarCanHide } from "../header/top-bar";
 import { openSettings } from "../settings/open";
 import { SETTINGS_FINDS } from "../settings/panes";
 import { HOME_TAB_ID } from "../../tabs/tab-ids";
-import { TabIcon, useCloseTab } from "../../tabs/TabParts";
+import { TabIcon, useCloseTab } from "../tabs/TabParts";
 import { useTabInfo } from "../../tabs/tabs";
 import { BackgroundChoice } from "../home/BackgroundChoice";
 import { Button, IconButton } from "../../components/Button";
