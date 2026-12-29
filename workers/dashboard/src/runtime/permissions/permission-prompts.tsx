@@ -42,6 +42,8 @@ import { answerConnectPrompt, type ConnectPrompt } from "../dbat/prompts";
 import type { DevicePush } from "../../lib/push";
 import { errorLine, noticeLine } from "../../components/looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../../agents/sessions/agent-start";
+import type { StartSheet } from "../../agents/assistant/host-calls";
+import { StartSheetDialog } from "../../agents/assistant/start-sheet";
 import { NotConfirmed } from "../../account/identity/device-key";
 import { useSetUpWords } from "../../lib/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../../cloud/agents/sessions/protocol";
@@ -145,6 +147,10 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
     case "agent-start": {
       const p = value as AgentStartPrompt;
       return <AgentStartDialog key={p.id} prompt={p} />;
+    }
+    case "assistant-start": {
+      const p = value as StartSheet;
+      return <StartSheetDialog key={p.id} sheet={p} />;
     }
     case "agent-attach": {
       const p = value as AgentAttachPrompt;

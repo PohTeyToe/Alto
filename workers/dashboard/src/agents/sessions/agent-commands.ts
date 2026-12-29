@@ -25,7 +25,7 @@ export interface CommandFile {
   name: string;
   role: string;
 }
-type Own = { event: "message"; text: string; saw?: string } | { event: "open"; file: CommandFile } | { event: "close"; file: string } | { event: "go on"; missing: number[] } | { event: "begin again"; value: string };
+export type Own = { event: "message"; text: string; saw?: string; /** What wrote it calls it, which the message keeps: only to a computer whose hello says `ids`. */ id?: string } | { event: "interrupt" } | { event: "open"; file: CommandFile } | { event: "close"; file: string } | { event: "go on"; missing: number[] } | { event: "begin again"; value: string };
 
 /** A command of this browser's: as it was signed, and what became of it. */
 export interface Sent {

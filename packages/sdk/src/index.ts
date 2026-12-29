@@ -1779,7 +1779,13 @@ const hostsLine: AskHosts = (hear) => {
   const stop = () => removeEventListener("message", onMessage);
   if (sure) addEventListener("message", onMessage);
   else queueMicrotask(() => hear({ closed: { code: "no-shell", message: "Open this app from Alto." }, ended: true }));
-  return { say: (m) => sure && tell(type, { line, ...m }), stop };
+  return {
+    // With the browser's word on whether the person just pressed here, which a call needs.
+    say: (m) => {
+      if (sure) window.parent.postMessage({ type, line, ...m }, { targetOrigin: origin ?? "*", includeUserActivation: true } as WindowPostMessageOptions);
+    },
+    stop,
+  };
 };
 
 /** A port to the shell for one AI call or voice session. */
@@ -2657,7 +2663,7 @@ export const alto = {
   /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, attach, list, detach, end, watch, show. */
   agents,
   /** @experimental Private: these may change or go at any time, without notice. No app but Alto's own gets an answer. */
-  experimental: { hosts: experimentalHosts(hostsLine) },
+  experimental: { hosts: experimentalHosts(hostsLine, capError) },
 };
 
 export default alto;

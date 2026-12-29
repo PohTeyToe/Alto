@@ -17,6 +17,7 @@ import { ConnectionError, connectionCall, connectionList, loadCloudProvider, rem
 import { askInstead } from "../../../lib/ai-instead";
 import { serveAi } from "../../capabilities/ai";
 import type { FramePost } from "../sandbox-frame";
+import type { Press } from "../../../lib/first-open";
 import { mustDeclare } from "./sdk-requests";
 import { CHUNK_FAILED, waited } from "../../../lib/stale-chunks";
 import { told } from "./sdk-handler";
@@ -115,10 +116,10 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     ports.data(() => (hostLines === own && (hostLines = undefined), own.end()));
     return (hostLines = own);
   }
-  async function hosts(data: Record<string, unknown>, post: FramePost) {
+  async function hosts(data: Record<string, unknown>, post: FramePost, press: Promise<Press | undefined>) {
     const own = hostLines ?? openHosts(post);
     try {
-      (await own.lines).hear(data);
+      (await own.lines).hear(data, press);
     } catch {
       // It didn't load, or the app never started: the next ask tries again.
       if (hostLines === own) hostLines = undefined;

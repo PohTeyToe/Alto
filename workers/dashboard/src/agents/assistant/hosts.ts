@@ -5,6 +5,8 @@
 //   { ask: {} }                    { hosts } now and as they change
 //   { ask: { connect, client } }   { open }, then { data } both ways: Statewire frames, on one connection to that computer;
 //                                  { read } is how many characters of them the page has read since it last said so
+//   { ask: { on, do, … } }         { done }: a start, words or a stop for the agent on computer `on` (host-calls.ts), signed here
+//                                  and never on a line: a line only reads. One for each of the person's presses in the page
 //   { close }                      ends it, and { closed, ended? } says that Alto did, and why
 //
 // The app hears an id of its own for each computer, its name and whether it is online: never its address, a key or a token.
@@ -18,6 +20,11 @@ import { loadAccount, onAccountChanged, personNow } from "../../account/session"
 import { readRefusal } from "../../platform/cloud/refusal";
 import { LINE_CLOSED, sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
 import { onSessionsChanged } from "../sessions/session-client";
+import { sign } from "@statewire/signature";
+import { randomId } from "../../../../cloud/b64";
+import { deviceKey } from "../../account/identity/device-key";
+import type { Press } from "../../lib/first-open";
+import { CallError, isCall, notPaired, onHost, type Call } from "./host-calls";
 import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { assistantRole } from "./assistant";
 
@@ -32,7 +39,7 @@ const NO_ANSWER = closed("try-again", "Alto can't reach this computer right now.
 /** What the page hears for each reason the cloud closes one with. */
 const CLOSED: Record<keyof typeof LINE_CLOSED, (host: string) => Closed> = {
   refused: () => closed("refused", "Only reading goes through: this isn't passed on.", true),
-  "not-paired": (host) => closed("not-paired", `This browser isn't on ${host}'s list yet.`, true),
+  "not-paired": (host) => closed("not-paired", notPaired(host), true),
   "bad-signature": (host) => closed("bad-signature", `${host} couldn't check that this browser asks. Reload Alto, then try again.`, true),
   late: (host) => closed("late", `The clocks of ${host} and this device differ, or the line was slow.`),
   "not-allowed": (host) => closed("not-allowed", `${host} doesn't let a chat app read its agents yet. That is allowed on ${host} itself.`, true),
@@ -60,21 +67,34 @@ async function hostsFor(app: string, as: string): Promise<Host[] | Closed> {
 const lookers = new Set<() => void>();
 onAccountChanged(() => [...lookers].forEach((look) => look()));
 
+/** How long after a press a call of the page's still goes by it: Chat sends at once. */
+const PRESS_MS = 10_000;
 /** The most asks one page has at once. */
 const LINES_MAX = 32;
 
+/** What each press was used for already: one does no two of a kind, whichever page of the frame asks. */
+const used = new WeakMap<Press, Set<Call["do"]>>();
+async function take(what: Call["do"], pressed: Promise<Press | undefined>): Promise<boolean> {
+  const press = await pressed;
+  if (!press || performance.now() - press.last > PRESS_MS) return false;
+  const did = used.get(press) ?? new Set();
+  if (did.has(what)) return false;
+  used.set(press, did.add(what));
+  return true;
+}
+
 /** All of one frame's asks: `hear` takes a message of its page's, `end` ends them all. */
-export function frameHosts(app: InstalledApp, file: LiveFile | undefined, post: (m: Record<string, unknown>) => void): { hear(data: Record<string, unknown>): void; end(): void } {
+export function frameHosts(app: InstalledApp, file: LiveFile | undefined, post: (m: Record<string, unknown>) => void): { hear(data: Record<string, unknown>, press: Promise<Press | undefined>): void; end(): void } {
   const lines = new Map<string, ReturnType<typeof serveHosts>>();
   return {
-    hear({ line, ask, data, read, close }) {
+    hear({ line, ask, data, read, close }, press) {
       if (typeof line !== "string") return;
       const had = lines.get(line);
       if (had) return had.hear({ data, read, close } as Partial<Record<"data" | "read" | "close", unknown>>);
       if (!ask || typeof ask !== "object") return;
       const answer = (m: FromHosts) => post({ type: "alto:experimental-hosts", line, ...m });
       if (lines.size >= LINES_MAX) return answer(closed("too-many", "This page has too many connections open already."));
-      lines.set(line, serveHosts(answer, app, file, ask, () => lines.delete(line)));
+      lines.set(line, serveHosts(answer, app, file, ask, (what) => take(what, press), () => lines.delete(line)));
     },
     end: () => [...lines.values()].forEach((l) => l.end()),
   };
@@ -84,11 +104,12 @@ export function frameHosts(app: InstalledApp, file: LiveFile | undefined, post: 
  * Answers one ask. `file`: what the frame runs, the person's own home file of the app: in one somebody shared, what is
  * read would be given away.
  */
-function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: LiveFile | undefined, asked: { connect?: unknown; client?: unknown }, gone: () => void): { hear(m: Partial<Record<"data" | "read" | "close", unknown>>): void; end(): void } {
+function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: LiveFile | undefined, asked: { connect?: unknown; client?: unknown; on?: unknown }, take: (what: Call["do"]) => Promise<boolean>, gone: () => void): { hear(m: Partial<Record<"data" | "read" | "close", unknown>>): void; end(): void } {
   const did = app.bundleId;
   let over = false;
   let socket: WebSocket | undefined;
-  const offs: (() => void)[] = [];
+  const stop = new AbortController();
+  const offs: (() => void)[] = [() => stop.abort()];
   const say = (m: FromHosts) => void (over || answer(m));
   const end = (why?: Closed) => {
     if (over) return;
@@ -124,7 +145,7 @@ function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: Liv
     if (!holds) return end(holds === undefined ? NO_ANSWER : NOT_ASSISTANT);
     const as = user;
     const known = async (h: Host) => ({ id: (await sessionIdIn(did, h.id)).replace(/^as_/, "h_"), name: h.name, online: h.online });
-    if (asked.connect === undefined) {
+    if (asked.connect === undefined && !isCall(asked)) {
       let last = "";
       const read = async () => {
         const hosts = await hostsFor(did, as);
@@ -139,16 +160,35 @@ function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: Liv
     const hosts = await hostsFor(did, as);
     if ("closed" in hosts) return end(hosts);
     const ids = await Promise.all(hosts.map(known));
-    const host = hosts[ids.findIndex((h) => h.id === asked.connect)];
+    const host = hosts[ids.findIndex((h) => h.id === (asked.connect ?? asked.on))];
     if (!host) return end(closed("no-host", "This computer isn't connected to Alto any more.", true));
+    if (isCall(asked)) {
+      // Taken last, so that nothing is waited for between the check and the call.
+      if (over || !(await take(asked.do))) return end(closed("no-press", "Alto does this only as the person presses for it, once for each press."));
+      const done = await onHost(app, host.id, asked, stop.signal, async () => (await assistantRole.holds(did, true)) === true).catch((e: unknown) => (e instanceof CallError ? closed(e.code, e.message) : Promise.reject(e)));
+      if ("closed" in done) return end(done);
+      say({ done });
+      return end();
+    }
     if (!host.online) return end(closed("host-offline", `${host.name} is offline.`));
     if (host.old) return end(closed("needs-update", `${host.name} can't be read by a chat app yet. Update Alto's program on it.`, true));
+    const client = typeof asked.client === "string" ? asked.client : "";
+    const line = randomId(16);
+    // The computer lets only a browser on its list read (harness-launcher). One that can't sign asks all the same: it hears why.
+    const attach = await deviceKey().then((key) => sign(key, { aud: `https://alto-os.com/agentbase/hosts/${host.id}`, event: "session.read", to: { host: host.id, line }, data: { app: did, client } })).catch(() => undefined);
     if (over) return;
-    const q = new URLSearchParams({ app: did, client: typeof asked.client === "string" ? asked.client : "", as });
+    const q = new URLSearchParams({ app: did, client, line, as });
     socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/cloud/agents/hosts/${encodeURIComponent(host.id)}/assistant?${q}`);
-    socket.onopen = () => say({ open: true });
+    socket.onopen = () => {
+      if (attach) send(JSON.stringify({ attach }));
+      say({ open: true });
+    };
     socket.onmessage = (e: MessageEvent<string>) => say({ data: e.data });
-    socket.onclose = ({ code }) => end(closedBy(code, host.name));
+    socket.onclose = ({ code }) => {
+      // The role may have gone on another device: read again, which ends this page's other asks too, a start's sheet with them.
+      if (code === LINE_CLOSED.ended) void loadRoles(true);
+      end(closedBy(code, host.name));
+    };
   };
   run().catch(() => end(NO_ANSWER));
   return { hear, end: () => end() };

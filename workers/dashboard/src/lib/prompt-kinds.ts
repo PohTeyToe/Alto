@@ -14,6 +14,7 @@ import { answerConnectPrompt, currentConnectPrompt, onConnectPrompts } from "../
 import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts } from "./network-question";
 import { answerPressPrompt, currentPressPrompt, onPressPrompts } from "./press-question";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../agents/sessions/agent-start";
+import { answerStartSheet, currentStartSheet, onStartSheets } from "../agents/assistant/host-calls";
 
 /**
  * In the order they show. `no`: what Escape answers, for a question nobody can answer any more (refuse, refuseAll). But "Sign out
@@ -35,6 +36,7 @@ export const PROMPT_KINDS = [
   { kind: "network", current: currentNetworkPrompt, on: onNetworkPrompts, no: (id: number) => answerNetworkPrompt(id, false) },
   { kind: "agent-start", current: currentAgentStartPrompt, on: onAgentStartPrompts, no: (id: number) => answerAgentStartPrompt(id, null) },
   { kind: "agent-attach", current: currentAgentAttachPrompt, on: onAgentAttachPrompts, no: (id: number) => answerAgentAttachPrompt(id, null) },
+  { kind: "assistant-start", current: currentStartSheet, on: onStartSheets, no: (id: number) => answerStartSheet(id, null) },
 ] as const;
 
 export type PromptKind = (typeof PROMPT_KINDS)[number]["kind"];

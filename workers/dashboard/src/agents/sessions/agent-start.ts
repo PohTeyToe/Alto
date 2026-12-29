@@ -109,7 +109,7 @@ export function lastPick(): { host?: string; folder?: string } {
     return {};
   }
 }
-const keepPick = (pick: { host: string; folder?: string }) => {
+export const keepPick = (pick: { host: string; folder?: string }) => {
   try {
     localStorage.setItem(LAST_KEY, JSON.stringify(pick));
   } catch {

@@ -1,7 +1,7 @@
 /**
  * alto.experimental.hosts: the person's own computers, for the app they chose as their assistant, and for now only Alto's
  * own Chat where it is switched on. Experimental and private: it may change or go at any time, without notice, and it is
- * in no reference. Reading alone: a command sent over it ends the connection.
+ * in no reference. A connection reads alone: a command sent over it ends it. What the person writes goes by a call of its own.
  *
  *   const off = alto.experimental.hosts.watch((hosts) => …, (error) => …);
  *   StatewireWebsocket({ url: "https://host.invalid/", webSocket: alto.experimental.hosts.webSocket(hosts[0].id), … })
@@ -15,9 +15,13 @@ export interface ExperimentalHost {
 
 type Refusal = { code: string; message: string };
 /** What Alto says to one ask (workers/dashboard/src/agents/assistant/hosts.ts). `ended`: asking again won't help. */
-export type FromHosts = { hosts: ExperimentalHost[] } | { open: true } | { data: string } | { closed: Refusal; ended?: true };
+export type FromHosts = { hosts: ExperimentalHost[] } | { open: true } | { data: string } | { done: { thread?: string } } | { closed: Refusal; ended?: true };
 /** What the page says of one ask: what it asks for, a frame, how many characters of the frames it got it has read, or that it is done. */
-export type ToHosts = { ask: { connect?: string; client?: string } } | { data: string } | { read: number } | { close: true };
+export type ToHosts = { ask: { connect?: string; client?: string } } | { ask: { on: string } & HostCall } | { data: string } | { read: number } | { close: true };
+
+/** What the person wrote: `id`, the app's own for it (a UUID), stays the message's in the conversation. */
+export type HostWords = { id: string; text: string };
+type HostCall = { do: "start"; how: { harness: string; model?: string; effort?: string; message: HostWords } } | { do: "send"; thread: string; message: HostWords } | { do: "interrupt"; thread: string };
 
 /** One ask to Alto, over the window alone, where Alto sees which page speaks: a port could be handed on. `hear` gets its answers until `stop`. */
 export type AskHosts = (hear: (m: FromHosts) => void) => { say(m: ToHosts): void; stop(): void };
@@ -84,27 +88,62 @@ class HostSocket {
   }
 }
 
-export const experimentalHosts = (ask: AskHosts) => ({
-  /** The person's computers, now and as they change, until the function it returns is called. `onEnd`: Alto tells no more, and why. */
-  watch(fn: (hosts: ExperimentalHost[]) => void, onEnd?: (error: Refusal) => void): () => void {
-    const line = ask((m) => {
-      if ("hosts" in m) fn(m.hosts);
-      else if ("closed" in m) {
+/** A browser counts presses within 6 s as one, so Alto hears of a second one only after: until then the call is asked again. */
+const PRESS_AGAIN_MS = 700;
+const PRESS_TRIES = 11;
+
+/** `refused`: a refusal as the app gets it. */
+export const experimentalHosts = (ask: AskHosts, refused: (e: Refusal) => Error) => {
+  const once = (on: string, what: HostCall) =>
+    new Promise<{ thread?: string }>((resolve, reject) => {
+      const line = ask((m) => {
+        if ("done" in m) resolve(m.done);
+        else if ("closed" in m) reject(refused(m.closed));
+        else return;
         line.stop();
-        onEnd?.(m.closed);
-      }
+      });
+      line.say({ ask: { on, ...what } });
     });
-    line.say({ ask: {} });
-    return () => {
-      line.say({ close: true });
-      line.stop();
-    };
-  },
-  /** The `webSocket` option of Statewire's client, whose every connection then goes to this computer; the `url` beside it only has to be one. */
-  webSocket: (id: string): new (url: string, protocols?: string | string[]) => WebSocket =>
-    class extends HostSocket {
-      constructor(url: string, protocols?: string | string[]) {
-        super(ask, id, url, protocols);
-      }
-    } as unknown as new (url: string, protocols?: string | string[]) => WebSocket,
-});
+  const call = async (on: string, what: HostCall, tries = PRESS_TRIES): Promise<{ thread?: string }> => {
+    try {
+      return await once(on, what);
+    } catch (e) {
+      if ((e as { code?: string }).code !== "no-press" || tries <= 1) throw e;
+      await new Promise((done) => setTimeout(done, PRESS_AGAIN_MS));
+      return call(on, what, tries - 1);
+    }
+  };
+  return {
+    /**
+     * Starts an agent on a computer with the person's first words, once they said yes in Alto's own window: its
+     * conversation. This and the two below only right at the person's press, one for each. Reject with a CloudError.
+     */
+    start: async (on: string, how: { harness: string; model?: string; effort?: string; message: HostWords }): Promise<{ thread: string }> => ({ thread: (await call(on, { do: "start", how })).thread! }),
+    /** The person's words to the agent of a conversation: done once the computer has them. */
+    send: async (on: string, thread: string, message: HostWords): Promise<void> => void (await call(on, { do: "send", thread, message })),
+    /** Stops the turn that runs there. */
+    interrupt: async (on: string, thread: string): Promise<void> => void (await call(on, { do: "interrupt", thread })),
+    /** The person's computers, now and as they change, until the function it returns is called. `onEnd`: Alto tells no more, and why. */
+    watch(fn: (hosts: ExperimentalHost[]) => void, onEnd?: (error: Refusal) => void): () => void {
+      const line = ask((m) => {
+        if ("hosts" in m) fn(m.hosts);
+        else if ("closed" in m) {
+          line.stop();
+          onEnd?.(m.closed);
+        }
+      });
+      line.say({ ask: {} });
+      return () => {
+        line.say({ close: true });
+        line.stop();
+      };
+    },
+    /** The `webSocket` option of Statewire's client, whose every connection then goes to this computer; the `url` beside it only has to be one. */
+    webSocket: (id: string): new (url: string, protocols?: string | string[]) => WebSocket =>
+      class extends HostSocket {
+        constructor(url: string, protocols?: string | string[]) {
+          super(ask, id, url, protocols);
+        }
+      } as unknown as new (url: string, protocols?: string | string[]) => WebSocket,
+  };
+};

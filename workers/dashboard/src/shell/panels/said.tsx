@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
-import { SAY, SAY_WHILE, type Going } from "../../lib/say";
+import { SAY, SAY_SENT, SAY_WHILE, type Going, type SentAway } from "../../lib/say";
 import { useToldToast } from "../../agents/assistant/told";
 import { useUpdateToast } from "../../apps/updates/update";
 
@@ -18,10 +18,15 @@ export function PageToast({ toast, onClose }: { toast: Toast | null; onClose: ()
   return null;
 }
 
-/** What the shell says (lib/say.ts), at the top of the page: a new version that waits, words Chat hasn't taken, what is going on for as long as it does, a page's own, and one thing just done. */
+/** How long what was sent stands, and how many of them at once. */
+const SENT_MS = 8_000;
+const SENT_MOST = 4;
+
+/** What the shell says (lib/say.ts), at the top of the page: a new version that waits, words Chat hasn't taken, what is going on for as long as it does, a page's own, what an app sent in the person's name, and one thing just done. */
 export function Said() {
   const [message, setMessage] = useState<Toast | null>(null);
   const [going, setGoing] = useState<Toast[]>([]);
+  const [sent, setSent] = useState<Toast[]>([]);
   const [page, setPage] = useState<OfPage>(null);
   const update = useUpdateToast();
   const told = useToldToast();
@@ -35,11 +40,19 @@ export function Said() {
       setGoing((all) => [...all, { id, text, busy: true, action: { label: "Cancel", run: cancel } }]);
       signal.addEventListener("abort", () => setGoing((all) => all.filter((t) => t.id !== id)));
     };
+    const onSent = (e: Event) => {
+      const { text, words, action } = (e as CustomEvent<SentAway>).detail;
+      const id = ++last;
+      setSent((all) => [...all, { id, text, detail: words, action }].slice(-SENT_MOST));
+      setTimeout(() => setSent((all) => all.filter((t) => t.id !== id)), SENT_MS);
+    };
     window.addEventListener(SAY, onSay);
+    window.addEventListener(SAY_SENT, onSent);
     window.addEventListener(OF_PAGE, onPage);
     window.addEventListener(SAY_WHILE, onWhile);
     return () => {
       window.removeEventListener(SAY, onSay);
+      window.removeEventListener(SAY_SENT, onSent);
       window.removeEventListener(OF_PAGE, onPage);
       window.removeEventListener(SAY_WHILE, onWhile);
     };
@@ -50,11 +63,12 @@ export function Said() {
     return () => clearTimeout(t);
   }, [message]);
   // One list for the same messages: Toasts takes a new list as a change.
-  const toasts = useMemo(() => [update.toast, told.toast, ...going, page?.toast, message].filter((t) => !!t), [update.toast, told.toast, going, page, message]);
+  const toasts = useMemo(() => [update.toast, told.toast, ...going, ...sent, page?.toast, message].filter((t) => !!t), [update.toast, told.toast, going, sent, page, message]);
   const close = (id: number) => {
     if (id === update.toast?.id) update.onClose();
     else if (id === told.toast?.id) told.onClose();
     else if (id === page?.toast.id) page.onClose();
+    else if (sent.some((t) => t.id === id)) setSent((all) => all.filter((t) => t.id !== id));
     else setMessage((m) => (m?.id === id ? null : m));
   };
   return <Toasts toasts={toasts} top="calc(var(--header-h) + 8px)" onClose={close} />;

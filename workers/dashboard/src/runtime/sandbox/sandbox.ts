@@ -956,7 +956,7 @@ export function launch(
         return capabilities.voice(event.ports[0]);
       case "alto:experimental-hosts":
         if (embed || app.remote) return post({ type, line: data.line, closed: { code: "forbidden", message: READ_ONLY }, ended: true });
-        return capabilities.hosts(data, post);
+        return capabilities.hosts(data, post, presses.settled().then(() => presses.latest()));
       case "alto:connections":
         return capabilities.connections(data, event, post);
       case "alto:permission":
