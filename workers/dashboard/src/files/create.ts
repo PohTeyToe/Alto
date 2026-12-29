@@ -1,7 +1,7 @@
 import { CLOUD } from "../lib/live-workers/model";
 import type { InstalledApp } from "../lib/apps";
 import { backendApp } from "../runtime/backend/app";
-import { newLiveWorker } from "../lib/backend";
+import { newLiveWorker } from "../runtime/live-workers/files";
 import { CloudError } from "../platform/cloud/request";
 import { dropCloudTreeCache } from "./listing/cloud-cache";
 import { newLiveFile, updateLiveFile } from "../lib/live-files";

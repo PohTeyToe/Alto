@@ -2,7 +2,7 @@ import { deviceId } from "../account/account-resource";
 import { bytesHash } from "../../../../packages/app-bundle/src/swbn/integrity";
 import type { InstalledApp } from "../lib/apps";
 import { tellRefused } from "../lib/guest";
-import { newLiveWorker } from "../lib/backend";
+import { newLiveWorker } from "../runtime/live-workers/files";
 import { CloudError } from "../platform/cloud/request";
 import { dropCloudTreeCache } from "./listing/cloud-cache";
 import { loadAccount } from "../account/session";

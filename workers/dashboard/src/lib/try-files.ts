@@ -6,7 +6,7 @@
 // draft under the name it was made with, open in no window. One the person saved or named is theirs, and stays.
 import type { InstalledApp } from "./apps";
 import { backendApp } from "../runtime/backend/app";
-import { newLiveWorker } from "./backend";
+import { newLiveWorker } from "../runtime/live-workers/files";
 import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 import { cloudFile } from "../files/listing/cloud-tree";
 import { CloudError } from "../platform/cloud/request";

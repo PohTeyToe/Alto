@@ -5,7 +5,7 @@
 import { copyOf } from "../../../app-moves";
 import { getApp, listApps, type InstalledApp } from "../../lib/apps";
 import { backendApp } from "../backend/app";
-import { liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../../lib/backend";
+import { liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../live-workers/files";
 import { loadCatalog, loadUnpublished, storeApp } from "../../apps/catalog/catalog";
 import { CloudError } from "../../platform/cloud/request";
 import { addedByPerson } from "../../lib/first-open";

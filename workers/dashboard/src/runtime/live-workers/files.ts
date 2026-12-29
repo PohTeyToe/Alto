@@ -1,5 +1,9 @@
-import type { BackendApp } from "../backend/app";
-import { actorCall } from "./calls";
+import type { BackendApp, FileApp } from "../backend/app";
+import { actorCall, refusal } from "./calls";
+import { createLiveWorker, type LiveWorkerEntry } from "./hosts";
+import { cloudSide } from "../backend/cloud";
+import { dropWarmedInfo } from "../backend/warm-info";
+import { dropLiveWorkersCache } from "./listing";
 
 /** The build the backend of `app`'s file `id` runs, as its host says; undefined when it doesn't. */
 export async function runningBuild(app: BackendApp, id: string): Promise<{ version: string; build?: number } | undefined> {
@@ -54,4 +58,54 @@ export async function isBlank(app: BackendApp, id: string): Promise<boolean | un
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Home's own calls on a LiveWorker (Delete, Restore, Delete now), its Trash, opening it to the web (Alto's
+ * prompt, App info, Files; src/files/sharing/open-web.ts) and giving it room (src/lib/storage.ts): never an app frame's.
+ */
+export type ShellCall = "_delete" | "_restore";
+
+/** A shell call on one LiveWorker, on the host its id names. Throws the host's refusal, as a CloudError. */
+export async function liveWorkerCall(app: FileApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
+  dropWarmedInfo(id);
+  const res = await actorCall(app, id, call, "POST", body ?? {});
+  if (!res.ok) throw refusal(res, await res.json().catch(() => null));
+  dropLiveWorkersCache(app.did);
+}
+
+/** What the shell puts in a file it made for the person (upload-files.ts): a call of its LiveWorker's as JSON, or bytes. Its answer's JSON, if any. Throws its refusal. */
+export async function liveWorkerRequest(app: BackendApp, id: string, path: string, body: { json: unknown } | { bytes: ArrayBuffer }, signal?: AbortSignal): Promise<unknown> {
+  const res = await ("bytes" in body ? actorCall(app, id, path, "PUT", body.bytes, signal) : actorCall(app, id, path, "POST", body.json, signal));
+  const out = await res.json().catch(() => null);
+  if (res.ok) return out;
+  throw refusal(res, out);
+}
+
+/**
+ * One step of forking a file (POST /actor/<id>/_fork, workers/cloud/apps/store/fork.ts): the shell's own call, made once the
+ * file's owner said yes. `more`: the copy isn't whole yet, and the next step goes on with it.
+ */
+export async function forkStep(app: FileApp, id: string, body: { app?: string; hash?: string; fork?: string }): Promise<{ more: string } | { id: string; title: string }> {
+  const res = await actorCall(app, id, "_fork", "POST", body);
+  const out = (await res.json().catch(() => null)) as { fork?: string; id?: string; title?: string; error?: string; message?: string } | null;
+  if (!res.ok || !out) throw refusal(res, out);
+  if (res.status === 202 && out.fork) return { more: out.fork };
+  if (!out.id) throw refusal(res, null);
+  dropLiveWorkersCache(app.did);
+  if (body.app) dropLiveWorkersCache(body.app);
+  return { id: out.id, title: out.title ?? "" };
+}
+
+/** A new LiveWorker of this app on the default host, made by the shell (`home`: its home file there; `draft`: unsaved draft; `once`: hosts.ts createLiveWorker). Throws the host's refusal. */
+export async function newLiveWorker(
+  app: BackendApp,
+  name: string,
+  { home = false, host, title, folder, draft = false, once }: { home?: boolean | "if-free"; host?: string; title?: string; folder?: string; draft?: boolean; once?: string } = {},
+): Promise<LiveWorkerEntry & { host: string }> {
+  const res = await createLiveWorker(app, name, cloudSide(app), { home, host, title, folder, draft, once });
+  const body = (await res.json().catch(() => null)) as (LiveWorkerEntry & { host: string; error?: string; message?: string }) | null;
+  if (!res.ok || !body) throw refusal(res, body);
+  dropLiveWorkersCache(app.did);
+  return body;
 }
