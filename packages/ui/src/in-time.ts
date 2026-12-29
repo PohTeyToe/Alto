@@ -7,9 +7,9 @@
 /** How long one of a list's files has to answer. */
 const ANSWER_MS = 8_000;
 
-/** `answer`, or a rejection once it has taken longer than `ms`: the caller lists the file as it last knew it. What was asked goes on, and is dropped. */
-export function inTime<T>(answer: Promise<T>, ms = ANSWER_MS): Promise<T> {
+/** `answer`, or a rejection once it has taken longer than that: the caller lists the file as it last knew it. What was asked goes on, and is dropped. */
+export function inTime<T>(answer: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("It didn't answer in time.")), ms)));
+  const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("It didn't answer in time.")), ANSWER_MS)));
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 }
