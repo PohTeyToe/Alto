@@ -5,8 +5,6 @@ import { goToPlace } from "./arrival.ts";
 import { breakableCode, headingId, REFERENCE_SLUG } from "./doc-names.ts";
 import webSandboxMd from "./api/web-sandbox.md?raw";
 
-export { REFERENCE_SLUG, REFERENCE_LEGACY_SLUGS } from "./doc-names.ts";
-
 export interface AgendaItem {
   id: string;
   title: string;

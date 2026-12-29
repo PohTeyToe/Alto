@@ -4,10 +4,10 @@ import { DownloadProject } from "./download.tsx";
 import { markdownHtml } from "./markdown.ts";
 import type { Base } from "../scripts/base.ts";
 import { goToPlace } from "./arrival.ts";
-import { slugNow } from "./doc-names.ts";
+import { REFERENCE_LEGACY_SLUGS, REFERENCE_SLUG, slugNow } from "./doc-names.ts";
 import { examples, linkHref, type Codebase, type Example, type HostModule, type SourceFile } from "./examples.ts";
 import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocSection } from "./docs.tsx";
-import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAgenda } from "./reference.tsx";
+import { REFERENCE_OUTLINE, ReferenceAgenda } from "./reference.tsx";
 import { PageOptions, Sidebar } from "./sidebar.tsx";
 
 // Memoized: switching tabs re-renders the page, and a hidden tab's content must not draw again for it.
