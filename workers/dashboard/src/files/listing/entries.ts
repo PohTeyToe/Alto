@@ -47,6 +47,8 @@ export interface HomeFile {
   path?: string;
   /** Unsaved draft: exists on its host, not placed in Drive yet. */
   draft?: true;
+  /** The user's own cloud file: somebody gave it that name, not its app's title or Alto's number. */
+  named?: true;
   /** When it last changed, when its host says. */
   updated?: number;
 }
@@ -55,7 +57,7 @@ export interface HomeFile {
 export const savedName = (f: Pick<HomeFile, "title" | "saved">) => f.saved ?? f.title;
 
 /** What a host says of a file besides its entry: its name there, its folder, its address, whether it is a draft, and whether a link to it works. */
-export type HostName = Pick<HostFile, "title" | "folder" | "path" | "draft" | "link">;
+export type HostName = Pick<HostFile, "title" | "folder" | "path" | "draft" | "link" | "named">;
 
 /**
  * Home's list: each app's LiveWorkers (by app id) and this device's live files, one
@@ -135,11 +137,12 @@ const hostFacts = (e: LiveWorkerEntry): Pick<HomeFile, "size" | "openWeb" | "sto
   ...(typeof e.updated === "number" ? { updated: e.updated } : {}),
 });
 
-const placed = (f: HostName): Pick<HomeFile, "folder" | "path" | "draft" | "link"> => ({
+const placed = (f: HostName): Pick<HomeFile, "folder" | "path" | "draft" | "link" | "named"> => ({
   ...(f.folder ? { folder: f.folder } : {}),
   ...(f.path ? { path: f.path } : {}),
   ...(f.draft ? { draft: true as const } : {}),
   ...(f.link ? { link: true as const } : {}),
+  ...(f.named ? { named: true as const } : {}),
 });
 
 /** A folder on a host (the cloud's Drive). */

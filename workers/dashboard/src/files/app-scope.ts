@@ -71,6 +71,8 @@ async function ownFiles(did: string, known: boolean, files: readonly HomeFile[],
         address: (known || f.role !== "owner" ? fileUrl(f, origin) : undefined) ?? (await standIn(did, f.key)),
         // On a host: the LiveWorker the app reads it through, for its own start page.
         ...(f.liveWorker ? { actor: f.liveWorker } : {}),
+        // Somebody named it, not the app's own title: for a title that goes with the name (Pages; in no SDK type yet).
+        ...(f.named ? { named: true as const } : {}),
       },
     })),
   );

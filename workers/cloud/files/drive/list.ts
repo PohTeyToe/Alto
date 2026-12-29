@@ -59,11 +59,11 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
   };
   const pathOf = (h: string | null, segments: string[] | undefined) => (h && segments ? addressPath(h, segments) : undefined);
   /** A file's name and place, by its app's DID and its id. */
-  const named = new Map<string, { title: string; folder?: string; path?: string; draft?: true }>();
+  const named = new Map<string, { title: string; folder?: string; path?: string; draft?: true; named?: true }>();
   for (const d of mine.files) {
     if (d.trashed !== undefined) continue;
     const path = pathOf(handle, pathIn(d));
-    named.set(`${d.app} ${d.id}`, { title: d.name, ...(d.draft ? { draft: true as const } : { ...(d.folder !== ROOT ? { folder: d.folder } : {}), ...(path ? { path } : {}) }) });
+    named.set(`${d.app} ${d.id}`, { title: d.name, ...(d.named ? { named: true as const } : {}), ...(d.draft ? { draft: true as const } : { ...(d.folder !== ROOT ? { folder: d.folder } : {}), ...(path ? { path } : {}) }) });
   }
 
   const others = new Set<string>();

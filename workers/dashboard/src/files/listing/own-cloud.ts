@@ -36,7 +36,7 @@ export async function ownCloudTree(enough: Enough): Promise<{
   unread: boolean;
   files: HostFile[];
   folders: CloudFolder[];
-  named: Map<string, Pick<HostFile, "title" | "folder" | "path" | "draft" | "link">>;
+  named: Map<string, Pick<HostFile, "title" | "folder" | "path" | "draft" | "link" | "named">>;
   hostFolders: (CloudFolder & { host: typeof CLOUD })[];
   trash: CloudTrashed[];
 }> {
@@ -48,7 +48,7 @@ export async function ownCloudTree(enough: Enough): Promise<{
     files,
     folders,
     trash,
-    named: new Map(files.map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, ...(f.draft ? { draft: true as const } : {}), ...(f.link ? { link: true as const } : {}) }])),
+    named: new Map(files.map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, ...(f.draft ? { draft: true as const } : {}), ...(f.link ? { link: true as const } : {}), ...(f.named ? { named: true as const } : {}) }])),
     hostFolders: hostFolders(folders),
   };
 }

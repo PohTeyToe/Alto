@@ -208,7 +208,7 @@ export function together(apps: AppSummary[], cloud: CloudListed | undefined, hos
     trashElsewhere: cloud?.trashElsewhere ?? [],
     sessions: cloud ? cloud.sessions : [],
     others: files.filter((f) => !installed.has(f.app.did)),
-    named: new Map<string, HostName>(files.filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, draft: f.draft, link: f.link }])),
+    named: new Map<string, HostName>(files.filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, draft: f.draft, link: f.link, named: f.named }])),
     // Other hosts keep no folders yet.
     folders: cloud?.folders ?? [],
   };
