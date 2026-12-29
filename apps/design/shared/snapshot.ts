@@ -47,5 +47,5 @@ export function unpack(page: Snapshot | Design): Design {
     if (n.vector) result.vector = geometry(n.vector, (value) => value.startsWith("@") ? paths[Number(value.slice(1))]! : value);
     return result;
   }
-  return asDrawn({ ...doc, boards: doc.boards.map(layer) });
+  return asDrawn({ ...doc, tokens: { ...doc.tokens }, boards: doc.boards.map(layer) });
 }

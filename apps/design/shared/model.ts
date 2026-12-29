@@ -29,8 +29,8 @@ const cssFunctions = new Set([
   "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
 ]);
-/** Whether every function in a value is one of those. A minus before a bracket is no name, and with a comment in it, tools read a value in different ways. */
-const onlyKnown = (value: string) => !value.includes("/*") && [...value.matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => name === "-" || cssFunctions.has(name!.toLowerCase()));
+/** Whether every function in a value is one of those. A minus before a bracket is no name. */
+const onlyKnown = (value: string) => [...value.matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => name === "-" || cssFunctions.has(name!.toLowerCase()));
 const known = "Use colors, gradients or sizing functions.";
 const variable = /var\(\s*--([\w.-]+)\s*\)/g;
 const css = z.union([
@@ -247,17 +247,29 @@ export function resolveValue(tokens: Style, value: string | number) {
   return value.startsWith("$") ? lookup(value.slice(1)) : value.replace(variable, (_, k: string) => String(lookup(k)));
 }
 
+const literal = (value: string | number) => typeof value !== "string" || !value.includes("var(");
+
 /** A value as it is drawn and exported. Undefined for one that readDesign refuses: a page kept from before may still have it. */
 export function drawnValue(tokens: Style, value: string | number) {
   const resolved = resolveValue(tokens, value);
   return onlyKnown(String(resolved)) ? resolved : undefined;
 }
 
-/** A kept design as it is drawn, in place: without a style that isn't, over which no edit would be taken. */
+/**
+ * A kept design as it is drawn, in place: without the tokens and styles an earlier version took and readDesign refuses,
+ * over which it wouldn't open and no edit would be taken. What names a token that was never there stays.
+ */
 export function asDrawn(doc: Design): Design {
-  for (const { style } of layers(doc.boards)) for (const [prop, v] of Object.entries(style)) {
-    if (tokenNames(v).every((name) => Object.hasOwn(doc.tokens, name)) && drawnValue(doc.tokens, v) === undefined) delete style[prop];
+  const gone = new Set(Object.entries(doc.tokens).flatMap(([name, v]) => literal(v) && css.safeParse(v).success ? [] : [name]));
+  const refused = (v: string | number) => {
+    const names = tokenNames(v);
+    return names.some((name) => gone.has(name)) || names.every((name) => Object.hasOwn(doc.tokens, name)) && drawnValue(doc.tokens, v) === undefined;
+  };
+  for (const { style, vector } of layers(doc.boards)) {
+    for (const [prop, v] of Object.entries(style)) if (refused(v)) delete style[prop];
+    if (vector) for (const { attrs } of parts(vector)) for (const paint of ["fill", "stroke"]) if (attrs[paint] && refused(attrs[paint])) attrs[paint] = "none";
   }
+  for (const name of gone) delete doc.tokens[name];
   return doc;
 }
 
@@ -272,7 +284,7 @@ export function filters(value: string | number = "none") {
 export function readDesign(input: unknown): Design {
   const doc = design.parse(input);
   const list = layers(doc.boards);
-  for (const value of Object.values(doc.tokens)) if (typeof value === "string" && value.includes("var(")) throw new Error("Token values must be literal.");
+  for (const value of Object.values(doc.tokens)) if (!literal(value)) throw new Error("Token values must be literal.");
   const assets = collectAssets(doc, list);
   checkCapacity({ layers: list.length, layout: bytes({ ...doc, assets: {} }), assets });
   const byId = new Map(list.map((n) => [n.id, n]));
