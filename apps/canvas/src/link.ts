@@ -1,4 +1,4 @@
-// A board shared by a link (main.tsx LinkBoard): one text in the Alto cloud with no owner, which anyone who has the
+// A board shared by a link (LinkBoard): one text in the Alto cloud with no owner, which anyone who has the
 // link opens and changes, signed in or not (@alto-os/sdk LiveText). A write replaces the whole text and the last one
 // wins, so two people changing the board at once would undo each other: here is what keeps both. The text carries
 // when each item was last changed and what was removed, and what arrives is merged with what is here, item by item,

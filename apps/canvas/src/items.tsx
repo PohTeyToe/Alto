@@ -179,7 +179,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     return () => {
       clearTimeout(pause.current);
       offAway();
-      // Gone from the board while it was written in: its words are given all the same (board.tsx keepWords).
+      // Gone from the board while it was written in: its words are given all the same (keepWords).
       if (!node.current && at.typed) latest.current("hidden");
       at.open = false;
     };

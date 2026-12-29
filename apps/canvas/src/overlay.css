@@ -1,0 +1,186 @@
+/* Over the board, in the window's own pixels (Overlay): what is picked has a navy line, as thick on the screen
+   whatever the zoom, and a handle at each corner. */
+.cv-over {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cv-sel {
+  position: absolute;
+  border: 1.5px solid var(--navy);
+}
+.cv-sel.is-part {
+  border-width: 1px;
+  opacity: 0.5;
+}
+.cv-sel.is-locked {
+  border-style: dashed;
+}
+/* What a line's end would be joined to. */
+.cv-sel.is-join {
+  border-width: 2px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--navy) 8%, transparent);
+}
+.cv-handle {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  translate: -50% -50%;
+  pointer-events: auto;
+}
+.cv-handle::after {
+  content: "";
+  position: absolute;
+  inset: 6.5px;
+  border: 1.5px solid var(--navy);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.cv-handle:is([data-handle="nw"], [data-handle="n"], [data-handle="ne"]) {
+  top: 0;
+}
+.cv-handle:is([data-handle="sw"], [data-handle="s"], [data-handle="se"]) {
+  top: 100%;
+}
+.cv-handle:is([data-handle="w"], [data-handle="e"]) {
+  top: 50%;
+}
+.cv-handle:is([data-handle="nw"], [data-handle="w"], [data-handle="sw"]) {
+  left: 0;
+}
+.cv-handle:is([data-handle="ne"], [data-handle="e"], [data-handle="se"]) {
+  left: 100%;
+}
+.cv-handle:is([data-handle="n"], [data-handle="s"]) {
+  left: 50%;
+}
+.cv-handle:is([data-handle="nw"], [data-handle="se"]) {
+  cursor: nwse-resize;
+}
+.cv-handle:is([data-handle="ne"], [data-handle="sw"]) {
+  cursor: nesw-resize;
+}
+.cv-handle:is([data-handle="n"], [data-handle="s"]) {
+  cursor: ns-resize;
+}
+.cv-handle:is([data-handle="w"], [data-handle="e"]) {
+  cursor: ew-resize;
+}
+.cv-handle:is([data-handle="a"], [data-handle="b"]) {
+  cursor: move;
+}
+/* A side is in hand along all of it, between its corners, and shows nothing. */
+.cv-side::after {
+  display: none;
+}
+.cv-side:is([data-handle="n"], [data-handle="s"]) {
+  width: calc(100% - 22px);
+  height: 12px;
+}
+.cv-side:is([data-handle="w"], [data-handle="e"]) {
+  width: 12px;
+  height: calc(100% - 22px);
+}
+/* The handle that turns it: under its middle, clear of what is over the selection. */
+.cv-rotate {
+  top: calc(100% + 26px);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pill);
+  color: var(--ink-2);
+  cursor: grab;
+}
+.cv-rotate::after {
+  display: none;
+}
+.cv-band {
+  position: absolute;
+  border: 1px solid var(--navy);
+  background: color-mix(in srgb, var(--navy) 10%, transparent);
+}
+.cv-guide {
+  position: absolute;
+  background: var(--navy);
+}
+
+/* Live peer presence: colored selection frame, name tag, smooth cursor, and bar dots. */
+.cv-peer-sel {
+  position: absolute;
+  box-sizing: border-box;
+  outline: 2px solid var(--peer);
+  outline-offset: 2px;
+  border-radius: 5px;
+  pointer-events: none;
+  transform-origin: center;
+}
+.cv-peer-sel > .cv-peer-tag {
+  position: absolute;
+  left: -4px;
+  bottom: calc(100% + 6px);
+}
+.cv-peer-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: flex-start;
+  pointer-events: none;
+  will-change: transform;
+}
+.cv-peer-cursor > svg {
+  flex: none;
+  margin-left: -2px;
+  margin-top: -1px;
+}
+.cv-peer-cursor > .cv-peer-tag {
+  margin-top: 12px;
+  margin-left: 2px;
+}
+.cv-peer-tag {
+  display: inline-block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--peer);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+.cv-peer-tag.is-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 240px;
+  padding-left: 5px;
+}
+.cv-peer-tag.is-agent > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cv-peer-tag.is-agent > :is(svg, small) {
+  flex: none;
+  font-size: inherit;
+}
+.cv-peers-dots {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+}
+.cv-peer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+.cv-peer-dot + .cv-peer-dot {
+  margin-left: -3px;
+}

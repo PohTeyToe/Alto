@@ -26,7 +26,7 @@ export function welcome(draft = false): State {
   return state;
 }
 
-/** How much taller than it was drawn a page may have made an item for its words (board.tsx onFit). */
+/** How much taller than it was drawn a page may have made an item for its words (onFit). */
 const FITTED = 60;
 /**
  * Whether a board kept in a browser is the Welcome board as Alto drew it, with nothing done to it: the same items, each

@@ -1,0 +1,272 @@
+// The AI's board: the prompt dialog, the model stream (generateBoard), and putting each item on the board as the agent's
+// cursor gets to it (Drawer), all as one step of undo.
+import { commitFirst } from "alto-ui/keys";
+import { errorText } from "alto-ui/error-text";
+import { Dialog, Notice, type Toast } from "alto-ui/kit";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import type { Item } from "../shared/board";
+import { boundsOf, touches, union, type Box, type ById, type Pt } from "../shared/geometry";
+import type { Send, Step, View } from "./board";
+import { Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
+import { Broken, generateBoard } from "./generate";
+import { sawIn } from "./ops";
+
+const DEMO_PROMPTS = [
+  { label: "System architecture", prompt: "A clean system architecture diagram for a collaborative web app with browser clients, edge workers, WebSockets, and SQLite storage" },
+  { label: "Sprint retro", prompt: "A sprint retrospective board with sticky notes grouped into What went well, What to improve, and Next actions" },
+  { label: "User flow", prompt: "A product onboarding user flow diagram from landing page to first project created, with decision diamonds and arrows" },
+  { label: "Launch roadmap", prompt: "A 3-phase product launch roadmap with milestones, owners, and key risks on sticky notes" },
+] as const;
+
+function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) => T {
+  const latest = useRef(fn);
+  latest.current = fn;
+  return useCallback((...args: A) => latest.current(...args), []);
+}
+
+type Making = { abort: AbortController; written: Item[]; step?: Step; drained?: () => void };
+
+export function useAiBoard({
+  items,
+  real,
+  drawer,
+  setDrawing,
+  canEdit,
+  send,
+  steps,
+  undone,
+  touched,
+  moves,
+  setTick,
+  setSel,
+  setToasts,
+  flash,
+  top,
+  full,
+  rect,
+  toBoard,
+  viewOf,
+  glide,
+}: {
+  items: readonly Item[];
+  real: ById;
+  drawer: Drawer;
+  setDrawing: Dispatch<SetStateAction<Drawing>>;
+  canEdit: boolean;
+  send: Send;
+  steps: RefObject<Step[]>;
+  undone: RefObject<Step[]>;
+  touched: RefObject<Set<string>>;
+  moves: RefObject<number>;
+  setTick: Dispatch<SetStateAction<number>>;
+  setSel: (ids: string[]) => void;
+  setToasts: (toasts: Toast[]) => void;
+  flash: (text: string) => void;
+  top: () => number;
+  full: (adding?: number) => boolean;
+  rect: () => DOMRect;
+  toBoard: (clientX: number, clientY: number) => Pt;
+  viewOf: (boxes: Box[], closest: number, room?: { x: number; top: number; bottom: number }) => View;
+  glide: (to: View) => void;
+}) {
+  const [genOpen, setGenOpen] = useState(false);
+  const [genPrompt, setGenPrompt] = useState("");
+  const [genError, setGenError] = useState<string>();
+
+  const making = useRef<Making>(undefined);
+  const [isMaking, setIsMaking] = useState(false);
+  const frame = useRef(0);
+  /** Draws the next frame, and goes on for as long as there is something to draw. */
+  const tick = useEvent(() => {
+    cancelAnimationFrame(frame.current);
+    setDrawing(drawer.frame(performance.now(), real));
+    if (making.current && !drawer.making) making.current.drained?.();
+    if (drawer.busy) frame.current = requestAnimationFrame(tick);
+  });
+  useLayoutEffect(() => {
+    drawer.see(items);
+    if (drawer.busy) tick();
+  }, [items]);
+  useEffect(() => {
+    // A page nobody sees draws no frames: what waits goes on the board as it is.
+    const hidden = () => drawer.busy && tick();
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      cancelAnimationFrame(frame.current);
+      making.current?.abort.abort();
+    };
+  }, []);
+  /** The board is drawn, or never will be. */
+  const madeOrNot = useCallback(() => {
+    making.current = undefined;
+    setIsMaking(false);
+  }, []);
+  /** Stops the model and its cursor. What is drawn stays, whole, and one undo takes it back. */
+  const stopMaking = useCallback(() => {
+    making.current?.abort.abort();
+    drawer.stop();
+    setDrawing(NOTHING);
+    madeOrNot();
+  }, [drawer, madeOrNot]);
+  /** Puts the next item the model wrote on the board. */
+  const putNext = useEvent((): Item | undefined => {
+    const now = making.current;
+    const item = now?.written.shift();
+    if (!now || !item) return undefined;
+    if (!now.step) {
+      now.step = { undo: { remove: [] }, redo: { add: [] } };
+      steps.current.push(now.step);
+      undone.current = [];
+      setTick((n) => n + 1);
+    }
+    now.step.undo.remove!.push(item.id);
+    Object.assign((now.step.undo.saw ??= {}), sawIn([item]));
+    now.step.redo.add!.push(item);
+    touched.current.add(item.id);
+    send.add([item]).catch((e: unknown) => {
+      if (making.current === now) stopMaking();
+      flash(errorText(e));
+    });
+    return item;
+  });
+  /** Where a new board of a size goes: the middle of what the person sees, or beside everything when something is there. */
+  const roomFor = useEvent((size: { w: number; h: number }): Pt => {
+    const r = rect();
+    const c = toBoard(r.left + r.width / 2, r.top + r.height / 2);
+    const box = { x: Math.round(c.x - size.w / 2), y: Math.round(c.y - size.h / 2), ...size };
+    const there = items.map((item) => boundsOf(item, real));
+    if (!there.some((b) => touches(b, { x: box.x - 40, y: box.y - 40, w: box.w + 80, h: box.h + 80 }))) return box;
+    const all = union(there);
+    return { x: Math.round(all.x + all.w + 120), y: Math.round(all.y) };
+  });
+  // Clear of the toast over it, which ends 97px down, and, but on a phone, of the agent's name beside its cursor.
+  const showArea = useEvent((area: Box) => glide(viewOf([area], 1.25, { x: Math.min(200, rect().width * 0.16), top: 124, bottom: 76 })));
+
+  const runGenerate = useEvent(async () => {
+    const asked = genPrompt.trim();
+    if (!canEdit || making.current || !asked || full()) return;
+    const now: Making = { abort: new AbortController(), written: [] };
+    making.current = now;
+    setIsMaking(true);
+    setGenOpen(false);
+    setSel([]);
+    setToasts([]);
+    const { signal } = now.abort;
+    const seen = moves.current;
+    const r = rect();
+    drawer.start(toBoard(r.left + r.width / 2, r.top + r.height / 2), () => now.written, putNext);
+    tick();
+    let problem: unknown;
+    try {
+      await generateBoard(asked, {
+        at: roomFor,
+        idOf: madeIds(),
+        z: top(),
+        signal,
+        onArea: (area) => moves.current === seen && showArea(area),
+        onItem: (item) => {
+          now.written.push(item);
+          if (still()) tick();
+        },
+      });
+    } catch (e) {
+      problem = e;
+    }
+    if (making.current !== now) return;
+    // What the model wrote is drawn to its end, also when it broke off.
+    const drained = new Promise<void>((done) => (now.drained = done));
+    drawer.finish();
+    tick();
+    await drained;
+    if (making.current !== now) return;
+    madeOrNot();
+    if (!problem) return setGenPrompt("");
+    if (now.step) return flash(`${problem instanceof Broken ? problem.message : `The assistant stopped: ${errorText(problem)}`} What it drew is on the board; Undo takes it off.`);
+    setGenError(errorText(problem));
+    setGenOpen(true);
+  });
+
+  return {
+    isMaking,
+    genOpen,
+    setGenOpen,
+    genPrompt,
+    genError,
+    openGenerate: () => {
+      setGenError(undefined);
+      setGenOpen(true);
+    },
+    setPrompt: (value: string) => {
+      setGenPrompt(value);
+      setGenError(undefined);
+    },
+    stopMaking,
+    stopIfMaking: (step: Step) => {
+      if (step === making.current?.step) stopMaking();
+    },
+    runGenerate,
+  };
+}
+
+export function GenerateDialog({
+  open,
+  onOpenChange,
+  prompt,
+  onPromptChange,
+  error,
+  onGenerate,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  prompt: string;
+  onPromptChange: (value: string) => void;
+  error?: string;
+  onGenerate: () => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Generate a board"
+      about="Describe what you want on the board. Shapes, notes, and arrows will be added using your AI budget."
+      width={440}
+      foot={
+        <>
+          <button type="button" className="muted-btn" onClick={() => onOpenChange(false)}>
+            Cancel
+          </button>
+          <button type="button" className="solid-btn" disabled={!prompt.trim()} onClick={onGenerate}>
+            Generate
+          </button>
+        </>
+      }
+    >
+      <div className="cv-gen">
+        <div className="field">
+          <textarea
+            rows={3}
+            placeholder="Architecture diagram for a web app, or a sprint retro board"
+            value={prompt}
+            autoFocus
+            onChange={(e) => onPromptChange(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !commitFirst(e)) {
+                e.preventDefault();
+                onGenerate();
+              }
+            }}
+          />
+        </div>
+        <div className="cv-gen-chips" role="group" aria-label="Example prompts">
+          {DEMO_PROMPTS.map((ex) => (
+            <button key={ex.label} type="button" className="cv-gen-chip" onClick={() => onPromptChange(ex.prompt)}>
+              {ex.label}
+            </button>
+          ))}
+        </div>
+        {error && <Notice tone="problem" title={error} />}
+      </div>
+    </Dialog>
+  );
+}

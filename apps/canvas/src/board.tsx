@@ -2,38 +2,38 @@
 // is drawn is the board's state with this person's gesture in hand laid over it (a drag, a stroke half drawn); a
 // gesture becomes commands only when it is let go, as one step of undo (ops.ts). The bar, the tools, what is over the
 // selection and the settings are their own files, and get what they need from here.
-import { Add01Icon, AiSparklesIcon, CanvasIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
-import { useAppName } from "alto-ui/app-name";
 import { carriedOut, errorText } from "alto-ui/error-text";
-import { commitFirst, composing } from "alto-ui/keys";
-import { Bar, Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
-import { lay } from "alto-ui/lay";
-import { rebase } from "alto-ui/rebase";
+import { composing } from "alto-ui/keys";
+import { Confirm, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { useTemplateAsked } from "alto-ui/templates";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type PenItem, type Presence, type Settings, type Shape, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
-import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
-import { Broken, generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "../shared/geometry";
+import { GenerateDialog, useAiBoard } from "./ai-board";
+import { drawn, Drawer, NOTHING, still, type Drawing } from "./draw";
 import { sendEvery } from "./glide";
-import { resumeAt, type OnText, type Pictures, type Wordy } from "./items";
+import type { Pictures } from "./items";
 import { batches, copies, inverse, newId, removals, restack, sawIn, settle, type Op } from "./ops";
 import type { Other } from "./overlay";
-import { held, Stage } from "./stage";
-import { paint } from "./pickers";
 import { pictureOf } from "./pictures";
 import { SettingsPanel } from "./settings";
+import { held, Stage } from "./stage";
 import { StyleBar } from "./style-bar";
 import { templateItems } from "./templates";
 import { Toolbar } from "./tools";
+import { TopBar } from "./top-bar";
+import { hasWords, useBoardWords } from "./words";
 
 /** The board's commands, as the page sends them: the file's, or this browser's own. */
 export type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<unknown> };
 export type Tool = "select" | "hand" | "pen" | "marker" | "eraser" | "shape" | "line" | "arrow" | "text" | "note";
 /** Where the board is in the window: a board point p is on screen at p * k + (x, y). */
 export type View = { x: number; y: number; k: number };
+
+/** A board in this browser has no connection to lose. */
+export const HERE: Connection = { reconnect: () => {}, degraded: false };
 
 /** What the selection's controls do, each one step of undo. */
 export type Actions = {
@@ -48,6 +48,12 @@ export type Actions = {
   remove(): void;
 };
 
+/** One step of undo: what was done, and what takes it back. */
+export type Step = { undo: Op; redo: Op };
+
+/** What the file says of a change: the items it changed, and those where somebody else's words stand above the first ones from here. */
+export type Changed = (ids: string[] | undefined, below: string[] | undefined) => void;
+
 const K_MIN = 0.05;
 const K_MAX = 8;
 const R = (n: number) => Math.round(n * 100) / 100;
@@ -56,12 +62,8 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 const upright = (deg: number) => R(((((deg + 180) % 360) + 360) % 360) - 180);
 /** Whether the keyboard is somewhere of its own: a field, words being written, a menu, a panel. */
 const elsewhere = (target: EventTarget | null) => target instanceof Element && !!target.closest("input, textarea, [contenteditable], [role='menu'], [role='dialog'], [popover], .panel");
-const hasWords = (item: Item) => item.kind === "shape" || item.kind === "note" || item.kind === "text";
 /** Whether a mouse's wheel zooms, on this device: a view setting, so this browser's storage is enough for it. */
 const WHEEL = "canvas:wheel-zooms";
-
-/** One step of undo: what was done, and what takes it back. */
-type Step = { undo: Op; redo: Op };
 
 type Gesture =
   | { kind: "pan"; from: Pt; view: View }
@@ -83,16 +85,7 @@ function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) =
   return useCallback((...args: A) => latest.current(...args), []);
 }
 
-const DEMO_PROMPTS = [
-  { label: "System architecture", prompt: "A clean system architecture diagram for a collaborative web app with browser clients, edge workers, WebSockets, and SQLite storage" },
-  { label: "Sprint retro", prompt: "A sprint retrospective board with sticky notes grouped into What went well, What to improve, and Next actions" },
-  { label: "User flow", prompt: "A product onboarding user flow diagram from landing page to first project created, with decision diamonds and arrows" },
-  { label: "Launch roadmap", prompt: "A 3-phase product launch roadmap with milestones, owners, and key risks on sticky notes" },
-] as const;
-
 const NOBODY: readonly Other[] = [];
-/** What the file says of a change: the items it changed, and those where somebody else's words stand above the first ones from here. */
-type Changed = (ids: string[] | undefined, below: string[] | undefined) => void;
 
 export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, begun, movingOut, here, peers = NOBODY, onPresence, onShare, note, onCloseNote }: {
   state: State;
@@ -122,7 +115,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
 }) {
   const { items, settings } = state;
   const narrow = useNarrow();
-  const name = useAppName();
   const people = peers.filter((p) => !p.agent);
   const root = useRef<HTMLDivElement>(null);
   const [view, setViewNow] = useState<View>({ x: 0, y: 0, k: 1 });
@@ -138,7 +130,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [own, setOwn] = useState<Partial<Settings>>({});
   const look = useMemo(() => ({ ...settings, ...own }), [settings, own]);
   const [sel, setSel] = useState<string[]>([]);
-  const [editing, setEditing] = useState<string>();
   /** The gesture in hand, over the board's state: changes to items, an item being drawn, strokes under the eraser. */
   const [preview, setPreview] = useState<ReadonlyMap<string, Patch>>();
   const [draft, setDraft] = useState<Item>();
@@ -301,17 +292,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       return carriedOut(e) === "no";
     }
   }
-  function undo(back: boolean) {
-    const step = (back ? steps : undone).current.pop();
-    if (!step) return;
-    if (step === making.current?.step) stopMaking();
-    (back ? undone : steps).current.push(step);
-    setTick((n) => n + 1);
-    const op = back ? step.undo : step.redo;
-    run(op, false);
-    // What it brought back or changed is picked, each once: a line that moved with what it is joined to is in the step twice.
-    setSel([...new Set([...(op.add ?? []), ...(op.change ?? [])].map((i) => i.id))]);
-  }
   const top = () => items.at(-1)?.z ?? 0;
   const full = (adding = 1) => {
     if (items.length + adding <= MAX_ITEMS) return false;
@@ -438,6 +418,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     pending.current = undefined;
   };
   useLayoutEffect(() => stopPreview, []);
+  const { editing, setEditing, addWords, onText, onFit } = useBoardWords({ real, canEdit, send, look, root, steps, touched, gesture, preview, drawingParts: drawing.parts, run, top, full, setDraft, setSel, setToasts, movingOut, begun });
   /** Lets go of the gesture in hand without keeping what it did. */
   function drop() {
     stopPreview();
@@ -811,106 +792,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     }
   }
 
-  // Words
-
-  /** Puts words on the board at `p`, ready to be written. */
-  function addWords(p: Pt) {
-    if (full()) return;
-    const item: Item = { id: newId(), kind: "text", x: R(p.x), y: R(p.y - look.textSize * 0.7 - 4), w: 240, h: Math.round(look.textSize * 1.4) + 8, rot: 0, z: top() + 1, text: "", size: look.textSize, font: look.font, bold: false, italic: false, align: "left", color: "auto" };
-    setDraft(item);
-    run({ add: [item] });
-    setSel([item.id]);
-    setEditing(item.id);
-  }
-  /**
-   * The words being written, from when they were first given to the board until the caret leaves them. `text`, `h`: what the
-   * item had before them, or what someone else gave it since; `set`: what this page gave it last; `step`: the one step of
-   * undo for all of it.
-   */
-  const typing = useRef<{ id: string; text: string; h: number; set?: { text: string; h: number }; step?: Step }>(undefined);
-  /** The items words were written in here, as they last were, and the new one of each that somebody removed meanwhile. */
-  const wrote = useRef(new Map<string, { item: Wordy; instead?: string }>());
-  useLayoutEffect(() => {
-    const item = editing && real.get(editing);
-    if (item && hasWords(item)) wrote.current.set(item.id, { item });
-  }, [editing, real]);
-  /** The words written in an item that somebody removed meanwhile, or that has no room for what each of two wrote, go in a new one. `resume`: where the caret was in them, to go on there. */
-  const keepWords = useEvent((id: string, text: string, from: string, resume?: number) => {
-    const was = wrote.current.get(id);
-    if (!was || !text.trim()) return Promise.resolve(true);
-    if (was.instead) return run({ change: [{ id: was.instead, text }], was: { [was.instead]: from } }, false);
-    const gone = !real.has(id);
-    const by = gone ? 0 : 24;
-    const { group: _, lock: __, ...item } = was.item;
-    const next = { ...item, id: newId(), text, x: was.item.x + by, y: was.item.y + by, z: top() + 1 } as Wordy;
-    if (gone) was.instead = next.id;
-    if (resume !== undefined) {
-      resumeAt.set(next.id, resume);
-      setSel([next.id]);
-      setEditing(next.id);
-    }
-    setToasts([{ id: Date.now(), text: gone ? "Someone removed that while you wrote in it. Your words are in a new one." : "There is no room there for what each of you wrote. Yours is in a new one." }]);
-    return run({ add: [next] });
-  });
-  /** What was written in an item (items.tsx Given): text the caret left with no words goes. */
-  const onText = useEvent<Parameters<OnText>, ReturnType<OnText>>(async (id, typed, need, how, from, caret) => {
-    if (how === "left") {
-      setEditing(undefined);
-      root.current?.focus({ preventScroll: true });
-    }
-    if (how === "pause" && movingOut?.()) return false;
-    const item = real.get(id) as Wordy | undefined;
-    const now = typing.current?.id === id ? typing.current : { id, text: "", h: 0 };
-    typing.current = how === "left" ? undefined : now;
-    if (!item) return typed === undefined ? true : keepWords(id, typed, from, how === "left" ? undefined : caret);
-    if (!hasWords(item)) return true;
-    // What someone else wrote in it since is in what it had before, too, or undo would take their words as well.
-    if (item.text !== now.set?.text) {
-      const before = now.set && rebase(now.set.text, item.text, now.text);
-      now.text = !before || before.lost ? item.text : before.text;
-    }
-    if (item.h !== now.set?.h) now.h = item.h;
-    const laid = typed === undefined ? { text: item.text, below: undefined } : lay(from, typed, item.text);
-    const { text } = laid;
-    if (item.kind === "text" && !text.trim()) {
-      if (now.step) steps.current = steps.current.filter((step) => step !== now.step);
-      return run({ remove: [id] }, !!now.text, new Map(real).set(id, { ...item, text: now.text, h: now.h }));
-    }
-    const h = item.kind === "shape" ? item.h : Math.max(now.h, need);
-    const recorded = !!now.step && steps.current.includes(now.step);
-    if (recorded) {
-      // Only what the typing changed: a size or words someone else gave it since stay, undone or done again.
-      const put = (to: { text: string; h: number }, from: string) => ({ change: [{ id, ...(text !== now.text ? { text: to.text } : {}), ...(h !== now.h ? { h: to.h } : {}) }], was: { [id]: from } });
-      now.step!.undo = put(now, text);
-      now.step!.redo = put({ text, h }, now.text);
-      // All of it is someone else's by now: nothing to undo.
-      if (text === now.text && h === now.h) steps.current = steps.current.filter((step) => step !== now.step);
-    }
-    if (text === item.text && h === item.h) return true;
-    const op = { change: [{ id, ...(text !== item.text ? { text } : {}), ...(h !== item.h ? { h } : {}) }], was: { [id]: item.text } };
-    now.set = { text, h };
-    // The first words here, and somebody else's stand above them already: on this page, or as the file says.
-    let below = !!laid.below;
-    const changed: Changed = (ids, under) => {
-      if (under?.includes(id)) below = true;
-      if (typed !== undefined && text !== item.text && ids && !ids.includes(id)) void keepWords(id, typed, from);
-    };
-    const took = run(op, !recorded, real, changed);
-    if (!recorded) now.step = steps.current.at(-1);
-    return (await took) && (below ? "below" : true);
-  });
-  /**
-   * An item's words came to another height than it has: a text is as tall as its words, a note at least. It grows on
-   * any page that can write, and comes down only on the one that changed it, so two pages that measure a pixel apart
-   * never take turns.
-   */
-  const onFit = useEvent((item: Item, need: number) => {
-    // Not one that is being drawn, that anyone has in hand, or that is on its way (stage.tsx): only as the board has it.
-    if (!canEdit || gesture.current || preview || drawing.parts.has(item.id) || real.get(item.id) !== item) return;
-    if (Math.abs(need - item.h) < 1 || begun?.() === false) return;
-    if (need > item.h || (item.kind === "text" && touched.current.has(item.id))) send.change([{ id: item.id, h: need }]).catch(() => {});
-  });
-
   // What is done to the selection
 
   const loose = picked.filter((i) => !i.lock);
@@ -989,132 +870,26 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     setTool("select");
   }
   const chooser = useRef<HTMLInputElement>(null);
-  const [genOpen, setGenOpen] = useState(false);
-  const [genPrompt, setGenPrompt] = useState("");
-  const [genError, setGenError] = useState<string>();
 
-  // The AI's board: written by the model (generate.ts), put on the board an item at a time as the agent's cursor gets
-  // to it (draw.ts), all one step of undo.
+  const ai = useAiBoard({ items, real, drawer, setDrawing, canEdit, send, steps, undone, touched, moves, setTick, setSel, setToasts, flash, top, full, rect, toBoard, viewOf, glide });
+  function undo(back: boolean) {
+    const step = (back ? steps : undone).current.pop();
+    if (!step) return;
+    ai.stopIfMaking(step);
+    (back ? undone : steps).current.push(step);
+    setTick((n) => n + 1);
+    const op = back ? step.undo : step.redo;
+    run(op, false);
+    // What it brought back or changed is picked, each once: a line that moved with what it is joined to is in the step twice.
+    setSel([...new Set([...(op.add ?? []), ...(op.change ?? [])].map((i) => i.id))]);
+  }
 
-  type Making = { abort: AbortController; written: Item[]; step?: Step; drained?: () => void };
-  const making = useRef<Making>(undefined);
-  const [isMaking, setIsMaking] = useState(false);
-  const frame = useRef(0);
-  /** Draws the next frame, and goes on for as long as there is something to draw. */
-  const tick = useEvent(() => {
-    cancelAnimationFrame(frame.current);
-    setDrawing(drawer.frame(performance.now(), real));
-    if (making.current && !drawer.making) making.current.drained?.();
-    if (drawer.busy) frame.current = requestAnimationFrame(tick);
-  });
-  useLayoutEffect(() => {
-    drawer.see(items);
-    if (drawer.busy) tick();
-  }, [items]);
-  useEffect(() => {
-    // A page nobody sees draws no frames: what waits goes on the board as it is.
-    const hidden = () => drawer.busy && tick();
-    document.addEventListener("visibilitychange", hidden);
-    return () => {
-      document.removeEventListener("visibilitychange", hidden);
-      cancelAnimationFrame(frame.current);
-      making.current?.abort.abort();
-    };
-  }, []);
-  /** Puts the next item the model wrote on the board. */
-  const putNext = useEvent((): Item | undefined => {
-    const now = making.current;
-    const item = now?.written.shift();
-    if (!now || !item) return undefined;
-    if (!now.step) {
-      now.step = { undo: { remove: [] }, redo: { add: [] } };
-      steps.current.push(now.step);
-      undone.current = [];
-      setTick((n) => n + 1);
-    }
-    now.step.undo.remove!.push(item.id);
-    Object.assign((now.step.undo.saw ??= {}), sawIn([item]));
-    now.step.redo.add!.push(item);
-    touched.current.add(item.id);
-    send.add([item]).catch((e: unknown) => {
-      if (making.current === now) stopMaking();
-      flash(errorText(e));
-    });
-    return item;
-  });
-  /** Stops the model and its cursor. What is drawn stays, whole, and one undo takes it back. */
-  function stopMaking() {
-    making.current?.abort.abort();
-    drawer.stop();
-    setDrawing(NOTHING);
-    madeOrNot();
-  }
-  /** The board is drawn, or never will be. */
-  function madeOrNot() {
-    making.current = undefined;
-    setIsMaking(false);
-  }
   // While it goes on a toast says so, with Stop, and no other message takes its place. Undoing the board stops it too (undo).
   const shownToasts = useMemo<Toast[]>(
-    () => [...(isMaking ? [{ id: 0, text: "Drawing your board…", busy: true, action: { label: "Stop", run: () => stopMaking() } }] : []), ...(note ? [note] : []), ...toasts],
-    [isMaking, note, toasts],
+    () => [...(ai.isMaking ? [{ id: 0, text: "Drawing your board…", busy: true, action: { label: "Stop", run: () => ai.stopMaking() } }] : []), ...(note ? [note] : []), ...toasts],
+    [ai.isMaking, ai.stopMaking, note, toasts],
   );
-  /** Where a new board of a size goes: the middle of what the person sees, or beside everything when something is there. */
-  const roomFor = useEvent((size: { w: number; h: number }): Pt => {
-    const r = rect();
-    const c = toBoard(r.left + r.width / 2, r.top + r.height / 2);
-    const box = { x: Math.round(c.x - size.w / 2), y: Math.round(c.y - size.h / 2), ...size };
-    const there = items.map((item) => boundsOf(item, real));
-    if (!there.some((b) => touches(b, { x: box.x - 40, y: box.y - 40, w: box.w + 80, h: box.h + 80 }))) return box;
-    const all = union(there);
-    return { x: Math.round(all.x + all.w + 120), y: Math.round(all.y) };
-  });
-  // Clear of the toast over it, which ends 97px down, and, but on a phone, of the agent's name beside its cursor.
-  const showArea = useEvent((area: Box) => glide(viewOf([area], 1.25, { x: Math.min(200, rect().width * 0.16), top: 124, bottom: 76 })));
 
-  const runGenerate = useEvent(async () => {
-    const asked = genPrompt.trim();
-    if (!canEdit || making.current || !asked || full()) return;
-    const now: Making = { abort: new AbortController(), written: [] };
-    making.current = now;
-    setIsMaking(true);
-    setGenOpen(false);
-    setSel([]);
-    setToasts([]);
-    const { signal } = now.abort;
-    const seen = moves.current;
-    const r = rect();
-    drawer.start(toBoard(r.left + r.width / 2, r.top + r.height / 2), () => now.written, putNext);
-    tick();
-    let problem: unknown;
-    try {
-      await generateBoard(asked, {
-        at: roomFor,
-        idOf: madeIds(),
-        z: top(),
-        signal,
-        onArea: (area) => moves.current === seen && showArea(area),
-        onItem: (item) => {
-          now.written.push(item);
-          if (still()) tick();
-        },
-      });
-    } catch (e) {
-      problem = e;
-    }
-    if (making.current !== now) return;
-    // What the model wrote is drawn to its end, also when it broke off.
-    const drained = new Promise<void>((done) => (now.drained = done));
-    drawer.finish();
-    tick();
-    await drained;
-    if (making.current !== now) return;
-    madeOrNot();
-    if (!problem) return setGenPrompt("");
-    if (now.step) return flash(`${problem instanceof Broken ? problem.message : `The assistant stopped: ${errorText(problem)}`} What it drew is on the board; Undo takes it off.`);
-    setGenError(errorText(problem));
-    setGenOpen(true);
-  });
   // The keyboard
 
   const onKeyDown = useEvent((e: KeyboardEvent) => {
@@ -1172,31 +947,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   // The ground's pattern keeps to the board: its step doubles while it would be too fine to see.
   let step = settings.grid * view.k;
   while (step < 14) step *= 2;
-  const menu = (
-    <>
-      {canEdit && (
-        <>
-          <Row icon={AiSparklesIcon} disabled={isMaking} onSelect={() => (setGenError(undefined), setGenOpen(true))}>
-            Generate board…
-          </Row>
-          <Line />
-        </>
-      )}
-      <Row shortcut="mod+a" onSelect={() => setSel(items.filter((i) => !i.lock).map((i) => i.id))} disabled={!items.length}>
-        Select all
-      </Row>
-      <Row shortcut="shift+1" onSelect={() => fit(boxes(items))}>
-        Zoom to fit
-      </Row>
-      <Row shortcut="shift+0" onSelect={() => zoomAt(1)}>
-        Zoom to 100%
-      </Row>
-      <Line />
-      <Row icon={Settings01Icon} onSelect={() => setPanel(true)}>
-        Settings
-      </Row>
-    </>
-  );
   const pointer = space || tool === "hand" || !canEdit ? "hand" : tool === "select" ? "select" : tool === "eraser" ? "eraser" : "cross";
 
   return (
@@ -1230,97 +980,33 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       >
         <Stage items={shown} parts={drawing.parts} peers={peers} agent={drawing.cursor} mine={mine} view={view} picked={sel} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining} quiet={busy} />
       </div>
-      {!items.length && !draft && !isMaking && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
+      {!items.length && !draft && !ai.isMaking && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
 
-      <Bar
-        left={
-          <>
-            {narrow ? (
-              <div className="pill">
-                <Menu label={name} width={220} trigger={<IconButton icon={CanvasIcon} label={name} />}>
-                  {menu}
-                </Menu>
-              </div>
-            ) : (
-              <Menu label={name} width={220} trigger={<button type="button" className="pill is-words"><Icon name={CanvasIcon} /><span>{name}</span></button>}>
-                {menu}
-              </Menu>
-            )}
-            {canEdit && (
-              <div className="pill">
-                <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!steps.current.length} onClick={() => undo(true)} />
-                <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!undone.current.length} onClick={() => undo(false)} />
-              </div>
-            )}
-          </>
-        }
-        right={
-          <>
-            {!canEdit && (
-              <p className="pill is-words">
-                <span>View only</span>
-              </p>
-            )}
-            {/* The other people on the board right now: a dot each, or a count on an anonymous link board. */}
-            {people.length > 0 ? (
-              <p className="pill is-words" role="status" aria-label={`${people.length + 1} here`}>
-                <span className="cv-peers-dots" aria-hidden>
-                  {people.slice(0, 4).map((p) => (
-                    <span key={p.id} className="cv-peer-dot" style={{ background: paint(p.color) }} />
-                  ))}
-                </span>
-                <span>
-                  <NumberPop value={people.length + 1} /> here
-                </span>
-              </p>
-            ) : (
-              !!here &&
-              here > 1 && (
-                <p className="pill is-words" role="status">
-                  <span>
-                    <NumberPop value={here} /> here
-                  </span>
-                </p>
-              )
-            )}
-            {!narrow && (
-              <div className="pill">
-                <IconButton icon={MinusSignIcon} label="Zoom out" shortcut="-" disabled={view.k <= K_MIN} onClick={() => zoomAt(view.k / 1.25)} />
-                <Menu label="Zoom" align="center" width={200} tip="Zoom" trigger={<button type="button" className="tb cv-zoom">{Math.round(view.k * 100)}%</button>}>
-                  <Row shortcut="shift+1" onSelect={() => fit(boxes(items))}>
-                    Zoom to fit
-                  </Row>
-                  <Row shortcut="shift+2" disabled={!picked.length} onSelect={() => fit(boxes(picked))}>
-                    Zoom to selection
-                  </Row>
-                  <Line />
-                  {[0.5, 1, 2, 4].map((k) => (
-                    <Row key={k} checked={Math.abs(view.k - k) < 0.005} shortcut={k === 1 ? "shift+0" : undefined} onSelect={() => zoomAt(k)}>
-                      {k * 100}%
-                    </Row>
-                  ))}
-                </Menu>
-                <IconButton icon={Add01Icon} label="Zoom in" shortcut="=" disabled={view.k >= K_MAX} onClick={() => zoomAt(view.k * 1.25)} />
-              </div>
-            )}
-            <div className="pill">
-              {canEdit && <IconButton icon={AiSparklesIcon} label="Generate board" on={genOpen} disabled={isMaking} onClick={() => (setGenError(undefined), setGenOpen(true))} />}
-              <IconButton icon={Settings01Icon} label="Settings" on={panel} onClick={() => setPanel(!panel)} />
-            </div>
-            {narrow ? (
-                <div className="pill">
-                  <IconButton icon={Share08Icon} label="Share" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))} />
-                </div>
-              ) : (
-                <Tip label="Share">
-                  <button type="button" className="pill is-words" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))}>
-                    <Icon name={Share08Icon} />
-                    <span>Share</span>
-                  </button>
-                </Tip>
-              )}
-          </>
-        }
+      <TopBar
+        narrow={narrow}
+        canEdit={canEdit}
+        canUndo={steps.current.length > 0}
+        canRedo={undone.current.length > 0}
+        onUndo={() => undo(true)}
+        onRedo={() => undo(false)}
+        people={people}
+        here={here}
+        zoom={view.k}
+        minZoom={K_MIN}
+        maxZoom={K_MAX}
+        hasItems={items.length > 0}
+        hasPicked={picked.length > 0}
+        onSelectAll={() => setSel(items.filter((i) => !i.lock).map((i) => i.id))}
+        onFitAll={() => fit(boxes(items))}
+        onFitPicked={() => fit(boxes(picked))}
+        onZoom={(k) => zoomAt(k)}
+        genOpen={ai.genOpen}
+        isMaking={ai.isMaking}
+        onOpenGenerate={ai.openGenerate}
+        panel={panel}
+        onTogglePanel={() => setPanel(!panel)}
+        onOpenSettings={() => setPanel(true)}
+        onShare={() => void onShare().catch((e: unknown) => flash(errorText(e)))}
       />
 
       {canEdit && !busy && !!picked.length && tool === "select" && <StyleBar picked={picked} box={union(boxes(picked))} view={view} narrow={narrow} actions={actions} onEdit={picked.length === 1 && hasWords(picked[0]!) && !picked[0]!.lock && !editing ? () => setEditing(picked[0]!.id) : undefined} />}
@@ -1358,49 +1044,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           onClose={() => setPanel(false)}
         />
       )}
-      <Dialog
-        open={genOpen}
-        onOpenChange={setGenOpen}
-        title="Generate a board"
-        about="Describe what you want on the board. Shapes, notes, and arrows will be added using your AI budget."
-        width={440}
-        foot={
-          <>
-            <button type="button" className="muted-btn" onClick={() => setGenOpen(false)}>
-              Cancel
-            </button>
-            <button type="button" className="solid-btn" disabled={!genPrompt.trim()} onClick={() => void runGenerate()}>
-              Generate
-            </button>
-          </>
-        }
-      >
-        <div className="cv-gen">
-          <div className="field">
-            <textarea
-              rows={3}
-              placeholder="Architecture diagram for a web app, or a sprint retro board"
-              value={genPrompt}
-              autoFocus
-              onChange={(e) => (setGenPrompt(e.target.value), genError && setGenError(undefined))}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !commitFirst(e)) {
-                  e.preventDefault();
-                  void runGenerate();
-                }
-              }}
-            />
-          </div>
-          <div className="cv-gen-chips" role="group" aria-label="Example prompts">
-            {DEMO_PROMPTS.map((ex) => (
-              <button key={ex.label} type="button" className="cv-gen-chip" onClick={() => (setGenPrompt(ex.prompt), setGenError(undefined))}>
-                {ex.label}
-              </button>
-            ))}
-          </div>
-          {genError && <Notice tone="problem" title={genError} />}
-        </div>
-      </Dialog>
+      <GenerateDialog open={ai.genOpen} onOpenChange={ai.setGenOpen} prompt={ai.genPrompt} onPromptChange={ai.setPrompt} error={ai.genError} onGenerate={() => void ai.runGenerate()} />
       <Confirm
         open={clearing}
         onOpenChange={setClearing}
