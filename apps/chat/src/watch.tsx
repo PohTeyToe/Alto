@@ -107,7 +107,7 @@ const MODES = { "acts on its own": "Full access", "asks first": "Asks first" };
 
 /** A new conversation with an agent on `host`: the agent, model and effort there, and the person's first words. Alto asks in its own window before it starts. */
 export function StartOn({ hosts, host, words, files, onWords, onPlace, onStarted, onProblem }: { /** How many files are attached in the box of a new conversation: they stay there, as an agent gets words alone. */ files: number; hosts: Host[]; host: Host; /** What was typed before this computer was picked, and where it is kept as it changes: the same words stay in the box whichever place is picked. */ words: string; onWords: (text: string) => void; onPlace: (host?: string) => void; onStarted: (thread: string) => void; onProblem: Told }) {
-  const all = useAgents(host.id);
+  const { all, refused } = useAgents(host.id);
   const [picked, setPicked] = useState<Picked>({ place: host.id });
   const [text, setOwn] = useState(words);
   const setText = (to: string) => (setOwn(to), onWords(to));
@@ -139,6 +139,7 @@ export function StartOn({ hosts, host, words, files, onWords, onPlace, onStarted
         tray={<Picker places={placesOf(hosts)} providers={providers} value={picked} mode={MODES["acts on its own"]} onChange={(to) => (to.place === host.id ? setPicked(to) : onPlace(to.place === BROWSER.id ? undefined : to.place))} />}
       />
       {files > 0 && <Notice title={`${files === 1 ? "The attached file stays" : `The ${files} attached files stay`} in this browser`}>An agent on a computer gets your words alone for now. Pick This browser to send {files === 1 ? "it" : "them"}.</Notice>}
+      {refused !== undefined && <Notice tone="warning" title={`Chat can't start an agent on ${host.name}`}>{refused}</Notice>}
       {starting ? <span role="status"><ShimmerText>Alto asks you before it starts</ShimmerText></span> : all && !agent && <Notice tone="warning" title={`No agent can start on ${host.name} now`}>Sign in to one on that computer, then start here.</Notice>}
     </div>
   );
@@ -147,7 +148,7 @@ export function StartOn({ hosts, host, words, files, onWords, onPlace, onStarted
 /** The box under an agent's conversation: the person's words to it, and Stop while its turn runs. Where it runs and its agent stay as it started; its model and effort change where the agent can. */
 function Box({ host, thread, onProblem }: { host: Host; thread: Thread; onProblem: Told }) {
   const [text, setText] = useState("");
-  const all = useAgents(host.id);
+  const { all } = useAgents(host.id);
   const agent = all?.find((a) => a.harness === thread.harness);
   const tell = (e: unknown) => {
     const why = failed(e, host);

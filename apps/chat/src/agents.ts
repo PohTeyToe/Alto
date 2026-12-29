@@ -103,7 +103,7 @@ export interface Thread {
  * ended: Chat may read it no more, and `data` is gone; `message` says why in Alto's own words (somebody else signed in,
  * another app is the assistant now, the computer sent more than Alto passes on), which is what the person is told.
  */
-export type Answer<Data> = { status: "loading"; data?: undefined } | { status: "live" | "offline"; data: Data } | { status: "ended"; data?: undefined; reason: string; message?: string };
+export type Answer<Data> = { status: "loading"; data?: undefined; message?: undefined } | { status: "live" | "offline"; data: Data; message?: undefined } | { status: "ended"; data?: undefined; reason: string; message?: string };
 export type Watched = Answer<Thread>;
 
 /** What the person wrote, under an id of Chat's own, which the message keeps on the computer: so what stands at once is replaced in its place. Only their words: nothing of Chat's own goes along. */
@@ -173,12 +173,12 @@ export function useStartHosts(hosts: Host[]): Host[] {
   return starts ? hosts : NONE;
 }
 const NONE: Host[] = [];
-/** What can be started on `host`: as it answers, and until then as it answered last time, in this browser. None while neither is there. */
-export function useAgents(host: string): Agent[] | undefined {
-  const { data } = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => s.agents(host, tell), host);
+/** What can be started on `host`: as it answers, and until then as it answered last time, in this browser. None while neither is there, or, with Alto's words for it, where Chat may not ask. */
+export function useAgents(host: string): { all?: Agent[]; refused?: string } {
+  const { data, status, message } = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => s.agents(host, tell), host);
   const known = data && !(data.asking && !data.agents.length) ? data.agents : undefined;
   useEffect(() => void (known && keep(`agents:${host}`, known)), [known, host]);
-  return known ?? kept<Agent[]>(`agents:${host}`);
+  return status === "ended" ? { refused: message ?? "" } : { all: known ?? kept<Agent[]>(`agents:${host}`) };
 }
 /** Who reads a conversation now, by its computer and id: the list and the open one share one line to the computer. */
 interface Reading {
@@ -283,7 +283,8 @@ export function failed(e: unknown, host: Host): string | undefined {
   if (code === "too-many-wait") return "The agent has 100 messages waiting already. Wait until it has read some.";
   if (code === "late") return "That took too long to reach the agent, so it wasn't handed on. Send it again.";
   if (code === "offline") return `${host.name} is offline. Open Alto on that computer, then send it again.`;
-  if (code === "not-paired") return `This browser can't write to agents on ${host.name} yet. Set it up once on Alto's Agents page.`;
+  // Alto's own words, which say the way.
+  if (code === "not-paired") return (e as Error).message;
   if (code === "signed-out") return `That agent is signed out on ${host.name}. Sign in to it there, then send it again.`;
   if (code === "no-agent") return `That agent or model isn't on ${host.name} any more. Pick another.`;
   if (code === "ended") return "This conversation has ended, so nothing more can be sent to it.";
