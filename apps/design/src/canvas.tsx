@@ -155,7 +155,8 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
     const id = hand || e.button === 1 ? undefined : resize ? selected?.id : target?.dataset.layer ?? target?.dataset.board;
     const multi = e.shiftKey || e.metaKey || e.ctrlKey;
     if (id) select(id, multi);
-    const n = id && canEdit && !multi && !lockedBy(doc, id) ? locate(doc, id).node : undefined;
+    const layer = id && canEdit && !multi ? locate(doc, id) : undefined;
+    const n = layer?.lock ? undefined : layer?.node;
     const el = n && !n.frame && (n.style.position === "absolute" || resize) ? elementOf(n.id) : null;
     const free = el ? {
       x: el.offsetLeft ?? (el.getBoundingClientRect().left - el.parentElement!.getBoundingClientRect().left) / view.zoom,

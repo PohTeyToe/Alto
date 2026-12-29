@@ -94,36 +94,40 @@ export function layers(nodes: Layer[]) {
 }
 export const canLink = (n: Layer) => ["vector", "box", "image", "text", "button"].includes(n.kind);
 
-export function lockedBy(doc: Design, id: string) {
-  const find = (n: Layer, ancestor?: Layer): Layer | undefined => {
-    const lock = ancestor ?? (n.locked ? n : undefined);
-    if (n.id === id) return lock;
-    for (const child of n.children) {
-      const match = find(child, lock);
-      if (match) return match;
+function findLayer(doc: Design, id: string) {
+  type Position = { node: Layer; board: Layer; parent: Layer | undefined; siblings: Layer[]; index: number; lock: Layer | undefined };
+  function find(siblings: Layer[], root?: Layer, parent?: Layer, ancestor?: Layer): Position | undefined {
+    for (const [index, node] of siblings.entries()) {
+      const board = root ?? node;
+      const lock = ancestor ?? (node.locked ? node : undefined);
+      if (node.id === id) return { node, board, parent, siblings, index, lock };
+      if (node.children.length) {
+        const match = find(node.children, board, node, lock);
+        if (match) return match;
+      }
     }
-  };
-  for (const board of doc.boards) {
-    const lock = find(board);
-    if (lock) return lock;
   }
+  return find(doc.boards);
+}
+
+export function lockedBy(doc: Design, id: string) {
+  return findLayer(doc, id)?.lock;
 }
 
 export function locate(doc: Design, id: string) {
-  const board = doc.boards.find((n) => n.id === id || layers(n.children).some((c) => c.id === id));
-  if (!board) throw new Error("Layer not found. Read the design again.");
-  const parent = layers([board]).find((n) => n.children.some((child) => child.id === id));
-  const siblings = parent?.children ?? doc.boards;
-  const index = siblings.findIndex((n) => n.id === id);
-  return { board, parent, siblings, index, node: siblings[index]! };
+  const found = findLayer(doc, id);
+  if (!found) throw new Error("Layer not found. Read the design again.");
+  return found;
 }
 
 export function moveTo(doc: Design, id: string, target: string, side: "before" | "after" | "inside"): Op | undefined {
-  if (target === id || lockedBy(doc, id)) return;
+  if (target === id) return;
   const from = locate(doc, id);
+  if (from.lock) return;
   const dest = locate(doc, target);
   const parent = side === "inside" ? dest.node : dest.parent;
-  if (parent && (!container(parent) || lockedBy(doc, parent.id) || layers([from.node]).some((n) => n.id === parent.id))) return;
+  const locked = dest.lock && (side === "inside" || dest.lock !== dest.node);
+  if (parent && (!container(parent) || locked || layers([from.node]).some((n) => n.id === parent.id))) return;
   if (!!from.parent !== !!parent) return;
   if (side === "inside") return { type: "move", id, parent: target };
   const index = dest.index + Number(side === "after") - Number(from.parent?.id === parent?.id && from.index < dest.index);
