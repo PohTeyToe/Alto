@@ -8,7 +8,8 @@ import { addToSession, removeFromSession, startWithFile, type FileAgents, type T
 import { NotConfirmed } from "../../account/identity/device-key";
 import type { AppSummary } from "../../lib/apps";
 import { addBrought, broughtFrom } from "../../lib/brought";
-import { OPEN_AGENT_SESSION, type AppAgentSession } from "../../agents/sessions/agent-start";
+import type { AppAgentSession } from "../../agents/sessions/agent-start";
+import { OPEN_AGENT_SESSION } from "../shell-actions";
 
 /** Where a session runs, under its name: "Claude Code on Mac mini". */
 const where = (s: AppAgentSession) => (s.provider && s.host ? `${s.provider} on ${s.host}` : undefined);

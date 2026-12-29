@@ -38,6 +38,7 @@ import { firstPartyDids } from "../../../app-moves";
 import { shownName } from "../../lib/shown-name";
 import type { Asker } from "../../lib/delete-question";
 import { isChoice, PROVIDER_NAMES, sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
+import { OPEN_AGENT_SESSION } from "../../shell/shell-actions";
 
 /** A session as an app sees it (@alto-os/sdk's AgentSession). */
 export interface AppAgentSession {
@@ -228,9 +229,6 @@ async function askToStart(app: InstalledApp, file: AgentsFile, name: string, bri
   const [session] = await prompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), name, ...(brief ? { brief } : {}), ...wants, start });
   return session;
 }
-
-/** The shell's own event: open this agent session's page in Agents (Layout.tsx). */
-export const OPEN_AGENT_SESSION = "alto:open-agent-session";
 
 /**
  * The frame's watch of `file`'s sessions: `tell` hears them all each time they differ from the last told (`first`, what

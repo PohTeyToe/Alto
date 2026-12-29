@@ -1,5 +1,11 @@
 import type { PromptQueue, Queued } from "../lib/prompt-queue";
 
+/** The shell's own event: open this agent session's page in Agents (Layout.tsx). */
+export const OPEN_AGENT_SESSION = "alto:open-agent-session";
+
+/** Asks the shell's router to open a live file (Layout listens). */
+export const OPEN_LIVE_FILE = "alto:open-live-file";
+
 /** The shell's own event: show this draft (an app's alto.drafts, app-drafts.ts; Layout listens). */
 export const OPEN_DRAFT = "alto:open-draft";
 /** The draft, and the app that shows it, by its DID. */

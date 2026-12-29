@@ -36,12 +36,11 @@ import { AccountButton } from "./shell/header/HeaderMenus";
 import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./apps/NewApp";
-import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./runtime/sandbox/sandbox";
+import { OPEN_FORK, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./runtime/sandbox/sandbox";
 import { NoticesCorner } from "./shell/notices/Notices";
 import { OPEN_SETTINGS, SETTINGS_KEY, openSettings } from "./shell/settings/open";
 import type { SettingsPane } from "./shell/settings/panes";
-import { OPEN_AGENT_SESSION } from "./agents/sessions/agent-start";
-import { OPEN_DRAFT, type DraftShown } from "./shell/shell-actions";
+import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION } from "./shell/shell-actions";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { glassParts, onThemeChanged, panelsFloat, sidebarFloats, toggleTheme, topBarHides } from "./lib/theme";
 import { useTopBarCanHide } from "./shell/header/top-bar";
@@ -1013,4 +1012,3 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
     </li>
   );
 }
-

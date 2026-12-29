@@ -47,10 +47,10 @@ import { DAY_OVER } from "../../../../../packages/protocol/src/guest-calls";
 import { startWork } from "../../lib/work";
 import { assistantNow, closeChat, toggleChat, type Front } from "../../agents/assistant/assistant";
 import { requestStorage } from "../../lib/storage";
-import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "../../agents/sessions/agent-start";
+import { agentsCall, appDids, watchAgents, type AgentsWatch } from "../../agents/sessions/agent-start";
 import { listDevApps } from "../../developer/dev-store";
 import { modelAnswers } from "../../apps/drafts/draft-writes";
-import { OPEN_DRAFT, type DraftShown } from "../../shell/shell-actions";
+import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION } from "../../shell/shell-actions";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../../files/livefile/protocol";
 import { serveLiveFile } from "../../files/livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "../../lib/logs";
@@ -111,9 +111,6 @@ async function keyOwner(): Promise<string | null> {
 
 /** Where each live file was opened from, when it was a share link (ShareOpen.tsx): sign-in comes back there, and joins. */
 export const launchLinks = new Map<string, string>();
-
-/** Asks the shell's router to open a live file (Layout listens). */
-export const OPEN_LIVE_FILE = "alto:open-live-file";
 /** Asks the shell for Quick open, its search of apps, drafts, files and places (Layout listens). */
 export const OPEN_QUICK = "alto:quick-open";
 /** Opens Search over the page that is open, as ⌘K does. */
@@ -684,7 +681,6 @@ async function cloudRequest(
   throw new CloudError("unknown", "Unknown request.");
 }
 
-
 /**
  * The origin an app runs on. Production uses `<key>.<sandbox-domain>`: set
  * VITE_ALTO_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com".
@@ -944,7 +940,6 @@ interface LaunchOptions {
    */
   seen?: Promise<void>;
 }
-
 
 /** Grace window after iframe removal so cross-process `pagehide` writes (`alto:backend`, `alto:live-file`) finish before ports close. */
 const PAGEHIDE_FLUSH_MS = 1500;
