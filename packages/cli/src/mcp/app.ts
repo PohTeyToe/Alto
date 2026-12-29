@@ -210,8 +210,11 @@ function joined(how: "merge" | "lines", answers: { name: string; result?: Result
       }
       for (const [k, v] of Object.entries(value)) {
         const had = merged[k];
-        if (Array.isArray(had) && Array.isArray(v)) merged[k] = [...had, ...v];
-        else if (!(k in merged)) merged[k] = v;
+        if (Array.isArray(had) && Array.isArray(v)) {
+          // An array parsed here belongs to this merge. Keep earlier rows in place as files answer.
+          const rows = Object.hasOwn(merged, k) ? had : (merged[k] = [...had]);
+          for (const row of v) rows.push(row);
+        } else if (!(k in merged)) merged[k] = v;
       }
     }
     text = JSON.stringify({ ...merged, ...(unread.length && { unread }) });
