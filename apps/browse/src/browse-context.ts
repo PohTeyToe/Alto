@@ -25,7 +25,9 @@ export type ColumnId = "from" | "what" | "about" | "author" | "category" | "peop
 /** How the person likes a table's columns: in which order, and without which. The name is always first. */
 export type TableColumns = { order: ColumnId[]; off: ColumnId[] };
 
-export type PageSize = "10" | "25" | "50" | "100" | "all";
+/** How many things a table may have on a page. "all" is one page of everything. */
+export const PAGE_SIZES = ["10", "25", "50", "100", "all"] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
 
 /** `cards`: the Default view, with a tab for each kind of thing. */
 export type View = "cards" | "icons" | "list" | "table" | "columns" | "gallery";
