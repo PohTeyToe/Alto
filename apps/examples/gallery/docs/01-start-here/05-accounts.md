@@ -6,6 +6,8 @@ Open the account menu, then **Manage accounts**. Each account belongs to a host,
 
 Open your **Alto Cloud** account and look for **Handle**. Give a friend your `@handle` so they can [invite you to a file](../02-apps-and-files/03-sharing.md). You can also choose **Copy** next to your **Alto ID**. You never need to send a sign-in code.
 
+Your handle is also the address of your page: `alto-os.com/` and then your handle. To open it, choose your name at the top of the account menu. It has your picture, your name and your files. Other people have to sign in to see it, and find only the files you share with them.
+
 Check **Others see** before sharing your handle. Anyone signed in who looks it up can see your display name and picture. Alto leaves out your email address, but it may be part of your name. Choose **Change name or photo** to edit your assistant-ui profile. Changing your handle leaves both in place.
 
 Your first handle is based on your email address. To pick one you’re happy to share, choose **Change** beside **Handle**, enter a new handle and choose **Save**. Use 2–32 letters from a to z, numbers or single dashes. Start and end with a letter or number. Some names are reserved.

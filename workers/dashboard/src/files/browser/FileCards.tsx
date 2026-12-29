@@ -22,7 +22,7 @@ function dayOf(ms: number): string {
   return (at.getFullYear() === today.getFullYear() ? DAY : YEAR).format(at);
 }
 
-/** `live`: the page they are on is in front, so their files may run. */
+/** `used`: when it was used, 0 where that isn't known. `live`: the page they are on is in front, so their files may run. */
 export const FileCards = ({ files, live, onOpen }: { files: { file: HomeFile; used: number }[]; live: boolean; onOpen: (file: HomeFile) => void }) => (
   <ul className="list-none m-0 p-0 grid grid-cols-2 @min-[480px]:grid-cols-3 gap-3">
     {files.map(({ file, used }) => (
@@ -70,7 +70,7 @@ function FileCard({ file, used, live, onOpen }: { file: HomeFile; used: number; 
         <span className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
           <FileName name={file.title} ext={extOf(file)} />
         </span>
-        <span className="flex-none text-caption leading-caption text-(color:--kit-ink-3)">{dayOf(used)}</span>
+        {used > 0 && <span className="flex-none text-caption leading-caption text-(color:--kit-ink-3)">{dayOf(used)}</span>}
       </button>
     </li>
   );

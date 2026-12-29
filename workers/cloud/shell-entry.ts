@@ -48,6 +48,7 @@ import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, open
 import { DECIDED_AGE_MAX_MS, type By } from "./decided";
 import type { AppStore } from "./apps/store/app-store";
 import type { AppPerson } from "./identity/accounts/people";
+import type { Holder } from "./identity/accounts/handles";
 import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./identity/recovery/recovery-log-page";
 import { agentsRoute } from "./agents/sessions/routes";
@@ -1413,15 +1414,21 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/publish") return this.#publish(request, user);
     const who = /^\/people\/([^/]+)$/.exec(path);
     if (who && request.method === "GET") {
-      // Invite by handle: the person it names, with what Alto shows of them. Never an email.
+      // Invite by handle: the person it names, with what Alto shows of them. Never an email. ?past, for a person's page
+      // (workers/dashboard/src/pages/Person.tsx): one they had before too, answered with the one they have.
       let handle: string;
       try {
         handle = cleanHandle(decodeURIComponent(who[1]));
       } catch {
         return fail("no-person", "No one has that handle.", 404);
       }
-      const id: string | null = await this.ctx.exports.Directory.getByName("all").userOf(handle);
+      const names = this.ctx.exports.Directory.getByName("all");
+      const holder: Holder | null = new URL(request.url).searchParams.has("past") ? await names.holder(handle) : null;
+      // A deleted account's last handle stands for itself there, and is nobody's here.
+      const past = holder?.current !== handle ? holder : null;
+      const id: string | null = past?.user ?? (await names.userOf(handle));
       if (!id) return fail("no-person", `No one has the handle @${handle}.`, 404);
+      handle = past?.current ?? handle;
       const profile: Profile | null = await this.ctx.exports.Inbox.getByName(id).profile().catch(() => null);
       return json({ id, handle, ...(profile?.name ? { name: profile.name } : {}), ...(profile?.image ? { image: profile.image } : {}) });
     }

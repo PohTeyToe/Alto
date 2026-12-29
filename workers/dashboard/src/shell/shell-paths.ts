@@ -23,6 +23,17 @@ export function isAddress(pathname: string): boolean {
   }
 }
 
+/** The handle a path is alone, which is its person's page (src/pages/Person.tsx); undefined for any other path. */
+export function handleAt(pathname: string): string | undefined {
+  const [handle, ...rest] = pathname.split("/").filter(Boolean);
+  if (rest.length) return undefined;
+  try {
+    return cleanHandle(handle);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The shell's pages that a link anyone wrote may open. The iPhone apps' rule is made of this list and
  * the handles nobody can have (scripts/link-rule.mjs), and Alto for Mac's of a copy of what that prints:
@@ -30,19 +41,19 @@ export function isAddress(pathname: string): boolean {
  */
 export const LINKED = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "chat"];
 
-/** `value`, when it is a page of this shell's that a link may open: Home, one of LINKED, or a file's address. */
+/** `value`, when it is a page of this shell's that a link may open: Home, one of LINKED, a person's page, or a file's address. */
 export function linkedPage(value: unknown): string | undefined {
   const url = typeof value === "string" && value.length <= 8192 ? URL.parse(value) : null;
   if (!url || url.origin !== location.origin || url.username || url.password) return undefined;
   const first = url.pathname.split("/").find(Boolean)?.toLowerCase();
   // An encoded dot or backslash is no link's.
   if (/%(2e|5c)/i.test(url.pathname)) return undefined;
-  const may = first === undefined || (SHELL_PAGES.includes(first) ? LINKED.includes(first) : isAddress(url.pathname));
+  const may = first === undefined || (SHELL_PAGES.includes(first) ? LINKED.includes(first) : isAddress(url.pathname) || handleAt(url.pathname) !== undefined);
   return may ? url.href : undefined;
 }
 
-/** Whether nothing can be at a path: none of the shell's pages (which the router finds in any case), and no file's address. */
+/** Whether nothing can be at a path: none of the shell's pages (which the router finds in any case), no person's, and no file's address. */
 export function isNowhere(pathname: string): boolean {
   const first = pathname.split("/").find(Boolean);
-  return first !== undefined && !SHELL_PAGES.includes(first.toLowerCase()) && !isAddress(pathname);
+  return first !== undefined && !SHELL_PAGES.includes(first.toLowerCase()) && !isAddress(pathname) && handleAt(pathname) === undefined;
 }

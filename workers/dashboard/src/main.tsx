@@ -179,7 +179,7 @@ function start() {
                 <Route path="settings/github" element={<Dashboard />} />
                 <Route path="settings/atproto" element={<Dashboard />} />
                 <Route path="accounts" element={<Dashboard />} />
-                {/* A file's address: /<owner's handle>/<folders>/<name> (src/pages/PathOpen.tsx). Handles never name a route above. */}
+                {/* A person's page, /<handle> (src/pages/Person.tsx), and a file's address: /<owner's handle>/<folders>/<name> (src/pages/PathOpen.tsx). Handles never name a route above. */}
                 <Route path=":handle/*" element={<PathOpen />} />
                 {/* Only a path that :handle/* doesn't take (one starting //) lands here; PathOpen says of any other non-address that nothing is there. */}
                 <Route path="*" element={<Navigate to="/" replace />} />

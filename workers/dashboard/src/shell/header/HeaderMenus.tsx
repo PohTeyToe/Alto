@@ -1,8 +1,9 @@
 import { File01Icon, LifebuoyIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, PaintBoardIcon, SentIcon, Settings01Icon, SquareLock02Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
-import { useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
 import { copyText } from "alto-ui/clipboard";
-import { isUnread, signOutPressed } from "../../lib/cloud";
+import { isUnread, myHandle, signOutPressed } from "../../lib/cloud";
+import { CLOUD } from "../../lib/live-workers/model";
 import { failed, say } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
 import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
@@ -85,8 +86,8 @@ function invite() {
 }
 
 /**
- * Alto's menu, the kit's account menu (apps/kit/src/examples/account-menu.tsx) with what Alto has: who is signed in, or Sign in
- * to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, which has the theme, Manage accounts,
+ * Alto's menu, the kit's account menu (apps/kit/src/examples/account-menu.tsx) with what Alto has: who is signed in, which leads
+ * to their page (/<handle>, pages/Person.tsx), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, which has the theme, Manage accounts,
  * which opens them in a dialog (account/identity/Accounts.tsx), and Settings; then Help, a menu beside this one with what is
  * new (whats-new.ts), `help`'s rows and where else Alto is, and Sign out. The page's corner opens it (AccountButton), and the
  * sidebar's foot (NavSidebar.tsx).
@@ -96,16 +97,27 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
   const first = accounts[0];
   const { signInLabel } = useCloudSignIn();
   const navigate = useNavigate();
+  // The address of the person's page, asked for as the menu opens, so that a press goes there at once.
+  const page = useRef<Promise<string | null>>(null);
+  const inCloud = cloud.status === "signed-in";
+  useEffect(() => {
+    if (inCloud) (page.current = myHandle()).catch(() => {});
+  }, [inCloud]);
   return (
     <Menu label={PRODUCT_NAME} anchor={anchor} side={side} sideOffset={sideOffset ?? 7} align={align} className="min-w-[min(max(248px,var(--radix-dropdown-menu-trigger-width)),100vw_-_16px)]" onClose={onClose}>
       {first && (
-        <div className="flex items-center gap-2 py-1.5 px-2 [&>.avatar]:size-6 [&>.avatar]:border-none [&>.avatar]:bg-foreground [&>.avatar]:text-background [&>.avatar]:text-[length:10px]">
-          <Avatar label={first.label} image={first.image} text={initials(first.label)} />
-          <span className="grid min-w-0 [&>*]:overflow-hidden [&>*]:text-ellipsis [&>*]:whitespace-nowrap">
-            <span>{first.label}</span>
-            <span className="text-caption leading-caption text-(color:--kit-ink-3)">{first.email ?? first.hostLabel}</span>
-          </span>
-        </div>
+        <MenuItem
+          media={
+            <span className="[&>.avatar]:size-6! [&>.avatar]:bg-foreground [&>.avatar]:text-background">
+              <Avatar label={first.label} image={first.image} text={initials(first.label)} />
+            </span>
+          }
+          description={first.email ?? first.hostLabel}
+          // An account on another host has no page here.
+          onClick={first.host === CLOUD ? () => void (page.current ?? myHandle()).catch(myHandle).then((handle) => handle && navigate(`/${handle}`)).catch(failed) : () => openSettings("accounts")}
+        >
+          {first.label}
+        </MenuItem>
       )}
       {cloud.status === "signed-out" && (
         <MenuItem icon={Login03Icon} onClick={() => void signIn()}>
@@ -154,7 +166,7 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
           Terms
         </MenuItem>
       </MenuSub>
-      {cloud.status === "signed-in" && (
+      {inCloud && (
         <MenuItem icon={Logout03Icon} onClick={signOutPressed}>
           Sign out
         </MenuItem>

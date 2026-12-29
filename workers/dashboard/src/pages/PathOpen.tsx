@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { NothingHere } from "../components/NothingHere";
 import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate } from "react-router";
 import { appToken, CloudError, resolvePath, useAccount } from "../lib/cloud";
 import { committedMoves } from "../lib/did-moves";
 import { noteOpened, startAsLast } from "../lib/last-opened";
 import { signIn } from "../account/sign-in/sign-in";
-import { isAddress } from "../shell/shell-paths";
+import { handleAt, isAddress } from "../shell/shell-paths";
 import { splitAddress, tabAt } from "../shell/tabs/navigation/addresses";
 import { cleanAppPath, withParam } from "../shell/tabs/navigation/location";
 import { AppRoute } from "./AppView";
+import { Person } from "./Person";
 import { pageWait, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
@@ -28,6 +30,7 @@ function decodedOnce(path: string): string | undefined {
 // answer; anyone else gets the same "nothing here" as for a path that names nothing. The file then opens like
 // a share link without a key (/a/<DID>/<id>?h=<build>): ShareOpen gets the app if this device lacks it, makes
 // the live file and opens it in a tab. The path is only an address: rename or move the file and it changes.
+// A handle alone is the person's page (Person.tsx).
 export function PathOpen() {
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
@@ -82,18 +85,10 @@ export function PathOpen() {
   }, [address, account.status, at, startPage, navigate]);
 
   if (tab) return <AppRoute tab={tab} />;
-  // A wrong address: a page Alto doesn't have, or a handle alone.
-  if (!address) {
-    return (
-      <div className={shareOpen} role="alert">
-        <h2>Nothing is here</h2>
-        <p>Alto has no page at this address.</p>
-        <button type="button" onClick={() => navigate("/", { replace: true })}>
-          Go to Home
-        </button>
-      </div>
-    );
-  }
+  const person = handleAt(pathname);
+  if (person) return <Person handle={person} />;
+  // A wrong address: a page Alto doesn't have.
+  if (!address) return <NothingHere>Alto has no page at this address.</NothingHere>;
   if (account.status === "signed-out") {
     return (
       <div className={shareOpen} role="alert">
