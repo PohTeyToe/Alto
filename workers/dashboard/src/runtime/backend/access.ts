@@ -1,3 +1,4 @@
+import type { BackendFrame } from "./port";
 import { readRefusal } from "../../platform/cloud/refusal";
 import { isRole, type Role } from "../../lib/live-workers/model";
 import { ROLE_HEADER } from "../../../../../packages/protocol/src/cloud-headers";
@@ -12,16 +13,15 @@ export async function aiRefusedSince(did: string, since: string): Promise<string
   return ((await res.json().catch(() => null)) as { refused?: string | null } | null)?.refused ?? null;
 }
 
-/**
- * What a frame's backend call found about the person's access: an answer, signed out, the sign-in not readable just
- * now, no answer from the cloud, not a member, or no such file (deleted, or never there). `liveWorker`: the LiveWorker the call went to. Other refusals say nothing of it. `role`: their
- * role in it now, on an answer that says it (the cloud's x-alto-role; a WebSocket's opening can't).
- */
-/**
- * `server`: the call was to the app's server (a route handler), which needs the person signed in. `making`: it was to make
- * a file (liveWorkers.create).
- */
-export type Access = { /** A draft made without an account is shut for today (guest.ts DAY_OVER). */ day?: true; state: "ok" | "signed-out" | "unreachable" | "no-answer" | "not-member" | "missing"; liveWorker?: string; role?: Role; server?: true; making?: true };
+export interface Access {
+  /** The daily allowance for a guest draft ran out. */
+  day?: true;
+  state: "ok" | "signed-out" | "unreachable" | "no-answer" | "not-member" | "missing";
+  liveWorker?: string;
+  role?: Role;
+  server?: true;
+  making?: true;
+}
 
 export const liveWorkerOf = (path: string) => {
   const m = /^\/actor\/([^/?]+)/.exec(path);
@@ -49,4 +49,24 @@ export async function accessOf(res: Response, path: string): Promise<Access | un
   if (res.status === 403 && err?.error === "not-member" && liveWorker) return at("not-member");
   if (res.status === 404 && err?.error === "no-actor" && liveWorker) return at("missing");
   return undefined;
+}
+
+/** One of the app's own calls, made straight to its host (@alto-os/sdk ownCall): what its answer said. */
+export type Seen = { op: "seen"; id?: undefined; path: string; status: number; error?: string; "x-alto-role"?: string; "x-alto-ai-refused"?: string; "x-alto-ai-since"?: string };
+
+export async function seen(m: Seen, { current, onAccess, onAiRefused }: BackendFrame) {
+  if (typeof m.path !== "string" || typeof m.status !== "number") return;
+  const path = m.path.slice(0, 4096);
+  const headers = new Headers();
+  const role = m["x-alto-role"];
+  if (typeof role === "string") headers.set(ROLE_HEADER, role.slice(0, 32));
+  const error = typeof m.error === "string" ? m.error.slice(0, 64) : undefined;
+  const status = m.status >= 200 && m.status <= 599 ? m.status : 500;
+  const access = await accessOf(new Response(error ? JSON.stringify({ error }) : null, { status, headers }), path);
+  if (access) onAccess?.(access);
+  const since = m["x-alto-ai-since"] ?? (m["x-alto-ai-refused"] !== undefined ? String(Date.now() - 60_000) : undefined);
+  if (onAiRefused && typeof since === "string" && /^\d{1,16}$/.test(since)) {
+    const app = await current();
+    void aiRefusedSince(app.did, since).then((r) => r && onAiRefused(r));
+  }
 }

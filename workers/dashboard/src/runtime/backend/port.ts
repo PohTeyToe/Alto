@@ -16,11 +16,11 @@
 
 import { CloudError } from "../../platform/cloud/request";
 import { parseLiveWorkerId } from "../../lib/live-workers/model";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_PARAM, ROLE_HEADER } from "../../../../../packages/protocol/src/cloud-headers";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_PARAM } from "../../../../../packages/protocol/src/cloud-headers";
 import { ensureUploaded } from "../../apps/install/cloud-bundles";
 import { type BackendApp, buildOf, uploadOf } from "./app";
 import { backendUrl, pathOf, checkSignedIn, token, signed } from "./cloud";
-import { aiRefusedSince, type Access, liveWorkerOf, accessOf } from "./access";
+import { aiRefusedSince, type Access, liveWorkerOf, accessOf, seen, type Seen } from "./access";
 import { frameRequest, type FrameRequest } from "./requests";
 
 type Message =
@@ -30,8 +30,7 @@ type Message =
   | { op: "ws"; id: number; path: string; protocols: string[] }
   | { op: "ws-send"; id: number; data: string | ArrayBuffer }
   | { op: "ws-close"; id: number; code?: number; reason?: string }
-  /** One of the app's own calls, made straight to its host (@alto-os/sdk ownCall): what its answer said. */
-  | { op: "seen"; id?: undefined; path: string; status: number; error?: string; "x-alto-role"?: string; "x-alto-ai-refused"?: string; "x-alto-ai-since"?: string };
+  | Seen;
 
 export interface BackendFrame {
   /** An update may replace the bundle while the frame runs. */
@@ -156,31 +155,10 @@ export function serveBackend(port: MessagePort, frame: BackendFrame): () => void
       aborts.delete(m.id);
     }
   }
-  /**
-   * What one of the app's own calls found (it went straight to the host, so the shell only hears of it): the access
-   * it says, for the shell's notices, and an AI call the host refused, which the shell checks with the cloud itself
-   * (aiRefusedSince) rather than take the app's word.
-   */
-  async function seen(m: Extract<Message, { op: "seen" }>) {
-    if (typeof m.path !== "string" || typeof m.status !== "number") return;
-    const path = m.path.slice(0, 4096);
-    const headers = new Headers();
-    const role = m["x-alto-role"];
-    if (typeof role === "string") headers.set(ROLE_HEADER, role.slice(0, 32));
-    const error = typeof m.error === "string" ? m.error.slice(0, 64) : undefined;
-    const status = m.status >= 200 && m.status <= 599 ? m.status : 500;
-    const access = await accessOf(new Response(error ? JSON.stringify({ error }) : null, { status, headers }), path);
-    if (access) onAccess?.(access);
-    const since = m["x-alto-ai-since"] ?? (m["x-alto-ai-refused"] !== undefined ? String(Date.now() - 60_000) : undefined);
-    if (onAiRefused && typeof since === "string" && /^\d{1,16}$/.test(since)) {
-      const app = await current();
-      void aiRefusedSince(app.did, since).then((r) => r && onAiRefused(r));
-    }
-  }
 
   port.onmessage = (e: MessageEvent<Message>) => {
     const m = e.data;
-    if (m && typeof m === "object" && m.op === "seen") return void seen(m);
+    if (m && typeof m === "object" && m.op === "seen") return void seen(m, frame);
     if (!m || typeof m !== "object" || typeof m.id !== "number") return;
     switch (m.op) {
       case "fetch":
