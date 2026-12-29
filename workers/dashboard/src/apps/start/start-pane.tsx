@@ -120,7 +120,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * A file-based app's start page: what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing. It is over Home's wallpaper, as a new tab's page
  * is, and has a bar over it: at its start the app, whose menu has what can be done with it, and at its end Pin, Download and
- * Fork, New, and Home's Apps. App info, Updates, Tools and New open in panels beside the page (shell/panels/PagePanels.tsx).
+ * Fork, New, and Home's Apps. App info, Updates, Tools and New open in panels beside the page (shell/panels/page-panels.tsx).
  * Under it is every file of the app on every host and here as a grid of cards: its home file,
  * the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
  * tab into the file, in its place. Under the pointer a card has Pin and More: Select, Share, Rename, Move to
@@ -149,7 +149,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   /** The More that is open: a file's, or (no file) the selection's Move. */
   const [menu, setMenu] = useState<{ anchor: HTMLElement; file?: Own } | null>(null);
-  /** The file Rename's dialog is for (components/RenameDialog.tsx). */
+  /** The file Rename's dialog is for (components/rename-dialog.tsx). */
   const [renaming, setRenaming] = useState<Own | null>(null);
   const [folders, setFolders] = useState<{ id: string; path: string }[]>([]);
   /** The files Delete was pressed on: the question it asks first is up. */
@@ -276,7 +276,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     if (active && here && !onPick) noteAppOpened(here);
   }, [active, here, onPick]);
 
-  // Each card shows its file itself, small and read-only, as a widget on Home does (files/browser/FileWidgets.tsx): only
+  // Each card shows its file itself, small and read-only, as a widget on Home does (files/browser/file-widgets.tsx): only
   // the cards in view or near it, so a long list runs a few frames, not one a file. And only while the page is shown:
   // a start tab is never put to sleep as an app's is (shell/tabs/tabs.ts), so its frames would run for as long as it is open.
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
@@ -348,7 +348,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
       return onPick(file);
     }
     become(id, file, navigate, skip);
-    // Its pane is there a moment longer (AppView.tsx LINGER_MS), and is this page again when Back comes in that time.
+    // Its pane is there a moment longer (app-view.tsx LINGER_MS), and is this page again when Back comes in that time.
     setBusy(false);
     panels.only("apps");
   };
@@ -375,7 +375,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const chosen = all.filter((o) => picked.has(o.entry.address));
   /** Takes one in, or lets it go. */
   const choose = (address: string) => setPicked((now) => new Set(now.has(address) ? [...now].filter((x) => x !== address) : [...now, address]));
-  // As on Home (pages/Dashboard.tsx): a mouse drag from the ground selects the cards it crosses, and a click there lets them go.
+  // As on Home (pages/dashboard.tsx): a mouse drag from the ground selects the cards it crosses, and a click there lets them go.
   const marquee = useMarquee([...picked], (ids) => setPicked(new Set(ids)), () => pane.current!.querySelectorAll<HTMLElement>(".start-item"));
   // Escape lets go of them, and ⌘A selects every one: never from a field, a dialog or a menu.
   const selectable = useRef<string[]>([]);
@@ -514,7 +514,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
       ];
 
   return (
-    // Over the shell's wallpaper and up under the header, as a new tab's page (NewTabPane.tsx, AppView.tsx .page-pane);
+    // Over the shell's wallpaper and up under the header, as a new tab's page (new-tab-pane.tsx, app-view.tsx .page-pane);
     // beside another tab over one of its own. Outside a tab (Developer's preview) it fills the stage.
     <div ref={pane} className={`${onPick ? "start-inline relative flex-1 min-h-0 bg-background [--header-h:0px] [--nav-room:0px]" : `${appPane}${framed ? "" : " page-pane [&:not(.side)]:bg-transparent"}`} start-pane ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active} onKeyDown={onKeyDown}>
       {side && !framed && <Wallpaper still={!active} />}
@@ -694,7 +694,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                   </div>
                 )}
                 {chosen.length > 0 && !marquee.rect && (
-                  // The selection's bar, as Home's is (shell/home/SelectBar.tsx): over the picked cards, how many, a
+                  // The selection's bar, as Home's is (shell/home/select-bar.tsx): over the picked cards, how many, a
                   // hairline, and what happens to them together.
                   <SelectBar under={() => bar.current} ids={chosen.map((o) => o.entry.address)} find={(address) => pane.current?.querySelector(`[${WIDGET_SLOT}="${CSS.escape(address)}"]`) ?? null}>
                     <span className={selectCount} role="status">

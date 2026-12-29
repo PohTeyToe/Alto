@@ -23,7 +23,7 @@ export interface InstalledApp {
    */
   provenance?: Provenance;
   /**
-   * The DIDs of the apps on alto.town it is published as (developer/PublishDialog.tsx), one for each account that published
+   * The DIDs of the apps on alto.town it is published as (developer/publish-dialog.tsx), one for each account that published
    * it from here: a DID is one person's. Only this device knows, and keeps them while the app isn't installed (db.ts PUBLISHED_PREFIX). One DID alone from before Dec 25, 2026.
    */
   publishedAs?: string[] | string;
@@ -278,7 +278,7 @@ export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string 
 
 /**
  * A build made on this machine: an `alto push` slot (or an `alto dev` slot, which it pushed before it served its builds
- * itself, pages/DevRun.tsx), or a Dev page app. Its tab says "dev".
+ * itself, pages/dev-run.tsx), or a Dev page app. Its tab says "dev".
  */
 export function isDevBuild(app: Pick<InstalledApp, "source">): boolean {
   return app.source?.kind === "push" || app.source?.kind === "dev";

@@ -50,7 +50,7 @@ async function handed(bytes: unknown): Promise<Found> {
   }
 }
 
-/** Opens tab `id`, beside the app that asked or in its place (Layout.tsx). */
+/** Opens tab `id`, beside the app that asked or in its place (layout.tsx). */
 type Open = (id: string) => void;
 
 /**
@@ -76,7 +76,7 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
       const opened = { name: asker.name, did: asker.bundleId };
       const app = !here || compareReleases(what.manifest, here) > 0 ? await installBundle(bytes as ArrayBuffer, source, { opened }) : here;
       if (app === here) await openedHere(app.id, opened);
-      // Its file as a link's is (ShareOpen.tsx): the press was in the app that asked, so it waits for one of its own.
+      // Its file as a link's is (share-open.tsx): the press was in the app that asked, so it waits for one of its own.
       open((await findOrCreateLiveFile(app, (files) => files[0], { from: "link" })).id);
     })().catch(failed);
   } else {

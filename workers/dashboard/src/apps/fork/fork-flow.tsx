@@ -1,7 +1,7 @@
 // The one way an app is forked (apps/fork/fork.ts), on every screen that offers it: its confirm (forkConfirm) first, then the
 // fork, which opens as Home opens an app, and, when the person owns files of the original, the offer to fork those too
 // (filesForkConfirm). The only caller of forkApp, so no screen forks without asking (Alto's pre-push check holds that).
-// The shell alone calls it (NewApp.tsx useNewApp), so a fork that opens takes no screen's dialog away with it.
+// The shell alone calls it (new-app.tsx useNewApp), so a fork that opens takes no screen's dialog away with it.
 import { useRef, useState } from "react";
 import { getApp } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
