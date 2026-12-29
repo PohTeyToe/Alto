@@ -36,7 +36,7 @@ import { closeFile, tellLeft } from "./session-pair";
 import { promptQueue } from "../../lib/prompt-queue";
 import { firstPartyDids } from "../../../app-moves";
 import { shownName } from "../../lib/shown-name";
-import type { Asker } from "../../lib/delete-question";
+import type { Asker } from "../../files/trash/delete-question";
 import { isChoice, PROVIDER_NAMES, sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
 import { OPEN_AGENT_SESSION } from "../../shell/shell-actions";
 

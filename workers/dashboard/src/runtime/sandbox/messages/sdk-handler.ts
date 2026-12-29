@@ -16,7 +16,7 @@ import { ADD, addOthers, openOther, OTHER } from "../../../apps/catalog/other-ap
 import { isBrowseApp, mayListFiles } from "../../../lib/public-apps";
 import { showFor } from "../../../lib/store-shown";
 import { askOwner } from "../../../lib/owner-prompts";
-import { askGone } from "../../../lib/delete-question";
+import { askGone } from "../../../files/trash/delete-question";
 import { requestOpenWeb } from "../../../files/sharing/open-web";
 import { addByDid, takeBundle } from "../../../apps/install/app-install";
 import { requestStorage } from "../../../lib/storage";

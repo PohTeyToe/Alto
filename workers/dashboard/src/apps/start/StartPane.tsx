@@ -22,7 +22,7 @@ import { filesUnread, useAccount } from "../../lib/cloud";
 import { openApp, openMakesFile } from "../../files/opening/open-app";
 import { appOnHome, isOnHome, removeListed } from "../../files/library";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
-import { deleteAsk, deleteGuards } from "../../lib/delete-question";
+import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/SelectBar";
 import { PinButton } from "../../components/PinButton";

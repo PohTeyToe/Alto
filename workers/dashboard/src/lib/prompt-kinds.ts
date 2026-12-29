@@ -4,7 +4,7 @@
 import { currentLimitNotice, currentPrompt, currentSetupNotice, onPrompts } from "../runtime/permissions/permissions";
 import { currentInsteadPrompt, onInsteadPrompts } from "./ai-instead";
 import { currentOwnerPrompt, onOwnerPrompts } from "./owner-prompts";
-import { currentDeletePrompt, onDeletePrompts } from "./delete-question";
+import { currentDeletePrompt, onDeletePrompts } from "../files/trash/delete-question";
 import { currentHomePrompt, onHomePrompts } from "../shell/home/home-question";
 import { currentAddPrompt, onAddPrompts } from "../apps/install/add-question";
 import { currentUrlInstallPrompt, onUrlInstallPrompts } from "../apps/install/install-question";

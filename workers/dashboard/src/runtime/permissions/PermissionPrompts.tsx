@@ -15,7 +15,7 @@ import {
 import { openSettings } from "../../shell/settings/open";
 import { answerInsteadPrompt, type InsteadPrompt } from "../../lib/ai-instead";
 import { answerOwnerPrompt, type OwnerPrompt } from "../../lib/owner-prompts";
-import { answerDeletePrompt, type DeletePrompt } from "../../lib/delete-question";
+import { answerDeletePrompt, type DeletePrompt } from "../../files/trash/delete-question";
 import { hostInSentence } from "../../files/location";
 import { AI_BILLING_DOCS } from "../../name";
 import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../../shell/home/home-question";

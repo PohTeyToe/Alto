@@ -3,11 +3,11 @@
 // deletes a file (alto.files.delete: the Files app any file, another app one of its own; src/files/library.ts), so no
 // app has to know, or guess, whether Delete trashes a file, deletes it for good or only takes it off the person's list.
 
-import { deleteKind } from "../files/trash/actions";
-import { promptQueue } from "./prompt-queue";
-import { shownName } from "./shown-name";
-import { DEVICE } from "../files/location";
-import type { HomeFile } from "../files/listing/entries";
+import { deleteKind } from "./actions";
+import { promptQueue } from "../../lib/prompt-queue";
+import { shownName } from "../../lib/shown-name";
+import { DEVICE } from "../location";
+import type { HomeFile } from "../listing/entries";
 
 /**
  * What Delete asks first, by what it does to each file: the Alto cloud keeps a Trash, anywhere else it is for good,
