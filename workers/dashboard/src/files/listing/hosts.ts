@@ -1,6 +1,5 @@
 import { CLOUD } from "../../lib/live-workers/model";
-import { liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile, type HostListing } from "../../runtime/live-workers/hosts";
-import { LiveWorkerHostClient } from "../../runtime/live-workers/host-client";
+import { liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile } from "../../runtime/live-workers/hosts";
 import { getApp } from "../../apps/records/store";
 import { sameInstall, type AppSummary } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
@@ -183,34 +182,26 @@ export function cloudWith(keys: readonly string[], apps: AppSummary[]): Promise<
 /** A host that doesn't answer lists nothing, and one that doesn't for one app isn't all read; one that predates GET /files still lists each app's. */
 export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promise<Listed> {
   const stop = new AbortController();
-  const client = host instanceof LiveWorkerHostClient ? host : undefined;
   let unread = false;
   const actors: [string, LiveWorkerEntry[]][] = [];
-  const read = (byApp?: HostListing["byApp"]) => eachApp(apps, async (a) => {
-    const group = byApp?.get(a.bundleId);
-    // Only a group that is there is the app's answer. GET /files may name none for an app with files there (host-client.ts, the wire): that app is asked itself.
-    if (group) {
-      actors.push([a.id, group]);
-      return;
-    }
-    const app = client ? { did: a.bundleId } : await getApp(a.id).then((full) => full && backendApp(full));
-    const list = await (app ? host.list(app, stop.signal) : Promise.resolve([])).catch((e: unknown) => {
+  // Each app is asked for, beside GET /files: that one can't say an app has no files there (host-client.ts, the wire).
+  const asked = eachApp(apps, async (a) => {
+    const list = await host.list({ did: a.bundleId }, stop.signal).catch((e: unknown) => {
       // A refusal is an answer (its status); no answer isn't.
       unread ||= typeof (e as { status?: unknown }).status !== "number";
       return [];
     });
     actors.push([a.id, list]);
   });
-  const asked = client ? undefined : read();
   try {
-    const { files, byApp }: HostListing = client ? await client.fileListing(stop.signal) : { files: await host.files(stop.signal) };
-    await (asked ?? read(byApp));
+    const files = await host.files(stop.signal);
+    await asked;
     const dids = new Map(apps.map((a) => [a.id, a.bundleId]));
     await noteHostApps(host.id, [...files.map((f) => f.app.did), ...actors.flatMap(([id, list]) => (list.length ? [dids.get(id)!] : []))]).catch(() => {});
     return { files, actors, unread, host: host.id };
   } catch (e) {
     if ((e as { status?: unknown }).status === 404) {
-      await (asked ?? read());
+      await asked;
       return { files: [], actors, unread, host: host.id };
     }
     // What is still being asked of it ends too.

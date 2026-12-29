@@ -119,8 +119,8 @@
 // The host token stays in the shell. App frames never see it.
 //
 // Pure: no DOM, no IndexedDB. The shell's wiring is saved-hosts.ts.
-import { CLOUD, HOST_RE, SIGN_IN_ENDED, isRole, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "../../lib/live-workers/model";
-import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostListing, HostedApp } from "./hosts";
+import { CLOUD, HOST_RE, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "../../lib/live-workers/model";
+import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import type { ErrorReport } from "../../platform/telemetry/error-reports";
 import { ROLE_CAP_HEADER, isPlatformHeader } from "../../../../../packages/protocol/src/cloud-headers";
@@ -591,33 +591,16 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   }
 
   async files(signal?: AbortSignal): Promise<HostFile[]> {
-    return (await this.fileListing(signal)).files;
-  }
-
-  async fileListing(signal?: AbortSignal): Promise<HostListing> {
-    const files: HostFile[] = [];
-    const byApp = new Map<string, LiveWorkerEntry[] | null>();
-    let complete = true;
+    const out: HostFile[] = [];
     for (const e of (await this.#listing<{ files: HostFile[] }>(undefined, "/files", signal)).files) {
-      const did = e.app?.did;
-      if (typeof did !== "string" || !did) {
-        complete = false;
-        continue;
-      }
       const id = this.#whole(e.id);
-      if (!id || !isRole(e.role) || typeof e.name !== "string") {
-        byApp.set(did, null);
-      } else {
-        const { app: _, ...entry } = e;
-        const group = byApp.get(did);
-        if (group) group.push({ ...entry, id });
-        else if (group === undefined) byApp.set(did, [{ ...entry, id }]);
+      const src = webUrl(e.app?.src, this.#origin);
+      const bundle = webUrl(e.app?.bundle, this.#origin);
+      if (id && src && typeof e.app.did === "string") {
+        out.push({ ...e, id, app: { did: e.app.did, src, ...(bundle && { bundle }), ...(typeof e.app.name === "string" && { name: e.app.name }) } });
       }
-      const src = webUrl(e.app.src, this.#origin);
-      const bundle = webUrl(e.app.bundle, this.#origin);
-      if (id && src) files.push({ ...e, id, app: { did, src, ...(bundle && { bundle }), ...(typeof e.app.name === "string" && { name: e.app.name }) } });
     }
-    return { files, byApp: complete ? byApp : undefined };
+    return out;
   }
 
   /**
