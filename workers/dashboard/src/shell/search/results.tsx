@@ -136,7 +136,7 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "App drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
     PLACES.filter((p) => (typed || !p.within) && !(phone && p.name === SIDEBAR)).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     typed ? [
-      { key: "place:docs", group: "Help", name: DOCS_NAME, finds: `${DOCS_NAME} Alto docs documentation guides support`, meta: "Guides for using Alto and building apps.", does: "Open", icon: "book-open-01", shows: { page: DOCS }, open: async () => ({ path: DOCS }) },
+      { key: "place:docs", group: "Help", name: DOCS_NAME, finds: `${DOCS_NAME} Alto help documentation guides support`, meta: "Guides for using Alto and building apps.", does: "Open", icon: "book-open-01", shows: { page: DOCS }, open: async () => ({ path: DOCS }) },
       { key: "place:troubleshooting", group: "Help", name: "Troubleshooting", finds: "Troubleshooting fix a problem", meta: "Find a missing file, check a save or get back into Alto.", does: "Open", icon: "help-circle", shows: { page: `${DOCS}/troubleshooting` }, open: async () => ({ path: `${DOCS}/troubleshooting` }) },
       ...guides.filter((d) => d.slug !== "troubleshooting").map((d): Hit => ({ key: `guide:${d.slug}`, group: "Help", name: d.title, meta: d.summary, does: "Open", icon: "book-open-01", shows: { page: docPath(d) }, open: async () => ({ path: docPath(d) }) })),
     ] : [],

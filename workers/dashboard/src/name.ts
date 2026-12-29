@@ -9,7 +9,7 @@ export const STORE_NAME = "Explore";
 export const EXAMPLES_APP = "/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples";
 /** Alto's docs, readable signed out (explore/Docs.tsx); agents read them from /llms.txt. */
 export const DOCS = "/docs";
-export const DOCS_NAME = "Help & docs";
+export const DOCS_NAME = "Docs";
 /** Alto's source: under Help, over the docs and at the foot of Explore. */
 export const SOURCE = "https://github.com/assistant-ui/alto";
 /** Alto's Discord server, by the address the cloud sends on to it (workers/cloud/integrations/discord.ts), and assistant-ui on X: under Help. */

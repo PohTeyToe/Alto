@@ -164,7 +164,7 @@ const menuLink =
 /**
  * A phone's menu, which the header's first button opens: Base's NavBar as it is while collapsed (base-omega-six.vercel.app/NavBar,
  * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: the shell's
- * pages, each a row over a hairline; Pinned and Recents, each a row that folds its own open under it (MenuFold); Help & docs and Trash;
+ * pages, each a row over a hairline; Pinned and Recents, each a row that folds its own open under it (MenuFold); Docs and Trash;
  * and at its foot New, a new tab, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
  * It has the focus as it opens, what it covers is inert (Layout.tsx), and the button has the focus again as it closes.
  */
@@ -271,7 +271,7 @@ const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () =
 /**
  * What is in the panel, laid out as Agentbase's: New, a new tab, and under it Home and the shell's other pages
  * (HeaderNav.tsx), each lit while that is where the person is; then Recents, the files the person had open last, the
- * newest first; then Help & docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
+ * newest first; then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
  */
 function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();

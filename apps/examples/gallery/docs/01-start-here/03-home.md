@@ -4,7 +4,7 @@ Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file
 
 ## Get back to something
 
-- **Home** brings back your desktop. The house at the start of the tabs does the same thing. On a phone, the menu at the top left has **Home**, **Explore**, **Library**, **Agents**, **Recents**, **Help & docs** and **Trash**.
+- **Home** brings back your desktop. The house at the start of the tabs does the same thing. On a phone, the menu at the top left has **Home**, **Explore**, **Library**, **Agents**, **Recents**, **Docs** and **Trash**.
 - **All tabs** shows what’s still open. Closing an Alto tab leaves the file in place. If an app says it’s saving or offline, keep its tab open until it catches up.
 - **Recents** in the sidebar takes you straight to things you’ve opened here. For an older file, open **Library**, under **Explore**.
 
@@ -55,6 +55,6 @@ These work when Alto has focus. An app can handle its own keys. If a shortcut do
 
 ## Settings and help
 
-Choose **Help & docs** in the sidebar or the top-left menu on a phone. You can also open **New** and type *help* or *troubleshooting*. Both work signed out.
+Choose **Docs** in the sidebar or the top-left menu on a phone. You can also open **New** and type *help* or *troubleshooting*. Both work signed out.
 
 For **Settings**, open the account menu at the bottom left. It shows your name or **Sign in**. Choose **Customize** there to switch between **Light**, **Dark** and **System**. On Home, **Help** in that menu also offers tips and a video. [Set up your other devices and notifications](04-devices.md).
