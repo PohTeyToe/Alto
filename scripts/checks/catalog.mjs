@@ -16,6 +16,7 @@ const PUBLIC = "workers/dashboard/public";
 const READS = [
   `${PUBLIC}/apps`,
   ":(glob)apps/*/manifest.json",
+  ":(glob)apps/examples/gallery/docs/**/*.md",
   ":(glob)workers/dashboard/*.ts",
   ":(glob)workers/dashboard/*.json",
   "workers/dashboard/explore/categories.ts",

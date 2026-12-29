@@ -23,6 +23,7 @@ const PUBLIC_LISTED = new Set(["draw"]);
  * Throws when public/apps/catalog.json disagrees with what it lists: an app in apps/ under another DID or feed than its
  * manifest's, an app this dashboard is the DID host of (on either host) without its DID document beside the catalog or at another feed,
  * an app of ours missing from own-apps.json (or one there that is gone),
+ * a guide (apps/examples/gallery/docs) named for an app the catalog doesn't list yet,
  * an app under a category Explore doesn't have, a listed app hosted elsewhere that isn't store-only (workers/dashboard/store.ts STORE_ONLY_DIRS), or a store-only folder the catalog doesn't list.
  */
 export function checkCatalog(publicDir: string) {
@@ -79,6 +80,12 @@ export function checkCatalog(publicDir: string) {
   const folders = readdirSync(join(publicDir, "apps")).filter((name) => existsSync(join(publicDir, "apps", name, "did.json")));
   for (const name of folders) if (!OWN_APPS.includes(name)) wrong.push(`${name} isn't in workers/dashboard/own-apps.json: add it.`);
   for (const name of OWN_APPS) if (!folders.includes(name)) wrong.push(`workers/dashboard/own-apps.json names ${name}, which has no public/apps/${name}/did.json.`);
+  // A guide named for an app (stickies, sheets-budget) is read by everybody, so its app is one everybody can add.
+  const hidden = new Set(unpublished(publicDir).map((a) => a.dir));
+  for (const file of readdirSync(join(APPS, "examples/gallery/docs"), { recursive: true }) as string[]) {
+    const app = /(?:^|\/)(?:\d+-)?([a-z0-9]+)(?:-[a-z0-9-]+)?\.md$/.exec(file)?.[1];
+    if (app && hidden.has(app)) wrong.push(`The guide apps/examples/gallery/docs/${file} is for ${app}, which the catalog doesn't list yet: everybody could read it, and only the team can add the app. Land the guide with the listing.`);
+  }
   if (wrong.length) throw new Error(`The App Store catalog (${join(publicDir, "apps/catalog.json")}) disagrees with the apps:\n  ${wrong.join("\n  ")}`);
 }
 
