@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State, Wire } from "../backend/src/host";
+import { unpack, type Snapshot } from "../shared/snapshot";
 import type { Change, PageEdit } from "../backend/src/store";
 import type { Viewport } from "../../shared/viewport";
 import { download } from "./project";
@@ -53,13 +54,16 @@ function File({ worker }: { worker: LiveWorker }) {
   const page = item?.id;
   useEffect(() => { if (page && requested !== page) choose(page); }, [page, requested]);
   const [views] = useState(() => new Map<string, Viewport>());
+  const pageScroll = useRef(0);
+  const [layersOpen, showLayers] = useState(innerWidth >= 1100);
   const [retry, reload] = useState(0);
   const [problem, fail] = useState("");
   const live = connection.status === "connected";
-  const detail = useSyncExternalStore(
+  const loaded = useSyncExternalStore(
     (listen) => documents?.subscribe(listen) ?? (() => {}),
-    () => page ? documents?.get("default", [page]) as Detail | undefined : undefined,
+    () => page ? documents?.get("default", [page]) as { slot: number; doc: Snapshot | Design } | undefined : undefined,
   );
+  const detail = useMemo(() => loaded && { slot: loaded.slot, doc: unpack(loaded.doc) }, [loaded]);
   current.current = detail;
   useEffect(() => {
     if (!page || !live) return;
@@ -184,7 +188,7 @@ function File({ worker }: { worker: LiveWorker }) {
         <button className="outline-btn" onClick={() => reload(retry + 1)}>Try again</button></div> :
       !state && connection.degraded ? <Waiting worker={worker} connection={connection} what="design" /> :
       <SkeletonReveal loading={!state} skeleton={<div className="alone"><Skeleton width={240} height={160} /></div>}>
-        {state && <main className="design-editor"><Editor key={state.page} {...{ views, choose, manage, importPages, backup, worker, state, canEdit, me, selected, select, people, edit, run }}>
+        {state && <main className="design-editor"><Editor key={state.page} {...{ views, pageScroll, layersOpen, showLayers, choose, manage, importPages, backup, worker, state, canEdit, me, selected, select, people, edit, run }}>
           <AskAlto assistant={assistant} about={canEdit ? "Describe a screen or change the selected layer." : "Ask about this design."}
             placeholder={canEdit ? "What would you like to design?" : "Ask about this design"}
             starts={canEdit ? ["Design a sign in screen", "Create a podcast player for iPhone", "Make three variations on the right"] : ["Explain this layout", "Review the typography"]} />

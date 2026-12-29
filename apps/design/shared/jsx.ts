@@ -1,5 +1,5 @@
 import { parts, shapeJsx, vector, type Shape } from "./vector";
-import { artboard, checkSize, layers, make, maxDimension, maxSource, picture, tokenNames, uid, type Design, type Kind, type Layer, type Op, type Style } from "./model";
+import { artboard, bytes, checkCapacity, checkSize, layerId, layers, limits, make, maxDimension, picture, roundedWidth, tokenNames, usage, type Design, type Kind, type Layer, type Op, type Style } from "./model";
 
 const tags: Record<Kind, string> = {
   box: "div", text: "span", board: "Artboard", button: "button", input: "input", image: "img",
@@ -44,7 +44,7 @@ function markup(n: Layer, resources?: Record<string, Style>): string {
 type Resources = { assets?: Style; tokens?: Style; fonts?: Style };
 
 export function parseJsx(input: string, resources: Resources = {}): Layer[] {
-  if (typeof input !== "string" || input.length > maxSource) throw new Error("Send up to 5,000,000 characters of JSX.");
+  if (typeof input !== "string" || input.length > limits.edit) throw new Error("Send up to " + limits.edit + " characters of JSX.");
   let at = 0;
   let count = 0;
   function fail(): never {
@@ -110,7 +110,7 @@ export function parseJsx(input: string, resources: Resources = {}): Layer[] {
     return { attrs, style };
   }
   function graphic(tag: string, attrs: Shape["attrs"], depth = 0): Shape {
-    if (++shapes > 12000 || depth > 12) fail();
+    if (++shapes > limits.shapes || depth > 12) fail();
     const children: Shape[] = [];
     if (!match(/\/>/y)) {
       expect(">");
@@ -118,6 +118,9 @@ export function parseJsx(input: string, resources: Resources = {}): Layer[] {
       while (!input.startsWith("</", at)) {
         expect("<");
         const child = match(/[a-zA-Z]+/y);
+        if (child === "image" || child === "text" || child === "use" || child === "foreignObject") {
+          throw new Error("Cannot import SVG <" + child + ">. Expand it into paths or import it as a separate layer.");
+        }
         const props = opening(true);
         for (const [k, v] of Object.entries(props.style)) props.attrs[k] = String(v);
         children.push(graphic(child, props.attrs, depth + 1));
@@ -129,7 +132,8 @@ export function parseJsx(input: string, resources: Resources = {}): Layer[] {
     return { tag: tag as Shape["tag"], attrs, children };
   }
   function read(depth: number): Layer {
-    if (++count > 3000 || depth > 20) fail();
+    if (++count > limits.layers) throw new Error("Import up to " + limits.layers + " layers on one page.");
+    if (depth > limits.depth) fail();
     expect("<");
     const tag = match(/[a-zA-Z]+/y);
     let kind = (Object.keys(tags) as Kind[]).find((k) => tags[k] === tag);
@@ -139,7 +143,13 @@ export function parseJsx(input: string, resources: Resources = {}): Layer[] {
     if (kind === "vector") {
       const rest = { ...attrs };
       for (const key of ["id", "layer-name", "xmlns", "name", "hidden", "locked", "to", "component", "imageFill"]) delete rest[key];
-      svg = vector.parse(graphic(tag, rest));
+      const result = vector.safeParse(graphic(tag, rest));
+      if (!result.success) {
+        const issue = result.error.issues[0]!;
+        const reason = issue.path.at(-1) === "tag" ? "Unsupported SVG element" : "Unsupported SVG attributes";
+        throw new Error(reason + " in " + (attrs["layer-name"] || attrs.name || attrs.id || "this vector") + ". Use paths and basic shapes, or import the image separately.");
+      }
+      svg = result.data;
       if (attrs.imageFill) attrs.fill = attrs.imageFill; else delete attrs.fill;
     }
     let text = attrs.placeholder ?? attrs.alt ?? "";
@@ -235,9 +245,34 @@ export function parseSource(jsx: string, doc?: Design) {
 
 const px = (value: unknown) => typeof value === "string" && /^\d+(\.\d+)?px$/.test(value) ? parseFloat(value) : 0;
 
+function alignText(row: Layer, children: Layer[]) {
+  const style = row.style;
+  if (style.display !== "flex" || String(style.flexDirection).startsWith("column")) return;
+  if (style.flexWrap === "wrap") {
+    for (const child of children) {
+      const item = child.style;
+      // Paper fits whole pixel advances. Fractional flex bases can pull another word onto the line.
+      if (!item.width && !item.minWidth && !item.flex && !item.flexBasis && !item.flexGrow && !item.margin && !item.marginInline && !item.marginRight) {
+        item.width = roundedWidth;
+      }
+    }
+  }
+  if (style.alignItems !== "baseline" || style.height || children.length < 2) return;
+  const first = children[0]!.style;
+  if (!px(first.lineHeight) || !children.every(({ kind, style: s }) => kind === "text" && s.fontFamily === first.fontFamily &&
+    s.lineHeight === first.lineHeight && px(s.fontSize) && s.flexShrink === 0 && !s.height && !s.margin && !s.marginBlock && !s.marginBottom)) return;
+  // In single-line Paper labels a two-pixel type step adds half a pixel to the baseline box.
+  const sizes = children.map((c) => px(c.style.fontSize));
+  if (Math.max(...sizes) - Math.min(...sizes) === 2) {
+    style.height = px(first.lineHeight) + 0.5 + "px";
+  }
+}
+
 function adaptLayout(root: Layer) {
   for (const n of layers([root])) {
     const s = n.style;
+    if (s.boxSizing === "border-box") delete s.boxSizing;
+    if (s.overflowWrap === "anywhere") delete s.overflowWrap;
     const w = px(s.width), h = px(s.height);
     if (n.fill && !n.children.length && w && h && s.position !== "absolute") {
       s.aspectRatio = w + " / " + h;
@@ -245,6 +280,7 @@ function adaptLayout(root: Layer) {
       delete s.height;
     }
     const flow = n.children.filter((c) => c.style.position !== "absolute");
+    alignText(n, flow);
     if (w && !flow.length && n.children.length > 1) {
       const percent = (x: number) => Number((x * 100 / w).toFixed(4)) + "%";
       const labels = n.children.filter((c) => c.style.left === "0px" && !c.style.width);
@@ -321,6 +357,64 @@ export function references(nodes: Layer[]) {
   return [...keys];
 }
 
+function imageRequests(list: Layer[]) {
+  const requests = new Map<string, string>();
+  for (const n of list) for (const url of [n.src, n.fill]) {
+    if (!url || url.startsWith("asset-") || url.startsWith("data:image/")) continue;
+    if (!paperImage(url)) throw new Error("Use a Paper file asset or an inline PNG, JPEG, GIF or WebP.");
+    if (!requests.has(url)) requests.set(url, n.id);
+  }
+  if (requests.size > 64) throw new Error("Import up to 64 different Paper images at a time.");
+  return requests;
+}
+
+function importIds(doc: Design, list: Layer[], paste: boolean) {
+  const occupied = new Set(layers(doc.boards).map((n) => n.id));
+  const ids = new Map<string, string>();
+  for (const n of list) {
+    if (ids.has(n.id)) throw new Error("Two imported layers share an ID.");
+    const remap = (paste && occupied.has(n.id)) || n.id.includes("@") || n.id.length > 80;
+    ids.set(n.id, remap ? layerId() : n.id);
+  }
+  return ids;
+}
+
+export function inspectImport(doc: Design, jsx: string, separate?: boolean) {
+  const { nodes, fonts, tokens } = parseSource(jsx, doc);
+  const board = nodes[0]?.kind === "board";
+  const newBoard = board || (separate ?? fullPage(nodes));
+  const incoming = newBoard && (!board || nodes.length === 1) ? [importedBoard(doc, nodes)] : nodes;
+  const list = layers(incoming);
+  const remote = imageRequests(list).size;
+  const ids = importIds(doc, list, true);
+  const added = new Set<string>();
+  const existing = new Set(Object.values(doc.assets));
+  let images = 0, vectors = 0;
+  for (const layer of list) {
+    layer.id = ids.get(layer.id)!;
+    if (layer.vector) vectors++;
+    for (const key of ["src", "fill"] as const) {
+      const data = layer[key];
+      if (!data) continue;
+      images++;
+      if (data.startsWith("asset-")) continue;
+      if (data.startsWith("data:") && !existing.has(data)) added.add(data);
+      layer[key] = "asset-1";
+    }
+  }
+  for (const op of fonts) if (op.type === "font" && op.value && !existing.has(op.value)) added.add(op.value);
+  const current = usage(doc);
+  const total = {
+    layers: current.layers + list.length,
+    layout: current.layout + bytes(incoming),
+    assets: current.assets + [...added].reduce((sum, data) => sum + data.length, 0),
+  };
+  if (newBoard && doc.boards.length + incoming.length > limits.boards) throw new Error("This page has no room for more artboards.");
+  checkCapacity(total);
+  const missing = references(nodes).filter((key) => !Object.hasOwn(doc.tokens, key) && !Object.hasOwn(tokens, key));
+  return { board, newBoard, missing, remote, images, vectors, count: list.length, total };
+}
+
 export async function prepare(doc: Design, nodes: Layer[], values: Style, fetchImage: (url: string, id: string) => Promise<string>, paste = false) {
   const ops: Op[] = [];
   for (const key of references(nodes)) {
@@ -331,16 +425,9 @@ export async function prepare(doc: Design, nodes: Layer[], values: Style, fetchI
   }
   const known = new Map(Object.entries(doc.assets).map(([key, value]) => [value, key]));
   const urls = new Map<string, string>();
-  const occupied = new Set(layers(doc.boards).map((n) => n.id));
-  const ids = new Map<string, string>();
   const list = layers(nodes);
-  const requests = new Map<string, string>();
-  for (const n of list) for (const url of [n.src, n.fill]) {
-    if (!url || url.startsWith("asset-") || url.startsWith("data:image/")) continue;
-    if (!paperImage(url)) throw new Error("Use a Paper file asset or an inline PNG, JPEG, GIF or WebP.");
-    if (!requests.has(url)) requests.set(url, n.id);
-  }
-  if (requests.size > 64) throw new Error("Import up to 64 different Paper images at a time.");
+  const ids = importIds(doc, list, paste);
+  const requests = imageRequests(list);
   const queue = [...requests];
   // The open editor can fetch in parallel. Its capture channel serves one request at a time.
   const batch = paste ? 4 : 1;
@@ -353,9 +440,6 @@ export async function prepare(doc: Design, nodes: Layer[], values: Style, fetchI
   }
   let next = 1;
   for (const n of list) {
-    if (ids.has(n.id)) throw new Error("Two imported layers share an ID.");
-    const id = (paste && occupied.has(n.id)) || n.id.includes("@") ? uid() : n.id;
-    ids.set(n.id, id);
     for (const key of ["src", "fill"] as const) {
       const raw = n[key];
       if (!raw || raw.startsWith("asset-")) continue;

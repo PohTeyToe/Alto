@@ -16,7 +16,7 @@ import { LayerList, type LibrarySection } from "./layers";
 import { useDrawing } from "./drawing";
 import { Inspector } from "./inspector";
 import { Library } from "./library";
-import { artboard, container, duplicate, layers, locate, lockedBy, make, type Layer, type Op } from "../shared/model";
+import { apply, artboard, container, duplicate, layers, locate, lockedBy, make, type Layer, type Op } from "../shared/model";
 import { importedBoard } from "../shared/jsx";
 import { Import } from "./import";
 import { exportJsx, fontRules } from "../shared/output";
@@ -44,6 +44,9 @@ type Props = {
   choose: (id: string) => void; manage: (target: string, op: PageEdit) => Promise<boolean>; backup: () => void;
   importPages: (file: File) => Promise<boolean>;
   views: Map<string, Viewport>;
+  pageScroll: React.RefObject<number>;
+  layersOpen: boolean;
+  showLayers: (open: boolean) => void;
   worker: LiveWorker; state: State; selected?: Layer; select: (id?: string) => void; canEdit: boolean; me?: string;
   people: HerePerson[]; edit: (changes: Op[] | "undo" | "redo", revision?: number) => Promise<boolean>;
   run: (work: () => Promise<unknown>) => Promise<boolean>;
@@ -55,12 +58,11 @@ const shapes = [
   { name: "Line", icon: MinusSignIcon, width: "100%", height: 1, borderRadius: 0 },
 ];
 
-export function Editor({ importPages, views, choose, manage, backup, worker, state, selected, select, canEdit, me, people, edit, run, children }: Props) {
+export function Editor({ importPages, views, pageScroll, layersOpen, showLayers, choose, manage, backup, worker, state, selected, select, canEdit, me, people, edit, run, children }: Props) {
   useDrawing(state);
   const { doc } = state;
   const narrow = useNarrow();
   const [width, resize] = useState(innerWidth);
-  const [layersOpen, showLayers] = useState(innerWidth >= 1100);
   const [right, showRight] = useState(false);
   const [leftWidth, setLeft] = useState(264);
   const [rightWidth, setRight] = useState(296);
@@ -145,6 +147,7 @@ export function Editor({ importPages, views, choose, manage, backup, worker, sta
       target = importedBoard(doc, nodes);
       ops.push({ type: "insert", node: target, parent: null });
     } else for (const node of nodes) ops.push({ type: "insert", node, parent: into });
+    if (modal === "JSX") apply(doc, ops);
     const saved = edit(ops, state.revision);
     if (target.frame) center({ id: target.id });
     pan(false);
@@ -305,7 +308,7 @@ export function Editor({ importPages, views, choose, manage, backup, worker, sta
         <IconButton label="Insert image" icon={Image01Icon} onClick={() => chooseImage()} />
       </>}
     </div>}
-    {left && <LayerList pages={state.pages} page={state.page} manage={canEdit ? manage : undefined}
+    {left && <LayerList pageScroll={pageScroll} pages={state.pages} page={state.page} manage={canEdit ? manage : undefined}
       choose={(id) => { if (narrow) showLayers(false); choose(id); }} doc={doc} chosen={ids} width={leftRoom ? leftRoom - 16 : 264} size={setLeft} pick={reveal} edit={canEdit ? edit : undefined} close={() => showLayers(false)} library={library} insert={(node) => void add([node])} />}
     {properties && selected && <Inspector key={selected.id} node={selected} doc={doc} edit={edit} select={reveal}
       selected={chosen} canEdit={canEdit} lock={lock} width={rightRoom ? rightRoom - 16 : 296} size={setRight}

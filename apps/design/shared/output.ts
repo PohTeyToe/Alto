@@ -1,17 +1,33 @@
 import { resolveShape, shapeJsx, type Shape } from "./vector";
-import { layers, resolveValue, type Design, type Layer, type Op, type Style } from "./model";
+import { layers, resolveValue, roundedWidth, type Design, type Layer, type Op, type Style } from "./model";
 
 export type View = { instance?: boolean; vector?: Shape; id: string; kind: Layer["kind"]; style: Style; text: string; fill?: string; src?: string; input?: string; to?: string; children: View[] };
 
-export function fontRules(doc: Design) {
+// With no intrinsic rounding, reserve the mean fractional advance for each wrapped item.
+const wrapFallback = "@supports not (width: " + roundedWidth + ") { [data-design-wrap] { margin-inline-end: 0.5px; } }";
+
+function fontParts(doc: Design) {
   return Object.entries(doc.fonts).flatMap(([name, weights]) =>
-    Object.entries(weights).map(([weight, ref]) =>
-      '@font-face{font-family:"Design ' + name + '";font-weight:' + weight + ';font-display:swap;src:url("' + doc.assets[ref] + '") format("woff2")}')
-  ).join("\n");
+    Object.entries(weights).flatMap(([weight, ref]) => [
+      '@font-face{font-family:"Design ' + name + '";font-weight:' + weight + ';font-display:swap;src:url("',
+      doc.assets[ref]!, '") format("woff2")}\n',
+    ]));
 }
 
-export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: "style" }>): View {
-  const all = new Map(layers(doc.boards).map((node) => [node.id, node]));
+export function fontRules(doc: Design) {
+  return wrapFallback + fontParts(doc).join("");
+}
+
+function index(doc: Design) {
+  return new Map(layers(doc.boards).map((node) => [node.id, node]));
+}
+
+export function resolveBoards(doc: Design, preview?: Extract<Op, { type: "style" }>) {
+  const all = index(doc);
+  return doc.boards.map((board) => resolve(doc, board, preview, all));
+}
+
+export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: "style" }>, all = index(doc)): View {
   let vectorId = 0;
   function visit(layer: Layer): View {
     const n = layer.source ? all.get(layer.source)! : layer;
@@ -78,13 +94,13 @@ export function exportJsx(doc: Design, root: Layer, bundled = false) {
   const pages = new Map([[root.id, 0]]);
   const imports = new Set<string>();
   const screens: string[] = [];
-  const fonts = fontRules(doc);
   let date = false;
-  const images = new Map<string, string>();
-  function image(data: string) {
-    if (!images.has(data)) images.set(data, "image" + (images.size + 1));
-    return images.get(data)!;
+  const resources = new Map<string, string>();
+  function resource(data: string) {
+    if (!resources.has(data)) resources.set(data, "asset" + (resources.size + 1));
+    return resources.get(data)!;
   }
+  const fonts = [wrapFallback, ...fontParts(doc)].map((part) => part.startsWith("data:") ? resource(part) : JSON.stringify(part)).join(" + ");
   function element(v: View, depth: number): string {
     const pad = "  ".repeat(depth);
     const defaults: Style = v.kind === "board" ? { minHeight: "100dvh", width: "100%", colorScheme: "light" }
@@ -93,21 +109,21 @@ export function exportJsx(doc: Design, root: Layer, bundled = false) {
       : {};
     if (v.style.background) delete defaults.backgroundColor;
     const props = JSON.stringify({ ...defaults, ...v.style });
-    const background = v.fill ? ', "backgroundImage": "url(" + ' + image(v.fill) + ' + ")"' : "";
-    const style = " style={" + props.slice(0, -1) + background + "}}";
+    const background = v.fill ? ', "backgroundImage": "url(" + ' + resource(v.fill) + ' + ")"' : "";
+    const style = " style={" + props.slice(0, -1) + background + "}}" + (v.style.width === roundedWidth ? " data-design-wrap=\"true\"" : "");
     if (v.to && !pages.has(v.to)) pages.set(v.to, pages.size);
     const to = v.to && pages.get(v.to);
     const action = to === undefined ? "" : " onClick={(event) => { event.stopPropagation(); go(" + to + "); }}";
     const link = !v.to ? "" : ' role="link" tabIndex={0}' + action + ' onKeyDown={(event) => { if (event.key === "Enter") { event.stopPropagation(); go(' + to + '); } }}';
     const text = literal(v.text);
     const children = v.children.map((c) => element(c, depth + 1));
-    if (v.vector) return pad + shapeJsx(v.vector, style + link);
+    if (v.vector) return pad + shapeJsx(v.vector, style + link, resource);
     switch (v.kind) {
       case "board":
       case "box":
         return pad + "<div" + style + link + ">" + (children.length ? "\n" + children.join("\n") + "\n" + pad : "") + "</div>";
       case "image":
-        return pad + "<img" + style + link + " src={" + image(v.src!) + "} alt=" + text + " />";
+        return pad + "<img" + style + link + " src={" + resource(v.src!) + "} alt=" + text + " />";
       case "input":
         return pad + "<input" + style + ' autoComplete="off" type=' + literal(v.input || "text") + " aria-label=" + text + " placeholder=" + text + " />";
       case "button":
@@ -125,9 +141,10 @@ export function exportJsx(doc: Design, root: Layer, bundled = false) {
       default: return pad + "<span" + style + link + ">" + text + "</span>";
     }
   }
+  const all = index(doc);
   for (const [id] of pages) {
     const page = id === root.id ? root : doc.boards.find((b) => b.id === id)!;
-    const body = element(resolve(doc, page), 2);
+    const body = element(resolve(doc, page, undefined, all), 2);
     screens.push(fonts ? "    <>\n      <style>{fonts}</style>\n" + body + "\n    </>" : body);
   }
   const kit = [...imports];
@@ -136,8 +153,8 @@ export function exportJsx(doc: Design, root: Layer, bundled = false) {
     bundled ? 'import { React, createRoot' + kitNames + ' } from "./kit.js";' : 'import React from "react";',
     !bundled && kit.length ? 'import { ' + kit.join(", ") + ' } from "alto-ui/kit";' : "",
     !bundled && kit.length ? 'import "alto-ui/kit.css";' : "",
-    fonts ? "const fonts = " + JSON.stringify(fonts) + ";" : "",
-    ...[...images].map(([data, name]) => "const " + name + " = " + JSON.stringify(data) + ";"),
+    ...[...resources].map(([data, name]) => "const " + name + " = " + JSON.stringify(data) + ";"),
+    fonts ? "const fonts = " + fonts + ";" : "",
     date ? '\nfunction Day({ Picker, label }) {\n  const [day, change] = React.useState(null);\n  return <Picker label={label} value={day} onChange={change} />;\n}' : "",
     "\nexport default function App() {",
     pages.size > 1 || screens.some((s) => s.includes("onClick=")) ? "  const [page, go] = React.useState(0);" : "",

@@ -1,7 +1,8 @@
 import type { Sql } from "@alto-os/sdk/statewire";
 import { Once } from "alto-ui/once-host";
 import { z } from "zod";
-import { apply, blank, readDesign, uid, type Design, type Op } from "../../shared/model";
+import { pack, unpack, type Snapshot } from "../../shared/snapshot";
+import { apply, blank, bytes, limits, readDesign, uid, type Design, type Op } from "../../shared/model";
 
 const name = z.string().trim().min(1).max(100);
 const pageEdit = z.discriminatedUnion("type", [
@@ -40,7 +41,7 @@ export class Store {
       this.sql("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY, data TEXT UNIQUE NOT NULL)");
       for (const { step } of this.sql("SELECT step FROM versions")) {
         const [row] = this.sql("SELECT body FROM versions WHERE step = ?", step);
-        const doc = this.decode(String(row!.body));
+        const doc = readDesign(unpack(this.hydrate(String(row!.body))));
         this.sql("UPDATE versions SET body = ? WHERE step = ?", JSON.stringify([{ ...first, slot: this.write(doc) }]), step);
       }
     });
@@ -52,7 +53,8 @@ export class Store {
       const [row] = this.sql("SELECT id FROM assets WHERE data = ?", data);
       assets[ref] = Number((row ?? this.sql("INSERT INTO assets (data) VALUES (?) RETURNING id", data)[0]!).id);
     }
-    return Number(this.sql("INSERT INTO sheets (body) VALUES (?) RETURNING id", JSON.stringify({ ...doc, assets }))[0]!.id);
+    const body = JSON.stringify({ ...pack(doc), assets });
+    return Number(this.sql("INSERT INTO sheets (body) VALUES (?) RETURNING id", body)[0]!.id);
   }
 
   private asset(id: number) {
@@ -61,13 +63,13 @@ export class Store {
     return String(row.data);
   }
 
-  private decode(body: string) {
+  private hydrate(body: string): Snapshot | Design {
     const doc = JSON.parse(body);
     doc.assets ??= {};
     for (const [ref, id] of Object.entries(doc.assets)) {
       if (typeof id === "number") doc.assets[ref] = this.asset(id);
     }
-    return readDesign(doc);
+    return doc;
   }
 
   private body(item: Sheet) {
@@ -77,20 +79,26 @@ export class Store {
     return String(row.body);
   }
 
+  snapshot(item: Sheet) {
+    return this.hydrate(this.body(item));
+  }
+
   page(item: Sheet): Design {
-    return this.decode(this.body(item));
+    return unpack(this.snapshot(item));
   }
 
   tree(item: Sheet, compact = false) {
     const body = this.body(item);
-    const { assets, ...layout } = JSON.parse(body) as Omit<Design, "assets"> & { assets: Record<string, number> };
+    const { assets, ...layout } = JSON.parse(body) as Omit<Snapshot, "assets"> & { assets: Record<string, number> };
+    const design = unpack({ ...layout, assets: {} });
     const assetRefs = Object.keys(assets);
     if (!compact && assetRefs.length) {
       const [row] = this.sql("SELECT sum(length(assets.data)) AS bytes FROM json_each(?, '$.assets') AS j JOIN assets ON assets.id = j.value", body);
-      compact = Number(row!.bytes) + new TextEncoder().encode(body).length > 1200000;
+      compact = Number(row!.bytes) + bytes(design) > limits.reply;
     }
-    if (compact) return { design: { ...layout, assets: {} }, assetRefs };
-    return { design: this.decode(body) };
+    if (compact) return { design, assetRefs };
+    for (const [key, id] of Object.entries(assets)) design.assets[key] = this.asset(id);
+    return { design };
   }
 
   readAsset(item: Sheet, ref: string) {

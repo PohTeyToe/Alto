@@ -5,6 +5,12 @@ const key = z.string().regex(/^[a-zA-Z0-9_-][\w.-]{0,79}$/).refine((s) => !(s in
 const kinds = ["board", "box", "text", "button", "input", "image", "calendar", "date", "popover", "instance", "vector"] as const;
 export type Kind = typeof kinds[number];
 export const maxDimension = 65536;
+export const roundedWidth = "calc-size(max-content, round(up, size, 1px))";
+export const limits = {
+  layers: 6000, rendered: 12000, shapes: 12000, boards: 100, depth: 20,
+  layout: 1_600_000, assets: 3_000_000, edit: 5_000_000, reply: 1_200_000,
+} as const;
+export const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 const dimensions = z.number().int().min(64).max(maxDimension);
 const coord = z.number().int().min(-1_000_000).max(1_000_000);
 const position = z.strictObject({ x: coord, y: coord, width: dimensions, height: dimensions });
@@ -19,7 +25,7 @@ const styleNames = new Set([
   "fontSize fontFamily fontWeight fontStyle fontSynthesis WebkitFontSmoothing MozOsxFontSmoothing textAlign textTransform textDecoration lineHeight letterSpacing whiteSpace objectFit aspectRatio overflow overflowWrap wordBreak",
 ].flatMap((line) => line.split(" ")));
 const cssFunctions = new Set([
-  "calc", "min", "max", "clamp", "fit-content", "blur",
+  "calc", "calc-size", "round", "min", "max", "clamp", "fit-content", "blur",
   "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
 ]);
@@ -62,12 +68,12 @@ export type Frame = z.infer<typeof position>;
 export type Style = Layer["style"];
 export const container = (n: Layer) => n.kind === "board" || n.kind === "box";
 const layer = (depth: number): z.ZodType<Layer> => base.extend({
-  children: depth === 0 ? z.array(z.never()).max(0) : z.array(layer(depth - 1)).max(1000),
+  children: depth === 0 ? z.array(z.never()).max(0) : z.array(layer(depth - 1)).max(limits.layers),
 });
-const node = layer(20);
+const node = layer(limits.depth);
 const values = z.record(key, z.string().max(16000));
 const design = z.strictObject({
-  boards: z.array(node).max(100),
+  boards: z.array(node).max(limits.boards),
   tokens: z.record(key, css),
   data: values,
   assets: z.record(reference, asset).default({}),
@@ -76,7 +82,16 @@ const design = z.strictObject({
 export type Design = z.infer<typeof design>;
 export const blank = (): Design => ({ boards: [], tokens: {}, data: {}, assets: {}, fonts: {} });
 export const uid = () => crypto.randomUUID();
-export const layers = (nodes: Layer[]): Layer[] => nodes.flatMap((n) => [n, ...layers(n.children)]);
+export const layerId = () => uid().replaceAll("-", "").slice(0, 22);
+export function layers(nodes: Layer[]) {
+  const list: Layer[] = [];
+  function visit(n: Layer) {
+    list.push(n);
+    n.children.forEach(visit);
+  }
+  nodes.forEach(visit);
+  return list;
+}
 export const canLink = (n: Layer) => ["vector", "box", "image", "text", "button"].includes(n.kind);
 
 export function lockedBy(doc: Design, id: string) {
@@ -116,7 +131,7 @@ export function moveTo(doc: Design, id: string, target: string, side: "before" |
 }
 
 export function make(kind: Kind, name: string, props: Partial<Layer> = {}): Layer {
-  return { id: uid(), kind, name, text: "", style: {}, children: [], ...props };
+  return { id: layerId(), kind, name, text: "", style: {}, children: [], ...props };
 }
 
 export function artboard(doc: Design, name: string, width = 390, height = 844, children: Layer[] = []) {
@@ -132,7 +147,7 @@ export function duplicate(doc: Design, id: string) {
   const { node, parent, index } = locate(doc, id);
   const copy: Layer = JSON.parse(JSON.stringify(node));
   const children = layers([copy]);
-  const ids = new Map(children.map((n) => [n.id, uid()]));
+  const ids = new Map(children.map((n) => [n.id, layerId()]));
   for (const n of children) {
     n.id = ids.get(n.id)!;
     if (n.source) n.source = ids.get(n.source) ?? n.source;
@@ -143,7 +158,7 @@ export function duplicate(doc: Design, id: string) {
   return { type: "insert" as const, parent: parent?.id ?? null, index: parent ? index + 1 : doc.boards.length, node: copy };
 }
 
-const place = { parent: key.nullable(), index: z.number().int().min(0).max(1000).optional() };
+const place = { parent: key.nullable(), index: z.number().int().min(0).max(limits.layers).optional() };
 const op = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("insert"), ...place, node }),
   z.strictObject({ type: z.literal("move"), id: key, ...place }),
@@ -164,21 +179,22 @@ export function drawing(request: string, ops: Op[]) {
 }
 
 const batch = z.array(op).min(1).max(200);
-export const maxSource = 5000000;
-const maxBytes = 750_000;
+export function usage(doc: Design) {
+  return {
+    layers: layers(doc.boards).length,
+    layout: bytes({ ...doc, assets: {} }),
+    assets: Object.values(doc.assets).reduce((sum, file) => sum + file.length, 0),
+  };
+}
+
+export function checkCapacity({ layers: count, layout: size, assets }: ReturnType<typeof usage>) {
+  if (count > limits.layers) throw new Error("This page would have " + count + " layers. Keep up to " + limits.layers + " per page.");
+  if (size > limits.layout) throw new Error("The layout exceeds " + limits.layout / 1000000 + " MB. Put some artboards on another page.");
+  if (assets > limits.assets) throw new Error("Images and fonts exceed " + limits.assets / 1000000 + " MB. Use smaller files or a separate page.");
+}
 
 export function checkSize(value: unknown) {
-  const encoder = new TextEncoder();
-  let assets = 0;
-  const json = JSON.stringify(value, (_, v) => {
-    if (typeof v === "string" && /^data:(image\/|font\/)/.test(v)) {
-      assets += v.length;
-      return "";
-    }
-    return v;
-  });
-  const bytes = encoder.encode(json).length;
-  if (bytes > maxBytes || bytes + assets > maxSource) throw new Error("The layout exceeds 750 KB or the edit exceeds 5 MB. Import fewer layers at a time.");
+  if (bytes(value) > limits.edit) throw new Error("The edit exceeds " + limits.edit / 1000000 + " MB. Import fewer layers at a time.");
 }
 
 function collectAssets(doc: Design, list: Layer[]) {
@@ -191,7 +207,6 @@ function collectAssets(doc: Design, list: Layer[]) {
     const known = refs.get(data);
     if (known) return known;
     total += data.length;
-    if (total > 3_000_000) throw new Error("Images and fonts take more than 3 MB. Remove unused assets or use smaller files.");
     while (doc.assets["asset-" + next] || used["asset-" + next]) next++;
     const ref = value.startsWith("data:") ? "asset-" + next++ : value;
     refs.set(data, ref);
@@ -206,6 +221,7 @@ function collectAssets(doc: Design, list: Layer[]) {
     for (const [w, value] of Object.entries(faces)) faces[w] = take(value, "font");
   }
   doc.assets = used;
+  return total;
 }
 
 export function tokenNames(value: string | number) {
@@ -225,25 +241,24 @@ export function resolveValue(tokens: Style, value: string | number) {
 export function readDesign(input: unknown): Design {
   const doc = design.parse(input);
   const list = layers(doc.boards);
-  if (list.length > 3000) throw new Error("A page holds up to 3,000 layers.");
   for (const value of Object.values(doc.tokens)) if (typeof value === "string" && value.includes("var(")) throw new Error("Token values must be literal.");
-  collectAssets(doc, list);
-  if (new TextEncoder().encode(JSON.stringify({ ...doc, assets: {} })).length > maxBytes) throw new Error("The layout exceeds 750 KB. Use another page.");
+  const assets = collectAssets(doc, list);
+  checkCapacity({ layers: list.length, layout: bytes({ ...doc, assets: {} }), assets });
   const byId = new Map(list.map((n) => [n.id, n]));
   if (byId.size !== list.length) throw new Error("Every layer needs a unique ID.");
   let rendered = 0;
   let characters = 2_000_000;
   let graphics = 0;
   function visit(n: Layer, depth: number) {
-    if (depth > 20) throw new Error("Too many nested layers or circular instances.");
-    if (n.kind !== "instance" && ++rendered > 6000) throw new Error("A page can display up to 6,000 layers including component contents.");
+    if (depth > limits.depth) throw new Error("Too many nested layers or circular instances.");
+    if (n.kind !== "instance" && ++rendered > limits.rendered) throw new Error("A page can display up to " + limits.rendered + " layers including component contents.");
     characters -= n.bind ? doc.data[n.bind]?.length ?? 0 : n.text.length;
     if (characters < 0) throw new Error("Too much repeated content. Use fewer instances or smaller images.");
     if ((depth === 0) !== (n.kind === "board") || (n.kind === "board") !== !!n.frame) throw new Error("Only artboards go on the canvas.");
     if (!container(n) && n.children.length) throw new Error("Add children to an artboard or container.");
     if ((n.kind === "vector") !== !!n.vector) throw new Error("A vector layer needs an SVG.");
     if (n.vector) for (const part of parts(n.vector)) {
-      if (++graphics > 12000) throw new Error("Too many repeated vector shapes.");
+      if (++graphics > limits.shapes) throw new Error("Too many repeated vector shapes.");
       for (const paint of [part.attrs.fill, part.attrs.stroke]) if (paint) resolveValue(doc.tokens, paint);
     }
     if (n.autoHeight && !n.frame) throw new Error("Only artboards can fit their contents.");

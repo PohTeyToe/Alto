@@ -1,21 +1,42 @@
 import { MoreHorizontalIcon, ArrowDown01Icon, ArrowRight01Icon, Image01Icon, Layers01Icon, Search01Icon, SquareLock01Icon, SquareUnlock01Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 import { Confirm, Dialog, Item, Menu, Icon, IconButton, Panel, Segments, TextField, useNarrow } from "alto-ui/kit";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Sheet, PageEdit } from "../backend/src/store";
+import { VectorPreview } from "./render";
 import { container, layers, make, moveTo, type Design, type Layer, type Op } from "../shared/model";
 
 export type LibrarySection = "Tokens" | "Data" | "Fonts";
 type PagesProps = {
+  pageScroll: React.RefObject<number>;
   pages: Sheet[]; page: string; choose: (id: string) => void;
   manage?: (id: string, op: PageEdit) => Promise<boolean>;
 };
 
-function Pages({ pages, page, manage, choose }: PagesProps) {
+function Pages({ pageScroll, pages, page, manage, choose }: PagesProps) {
   const [draft, setDraft] = useState<{ id: string; type: "create" | "rename"; name: string }>();
   const [removing, remove] = useState<Sheet>();
   const [saving, save] = useState(false);
   const [folded, fold] = useState(false);
-  const active = pages.find((p) => p.id === page)!;
+  const list = useRef<HTMLDivElement>(null);
+  const index = pages.findIndex((p) => p.id === page);
+  const active = pages[index]!;
+  useLayoutEffect(() => {
+    const el = list.current;
+    const row = el?.children[index];
+    if (!el || !row) return;
+    el.scrollTop = pageScroll.current;
+    const reveal = () => {
+      const bounds = el.getBoundingClientRect();
+      const item = row.getBoundingClientRect();
+      if (item.top < bounds.top) el.scrollTop += item.top - bounds.top;
+      else if (item.bottom > bounds.bottom) el.scrollTop += item.bottom - bounds.bottom;
+      pageScroll.current = el.scrollTop;
+    };
+    reveal();
+    const resize = new ResizeObserver(reveal);
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, [index, page, folded, pageScroll]);
   const label = draft?.type === "create" ? "New page" : "Rename page";
   return <div className="design-pages">
     <div className="design-layer-head">
@@ -24,7 +45,7 @@ function Pages({ pages, page, manage, choose }: PagesProps) {
       </button>
       {manage && <IconButton label="New page" icon="plus" onClick={() => setDraft({ id: page, type: "create", name: "Page " + (pages.length + 1) })} />}
     </div>
-    {!folded && <div className="design-page-list">
+    {!folded && <div className="design-page-list" ref={list} onScroll={(e) => { pageScroll.current = e.currentTarget.scrollTop; }}>
       {pages.map((p, i) => <div key={p.id} className="design-branch" data-chosen={p.id === page || undefined}>
         <button className="design-row" type="button" aria-current={p.id === page ? "page" : undefined} onClick={() => choose(p.id)}>
           <Icon name="rail" /><span>{p.name}</span>
@@ -91,7 +112,23 @@ export function LayerList({ doc, chosen, width, size, pick, close, edit, library
   const isClosed = (id: string) => choices.get(id) ?? collapsed.has(id);
   const folded = all.some((n) => n.children.length && isClosed(n.id));
   const components = all.filter((n) => n.component && matches(n));
-  const pictures = Object.entries(doc.assets).filter(([, data]) => data.startsWith("data:image/"));
+  const { pictures, vectors } = useMemo(() => {
+    const pictures = new Map<string, Layer[]>();
+    const vectors = new Map<string, Layer[]>();
+    if (tab === "Assets") for (const n of all) {
+      for (const ref of new Set([n.src, n.fill])) {
+        if (!ref) continue;
+        const uses = pictures.get(ref);
+        if (uses) uses.push(n); else pictures.set(ref, [n]);
+      }
+      if (n.vector) {
+        const key = JSON.stringify([n.vector, n.style.color]);
+        const uses = vectors.get(key);
+        if (uses) uses.push(n); else vectors.set(key, [n]);
+      }
+    }
+    return { pictures: [...pictures], vectors: [...vectors.values()] };
+  }, [all, tab]);
   const active = chosen[0];
 
   useEffect(() => {
@@ -185,14 +222,28 @@ export function LayerList({ doc, chosen, width, size, pick, close, edit, library
           </button>)}
           {!components.length && <p>{needle ? "No matching components" : "Mark a layer as a component to reuse it here."}</p>}
         </div>
+        {vectors.length > 0 && <>
+          <h3>Vectors</h3>
+          <div className="design-images">
+            {vectors.map((uses) => {
+              const n = uses.find(matches);
+              if (!n) return null;
+              const style = Object.fromEntries(Object.entries(n.style).filter(([key]) => ["color", "width", "height", "flexShrink", "display"].includes(key)));
+              return <button key={n.id} type="button" aria-label={(edit ? "Insert " : "Find ") + n.name} onClick={() =>
+                edit ? insert(make("vector", n.name, { vector: n.vector, style })) : pick(n.id, false)}>
+                <VectorPreview shape={n.vector!} color={style.color} tokens={doc.tokens} />
+                <span>{n.name}</span>
+              </button>;
+            })}
+          </div>
+        </>}
         <h3>Images</h3>
         <div className="design-images">
-          {pictures.map(([ref, src]) => {
-            const uses = all.filter((n) => n.src === ref || n.fill === ref);
+          {pictures.map(([ref, uses]) => {
             const n = uses.find(matches);
             if (!n) return null;
             return <button key={ref} type="button" aria-label={(edit ? "Insert " : "Find ") + n.name} onClick={() => edit ? insert(make("image", n.name, { text: n.text, src: ref, style: { width: "100%" } })) : pick(n.id, false)}>
-              <img src={src} alt="" /><span>{uses.length} {uses.length === 1 ? "use" : "uses"}</span>
+              <img src={doc.assets[ref]} alt="" /><span>{uses.length} {uses.length === 1 ? "use" : "uses"}</span>
             </button>;
           })}
         </div>
