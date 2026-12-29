@@ -288,7 +288,7 @@ const ImagesHost = resource((file: ImagesFile) => {
   const mcp = useMcpServer({
     name: "images",
     instructions: MCP_INSTRUCTIONS,
-    tools: imagesMcpTools({ state, edits, picture, asNow, now, reject, commands }),
+    tools: imagesMcpTools({ state, edits, picture, asNow, now, commands }),
     events: { changed, commented },
     eventStore: events.store,
   });

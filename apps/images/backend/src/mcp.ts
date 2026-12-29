@@ -2,6 +2,7 @@ import { tool, toolResult, type StatewireMcp } from "statewire/mcp";
 import type { McpCommands } from "../../../shared/mcp";
 import { DRAW, drawnOf, EDIT, editOf, PLACE, placeIn, tell, tellThreads, TOUCH, touchOf, WHERE, type DrawAsk, type EditAsk, type TouchAsk } from "../../shared/agent";
 import type { Look, Size } from "../../shared/picture";
+import { reject } from "./check";
 import type { Edits } from "./edits";
 import type { Commands, Picture, State } from "./host";
 
@@ -16,7 +17,6 @@ export const imagesMcpTools = ({
   picture,
   asNow,
   now,
-  reject,
   commands,
 }: {
   state: State;
@@ -24,7 +24,6 @@ export const imagesMcpTools = ({
   picture: () => Picture;
   asNow: () => string;
   now: () => { look: Look; full: Size };
-  reject: (message: string, code: string) => never;
   commands: McpCommands<Commands, "look" | "paint" | "unpaint" | "mark" | "unmark" | "comment" | "reply" | "resolve">;
 }) => ({
   info: tool({
