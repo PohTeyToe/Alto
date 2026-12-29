@@ -26,6 +26,8 @@ import { useFoot } from "alto-ui/use-foot";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire, type StatewireClient } from "statewire";
+import { keptOver } from "./over-restart";
+import { useDictation } from "./dictation";
 import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
 import { addKey, askForKey, KEYS_PAGE, useKeyNeeded } from "./key";
@@ -38,14 +40,13 @@ import { markOf } from "alto-ui/as-seen";
 import { agents, askRefusedAgain, failed, useAgents, useHosts, useRemote, useRefused, type Host, type Remote } from "./agents";
 import { answer, CHANGES, inFileName, isCut, workedInFiles, type InFile, type Progress } from "./assistant";
 import type { FrontOffer } from "../../../packages/sdk/src/experimental-assistant.ts";
-import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
 import { fromTable } from "alto-ui/from-table";
 import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "./linking";
 import { useHistory } from "./panel";
 import { onSaid } from "./said";
 import { BROWSER, MODES as AGENT_MODES, placesOf, providersOf, Silent, starIcon, Watch, type NewPlace, type Stars } from "./watch";
-import { Picker, settle, type Picked, type Provider } from "./pick";
+import { Picker, settle, type Provider } from "./pick";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
 
@@ -608,7 +609,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const [unsure, setUnsure] = useState(false);
   /** What is shown in a conversation's place: one of Alto's earlier chat, or (experimental, agents.ts) the agent on a computer of the person's. One state, so whatever takes the person to a conversation leaves both. */
   type Reading = { chat: OldChat; messages?: Message[]; failed?: string };
-  const [beside, setBeside] = useState<Reading | { host: string; thread: string }>();
+  const [beside, setBeside] = useState<Reading | { host: string; thread: string } | undefined>(() => keptOver("watched"));
   const reading = beside && "chat" in beside ? beside : undefined;
   const watched = beside && "host" in beside ? beside : undefined;
   /** An answer that comes late changes the earlier chat it is for, and nothing while something else is shown. */
@@ -713,7 +714,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   };
   const watching = hosts.find((h) => h.id === watched?.host);
   /** The computer a new conversation would run on, in place of this browser. */
-  const [place, setPlace] = useState<string>();
+  const [place, setPlace] = useState(() => keptOver("host"));
   const placed = hosts.find((h) => h.id === place && h.online);
   const told = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
   /** Takes an agent's conversation that has ended out of Chat, on all devices. */
@@ -895,8 +896,10 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     return { ...(!loading && { chats: state.chats.filter((c) => !c.archived).map(({ id, title, at, pinned, forked }) => ({ id, title, at, ...(pinned && { pinned }), ...(forked && { forked }), ...(ids.has(id) && { running: true as const }) })) }), ...(open && { open }), ...(earlier && { earlier }) };
   }, [state.chats, loading, answering, open, earlier]);
   const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
+  /** Whether the page may start again now: no answer is being written. */
+  const mayRestart = () => !Object.keys(now.current.runs).length;
   const composer = canEdit && !reading && (
-    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} needsKey={needsKey} onBefore={beforehand} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={hosts.length > 0 ? placesOf(hosts, refused) : undefined} onPlace={setPlace} onElsewhere={fresh ? undefined : startOn} host={fresh ? placed : undefined} onStarted={(thread) => (setPlace(undefined), placed && setWatched(placed.id, thread))} onTold={told} {...stars} />
+    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} needsKey={needsKey} onBefore={beforehand} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={mayRestart} places={hosts.length > 0 ? placesOf(hosts, refused) : undefined} onPlace={setPlace} onElsewhere={fresh ? undefined : startOn} host={fresh ? placed : undefined} onStarted={(thread) => (setPlace(undefined), placed && setWatched(placed.id, thread))} onTold={told} {...stars} />
   );
   return (
     <>
@@ -907,7 +910,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {watching && watched ? (
-            <Watch key={`${watching.id} ${watched.thread}`} host={watching} thread={watched.thread} hosts={hosts.length > 0 ? hosts : undefined} onElsewhere={hosts.length > 0 ? startOn : undefined} onProblem={told} {...stars} />
+            <Watch key={`${watching.id} ${watched.thread}`} host={watching} thread={watched.thread} hosts={hosts.length > 0 ? hosts : undefined} onElsewhere={hosts.length > 0 ? startOn : undefined} onProblem={told} mayRestart={mayRestart} {...stars} />
           ) : reading ? (
             <>
               <Thread
@@ -1711,30 +1714,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
     name([{ name: own, link }, ...named.filter((n) => n.name !== own)]);
     sign.put(`${own} `);
   };
-  // Dictation: what is said goes after what is in the box, until the person types.
-  const [listening, setListening] = useState<{ stop(): void; drop(): void }>();
-  const speak = () => {
-    setListening(
-      dictate({
-        into: box.current!,
-        write: type,
-        ended: (problem) => {
-          setListening(undefined);
-          if (problem) onProblem(new Error(problem));
-        },
-        mayRestart,
-      }),
-    );
-  };
-  useEffect(() => () => listening?.stop(), [listening]);
-  /** For how long. */
-  const [heard, setHeard] = useState(0);
-  useEffect(() => {
-    if (!listening) return;
-    setHeard(0);
-    const next = setInterval(() => setHeard((s) => s + 1), 1000);
-    return () => clearInterval(next);
-  }, [listening]);
+  const { listening, onDictate, drop: hush } = useDictation({ into: () => box.current!, write: type, at: () => ({ host: host?.id, pick: hostPick }), mayRestart, onProblem: (problem) => onProblem(new Error(problem)) });
   /** The conversations that are linked are being read, or Alto asks for the AI key. The box keeps its words until that is done, and can't be changed. */
   const [reading, setReading] = useState(false);
   const refocus = useRef(false);
@@ -1745,7 +1725,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
   }, [reading]);
   // An agent on a computer: what can start there, and what is picked of it.
   const { all, refused: refusedWhy, silent } = useAgents(host);
-  const [hostPick, setHostPick] = useState<Picked>();
+  const [hostPick, setHostPick] = useState(() => keptOver("pick"));
   const providers = host && all ? providersOf(all, host) : undefined;
   const on = host ? settle(providers ?? [], hostPick?.place === host.id ? hostPick : { place: host.id }) : undefined;
   const agent = on?.provider && !on.provider.problem ? on.provider : undefined;
@@ -1766,8 +1746,8 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
   /** `before`: as while no key is there, though one is now. */
   async function submit(before = !!needsKey) {
     if (!ready) return;
+    hush();
     if (host) return start();
-    listening?.drop();
     setSending(true);
     let early: Early | undefined;
     if (before) {
@@ -1842,13 +1822,13 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
         field={<TagField box={box} label="Message" value={text} tags={host ? NO_TAGS : named.map(tagOf)} onChange={sign.typed} onSelect={sign.selected} onKeyDown={onKey} />}
         files={shown}
         held={!ready}
-        listening={listening && { seconds: heard }}
+        listening={listening}
         onSend={() => void submit()}
         onStop={running && onStop}
         // An agent on a computer takes the words alone: nothing else is offered for it, and what is selected in front isn't shown as going along.
         onFiles={host ? undefined : (list) => void add(list)}
         onRemoveFile={(id) => (id === "quote" ? onQuoted(true) : change(files.filter((_, i) => String(i) !== id)))}
-        onDictate={canDictate ? () => (listening ? listening.stop() : speak()) : undefined}
+        onDictate={onDictate}
         add={
           !host && <Menu label="Add" side="top" width={260} trigger={<IconButton icon={Add01Icon} label="Files and links" data-plus />}>
             <Item icon={Attachment01Icon} onSelect={() => picker.current!.click()}>Attach files</Item>

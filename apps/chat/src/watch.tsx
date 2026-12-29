@@ -9,6 +9,8 @@ import { Boundary } from "alto-ui/boundary";
 import { type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { AntigravityLogo, ClaudeCodeLogo, ClaudeLogo, CodexLogo, OpenaiLogo } from "alto-ui/kit/logos";
 import { fromTable } from "alto-ui/from-table";
+import { keptOver } from "./over-restart";
+import { useDictation } from "./dictation";
 import type { Favorite } from "../shared/chat";
 import { useFoot } from "alto-ui/use-foot";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -81,7 +83,7 @@ const Wait = () => (
 export const Silent = ({ host }: { host: Host }) => <Notice tone="warning" title={`${host.name} can't be read right now`} action={{ label: "Try again", run: askRefusedAgain }}>It is online, but doesn't answer Chat.</Notice>;
 
 /** A conversation on `host`, from its end, which stays in view as it grows until the person scrolls away. */
-export const Watch = ({ host, thread, ...rest }: { host: Host; thread: string } & Elsewhere & { onProblem: Told }) => <Watched host={host} now={useThread(host.id, thread)} {...rest} />;
+export const Watch = ({ host, thread, ...rest }: { host: Host; thread: string } & Elsewhere & Asking) => <Watched host={host} now={useThread(host.id, thread)} {...rest} />;
 
 /** The computers a new conversation can start on, and what starts one there (none: in this browser), with the words that stand in this one's box. */
 type Elsewhere = { hosts?: Host[]; onElsewhere?: (to: NewPlace) => void } & Stars;
@@ -94,6 +96,8 @@ export const starIcon = (f: Favorite): AnyIcon => (f.place === BROWSER.id ? (f.p
 
 /** Says what went wrong, in words for the person. */
 type Told = (problem: string) => void;
+/** `mayRestart`: whether the page may start again now, as the first dictation has it do. */
+type Asking = { onProblem: Told; mayRestart: () => boolean };
 
 /** An agent's mark: its own where the kit has it. */
 const MARKS: Record<string, AnyIcon> = { "claude-code": ClaudeCodeLogo, codex: CodexLogo, "antigravity-cli": AntigravityLogo };
@@ -118,9 +122,17 @@ export const providersOf = (all: Agent[], host: Host): Provider[] =>
 /** How agents run today, said at the menu's foot. */
 export const MODES = { "acts on its own": "Full access", "asks first": "Asks first" };
 
+/** The words in the box under an agent's conversation, typed or said, and what the kit's Composer takes for the second. */
+function useBox({ host, thread, ...asking }: { host: Host; thread: Thread } & Asking) {
+  const [text, setText] = useState(() => keptOver("words") ?? "");
+  const ref = useRef<HTMLFormElement>(null);
+  const dictation = useDictation({ into: () => ref.current!.querySelector("textarea")!, write: setText, at: () => ({ watched: { host: host.id, thread: thread.id }, words: text }), ...asking });
+  return { text, setText, ref, ...dictation };
+}
+
 /** The box under an agent's conversation: the person's words to it, and Stop while its turn runs. Where it runs and its agent stay as it started; its model and effort change where the agent can. */
-function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, offers, onProblem }: { host: Host; thread: Thread; onProblem: Told } & Elsewhere) {
-  const [text, setText] = useState("");
+function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, offers, onProblem, mayRestart }: { host: Host; thread: Thread } & Asking & Elsewhere) {
+  const { text, setText, drop, ...box } = useBox({ host, thread, onProblem, mayRestart });
   const { all } = useAgents(host);
   const refused = useRefused();
   const agent = all?.find((a) => a.harness === thread.harness);
@@ -130,12 +142,14 @@ function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, of
   };
   const send = () => {
     const words = text.trim();
+    drop();
     setText("");
     // Not sent, it is back in the box, unless the person wrote on meanwhile.
     agents.send(host.id, thread.id, { id: crypto.randomUUID(), text: words }).catch((e: unknown) => (setText((now) => now || words), tell(e)));
   };
   return (
     <Composer
+      {...box}
       className="chat-composer"
       docked
       text={text}
@@ -165,12 +179,13 @@ function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, of
 }
 
 /** The box under a conversation that ended: the person's next words, with which a new agent goes on in it once they said yes in Alto's own window. `ended`: when it ended, as its host's list says it. */
-function GoOn({ host, thread, ended, onProblem }: { host: Host; thread: Thread; ended: string; onProblem: Told }) {
-  const [text, setText] = useState("");
+function GoOn({ host, thread, ended, onProblem, mayRestart }: { host: Host; thread: Thread; ended: string } & Asking) {
+  const { text, setText, drop, ...box } = useBox({ host, thread, onProblem, mayRestart });
   const [asking, setAsking] = useState(false);
   const send = () => {
     const words = text.trim();
     if (!words || asking) return;
+    drop();
     setAsking(true);
     agents
       .resume(host.id, thread.id, ended, { message: { id: crypto.randomUUID(), text: words } })
@@ -184,7 +199,7 @@ function GoOn({ host, thread, ended, onProblem }: { host: Host; thread: Thread; 
       )
       .finally(() => setAsking(false));
   };
-  return <Composer className="chat-composer" docked text={text} onText={setText} held={asking} hints={["Write to go on in this conversation"]} onSend={send} />;
+  return <Composer {...box} className="chat-composer" docked text={text} onText={setText} held={asking} hints={["Write to go on in this conversation"]} onSend={send} />;
 }
 
 /** Messages that are still on the computer: they come as the person nears them, or at a press. */
@@ -210,7 +225,7 @@ function Earlier({ older, root }: { older: Older; root: React.RefObject<HTMLDivE
 }
 
 /** The same, from the query's answer as it is `now`. */
-export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; now: Now; onProblem: Told } & Elsewhere) {
+export function Watched({ host, now, onProblem, mayRestart, ...elsewhere }: { host: Host; now: Now } & Asking & Elsewhere) {
   const { data, status } = now;
   const box = useRef<HTMLDivElement>(null);
   const { drawing, failed: undrawn } = useDrawing();
@@ -274,8 +289,8 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
         )}
       </SkeletonReveal>
     </div>
-    {data && status === "live" && data.can.send && <Box host={host} thread={data} onProblem={onProblem} {...elsewhere} />}
-    {data && status === "live" && data.status === "ended" && ended && <GoOn host={host} thread={data} ended={ended} onProblem={onProblem} />}
+    {data && status === "live" && data.can.send && <Box host={host} thread={data} onProblem={onProblem} mayRestart={mayRestart} {...elsewhere} />}
+    {data && status === "live" && data.status === "ended" && ended && <GoOn host={host} thread={data} ended={ended} onProblem={onProblem} mayRestart={mayRestart} />}
     </>
   );
 }
