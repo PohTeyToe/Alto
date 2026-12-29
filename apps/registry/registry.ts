@@ -3,8 +3,7 @@
 // never behind it.
 //
 // A piece's item has the example the page shows and needs the kit's modules it is made of, each an item of its own
-// (`kit-<module>`). In the repo most modules import from the kit's index, which has all of them; here each import goes to
-// the module that has what it names, so a piece brings only what it needs. Modules that need each other are one item.
+// (`kit-<module>`). Each import from the kit's index goes to the module that has what it names, so a piece brings only what it needs. Modules that need each other are one item.
 // Everything lands in components/alto, and all imports are relative: no alias has to be set up.
 import { readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -57,31 +56,22 @@ function fileOf(from: string, spec: string): string | undefined {
 }
 
 const FROM = /(?:import|export)\s+(?:type\s+)?(?:[\w*{}\s,$]+?\s+from\s+)?"([^"]+)";?/g;
-const IMPORT = /^import\s+(type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)";?$/gm;
+const NAMED = /^(import|export)\s+(type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)";?$/gm;
 const names = (list: string) => list.split(",").map((n) => n.trim()).filter(Boolean);
 /** A name as its module exports it: "type Toast as T" is Toast. */
 const exported = (name: string) => name.replace(/^type\s+/, "").split(/\s+as\s+/)[0]!;
 
 const REEXPORT = /^export\s+(?:type\s+)?(?:\*|\{([^}]*)\})\s+from\s+"(\.[^"]+)";?\n/gm;
 const index = readFileSync(INDEX, "utf8");
-/** The index's own components (Menu, IconButton, Dialog…), without what it only passes on: a module like the others, called core. */
-const core = index
-  .replace(REEXPORT, "")
-  .replace(/^export\s+\{[^}]*\};?\n/gm, "")
-  // A name it imported only to pass on is unused now, which a new Vite project's build refuses.
-  .replace(IMPORT, (whole, _, list: string, __, ___, all: string) => whole.replace(list, ` ${names(list).filter((n) => all.match(new RegExp(`\\b${n.split(" ").at(-1)}\\b`, "g"))!.length > 1).join(", ")} `));
 const declared = (source: string) => [...source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class|type|interface)\s+(\w+)/gm)].map((m) => m[1]!);
 /** Which file has each of the index's names. */
-const HAS = new Map<string, string>(declared(core).map((n) => [n, INDEX]));
+const HAS = new Map<string, string>();
 for (const [, list, spec] of index.matchAll(REEXPORT)) {
   const file = fileOf(INDEX, spec!)!;
   const source = readFileSync(file, "utf8");
   const own = [...declared(source), ...[...source.matchAll(/^export\s+(?:type\s+)?\{([^}]*)\}/gm)].flatMap((m) => names(m[1]!).map((n) => n.replace(/^type\s+/, "").split(/\s+as\s+/).at(-1)!))];
   for (const n of list === undefined ? own : names(list).map(exported)) if (!HAS.has(n)) HAS.set(n, file);
 }
-// What the index imports and passes on by name.
-for (const [, , list, spec] of index.matchAll(IMPORT)) if (spec!.startsWith(".")) for (const n of names(list!).map(exported)) if (!HAS.has(n)) HAS.set(n, fileOf(INDEX, spec!)!);
-
 /** What an example brings of its own: a helper, a small game. Pictures aren't text, so they stay where the items are served. */
 const isWidget = (file: string) => file.startsWith(OURS);
 const isOwn = (file: string) => isWidget(file) || file.startsWith(join(REPO, "apps/kit/src/"));
@@ -95,7 +85,7 @@ const pictureName = (file: string) => (file.endsWith("/public/icon.svg") ? `${ba
 const PIECES = [...readFileSync(join(KIT, "all.css"), "utf8").matchAll(/@import "\.\/([\w-]+\.css)";/g)].map((m) => m[1]!).filter((name) => name !== "kit.css");
 
 /** A file's name in components/alto, an example's own in its examples folder, a widget's in its widgets folder. */
-const landed = (file: string) => (file === INDEX ? "core.tsx" : isOwn(file) ? (file.startsWith(EXAMPLES) ? relative(EXAMPLES, file) : basename(file)) : basename(file));
+const landed = (file: string) => file.startsWith(EXAMPLES) ? relative(EXAMPLES, file) : basename(file);
 const at = (file: string, from: "kit" | "examples") => `${from === "kit" ? "./" : "../"}${landed(file).replace(/\.tsx?$/, "")}`;
 
 /**
@@ -113,7 +103,7 @@ function moved(file: string, from: "kit" | "examples") {
   const packages = new Set<string>();
   /** What was an import and is a value here. */
   const consts: string[] = [];
-  const code = (file === INDEX ? core : readFileSync(file, "utf8"))
+  const code = readFileSync(file, "utf8")
     .replace(/^import "\.\/([\w-]+\.css)";\n/gm, (whole, name: string) => {
       if (dirname(file) !== KIT) return whole;
       if (!PIECES.includes(name)) throw new Error(`registry: ${relative(REPO, file)} imports ${name}, which packages/ui/src/kit/all.css doesn't.`);
@@ -129,7 +119,7 @@ function moved(file: string, from: "kit" | "examples") {
       consts.push(`const ${name} = ${JSON.stringify(readFileSync(fileOf(file, spec)!, "utf8"))};`);
       return "";
     })
-    .replace(IMPORT, (whole, type: string | undefined, list: string, spec: string) => {
+    .replace(NAMED, (whole, kind: string, type: string | undefined, list: string, spec: string) => {
       const to = fileOf(file, spec);
       if (to !== INDEX) return whole;
       const by = new Map<string, string[]>();
@@ -138,7 +128,7 @@ function moved(file: string, from: "kit" | "examples") {
         if (!has) throw new Error(`registry: ${relative(REPO, file)} takes ${n} from the kit's index, which doesn't have it.`);
         by.set(has, [...(by.get(has) ?? []), n]);
       }
-      return [...by].map(([has, these]) => (uses.add(has), `import ${type ?? ""}{ ${these.join(", ")} } from "${at(has, from)}";`)).join("\n");
+      return [...by].map(([has, these]) => (uses.add(has), `${kind} ${type ?? ""}{ ${these.join(", ")} } from "${at(has, from)}";`)).join("\n");
     })
     .replace(FROM, (whole, spec: string) => {
       if (/^\.\.?\//.test(spec) && [...uses].some((u) => at(u, from) === spec)) return whole;
@@ -212,6 +202,8 @@ export async function registry(): Promise<{ left: string[]; items: Item[]; pictu
     modules.set(file, m);
     m.uses.forEach(add);
   };
+  // Projects can install kit-core by name even when no example needs the whole module.
+  add(join(import.meta.dirname, "core.tsx"));
   /** An example's own files, and what those bring. */
   const withOwn = (e: ReturnType<typeof moved>) => {
     const all = new Set<string>();
@@ -262,7 +254,7 @@ export async function registry(): Promise<{ left: string[]; items: Item[]; pictu
   const reached = new Map([...modules.keys()].map((f) => [f, reach([f])]));
   /** Modules that need each other, by the first of them. */
   const group = new Map<string, string>();
-  for (const f of modules.keys()) group.set(f, [...reached.get(f)!].filter((g) => reached.get(g)!.has(f)).sort((a, b) => (a === INDEX ? -1 : b === INDEX ? 1 : a.localeCompare(b)))[0]!);
+  for (const f of modules.keys()) group.set(f, [...reached.get(f)!].filter((g) => reached.get(g)!.has(f)).sort((a, b) => a.localeCompare(b))[0]!);
   const itemOf = (file: string) => `kit-${landed(group.get(file)!).replace(/\.tsx?$/, "")}`;
   const needs = (uses: Iterable<string>, own = "") => [...new Set([...uses].map(itemOf))].filter((n) => n !== own).sort().map(url);
 
