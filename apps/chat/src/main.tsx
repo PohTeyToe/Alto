@@ -1137,7 +1137,9 @@ function Bar({ head, waiting, canEdit, does, running }: { head?: Head; /** There
 /** A new conversation: the assistant, which looks down at what is written, the box, and under it a few things to ask for, by the mode, or what it asks first (`children`). An app is changed in the conversation it was made in, so Edit offers those, where what is written goes along, unless this one is about the `draft` in front. */
 function Hello({ composer, writing, canEdit, mode, onMode, draft, made, onOpen, onPick, children }: { composer: ReactNode; writing: boolean; canEdit: boolean; mode: Mode; onMode: (mode: Mode) => void; draft: boolean; made: Head[]; onOpen: (chat: string) => void; onPick: (idea: Idea) => void; children?: ReactNode }) {
   const ideas = useMemo(() => someIdeas(mode, 4), [mode]);
-  const apps = mode === "edit" && !draft ? [...new Map(made.filter((c) => c.made).map((c) => [c.made!.id, { label: c.made!.name, go: () => onOpen(c.id) }])).values()].slice(0, 4) : undefined;
+  // One conversation an app: its newest, an archived one only where there is no other.
+  const about = made.filter((c) => c.made).toSorted((a, b) => Number(!!a.archived) - Number(!!b.archived) || b.at - a.at);
+  const apps = mode === "edit" && !draft ? about.filter((c, i) => about.findIndex((other) => other.made!.id === c.made!.id) === i).slice(0, 4).map((c) => ({ label: c.made!.name, go: () => onOpen(c.id) })) : undefined;
   const offers = apps?.length ? apps : apps ? [{ label: "Build an app first", go: () => onMode("build") }] : ideas.map((idea) => ({ label: idea.label, go: () => onPick(idea) }));
   return (
     <div className="chat-hello">
