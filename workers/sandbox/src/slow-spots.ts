@@ -6,14 +6,14 @@
  * Gathered by what they share and handed on every 15 s at most, 20 groups at a time and 120 an hour. Times, element
  * shapes (tag and data-slot or role, never text) and script URLs without queries only, and the device and page state
  * as fixed words (`device`: cores, memory, browser engine and form, power, and whether the frame came as the page was
- * hidden or shown). A frame that overlaps a time the page was away (hidden, scrolled out of sight in the page around it,
+ * hidden or shown, its window had no focus, or it was on the screen late). A frame that overlaps a time the page was away (hidden, scrolled out of sight in the page around it,
  * frozen, in the back-forward cache, or held by a native dialog) or runs past 30 s isn't one: its clock ran while nothing was drawn. The same goes for the
  * interactions INP is taken from. INP also says when its interaction began (`times`) and how its time split
  * (`phases`): waiting for the page to take the input, its handlers, and waiting for the next paint.
  * A long frame after a tap or a key also names the element pressed (`target`, as INP's), and every long frame says how
  * its time split (`split`: its tasks before rendering, the rendering's animation-frame and observer callbacks, the
  * browser's style, layout and paint, and of all that the scripts' time) and how many frames (iframes) the page held
- * (`frames`). Where `work` is given (the shell's: workers/dashboard/src/platform/telemetry/react-commits.ts), a long frame and INP also say
+ * (`frames`), and whether it was held up outside the page (`outside`): the page's thread was free for most of it. Where `work` is given (the shell's: workers/dashboard/src/platform/telemetry/react-commits.ts), a long frame and INP also say
  * what React committed in them (`react`: the components updates started at and why, and the ones rendered most).
  *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
@@ -77,7 +77,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   const actOf = (start: number) => actAt(start)?.type ?? (start - started < 5000 ? "load" : "idle");
   type Phases = { inputMs: number; handlersMs: number; paintMs: number };
   type Split = { tasksMs: number; callbacksMs: number; layoutMs: number; scriptsMs: number };
-  type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; scripts?: unknown[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[]; device?: string; at: string };
+  type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; outside?: true; scripts?: unknown[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[]; device?: string; at: string };
   const groups = new Map<string, Group>();
   let flushAt = 0;
   let hour = { start: Date.now(), sent: 0 };
@@ -151,7 +151,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   const wasAway = (start: number, end: number) => (awayFrom !== undefined && end >= awayFrom) || away.some(([from, to]) => start <= to && end >= from);
   addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? leave() : back()), { capture: true });
   for (const [ev, on] of [["freeze", leave], ["pagehide", leave], ["resume", back], ["pageshow", back]] as const) addEventListener(ev, on, { capture: true });
-  const deviceOf = (start?: number, end?: number) =>
+  const deviceOf = (start?: number, end?: number, late?: boolean) =>
     [
       form,
       engine,
@@ -160,14 +160,17 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
       power,
       nav.connection?.saveData && "save-data",
       start !== undefined && end !== undefined && shownAt >= start - 1000 && shownAt <= end && "after hidden",
+      start !== undefined && window.parent === window && !document.hasFocus() && "unfocused",
+      late && "shown late",
     ]
       .filter(Boolean)
       .join(" ");
   /** `route`: the path it happened on (pathAt), never the page's now. */
-  const addPerf = (source: string, route: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[] } = {}, start?: number) => {
+  const addPerf = (source: string, route: string, ms: number, interaction: string, more: { target?: string; outside?: true; late?: boolean; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[] } = {}, start?: number) => {
     if (!(ms >= 50)) return;
-    const extra = { ...more, device: start === undefined ? deviceOf() : deviceOf(start, start + ms) };
-    const key = [source, route, interaction, extra.target ?? "", extra.scripts?.[0]?.url ?? "", extra.scripts?.[0]?.invoker ?? ""].join("|");
+    const { late, ...rest } = more;
+    const extra = { ...rest, device: start === undefined ? deviceOf() : deviceOf(start, start + ms, late) };
+    const key = [source, route, interaction, extra.outside ?? "", extra.target ?? "", extra.scripts?.[0]?.url ?? "", extra.scripts?.[0]?.invoker ?? ""].join("|");
     const g = groups.get(key);
     ms = Math.round(ms);
     if (g) {
@@ -213,9 +216,17 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
       const render = e.renderStart > 0 ? e.renderStart : end;
       const layout = e.styleAndLayoutStart > 0 ? e.styleAndLayoutStart : end;
       const split = { tasksMs: Math.round(render - e.startTime), callbacksMs: Math.round(Math.max(0, layout - render)), layoutMs: Math.round(end - layout), scriptsMs: Math.round(ran.reduce((n, x) => n + (x.duration || 0), 0)) };
+      // The thread was free for most of it: no task of 50 ms or more ran in it (blockingDuration is what they had past
+      // that), and its scripts, callbacks, style and layout are less than half. Then the frame waited for the browser to
+      // ask for it: the graphics card had others' to draw, or the window wasn't in front. The frame that waits for the
+      // page's first paint isn't one: that waits for the page's own code, and its time is first-paint's.
+      const outside = !e.blockingDuration && split.scriptsMs + split.callbacksMs + split.layoutMs < e.duration / 2;
+      if (outside && render <= (performance.getEntriesByName("first-paint")[0]?.startTime ?? Infinity)) return;
+      // On the screen more than two frames after it was painted: what draws the page was busy (Chromium says both).
+      const late = e.presentationTime > 0 && e.presentationTime - e.paintTime > 34;
       const frames = document.getElementsByTagName("iframe").length;
       const react = work?.(e.startTime, end);
-      addPerf("loaf", pathAt(from), e.duration, actOf(from), { ...(target && { target }), ...(scripts.length && { scripts }), ...(e.blockingDuration && { blockingMs: Math.round(e.blockingDuration) }), split, frames, ...(react !== undefined && { react }) }, e.startTime);
+      addPerf("loaf", pathAt(from), e.duration, actOf(from), { ...(target && { target }), ...(outside && { outside }), late, ...(scripts.length && { scripts }), ...(e.blockingDuration && { blockingMs: Math.round(e.blockingDuration) }), split, frames, ...(react !== undefined && { react }) }, e.startTime);
     });
   } else
     watch("longtask", {}, (e) => document.visibilityState === "visible" && !wasAway(e.startTime, e.startTime + e.duration) && e.duration <= MAX_FRAME_MS && addPerf("longtask", pathAt(e.startTime), e.duration, actOf(e.startTime), {}, e.startTime));
