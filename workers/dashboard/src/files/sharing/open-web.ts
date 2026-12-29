@@ -8,7 +8,7 @@
 import { authorLine } from "../../lib/publisher";
 import type { InstalledApp } from "../../lib/apps";
 import { backendApp } from "../../runtime/backend/app";
-import { shareCall } from "../../lib/backend";
+import { shareCall } from "../../runtime/live-workers/sharing";
 import { CloudError } from "../../platform/cloud/request";
 import { appManifest } from "../../apps/install/app-manifest";
 import { askOwner } from "../../lib/owner-prompts";

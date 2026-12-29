@@ -13,7 +13,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, typ
 import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
 import { typedSegments } from "../../lib/address";
 import { getApp, type AppSummary } from "../../lib/apps";
-import { shareCall } from "../../lib/backend";
+import { shareCall } from "../../runtime/live-workers/sharing";
 import { CloudError } from "../../platform/cloud/request";
 import { useAccount } from "../../account/session";
 import { leaveAsk } from "../trash/delete-question";

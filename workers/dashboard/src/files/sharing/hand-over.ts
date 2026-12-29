@@ -1,7 +1,7 @@
 // Handing a cloud file over to somebody on it (workers/cloud/files/sharing/hand-over.ts), as the shell asks for it: the shell's own calls,
 // never an app's. Off, or on a cloud from before it, there is none of it to see.
 
-import { shareCall } from "../../lib/backend";
+import { shareCall } from "../../runtime/live-workers/sharing";
 import { limited } from "../../lib/answer-limit";
 import { fileName } from "../../lib/shown-name";
 import type { Role } from "../../lib/live-workers/model";

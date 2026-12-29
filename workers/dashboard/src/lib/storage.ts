@@ -5,7 +5,7 @@
 import { authorLine } from "./publisher";
 import type { InstalledApp } from "./apps";
 import { backendApp } from "../runtime/backend/app";
-import { shareCall } from "./backend";
+import { shareCall } from "../runtime/live-workers/sharing";
 import { CloudError } from "../platform/cloud/request";
 import { gb } from "../../../cloud/files/storage/blobs";
 import { appManifest } from "../apps/install/app-manifest";

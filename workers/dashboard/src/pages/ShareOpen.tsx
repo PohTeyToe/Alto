@@ -19,7 +19,7 @@ import { installCloudBuild } from "../apps/updates/updates";
 import { appHash, installBuild } from "../lib/hosted";
 import { offered, offeredWith } from "../apps/install/offered";
 import { bundleUrl } from "../lib/bundle-url";
-import { askLink, joinByLink, noteShellJoin, type LinkGives } from "../lib/backend";
+import { askLink, joinByLink, noteShellJoin, type LinkGives } from "../runtime/live-workers/sharing";
 import { copyOf } from "../../app-moves";
 import { isTeamOnly } from "../../team-apps";
 import { signIn } from "../account/sign-in/sign-in";

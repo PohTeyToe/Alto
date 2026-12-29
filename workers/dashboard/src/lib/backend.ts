@@ -24,11 +24,12 @@ import { controlCall } from "../../../../packages/sdk/src/dbat";
 import type { McpEvent, McpListing, McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { ensureUploaded } from "../apps/install/cloud-bundles";
 import { type BackendApp, type FileApp, buildOf, uploadOf } from "../runtime/backend/app";
-import { backendUrl, pathOf, checkSignedIn, token, signed, jsonError, sendToCloud, cloudSide, sendByDid } from "../runtime/backend/cloud";
+import { backendUrl, pathOf, checkSignedIn, token, signed, jsonError, sendToCloud, cloudSide } from "../runtime/backend/cloud";
 import { allowBuildNetwork } from "../runtime/backend/builds";
 import { dropWarmedInfo, takeWarmedInfo } from "../runtime/backend/warm-info";
 import { dropLiveWorkersCache } from "../runtime/live-workers/listing";
-import { actorCall, refusal, limitedCall } from "../runtime/live-workers/calls";
+import { actorCall, refusal } from "../runtime/live-workers/calls";
+import { shareCallOf, joinedByShell } from "../runtime/live-workers/sharing";
 const MAX_BODY = 1024 * 1024;
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Headers a frame may not set: credentials, identity, hop-by-hop, fetch metadata. */
@@ -49,37 +50,6 @@ type Message =
  * prompt, App info, Files; src/files/sharing/open-web.ts) and giving it room (src/lib/storage.ts): never an app frame's.
  */
 export type ShellCall = "_delete" | "_restore";
-/**
- * Who a file is shared with grows by the person's choice in Alto's Share sheet, never an app's (Simon, Dec 12): an
- * app frame's call to add members or make links (`_members` POST, `_links`, `_invite`) is refused and opens the Share
- * sheet instead, so an app built on an older SDK (alto.share() through _invite) still gets the person there. Its
- * LiveWorker id, else undefined.
- */
-const shareCallOf = (path: string) => /^\/actor\/([^/?]+)\/_(?:members|links|invite)(?:[/?]|$)/.exec(path)?.[1];
-
-/**
- * The share links the person confirmed joining in the shell (ShareOpen), by LiveWorker id: the app's own `_join`
- * with that key (liveWorkers.launched()) is answered here as joined; any other `_join` from a frame is refused.
- */
-const shellJoins = new Map<string, string>();
-export function noteShellJoin(liveWorker: string, key: string): void {
-  shellJoins.set(liveWorker, key);
-}
-/**
- * Whether a frame's `_join` is done already: the shell made it with the same key, or the person is on the file anyway
- * (a relaunch after a reload, its _info answers). It never joins anyone.
- */
-async function joinedByShell(app: BackendApp, path: string, method: string, body: ArrayBuffer | undefined): Promise<boolean> {
-  const id = /^\/actor\/([^/?]+)\/_join$/.exec(path)?.[1];
-  if (!id || method !== "POST") return false;
-  try {
-    const key = body && (JSON.parse(new TextDecoder().decode(body)) as { key?: unknown }).key;
-    if (typeof key === "string" && shellJoins.get(decodeURIComponent(id)) === key) return true;
-  } catch {
-    /* not JSON: asked below */
-  }
-  return (await actorCall(app, decodeURIComponent(id), "_info", "GET").catch(() => undefined))?.ok === true;
-}
 
 /** The build the backend of `app`'s file `id` runs, as its host says; undefined when it doesn't. */
 export async function runningBuild(app: BackendApp, id: string): Promise<{ version: string; build?: number } | undefined> {
@@ -187,19 +157,6 @@ export async function liveWorkerRequest(app: BackendApp, id: string, path: strin
   const out = await res.json().catch(() => null);
   if (res.ok) return out;
   throw refusal(res, out);
-}
-/**
- * What a share link gives, before the person joins (pages/ShareOpen.tsx): the role, the file's name and who owns it; or
- * that they are on it already. It joins no one. The key goes in the body, never in an address.
- */
-export type LinkGives = { member: true } | { member?: undefined; role: "editor" | "viewer"; name?: string; owner: { handle?: string; image?: string } };
-export const askLink = (did: string, id: string, key: string) => limitedCall<LinkGives>(did, id, "read", undefined, (signal) => sendByDid(did, id, "_invitation", "POST", { key }, signal));
-/** Joins a file by its link's key, with the role the file gives then, whatever askLink said a moment before. */
-export const joinByLink = (did: string, id: string, key: string) => limitedCall(did, id, "change", undefined, (signal) => sendByDid(did, id, "_join", "POST", { key }, signal));
-
-/** The shell's Share sheet: a file's people, links and info, as its host answers them (limitedCall). */
-export async function shareCall<T>(app: FileApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage", method = "GET", body?: unknown, still?: string): Promise<T> {
-  return limitedCall<T>(app.did, id, method === "GET" ? "read" : "change", still, (signal) => actorCall(app, id, call, method, body, signal));
 }
 
 /**
