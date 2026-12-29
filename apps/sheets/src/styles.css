@@ -27,7 +27,7 @@
   field-sizing: fixed;
 }
 .sheet-formula textarea,
-.sheet-editor {
+.sheet-field {
   scrollbar-width: none;
 }
 .sheet-status {
@@ -84,7 +84,7 @@
   text-align: center;
 }
 .sheet td.bold,
-.sheet-editor.bold {
+.sheet-field.bold {
   font-weight: 500;
 }
 .sheet th {
@@ -133,7 +133,8 @@
 .sheet-scroll:not(:focus-within) .sheet-active {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--navy) 40%, transparent);
 }
-.sheet-editor {
+/* The text field that holds the grid's focus: unseen on the active cell until an edit opens in it (.sheet-editor). */
+.sheet-field {
   position: absolute;
   z-index: 1;
   /* Padding would let parts of adjacent lines show as the textarea scrolls. */
@@ -145,6 +146,10 @@
   overscroll-behavior: contain;
   outline: 2px solid var(--navy);
   outline-offset: -2px;
+}
+.sheet-field:not(.sheet-editor) {
+  opacity: 0;
+  pointer-events: none;
 }
 .sheet-resize {
   position: absolute;
@@ -173,7 +178,7 @@
   .sheet-resize {
     width: 16px;
   }
-  .sheet-editor {
+  .sheet-field {
     font-size: 16px;
   }
 }

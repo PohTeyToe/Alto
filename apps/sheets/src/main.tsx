@@ -5,7 +5,9 @@
 //
 // The grid draws only the rows in view. Mouse and keys as in any spreadsheet: click, drag or Shift for a range;
 // arrows, Tab and Enter to move; type or Enter to edit; Delete empties; ⌘Z and ⌘⇧Z undo and redo this person's own
-// changes (history.ts: a cell someone changed since is left as they left it). Copy and paste are tab-separated text, what Google
+// changes (history.ts: a cell someone changed since is left as they left it). One text field holds the grid's focus: it
+// sits unseen on the active cell and becomes its editor as soon as text comes, so text that no key press brings
+// (dictation, the emoji picker, an input method, a dead key's accent) goes into the cell too. Copy and paste are tab-separated text, what Google
 // Sheets and Excel put on the clipboard; a copy from this page pastes its formulas, their references moved.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
@@ -25,7 +27,7 @@ import {
 import { errorText } from "alto-ui/error-text";
 import { FileBar } from "alto-ui/file-bar";
 import { useHere } from "alto-ui/here";
-import { composing } from "alto-ui/keys";
+import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { cx, Icon, IconButton, Item, Menu, Toasts, Waiting } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import {
@@ -121,6 +123,7 @@ type Key = { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean;
  */
 type Waiting =
   | { do: "key"; key: Key }
+  | { do: "text"; text: string }
   | { do: "press"; p: Pos; shift: boolean; n: number }
   | { do: "tap"; p: Pos; n: number }
   | { do: "edit" }
@@ -256,6 +259,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const editingRef = useRef<Editing>(undefined);
   const setEditing = (e: Editing | undefined) => {
     editingRef.current = e;
+    // The field is emptied, which ends a composition in it, in Chromium without a word.
+    if (!e) composition.current = undefined;
     setEditingState(e);
   };
   const [name, setName] = useState<string>();
@@ -273,8 +278,18 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const dragging = useRef(false);
   /** The column a run of Tabs began in: Enter after it goes to the next row there, as a table is typed row by row. Any other move ends the run. */
   const tabFrom = useRef<number>(undefined);
-  const pointer = useRef("mouse");
-  /** The text boxes an edit happens in, the caret to put in the one in use after a click adds a reference, and whether a drag is changing it. */
+  /** What the person points with. Under a finger or a pen the grid itself takes the focus, since a text field would bring up the keyboard. */
+  const pointer = useRef(matchMedia("(pointer: coarse)").matches ? "touch" : "mouse");
+  /** A composition under way in the grid's field, and whether it opened the edit it is in. */
+  const composition = useRef<{ opened: boolean }>(undefined);
+  /** What is being composed in the grid's field while rows are on their way: it is kept apart until it ends, then waits as one text. */
+  const [composed, setComposedState] = useState<string>();
+  const composedRef = useRef<string>(undefined);
+  const setComposed = (text: string | undefined) => {
+    composedRef.current = text;
+    setComposedState(text);
+  };
+  /** The text boxes an edit happens in (the first is the field that holds the grid's focus), the caret to put in the one in use after a click adds a reference, and whether a drag is changing it. */
   const editorInput = useRef<HTMLTextAreaElement>(null);
   const barInput = useRef<HTMLTextAreaElement>(null);
   const caret = useRef<number>(undefined);
@@ -360,7 +375,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     };
   }, [state === undefined]);
 
-  // A keyboard move scrolls its cell into view, clear of the sticky letters and numbers.
+  // A keyboard move, or an edit that opens, scrolls its cell into view, clear of the sticky letters and numbers.
   useLayoutEffect(() => {
     const p = follow.current;
     const s = scroller.current;
@@ -373,7 +388,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const right = lefts[p.c + 1]!;
     if (left < s.scrollLeft) s.scrollLeft = left;
     else if (right > s.scrollLeft + s.clientWidth) s.scrollLeft = right - s.clientWidth;
-  }, [active, corner, lefts]);
+  }, [active, corner, lefts, editing]);
 
   // Rows somebody else moved take the selection and an open edit with them.
   useLayoutEffect(() => {
@@ -396,17 +411,19 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   // This page's own row move has arrived: the selection goes to its rows.
   useLayoutEffect(() => placeMove(), [moves.n]);
 
-  // A reference a click put in: the caret goes after it.
+  // An edit that a key or a click opened, or a reference a click put in: the caret goes after the text.
   useLayoutEffect(() => {
     const at = caret.current;
+    const input = (editing?.from === "bar" ? barInput : editorInput).current;
     caret.current = undefined;
-    if (at !== undefined) (editing?.from === "bar" ? barInput : editorInput).current?.setSelectionRange(at, at);
+    if (at === undefined || !input) return;
+    input.setSelectionRange(at, at);
+    if (at === input.value.length) input.scrollTop = input.scrollHeight;
   }, [editing]);
 
-  const focusGrid = () => scroller.current?.focus({ preventScroll: true });
-
-  /** The footer's line goes with the next thing the person does. What waited was done before a line said meanwhile, so it leaves that. */
-  const clearProblem = () => handling.current || setProblem(undefined);
+  /** What holds the grid's focus: its field, or under a finger the grid itself. */
+  const gridFocus = () => (pointer.current === "mouse" ? editorInput : scroller).current;
+  const focusGrid = () => gridFocus()?.focus({ preventScroll: true });
 
   function select(p: Pos, extend = false, scroll = true) {
     const at = { r: clamp(p.r, 0, MAX_ROWS - 1), c: clamp(p.c, 0, MAX_COLS - 1) };
@@ -414,7 +431,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     setCorner(at);
     if (scroll) follow.current = at;
     tabFrom.current = undefined;
-    clearProblem();
   }
   /** Tab: a cell to the right (or `back`, to the left), remembering where the run began. */
   const tab = (back: boolean) => {
@@ -440,7 +456,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
    * the file accepted, in the order it did: a change it refuses leaves both as they were.
    */
   function inTurn(work: () => Promise<unknown> | undefined) {
-    clearProblem();
     waiting.current++;
     turns.current = turns.current
       .then(work)
@@ -544,8 +559,53 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function startEdit(text?: string, arrows = false) {
     if (editingRef.current) return;
     if (!canEdit) return setProblem("You can view this sheet. Its owner and editors change it.");
+    openEdit(text, arrows);
+    caret.current = editingRef.current!.text.length;
+    editorInput.current?.focus();
+  }
+
+  function openEdit(text?: string, arrows = false) {
     setCorner(active);
+    follow.current = active;
     setEditing(activeEdit("cell", text, arrows));
+  }
+
+  /** The grid's field has `text` now. The first of it opens the edit, and the field's caret and composition are left alone. */
+  function onFieldText(text: string) {
+    const e = editingRef.current;
+    if (composedRef.current !== undefined || (!e && waits())) {
+      if (composition.current) return setComposed(text);
+      setComposed(undefined);
+      addText(text);
+    } else if (!e) openEdit(text, true);
+    else if (e.from === "cell") setEditing({ ...e, text, pointing: undefined });
+  }
+
+  /** Text that came whole: into the open edit, or into a new one in the active cell. */
+  function addText(text: string) {
+    if (!text || hold({ do: "text", text })) return;
+    const e = editingRef.current;
+    if (e) setEditing({ ...e, text: e.text + text, pointing: undefined });
+    else startEdit(text, true);
+  }
+
+  function onCompositionEnd() {
+    const opened = composition.current?.opened;
+    composition.current = undefined;
+    const text = composedRef.current;
+    if (text !== undefined) {
+      setComposed(undefined);
+      addText(text);
+    } // Cancelled: the edit it opened goes too, or leaving the cell would empty it.
+    else if (opened && editingRef.current?.from === "cell" && !editingRef.current.text) setEditing(undefined);
+  }
+
+  /** Ends a composition before a click moves the selection, as leaving a text box does: its text stays in its cell. */
+  function endComposition() {
+    const input = editorInput.current;
+    if (!composition.current || !input) return;
+    input.blur();
+    input.focus({ preventScroll: true });
   }
 
   /** Ends the edit, saving its text if it changed the cell. */
@@ -574,7 +634,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   function cancel() {
     setEditing(undefined);
-    setProblem(undefined);
     focusGrid();
   }
 
@@ -709,7 +768,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       else if (w.key.key.length === 1 && !w.key.metaKey && !w.key.ctrlKey) setEditing({ ...e, text: e.text + w.key.key, pointing: undefined });
       else if (w.key.key === "Backspace") setEditing({ ...e, text: e.text.slice(0, -1), pointing: undefined });
       else editKey(w.key);
-    } else if (w.do === "press") {
+    } else if (w.do === "text") addText(w.text);
+    else if (w.do === "press") {
       const p = here(w.p, w.n);
       if (p) pressCell(p, w.shift);
       // The button is long up again.
@@ -831,7 +891,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     });
     const [problem] = checkChanges(cells, changes).problems;
     if (problem) return setProblem(problem);
-    setProblem(undefined);
     perform(changes);
     selectRange({ r1: at.r, c1: at.c, r2: at.r + h - 1, c2: at.c + w - 1 });
   }
@@ -858,7 +917,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   // Copy, cut and paste while the grid has the focus (an edit's text box does its own).
   useEffect(() => {
-    const inGrid = () => !editingRef.current && document.activeElement === scroller.current;
+    const inGrid = () => !editingRef.current && (document.activeElement === editorInput.current || document.activeElement === scroller.current);
     const onCopy = (e: ClipboardEvent) => inGrid() && copyOut(e, false);
     const onCut = (e: ClipboardEvent) => inGrid() && copyOut(e, true);
     const onPaste = (e: ClipboardEvent) => inGrid() && pasteIn(e);
@@ -871,6 +930,23 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       document.removeEventListener("paste", onPaste);
     };
   });
+
+  // Before anything handles it: what the person points with, and the footer's line goes with the next thing they do
+  // (which says its own when it is refused). A modifier key alone does nothing yet, a press on the line may select it,
+  // and copying out of an open edit is what the line of an edit that can't be saved asks for.
+  useEffect(() => {
+    const kinds = ["pointerdown", "keydown", "input", "copy", "cut", "paste"];
+    const next = (e: Event) => {
+      if (e instanceof PointerEvent) pointer.current = e.pointerType;
+      if (e instanceof window.KeyboardEvent && (["Shift", "Alt", "Meta", "Control"].includes(e.key) || (editingRef.current && (e.metaKey || e.ctrlKey)))) return;
+      if (e.type === "copy" && editingRef.current) return;
+      if (!(e.target instanceof Element && e.target.closest(".sheet-status"))) setProblem(undefined);
+    };
+    for (const kind of kinds) addEventListener(kind, next, true);
+    return () => {
+      for (const kind of kinds) removeEventListener(kind, next, true);
+    };
+  }, []);
 
   // A drag that selects ends wherever the button comes up; an edit still open as the page goes is saved.
   useEffect(() => {
@@ -885,8 +961,20 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     };
   });
 
+  /**
+   * Whether a key belongs to what is being composed: an input method's keys, a dead key, and what is typed while the
+   * system composes (dictation, predictions). A key that leaves the cell then is pressed again once the text is in.
+   */
+  function composes(e: KeyboardEvent): boolean {
+    if (composing(e) || e.key === "Dead" || (e.key === "Escape" && !escapes(e))) return true;
+    if (e.key === "Enter" || e.key === "Tab" || (editingRef.current?.arrows && e.key.startsWith("Arrow"))) return commitFirst(e);
+    return composedRef.current !== undefined;
+  }
+
   function onGridKey(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.target !== e.currentTarget || composing(e)) return;
+    const inField = e.target === editorInput.current;
+    if ((!inField && e.target !== e.currentTarget) || composes(e)) return;
+    if (inField && editingRef.current?.from === "cell") return editKey(e);
     // What the grid leaves to the browser goes to it at once: ⌘C, ⌘X and ⌘V, which come back as copy, cut and paste
     // (refused with a line while rows are on their way), and its own shortcuts.
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !["z", "y", "b", "a"].includes(e.key.toLowerCase())) return gridKey(e);
@@ -968,10 +1056,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   /** Keys in the cell's text box and the formula bar: Enter and Tab save and move on, Escape puts it back. */
-  function onEditKey(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (!composing(e)) editKey(e);
-  }
-
   function editKey(e: Key) {
     const arrows: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
     let to: [number, number] | undefined;
@@ -1024,7 +1108,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   function onPointerDown(e: ReactPointerEvent) {
-    pointer.current = e.pointerType;
     const tr = (e.target as Element).closest?.("tbody th")?.parentElement;
     if (tr?.dataset.r) return selectHeader(e, { r: Number(tr.dataset.r) });
     // A touch or a pen picks a cell when it lifts without scrolling (onClick); a drag scrolls.
@@ -1033,6 +1116,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (!p) return;
     // Kept from taking the focus, so an edit stays open while a click points at cells for its formula.
     e.preventDefault();
+    if (!editingRef.current || !referenceSpot(editingRef.current)) endComposition();
     if (hold({ do: "press", p, shift: e.shiftKey, n: moves.n })) return focusGrid();
     pressCell(p, e.shiftKey);
   }
@@ -1055,6 +1139,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function onClick(e: ReactMouseEvent) {
     if (pointer.current === "mouse") return;
     const p = cellAt(e.target);
+    if (p) endComposition();
     if (p && !hold({ do: "tap", p, n: moves.n })) tapCell(p);
   }
 
@@ -1069,6 +1154,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function selectHeader(e: ReactPointerEvent, at: { r?: number; c?: number }) {
     if (e.button !== 0) return;
     e.preventDefault();
+    endComposition();
     if (hold({ do: "header", at, shift: e.shiftKey, n: moves.n })) return focusGrid();
     headerCell(at, e.shiftKey);
   }
@@ -1117,7 +1203,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const toSort = sortArea(cells, sel, active.c);
   /** The rows selected, which the rows menu inserts as many of. */
   const picked = sel.r2 - sel.r1 + 1;
-  const longestLine = editing?.text.split("\n").reduce((n, line) => Math.max(n, line.length), 0) ?? 0;
+  /** What the grid's field holds: nothing, and it is unseen, until text comes. */
+  const fieldText = composed ?? (editing?.from === "cell" ? editing.text : "");
+  const inCell = !!composed || editing?.from === "cell";
+  const longestLine = fieldText.split("\n").reduce((n, line) => Math.max(n, line.length), 0);
   const editorWidth = Math.min(480, Math.max(widthOf(active.c), longestLine * 7.5 + 16));
 
   return (
@@ -1157,7 +1246,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                 tip="Number format"
                 width={220}
                 align="end"
-                refocus={() => scroller.current}
+                refocus={gridFocus}
                 trigger={
                   <button type="button" className="tb sheet-format" aria-label="Number format">
                     {FORMAT_SHORT[activeFormat]}
@@ -1174,7 +1263,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                 tip="Rows"
                 width={228}
                 align="end"
-                refocus={() => scroller.current}
+                refocus={gridFocus}
                 trigger={
                   <button type="button" className="ib" aria-label="Rows">
                     <Icon name={RowInsertIcon} />
@@ -1196,7 +1285,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                 tip="Sort"
                 width={228}
                 align="end"
-                refocus={() => scroller.current}
+                refocus={gridFocus}
                 trigger={
                   <button type="button" className="ib" aria-label="Sort">
                     <Icon name={SortByDown02Icon} />
@@ -1240,6 +1329,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                 setName(undefined);
                 focusGrid();
               } else if (e.key === "Enter") {
+                // The focus moves into the grid's field, where this Enter would still put a line.
+                e.preventDefault();
                 const g = parseRange(e.currentTarget.value);
                 if (!g) return setProblem(`Go to a cell (B3), a range (A1:C9), columns (A:C) or rows (2:5), up to ${addr(MAX_ROWS - 1, MAX_COLS - 1)}.`);
                 if (!hold({ do: "goto", g, n: moves.n })) {
@@ -1247,7 +1338,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                   selectRange(g);
                 }
                 setName(undefined);
-                setProblem(undefined);
                 focusGrid();
               }
             }}
@@ -1265,7 +1355,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
             onFocus={() => canEdit && !editingRef.current && (waits() ? focusGrid() : setEditing(activeEdit("bar")))}
             ref={barInput}
             onChange={(e) => setEditing({ ...(editingRef.current ?? activeEdit("bar")), text: e.target.value, pointing: undefined })}
-            onKeyDown={onEditKey}
+            onKeyDown={(e) => composes(e) || editKey(e)}
             onBlur={() => editingRef.current?.from === "bar" && commit()}
           />
         </div>
@@ -1273,11 +1363,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
       <div
         ref={scroller}
-        tabIndex={0}
+        tabIndex={-1}
         role="region"
         aria-label="Sheet"
         aria-describedby="sheet-at"
         className="sheet-scroll"
+        onFocus={(e) => e.target === e.currentTarget && pointer.current === "mouse" && focusGrid()}
         onKeyDown={onGridKey}
         onPointerDown={onPointerDown}
         onPointerOver={(e) => {
@@ -1318,28 +1409,22 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           {(sel.r1 !== sel.r2 || sel.c1 !== sel.c2) && <div className="sheet-sel" style={rectOf(sel)} />}
           <div className="sheet-active" style={rectOf({ r1: active.r, c1: active.c, r2: active.r, c2: active.c })} />
           {editing?.pointing && <div className="sheet-point" style={rectOf(editing.pointing.g)} />}
-          {editing?.from === "cell" && (
-            <textarea
-              key={editing.key}
-              rows={1}
-              wrap="off"
-              autoFocus
-              aria-label={`Edit ${editing.key}`}
-              spellCheck={false}
-              className={cx("sheet-editor", activeCell?.bold && "bold")}
-              style={{ ...rectOf({ r1: active.r, c1: active.c, r2: active.r, c2: active.c }), width: editorWidth }}
-              value={editing.text}
-              onFocus={(e) => {
-                const input = e.currentTarget;
-                input.setSelectionRange(input.value.length, input.value.length);
-                input.scrollTop = input.scrollHeight;
-              }}
-              ref={editorInput}
-              onChange={(e) => setEditing({ ...editingRef.current!, text: e.target.value, pointing: undefined })}
-              onKeyDown={onEditKey}
-              onBlur={commit}
-            />
-          )}
+          <textarea
+            rows={1}
+            wrap="off"
+            aria-label={inCell ? `Edit ${editing?.key ?? activeKey}` : "Sheet"}
+            aria-describedby={inCell ? undefined : "sheet-at"}
+            spellCheck={false}
+            readOnly={!canEdit && !editing}
+            className={cx("sheet-field", inCell && "sheet-editor", activeCell?.bold && "bold")}
+            style={{ ...rectOf({ r1: active.r, c1: active.c, r2: active.r, c2: active.c }), ...(inCell && { width: editorWidth }) }}
+            value={fieldText}
+            ref={editorInput}
+            onChange={(e) => onFieldText(e.target.value)}
+            onCompositionStart={() => (composition.current = { opened: !editingRef.current })}
+            onCompositionEnd={onCompositionEnd}
+            onBlur={() => editingRef.current?.from === "cell" && commit()}
+          />
         </div>
       </div>
 
