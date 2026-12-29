@@ -12,7 +12,11 @@ export interface Reply {
   error?: string;
 }
 
-export type Ask = (event: "push" | "call", data: { id: string }, timeoutMs: number) => Promise<Reply>;
+export type Ask = (
+  ...args:
+    | [event: "push", data: { id: string; slot: string }, timeoutMs: number]
+    | [event: "call", data: { id: string; name: string; args: unknown }, timeoutMs: number]
+) => Promise<Reply>;
 
 export function json(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });

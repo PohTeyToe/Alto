@@ -135,7 +135,7 @@ function createRelay(
       });
       return;
     }
-    const reply = await ask("push", { id: push.id, slot: push.slot } as never, PUSH_TIMEOUT_MS);
+    const reply = await ask("push", { id: push.id, slot: push.slot }, PUSH_TIMEOUT_MS);
     if (reply.ok) json(res, 200, reply.result);
     else if (reply.error === "timeout") {
       json(res, 504, { status: "timeout", message: "Alto did not answer in time." });
@@ -189,7 +189,7 @@ function createRelay(
         // Deliver pushes that came in while no dashboard was open.
         for (const push of queued.splice(0)) {
           keep(push);
-          void ask("push", { id: push.id, slot: push.slot } as never, PUSH_TIMEOUT_MS);
+          void ask("push", { id: push.id, slot: push.slot }, PUSH_TIMEOUT_MS);
         }
         return;
       }

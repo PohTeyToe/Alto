@@ -57,7 +57,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse, ask: 
       }
       const reply = await ask(
         "call",
-        { id: randomUUID(), name, args: msg.params?.arguments ?? {} } as never,
+        { id: randomUUID(), name, args: msg.params?.arguments ?? {} },
         CALL_TIMEOUT_MS,
       );
       if (reply.ok) {
