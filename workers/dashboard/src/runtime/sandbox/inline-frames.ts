@@ -202,7 +202,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
           origin: location.origin,
           resolve: resolvePath,
           app: async (at) => {
-            const { appForLink } = await import("../../pages/ShareOpen");
+            const { appForLink } = await import("../../pages/share-open");
             const got = await appForLink(at.app, at.hash, address, alreadyOffered(at), true);
             return (await appForLaunch(got.id)) ?? null;
           },

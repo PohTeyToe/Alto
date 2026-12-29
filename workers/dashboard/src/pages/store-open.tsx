@@ -14,8 +14,8 @@ import { EXPLORE_ENTRY, isExploreApp } from "../lib/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
 import { getTabs, replaceTab } from "../shell/tabs/tabs";
 import { STORE_PATH, pageTabAt } from "../shell/tabs/tab-ids";
-import { StoreInstead } from "./AppView";
-import { Explore } from "./Explore";
+import { StoreInstead } from "./app-view";
+import { Explore } from "./explore";
 
 /** Explore's tab while it is a page. */
 const PAGE = pageTabAt(STORE_PATH)!;

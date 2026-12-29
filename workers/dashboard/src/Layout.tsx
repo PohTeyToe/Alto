@@ -57,7 +57,7 @@ import { accountNow, guestOf, useAccount } from "./account/session";
 import { useBrought } from "./lib/brought";
 import { EXPLORE_ENTRY, isBrowseApp, isExploreApp } from "./lib/public-apps";
 import { storeRole, useStorePlace } from "./lib/store-role";
-import { AppHost, markOpened } from "./pages/AppView";
+import { AppHost, markOpened } from "./pages/app-view";
 import { activeAppId } from "./shell/tabs/navigation/addresses";
 import { useGoHome } from "./shell/home/use-go-home";
 import { withParam } from "./shell/tabs/navigation/location";

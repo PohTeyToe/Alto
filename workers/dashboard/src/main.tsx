@@ -2,7 +2,7 @@ import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
 import { Layout } from "./Layout";
-import { AppRoute } from "./pages/AppView";
+import { AppRoute } from "./pages/app-view";
 import { Dashboard } from "./pages/Dashboard";
 import { startUpdateChecks } from "./apps/updates/updates";
 import { startOverForNextPerson } from "./account/identity/next-person";
@@ -50,13 +50,13 @@ function DbcrCallback() {
   return <Navigate to={dbcrTargets.get(search)!} replace />;
 }
 
-const PathOpen = lazy(() => import("./pages/PathOpen").then((m) => ({ default: m.PathOpen })));
-const FileOpen = lazy(() => import("./pages/FileOpen").then((m) => ({ default: m.FileOpen })));
+const PathOpen = lazy(() => import("./pages/path-open").then((m) => ({ default: m.PathOpen })));
+const FileOpen = lazy(() => import("./pages/file-open").then((m) => ({ default: m.FileOpen })));
 const Dev = lazy(() => import("./pages/Dev").then((m) => ({ default: m.Dev })));
 const ChatOpen = lazy(() => import("./pages/ChatOpen").then((m) => ({ default: m.ChatOpen })));
 const DevRun = lazy(() => import("./pages/DevRun").then((m) => ({ default: m.DevRun })));
 const ConnectionSignIn = lazy(() => import("./pages/ConnectionSignIn").then((m) => ({ default: m.ConnectionSignIn })));
-const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default: m.ShareOpen })));
+const ShareOpen = lazy(() => import("./pages/share-open").then((m) => ({ default: m.ShareOpen })));
 const AdminShare = lazy(() => import("./pages/AdminShare").then((m) => ({ default: m.AdminShare })));
 const AdminPasskey = lazy(() => import("./pages/AdminShare").then((m) => ({ default: m.AdminPasskey })));
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
@@ -65,11 +65,11 @@ function ChatMoved() {
   const { thread } = useParams();
   return <Navigate to={thread ? `/chat/${thread}` : "/chat"} replace />;
 }
-const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Agents })));
-const Explore = lazy(() => import("./pages/Explore").then((m) => ({ default: m.Explore })));
-const StoreOpen = lazy(() => import("./pages/StoreOpen").then((m) => ({ default: m.StoreOpen })));
+const Agents = lazy(() => import("./pages/agents").then((m) => ({ default: m.Agents })));
+const Explore = lazy(() => import("./pages/explore").then((m) => ({ default: m.Explore })));
+const StoreOpen = lazy(() => import("./pages/store-open").then((m) => ({ default: m.StoreOpen })));
 const BrowseOpen = lazy(() => import("./pages/BrowseOpen").then((m) => ({ default: m.BrowseOpen })));
-const Trash = lazy(() => import("./pages/Trash").then((m) => ({ default: m.Trash })));
+const Trash = lazy(() => import("./pages/trash").then((m) => ({ default: m.Trash })));
 
 start();
 

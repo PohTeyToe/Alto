@@ -8,7 +8,7 @@ import { offered } from "../apps/install/offered";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { relaunchTab } from "../shell/tabs/tabs";
 import { FILE_ID_RE, FILE_KEY_RE, GC_DAYS } from "../files/livefile/protocol";
-import { appForLink } from "./ShareOpen";
+import { appForLink } from "./share-open";
 import { pageWait, shareOpen } from "../components/looks";
 
 // A live file link: /f/<id>#k=<key> (src/files/livefile/protocol.ts).
