@@ -1230,29 +1230,47 @@ function criterion(want: Exclude<Value, SheetError>, run: Run): ((v: Value) => b
   return (v) => typeof v === "string" && v !== "" && holds(compare(v, operand));
 }
 
-/** A criterion's text as characters to match: "*" any run of them, "?" any one, anything else itself. */
-function wildcards(text: string): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < text.length; i++) {
+/** Negative numbers distinguish the two wildcards from literal code points, even for ~* and ~?. */
+const STAR = -1;
+const ANY_CHAR = -2;
+
+const codePointWidth = (code: number) => (code > 0xffff ? 2 : 1);
+
+function wildcards(text: string): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < text.length;) {
     const ch = text[i]!;
-    if (ch === "~" && /[*?~]/.test(text[i + 1] ?? "")) out.push(`\\${text[++i]}`);
-    else out.push(ch);
+    const code = text.codePointAt(i)!;
+    i += codePointWidth(code);
+    if (ch === "~" && /[*?~]/.test(text[i] ?? "")) out.push(text.codePointAt(i++)!);
+    else out.push(ch === "*" ? STAR : ch === "?" ? ANY_CHAR : code);
   }
   return out;
 }
 
 /** Whether `text` matches the characters `pattern` (wildcards()), and the steps it took: a scan that goes back only to the last *. */
-function matches(pattern: string[], text: string): [boolean, number] {
-  const is = (p: string | undefined, ch: string) => p === "?" || p === ch || p === `\\${ch}`;
+function matches(pattern: number[], text: string): [boolean, number] {
   let [t, p, star, back, steps] = [0, 0, -1, 0, 0];
   while (t < text.length) {
     steps++;
-    if (p < pattern.length && pattern[p] !== "*" && is(pattern[p], text[t]!)) [t, p] = [t + 1, p + 1];
-    else if (pattern[p] === "*") [star, back, p] = [p, t, p + 1];
-    else if (star >= 0) [p, t, back] = [star + 1, back + 1, back + 1];
-    else return [false, steps];
+    if (p < pattern.length) {
+      const token = pattern[p]!;
+      if (token === STAR) {
+        [star, back, p] = [p, t, p + 1];
+        continue;
+      }
+      const code = text.codePointAt(t)!;
+      if (token === code || token === ANY_CHAR) {
+        t += codePointWidth(code);
+        p++;
+        continue;
+      }
+    }
+    if (star < 0) return [false, steps];
+    back += codePointWidth(text.codePointAt(back)!);
+    [p, t] = [star + 1, back];
   }
-  while (pattern[p] === "*") p++;
+  while (pattern[p] === STAR) p++;
   return [p === pattern.length, steps];
 }
 
