@@ -206,6 +206,9 @@ export async function shownHere(g: LiveFile | undefined): Promise<LiveFile | und
     is = await whose();
   }
   g = ((await req((await store("readonly", LIVE_FILES)).get(g.id))) as LiveFile | undefined) ?? g;
+  // One somebody began that isn't made yet (`unmade` with `of`) is on this device alone, where nothing else refuses it:
+  // shown to them only, also while it can't be read who is signed in and they were here last.
+  if (g.unmade && g.of && is(g) === "others") return undefined;
   return personKnown() && is(g) === "others" ? undefined : g;
 }
 
