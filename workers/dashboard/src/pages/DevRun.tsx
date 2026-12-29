@@ -1,8 +1,8 @@
-// /dev/run#<port>.<key>: an app `alto dev` serves on this computer, in dev mode (src/lib/dev-run.ts). The link it
+// /dev/run#<port>.<key>: an app `alto dev` serves on this computer, in dev mode (src/developer/dev-run.ts). The link it
 // prints is the only way in, but for the repository's own apps, which the dev server runs from here. It connects as it opens; where the browser blocks that, its fallback asks for a click.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/Icon";
-import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunState } from "../lib/dev-run";
+import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunState } from "../developer/dev-run";
 import { frameAllowFor, grantsOf } from "../permissions/permissions";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { launch } from "../sandbox/sandbox";

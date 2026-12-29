@@ -11,10 +11,10 @@ import { signIn } from "../lib/sign-in";
 import { publicHeritage } from "../lib/heritage";
 import { withFields } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { useCopy } from "alto-ui/use-copy";
-import { ghostButton } from "./Button";
-import { Dialog, dialogActions } from "./Dialog";
-import { Skeleton } from "./SkeletonReveal";
-import { appFieldError, sheetLook } from "./looks";
+import { ghostButton } from "../components/Button";
+import { Dialog, dialogActions } from "../components/Dialog";
+import { Skeleton } from "../components/SkeletonReveal";
+import { appFieldError, sheetLook } from "../components/looks";
 import { useCloudSignIn } from "../lib/accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
 

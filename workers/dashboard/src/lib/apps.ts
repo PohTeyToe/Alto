@@ -45,7 +45,7 @@ export interface InstalledApp {
    */
   provenance?: Provenance;
   /**
-   * The DIDs of the apps on alto.town it is published as (components/PublishDialog.tsx), one for each account that published
+   * The DIDs of the apps on alto.town it is published as (developer/PublishDialog.tsx), one for each account that published
    * it from here: a DID is one person's. Only this device knows, and keeps them while the app isn't installed (db.ts PUBLISHED_PREFIX). One DID alone from before Dec 25, 2026.
    */
   publishedAs?: string[] | string;

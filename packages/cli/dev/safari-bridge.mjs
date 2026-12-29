@@ -3,7 +3,7 @@
 // Why it exists: the shell's dev page (/dev/run) is https, and Safari refuses (or upgrades to https) its fetches to
 // http://127.0.0.1, as mixed content, where Chrome and Firefox treat this computer as secure and let them through. So
 // in Safari, after a click, the page opens this page as a small window of its own at
-// http://127.0.0.1:<port>/safari-bridge#<key> (workers/dashboard/src/lib/dev-safari-bridge.ts). A window is a page of
+// http://127.0.0.1:<port>/safari-bridge#<key> (workers/dashboard/src/developer/dev-safari-bridge.ts). A window is a page of
 // its own, not mixed content: it reads alto dev's builds from its own origin, as the page would, and posts each one to
 // its opener. Its key comes in its #fragment, which never reaches a server; it tells only an allowed shell origin, and
 // only its opener, and takes the shell's connect only with the same key.

@@ -101,7 +101,7 @@ const sheetKeys = new WeakMap<object, number>();
 let sheetCount = 0;
 const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
 
-const PublishDialog = lazy(() => import("../components/PublishDialog"));
+const PublishDialog = lazy(() => import("../developer/PublishDialog"));
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
 /**
