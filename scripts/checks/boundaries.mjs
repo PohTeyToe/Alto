@@ -7,6 +7,8 @@ const kit = "packages/ui/src/kit";
 const protocol = "packages/protocol/src";
 const cloud = "workers/cloud";
 const dashboard = "workers/dashboard";
+const outsideShell = /^(?:workers\/(?:cloud|sandbox|town)|packages\/(?:altod|sdk))\//;
+const shellKept = /^workers\/dashboard\/(?:app-moves|store|store-uploads|team-apps|src\/(?:apps\/install\/heritage|files\/livefile\/protocol|lib\/(?:address|handles)|platform\/telemetry\/timings))$/;
 const appModule = /^apps\/([^/]+)\/(src|backend|shared)(?:\/|$)/;
 
 function targetOf(file, spec) {
@@ -33,6 +35,7 @@ function violation(file, spec) {
   }
   if (file.startsWith(kit + "/") && (target === kit || target === kit + "/index")) return "Import the component from its implementation.";
   if (file.startsWith(cloud + "/") && target === cloud + "/worker") return "Import the service directly instead of the Worker entry.";
+  if (outsideShell.test(file) && target.startsWith(dashboard + "/") && !shellKept.test(target)) return "Put what two parts share in packages/protocol/src instead of importing the shell.";
 }
 
 function* dependencies(file, source, staticOnly = false) {
@@ -53,7 +56,7 @@ function* dependencies(file, source, staticOnly = false) {
   }
 }
 
-const files = filesAt(ref, ["apps", protocol, kit, cloud, dashboard], 8 << 20);
+const files = filesAt(ref, ["apps", protocol, kit, cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk"], 8 << 20);
 const modules = [...files.keys()].filter((file) => {
   if (!/\.[cm]?[jt]sx?$/.test(file) || /\.d\.[cm]?ts$/.test(file)) return false;
   return !file.startsWith("apps/") || appModule.test(file);
