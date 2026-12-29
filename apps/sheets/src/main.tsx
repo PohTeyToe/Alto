@@ -130,8 +130,7 @@ type Waiting =
   | { do: "sort"; descending: boolean }
   | { do: "format"; change: Change }
   | { do: "replay"; back: boolean }
-  | { do: "paste"; text: string; id: string }
-  | { do: "cut"; g: Range; id: string; n: number };
+  | { do: "paste"; text: string; id: string };
 /** How long the grid waits for the file to answer a row move before it gives up on what was done meanwhile, in milliseconds. */
 const ROWS_WAIT = 5000;
 /**
@@ -732,16 +731,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     else if (w.do === "sort") sort(w.descending);
     else if (w.do === "format") format(w.change);
     else if (w.do === "replay") replay(w.back);
-    else if (w.do === "paste") pasteText(w.text, w.id);
-    else {
-      // The cells that were cut, where they are now: emptied, and what is on the clipboard pastes as a cut. If their
-      // rows aren't together any more, they stay, and the clipboard holds a copy.
-      const since = movesSince(moves, w.n);
-      const g = since && rangeAfter(w.g, since);
-      if (!g) return;
-      if (copied.current?.id === w.id) copied.current.cut = true;
-      perform(clearing(cells, g));
-    }
+    else pasteText(w.text, w.id);
   }
 
   /** Keep formula-like text literal in other spreadsheets while leaving negative numbers alone. */
@@ -756,6 +746,11 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   /** The selection, as it shows, onto the clipboard; a cut empties it. */
   function copyOut(e: ClipboardEvent, cut: boolean) {
+    if (waits()) {
+      // The selection shown is from before the rows moved: neither the clipboard nor the cells are touched.
+      e.preventDefault();
+      return setProblem(`Your rows are still on their way to the file, so nothing was ${cut ? "cut" : "copied"}. Do it again in a moment.`);
+    }
     const g = inUse(sel, cells);
     const block: (Cell | undefined)[][] = [];
     for (let r = g.r1; r <= g.r2; r++) {
@@ -770,10 +765,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     e.clipboardData.setData("text/plain", text);
     e.clipboardData.setData(COPY_ID, id);
     e.preventDefault();
-    // The clipboard is filled now, with the event. While the grid waits for rows, a cut's cells are emptied in its turn.
-    const later = cut && canEdit && hold({ do: "cut", g, id, n: moves.n });
-    copied.current = { id, g, cells: block, cut: cut && canEdit && !later };
-    if (cut && canEdit && !later) perform(clearing(cells, g));
+    copied.current = { id, g, cells: block, cut: cut && canEdit };
+    if (cut && canEdit) perform(clearing(cells, g));
   }
 
   /**
