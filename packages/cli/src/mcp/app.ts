@@ -101,10 +101,12 @@ const TOOLS_KEPT_MS = 10 * 60_000;
 const FAILED_KEPT_MS = 60_000;
 const cacheFile = (endpoint: string) => join(configDir(), "mcp-tools", `${createHash("sha256").update(endpoint).digest("hex").slice(0, 32)}.json`);
 
-/** A file's tools, as last listed within TOOLS_KEPT_MS, else listed now (and kept). */
-async function toolsOf(file: McpFile, o: SpanOptions, fresh = false): Promise<Tool[]> {
-  const kept = readJson<{ at?: number; tools?: Tool[] }>(cacheFile(file.endpoint), {});
-  if (!fresh && kept.tools && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS) return kept.tools;
+type Listed = { tools: Tool[]; instructions?: string };
+
+/** A file's tools, and what its server says of itself (its MCP `instructions`), as last listed within TOOLS_KEPT_MS, else listed now (and kept). */
+async function toolsOf(file: McpFile, o: SpanOptions, fresh = false): Promise<Listed> {
+  const kept = readJson<{ at?: number; tools?: Tool[]; instructions?: string }>(cacheFile(file.endpoint), {});
+  if (!fresh && kept.tools && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS) return { tools: kept.tools, ...(typeof kept.instructions === "string" && { instructions: kept.instructions }) };
   const client = await connect(file, o.caller, o.headers?.(file) ?? {});
   try {
     const tools: Tool[] = [];
@@ -114,12 +116,14 @@ async function toolsOf(file: McpFile, o: SpanOptions, fresh = false): Promise<To
       tools.push(...page.tools);
       cursor = page.nextCursor;
     } while (cursor);
+    const instructions = client.getInstructions();
+    const listed: Listed = { tools, ...(instructions !== undefined && { instructions }) };
     try {
-      writeJson(cacheFile(file.endpoint), { at: Date.now(), tools });
+      writeJson(cacheFile(file.endpoint), { at: Date.now(), ...listed });
     } catch {
       // Not kept: read again next time.
     }
-    return tools;
+    return listed;
   } finally {
     await client.close().catch(() => {});
   }
@@ -276,16 +280,23 @@ async function writeFiles(result: Result, from: McpFile, args: Record<string, un
   return { ...result, content: [{ type: "text", text: lines.join("\n") }, ...content], structuredContent: written.length === 1 ? written[0] : { files: written } };
 }
 
-/** The tools of a span: the root's, then the files' (the first one's: one app's files serve the same tools). */
-async function spanTools(span: Span, o: SpanOptions, fresh = false): Promise<{ tools: Tool[]; rootTools: Set<string>; parts: Span["parts"]; flag?: string }> {
-  const rootTools = span.root ? await toolsOf(span.root, o) : [];
+/**
+ * The tools of a span: the root's, then the files' (the first one's: one app's files serve the same tools). `instructions`:
+ * what the server whose tools lead says of itself, the root's, else that file's.
+ */
+async function spanTools(span: Span, o: SpanOptions, fresh = false): Promise<{ tools: Tool[]; rootTools: Set<string>; parts: Span["parts"]; flag?: string; instructions?: string }> {
+  const rootListed = span.root ? await toolsOf(span.root, o) : undefined;
+  const rootTools = rootListed?.tools ?? [];
   const listed = span.root ? await partsOf(span.root, rootTools, o, fresh) : undefined;
   const parts = listed?.parts ?? span.parts;
   const flag = listed?.flag ?? span.flag;
   let partTools: Tool[] = [];
+  let instructions = rootListed?.instructions;
   for (const part of parts) {
     try {
-      partTools = await toolsOf(part, o);
+      const listed = await toolsOf(part, o);
+      partTools = listed.tools;
+      instructions ??= listed.instructions;
       break;
     } catch (error) {
       if (part === parts.at(-1)) throw error;
@@ -296,7 +307,7 @@ async function spanTools(span: Span, o: SpanOptions, fresh = false): Promise<{ t
   const hints = (name: string) => partTools.find((t) => t.name === name)?._meta;
   // A hook's tools (`alto/hook`: the Board module's hooks call them) are no command of the app's.
   const tools = [...rootTools.map((t) => (hints(t.name) ? { ...t, _meta: { ...t._meta, ...hints(t.name) } } : t)), ...partTools.filter((t) => !names.has(t.name))].filter((t) => t._meta?.["alto/hook"] === undefined);
-  return { tools, rootTools: names, parts, ...(flag && { flag }) };
+  return { tools, rootTools: names, parts, ...(flag && { flag }), ...(instructions !== undefined && { instructions }) };
 }
 
 /** The names of a span's tools (to tell its commands from the rest of a command's), or undefined when it can't list them. */
@@ -319,7 +330,7 @@ export async function spanToolNames(span: Span, o: SpanOptions): Promise<Set<str
 export async function runSpan(command: string, span: Span, given: readonly string[], io: Out, o: SpanOptions & { footer?: string }): Promise<number> {
   // The root's files listed fresh when listing, else as kept; one a call names that isn't there: listed again, once.
   const listing = !given.some((a) => !a.startsWith("-"));
-  const { tools, rootTools, flag, ...first } = await spanTools(span, o, listing);
+  const { tools, rootTools, flag, instructions, ...first } = await spanTools(span, o, listing);
   let parts = first.parts;
   let refreshed = listing || !span.root;
   const byName = async (n: string) => {
@@ -358,6 +369,8 @@ export async function runSpan(command: string, span: Span, given: readonly strin
 
   const kit = {
     name: `alto ${command}`,
+    // The app's words, which toolport prints marked as the server's own, never as this CLI's.
+    ...(instructions !== undefined && { instructions }),
     tools: Object.fromEntries(
       tools.map((t) => [
         t.name,
