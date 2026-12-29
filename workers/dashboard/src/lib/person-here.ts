@@ -56,8 +56,6 @@ export function personStore<T>(key: string, parse: (kept: unknown) => T | undefi
     }
   };
   forgets.add(forget);
-  // It comes with code that loads later.
-  if (signOutUnderWay() || accountNow().status === "signed-out") forget();
   return {
     /** What is kept of who is here, or was last while that isn't known yet. */
     read: (): T | undefined => theirs(device.read()),

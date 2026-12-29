@@ -53,8 +53,6 @@ export function signOut() {
   const pushEnded = import("../../lib/push").then((m) => m.endPushForSignOut()).catch(() => {});
   // What the account alone has on Home goes with it (home-sync.ts).
   const left = import("../../shell/home/home-sync").then((m) => m.leaveHome()).catch(() => {});
-  // Its code may not be here yet: it forgets as it comes (personStore).
-  const opened = import("../../lib/last-opened").catch(() => {});
   // And what was written to agents.
   try {
     localStorage.setItem(LEFT, JSON.stringify({ at: Date.now(), tries: 0 } satisfies Left));
@@ -67,7 +65,7 @@ export function signOut() {
   const words = written.catch(() => {});
   // The open apps' last words, while the sign-in they go with still counts.
   const apps = appsLeave();
-  void Promise.race([Promise.all([pushEnded, left, opened, words, apps]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))])
+  void Promise.race([Promise.all([pushEnded, left, words, apps]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))])
     .then(endSignIn)
     // It cleared as the sign-out began, in every tab; nothing of the time since stays either.
     .finally(forgetKept)
