@@ -1,0 +1,172 @@
+/* WebPreview, a small browser: its tabs, its bar, then the page, which scrolls. It fills what it is put in.
+   In the kit's --kit-* tokens, so Alto's shell draws it too. */
+.web {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--kit-surface);
+  container: web / inline-size;
+}
+.web-tabs,
+.web-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--kit-line);
+}
+.web-bar {
+  height: 44px;
+}
+.web-pick[aria-pressed="true"] {
+  background: var(--kit-tint);
+  color: var(--kit-on-tint);
+}
+.web-pick[aria-pressed="true"]:is(:hover, :focus-visible) {
+  background: var(--kit-tint-2);
+}
+.web-bar > .web-address {
+  flex: 1;
+  min-width: 0;
+}
+.web-address > input {
+  width: 100%;
+  height: 100%;
+  padding: 0 12px;
+  text-align: center;
+}
+.web-page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.web-view {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.web-view > iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.web-view.is-picking,
+.web-view.is-picking * {
+  cursor: crosshair;
+}
+.web-frame {
+  position: absolute;
+  border: 2px solid var(--kit-blue);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--kit-blue) 10%, transparent);
+  pointer-events: none;
+}
+/* All tabs: a card for each, in the page's own shape, with its name and Close under it. */
+.web-all {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden auto;
+  outline: none;
+  background: light-dark(#ebebeb, #171717);
+  scrollbar-width: none;
+}
+.web-all > ul {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 16px 20px;
+  box-sizing: border-box;
+  min-height: 100%;
+  margin: 0;
+  padding: 20px;
+  list-style: none;
+  transform-origin: 0 0;
+}
+.web-all li {
+  position: relative;
+  color: var(--kit-ink-2);
+}
+.web-all li:is([data-front], :has(> .web-open:is(:hover, :focus-visible))) {
+  color: var(--kit-ink);
+}
+.web-card {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+  color: var(--kit-ink);
+  transition: box-shadow 150ms var(--kit-ease);
+}
+.web-all li:has(> .web-open:is(:hover, :focus-visible)) > .web-card {
+  box-shadow: var(--kit-shadow-float);
+}
+.web-shot {
+  position: relative;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+.web-shot > iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.web-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 28px 0 4px;
+}
+.web-name > :is(svg, img) {
+  flex: none;
+}
+.web-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Over the card, not around it: the page in it has buttons of its own. */
+.web-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+}
+.web-all li > .ib {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  width: 24px;
+  height: 24px;
+  color: var(--kit-ink-2);
+}
+.web-all li > .ib:is(:hover, :focus-visible) {
+  background: var(--kit-press);
+  color: var(--kit-ink);
+}
+/* Beside something else, or on a phone, its icon says it. */
+@container web (max-width: 520px) {
+  .web-bar > .web-pick {
+    padding: 0 8px;
+  }
+  .web-pick > span {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .web-address {
+    font-size: 16px;
+  }
+}

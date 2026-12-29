@@ -1,0 +1,24 @@
+/* Avatar: a person's picture, or their initials. */
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #171717;
+  color: #ffffff;
+  font-weight: 500;
+  letter-spacing: 0;
+  user-select: none;
+}
+/* As dark as the page is then, it needs an edge. */
+@media (prefers-color-scheme: dark) {
+  .avatar {
+    background: #454545;
+  }
+}
+.avatar > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
