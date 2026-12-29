@@ -60,7 +60,7 @@
 // The person's chat app may read the agents here, experimentally (assistant-line.ts, which checks who asks): each of its
 // connections is a socket tagged "assistant", passed on by its id. To the host: assistant.open { c, app, client }
 // (Statewire's client id), assistant.frame { c, data } and assistant.close { c }; from it: assistant.frame { c, data } and
-// assistant.close { c }. Only to a host whose hello says `assistant`. `data` is one Statewire frame as text; the page's
+// assistant.close { c }; `why` goes along both ways (LINE_CLOSED; a host says "too-big" for a frame it can't take). Only to a host whose hello says `assistant`. `data` is one Statewire frame as text; the page's
 // never has a command in it (readOnly). Nothing of it is kept, and all end when the host's own socket does.
 //
 // The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, sessions/routes.ts): a socket tagged
@@ -100,9 +100,11 @@ const LINE_LIFE_MS = 15 * 60_000;
 /** One frame at most, in characters: a page's, which only asks, and a host's (Statewire's own limit). And how many a host has at once. */
 const LINE_ASK_MAX = 256 * 1024;
 const LINE_FRAME_MAX = 8 * 1024 * 1024;
+/** What a page may have before it that it hasn't said it read ({ read }), in characters. */
+const LINE_AHEAD_MAX = 32 * 1024 * 1024;
 const LINES_MAX = 16;
-/** Why one closed, for the shell: ended for good, it sent what may not go through, the computer is away, or ask again. */
-export const LINE_CLOSED = { ended: 4403, refused: 4400, offline: 4503, again: 4408 } as const;
+/** Why one closed, for the shell: ended for good, it sent what may not go through, its page reads too slowly, the host sent too much at once, the computer is away, or ask again. */
+export const LINE_CLOSED = { ended: 4403, refused: 4400, slow: 4409, "too-big": 4413, offline: 4503, again: 4408 } as const;
 /**
  * A page's Statewire frame when it only reads: its attach (`headers`), what it wants to see (`ctx`) and what it has (`res`), never
  * a command (`cmd`) nor anything not known here. Written anew, so the host reads what was checked. Of the headers, Statewire's own.
@@ -315,6 +317,8 @@ export class AgentbaseHost extends DurableObject<Env> {
   #line(ws: WebSocket): { c: string; at: number } | undefined {
     return this.ctx.getTags(ws).includes(LINE) ? (ws.deserializeAttachment() as { c: string; at: number }) : undefined;
   }
+  /** How far each one's page is behind, by its id. */
+  #ahead = new Map<string, number>();
   /** Those that are open: one that is closing is listed till its page has answered. */
   #lines(): WebSocket[] {
     return this.ctx.getWebSockets(LINE).filter((ws) => ws.readyState === WebSocket.OPEN);
@@ -323,7 +327,7 @@ export class AgentbaseHost extends DurableObject<Env> {
   #endLine(ws: WebSocket, why: keyof typeof LINE_CLOSED) {
     const line = this.#line(ws);
     const daemon = this.#socket();
-    if (line && daemon && why !== "offline") this.#send(daemon, { t: "assistant.close", c: line.c });
+    if (line && daemon && why !== "offline") this.#send(daemon, { t: "assistant.close", c: line.c, why });
     try {
       ws.close(LINE_CLOSED[why], why);
     } catch {
@@ -339,8 +343,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     for (const ws of this.#lines()) this.#endLine(ws, "offline");
   }
   /** Whether one may pass `data` on; one that may not ends. */
-  #passes(ws: WebSocket, data: string | undefined): data is string {
-    const why = !this.#connected() ? "offline" : data === undefined ? "refused" : Date.now() - this.#line(ws)!.at > LINE_LIFE_MS ? "again" : undefined;
+  #passes(ws: WebSocket, data: string | undefined, or: "refused" | "too-big"): data is string {
+    const why = !this.#connected() ? "offline" : data === undefined ? or : Date.now() - this.#line(ws)!.at > LINE_LIFE_MS ? "again" : undefined;
     if (why) this.#endLine(ws, why);
     return !why;
   }
@@ -616,8 +620,11 @@ export class AgentbaseHost extends DurableObject<Env> {
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const line = this.#line(ws);
     if (line) {
+      // How much of what it got the page has read: for here alone, never the host's.
+      const read = typeof raw === "string" ? /^\{"read":(\d{1,9})\}$/.exec(raw) : null;
+      if (read) return void this.#ahead.set(line.c, Math.max(0, (this.#ahead.get(line.c) ?? 0) - Number(read[1])));
       const data = readOnly(raw);
-      if (this.#passes(ws, data)) this.#send(this.#socket()!, { t: "assistant.frame", c: line.c, data });
+      if (this.#passes(ws, data, "refused")) this.#send(this.#socket()!, { t: "assistant.frame", c: line.c, data });
       return;
     }
     // A page's watch only listens.
@@ -697,7 +704,7 @@ export class AgentbaseHost extends DurableObject<Env> {
 
   /** What the host says on a chat app's connection. */
   #fromLine(raw: string) {
-    let m: { t?: unknown; c?: unknown; data?: unknown };
+    let m: { t?: unknown; c?: unknown; data?: unknown; why?: unknown };
     try {
       m = JSON.parse(raw) as typeof m;
     } catch {
@@ -705,9 +712,12 @@ export class AgentbaseHost extends DurableObject<Env> {
     }
     const ws = this.#lines().find((one) => this.#line(one)?.c === m.c);
     if (!ws) return;
-    if (m.t === "assistant.close") return this.#endLine(ws, "again");
+    if (m.t === "assistant.close") return this.#endLine(ws, m.why === "too-big" ? "too-big" : "again");
     const data = typeof m.data === "string" && m.data.length <= LINE_FRAME_MAX ? m.data : undefined;
-    if (m.t !== "assistant.frame" || !this.#passes(ws, data)) return;
+    if (m.t !== "assistant.frame" || !this.#passes(ws, data, "too-big")) return;
+    const ahead = (this.#ahead.get(m.c as string) ?? 0) + data.length;
+    if (ahead > LINE_AHEAD_MAX) return this.#endLine(ws, "slow");
+    this.#ahead.set(m.c as string, ahead);
     try {
       ws.send(data);
     } catch {
@@ -719,6 +729,7 @@ export class AgentbaseHost extends DurableObject<Env> {
   webSocketClose(ws: WebSocket) {
     const line = this.#line(ws);
     if (line) {
+      this.#ahead.delete(line.c);
       const daemon = this.#socket();
       if (daemon) this.#send(daemon, { t: "assistant.close", c: line.c });
       return;

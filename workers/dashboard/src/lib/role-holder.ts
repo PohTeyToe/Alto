@@ -123,6 +123,17 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
       if (ask && current?.did === did) await Promise.race([readHolder(true), new Promise((done) => setTimeout(done, ASK_MS))]);
       return current?.did === did;
     },
+    /**
+     * Whether `did` holds it by the account's own word, for what must not be given on less: undefined when that can't be read,
+     * and no where Alto's own only stands in for a picked app that isn't here. `ask`: read anew, however long that takes.
+     */
+    async holds(did: string, ask: boolean): Promise<boolean | undefined> {
+      const { is } = this;
+      await is(did, false);
+      if (!(await loadRoles(ask))) return undefined;
+      await readHolder();
+      return current?.did === did && !(holder && current.own);
+    },
     /** Its app can't open or shows nothing: what the shell has itself does the job, until they pick another or the page is loaded again. */
     giveUp: () => ((down = current?.did), settle()),
     recheck: () => void (current && readHolder(true)),

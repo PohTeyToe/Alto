@@ -99,6 +99,26 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     });
   }
 
+  // The person's assistant alone reads the agents on their computers (agents/assistant/hosts.ts). Open as long as this page
+  // is, as its backend's port: no call that an update of the app waits for.
+  let hostLines: Promise<ReturnType<typeof import("../../../agents/assistant/hosts").frameHosts> | undefined> | undefined;
+  function hosts(data: Record<string, unknown>, post: FramePost) {
+    hostLines ??= (() => {
+      let over = false;
+      let end = () => {};
+      ports.data(() => ((over = true), (hostLines = undefined), end()));
+      return (async () => {
+        await started();
+        const [a, m] = await Promise.all([currentApp(), waited(import("../../../agents/assistant/hosts"))]);
+        if (over) return undefined;
+        const lines = m.frameHosts(a, liveFile, post);
+        end = lines.end;
+        return lines;
+      })();
+    })();
+    return hostLines.then((lines) => lines?.hear(data));
+  }
+
   async function connections(data: Record<string, unknown>, event: MessageEvent, post: FramePost) {
     // Connections (apps/examples/gallery/api/frame-protocol.md, "Connections, sign-in & DBAT"): the cloud makes each call with the person's token or key, under
     // what the app's signed manifest declares; the frame never sees one. { op, ... } in, the answer or
@@ -220,5 +240,5 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     }
   }
 
-  return { ai, voice, connections, permission };
+  return { ai, voice, hosts, connections, permission };
 }

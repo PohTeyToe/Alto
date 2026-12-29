@@ -30,6 +30,7 @@ import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
 import { appAnswer, bodiless, PLATFORM_HEADERS } from "./answer.ts";
+import { experimentalHosts, type AskHosts, type FromHosts } from "./experimental-hosts.ts";
 import { NO_CHECKED_PARENT, parentOrigin } from "./parent-origin.ts";
 import { askBroker, callTarget, controlCall, backendUrlAt, DbatError, directFetch, directHeaders, directHost, directSocket, hostOrigin, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./dbat.ts";
 import { leaving } from "./leaving.ts";
@@ -1766,6 +1767,21 @@ async function shareFile(data: string): Promise<{ url: string; created: boolean 
 export type Capability = "ai" | "microphone" | "github" | "atproto" | "clipboard" | "local-network";
 export type PermissionState = "granted" | "denied" | "prompt";
 
+/** One ask of alto.experimental.hosts: `line` names it on the messages both ways. */
+const hostsLine: AskHosts = (hear) => {
+  const type = "alto:experimental-hosts";
+  const line = crypto.randomUUID();
+  const origin = parentOrigin();
+  const sure = window.parent !== window && origin !== NO_CHECKED_PARENT;
+  const onMessage = (e: MessageEvent) => {
+    if (fromShell(e, origin) && e.data?.type === type && e.data.line === line) hear(e.data as FromHosts);
+  };
+  const stop = () => removeEventListener("message", onMessage);
+  if (sure) addEventListener("message", onMessage);
+  else queueMicrotask(() => hear({ closed: { code: "no-shell", message: "Open this app from Alto." }, ended: true }));
+  return { say: (m) => sure && tell(type, { line, ...m }), stop };
+};
+
 /** A port to the shell for one AI call or voice session. */
 function shellPort(type: string): MessagePort {
   if (window.parent === window) throw new CloudError("no-shell", "Open this app from Alto.");
@@ -2640,6 +2656,8 @@ export const alto = {
   drafts,
   /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, attach, list, detach, end, watch, show. */
   agents,
+  /** @experimental Private: these may change or go at any time, without notice. No app but Alto's own gets an answer. */
+  experimental: { hosts: experimentalHosts(hostsLine) },
 };
 
 export default alto;

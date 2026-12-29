@@ -1,7 +1,7 @@
 // Experimental and private: the chat app a person chose (the "assistant" role, roles.ts) reads the agents on that person's
 // own computers. Switched off for everyone ALTO_ASSISTANT_HOSTS doesn't name.
 //
-//   GET /agents/assistant?app=<DID>                   { hosts: [{ id, name, online }] }
+//   GET /agents/assistant?app=<DID>                   { hosts: [{ id, name, online, old? }] }, old: it can't be read yet
 //   GET /agents/hosts/<id>/assistant?app=<DID>&client=<Statewire client id>   a WebSocket to that computer
 //                                                     (agentbase.ts AgentbaseHost, "assistant")
 //
@@ -49,7 +49,7 @@ export async function lineRoute(request: Request, path: string, user: string, de
   if (!parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
   const no = await refused(exports, user, app);
   if (no) return no;
-  if (host === undefined) return json({ hosts: (await hostViews(exports, user)).map(({ id, name, online }) => ({ id, name, online })) });
+  if (host === undefined) return json({ hosts: (await hostViews(exports, user)).map(({ id, name, online, hello }) => ({ id, name, online, ...(hello?.assistant ? {} : { old: true }) })) });
   if (!HOST_ID.test(host)) return fail("no-host", "No such host.", 404);
   const client = q.get("client") ?? "";
   if (!CLIENT_ID.test(client)) return fail("bad-request", "Send client: the Statewire client's id.", 400);

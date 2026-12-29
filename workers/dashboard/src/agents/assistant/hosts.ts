@@ -1,0 +1,142 @@
+// alto.experimental.hosts, as the shell answers it (runtime/sandbox/messages/capabilities.ts alto:experimental-hosts): the person's
+// assistant reads the agents on their own computers. Each ask is a `line` the page names, over the window alone: the shell
+// answers only the page of this frame, on its origin, where a port could be handed on to another. Page to shell and back:
+//
+//   { ask: {} }                    { hosts } now and as they change
+//   { ask: { connect, client } }   { open }, then { data } both ways: Statewire frames, on one connection to that computer;
+//                                  { read } is how many characters of them the page has read since it last said so
+//   { close }                      ends it, and { closed, ended? } says that Alto did, and why
+//
+// The app hears an id of its own for each computer, its name and whether it is online: never its address, a key or a token.
+// Alto Cloud checks the same again, and that nothing but reading goes through (workers/cloud/agents/sessions/assistant-line.ts). Losing
+// the role ends every one here at once; in other windows and on other devices the cloud does.
+import type { InstalledApp } from "../../apps/records/model";
+import type { LiveFile } from "../../files/livefile/records";
+import type { FromHosts } from "../../../../../packages/sdk/src/experimental-hosts";
+import { getLiveFile } from "../../files/livefile/records";
+import { loadAccount, onAccountChanged, personNow } from "../../account/session";
+import { readRefusal } from "../../platform/cloud/refusal";
+import { sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
+import { onSessionsChanged } from "../sessions/session-client";
+import { onRolesChanged } from "../../account/roles-account";
+import { assistantRole } from "./assistant";
+
+type Host = { id: string; name: string; online: boolean; old?: true };
+type Closed = Extract<FromHosts, { closed: unknown }>;
+const closed = (code: string, message: string, ended?: true): Closed => ({ closed: { code, message }, ...(ended && { ended }) });
+/** What asking again won't change. */
+const FOR_GOOD = new Set(["not-assistant", "not-open-yet", "unavailable", "signed-out", "other-user"]);
+const NOT_ASSISTANT = closed("not-assistant", "Only the app you chose as your assistant can read your agents.", true);
+const NO_ANSWER = closed("try-again", "Alto can't reach this computer right now.");
+
+/** By the cloud's codes (agentbase.ts LINE_CLOSED). */
+const CLOSED: Record<number, (host: string) => Closed> = {
+  4400: () => closed("read-only", "Only reading goes through: this isn't passed on.", true),
+  4403: () => NOT_ASSISTANT,
+  4409: (host) => closed("too-slow", `${host} sent more than this page could read.`),
+  4413: (host) => closed("too-big", `${host} sent more at once than Alto passes on.`, true),
+  4503: (host) => closed("host-offline", `${host} is offline.`),
+};
+
+/** The person's computers, as the cloud has them for `app`. */
+async function hostsFor(app: string, as: string): Promise<Host[] | Closed> {
+  const res = await fetch(`/api/cloud/agents/assistant?${new URLSearchParams({ app, as })}`, { credentials: "same-origin", cache: "no-store" });
+  const body = (await res.json().catch(() => null)) as { hosts?: Host[] } | null;
+  if (res.ok && body?.hosts) return body.hosts;
+  const { code, message } = readRefusal(res.status, body, "try-again");
+  return closed(code, message, FOR_GOOD.has(code) || undefined);
+}
+
+/** Each open ask's look at who is signed in now. */
+const lookers = new Set<() => void>();
+onAccountChanged(() => [...lookers].forEach((look) => look()));
+
+/** The most asks one page has at once. */
+const LINES_MAX = 32;
+
+/** All of one frame's asks: `hear` takes a message of its page's, `end` ends them all. */
+export function frameHosts(app: InstalledApp, file: LiveFile | undefined, post: (m: Record<string, unknown>) => void): { hear(data: Record<string, unknown>): void; end(): void } {
+  const lines = new Map<string, ReturnType<typeof serveHosts>>();
+  return {
+    hear({ line, ask, data, read, close }) {
+      if (typeof line !== "string") return;
+      const had = lines.get(line);
+      if (had) return had.hear({ data, read, close } as Partial<Record<"data" | "read" | "close", unknown>>);
+      if (!ask || typeof ask !== "object" || lines.size >= LINES_MAX) return;
+      lines.set(line, serveHosts((m) => post({ type: "alto:experimental-hosts", line, ...m }), app, file, ask, () => lines.delete(line)));
+    },
+    end: () => [...lines.values()].forEach((l) => l.end()),
+  };
+}
+
+/**
+ * Answers one ask. `file`: what the frame runs, the person's own home file of the app: in one somebody shared, what is
+ * read would be given away.
+ */
+function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: LiveFile | undefined, asked: { connect?: unknown; client?: unknown }, gone: () => void): { hear(m: Partial<Record<"data" | "read" | "close", unknown>>): void; end(): void } {
+  const did = app.bundleId;
+  let over = false;
+  let socket: WebSocket | undefined;
+  const offs: (() => void)[] = [];
+  const say = (m: FromHosts) => void (over || answer(m));
+  const end = (why?: Closed) => {
+    if (over) return;
+    if (why) say(why);
+    over = true;
+    for (const off of offs) off();
+    socket?.close();
+    gone();
+  };
+  // As the account says another holds it; a moment in which it can't be read ends nothing, as the cloud decides too.
+  offs.push(onRolesChanged(() => void assistantRole.holds(did, false).then((holds) => holds === false && end(NOT_ASSISTANT))));
+  let user: string | null | undefined;
+  // One that hasn't read who it is for yet reads it then.
+  const look = () => void (user !== undefined && personNow() !== user && end(closed("signed-out", "Who is signed in changed.", true)));
+  lookers.add(look);
+  offs.push(() => void lookers.delete(look));
+  const send = (text: string) => void (socket?.readyState === WebSocket.OPEN && socket.send(text));
+  const hear = ({ data, read, close }: Partial<Record<"data" | "read" | "close", unknown>>) => {
+    if (close) end();
+    else if (typeof data === "string") send(data);
+    else if (Number.isSafeInteger(read)) send(JSON.stringify({ read }));
+  };
+
+  const run = async () => {
+    const home = file && (await getLiveFile(file.id));
+    if ((await loadAccount()).status !== "signed-in") return end(closed("signed-out", "Sign in to Alto first.", true));
+    user = personNow();
+    if (!user || !home?.home || (home.of && home.of !== user)) return end(closed("forbidden", "Only the assistant's own file can read your agents.", true));
+    const holds = await assistantRole.holds(did, true);
+    if (!holds) return end(holds === undefined ? NO_ANSWER : NOT_ASSISTANT);
+    const as = user;
+    const known = async (h: Host) => ({ id: (await sessionIdIn(did, h.id)).replace(/^as_/, "h_"), name: h.name, online: h.online });
+    if (asked.connect === undefined) {
+      let last = "";
+      const read = async () => {
+        const hosts = await hostsFor(did, as);
+        if ("closed" in hosts) return hosts.ended ? end(hosts) : undefined;
+        const now = await Promise.all(hosts.map(known));
+        if (last !== (last = JSON.stringify(now))) say({ hosts: now });
+      };
+      await read();
+      if (!over) offs.push(onSessionsChanged(() => void read().catch(() => {})));
+      return;
+    }
+    const hosts = await hostsFor(did, as);
+    if ("closed" in hosts) return end(hosts);
+    const ids = await Promise.all(hosts.map(known));
+    const host = hosts[ids.findIndex((h) => h.id === asked.connect)];
+    if (!host) return end(closed("no-host", "This computer isn't connected to Alto any more.", true));
+    if (!host.online) return end(closed("host-offline", `${host.name} is offline.`));
+    if (host.old) return end(closed("needs-update", `${host.name} can't be read by a chat app yet. Update Alto's program on it.`, true));
+    if (over) return;
+    const q = new URLSearchParams({ app: did, client: typeof asked.client === "string" ? asked.client : "", as });
+    socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/cloud/agents/hosts/${encodeURIComponent(host.id)}/assistant?${q}`);
+    socket.onopen = () => say({ open: true });
+    socket.onmessage = (e: MessageEvent<string>) => say({ data: e.data });
+    // The cloud's codes (agentbase.ts LINE_CLOSED); the rest is dialed again.
+    socket.onclose = ({ code }) => end(CLOSED[code]?.(host.name) ?? NO_ANSWER);
+  };
+  run().catch(() => end(NO_ANSWER));
+  return { hear, end: () => end() };
+}
