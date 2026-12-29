@@ -11,7 +11,7 @@ import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/Icon";
 import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
-import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../files/browser/FileWidgets";
+import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../files/browser/file-widgets";
 import { ago } from "alto-ui/ago";
 import { escapes } from "alto-ui/keys";
 import { chooses, choosesAll, useMarquee } from "alto-ui/marquee";

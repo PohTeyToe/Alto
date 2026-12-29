@@ -5,7 +5,7 @@ import { extOf } from "../components/FileName";
 import { PageToast } from "../shell/panels/Said";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useAddMenu } from "../apps/NewApp";
-import { Invited } from "../files/sharing/Invited";
+import { Invited } from "../files/sharing/invited";
 import { useNavigate, useSearchParams } from "react-router";
 import {
   AppGrid,
@@ -18,7 +18,7 @@ import {
 import { openMore } from "../shell/panels/more";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
-import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../files/browser/FileWidgets";
+import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../files/browser/file-widgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag } from "../shell/home/useHomeDrag";
 import { usePullToRefresh } from "../components/usePullToRefresh";

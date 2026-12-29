@@ -7,7 +7,7 @@ import { Dialog, dialogActions } from "./Dialog";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
-import { WIDGET_SLOT } from "../files/browser/FileWidgets";
+import { WIDGET_SLOT } from "../files/browser/file-widgets";
 import type { HomeDrag } from "../shell/home/useHomeDrag";
 import { chooses } from "alto-ui/marquee";
 import { appFieldError, appGrid, homeGridCells, iconLift, sheetLook, widgetCard } from "./looks";

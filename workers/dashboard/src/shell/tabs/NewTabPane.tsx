@@ -20,7 +20,7 @@ import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Glass } from "alto-ui/kit/glass";
 import { FileName, extOf } from "../../components/FileName";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
-import { FileCards } from "../../files/browser/FileCards";
+import { FileCards } from "../../files/browser/file-cards";
 import { isIdea, someIdeas } from "../../../../../apps/chat/src/ideas";
 import { MODES, type Mode } from "../../../../../apps/chat/src/modes";
 import { AppIcon } from "../../components/AppIcon";

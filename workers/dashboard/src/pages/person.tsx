@@ -13,7 +13,7 @@ import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { alone, errorLine, pageGrows, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { signIn } from "../account/sign-in/sign-in";
-import { FileCards } from "../files/browser/FileCards";
+import { FileCards } from "../files/browser/file-cards";
 import { hostsThat, useFiles } from "../files/listing/use-files";
 import { CloudError } from "../platform/cloud/request";
 import { UNREAD_WORDS, useAccount } from "../account/session";
