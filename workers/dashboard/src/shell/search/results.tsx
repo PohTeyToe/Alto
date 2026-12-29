@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { useNavigate } from "react-router";
-import { shownExtension } from "alto-ui/file-kinds";
+import { extOf } from "../../components/file-name";
 import { folderPicture } from "alto-ui/folder";
 import { findByName } from "alto-ui/find";
 import { AppIcon } from "../../components/app-icon";
@@ -10,7 +10,8 @@ import { listApps, onAppsChanged } from "../../apps/records/store";
 import type { AppSummary } from "../../apps/records/model";
 import { useAccount } from "../../account/session";
 import { mine } from "../../lib/brought";
-import { isExploreApp } from "../../lib/public-apps";
+import { firstPartyDids } from "../../../app-moves";
+import { DRAW_ENTRY, isExploreApp } from "../../lib/public-apps";
 import { useStorePlace } from "../../lib/store-role";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
 import { openApp } from "../../files/opening/open-app";
@@ -25,6 +26,7 @@ import { openSettings } from "../settings/open";
 import { type SettingsPane, SETTINGS_FINDS } from "../settings/panes";
 import { APPS_PATH, PAGE_PATHS, STORE, STORE_PATH } from "../tabs/tab-ids";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
+import { useTopBarCanHide } from "../header/top-bar";
 import { hostLabel } from "../../files/location";
 import { folderNames, type HomeFile } from "../../files/listing/entries";
 import { openHomeFile } from "../../files/opening/open-file";
@@ -33,8 +35,12 @@ import { unlisted } from "../../files/listing/tree";
 /** The most it lists, and a new tab's page: enough to pick from; more of the name finds the rest. */
 export const SHOWN = 50;
 
-/** Customize's, but for a phone, which has none. */
-const SIDEBAR = "Sidebar";
+/** Whether an app is one of Alto's own, which Explore's pictures are of: another by the same name isn't in them. */
+const isOurs = (did: string) => did === DRAW_ENTRY.id || firstPartyDids(did).length > 1;
+
+/** Customize's, but for a phone, which has neither, and the one there is only where the top bar can be put away. */
+const NOT_ON_PHONE = ["Sidebar", "Panels"];
+const TOP_BAR = "Top bar";
 
 /**
  * Alto's own places: Settings itself (no pane's name says "settings"), its panes and what is in them as its own field
@@ -45,7 +51,7 @@ const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph
   { key: "settings", name: "Settings", settings: "ai", meta: `${PRODUCT_NAME}'s settings.`, glyph: "settings-01" },
   ...SETTINGS_FINDS.map((f) => ({ key: f.key, name: f.name, within: f.within, settings: f.pane, setting: f.within && f.name, meta: f.within ? `In Settings, under ${f.within}.` : "A part of Settings.", glyph: f.icon })),
   { key: "customize", name: "Customize", customize: true, meta: "How Alto looks.", glyph: "magic-wand-01" },
-  ...["Theme", "Background", "Motion", SIDEBAR].map((name) => ({ key: `customize:${name}`, name, within: "Customize", customize: true as const, meta: "In Customize.", glyph: "magic-wand-01" as const })),
+  ...["Theme", "Background", "Motion", TOP_BAR, ...NOT_ON_PHONE, "Glass"].map((name) => ({ key: `customize:${name}`, name, within: "Customize", customize: true as const, meta: "In Customize.", glyph: "magic-wand-01" as const })),
   { key: "chat", name: "Chat", path: "/chat", meta: "A conversation with the assistant, which makes apps.", glyph: "message-01" },
 ];
 
@@ -85,6 +91,7 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
   const signedIn = useAccount().status === "signed-in";
   const storePlace = useStorePlace();
   const phone = useIsMobile();
+  const canHide = useTopBarCanHide();
   const [apps, setApps] = useState<AppSummary[] | Error>([]);
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
   const typed = query?.trim() ?? "";
@@ -119,7 +126,7 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
     key: `file:${f.key}`,
     group: "Files",
     name: f.title,
-    ext: shownExtension({ ext: f.app.extension }, f.title),
+    ext: extOf(f),
     get meta() { return `A ${f.draft ? "draft" : "file"} in ${f.app.name}, on ${place(f.host, f.folder)}.`; },
     does: `Open in ${f.app.name}`,
     icon: { name: f.app.name, icon: f.app.icon, appKey: f.app.key },
@@ -131,7 +138,7 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
   // By kind, in the order the list has them: files last, as there are the most of them.
   const kinds: Hit[][] = [
     [
-      ...(apps instanceof Error ? [] : apps).filter((a) => a.bundleId !== storePlace.did && !isExploreApp(a.bundleId)).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, finds: searchName(a.name, a.bundleId), meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, shows: { app: a.name }, open: async () => tabOf(await openApp(a.id)) })),
+      ...(apps instanceof Error ? [] : apps).filter((a) => a.bundleId !== storePlace.did && !isExploreApp(a.bundleId)).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, finds: searchName(a.name, a.bundleId), meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, ...(isOurs(a.bundleId) && { shows: { app: a.name } }), open: async () => tabOf(await openApp(a.id)) })),
       // The store, by the names it had too.
       { ...app, key: "app:store", name: storePlace.name, finds: `${storePlace.name} ${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: storePlace, open: async () => ({ path: STORE_PATH }) },
       { ...app, key: "app:apps", name: "Apps", meta: "Every app, yours and the ones you haven't added.", icon: "grid-view", open: async () => ({ path: APPS_PATH }) },
@@ -140,9 +147,9 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
     typed ? others.map((o): Hit => ({ key: `other:${o.did}`, group: "Not added yet", name: o.name, finds: searchName(o.name, o.did), meta: o.description || "An app.", does: "Add and open", icon: { name: o.name, icon: o.icon, appKey: o.did }, shows: { app: o.name }, open: async () => tabOf(await o.open()) })) : [],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "App drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
-    PLACES.filter((p) => (typed || !p.within) && !(phone && p.name === SIDEBAR)).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
+    PLACES.filter((p) => (typed || !p.within) && !(p.within === "Customize" && ((phone && NOT_ON_PHONE.includes(p.name)) || (!canHide && p.name === TOP_BAR)))).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     typed ? [
-      { key: "place:docs", group: "Help", name: DOCS_NAME, finds: `${DOCS_NAME} Alto help documentation guides support`, meta: "Guides for using Alto and building apps.", does: "Open", icon: "book-open-01", open: async () => ({ path: DOCS }) },
+      { key: "place:docs", group: "Help", name: DOCS_NAME, finds: `${DOCS_NAME}, Alto docs, help & docs, documentation guides support`, meta: "Guides for using Alto and building apps.", does: "Open", icon: "book-open-01", open: async () => ({ path: DOCS }) },
       { key: "place:troubleshooting", group: "Help", name: "Troubleshooting", finds: "Troubleshooting fix a problem", meta: "Find a missing file, check a save or get back into Alto.", does: "Open", icon: "help-circle", shows: { page: `${DOCS}/troubleshooting` }, open: async () => ({ path: `${DOCS}/troubleshooting` }) },
       ...guides.filter((d) => d.slug !== "troubleshooting").map((d): Hit => ({ key: `guide:${d.slug}`, group: "Help", name: d.title, meta: d.summary, does: "Open", icon: "book-open-01", shows: { page: docPath(d) }, open: async () => ({ path: docPath(d) }) })),
     ] : [],
