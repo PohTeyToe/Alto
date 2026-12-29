@@ -4,7 +4,7 @@
 // Chrome 158). The app gets it as a ctrl+wheel inside (alto:pinch-in,
 // workers/sandbox/src/inject.ts) and the page doesn't zoom. The listener also makes
 // the pinch cancelable here: without a blocking wheel listener, Chrome zooms
-// the whole page. Used by createSandboxFrame (src/runtime/sandbox/sandbox-frame.ts), so by
+// the whole page. Used by createSandboxFrame, so by
 // Alto's app frames and @alto-os/shell's embeds.
 
 /**

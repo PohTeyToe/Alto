@@ -15,7 +15,7 @@ import type { EmptyMessage } from "../../../packages/protocol/src/empty-reason.t
 // so a dev reload can come back to the same page, moves the page to a
 // route the shell names (alto:navigate), and says when the page first paints content
 // (alto:painted), and what the page still holds when the shell has a newer build for it (alto:use, in-use.ts). Light or dark isn't its: the frame's CSS
-// color-scheme is the page's prefers-color-scheme (workers/dashboard/src/lib/color-scheme.ts).
+// color-scheme is the page's prefers-color-scheme (the shell's watchColorScheme).
 // A second one hands the app's companion origin its bundle
 // (companionResponder).
 
@@ -635,7 +635,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     }
   });
 
-  // A pinch over this frame that the browser gave the shell instead (workers/dashboard/src/runtime/sandbox/frame-pinch.ts):
+  // A pinch over this frame that the browser gave the shell instead (forwardFramePinch):
   // the app gets it as the ctrl+wheel it would have had, at the same point.
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;

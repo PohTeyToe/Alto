@@ -8,7 +8,7 @@
 // default permissions.
 //
 // A signed bundle at an https URL loads as Alto loads the apps their host
-// serves (workers/dashboard/src/apps/bundles/read-hosted.ts): this page reads its head and small files
+// serves (readBundleAt): this page reads its head and small files
 // from one stream, seeking by Range when needed. The sandbox reads the rest
 // from the same URL, file by file, each checked against its signed head.
 // A bundle given as bytes, an unsigned one, or one whose host doesn't let
@@ -29,7 +29,7 @@
 //   app  -> host  alto:error-report { report }   filed to `forwardErrors`, when set (packages/protocol/src/error-reports.ts)
 //   app  -> host  alto:open-settings, alto:voice
 //   host -> frame alto:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
-//                 Chrome gave this page instead of the app (workers/dashboard/src/runtime/sandbox/frame-pinch.ts)
+//                 Chrome gave this page instead of the app (forwardFramePinch)
 import { ownSandbox, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { loadApp, loadBundle, type EmbeddedApp, type RemoteSrc, type AppSource } from "./loader.ts";
 import { BASE_FRAME_ALLOW, frameAllow, type FramePermission } from "../../app-bundle/src/swbn/manifest.ts";

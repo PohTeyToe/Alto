@@ -28,7 +28,7 @@ export const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
  * What the boot page can read, in its alto:ready. Raise it when the boot page learns to read something an older one
  * can't (a bundle format): a service worker serves the boot page from its cache first, so an origin unopened since the
  * change runs the old page once, which then refuses a good build. The frame opens it again on a fresh page, in one
- * place: dashboard sandbox-frame.ts staleBootPage, which createSandboxFrame (every app frame, Alto's and
+ * place: staleBootPage, which createSandboxFrame (every app frame, Alto's and
  * @alto-os/shell's) and hiddenBootFrame (the frames that stage and erase copies) follow.
  */
 // 2: manifests name Alto's fields "alto" (swbn/platform-key.ts); a page from before reads only "appos".
