@@ -5,7 +5,7 @@
 //
 // The grid draws only the rows in view. Mouse and keys as in any spreadsheet: click, drag or Shift for a range;
 // arrows, Tab and Enter to move; type or Enter to edit; Delete empties; ⌘Z and ⌘⇧Z undo and redo this person's own
-// changes (a cell someone changed since is left as they left it). Copy and paste are tab-separated text, what Google
+// changes (history.ts: a cell someone changed since is left as they left it). Copy and paste are tab-separated text, what Google
 // Sheets and Excel put on the clipboard; a copy from this page pastes its formulas, their references moved.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
@@ -48,19 +48,18 @@ import {
   addrAfter,
   applyChanges,
   asChange,
-  bounds,
   checkChanges,
   clearing,
-  colIndex,
+  clearingRange,
   colName,
   DEFAULT_WIDTH,
+  deletingRows,
   display,
   evaluate,
-  isFormula,
+  insertingRows,
   MAX_COLS,
   MAX_ROWS,
   MAX_WIDTH,
-  keysAfter,
   merged,
   MIN_WIDTH,
   movesSince,
@@ -68,30 +67,33 @@ import {
   noteMove,
   parseAddr,
   parseRange,
-  pointAfter,
-  rangeAfter,
   rangeText,
+  Refused,
+  restoringRows,
   rowAfter,
-  rowsMoved,
   sameCell,
   SheetError,
   shift,
   sortArea,
   sorting,
+  sortingRows,
   span,
+  unsortingRows,
   used,
+  writing,
   type Cell,
   type Cells,
   type Change,
   type Changes,
   type Format,
   type Moves,
+  type Plan,
   type Range,
-  type RowMove,
   type Snapshot,
   type Values,
 } from "../shared/sheet";
 import { asText, formatRows, parseRows } from "./csv";
+import { replaying, type Step } from "./history";
 
 /** A row's height, the column letters' row, and the row numbers' column, in CSS pixels. */
 const ROW_H = 28;
@@ -115,17 +117,6 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 ];
 
 type Pos = { r: number; c: number };
-/**
- * One change of this person's, to undo. Cells: each cell it changed, as it was and as it left it (null: empty); undo
- * skips a cell someone changed since. A sort or a row move isn't undone cell by cell, which would leave rows half
- * moved: a sort only while its rows (`region`: every cell in the rows of `g` after it, whatever the column) are as it left them and no rows moved since
- * (`n`: the sheet's move count after it); rows inserted or deleted, by the opposite move, with the deleted rows' cells
- * (`gone`) and the formulas that read them (`mend`: by address, as the opposite move leaves each and as it was).
- */
-type Step =
-  | { kind: "cells"; before: Snapshot; after: Snapshot; n: number; restored?: Set<number> }
-  | { kind: "sort"; before: Snapshot; after: Snapshot; g: Range; region: Snapshot; n: number }
-  | { kind: "rows"; at: number; count: number; n: number; gone: Snapshot; mend: Record<string, { now: string; was: string }> };
 /**
  * Compare against the input at focus time, since another editor can change the cell while it's open. `pointing` is the
  * reference a click put into a formula being typed (at `at`, `length` long, from `anchor` to the cells `g`): a drag
@@ -151,14 +142,6 @@ function* each(g: Range): Generator<Pos> {
   for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) yield { r, c };
 }
 
-/** Inserts and deletes move references. A sort leaves formulas outside the sorted rows alone. */
-function cellAfter(cell: Cell | null, since: RowMove[]) {
-  if (!since.length || !cell || !isFormula(cell.input)) return cell;
-  let input = cell.input;
-  for (const move of since) if ("count" in move) input = rowsMoved(input, move.at, move.count);
-  return { ...cell, input };
-}
-
 /**
  * Whole rows or columns cut down to the cells in use: bold on all of column B is bold on its used rows, not a
  * thousand empty cells.
@@ -177,32 +160,23 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
     if (Number.isFinite(width)) draft.widths[String(column).toUpperCase()] = Math.round(clamp(width, MIN_WIDTH, MAX_WIDTH));
     return;
   }
-  // As the host does it: the command's addresses follow the rows that moved since its sender looked.
-  const since = movesSince(draft.moves, command.params.at(-1));
-  if (!since) return;
-  if (command.method === "write") {
-    const [raw, expected] = command.params;
-    const now = keysAfter(raw as Record<string, unknown>, since);
-    const expectedNow = expected ? keysAfter(expected, since) : undefined;
-    if (!now || (expected && !expectedNow)) return;
-    const { changes, problems } = checkChanges(draft.cells, now, expectedNow);
-    if (!problems.length) applyChanges(draft.cells, changes);
-  } else if (command.method === "clear") {
-    const range = parseRange(String(command.params[0]));
-    const g = range && rangeAfter(range, since);
-    if (g) applyChanges(draft.cells, clearing(draft.cells, g));
-  } else if (command.method === "sort") {
-    const [range, column, descending] = command.params;
-    const whole = parseRange(String(range));
-    const g = whole && rangeAfter(whole, since);
-    if (g && Object.keys(applyChanges(draft.cells, sorting(draft.cells, g, colIndex(String(column)), descending === true))).length) noteMove(draft.moves, { at: g.r1, to: g.r2 });
-  } else if (command.method === "insertRows" || command.method === "deleteRows") {
-    const [row, n = 1] = command.params;
-    const count = command.method === "insertRows" ? n : -n;
-    const at = count > 0 ? pointAfter(row - 1, since) : rangeAfter({ r1: row - 1, c1: 0, r2: row - 2 + n, c2: 0 }, since)?.r1;
-    const moved = at === undefined ? undefined : movingRows(draft.cells, at, count);
-    if (moved && "changes" in moved && Object.keys(applyChanges(draft.cells, moved.changes)).length) noteMove(draft.moves, { at: at!, count });
+  // As the host does it: the same plan (sheet.ts), made on the page's copy, its cells and its row move in one step.
+  let plan: Plan;
+  try {
+    if (command.method === "write") plan = writing(draft, ...command.params);
+    else if (command.method === "clear") plan = clearingRange(draft, ...command.params);
+    else if (command.method === "sort") plan = sortingRows(draft, ...command.params);
+    else if (command.method === "unsort") plan = unsortingRows(draft, ...command.params);
+    else if (command.method === "insertRows") plan = insertingRows(draft, ...command.params);
+    else if (command.method === "deleteRows") plan = deletingRows(draft, ...command.params);
+    else plan = restoringRows(draft, ...command.params);
+  } catch (e) {
+    // The file will refuse it with the same sentence.
+    if (e instanceof Refused) return;
+    throw e;
   }
+  applyChanges(draft.cells, plan.changes);
+  if (plan.move) noteMove(draft.moves, plan.move);
 }
 
 /**
@@ -279,11 +253,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const undos = useRef<Step[]>([]);
   const redos = useRef<Step[]>([]);
-  const restoring = useRef<Step>(undefined);
-  const waitingUndos = useRef<Step[]>([]);
-  const [beforeRefusal] = useState(() => new WeakMap<Step[], Step[]>());
-  const [redoOrder] = useState(() => new WeakMap<Step, number>());
-  const nextRedo = useRef(0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const copied = useRef<Copied>(undefined);
   /** Where a keyboard move went, for the grid to scroll to. */
@@ -295,9 +264,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const barInput = useRef<HTMLTextAreaElement>(null);
   const caret = useRef<number>(undefined);
   const pointingDrag = useRef(false);
-  /** The sheet's row moves this page has followed, and the count its own next move makes (its selection is set by hand). */
+  /** The sheet's row moves this page has followed, and the count its own latest move was sent at (its selection is set by hand). */
   const followed = useRef(moves.n);
   const ownMove = useRef<number>(undefined);
+  /** The changes, undos and redos whose answers are still to come, one behind the other. */
+  const turns = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(0);
 
   useEffect(
     () =>
@@ -367,13 +339,19 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   // Rows somebody else moved take the selection and an open edit with them.
   useLayoutEffect(() => {
-    const since = movesSince(moves, followed.current);
+    const from = followed.current;
+    const since = movesSince(moves, from);
     followed.current = moves.n;
     if (!since?.length) return;
     const e = editingRef.current;
-    const key = e && addrAfter(e.key, since);
-    if (e && key !== undefined) setEditing({ ...e, key, seen: moves.n });
-    if (ownMove.current === moves.n) return;
+    if (e) {
+      // From where the edit was right, not from the last move: an edit whose row was deleted stays without a cell
+      // when another row moves after, and finds its cell again if the delete is undone.
+      const fromEdit = movesSince(moves, e.seen);
+      const key = fromEdit && addrAfter(e.key, fromEdit);
+      if (key) setEditing({ ...e, key, seen: moves.n });
+    }
+    if (ownMove.current === from) return;
     setActive((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
     setCorner((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
   }, [moves.n]);
@@ -404,41 +382,40 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (scroll) follow.current = { r: g.r1, c: g.c1 };
   };
 
-  /** Keeps a step to undo while its change is sent, and takes it back off the list if the file refuses it. */
-  function track(step: Step, sent: Promise<unknown>, redone?: Step) {
-    waitingUndos.current = [];
-    undos.current.push(step);
-    if (undos.current.length > UNDO_STEPS) undos.current.shift();
-    const previousRedos = redos.current;
-    const cleared: Step[] = [];
-    if (redone) {
-      // More redoes can pop steps before the file replies. Keep their order even through a retry.
-      for (const redo of [...previousRedos, redone]) if (!redoOrder.has(redo)) redoOrder.set(redo, nextRedo.current++);
-    } else redos.current = cleared;
-    redraw();
-    sent.then(
-      () => setProblem(undefined),
-      (e: unknown) => {
-        setProblem(errorText(e));
-        const i = undos.current.indexOf(step);
-        if (i === -1) return;
-        undos.current.splice(i, 1);
-        if (redone) {
-          const order = redoOrder.get(redone)!;
-          const index = previousRedos.findLastIndex((s) => (redoOrder.get(s) ?? Infinity) < order);
-          previousRedos.splice(index + 1, 0, redone);
-        } else if (!cleared.length) {
-          // A later edit may still hold this list. Follow refused edits back in any reply order, stopping at an Undo.
-          beforeRefusal.set(cleared, previousRedos);
-          while (!redos.current.length && beforeRefusal.has(redos.current)) redos.current = beforeRefusal.get(redos.current)!;
-        }
+  /**
+   * Runs `work` once the file has answered everything sent before it, so the undo and redo lists change only by what
+   * the file accepted, in the order it did: a change it refuses leaves both as they were. `work` answers false when
+   * it has said why nothing was done.
+   */
+  function inTurn(work: () => Promise<unknown> | false | undefined) {
+    waiting.current++;
+    turns.current = turns.current
+      .then(work)
+      .then(
+        (done) => done !== false && setProblem(undefined),
+        (e: unknown) => setProblem(errorText(e)),
+      )
+      .finally(() => {
+        waiting.current--;
         redraw();
-      },
+      });
+    redraw();
+  }
+
+  /** Keeps the step a change sent just now answers, to undo, once the file has accepted it (`sent` is already on its way). */
+  function track(sent: Promise<Step>) {
+    sent.catch(() => undefined);
+    inTurn(() =>
+      sent.then((step) => {
+        undos.current.push(step);
+        if (undos.current.length > UNDO_STEPS) undos.current.shift();
+        redos.current = [];
+      }),
     );
   }
 
-  /** Sends a change of cells, kept to undo (as `as` makes the step: a sort's). */
-  function perform(changes: Changes, send: () => Promise<unknown> = () => commands.write(changes, undefined, moves.n), as?: (before: Snapshot, after: Snapshot) => Step) {
+  /** Sends a change of cells, kept to undo. */
+  function perform(changes: Changes) {
     const before: Snapshot = {};
     const after: Snapshot = {};
     for (const [key, change] of Object.entries(changes)) {
@@ -449,177 +426,36 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       after[key] = next ?? null;
     }
     if (!Object.keys(after).length) return;
-    track(as ? as(before, after) : { kind: "cells", before, after, n: moves.n }, send());
+    // The step's addresses are right for the count it was sent at, wherever the file then made it.
+    const n = moves.n;
+    track(commands.write(changes, undefined, n).then((): Step => ({ kind: "cells", before, after, n })));
   }
 
-  /** The non-empty cells in `g` now, with `changed` over them. */
-  function regionOf(g: Range, changed: Snapshot): Snapshot {
-    const region: Snapshot = {};
-    for (const [key, cell] of Object.entries(cells)) {
-      const p = parseAddr(key);
-      if (p && p.r >= g.r1 && p.r <= g.r2 && p.c >= g.c1 && p.c <= g.c2) region[key] = cell;
-    }
-    for (const [key, cell] of Object.entries(changed)) {
-      if (cell) region[key] = cell;
-      else delete region[key];
-    }
-    return region;
-  }
-
-  /** Takes a sort or a row move back (or makes it again) as a whole, or says why it can't. */
-  function replayWhole(step: Exclude<Step, { kind: "cells" }>, back: boolean, to: { current: Step[] }) {
-    const since = movesSince(moves, step.n);
-    const failed = (e: unknown) => setProblem(errorText(e));
-    function finishRestore() {
-      if (restoring.current !== step) return;
-      restoring.current = undefined;
-      const edit = waitingUndos.current[0];
-      if (edit?.kind === "cells" && edit.restored?.has(step.n)) redraw();
-      else waitingUndos.current = [];
-    }
-    // Only earlier edits saw the rows as we've put them back. Keep every other move, including any made while we waited.
-    function restored(inserted = false) {
-      setProblem(undefined);
-      const now = getState()?.moves;
-      if (!now) return;
-      const [move, inverse] = movesSince(now, step.n - 1) ?? [];
-      if (!move) return;
-      if (step.kind === "sort") {
-        if (!("to" in move) || move.at !== step.g.r1 || move.to !== step.g.r2) return;
-      } else {
-        if (!("count" in move) || move.at !== step.at || move.count !== step.count) return;
-        if (inserted && (!inverse || !("count" in inverse) || inverse.at !== step.at || inverse.count !== -step.count)) return;
-      }
-      for (const edit of undos.current) {
-        if (edit.kind !== "cells" || edit.n >= step.n || !movesSince(now, edit.n)) continue;
-        edit.restored ??= new Set();
-        edit.restored.add(step.n);
-        if (inserted) edit.restored.add(step.n + 1);
-      }
-    }
-    if (step.kind === "sort") {
-      // Redo sorts again by the same rule only through the menu: a sort undone is gone from the list.
-      const now = regionOf({ ...step.g, c1: 0, c2: MAX_COLS - 1 }, {});
-      const same = since?.length === 0 && Object.keys(now).length === Object.keys(step.region).length && Object.keys(now).every((k) => sameCell(now[k], step.region[k]));
-      if (!back || !same) return setProblem("Those rows were changed since they were sorted, so the sort can't be undone as a whole. Sort them again the way you want them.");
-      const changes: Changes = {};
-      for (const key of Object.keys(step.before)) changes[key] = asChange(step.before[key]);
-      selectRange(step.g);
-      ownMove.current = undefined;
-      restoring.current = step;
-      commands.write(changes, step.after, moves.n).then(() => restored(), failed).finally(finishRestore);
-      return;
-    }
-    // Undoing an insert, or redoing a delete, deletes; the other two insert.
-    const deleting = step.count > 0 === back;
-    const n = Math.abs(step.count);
-    if (deleting) {
-      const g = since && rangeAfter({ r1: step.at, c1: 0, r2: step.at + n - 1, c2: MAX_COLS - 1 }, since);
-      if (!g) return setProblem("Rows moved since, so those rows can't be found again to undo. Delete them yourself if they should go.");
-      if (back && Object.keys(regionOf(g, {})).length) return setProblem("Someone has written in the inserted rows since, so undo would delete that. Delete the rows yourself if they should go.");
-      if (!back) return moveRows(g.r1, -n, step);
-      to.current.push({ ...step, at: g.r1, n: moves.n + 1 });
-      redraw();
-      commands.deleteRows(g.r1 + 1, n, moves.n).then(() => setProblem(undefined), failed);
-      return;
-    }
-    if (!back) {
-      if (!since) return setProblem("Rows moved since, so the place for those rows can't be found again.");
-      return moveRows(pointAfter(step.at, since), n, step);
-    }
-    // The deleted rows come back where they were, with their cells, and the formulas that read them read them again.
-    if (since?.length !== 0) return setProblem("Rows were inserted, deleted or sorted since, so the deleted rows can't be put back by undo.");
-    const moved = movingRows(cells, step.at, n);
-    if ("problem" in moved) return setProblem(moved.problem);
-    const after = { ...cells };
-    applyChanges(after, moved.changes);
-    const changes: Changes = {};
-    const expected: Snapshot = {};
-    for (const [key, cell] of Object.entries(step.gone)) {
-      changes[key] = asChange(cell);
-      expected[key] = null;
-    }
-    for (const [key, { now, was }] of Object.entries(step.mend)) {
-      if (after[key]?.input !== now) continue;
-      changes[key] = { input: was };
-      expected[key] = after[key]!;
-    }
-    // Redo may delete these rows only once they're back. Another undo can add to this list, and a new edit replaces it.
-    const redos = to.current;
-    const index = redos.length;
-    const seen = moves.n;
-    restoring.current = step;
-    commands
-      .insertRows(step.at + 1, n, seen)
-      .then(async ({ changed }) => {
-        // Inserting below the last used row doesn't move any cells or advance the move count.
-        const count = changed ? seen + 1 : seen;
-        await commands.write(changes, expected, count);
-        redos.splice(index, 0, { ...step, n: count });
-        redraw();
-        restored(changed !== 0);
-      })
-      .catch(failed)
-      .finally(finishRestore);
-  }
-
-  // Run each waiting Undo against the latest sheet, only while the same edits are still next.
-  useLayoutEffect(() => {
-    const next = waitingUndos.current[0];
-    if (!next) return;
-    if (editingRef.current || !canEdit || undos.current.at(-1) !== next) waitingUndos.current = [];
-    else if (!restoring.current) {
-      waitingUndos.current.shift();
-      replay(true);
-    }
-  });
-
-  /** Undo (back) or redo a step: only the cells still as the step left them; someone else's change since stays. */
+  /**
+   * Undo (back) or redo the latest step, in its turn: one command (history.ts), and the step changes lists when the
+   * file has accepted it. Refused, it stays where it is, and the file's sentence says why.
+   */
   function replay(back: boolean) {
     if (!canEdit || !commit()) return;
-    const [from, to] = back ? [undos, redos] : [redos, undos];
-    const step = from.current.pop();
-    redraw();
-    if (!step) return;
-    if (step.kind !== "cells") return replayWhole(step, back, to);
-    const since = movesSince(moves, step.n)?.filter((_, i) => !step.restored?.has(step.n + i + 1));
-    if (!since) return setProblem("The sheet no longer has the row moves needed to find those cells.");
-    const changes: Changes = {};
-    const applied: Extract<Step, { kind: "cells" }> = { kind: "cells", before: {}, after: {}, n: moves.n };
-    for (const key of Object.keys(step.before)) {
-      const at = addrAfter(key, since);
-      if (!at && back && restoring.current && step.n < restoring.current.n) {
-        // The row may be back once our sort or deletion is undone. Leave the whole edit on the stack until then.
-        from.current.push(step);
-        const next = from.current.at(-1 - waitingUndos.current.length);
-        if (next) waitingUndos.current.push(next);
-        return;
+    inTurn(() => {
+      const [from, to] = back ? [undos, redos] : [redos, undos];
+      const step = from.current.at(-1);
+      const sheet = getState();
+      if (!step || !sheet) return undefined;
+      const plan = replaying(step, back, sheet);
+      if ("problem" in plan) {
+        // Nothing of the step is left to replay, now or later.
+        from.current.pop();
+        setProblem(plan.problem);
+        return false;
       }
-      if (!at) continue;
-      const before = cellAfter(step.before[key], since);
-      const after = cellAfter(step.after[key], since);
-      if (!sameCell(cells[at], back ? after : before)) continue;
-      changes[at] = asChange(back ? before : after);
-      applied.before[at] = before;
-      applied.after[at] = after;
-    }
-    if (!Object.keys(changes).length) {
-      setProblem(`Those cells changed or can no longer be found, so there's nothing of yours to ${back ? "undo" : "redo"} there.`);
-      return;
-    }
-    to.current.push(applied);
-    selectRange(bounds(Object.keys(changes))!);
-    commands.write(changes, back ? applied.after : applied.before, moves.n).then(
-      () => setProblem(undefined),
-      (e: unknown) => {
-        setProblem(errorText(e));
-        const i = to.current.indexOf(applied);
-        if (i === -1) return;
-        to.current.splice(i, 1);
-        from.current.push(applied);
-        redraw();
-      },
-    );
+      if (plan.select) selectRange(plan.select);
+      else ownMove.current = sheet.moves.n;
+      return plan.run(commands).then((next) => {
+        from.current = from.current.filter((s) => s !== step);
+        if (next) to.current.push(next);
+      });
+    });
   }
 
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
@@ -687,35 +523,23 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function sort(descending: boolean) {
     if (!commit()) return;
     const g = sortArea(cells, sel, active.c)?.g;
-    if (!g || !canEdit) return;
-    ownMove.current = moves.n + 1;
-    perform(
-      sorting(cells, g, active.c, descending),
-      () => commands.sort(rangeText(g), colName(active.c), descending, moves.n),
-      (before, after) => ({ kind: "sort", before, after, g, region: regionOf({ ...g, c1: 0, c2: MAX_COLS - 1 }, after), n: moves.n + 1 }),
-    );
+    if (!g || !canEdit || !Object.keys(sorting(cells, g, active.c, descending)).length) return;
+    ownMove.current = moves.n;
+    track(commands.sort(rangeText(g), colName(active.c), descending, moves.n).then((done): Step => ({ kind: "sort", range: done.range, before: done.before, rows: done.rows, n: done.moves })));
   }
 
-  /** Inserts `count` empty rows before row `at` (from 0), or with a negative `count`, deletes the rows from it: one step to undo (`redone`: a redo, which keeps the steps to redo). */
-  function moveRows(at: number, count: number, redone?: Step) {
+  /** Inserts `count` empty rows before row `at` (from 0), or with a negative `count`, deletes the rows from it: one step to undo, made of what the file answers. */
+  function moveRows(at: number, count: number) {
     if (!canEdit || !commit()) return;
     const moved = movingRows(cells, at, count);
     if ("problem" in moved) return setProblem(moved.problem);
     if (!Object.keys(moved.changes).length) return;
-    // What undo needs to put deleted rows back: their cells, and each formula the delete changed for good.
-    const gone: Snapshot = {};
-    const mend: Record<string, { now: string; was: string }> = {};
-    if (count < 0)
-      for (const [key, cell] of Object.entries(cells)) {
-        const p = parseAddr(key)!;
-        if (p.r >= at && p.r < at - count) gone[key] = cell;
-        else {
-          const now = rowsMoved(rowsMoved(cell.input, at, count), at, -count);
-          if (now !== cell.input) mend[key] = { now, was: cell.input };
-        }
-      }
-    ownMove.current = moves.n + 1;
-    track({ kind: "rows", at, count, n: moves.n + 1, gone, mend }, count > 0 ? commands.insertRows(at + 1, count, moves.n) : commands.deleteRows(at + 1, -count, moves.n), redone);
+    ownMove.current = moves.n;
+    track(
+      count > 0
+        ? commands.insertRows(at + 1, count, moves.n).then((done): Step => ({ kind: "insert", row: done.row, count, n: done.moves }))
+        : commands.deleteRows(at + 1, -count, moves.n).then((done): Step => ({ kind: "delete", row: done.row, count: -count, gone: done.gone, mend: done.mend, n: done.moves })),
+    );
     const r = Math.min(at, MAX_ROWS - 1);
     selectRange({ r1: r, c1: active.c, r2: count > 0 ? at + count - 1 : r, c2: active.c });
   }
@@ -1088,8 +912,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         left={
           canEdit && (
             <div className="pill">
-              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!undos.current.length} onClick={() => (replay(true), focusGrid())} />
-              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!redos.current.length} onClick={() => (replay(false), focusGrid())} />
+              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!undos.current.length && !waiting.current} onClick={() => (replay(true), focusGrid())} />
+              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!redos.current.length && !waiting.current} onClick={() => (replay(false), focusGrid())} />
             </div>
           )
         }

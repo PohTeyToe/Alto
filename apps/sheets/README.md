@@ -20,9 +20,16 @@ Build with `pnpm exec vite build -c apps/sheets/vite.config.ts`. Run `node scrip
 - Copy and paste ranges as tab-separated text. When the clipboard retains this page's copy marker, a paste within the sheet carries formatting and shifts relative formula references. A cut keeps the references as written. Plain text from elsewhere stays plain input. As in the CSV export, copied text that starts with `=`, `+`, `-` or `@` gets a leading `'`, so it stays text when pasted into Excel or Google Sheets.
 - Open the file menu to import CSV at the selection or export displayed values. When you paste text or import CSV, missing fields at the end of a row leave cells unchanged. Empty fields, including `""` and the field after a trailing separator, clear inputs. A trailing newline adds no row. CSV imports ignore spaces and tabs between a closing quote and the next comma, line break or end of file. If a closing quote is missing or followed by stray text (`"abc"x,23`), Sheets reports the row where the field opened and imports nothing. On export, text that starts with `=`, `+`, `-` or `@` gets a leading `'`, so Excel or Google Sheets keeps it as text rather than running it as a formula. Numbers such as `-5` are unchanged.
 - Owners and editors can write. Viewers can read and export. An unchanged edit leaves another person's update alone. If two people write the same field, the last write wins.
-- ⌘Z undoes your own changes while the page is open. For cell edits, Undo and Redo follow row moves and skip cells that have changed or that Sheets can no longer identify. If a newer edit arrives during either command, the worker refuses the stale change.
-- Undo is all or nothing for row inserts, deletes and sorts. It removes inserted rows only if they're empty and Sheets can still find them as one block. A later insert, delete or sort anywhere in the sheet prevents undoing a delete or sort. Undo also refuses a sort if any cell in the sorted rows has changed, even outside the table.
-- ⌘⇧Z redoes row inserts and deletes. For cell edits, it redoes only the cells you undid. Redo doesn't repeat a sort. Choose the order again from the **Sort** menu.
+- ⌘Z and ⌘⇧Z undo and redo your own changes while the page is open. Each one waits for the file's answer to the one before, so two quick presses undo two steps in order. A step leaves its list only when the file has accepted it. If the file refuses, the step stays where it was and the footer says why.
+  - A cell edit, paste or clear is undone cell by cell. Its cells and its formulas' references follow rows inserted or deleted since. A cell that somebody changed since, or whose row was deleted or sorted, is left as it is. When no cell is left to replay, the step is dropped and the footer says so.
+  - Inserted rows are undone by deleting them, only while they are still empty.
+  - Deleted rows are undone by one command: the rows, their cells and the formulas that read them come back together, between the rows they were between, also when other rows moved meanwhile. A formula that read a deleted row reads it again if it is still as the delete left it.
+  - A sort is undone whole or not at all: only while every cell in its rows is as the sort left it, even outside the table. Rows inserted or deleted above it don't matter. A sort that was undone isn't on the redo list. Sort again from the menu.
+  - A delete or a sort that was undone counts as if it never happened: older steps, an edit left open and an agent's later write still find their cells. One case is different. When two deletes at the same place are undone in the order they were made, not the latest first, all rows and cells come back, but those rows can come back in a different order next to each other, and steps from before the first delete no longer follow the rows of the second.
+
+## Rows that move
+
+A change names its cells by address, as its sender saw the sheet. Rows inserted, deleted or sorted in between put other cells at those addresses. So the file counts every row move, also one that changes no cell, in the same step as it changes the cells. A change says which count it saw. The file then makes it where those cells are now, moves the references in its formulas the same way, or refuses it with a sentence when it can't: the row was deleted or sorted, or more than 256 moves have passed. Every command answers the new count. The file keeps the count and the last 256 moves, so this still works after it restarts.
 
 ## Agent tools
 
@@ -30,11 +37,12 @@ The page and the worker use the same formula engine in `shared/sheet.ts`. Agents
 
 | Tool | What it does |
 |---|---|
-| `read` | Returns the inputs and computed values of used cells, including display formatting and error reasons. An optional `range` narrows the result. Follow `next` for the rest after at most 2000 cells, in whole rows. |
+| `read` | Returns the inputs and computed values of used cells, including display formatting and error reasons, and `moves`, the count of row moves. An optional `range` narrows the result. Follow `next` for the rest after at most 2000 cells, in whole rows. |
 | `write` | Changes only the named cells and fields. For example, `{"cells":{"B2":3,"C2":4,"D2":{"input":"=B2*C2","format":"currency"}}}` makes D2 show `$12.00`. |
 | `clear` | Empties inputs and formatting in a range such as `{"range":"A2:D5"}`. |
 | `insert_rows` | Inserts `count` empty rows (default 1) before `row`, for example `{"row":3,"count":2}`. The cells below move down, and formula references follow them. |
 | `delete_rows` | Deletes `count` rows (default 1) from `row`, along with their cells. The cells below move up. A reference to a deleted cell becomes `#REF!`. |
+| `moves` (optional, on `write`, `clear`, `insert_rows` and `delete_rows`) | Pass the `moves` your last `read` answered, for example `{"cells":{"B7":12},"moves":3}`. If people moved rows since, the change is made where your cells are now, or refused with a sentence if they can't be followed. Then read again. Without it, the change is made at the addresses as they are when it arrives. Each of the four answers the new `moves`. |
 | `wait_for_events` | Waits for `changed`, which reports the bounds and count of changed cells. |
 
 ## Formulas
@@ -62,17 +70,20 @@ The footer and `read` explain formula errors.
 
 ## File format and limits
 
-The LiveWorker keeps two tables in SQLite.
+The LiveWorker keeps four tables in SQLite.
 
 ```sql
 CREATE TABLE cells (cell TEXT PRIMARY KEY, input TEXT NOT NULL, bold INTEGER NOT NULL DEFAULT 0, format TEXT);
 CREATE TABLE columns (col TEXT PRIMARY KEY, width INTEGER NOT NULL);
+CREATE TABLE moves (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL);
+CREATE TABLE row_moves (n INTEGER PRIMARY KEY, move TEXT NOT NULL);
 ```
 
 - `cell` is an address such as `B3`. A cell with no input or formatting has no row. Formulas recalculate from their inputs.
 - `input` preserves what was typed. A leading `=` followed by an expression marks a formula. Other inputs are numbers (`12`, `-1.5`, `1,234.5`, `1e3`, `12%`, `$5`), booleans or text. A leading apostrophe keeps `'007` as the text `007`.
 - `bold` is 1 or 0. `format` is `number`, `percent`, `currency` or NULL. Two-decimal formats round ties away from zero, like `ROUND`. Currency displays `2.675` as `$2.68` and formulas still use `2.675`. Very large percentages use scientific notation.
 - `columns` holds widths in pixels from 32 to 800. A column starts at 100.
+- `moves` holds the count of row moves. `row_moves` holds the last 256 of them by their number, each as JSON: `{"at":4,"count":2}` for two rows inserted before row 5, a negative `count` for rows deleted, `{"at":1,"to":8}` for rows 2 to 9 sorted, and `back` with the number of the move it undoes. Rows are counted from 0 here.
 - A cell input holds up to 5000 characters and a sheet up to 1,000,000 input characters. A write with an invalid address or an input over either limit is refused in full. CSV imports accept files up to 5 MB.
 
 Sheets has no charts, pivots, additional tabs, scripts or comments.

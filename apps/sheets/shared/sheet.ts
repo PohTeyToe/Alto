@@ -713,11 +713,15 @@ export function movingRows(cells: Cells, at: number, count: number): { changes: 
 // count it saw, and its addresses are moved with the rows, or it is refused when they can't be (the row is gone, its
 // rows were sorted, or the moves are too long ago).
 
-/** Rows inserted (count over 0) or deleted (under 0) at row `at` (from 0), or the rows `at` to `to` sorted. */
-export type RowMove = { at: number; count: number } | { at: number; to: number };
-/** How many row moves the sheet has had, and the last of them, oldest first. */
+/**
+ * Rows inserted (count over 0) or deleted (under 0) at row `at` (from 0), or the rows `at` to `to` sorted. `back`:
+ * the move takes that one back (by its number, the count it made): deleted rows put back, a sort undone.
+ */
+export type RowMove = ({ at: number; count: number } | { at: number; to: number }) & { back?: number };
+/** How many row moves the sheet has had, and the last of them, oldest first: the last is move number `n`. */
 export type Moves = { n: number; last: RowMove[] };
-const KEPT_MOVES = 64;
+/** Twice the steps a page keeps to undo: taking each of a person's own row moves back counts one more. */
+export const KEPT_MOVES = 256;
 
 /** Counts a move, in place. */
 export function noteMove(moves: Moves, move: RowMove) {
@@ -726,11 +730,66 @@ export function noteMove(moves: Moves, move: RowMove) {
   if (moves.last.length > KEPT_MOVES) moves.last.shift();
 }
 
-/** The moves made since the sheet had had `seen` of them; undefined when that isn't known any more. */
+/** Move number `n`, while it is still kept. */
+export function moveNumbered(moves: Moves, n: unknown): RowMove | undefined {
+  return typeof n === "number" && Number.isInteger(n) && n <= moves.n ? moves.last[moves.last.length - 1 - (moves.n - n)] : undefined;
+}
+
+/**
+ * The moves made since the sheet had had `seen` of them; undefined when that isn't known any more. A move taken back
+ * since (`back`) leaves no trace: both are left out, so a cell is followed through a delete and its undo, or a sort
+ * and its undo, as if neither had happened.
+ */
 export function movesSince(moves: Moves, seen: unknown): RowMove[] | undefined {
   if (typeof seen !== "number" || !Number.isInteger(seen)) return undefined;
   const k = moves.n - seen;
-  return k < 0 || k > moves.last.length ? undefined : k ? moves.last.slice(-k) : [];
+  if (k < 0 || k > moves.last.length) return undefined;
+  const out: (RowMove & { n?: number })[] = [];
+  moves.last.slice(moves.last.length - k).forEach((m, i) => {
+    const j = m.back === undefined ? -1 : out.findIndex((o) => o.n === m.back);
+    const undone = out[j];
+    // Deleted rows that went back count as never deleted only if they went back exactly where they would be had they
+    // stayed. (Two deletes at one place, taken back in the order they were made, don't: then both moves stand.)
+    const stayed = undone && !("to" in undone) && !("to" in m) && undone.count === -m.count ? withRows(out.slice(j + 1), undone.at, m.count) : undefined;
+    if (undone && "to" in undone && "to" in m) {
+      // Every part of the sort: rows put back inside it since (withRows) made two of it.
+      for (let i = out.length - 1; i >= 0; i--) if (out[i]!.n === m.back) out.splice(i, 1);
+    } else if (stayed?.at === m.at) out.splice(j, out.length - j, ...stayed.moves);
+    else out.push({ ...m, n: seen + 1 + i });
+  });
+  return out;
+}
+
+/**
+ * `since` as it would have been had the `n` rows deleted at `at` just before it still been there, and where those
+ * rows are after it (`at`). A sort around the place comes out as two with its number; rows deleted on both sides of
+ * it come out as two without one.
+ */
+function withRows(since: (RowMove & { n?: number })[], at: number, n: number): { moves: (RowMove & { n?: number })[]; at: number } {
+  const moves: (RowMove & { n?: number })[] = [];
+  for (const m of since) {
+    if ("to" in m) {
+      if (m.to < at) moves.push(m);
+      else if (m.at >= at) moves.push({ ...m, at: m.at + n, to: m.to + n });
+      else moves.push({ ...m, to: at - 1 }, { ...m, at: at + n, to: m.to + n });
+    } else if (m.count > 0) {
+      if (m.at <= at) {
+        moves.push(m);
+        at += m.count;
+      } else moves.push({ ...m, at: m.at + n });
+    } else {
+      const end = m.at - m.count;
+      if (end <= at) {
+        moves.push(m);
+        at += m.count;
+      } else if (m.at >= at) moves.push({ ...m, at: m.at + n });
+      else {
+        moves.push({ at: m.at, count: m.at - at }, { at: m.at + n, count: at - end });
+        at = m.at;
+      }
+    }
+  }
+  return { moves, at };
 }
 
 /** Where row `r` is after `since`; undefined when it was deleted, or sorted with others. */
@@ -760,17 +819,24 @@ export function addrAfter(key: string, since: RowMove[]): string | undefined {
   return r === undefined ? undefined : addr(r, p.c);
 }
 
-/** A range after `since`: its rows as one block still, else undefined. Whole columns stay whole. */
+/**
+ * A range after `since`: the same rows, each of them, still one block in the same order; else undefined. Whole
+ * columns stay whole. (Every row, not the two ends: a row deleted from the middle and another put in there leaves
+ * the ends as far apart, and the range would take in somebody's new row.)
+ */
 export function rangeAfter(g: Range, since: RowMove[]): Range | undefined {
   if (!since.length || (g.r1 === 0 && g.r2 === MAX_ROWS - 1)) return g;
-  const [r1, r2] = [rowAfter(g.r1, since), rowAfter(g.r2, since)];
-  return r1 === undefined || r2 === undefined || r2 - r1 !== g.r2 - g.r1 ? undefined : { ...g, r1, r2 };
+  const r1 = rowAfter(g.r1, since);
+  if (r1 === undefined) return undefined;
+  for (let r = g.r1 + 1; r <= g.r2; r++) if (rowAfter(r, since) !== r1 + r - g.r1) return undefined;
+  return { ...g, r1, r2: r1 + g.r2 - g.r1 };
 }
 
 /** The cells of a change or a snapshot, by their addresses after `since`; undefined when one can't be followed. */
 export function keysAfter<T>(byKey: Record<string, T>, since: RowMove[]): Record<string, T> | undefined {
   if (!since.length) return byKey;
-  const out: Record<string, T> = {};
+  // No prototype: a key that is no address stays as it is, and "__proto__" must stay a key.
+  const out: Record<string, T> = Object.create(null);
   for (const [key, value] of Object.entries(byKey)) {
     const to = addrAfter(key, since);
     if (to === undefined) return undefined;
@@ -779,7 +845,33 @@ export function keysAfter<T>(byKey: Record<string, T>, since: RowMove[]): Record
   return out;
 }
 
-export const MOVED = "Rows were inserted, deleted or sorted while this change was on its way, so it wasn't made. Look at the sheet and make it again.";
+/** A formula after `since`: its references follow the rows inserted and deleted, as the sheet's own formulas did. A sort leaves it, as it leaves the formulas outside it. */
+export function inputAfter(input: string, since: RowMove[]): string {
+  for (const m of since) if (!("to" in m)) input = rowsMoved(input, m.at, m.count);
+  return input;
+}
+
+/**
+ * The cells of a change or a snapshot after `since`: each at its address now (keysAfter), and each formula reading
+ * the cells it read. Undefined when one can't be followed.
+ */
+export function cellsAfter<T>(byKey: Record<string, T>, since: RowMove[]): Record<string, T> | undefined {
+  if (!since.length) return byKey;
+  // No prototype: a key that is no address stays as it is, and "__proto__" must stay a key.
+  const out: Record<string, unknown> = Object.create(null);
+  for (const [key, value] of Object.entries(byKey)) {
+    const to = addrAfter(key, since);
+    if (to === undefined) return undefined;
+    const cell = value as unknown;
+    if (typeof cell === "string") out[to] = inputAfter(cell, since);
+    else if (typeof cell === "object" && cell !== null && typeof (cell as { input?: unknown }).input === "string") out[to] = { ...cell, input: inputAfter((cell as { input: string }).input, since) };
+    else out[to] = cell;
+  }
+  return out as Record<string, T>;
+}
+
+export const MOVED =
+  "Rows were inserted, deleted or sorted before this change arrived, and its cells can't be found again from where they were, so it wasn't made. Look at the sheet as it is now and make the change again.";
 
 /** The cells a formula reads, each reference a range. With `rangesOnly`, B3:B3 counts but B3 doesn't. */
 export function references(input: string, rangesOnly = false): Range[] {
@@ -1565,4 +1657,200 @@ export function sortArea(cells: Cells, sel: Range, col: number): { g: Range; tot
 export function used(cells: Cells): Range | undefined {
   const g = bounds(Object.keys(cells));
   return g && { r1: 0, c1: 0, r2: g.r2, c2: g.c2 };
+}
+
+// --- Commands ----------------------------------------------------------------------------------------------------
+//
+// What each of the sheet's commands does, worked out here once: for the LiveWorker (host.ts), which keeps it, and for
+// a page's copy while its command is on the way (main.tsx). Each answers a Plan, the cells to change and, when rows
+// move, the move, or throws Refused with a sentence. Whoever makes a plan makes all of it in one step, so rows never
+// move without being counted, also when no cell changes: rows inserted under the last cell still move the address of
+// whoever is about to write there. `seen`, in every one, is the sheet's count of moves (moves.n) as the sender saw
+// it; the plan is made where those cells are now.
+
+export type Sheet = { cells: Cells; moves: Moves };
+export type Plan = { changes: Changes; move?: RowMove };
+export type RefusedCode = "invalid" | "moved" | "changed";
+
+export class Refused extends Error {
+  readonly code: RefusedCode;
+
+  constructor(message: string, code: RefusedCode) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const refuse = (message: string, code: RefusedCode = "invalid"): never => {
+  throw new Refused(message, code);
+};
+
+const sinceSeen = (sheet: Sheet, seen: unknown): RowMove[] => movesSince(sheet.moves, seen) ?? refuse(MOVED, "moved");
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+export const RANGE_HELP = `a cell (B3), a range (A1:C9), columns (A:C) or rows (2:5), within A1:${addr(MAX_ROWS - 1, MAX_COLS - 1)}`;
+
+export function rangeOf(text: unknown, name = "range"): Range {
+  const g = typeof text === "string" ? parseRange(text) : undefined;
+  return g ?? refuse(`\`${name}\` is ${RANGE_HELP}, not ${JSON.stringify(text)}.`);
+}
+
+/** Row `row` (from 1) and `count` rows from it (1 when left out), from 0. Refused off the sheet. */
+function rowsOf(row: unknown, count: unknown, del: boolean): [number, number] {
+  const n = count ?? 1;
+  if (typeof row !== "number" || !Number.isInteger(row) || row < 1 || row > MAX_ROWS) return refuse(`\`row\` is a row number from 1 to ${MAX_ROWS}, not ${JSON.stringify(row)}.`);
+  const most = del ? MAX_ROWS + 1 - row : MAX_ROWS - 1;
+  if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > most) return refuse(`\`count\` is a number of rows from 1 to ${most}, not ${JSON.stringify(count)}.`);
+  return [row - 1, n];
+}
+
+/** The plan's changes, checked as any write's (each cell, and the sheet's size with them). */
+function checked(sheet: Sheet, raw: unknown, expected?: Snapshot): Changes {
+  const { changes, problems } = checkChanges(sheet.cells, raw, expected);
+  if (problems.length) refuse(problems.length === 1 ? problems[0]! : `${problems.length} problems: ${problems.slice(0, 5).join(" ")}${problems.length > 5 ? " …" : ""}`);
+  return changes;
+}
+
+/** The cells in rows `r1` to `r2`, whatever the column. */
+export function inRows(cells: Cells, r1: number, r2: number): Cells {
+  const out: Cells = {};
+  for (const [key, cell] of Object.entries(cells)) {
+    const p = parseAddr(key);
+    if (p && p.r >= r1 && p.r <= r2) out[key] = cell;
+  }
+  return out;
+}
+
+/** A cell as a write takes it whole, from one a page sent back (a deleted row's, a sort's): checkChanges says what's wrong with it. */
+const whole = (cell: unknown): unknown => (isRecord(cell) ? { input: cell.input ?? "", bold: cell.bold ?? false, format: cell.format ?? null } : cell === null ? asChange(null) : cell);
+
+/** Changes cells by address; with `expected`, only while each is still as it says. */
+export function writing(sheet: Sheet, raw: unknown, expected: Snapshot | null | undefined, seen: unknown): Plan {
+  const since = sinceSeen(sheet, seen);
+  const now = isRecord(raw) ? cellsAfter(raw, since) : raw;
+  // A page that checks nothing leaves `expected` out, and the wire carries that as null between two arguments.
+  const expectedNow = expected ? cellsAfter(expected, since) : undefined;
+  if (now === undefined || (expected && !expectedNow)) return refuse(MOVED, "moved");
+  return { changes: checked(sheet, now, expectedNow) };
+}
+
+/** Empties the cells in `range`. */
+export function clearingRange(sheet: Sheet, range: unknown, seen: unknown): Plan {
+  const g = rangeAfter(rangeOf(range), sinceSeen(sheet, seen)) ?? refuse(MOVED, "moved");
+  return { changes: clearing(sheet.cells, g) };
+}
+
+export const UNSORTABLE = "Those rows were changed since they were sorted, so the sort can't be undone as a whole. Sort them again the way you want them.";
+
+/** Sorts the rows of `range` by `column` (its letter). `g` is where they are. */
+export function sortingRows(sheet: Sheet, range: unknown, column: unknown, descending: unknown, seen: unknown): Plan & { move: RowMove; g: Range } {
+  const g = rangeAfter(rangeOf(range), sinceSeen(sheet, seen)) ?? refuse(MOVED, "moved");
+  const col = typeof column === "string" && /^[A-Za-z]{1,3}$/.test(column) ? colIndex(column) : -1;
+  if (col < g.c1 || col > g.c2) refuse(`\`column\` is a column of the range, ${colName(g.c1)} to ${colName(g.c2)}, not ${JSON.stringify(column)}.`);
+  return { changes: sorting(sheet.cells, g, col, descending === true), move: { at: g.r1, to: g.r2 }, g };
+}
+
+/**
+ * Takes a sort back: the cells it changed (`before`, as they were) go back, while every cell in its rows is still
+ * as the sort left it (`rows`) or has only moved with rows inserted or deleted above. It moves rows as a sort does,
+ * and is counted as one.
+ */
+export function unsortingRows(sheet: Sheet, range: unknown, before: unknown, rows: unknown, seen: unknown): Plan & { move: RowMove; g: Range } {
+  const since = sinceSeen(sheet, seen);
+  if (!isRecord(before) || !isRecord(rows)) return refuse("`before` and `rows` are cells by address, as the sort answered them.");
+  const g = rangeAfter(rangeOf(range), since);
+  const was = cellsAfter(before, since);
+  const left = cellsAfter(rows, since);
+  if (!g || !was || !left) return refuse(UNSORTABLE, "changed");
+  const now = inRows(sheet.cells, g.r1, g.r2);
+  const same = Object.keys(now).length === Object.keys(left).length && Object.keys(now).every((key) => isRecord(left[key]) && sameCell(now[key], left[key] as Cell));
+  if (!same) return refuse(UNSORTABLE, "changed");
+  const raw: Record<string, unknown> = {};
+  for (const [key, cell] of Object.entries(was)) {
+    const p = parseAddr(key);
+    if (!p || !inRange(g, p.r, p.c)) return refuse(`${JSON.stringify(key)} isn't a cell of the rows sorted, ${rangeText(g)}.`);
+    raw[key] = whole(cell);
+  }
+  // The sort this takes back, when `seen` is the count that sort made: together they leave no trace (movesSince).
+  const sort = moveNumbered(sheet.moves, seen);
+  const g0 = rangeOf(range);
+  const back = sort && "to" in sort && sort.at === g0.r1 && sort.to === g0.r2 ? { back: seen as number } : {};
+  return { changes: checked(sheet, raw), move: { at: g.r1, to: g.r2, ...back }, g };
+}
+
+/** Inserts `count` empty rows before row `row` (from 1). `at` is where they went (from 0). */
+export function insertingRows(sheet: Sheet, row: unknown, count: unknown, seen: unknown): Plan & { move: RowMove; at: number } {
+  const [from, n] = rowsOf(row, count, false);
+  const at = pointAfter(from, sinceSeen(sheet, seen));
+  const moved = movingRows(sheet.cells, at, n);
+  if ("problem" in moved) return refuse(moved.problem);
+  return { changes: moved.changes, move: { at, count: n }, at };
+}
+
+export const WRITTEN_IN = "Someone has written in the inserted rows since, so undo would delete that. Delete the rows yourself if they should go.";
+
+/** Deletes `count` rows from row `row` (from 1); with `ifEmpty` (an insert taken back), only while nothing is in them. `at` is where they were (from 0). */
+export function deletingRows(sheet: Sheet, row: unknown, count: unknown, seen: unknown, ifEmpty?: unknown): Plan & { move: RowMove; at: number; count: number } {
+  const [from, n] = rowsOf(row, count, true);
+  const g = rangeAfter({ r1: from, c1: 0, r2: from + n - 1, c2: 0 }, sinceSeen(sheet, seen)) ?? refuse(MOVED, "moved");
+  if (ifEmpty === true && Object.keys(inRows(sheet.cells, g.r1, g.r2)).length) return refuse(WRITTEN_IN, "changed");
+  const moved = movingRows(sheet.cells, g.r1, -n);
+  if ("problem" in moved) return refuse(moved.problem);
+  return { changes: moved.changes, move: { at: g.r1, count: -n }, at: g.r1, count: n };
+}
+
+/** A formula a delete changed for good, by its address before the delete: as putting the rows back alone leaves it (`now`), and as it was. */
+export type Mend = Record<string, { now: string; was: string }>;
+
+/** What deleting the `count` rows from `at` (from 0) takes away, for restoringRows to put back: their cells, and the formulas that read them. */
+export function deletedRows(cells: Cells, at: number, count: number): { gone: Cells; mend: Mend } {
+  const gone: Cells = {};
+  const mend: Mend = {};
+  for (const [key, cell] of Object.entries(cells)) {
+    const p = parseAddr(key);
+    if (!p) continue;
+    if (p.r >= at && p.r < at + count) gone[key] = cell;
+    else {
+      const now = rowsMoved(rowsMoved(cell.input, at, -count), at, count);
+      if (now !== cell.input) mend[key] = { now, was: cell.input };
+    }
+  }
+  return { gone, mend };
+}
+
+/**
+ * Takes a delete back: the `count` rows deleted at row `row` (from 1) go back in with their cells (`gone`), and each
+ * formula the delete changed (`mend`) reads them again, if it is still as the delete left it. Rows moved since the
+ * delete (`seen`: the count it answered) are followed: the rows go back between the rows they were between, and
+ * `gone` and `mend`, written before those moves, are read as if the rows had been there through them (withRows).
+ */
+export function restoringRows(sheet: Sheet, row: unknown, count: unknown, gone: unknown, mend: unknown, seen: unknown): Plan & { move: RowMove; at: number } {
+  const [from, n] = rowsOf(row, count, false);
+  const since = sinceSeen(sheet, seen);
+  if (!isRecord(gone) || !isRecord(mend)) return refuse("`gone` and `mend` are cells by address, as the delete answered them.");
+  // The moves since, as they would have been with the rows still there, and where the rows go back.
+  const { moves: through, at } = withRows(since, from, n);
+  if (at + n > MAX_ROWS) return refuse(`The ${n === 1 ? "row" : `${n} rows`} would go back past row ${MAX_ROWS}, where the sheet ends. Delete rows above first.`);
+  const moved = movingRows(sheet.cells, at, n);
+  if ("problem" in moved) return refuse(moved.problem);
+  const next = { ...sheet.cells };
+  applyChanges(next, moved.changes);
+  const raw: Record<string, unknown> = { ...moved.changes };
+  for (const [key, cell] of Object.entries(gone)) {
+    const p = parseAddr(key);
+    if (!p || p.r < from || p.r >= from + n || !isRecord(cell) || typeof cell.input !== "string") return refuse(`${JSON.stringify(key)} isn't a cell of the rows deleted.`);
+    raw[addr(at + p.r - from, p.c)] = whole({ ...cell, input: inputAfter(cell.input, through) });
+  }
+  for (const [key, m] of Object.entries(mend)) {
+    const p = parseAddr(key);
+    const to = p && (p.r < from || p.r >= from + n) ? rowAfter(p.r, through) : undefined;
+    if (!p || to === undefined || !isRecord(m) || typeof m.now !== "string" || typeof m.was !== "string") continue;
+    const there = addr(to, p.c);
+    if (next[there]?.input === inputAfter(m.now, through)) raw[there] = { ...(raw[there] as Change | undefined), input: inputAfter(m.was, through) };
+  }
+  // The delete this takes back, when `seen` is the count that delete made: together they leave no trace (movesSince).
+  const del = moveNumbered(sheet.moves, seen);
+  const back = del && !("to" in del) && del.at === from && del.count === -n ? { back: seen as number } : {};
+  return { changes: checked(sheet, raw), move: { at, count: n, ...back }, at };
 }
