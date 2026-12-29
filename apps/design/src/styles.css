@@ -151,7 +151,6 @@ body, .design-workspace { overflow: clip; }
 .design-workspace .panel .settings-section .design-actions { margin-top: 8px; }
 .design-workspace .panel .settings-section .field-named { padding-block: 8px; }
 .design-browser h3 { font-size: 13px; font-weight: 500; }
-.design-actions { align-items: center; flex-wrap: wrap; }
 .design-zoom .tb { min-width: 56px; }
 .design-tree, .design-tree ul { list-style: none; margin: 0; padding: 0; }
 .design-row {
@@ -168,7 +167,7 @@ body, .design-workspace { overflow: clip; }
 .design-row:is(:hover,:focus-visible) { background: var(--hover); }
 .design-row[aria-pressed="true"] { background: var(--pick); }
 .design-form, .design-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.design-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.design-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .design-import-info { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; }
 .design-import-info strong { color: var(--ink); font-weight: 500; }
 .design-import .field > textarea { font-family: var(--mono); field-sizing: fixed; max-height: 22dvh; overflow: auto; }

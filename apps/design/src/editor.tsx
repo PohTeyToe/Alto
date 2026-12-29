@@ -47,18 +47,24 @@ type Props = {
   pageScroll: React.RefObject<number>;
   layersOpen: boolean;
   showLayers: (open: boolean) => void;
-  worker: LiveWorker; state: State; selected?: Layer; select: (id?: string) => void; canEdit: boolean; me?: string;
+  worker: LiveWorker; state: State; selectedIds: string[]; select: (ids: string[]) => void; canEdit: boolean; me?: string;
   people: HerePerson[]; edit: (changes: Op[] | "undo" | "redo", revision?: number) => Promise<boolean>;
   run: (work: () => Promise<unknown>) => Promise<boolean>;
 };
-type Modal = "Design" | "Image" | "JSX" | "Preview" | "Code" | LibrarySection;
+type ModalState =
+  | { kind: "import-pages" }
+  | { kind: "image"; target?: Layer }
+  | { kind: "jsx"; code: string }
+  | { kind: "preview" }
+  | { kind: "code" }
+  | { kind: "library"; section: LibrarySection };
 const shapes = [
   { name: "Rectangle", icon: SquareIcon, width: 144, height: 96, borderRadius: 8 },
   { name: "Ellipse", icon: CircleIcon, width: 96, height: 96, borderRadius: "50%" },
   { name: "Line", icon: MinusSignIcon, width: "100%", height: 1, borderRadius: 0 },
 ];
 
-export function Editor({ importPages, views, pageScroll, layersOpen, showLayers, choose, manage, backup, worker, state, selected, select, canEdit, me, people, edit, run, children }: Props) {
+export function Editor({ importPages, views, pageScroll, layersOpen, showLayers, choose, manage, backup, worker, state, selectedIds, select, canEdit, me, people, edit, run, children }: Props) {
   useDrawing(state);
   const { doc } = state;
   const narrow = useNarrow();
@@ -68,26 +74,25 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
   const [rightWidth, setRight] = useState(296);
   const [hand, pan] = useState(false);
   const [space, hold] = useState(false);
-  const [extra, extend] = useState<string[]>([]);
-  const [imageTarget, targetImage] = useState<Layer>();
   const focusText = useRef<string>(undefined);
   const picked = useRef<string>(undefined);
-  const [modal, open] = useState<Modal>();
+  const [modal, open] = useState<ModalState>();
   const [focus, center] = useState<{ id: string }>();
   const [removing, remove] = useState<{ ids: string[]; revision: number }>();
-  const [jsx, setJsx] = useState("");
   const [busy, setBusy] = useState(false);
+  const all = layers(doc.boards);
+  const selected = selectedIds[0] ? all.find((n) => n.id === selectedIds[0]) : undefined;
   const current = selected && locate(doc, selected.id);
   const board = current?.board ?? doc.boards[0];
   const parent = selected && container(selected) ? selected : current?.parent ?? board;
-  const components = layers(doc.boards).filter((node) => node.component);
+  const components = all.filter((node) => node.component);
   const properties = !!selected && right;
   const split = width >= 1000;
   const left = layersOpen && (!properties || split);
   const leftRoom = left && !narrow ? Math.min(leftWidth, properties ? (width - 360) / 2 : width - 360) + 16 : 0;
   const rightRoom = properties && !narrow ? Math.min(rightWidth, width - leftRoom - 304) + 16 : 0;
-  const added = new Set(extra);
-  const others = current && added.size ? current.siblings.filter((n) => added.has(n.id) && n.id !== selected?.id) : [];
+  const extraIds = new Set(selectedIds.slice(1));
+  const others = current && extraIds.size ? current.siblings.filter((n) => extraIds.has(n.id) && n.id !== selected.id) : [];
   const chosen = selected ? [selected, ...others] : [];
   const ids = chosen.map((n) => n.id);
   const lock = current?.lock ?? others.find((n) => n.locked);
@@ -106,13 +111,11 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
     picked.current = id;
     if (multi && id && current?.siblings.some((n) => n.id === id)) {
       const list = ids.includes(id) ? ids.filter((other) => other !== id) : [id, ...ids];
-      select(list[0]);
-      extend(list.slice(1));
+      select(list);
       if (!list.length) showRight(false);
       return;
     }
-    extend([]);
-    select(id);
+    select(id ? [id] : []);
     if (id && inspectSelection) inspect(true);
     else if (!id || narrow) showRight(false);
   }
@@ -143,12 +146,13 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
     download(node.name + ".png", new Blob([Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))], { type: "image/png" }));
   }
   async function add(nodes: Layer[], into: string | null = parent?.id ?? null, ops: Op[] = []) {
+    const fromJsx = modal?.kind === "jsx";
     let target = nodes[0]!;
-    if (into === null && (target.kind !== "board" || (modal === "JSX" && nodes.length === 1))) {
+    if (into === null && (target.kind !== "board" || (fromJsx && nodes.length === 1))) {
       target = importedBoard(doc, nodes);
       ops.push({ type: "insert", node: target, parent: null });
     } else for (const node of nodes) ops.push({ type: "insert", node, parent: into });
-    if (modal === "JSX") apply(doc, ops);
+    if (fromJsx) apply(doc, ops);
     const saved = edit(ops, state.revision);
     if (target.frame) center({ id: target.id });
     pan(false);
@@ -158,8 +162,7 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
       if (picked.current === first.id) pick(selected?.id, properties);
       return false;
     }
-    if (modal === "Image" || modal === "JSX") close();
-    if (modal === "JSX") setJsx("");
+    if (modal?.kind === "image" || modal?.kind === "jsx") close();
     return true;
   }
   const create = (s: typeof sizes[number]) => void add([artboard(doc, s.name, s.width, s.height)], null);
@@ -175,21 +178,21 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
       }
     } else ops.reverse();
     if (await edit(ops)) {
-      if (ops[0]!.node.frame) center({ id: ops[0]!.node.id });
-      pick(ops[0]!.node.id);
-      extend(ops.slice(1).map((op) => op.node.id));
+      const duplicated = ops.map((op) => op.node.id);
+      if (ops[0]!.node.frame) center({ id: duplicated[0]! });
+      picked.current = duplicated[0];
+      select(duplicated);
+      if (!narrow) inspect(true);
+      else showRight(false);
     }
   }
   const askRemove = () => selected && !lock && remove({ ids, revision: state.revision });
-  function chooseImage(target?: Layer) {
-    targetImage(target);
-    open("Image");
-  }
-  const image = (file: File) => void run(async () => {
+  const chooseImage = (target?: Layer) => open({ kind: "image", target });
+  const image = (file: File, target?: Layer) => void run(async () => {
     const src = await pictureOf(file, { side: 1600, asIs: 170000, most: 290000 });
-    if (!imageTarget) return add([make("image", "Image", { src, text: file.name, style: { width: "100%", borderRadius: 12 } })]);
-    const fields = imageTarget.kind === "image" ? { src, text: file.name } : { fill: src };
-    if (await edit([{ type: "set", id: imageTarget.id, fields }], state.revision)) close();
+    if (!target) return add([make("image", "Image", { src, text: file.name, style: { width: "100%", borderRadius: 12 } })]);
+    const fields = target.kind === "image" ? { src, text: file.name } : { fill: src };
+    if (await edit([{ type: "set", id: target.id, fields }], state.revision)) close();
   });
   function insertItem(index: number) {
     const { kind, name, text, style, input } = items[index]!;
@@ -256,7 +259,7 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   });
-  const library = (section: LibrarySection) => { if (narrow) showLayers(false); open(section); };
+  const library = (section: LibrarySection) => { if (narrow) showLayers(false); open({ kind: "library", section }); };
   const presets = sizes.map((s) => <Item key={s.name} icon={s.icon} onSelect={() => create(s)}>{s.name}</Item>);
   const geometry = shapes.map((s, i) => <Item icon={s.icon} key={s.name} onSelect={() => shape(i)}>{s.name}</Item>);
   const insert = <Menu label="Insert" tip="Insert" trigger={<button type="button" className="ib" aria-label="Insert"><Icon name="plus" /></button>}>
@@ -268,9 +271,9 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
     <Sub label="Kit">{items.slice(2).map((item, i) => <Item key={item.kind} onSelect={() => insertItem(i + 2)}>{item.name}</Item>)}</Sub>
     {components.length > 0 && <Sub label="Instance">{components.map((node) => <Item key={node.id} onSelect={() => void add([make("instance", node.name, { source: node.id })])}>{node.name}</Item>)}</Sub>}
     <Line />
-    <Item onSelect={() => open("JSX")}>Insert JSX…</Item>
-    <Item onSelect={() => open("Design")}>Import pages…</Item>
-    <Item onSelect={() => open("Tokens")}>Tokens and data…</Item>
+    <Item onSelect={() => open({ kind: "jsx", code: "" })}>Insert JSX…</Item>
+    <Item onSelect={() => open({ kind: "import-pages" })}>Import pages…</Item>
+    <Item onSelect={() => open({ kind: "library", section: "Tokens" })}>Tokens and data…</Item>
   </Menu>;
 
   return <div className="design-workspace" data-tight={width - leftRoom - rightRoom < 685 || undefined} style={{ "--left-room": leftRoom + "px", "--right-room": rightRoom + "px" } as CSSProperties}>
@@ -278,9 +281,9 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
       <h2>{canEdit ? "Choose an artboard to start" : "No artboards yet"}</h2>
       {canEdit && <>
         <CreateTiles label="New artboard" tiles={sizes.map((s) => ({ label: s.name, icon: s.icon, color: s.color, sketch: s.sketch, onClick: () => create(s) }))} />
-        <button type="button" className="muted-btn" onClick={() => open("JSX")}>Insert JSX</button>
+        <button type="button" className="muted-btn" onClick={() => open({ kind: "jsx", code: "" })}>Insert JSX</button>
       </>}
-    </div> : <Canvas {...{ state, views, people, selected, edit, focus }} canEdit={canEdit} extra={others.map((n) => n.id)} hand={hand || space} left={leftRoom} right={rightRoom} select={(id, multi) => pick(id, !narrow, multi)} inspect={() => inspect(true)} />}
+    </div> : <Canvas {...{ state, views, people, selected, edit, focus }} canEdit={canEdit} extra={ids.slice(1)} hand={hand || space} left={leftRoom} right={rightRoom} select={(id, multi) => pick(id, !narrow, multi)} inspect={() => inspect(true)} />}
     <FileBar open={{ file: worker.id, people, canEdit, run, items: () => <Item icon={Download01Icon} onSelect={backup}>Download design</Item> }}
       left={<>
         {canEdit && (board || undo || redo) && <div className="pill design-history">
@@ -294,8 +297,8 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
       </>}
       right={board && <div className="pill">
         {selected && <IconButton icon="panel-right" label="Properties" shortcut="⌘I" on={properties} onClick={() => inspect(!properties)} />}
-        <IconButton icon="play" label="Preview" onClick={() => open("Preview")} />
-        <IconButton icon={SourceCodeIcon} label="Export code" onClick={() => open("Code")} />
+        <IconButton icon="play" label="Preview" onClick={() => open({ kind: "preview" })} />
+        <IconButton icon={SourceCodeIcon} label="Export code" onClick={() => open({ kind: "code" })} />
       </div>} />
     {board && <div className="pill design-tools" role="toolbar" aria-label="Canvas tools">
       <IconButton label="Select layers" icon={Cursor01Icon} on={!hand && !space} shortcut="V" onClick={() => pan(false)} />
@@ -314,19 +317,19 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
     {properties && selected && <Inspector key={selected.id} node={selected} doc={doc} edit={edit} select={reveal}
       selected={chosen} canEdit={canEdit} lock={lock} width={rightRoom ? rightRoom - 16 : 296} size={setRight}
       group={() => void group()} ungroup={() => void ungroup()} picture={() => chooseImage(selected)}
-      savePng={() => void run(png)} code={() => open("Code")} close={() => inspect(false)} duplicate={() => void copy()} remove={askRemove} library={library} />}
-    {canEdit && (modal === "Tokens" || modal === "Data" || modal === "Fonts") && <Library start={modal} doc={doc} node={selected} edit={edit} close={close} />}
-    {canEdit && modal === "Design" && <Dialog open onOpenChange={(v) => !v && close()} title="Import pages" about="Add a downloaded Design JSON file. Each page is added separately. Existing pages stay in place.">
+      savePng={() => void run(png)} code={() => open({ kind: "code" })} close={() => inspect(false)} duplicate={() => void copy()} remove={askRemove} library={library} />}
+    {canEdit && modal?.kind === "library" && <Library start={modal.section} doc={doc} node={selected} edit={edit} close={close} />}
+    {canEdit && modal?.kind === "import-pages" && <Dialog open onOpenChange={(v) => !v && close()} title="Import pages" about="Add a downloaded Design JSON file. Each page is added separately. Existing pages stay in place.">
       <FileInput label="Design JSON" accept={["application/json"]} value={[]} onChange={([file]) => {
         if (file && !busy) { setBusy(true); void importPages(file).then((ok) => { if (ok) close(); }).finally(() => setBusy(false)); }
       }} />
     </Dialog>}
-    {canEdit && modal === "Image" && <Dialog open onOpenChange={(v) => !v && close()} title={imageTarget ? "Replace image" : "Insert an image"}>
-      <FileInput label="Image" accept={["image/png", "image/webp", "image/jpeg", "image/gif"]} value={[]} onChange={([file]) => file && image(file)} />
+    {canEdit && modal?.kind === "image" && <Dialog open onOpenChange={(v) => !v && close()} title={modal.target ? "Replace image" : "Insert an image"}>
+      <FileInput label="Image" accept={["image/png", "image/webp", "image/jpeg", "image/gif"]} value={[]} onChange={([file]) => file && image(file, modal.target)} />
     </Dialog>}
-    {canEdit && modal === "JSX" && <Import doc={doc} parent={parent} jsx={jsx} change={setJsx} close={close} insert={(nodes, ops, separate) => add(nodes, separate ? null : parent?.id ?? null, ops)} />}
-    {board && modal === "Preview" && <Dialog open title={board.name} width={1490} onOpenChange={(v) => !v && close()}><Preview doc={doc} board={board} /></Dialog>}
-    {board && modal === "Code" && <Dialog open title="Export React" width={740} about={"Copy " + (selected ?? board).name + " or download the full " + board.name + " prototype with linked screens."} onOpenChange={(v) => !v && close()}
+    {canEdit && modal?.kind === "jsx" && <Import doc={doc} parent={parent} jsx={modal.code} change={(code) => open({ kind: "jsx", code })} close={close} insert={(nodes, ops, separate) => add(nodes, separate ? null : parent?.id ?? null, ops)} />}
+    {board && modal?.kind === "preview" && <Dialog open title={board.name} width={1490} onOpenChange={(v) => !v && close()}><Preview doc={doc} board={board} /></Dialog>}
+    {board && modal?.kind === "code" && <Dialog open title="Export React" width={740} about={"Copy " + (selected ?? board).name + " or download the full " + board.name + " prototype with linked screens."} onOpenChange={(v) => !v && close()}
       foot={<><button type="button" className="outline-btn" onClick={() => void run(png)}>Download PNG</button><button type="button" className="solid-btn" disabled={busy} onClick={() => {
         setBusy(true);
         void run(() => buildApp(doc, board)).finally(() => setBusy(false));
