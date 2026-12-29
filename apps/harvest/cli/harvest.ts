@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// harvest: post an idea or feedback to a Harvest file (apps/harvest), from a coding agent mid-work, and triage what's
+// harvest: post an idea or feedback to a Harvest file, from a coding agent mid-work, and triage what's
 // there. It signs in as the Alto CLI does and calls the file's MCP tools (post, list, mark): Harvest has no URL that
 // takes posts without a sign-in (AUI-540).
 //
@@ -10,7 +10,7 @@
 //   harvest mark <id> <status> [--note "<why>"] [--link <url|KEY>]... [--until <when>]
 //   harvest login <link>              the file to post to (its link from Share in Alto, or its address), signed in
 //
-// The sign-in is the Alto CLI's (packages/cli/src/auth.ts, the Board CLI's too): a device login with the
+// The sign-in is the Alto CLI's (the Board CLI's too): a device login with the
 // file's host, kept in ~/.config/aui/credentials, and an app token for the file, cached in ~/.config/alto/tokens.json.
 // In Alto cloud one sign-in serves every app, so a machine whose Board CLI is signed in is signed in here; on a
 // personal host the sign-in is for Harvest alone (AUI-522). Only `harvest login` starts a device login, and only at a
@@ -22,7 +22,7 @@
 // date), as do --since and --changed-since, but for 30m, 2h, 3d or 1w, which go as the one time they mean when the list
 // starts (every page has the same cutoff); Harvest's own checks and words answer them.
 //
-// Installed as one file: `pnpm app publish harvest` ships dist/harvest.mjs (vite.config.ts builds it) beside Harvest's DID
+// Installed as one file: `pnpm app publish harvest` ships dist/harvest.mjs (the CLI's Vite config builds it) beside Harvest's DID
 // document (manifest alto.cli), and the page's footer shows the line that downloads it to ~/.local/bin and runs
 // `harvest login <the file's address>` (alto.cliLine). From a checkout: `pnpm exec vite build -c apps/harvest/cli/vite.config.ts`,
 // then run apps/harvest/cli/dist/harvest.mjs.
@@ -41,7 +41,7 @@ import { MAX_BYTES, SOURCES, STATES, type Listed } from "../backend/src/model.ts
 const CALLER = { name: "harvest", version: pkg.version };
 const STATUSES = STATES.join(" ");
 const COMMANDS = ["list", "show", "mark", "login"];
-/** Harvest's app, by its DIDs before and after its move (apps/harvest/manifest.json): the one app `harvest login` takes a file of. */
+/** Harvest's app, by its DIDs before and after its move (its manifest): the one app `harvest login` takes a file of. */
 const HARVEST_APPS = ["did:web:appos.assistant-ui.workers.dev:apps:harvest", "did:web:alto-os.com:apps:harvest"];
 const ID = /^[A-Za-z0-9_-]{6,64}$/;
 const USAGE = `usage:

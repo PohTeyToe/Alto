@@ -12,7 +12,7 @@
 //                                                      owner, editor: a new item, as `harvest "<text>" --card` posts one,
 //                                                      with where it came from as the caller says (the CLI finds it);
 //                                                      with a key (an error or perf case's), the item of that source and
-//                                                      key is updated in place instead, if there is one (items.ts upsert)
+//                                                      key is updated in place instead, if there is one (upsert)
 //           list { id?, status?, source?, key?, card?, since?, changedSince?, before? }
 //                                                      anyone on the file: newest first, each text whole; a page holds
 //                                                      what fits in LIST_CHARS, and `next` passed as `before` goes on
@@ -26,17 +26,17 @@
 //                    "harvest"), and `from`, the status before
 //
 //   State   { head }  when the file last changed (ms; one more than before when two changes share a millisecond): it
-//                     moves with every change, and the page reads again over REST when it does (main.tsx)
+//                     moves with every change, and the page reads again over REST when it does
 //
 // One statewire host serves both (@alto-os/sdk/statewire's statewireFile, as the baseline app's): one instance, the file,
-// whose commands post and mark as the caller. The items live in the file's SQLite (items.ts).
+// whose commands post and mark as the caller. The items live in the file's SQLite.
 // Events live there too (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts or
 // upgrades. A post or a mark names its caller (`by`), so the MCP session that made it doesn't hear it back.
 // A change made while this server isn't built (it is built on the file's first request to /sw or /mcp, and a restart
 // or an upgrade starts the file without it), a migration's too, goes into the file's SQLite as the server keeps its
 // events, and the server has it once it starts (fileEvents).
 //
-// Hooks come from "react", which this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's
+// Hooks come from "react", which this package's build and `pnpm app:stub` read as tap's
 // react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { useEffect } from "react";
@@ -46,7 +46,7 @@ import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import type { Items } from "./items";
 import { IN_PROGRESS_MS, MAX_BYTES, MAX_TEXT_BYTES, PREVIEW_CHARS, SEVERITIES, SOURCES, STATES, isKey, isSource, originOf, parseFacts, parseMark, type Facts, type From, type Mark, type Source } from "./model";
 
-/** The file as the MCP server reads and writes it. Harvest (index.ts) gives it. */
+/** The file as the MCP server reads and writes it. Harvest gives it. */
 export interface HarvestFile {
   items: Items;
   /** The file's events, `posted` and `marked` (@alto-os/sdk/statewire's fileEvents): every change through any door raises one. */
@@ -57,7 +57,7 @@ export interface HarvestFile {
    * and whether it is new.
    */
   add(post: { text: string; from: From; source?: Source; key?: string; facts?: Facts; mark?: Omit<Mark, "at"> }, by: StatewireHost.Caller): { id: string; created: boolean };
-  /** An agent's triage (items.ts Items.mark), and raises `marked`, with `by`. false when there is no such item. */
+  /** An agent's triage (Items.mark), and raises `marked`, with `by`. false when there is no such item. */
   mark(id: string, mark: Omit<Mark, "at">, by: StatewireHost.Caller): boolean;
   /** Each change, through any door: a new item, a status change, a return to New. Returns the function that stops it. */
   onChange(listener: () => void): () => void;

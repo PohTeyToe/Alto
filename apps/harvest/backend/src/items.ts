@@ -257,7 +257,7 @@ export class Items {
     return rows.length === LISTED_ROWS ? { items, next: Number(rows[rows.length - 1]!.seq) } : { items };
   }
 
-  /** One item as an agent lists it, its text's first `chars` (the `posted` event's payload, mcp.ts). */
+  /** One item as an agent lists it, its text's first `chars` (the `posted` event's payload). */
   listedOne(id: string, chars: number): Listed | undefined {
     const [row] = this.#sql(`SELECT ${COLUMNS}, substr(text, 1, ?) AS text FROM items WHERE id = ?`, chars, id);
     return row && listedOf(row);
