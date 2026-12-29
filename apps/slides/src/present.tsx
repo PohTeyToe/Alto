@@ -1,0 +1,123 @@
+// Slide renderer with overflow detection and fullscreen presenter with keyboard/click navigation and Wake Lock.
+import { Button, cn } from "alto-ui";
+import { Markdown } from "alto-ui/markdown";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { isTitle, titleOf } from "../shared/deck";
+import { slideAfter } from "./merge";
+
+/** One slide at whatever width its box has: its type is sized to the box (styles.css, `cqw`), so it reads the same small and full. */
+export function Slide({ text, onOverflow }: { text: string; onOverflow?: (overflows: boolean) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const b = box.current;
+    const content = body.current;
+    if (!onOverflow || !b || !content) return;
+    // A code block scrolls inside itself, so its long line never makes the slide wider.
+    const cutsCode = () => [...content.querySelectorAll("pre")].some((pre) => pre.scrollWidth > pre.clientWidth);
+    const measure = () =>
+      onOverflow(b.scrollWidth > b.clientWidth || content.scrollHeight > b.clientHeight + 1 || cutsCode());
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(b);
+    observer.observe(content);
+    // An image that loads after the slide is drawn makes it longer with no render of its own.
+    content.addEventListener("load", measure, true);
+    return () => {
+      observer.disconnect();
+      content.removeEventListener("load", measure, true);
+    };
+  }, [text, onOverflow]);
+  return (
+    <div ref={box} className={cn("slide", isTitle(text) && "slide-title")}>
+      <div ref={body} className="slide-body">
+        <Markdown text={text} />
+      </div>
+    </div>
+  );
+}
+
+/** The slides, one after another, filling the frame. Arrows, Space, Page Up and Down, Home, End; a tap on the left third goes back. */
+export function Present({ slides, start, onExit }: { slides: string[]; start: number; onExit: (at: number) => void }) {
+  const [{ slides: before, at }, setPosition] = useState({ slides, at: start });
+  const stage = useRef<HTMLDivElement>(null);
+  const last = slides.length - 1;
+  const now = Math.min(at, last);
+  const go = (to: number) => setPosition({ slides, at: Math.max(0, Math.min(to, last)) });
+
+  // Someone changed the deck: the slide shown stays, whatever its number is now.
+  if (slides !== before) go(slideAfter(before, slides, at));
+
+  useEffect(() => stage.current?.focus(), []);
+  // The screen stays on while presenting. The browser may say no (a low battery); presenting goes on without it. It
+  // lets go of the lock while the page is hidden, so coming back takes it again.
+  useEffect(() => {
+    let lock: WakeLockSentinel | undefined;
+    let gone = false;
+    const request = () => {
+      if (document.visibilityState !== "visible" || (lock && !lock.released)) return;
+      void navigator.wakeLock
+        ?.request("screen")
+        .then((l) => (gone ? void l.release() : (lock = l)))
+        .catch(() => {});
+    };
+    request();
+    document.addEventListener("visibilitychange", request);
+    return () => {
+      gone = true;
+      document.removeEventListener("visibilitychange", request);
+      void lock?.release();
+    };
+  }, []);
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Enter and Space on the Exit button press it.
+    if (e.target !== e.currentTarget && (e.key === "Enter" || e.key === " ")) return;
+    const to: Record<string, number> = {
+      ArrowRight: now + 1,
+      ArrowDown: now + 1,
+      PageDown: now + 1,
+      " ": e.shiftKey ? now - 1 : now + 1,
+      Enter: now + 1,
+      n: now + 1,
+      ArrowLeft: now - 1,
+      ArrowUp: now - 1,
+      PageUp: now - 1,
+      Backspace: now - 1,
+      p: now - 1,
+      Home: 0,
+      End: last,
+    };
+    if (e.key === "Escape") onExit(now);
+    else if (e.key in to) go(to[e.key]!);
+    else return;
+    e.preventDefault();
+  }
+
+  function onClick(e: MouseEvent<HTMLDivElement>) {
+    // A link or a control on the slide does its own thing; a click on the slide itself moves on.
+    if ((e.target as Element).closest("a, button, input, select, textarea, summary, label")) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    go(e.clientX - box.left < box.width / 3 ? now - 1 : now + 1);
+  }
+
+  const title = titleOf(slides[now] ?? "");
+  return (
+    <div ref={stage} tabIndex={-1} onKeyDown={onKeyDown} className="fixed inset-0 z-50 flex items-center justify-center bg-black outline-none" role="region" aria-label="Presenting">
+      <div className="present-box" onClick={onClick}>
+        <Slide key={now} text={slides[now] ?? ""} />
+      </div>
+      <p className="sr-only" aria-live="polite">
+        Slide {now + 1} of {slides.length}
+        {title ? `: ${title}` : ""}
+      </p>
+      <span aria-hidden className="pointer-events-none absolute right-4 bottom-3 font-mono text-meta text-white/50 tabular-nums">
+        {now + 1} / {slides.length}
+      </span>
+      <Button variant="ghost" className="absolute top-2 right-2 h-11 text-white/50 hover:bg-white/10 hover:text-white focus-visible:text-white" onClick={() => onExit(now)}>
+        Exit
+      </Button>
+    </div>
+  );
+}
