@@ -42,6 +42,8 @@ export interface MintApp {
   deployments: number;
   /** When it was unlisted (unlist): off the store's catalog, its feed empty. None while it is listed. */
   unlisted?: number;
+  /** Alto took it down, or the whole store. */
+  down?: true;
   /** It as visitors of the store see it. None while they don't: never in production, unlisted, or taken down. */
   shown?: ShownApp;
 }

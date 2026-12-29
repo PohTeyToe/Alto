@@ -1134,6 +1134,7 @@ export class MintStore extends DurableObject<MintEnv> {
       production: d ? { ...d, promoted: current.at, links: this.#links(row.slug, d.hash) } : null,
       deployments: n,
       ...(row.unlisted ? { unlisted: row.unlisted } : {}),
+      ...(this.#isDown(row) ? { down: true as const } : {}),
       ...(shown ? { shown } : {}),
     };
   }

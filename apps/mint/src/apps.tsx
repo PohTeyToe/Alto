@@ -94,6 +94,8 @@ function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app
   const list = detail?.deployments ?? [];
   const history = detail?.promotions ?? [];
   const live = list.find((d) => d.id === detail?.app.production?.id);
+  /** Nobody gets it now: Alto took it down, or it is unlisted. */
+  const off = app.down || !!app.unlisted;
   /** A build that went out again has the contents of the one it came from. */
   const same = (d: Deployment) => !!live && (d.rollbackOf ?? d.id) === (live.rollbackOf ?? live.id);
   const few = all ? list : list.filter((d, i) => i < FEW || d === live);
@@ -144,9 +146,9 @@ function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app
               {name}
             </button>
           </strong>
-          <span>{app.unlisted ? "Unlisted" : app.production ? `${app.production.version} is live` : "Not live yet"}</span>
+          <span>{app.down ? "Taken down by Alto" : app.unlisted ? "Unlisted" : app.production ? `${app.production.version} is live` : "Not live yet"}</span>
         </span>
-        {app.production && !app.unlisted && (
+        {app.production && !off && (
           <Menu label={`More for ${name}`} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
             <Item icon={ViewOffSlashIcon} danger onSelect={unlist}>
               Unlist
@@ -157,7 +159,12 @@ function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app
       </div>
       <Fold id={`builds-${slug}`} open={open}>
         <div className="app-in">
-          {app.unlisted && (
+          {app.down && (
+            <Notice tone="warning" title={`Alto took down ${name}`}>
+              Nobody can get it from your store, and no build of it can go live. Write to contact@assistant-ui.com if you think that is a mistake.
+            </Notice>
+          )}
+          {!app.down && app.unlisted && (
             <Notice title={`Unlisted since ${day(app.unlisted)}`} action={{ label: "List again", run: () => void run("relist", {}, `${name} is in your store again`, `${name} wasn't listed again`) }}>
               Visitors don't see it. People who have it keep the build they run.
             </Notice>
@@ -175,9 +182,9 @@ function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app
                     <Build
                       key={d.id}
                       d={d}
-                      state={d !== live ? undefined : app.unlisted ? "last" : "live"}
+                      state={d !== live ? undefined : off ? "last" : "live"}
                       again={!!d.rollbackOf}
-                      change={same(d) ? undefined : wasLive(d) ? "Go back" : "Put live"}
+                      change={app.down || same(d) ? undefined : wasLive(d) ? "Go back" : "Put live"}
                       onChange={() => change(d)}
                       say={say}
                     />
