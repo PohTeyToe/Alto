@@ -25,6 +25,8 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 export class PageFiles {
   readonly #worker: LiveWorker;
   readonly #held = new Map<string, Held>();
+  /** The reads under way: whoever asks meanwhile waits for the same one. */
+  readonly #reading = new Map<string, Promise<Blob>>();
   readonly #hear = new Set<() => void>();
 
   constructor(worker: LiveWorker) {
@@ -61,17 +63,25 @@ export class PageFiles {
     }
   }
 
-  /** Reads a file from the page, unless it is here or on its way. */
-  async read(media: Media): Promise<Blob | undefined> {
+  /** A file's bytes: here, on their way, or read from the page now, again after that failed. Rejects with why there are none, which `get` says too. One here that didn't upload is sent again. */
+  read(media: Media): Promise<Blob> {
     const held = this.#held.get(media.id);
-    if (held && !held.problem) return held.blob;
-    if (held?.blob) return void this.send(media.id);
+    if (held?.blob) {
+      if (held.problem) void this.send(media.id);
+      return Promise.resolve(held.blob);
+    }
+    let reading = this.#reading.get(media.id);
+    if (!reading) this.#reading.set(media.id, (reading = this.#load(media).finally(() => this.#reading.delete(media.id))));
+    return reading;
+  }
+  async #load(media: Media): Promise<Blob> {
     this.#set(media.id, {});
     try {
       for (let tries = 0; ; tries++) {
         const res = await this.#worker.fetch(`/media/${media.id}`).catch(() => undefined);
-        if (res?.ok) {
-          const blob = new Blob([await res.arrayBuffer()], { type: media.type });
+        const bytes = res?.ok ? await res.arrayBuffer().catch(() => undefined) : undefined;
+        if (bytes) {
+          const blob = new Blob([bytes], { type: media.type });
           this.#set(media.id, { blob, url: URL.createObjectURL(blob) });
           return blob;
         }
@@ -81,16 +91,22 @@ export class PageFiles {
         await wait(3000);
       }
     } catch (e) {
-      return void this.#set(media.id, { problem: errorText(e) });
+      this.#set(media.id, { problem: errorText(e) });
+      throw e;
     }
   }
 
-  /** The bytes of these files, put in another page's file: a copy of this one's. */
-  async copyTo(other: LiveWorker, files: Media[]): Promise<void> {
-    for (const media of files) {
-      const blob = await this.read(media);
-      if (blob) await upload(other, media.id, blob);
+  /** The bytes of these files, put in another page's file: a copy of this one's. Answers those that couldn't be. */
+  async copyTo(other: LiveWorker, files: Media[]): Promise<Media[]> {
+    const missing: Media[] = [];
+    for (const media of new Map(files.map((m) => [m.id, m])).values()) {
+      try {
+        await upload(other, media.id, await this.read(media));
+      } catch {
+        missing.push(media);
+      }
     }
+    return missing;
   }
 }
 
@@ -137,19 +153,22 @@ export function MediaBlock({ id, text, canEdit, place, onProblem }: { id: string
   /** What it is turned out not to play here. */
   const [plain, setPlain] = useState(false);
   const family = media?.type.split("/")[0];
+  // Why it didn't load is said on the block (held).
+  const show = () => void files.read(media!).catch(() => {});
   const kind = plain || !media ? "file" : family === "audio" ? "audio" : (family === "image" || family === "video") && media.w ? family : "file";
   useLayoutEffect(place);
   // A file that is only a row is read as it is downloaded.
   useEffect(() => {
     if (!media || kind === "file" || files.get(media.id)) return;
-    const near = new IntersectionObserver(([seen]) => seen!.isIntersecting && (near.disconnect(), void files.read(media)), { rootMargin: "600px" });
+    const near = new IntersectionObserver(([seen]) => seen!.isIntersecting && (near.disconnect(), show()), { rootMargin: "600px" });
     near.observe(box.current!);
     return () => near.disconnect();
   }, [media?.id, kind]);
 
   const save = async () => {
-    const blob = media && (held?.blob ?? (await files.read(media)));
-    if (!media || !blob) return onProblem((media && files.get(media.id)?.problem) || "This file isn't here any more.");
+    if (!media) return;
+    const blob = held?.blob ?? (await files.read(media).catch((e: unknown) => onProblem(errorText(e))));
+    if (!blob) return;
     const url = URL.createObjectURL(blob);
     Object.assign(document.createElement("a"), { href: url, download: media.name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -160,7 +179,7 @@ export function MediaBlock({ id, text, canEdit, place, onProblem }: { id: string
     <span className="media-state is-problem" role="alert">
       <span>{held.problem}</span>
       {media && (canEdit || !held.blob) && (
-        <button type="button" className="muted-btn" onClick={() => void files.read(media)}>
+        <button type="button" className="muted-btn" onClick={show}>
           Try again
         </button>
       )}

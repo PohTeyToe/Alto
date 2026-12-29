@@ -2759,7 +2759,9 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   const unsent = useRef(0);
   /** Its files that this person took away last, not brought back since. */
   const leaving = useRef(new Set<string>());
-  useEffect(() => alto.onRestart(() => !unsent.current && !unsaved.size), []);
+  /** One at a time: a second press while a copy is being made makes no second copy, and Alto doesn't restart the page meanwhile. */
+  const busy = useRef(false);
+  useEffect(() => alto.onRestart(() => !unsent.current && !unsaved.size && !busy.current), []);
 
   const settled = !!state || connection.degraded;
   useEffect(() => void (settled && onSettled()), [settled, onSettled]);
@@ -2809,8 +2811,6 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
     if (!file) throw new Error("This page isn't in your files yet. Save it first.");
     return file;
   }
-  /** One at a time: a second press while a copy is being made makes no second copy. */
-  const busy = useRef(false);
   const once = (work: () => Promise<unknown>) => {
     if (busy.current) return;
     busy.current = true;
@@ -2829,9 +2829,11 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
     once(async () => {
       readEdit(edit, emptyPage());
       const { id } = await alto.liveWorkers.create("Pages");
+      // A copy's pictures and files are its own. They go first: one that is cut short is an empty page, not a copy that looks whole.
+      const missing = media.length ? await files.copyTo(await alto.liveWorkers.open(id), media) : [];
       await change(id, edit);
-      // A copy's pictures and files are its own.
-      if (media.length) await files.copyTo(await alto.liveWorkers.open(id), media);
+      // The copy isn't opened then: this would be said behind it.
+      if (missing.length) throw new Error(`The copy lacks ${missing.length === 1 ? missing[0]!.name : `${missing.length} files (${missing.map((m) => m.name).join(", ")})`}. Keep this page: the rest is in “${edit.title}”, in your files.`);
       const made = (await alto.files.list()).find((f) => f.actor === id);
       if (!made) throw new Error(`${edit.title || "The page"} was made, but didn't open. Find it in your files.`);
       await alto.files.open(made.address);

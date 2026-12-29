@@ -37,8 +37,8 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   there from the "/" menu, pasted, or let go over the page. The block says what
   its file is; the bytes are the page's own (`backend/src/media.ts`), at most
   100 MB each, uploaded and kept in parts of 1 MB. One no block shows any more is
-  deleted after a week, so Undo brings it back until then. Duplicate copies them;
-  a block pasted into another page has no bytes there, and says so.
+  deleted after a week, so Undo brings it back until then. Duplicate copies them,
+  and says which it couldn't; a block pasted into another page has no bytes there, and says so.
 - **Comments** are beside the page, not in it (`src/comments.tsx`): about some
   words, which stay marked, or a whole block, in threads with replies and
   reactions.
