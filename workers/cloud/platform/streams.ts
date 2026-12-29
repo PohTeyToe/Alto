@@ -3,7 +3,7 @@
 // keeps the cuts by person.
 
 /** Whether an answer is an event stream: the answers endable() can end. */
-export function isStream(res: Response): boolean {
+function isStream(res: Response): boolean {
   return !!res.body && (res.headers.get("content-type") ?? "").includes("text/event-stream");
 }
 

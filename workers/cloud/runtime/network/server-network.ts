@@ -7,7 +7,7 @@
 import { addedHosts } from "../../../../packages/app-bundle/src/swbn/network.ts";
 
 type Network = "public" | string[];
-export interface NetworkKv {
+interface NetworkKv {
   get<T>(key: string): T | undefined;
   put(key: string, value: unknown): void;
   delete(key: string): boolean;
