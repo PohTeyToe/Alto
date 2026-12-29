@@ -11,7 +11,8 @@ import { SandboxError } from "@assistant-ui/pinboard/sandbox";
 import { ALTOD, altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { DEFAULT_STORAGE_MB, checkBoxes, type BoxLimits } from "./files.ts";
-import { closeAfterFailure, createAltod, DEFAULT_LIMITS, printable } from "./server.ts";
+import { printable } from "./log.ts";
+import { closeAfterFailure, createAltod, DEFAULT_LIMITS } from "./server.ts";
 import { checkPlace, databaseExists, openStore, storePath, waitForCreation } from "./store.ts";
 import { cleanText } from "../../protocol/src/shown-name.ts";
 
