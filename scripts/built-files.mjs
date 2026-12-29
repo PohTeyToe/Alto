@@ -69,7 +69,7 @@ async function each(items, n, work) {
 
 /**
  * The hashed files of the build in `dist`, by the path they're served at (their key in the bucket). Not their compressed
- * copies (scripts/brotli.ts): a version answers with its own, and another's file comes from here as it is.
+ * copies (scripts/build/brotli.ts): a version answers with its own, and another's file comes from here as it is.
  */
 export function builtFiles(dist) {
   return ["assets", "explore/assets"].flatMap((dir) => readdirSync(join(dist, dir)).filter((name) => !name.endsWith(".br")).map((name) => `${dir}/${name}`)).map((key) => {

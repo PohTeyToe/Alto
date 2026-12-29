@@ -499,7 +499,7 @@ function extractShellLinks(html: string, dir = "/"): string | undefined {
   const links: string[] = [];
   const seen = new Set<string>();
   for (const m of html.matchAll(/<[^>]*\b(?:href|src)="(\/[^"]+\.(?:css|js))"[^>]*>/g)) {
-    // One the page itself preloads with its integrity (scripts/react-runtime.ts): asked for without it here, the browser refuses the page's own.
+    // One the page itself preloads with its integrity (scripts/build/react-runtime.ts): asked for without it here, the browser refuses the page's own.
     if (!m[1]!.startsWith(`${dir}assets/`) || /\bintegrity=/.test(m[0])) continue;
     const asset = m[1]!;
     if (seen.has(asset)) continue;
@@ -1441,7 +1441,7 @@ async function keptFile(request: Request, env: Env, pathname: string): Promise<R
 }
 
 /**
- * One of the shell's scripts or styles as the build compressed it (scripts/brotli.ts), for a browser that takes Brotli.
+ * One of the shell's scripts or styles as the build compressed it (scripts/build/brotli.ts), for a browser that takes Brotli.
  * Any other request, a Range's too, gets the file itself, which Cloudflare compresses.
  */
 async function squeezedFile(request: Request, env: Env, pathname: string): Promise<Response | undefined> {

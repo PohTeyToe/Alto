@@ -11,7 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { build, type InlineConfig, type Plugin } from "vite";
 import { linux } from "./linux/vite.ts";
 import { staticApp } from "../static-app.vite.ts";
-import { afterBuild } from "../../scripts/after-build.ts";
+import { afterBuild } from "../../scripts/build/after-build.ts";
 import { type BuiltinAssets, collectBuiltins, type LocalBuiltin, workbenchBuiltins } from "./builtins.ts";
 import { EXTENSION_HOST_PAGE, extensionHostPage } from "./workbench/extension-host-page.ts";
 
