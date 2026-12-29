@@ -20,7 +20,7 @@ import { instanceName, type InstanceTarget } from "./routing";
 import { declares, notDeclared } from "../../packages/app-bundle/src/swbn/manifest";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, trashExpired, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AgentGrants, PREFIX as AGENT_PREFIX, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
-import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "./oauth";
+import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "./identity/oauth/oauth";
 import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, backendModules, configVersion, isUnattached, noMethod } from "./runtime";

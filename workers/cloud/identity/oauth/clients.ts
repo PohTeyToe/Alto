@@ -1,11 +1,11 @@
-// The OAuth clients Alto knows (workers/cloud/oauth.ts): those that registered themselves (RFC 7591; kept once a consent
+// The OAuth clients Alto knows (workers/cloud/identity/oauth/oauth.ts): those that registered themselves (RFC 7591; kept once a consent
 // page used one, dropped after a day if none did), and Client ID Metadata Documents fetched lately (kept as their
 // Cache-Control says, within bounds). Three instances: "dcr" keeps the registrations, "cimd" the fetched documents,
 // and "device" keeps device authorizations instead (RFC 8628): what a CLI
 // asked for, by its device code's hash and by its user code, until the person decides on Alto's page and the CLI
 // collects its tokens, or it expires.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { OAUTH, newUserCode, type ClientInfo } from "../../oauth";
+import { OAUTH, newUserCode, type ClientInfo } from "./oauth";
 
 /** What a CLI asked for with the device grant, as the page shows it and the grant is made of it. */
 interface DeviceAsk {

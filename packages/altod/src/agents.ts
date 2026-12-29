@@ -37,7 +37,7 @@ const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const REQUEST_MS = 10 * 60_000;
 /** How long an approved one then waits for its agent, which asks every 2 seconds: as long as a shell's (signin.ts CODE_MS). No list shows it until then. */
 const CLAIM_MS = 60_000;
-/** A code's letters: none that reads as another, or makes a word (workers/cloud/oauth.ts newUserCode). */
+/** A code's letters: none that reads as another, or makes a word (workers/cloud/identity/oauth/oauth.ts newUserCode). */
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 const NO_REQUEST = "No sign-in is waiting here. Open the whole link your agent shows: it is good for 10 minutes.";
 

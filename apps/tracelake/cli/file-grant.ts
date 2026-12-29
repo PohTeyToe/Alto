@@ -27,7 +27,7 @@ import { join } from "node:path";
 import { unstoppable } from "../../../packages/cli/src/auth.ts";
 import { configDir, readJson, writeJson } from "../../../packages/cli/src/config.ts";
 
-/** Alto's own client for CLIs (workers/cloud/oauth.ts ALTO_CLIENTS). */
+/** Alto's own client for CLIs (workers/cloud/identity/oauth/oauth.ts ALTO_CLIENTS). */
 const CLI_CLIENT = "appos-cli";
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const RENEW_BEFORE_MS = 5 * 60_000;

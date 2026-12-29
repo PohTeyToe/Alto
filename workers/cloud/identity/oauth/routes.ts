@@ -48,7 +48,7 @@ import {
   type ClientInfo,
   type ClientKind,
   type Via,
-} from "../../oauth";
+} from "./oauth";
 import { readJson, readRequestCapped } from "../../bodies";
 import { fileAt } from "../../drive";
 import { CLIENT_IP_HEADER } from "../../../../packages/protocol/src/cloud-headers";

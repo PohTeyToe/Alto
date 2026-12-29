@@ -37,7 +37,7 @@ import { UNCONFIRMED } from "../cloud/auth";
 import { splitAddress } from "./src/shell/tabs/navigation/addresses";
 import { CLOUD, parseLiveWorkerId } from "./src/lib/live-workers/model";
 import { cookieOf } from "../cloud/cookies";
-import { parseResourcePath } from "../cloud/oauth";
+import { parseResourcePath } from "../cloud/identity/oauth/oauth";
 import { DISCORD_INVITE, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordFinishError } from "../cloud/discord";
 
 export const DISCORD_START = "/api/auth/discord/start";

@@ -19,7 +19,7 @@
 // active (changed in the last 2 minutes).
 //
 // The sign-in is for this one file wherever its host offers that (the Alto cloud: file-grant.ts
-// and workers/cloud/oauth.ts): `tracelake login <address>` asks for the file's /api, prints the link and the
+// and workers/cloud/identity/oauth/oauth.ts): `tracelake login <address>` asks for the file's /api, prints the link and the
 // code to approve, and waits; the person approves on Alto's page from any device. Nothing else of theirs is reached:
 // no other file, and in this one only its /api. So an agent can sign in for its owner with no terminal and no browser.
 // It is kept in ~/.config/alto/files/, and the file is in ~/.config/tracelake/config.json ({ file, grant: "file" }:

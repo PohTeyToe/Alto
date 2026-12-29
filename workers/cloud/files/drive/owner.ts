@@ -64,7 +64,7 @@ export class Drive extends DurableObject<Env> {
       return d ? { ...d, ...(path ? { path } : {}) } : null;
     });
   }
-  /** The file a URL path reaches and the path inside it (drive.ts locate): a resource an agent names (workers/cloud/oauth.ts). */
+  /** The file a URL path reaches and the path inside it (drive.ts locate): a resource an agent names (workers/cloud/identity/oauth/oauth.ts). */
   locate(segments: string[]) {
     return this.#tree.locate(segments) ?? null;
   }

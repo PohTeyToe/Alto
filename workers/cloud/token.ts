@@ -23,7 +23,7 @@
 // comes from a shell origin, a CLI's from no browser at all (routing.ts checkShell).
 import { cleanText } from "../dashboard/src/lib/shown-name.ts";
 import { toBase64Url, fromBase64 } from "../../packages/app-bundle/src/swbn/keys.ts";
-import { OAUTH } from "./oauth.ts";
+import { OAUTH } from "./identity/oauth/oauth.ts";
 
 export const TOKEN_ISSUER = "alto-cloud";
 const TOKEN_TYPE = "alto-app+jwt";

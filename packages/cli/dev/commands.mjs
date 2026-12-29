@@ -1442,7 +1442,7 @@ const GIT_LOCK_REUSED_MS = 60 * 60_000;
 /** A lock with no pid yet (its helper died between creating it and writing it) is taken over past this. */
 const GIT_LOCK_BLANK_MS = 10_000;
 /**
- * The helper's client_id: Alto's own git client, built into its OAuth server (workers/cloud/oauth.ts, ALTO_CLIENTS), whose
+ * The helper's client_id: Alto's own git client, built into its OAuth server (workers/cloud/identity/oauth/oauth.ts, ALTO_CLIENTS), whose
  * redirect URI is http://127.0.0.1/callback at any port (RFC 8252 §7.3).
  */
 const GIT_CLIENT_ID = "alto-git"; // a grant made before the Alto rename refreshes as appos-git, the client_id it keeps

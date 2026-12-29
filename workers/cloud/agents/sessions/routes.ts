@@ -59,7 +59,7 @@ import { randomId } from "../../b64";
 import { fail, json } from "../../answers";
 import { jsonBody } from "../../runtime/requests";
 import { log } from "../../platform/log";
-import { formatSecret } from "../../oauth";
+import { formatSecret } from "../../identity/oauth/oauth";
 import { DESKTOP_APP } from "../../../../packages/protocol/src/cloud-headers";
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./protocol";

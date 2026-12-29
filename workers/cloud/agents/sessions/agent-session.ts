@@ -13,7 +13,7 @@
 import { appRunner, keptDid } from "../../did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { AgentView } from "../../agents";
-import type { ClientKind, Via } from "../../oauth";
+import type { ClientKind, Via } from "../../identity/oauth/oauth";
 import { textAnswer } from "../../connections";
 import { toRunner } from "../../runner-reset";
 import { ROOT } from "../../drive";

@@ -44,7 +44,7 @@ import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
 import { signInUnread, signInUnsure } from "./sign-in-state";
 import { parseGitAddress } from "./src/lib/address";
-import { parseResourcePath } from "../cloud/oauth";
+import { parseResourcePath } from "../cloud/identity/oauth/oauth";
 import { sessionOfPath } from "../cloud/agents/sessions/protocol";
 import { OAUTH_FRONT } from "../cloud/identity/oauth/routes";
 import { ipKey } from "../cloud/ip-key";
