@@ -692,11 +692,7 @@ body .chat-bubble {
   max-width: 1080px;
   margin-top: 20px;
 }
-.templates .carousel-row {
-  gap: 12px;
-}
-.templates .carousel-item {
-  flex-basis: calc((100% - 12px * (var(--show) - 1)) / var(--show));
+.template {
   aspect-ratio: 4 / 5;
   perspective: 1200px;
 }
@@ -769,15 +765,6 @@ body .chat-bubble {
 .flip-back > .solid-btn {
   justify-content: center;
   width: 100%;
-}
-@media (max-width: 720px) {
-  /* The next one shows at the edge, for a finger to swipe to. */
-  .templates .carousel-item {
-    flex-basis: min(78%, 280px);
-  }
-  .templates .carousel > .ib {
-    display: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .flip {

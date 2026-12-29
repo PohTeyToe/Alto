@@ -29,6 +29,15 @@
   flex: 0 0 calc((100% - 8px * (var(--show) - 1)) / var(--show));
   min-width: 0;
 }
+/* One at a time on a narrow page: the next one shows at the edge, for a finger to swipe to. */
+@media (max-width: 720px) {
+  .is-one > .carousel-view > .carousel-row > .carousel-item {
+    flex-basis: min(78%, 280px);
+  }
+  .carousel.is-one > .ib {
+    display: none;
+  }
+}
 /* Large cards, one to the column, and the buttons on the column's edges, each there only while it leads somewhere.
    `--edge` is how far the row runs past the column at each side, as on a phone, where it goes to the screen's own edges and the cards beside this one show there. */
 .carousel.is-large {

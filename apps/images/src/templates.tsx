@@ -67,21 +67,23 @@ function Card({ template, turned, onTurn, onUse }: { template: Template; turned:
     requestAnimationFrame(() => (over ? back : front).current?.focus({ preventScroll: true }));
   };
   return (
-    <div className="flip" data-turned={turned || undefined} onKeyDown={(e) => turned && e.key === "Escape" && !e.defaultPrevented && turn(false)}>
-      <button ref={front} type="button" className="flip-front" inert={turned} onClick={() => turn(true)}>
-        <TemplateArt template={template} />
-        <span>{template.name}</span>
-      </button>
-      {/* A press beside its buttons turns it back. */}
-      <div className="flip-back" inert={!turned} style={{ "--tint": template.tint } as CSSProperties} onClick={(e) => !(e.target as Element).closest("button") && turn(false)}>
-        <div className="flip-head">
-          <h3>{template.name}</h3>
-          <IconButton icon={ArrowTurnBackwardIcon} label="Turn back" onClick={() => turn(false)} />
-        </div>
-        <p>{template.prompt}</p>
-        <button ref={back} type="button" className="solid-btn" onClick={onUse}>
-          Use this prompt
+    <div className="template">
+      <div className="flip" data-turned={turned || undefined} onKeyDown={(e) => turned && e.key === "Escape" && !e.defaultPrevented && turn(false)}>
+        <button ref={front} type="button" className="flip-front" inert={turned} onClick={() => turn(true)}>
+          <TemplateArt template={template} />
+          <span>{template.name}</span>
         </button>
+        {/* A press beside its buttons turns it back. */}
+        <div className="flip-back" inert={!turned} style={{ "--tint": template.tint } as CSSProperties} onClick={(e) => !(e.target as Element).closest("button") && turn(false)}>
+          <div className="flip-head">
+            <h3>{template.name}</h3>
+            <IconButton icon={ArrowTurnBackwardIcon} label="Turn back" onClick={() => turn(false)} />
+          </div>
+          <p>{template.prompt}</p>
+          <button ref={back} type="button" className="solid-btn" onClick={onUse}>
+            Use this prompt
+          </button>
+        </div>
       </div>
     </div>
   );
