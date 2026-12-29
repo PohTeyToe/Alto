@@ -66,7 +66,7 @@ Alto cloud keeps deleted files for **30 days**. You can put a file back even whe
 
 1. Open **Trash** in the sidebar, or the **Trash** tab in Library, and check the name and days remaining.
 2. Before you choose **Put back**, remember that **people who had access can open the file again**. Unexpired invite links can work again too. If the app schedules work, it can resume.
-3. Choose **Put back**. Look in the original folder in **Library**, or at the top of the location if the folder is gone. If another file took its name, look for a number after the name. An unnamed draft returns as a draft.
+3. Choose **Put back**. Look in its original folder in **Library**. If you deleted that folder, it comes back with the file, and its other files join it as you put them back. A file whose folder Alto no longer remembers goes to the top of the location. If another file took its name, look for a number after the name. An unnamed draft returns as a draft.
 4. [Check **Share**](03-sharing.md#stop-sharing). You’ll need to resend pending invitations. If the file was open to the web, it stays closed to the web.
 
 **Delete forever** in a file’s **…** menu and **Empty Trash** are permanent. They delete files for everyone. Check the list carefully. It can also include ended agent sessions.

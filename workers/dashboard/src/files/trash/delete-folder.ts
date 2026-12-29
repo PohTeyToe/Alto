@@ -1,5 +1,6 @@
 // A folder's Delete, from the sidebar and from Library: an empty one just goes. One that isn't asks first, with the files in it and
 // in its folders: the ticked ones go to Trash with it, and the others move to where the folder was.
+// Put back from Trash, a file brings its folder back (workers/cloud/files/drive/tree.ts).
 import { byName } from "alto-ui/files";
 import { CLOUD } from "../../lib/live-workers/model";
 import { sayWhile } from "../../lib/say";
@@ -27,7 +28,7 @@ export async function deleteFolder(id: string, ask: AskFolder, erase: Parameters
   const inside = new Map(going.map((d) => [d.id, d]));
   const files = tree.files.filter((f) => f.host === CLOUD && f.liveWorker && f.folder && inside.has(f.folder)).sort((a, b) => byName(a.title, b.title));
   const gone = async () => {
-    for (const d of going.reverse()) await driveChange({ op: "rmdir", id: d.id });
+    await driveChange({ op: "rmdir", id, all: true });
     notifyLiveFilesChanged();
   };
   if (!files.length && going.length === 1) return gone();

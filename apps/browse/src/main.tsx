@@ -1070,7 +1070,10 @@ function App() {
     },
     putBack: (files) =>
       void run(async () => {
-        await each(files, (t) => (made.current.ids.push(`file:${t.key}`), outOfTrash([t], () => alto.files.restore(t.key))));
+        const stayed: string[] = [];
+        await each(files, (t) => (made.current.ids.push(`file:${t.key}`), outOfTrash([t], () => alto.files.restore(t.key)).catch((e: unknown) => (stayed.push(t.title), Promise.reject(e))))).catch((e: unknown) => {
+          throw files.length > 1 ? new Error(`Still in Trash: ${stayed.join(", ")}. ${why(e)}`) : e;
+        });
         say(files.length > 1 ? `Put ${items(files.length)} back.` : `Put ${files[0]!.title} back.`);
       }, files.length > 1 ? "Couldn't put them all back." : `Couldn't put ${files[0]!.title} back.`),
     // Only what the person was shown goes.
