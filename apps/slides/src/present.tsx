@@ -1,7 +1,7 @@
 // Slide renderer with overflow detection and fullscreen presenter with keyboard/click navigation and Wake Lock.
 import { Button, cn } from "alto-ui";
 import { Markdown } from "alto-ui/markdown";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { isTitle, titleOf } from "../shared/deck";
 import { slideAfter } from "./merge";
 
@@ -49,10 +49,7 @@ export function Present({ slides, start, onExit }: { slides: string[]; start: nu
   // Someone changed the deck: the slide shown stays, whatever its number is now.
   if (slides !== before) go(slideAfter(before, slides, at));
 
-  // Replacing a focused link leaves focus on the body, outside the presenter's key handler.
-  useLayoutEffect(() => {
-    if (document.activeElement === document.body) stage.current?.focus();
-  }, [now, text]);
+  useEffect(() => stage.current?.focus(), []);
   // The screen stays on while presenting. The browser may say no (a low battery); presenting goes on without it. It
   // lets go of the lock while the page is hidden, so coming back takes it again.
   useEffect(() => {
@@ -74,10 +71,12 @@ export function Present({ slides, start, onExit }: { slides: string[]; start: nu
     };
   }, []);
 
-  function onKeyDown(e: KeyboardEvent) {
+  // The keys are the document's while presenting: a focused link that somebody's edit takes away leaves the focus on
+  // the body, at once or when the slide is drawn again later, and the keys go on.
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    // Enter and Space on the Exit button press it.
-    if (e.target !== e.currentTarget && (e.key === "Enter" || e.key === " ")) return;
+    // Enter and Space on a link or the Exit button press it.
+    if (e.target !== stage.current && e.target !== document.body && (e.key === "Enter" || e.key === " ")) return;
     const to: Record<string, number> = {
       ArrowRight: now + 1,
       ArrowDown: now + 1,
@@ -97,7 +96,12 @@ export function Present({ slides, start, onExit }: { slides: string[]; start: nu
     else if (e.key in to) go(to[e.key]!);
     else return;
     e.preventDefault();
-  }
+  });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => onKeyDown(e);
+    document.addEventListener("keydown", listen);
+    return () => document.removeEventListener("keydown", listen);
+  }, []);
 
   function onClick(e: MouseEvent<HTMLDivElement>) {
     // A link or a control on the slide does its own thing; a click on the slide itself moves on.
@@ -108,7 +112,7 @@ export function Present({ slides, start, onExit }: { slides: string[]; start: nu
 
   const title = titleOf(text);
   return (
-    <div ref={stage} tabIndex={-1} onKeyDown={onKeyDown} className="fixed inset-0 z-50 flex items-center justify-center bg-black outline-none" role="region" aria-label="Presenting">
+    <div ref={stage} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-black outline-none" role="region" aria-label="Presenting">
       <div className="present-box" onClick={onClick}>
         <Slide key={now} text={text} />
       </div>
