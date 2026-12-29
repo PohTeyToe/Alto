@@ -109,7 +109,7 @@ interface Env {
   /**
    * The bucket alto-downloads, which macDownload hands out: desktop/ holds Alto for Mac's builds and the manifest that
    * names the newest, once it is released; agentbase/ keeps Agentbase's last build, which nothing updates any more.
-   * video/ holds the videos that are too large for the repository (siteVideo).
+   * video/ holds the videos that are too large for the repository (siteVideo), and whats-new/ what changed, day by day (whatsNewFile).
    */
   DOWNLOADS?: {
     get(key: string, options?: { range: { offset: number; length: number } }): Promise<{ body: ReadableStream; size: number; httpEtag: string; httpMetadata?: { contentType?: string }; json<T>(): Promise<T> } | null>;
@@ -1335,6 +1335,20 @@ async function siteVideo(request: Request, env: Env, key: string): Promise<Respo
   return object ? new Response(object.body, { status: part ? 206 : 200, headers }) : notFound();
 }
 
+/** What's new's files (src/lib/whats-new.ts): the days, each of them, and the feed. */
+const WHATS_NEW_FILE = /^\/(whats-new\/(?:(?:index|\d{4}-\d\d-\d\d)\.json|feed\.xml))$/;
+
+/** GET or HEAD of one, for anyone, other sites too. They change without a release, today's every hour, so a browser asks each time. */
+async function whatsNewFile(request: Request, env: Env, key: string): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+  const object = await env.DOWNLOADS?.get(key);
+  if (!object) return new Response("Not found\n", { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (request.method === "HEAD") void object.body.cancel();
+  return new Response(request.method === "HEAD" ? null : object.body, {
+    headers: { "Content-Type": key.endsWith(".xml") ? "application/rss+xml; charset=utf-8" : "application/json", "Cache-Control": "no-cache", ETag: object.httpEtag, "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" },
+  });
+}
+
 /** The Mac apps people download, by their folder in the site and in the bucket: Alto, and Agentbase, whose place it takes. */
 const MAC_APPS: Record<string, string> = { desktop: "Alto", agentbase: "Agentbase" };
 /** /<folder>/<name>-mac.zip or .dmg, a build's own of either, or the manifest that names the newest (each app's src/release.ts). */
@@ -1475,6 +1489,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (video) return siteVideo(request, env, video);
   // Where the video was before, for a page loaded then.
   if (pathname === "/static/alto.mp4") return new Response(null, { status: 302, headers: { Location: ALTO_VIDEO, "Cache-Control": "no-store" } });
+  const whatsNew = WHATS_NEW_FILE.exec(pathname)?.[1];
+  if (whatsNew) return whatsNewFile(request, env, whatsNew);
   if (pathname.startsWith("/desktop/") || pathname.startsWith("/agentbase/")) return macDownload(request, env, pathname);
   // A CLI before 0.1.5 asks /alto-cli.json first but takes only a package named appos-cli: 404 sends it on to
   // /appos-cli.json, the same CLI under that name (packages/cli/scripts/site.mjs). Newer ones ask with ?names=alto-cli.
@@ -1622,7 +1638,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     res.headers.set("Access-Control-Allow-Origin", "*");
   } else if (pathname === "/robots.txt") {
     // Home itself and the icons, for the preview a site makes of a link to Alto (index.html og:image).
-    res = new Response("User-agent: *\nAllow: /$\nAllow: /icons/\nAllow: /explore\nAllow: /docs\nAllow: /mac\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    res = new Response("User-agent: *\nAllow: /$\nAllow: /icons/\nAllow: /explore\nAllow: /docs\nAllow: /mac\nAllow: /whats-new\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } else {
     res = await shellFile(request, env, ctx);
     // A top-level file this deploy doesn't have (/sitemap.xml, /AGENTS.md, /favicon.ico) is a 404, never the shell's page.

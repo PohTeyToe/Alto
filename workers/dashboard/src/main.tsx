@@ -76,6 +76,7 @@ const Explore = lazy(() => import("./pages/explore").then((m) => ({ default: m.E
 const StoreOpen = lazy(() => import("./pages/store-open").then((m) => ({ default: m.StoreOpen })));
 const BrowseOpen = lazy(() => import("./pages/browse-open").then((m) => ({ default: m.BrowseOpen })));
 const Trash = lazy(() => import("./pages/trash").then((m) => ({ default: m.Trash })));
+const WhatsNew = lazy(() => import("./pages/whats-new").then((m) => ({ default: m.WhatsNew })));
 
 /**
  * Alto itself failed. What it was goes in two steps, as the last words of a file are lost with a frame that is taken out at once.
@@ -292,6 +293,8 @@ function start() {
                 <Route path="library/:tab?" element={<BrowseOpen />} />
                 {/* The files the person deleted (src/pages/trash.tsx). Reserved too. */}
                 <Route path="trash" element={<Trash />} />
+                {/* What changed in Alto, day by day, for everyone (src/pages/whats-new.tsx). Reserved too. */}
+                <Route path="whats-new" element={<WhatsNew />} />
                 {/* What there is for Alto, for everyone, the docs, Alto for Mac, and the privacy policy and the terms (src/pages/explore.tsx). Reserved handles, as "agents" is. */}
                 <Route path="explore" element={<StoreOpen />} />
                 <Route path="mac" element={<Explore />} />

@@ -3,10 +3,10 @@
 import { cleanHandle } from "../lib/handles.ts";
 
 /** The first segments of the shell's own pages: every route of src/main.tsx's, in lower case. */
-export const SHELL_PAGES = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "chat", "dev", "settings", "accounts", "oauth", "dbcr", "admin"];
+export const SHELL_PAGES = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "whats-new", "chat", "dev", "settings", "accounts", "oauth", "dbcr", "admin"];
 
 /** Those of them that show someone signed out what is on the device: its boards (apps), the assistant, Settings and the lists. */
-const GUEST_PAGES = ["apps", "agents", "library", "trash", "docs", "chat", "dev", "settings", "accounts"];
+const GUEST_PAGES = ["apps", "agents", "library", "trash", "docs", "whats-new", "chat", "dev", "settings", "accounts"];
 
 /** Whether a path is one of GUEST_PAGES, or under it. */
 export const isGuestPage = (pathname: string): boolean => GUEST_PAGES.includes(pathname.split("/").find(Boolean)?.toLowerCase() ?? "");
@@ -39,7 +39,7 @@ export function handleAt(pathname: string): string | undefined {
  * the handles nobody can have (scripts/link-rule.mjs), and Alto for Mac's of a copy of what that prints:
  * never one that does something by its address alone (Settings, accounts, consent, a sign-in's way back, a dev build).
  */
-export const LINKED = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "chat"];
+export const LINKED = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "whats-new", "chat"];
 
 /** `value`, when it is a page of this shell's that a link may open: Home, one of LINKED, a person's page, or a file's address. */
 export function linkedPage(value: unknown): string | undefined {

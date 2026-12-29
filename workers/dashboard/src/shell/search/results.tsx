@@ -13,6 +13,7 @@ import { mine } from "../../lib/brought";
 import { firstPartyDids } from "../../../app-moves";
 import { DRAW_ENTRY, isExploreApp } from "../../lib/public-apps";
 import { useStorePlace } from "../../lib/store-role";
+import { WHATS_NEW_PATH } from "../../lib/whats-new";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
 import { openApp } from "../../files/opening/open-app";
 import { useLiveSessions } from "../../agents/sessions/file-agents";
@@ -150,6 +151,7 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
     typed ? [
       { key: "place:docs", group: "Help", name: DOCS_NAME, finds: `${DOCS_NAME}, Alto docs, help & docs, documentation guides support`, meta: "Guides for using Alto and building apps.", does: "Open", icon: "book-open-01", open: async () => ({ path: DOCS }) },
       { key: "place:troubleshooting", group: "Help", name: "Troubleshooting", finds: "Troubleshooting fix a problem", meta: "Find a missing file, check a save or get back into Alto.", does: "Open", icon: "help-circle", shows: { page: `${DOCS}/troubleshooting` }, open: async () => ({ path: `${DOCS}/troubleshooting` }) },
+      { key: "place:whats-new", group: "Help", name: "What's new", finds: "What's new, whats new changelog release notes updates", meta: `What changed in ${PRODUCT_NAME}, day by day.`, does: "Open", icon: "sparkles", open: async () => ({ path: WHATS_NEW_PATH }) },
       ...guides.filter((d) => d.slug !== "troubleshooting").map((d): Hit => ({ key: `guide:${d.slug}`, group: "Help", name: d.title, meta: d.summary, does: "Open", icon: "book-open-01", shows: { page: docPath(d) }, open: async () => ({ path: docPath(d) }) })),
     ] : [],
     sessions.map((s) => ({ key: `session:${s.id}`, group: "Agents", name: s.name, meta: "An agent session.", does: "Open", icon: "robot-01", open: async () => ({ path: `/agents/${s.id}` }) })),

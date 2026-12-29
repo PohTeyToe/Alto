@@ -10,7 +10,7 @@ import { signIn } from "../../account/sign-in/sign-in";
 import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
 import { SETTINGS_KEY, openSettings } from "../settings/open";
 import { openMore } from "../panels/more";
-import { WHATS_NEW } from "./whats-new";
+import { dayName, listDays, WHATS_NEW_PATH, type DayListed } from "../../lib/whats-new";
 import { PRODUCT_NAME, PRODUCT_VERSION, DISCORD, SOURCE, X } from "../../name";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { DiscordLogo, GithubLogo, XLogo } from "alto-ui/kit/logos";
@@ -77,6 +77,19 @@ const SOCIALS = [
 const web = <KitIcon name={LinkSquare02Icon} size={16} />;
 const leave = (href: string) => () => void window.open(href, "_blank", "noopener,noreferrer");
 
+/** The newest days as the menu last read them, so that it opens with them. */
+let newest: DayListed[] = [];
+/** The three newest things of What's new, for the menu. Without them it has See all alone. */
+function useNews() {
+  const [days, setDays] = useState(newest);
+  useEffect(() => {
+    let stale = false;
+    listDays().then((list) => ((newest = list.slice(0, 3)), !stale && setDays(newest)), () => {});
+    return () => void (stale = true);
+  }, []);
+  return days.flatMap((d) => d.themes.map((t) => ({ ...t, day: d.day }))).slice(0, 3);
+}
+
 /** Hands on Alto's address: a phone's own share sheet, or copied. */
 function invite() {
   const url = location.origin;
@@ -88,7 +101,7 @@ function invite() {
  * Alto's menu, the kit's account menu (apps/kit/src/examples/account-menu.tsx) with what Alto has: who is signed in, which leads
  * to their page (/<handle>, pages/person.tsx), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, which has the theme, Manage accounts,
  * which opens them in a dialog (account/identity/accounts.tsx), and Settings; then Help, a menu beside this one with what is
- * new (whats-new.ts), `help`'s rows and where else Alto is, GitHub, and Sign out. The page's corner opens it (AccountButton), and the
+ * new (lib/whats-new.ts), `help`'s rows and where else Alto is, GitHub, and Sign out. The page's corner opens it (AccountButton), and the
  * sidebar's foot (nav-sidebar.tsx).
  */
 export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: HelpRow[] }) {
@@ -100,6 +113,7 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
   const page = useRef<Promise<string | null>>(null);
   const inCloud = cloud.status === "signed-in";
   useEffect(() => void loadVideo().catch(() => {}), []);
+  const news = useNews();
   useEffect(() => {
     if (inCloud) (page.current = myHandle()).catch(() => {});
   }, [inCloud]);
@@ -143,8 +157,8 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
           label="What's new"
           end={`${PRODUCT_NAME} ${PRODUCT_VERSION}`}
           items={[
-            ...WHATS_NEW.map((n) => ({ label: n.label, end: n.day, onClick: () => void navigate(n.href) })),
-            { label: "Everything that changed", end: web, onClick: leave(`${SOURCE}/commits/main`) },
+            ...news.map((n) => ({ label: n.title, end: dayName(n.day, true), onClick: () => void navigate(n.href ?? `${WHATS_NEW_PATH}#${n.day}`) })),
+            { label: "See all", end: undefined, onClick: () => void navigate(WHATS_NEW_PATH) },
           ]}
         />
         <MenuSeparator />
