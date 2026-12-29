@@ -121,6 +121,12 @@ self.addEventListener("message", (event) => {
     filling ??= caches.open(CACHE).then(fill).finally(() => { filling = undefined; });
     event.waitUntil(filling.catch(() => {}));
   }
+  // The page of an app by itself says that it runs, for somebody signed in, and that the server answered for it and not
+  // this worker: a visit from before this worker was here to see it (the first one). From then on it opens without network too.
+  if (event.data?.type === "OWN_PAGE") {
+    const page = typeof event.data.page === "string" && ownPage(event.data.page) === event.data.page && LAZY.includes(event.data.page) ? event.data.page : undefined;
+    if (page) event.waitUntil(caches.open(GIVEN).then((given) => given.put(page, new Response(""))).catch(() => {}));
+  }
 });
 
 self.addEventListener("fetch", (event) => {

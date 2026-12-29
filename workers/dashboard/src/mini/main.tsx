@@ -6,7 +6,7 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./mini.css";
-import { type Account, appToken, loadAccount, onSignIn, useAccount } from "../account/session";
+import { type Account, accountNow, appToken, isUnread, loadAccount, onSignIn, signOutUnderWay, UNREAD_WORDS, useAccount } from "../account/session";
 import { early } from "../account/early";
 import { startOverForNextPerson } from "../account/identity/next-person";
 import { finishSignOut, watchSignOut } from "../account/sign-in/sign-out";
@@ -52,7 +52,8 @@ interface Open {
   page?: string;
 }
 /** What is in the app's place: one of them, so a message never stays over a file that was opened since. */
-type View = { open: Open } | { problem: string } | { none: true };
+/** `unread`: found while Alto couldn't say who is signed in. Once it can, it is looked for again; an open file stays. */
+type View = { open: Open } | { problem: string; unread?: true } | { none: true; unread?: true };
 
 /** Whether `was`, who was here last, is the one signed in now: what a frame started for them waits for. With nobody to ask (no network), it is them, as everywhere in Alto, unless another tab knows better by then. */
 const samePerson = (was: string): Promise<boolean> =>
@@ -111,10 +112,13 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
   // note (signing-out.ts): from then on nothing of theirs shows here, a page from a kept copy least of all.
   const noted = useSyncExternalStore(onNoted, () => signOutNoted()?.user);
   /** Alto can't be reached to say who is signed in. */
-  const away = account.status === "unavailable" && !!account.unreachable;
-  // For whom a file is looked for: who is signed in, or, with nobody to ask, who was here last (as the frame starts for them
-  // then, `known`): what this device has of the address is found without network too, and what it hasn't says so.
-  const seeker = somebody ?? (away && noted === undefined ? owner : undefined);
+  const away = isUnread(account);
+  // For whom a file is looked for: who is signed in, or, with nobody to ask, who was here last, as this device remembers it
+  // (personHere; the frame starts for them then, `known`): what this device has of the address is found without network
+  // too, and what it hasn't says so.
+  const seeker = somebody ?? (away && noted === undefined ? (personHere() ?? undefined) : undefined);
+  // What was found, or not, with nobody to ask says nothing once somebody is read: it is looked for again.
+  if (somebody && view && !("open" in view) && view.unread) setView(undefined);
   // No file known for them here: found, or made where the app makes its own. Its code comes only then.
   const looking = !view;
   useEffect(() => {
@@ -123,14 +127,15 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
     clearOthers(seeker);
     void import("./find")
       .then((m) => m.findFile(app, readAddress(app, location), turn > 0))
-      .then((found) => !gone && setView(found ? { open: found } : { none: true }))
+      .then((found) => !gone && setView(found ? { open: found } : { none: true, ...(!somebody && { unread: true }) }))
       .catch((e: unknown) => {
         if (gone) return;
         // What find.ts says itself of a link (NotOpened) is no fault to file.
         if (!(e as { said?: true }).said) fileShellError("open-failed", reportMessage(e));
-        setView({ problem: e instanceof Error ? e.message : String(e) });
+        setView({ problem: e instanceof Error ? e.message : String(e), ...(!somebody && { unread: true }) });
       });
     return () => void (gone = true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [looking, seeker, turn]);
   useEffect(() => {
     const other = (e: Event) => setView({ open: { id: (e as CustomEvent<string>).detail } });
@@ -146,7 +151,7 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
         {signedOut ? (
           <Says title={app.name} text={`Sign in to use ${app.name}. It keeps your files in your account.`} act="Sign in" onAct={signInHere} />
         ) : away && !seeker ? (
-          <Says title={app.name} text="Alto can't reach your account right now." act="Try again" onAct={() => void loadAccount(true)} />
+          <Says title={app.name} text={UNREAD_WORDS} act="Try again" onAct={() => void loadAccount(true)} />
         ) : view && "problem" in view ? (
           <Says title={`${app.name} can't open`} text={view.problem} act="Try again" onAct={() => (setTurn((n) => n + 1), setView(undefined))} other="Open Alto" onOther={openAlto} />
         ) : view && "none" in view ? (
@@ -349,6 +354,9 @@ function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open
 }
 
 function start() {
+  // Whether the server itself answered for this document: no worker did (the first visit, or a forced reload). Asked before
+  // anything registers one.
+  const served = !serviceWorkers()?.controller;
   backInTab();
   watchShellErrors();
   tellEntryTries();
@@ -376,7 +384,18 @@ function start() {
   // Once the app is there, or can't be: what nobody waits for.
   const later = () => {
     startUpdateChecks();
-    if (import.meta.env.PROD) void serviceWorkers()?.register("/sw.js", { scope: "/" }).then((r) => r.active?.postMessage({ type: "CACHE_LAZY" }), () => {});
+    const workers = import.meta.env.PROD ? serviceWorkers() : undefined;
+    if (!workers) return;
+    void workers.register("/sw.js", { scope: "/" }).catch(() => {});
+    // Once the worker is there, on the first visit too: it fetches what the page loads later, and hears that the server
+    // gave this page to somebody signed in (sw.js OWN_PAGE), so the next open needs no network. Only of a document the
+    // server answered (`served`): one from the worker's own copy never vouches for itself, or the server could not take
+    // the page away again. Not while nobody is signed in, or they sign out: the server answers for the next page then
+    // (kept-page.ts).
+    void workers.ready.then((r) => {
+      r.active?.postMessage({ type: "CACHE_LAZY" });
+      if (served && accountNow().status === "signed-in" && !signOutUnderWay() && !signOutNoted()) r.active?.postMessage({ type: "OWN_PAGE", page: miniRoot(app) });
+    }, () => {});
   };
   setTimeout(later, 3000);
 }
