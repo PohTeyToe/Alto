@@ -2,9 +2,8 @@ import { parseLiveWorkerId, type Role } from "../../../dashboard/src/lib/live-wo
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { aliasFrom } from "./protocol";
 import { appStore, storageDid } from "../../identity/did/did-alias";
+import { capRole } from "../../identity/oauth/oauth";
 import { fileAtAddress } from "../../files/drive/tree";
-
-const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 
 /** What to open in a session: a file by its app and LiveWorker, or by its address (path); the rest is optional. */
 export interface FileAsk {
@@ -44,7 +43,7 @@ export async function fileToOpen(ask: FileAsk, user: string, origin: string, exp
   const mine: Role | null = await appStore(exports, kept).roleOf(ref.name, ref.key, user);
   if (!mine) return undefined;
   const asked = ask.role === "viewer" || ask.role === "editor" || ask.role === "owner" ? (ask.role as Role) : mine;
-  const role = RANK[asked] <= RANK[mine] ? asked : mine;
+  const role = capRole(asked, mine);
   // An alias nobody asked for is the file's name, and the session takes the next free one if that is taken (openFile).
   const named = typeof ask.alias === "string" && ask.alias ? ask.alias : undefined;
   return { alias: named ?? aliasFrom(name ?? ref.name), ...(named ? {} : { suggested: true as const }), app, lw, name: name ?? ref.name, role, ...(role === "viewer" && mine !== "viewer" ? { viewing: true as const } : {}), own: true, aud: `${origin}/api/cloud/cli/app/${encodeURIComponent(app)}/actor/${lw}/mcp` };

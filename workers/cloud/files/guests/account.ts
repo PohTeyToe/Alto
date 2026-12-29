@@ -69,7 +69,7 @@ export function guestRequest(a: GuestAccount, start: number, extra: number) {
 }
 
 /** Total rows allowed since the facet started, and how many must remain to begin a command. */
-export function guestMay(a: GuestAccount | undefined): [number, number] {
+export function guestRows(a: GuestAccount | undefined): [number, number] {
   const billed = a?.facet?.billed ?? 0;
   if (!a || a.state !== "open") return [billed + (a?.state === "reading" ? GUEST_READING_ROWS : 0), 1];
   return [billed + Math.max(0, Math.floor(a.left / GUEST_COST.row) - GUEST_SPARE_ROWS), Math.ceil(guestNeed(a) / GUEST_COST.row)];

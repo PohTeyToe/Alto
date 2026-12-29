@@ -678,8 +678,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    * secrets as env, the verified user's id in the app (people.ts) as x-alto-user, and the network its
    * manifest lists plus Alto's AI gateway (Gateway, props.user). A call its person's shell didn't send (`fromShell`)
    * runs only a build whose network adds no host to what they allowed (server-network.ts). A call that says it
-   * is from a file that is only shown (`cap`, the page's own word: ROLE_CAP_HEADER) only reads: GET and HEAD, x-alto-roles
-   * saying "viewer", and no AI.
+   * is from a file that is only shown (`cap`, the page's own word: ROLE_CAP_HEADER) only reads: GET and HEAD, and no AI.
    */
   async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string, fromShell: boolean, cap: "viewer" | undefined): Promise<Response> {
     // An app's server knows no roles, so what it does for a viewer can't be left to it: such a call only reads.
@@ -726,7 +725,6 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     }));
     const headers = forwardedHeaders(request);
     headers.set("x-alto-user", await this.#idIn(kept, claims.sub));
-    if (cap) headers.set("x-alto-roles", cap);
     const target = new URL(path + url.search, `https://${claims.lbl}.apps.auiusercontent.com`);
     let res: Response;
     try {

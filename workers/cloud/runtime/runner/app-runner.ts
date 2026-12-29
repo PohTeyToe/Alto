@@ -1,6 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
-import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestMay, guestRequest, guestUnheard, type GuestAccount } from "../../files/guests/account";
+import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestRows, guestRequest, guestUnheard, type GuestAccount } from "../../files/guests/account";
 import { pendingIndex, type Entry } from "../../files/drive/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "../../identity/did/did-alias";
 import { SESSION_ID } from "../../agents/sessions/protocol";
@@ -1245,7 +1245,7 @@ export class AppRunner extends DurableObject<Env> {
   #guestKeep(a: GuestAccount) {
     this.#guestAccountNow = a;
     this.#kv.put("guest-account", a);
-    if (a.facet) void this.#withFacet((facet) => facet.__altoMay(...guestMay(a))).catch(() => {});
+    if (a.facet) void this.#withFacet((facet) => facet.__altoMay(...guestRows(a))).catch(() => {});
   }
   /** The draft costs `cost`. Before what it was given runs out it asks for more; with none to have, it is only read, and then closed. */
   #guestSpend(cost: number) {
@@ -1471,7 +1471,7 @@ export class AppRunner extends DurableObject<Env> {
   async #guestUnsaid(): Promise<void> {
     const a = this.#guestAccount();
     if (!a || !isGuest(this.#meta()?.owner ?? "")) return;
-    // Only read, it holds nothing to write with, but a few rows it may (guestMay).
+    // Only read, it holds nothing to write with, but a few rows it may (guestRows).
     if (a.state !== "open") return this.#guestSpend(GUEST_READ_MOST * GUEST_COST.row);
     const held = Math.max(0, a.left);
     const lost = (a.lost ?? 0) + 1;
@@ -1598,7 +1598,7 @@ export class AppRunner extends DurableObject<Env> {
   #guestStarts(): { may: number; need: number } {
     const a = this.#guestAccount();
     if (!a?.day) return { may: GUEST_READING_ROWS, need: 1 };
-    const [may, need] = guestMay({ ...a, facet: undefined });
+    const [may, need] = guestRows({ ...a, facet: undefined });
     return { may, need };
   }
 
@@ -3068,7 +3068,7 @@ export class AppRunner extends DurableObject<Env> {
         if (typeof answer === "object") {
           await this.#guestAttached(answer);
           if (this.#ended !== ended) return;
-          await facet.__altoMay(...guestMay(this.#guestAccount()));
+          await facet.__altoMay(...guestRows(this.#guestAccount()));
           if (this.#ended !== ended) return;
         }
         this.#attached = true;
