@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { DiffRows, LineCounts } from "alto-ui/diff";
 import { openAtFirst } from "alto-ui/diff-counts";
 import { fileDiff } from "./file-diff";
-import { isSubmodule, madeBy, type Commit, type FileChange } from "../shared/git";
+import { isSubmodule, madeBy, type Commit, type FileChange } from "../shared/history";
 import { Boundary } from "alto-ui/boundary";
 import { showMarks } from "alto-ui/hidden-marks";
 import { Avatar, plural, When, whoOf } from "./ui";

@@ -2,7 +2,7 @@ import { CloudError } from "@alto-os/sdk";
 import { Button, ConfirmButton, confirm, Input } from "alto-ui";
 import { GitBranch } from "lucide-react";
 import { type ReactNode } from "react";
-import { madeBy } from "../shared/git";
+import { madeBy } from "../shared/history";
 import { showMarks } from "alto-ui/hidden-marks";
 import { Avatar, When, whoOf } from "./ui";
 import { head, moveTo } from "./committed";

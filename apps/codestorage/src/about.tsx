@@ -2,7 +2,7 @@ import { Button, cn, Textarea } from "alto-ui";
 import { BookOpen, Cloud, GitBranch, History, Laptop, Pencil, Users } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { type Activity, type LanguageBytes } from "../shared/git";
+import { type Activity, type LanguageBytes } from "../shared/history";
 import { ContributorsList, LanguageBar } from "./insights";
 import { Boundary } from "alto-ui/boundary";
 import { showMarks } from "alto-ui/hidden-marks";

@@ -1,7 +1,7 @@
 import { Button, cn } from "alto-ui";
 import { Copy, GitCommitHorizontal, X } from "lucide-react";
 import { type ReactNode } from "react";
-import { madeBy, type Commit } from "../shared/git";
+import { madeBy, type Commit } from "../shared/history";
 import { Boundary } from "alto-ui/boundary";
 import { showMarks } from "alto-ui/hidden-marks";
 import { Avatar, dayOf, When, whoOf } from "./ui";

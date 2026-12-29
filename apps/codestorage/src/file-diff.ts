@@ -3,7 +3,7 @@
 import { CloudError } from "@alto-os/sdk";
 import { lineDiff, type DiffLine } from "alto-ui/diff";
 import { asText } from "../shared/content";
-import { isSubmodule, type FileChange } from "../shared/git";
+import { isSubmodule, type FileChange } from "../shared/history";
 
 /**
  * A file's change in a commit: its lines (lineDiff), or why it shows none. `read` fetches a blob. A file changesIn

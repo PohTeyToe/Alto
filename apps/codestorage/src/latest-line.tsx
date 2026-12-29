@@ -1,7 +1,7 @@
 import { Button, cn } from "alto-ui";
 import { History } from "lucide-react";
 import { useEffect, useState } from "react";
-import { madeBy, type Activity, type Commit } from "../shared/git";
+import { madeBy, type Activity, type Commit } from "../shared/history";
 import { showMarks } from "alto-ui/hidden-marks";
 import { Avatar, When, whoOf } from "./ui";
 import { head } from "./committed";

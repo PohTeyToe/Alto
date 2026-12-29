@@ -4,7 +4,7 @@ import { showMarks, MARKS_NOTE } from "alto-ui/hidden-marks";
 import { Button, cn, PANEL } from "alto-ui";
 import { type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { type Commit } from "../shared/git";
+import { type Commit } from "../shared/history";
 import { Boundary } from "alto-ui/boundary";
 import { type Status } from "./state";
 

@@ -74,7 +74,7 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   Insights: commits over time, contributors, languages (`src/insights.tsx`).
   Clone (the URL with Copy, Make clonable, tokens), Repositories. The read
   queries behind these (each row's last commit, a path's history, activity,
-  languages) are in `shared/git.ts` and run on the server. A request through Alto carries
+  languages) live on `Repo` and run on the server. A request through Alto carries
   1 MB at most, so bigger uploads go up in parts. A file from v1 keeps its repository
   on this device (IndexedDB, `src/store.ts`, only a cache: Safari wipes it at
   every quit). When it is opened signed in, Alto moves the file to the person's host
