@@ -26,7 +26,10 @@ export const experimentalSite = <T extends object = Record<string, (input?: any)
   async call(tool, ...[input]) {
     if (!(await onSite())) throw notOffered();
     // The site may ask the person first.
-    return ask<{ output: any }>("alto:experimental-site", { op: "call", tool, input }, PERSON_MS, [], true).then(({ output }) => output, (e) => {
+    return ask<{ output: any; refused?: { code: string; message: string } }>("alto:experimental-site", { op: "call", tool, input }, PERSON_MS, [], true).then(({ output, refused }) => {
+      if (refused) throw new CloudError(refused.code, refused.message);
+      return output;
+    }, (e) => {
       throw e instanceof CloudError && e.code === "unavailable" ? notOffered() : e;
     });
   },

@@ -3,7 +3,9 @@
 //
 // Wire, on the frame's own messages (the loader takes them only from this frame, on this app's origin, and answers only there):
 //   app  -> host  alto:experimental-site { id, op: "list" }               answered { tools: [{ name, description?, needsPress? }] }
-//   app  -> host  alto:experimental-site { id, op: "call", tool, input }  answered { output } or { error, message }
+//   app  -> host  alto:experimental-site { id, op: "call", tool, input }  answered { output } or { refused: { code, message } }
+//
+// A refusal has a place of its own: its code may be the site's, and `error` is the protocol's ("unavailable": a shell without this).
 //
 // Whatever an app sends is untrusted. It reaches a tool's code only as `inputSchema` let it through, and what that code
 // answers reaches the app only as `outputSchema` let it through. A tool runs in the site's page, as the person there.
@@ -146,9 +148,9 @@ export function serveTools(iframe: HTMLIFrameElement, offered: () => Tools | und
         if (!signal.aborted) reply({ output });
       } catch (e) {
         if (signal.aborted) return;
-        if (e instanceof ToolError) return reply({ error: e.code, message: e.message });
-        console.error(e);
-        reply({ error: "failed", message: "The site couldn't do that." });
+        if (!(e instanceof ToolError)) console.error(e);
+        const { code, message } = e instanceof ToolError ? e : new ToolError("failed", "The site couldn't do that.");
+        reply({ refused: { code, message } });
       }
     },
     /** The app's page went: its calls end, and what it was shown is forgotten. */
