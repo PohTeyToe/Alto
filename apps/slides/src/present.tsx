@@ -43,12 +43,16 @@ export function Present({ slides, start, onExit }: { slides: string[]; start: nu
   const stage = useRef<HTMLDivElement>(null);
   const last = slides.length - 1;
   const now = Math.min(at, last);
+  const text = slides[now] ?? "";
   const go = (to: number) => setPosition({ slides, at: Math.max(0, Math.min(to, last)) });
 
   // Someone changed the deck: the slide shown stays, whatever its number is now.
   if (slides !== before) go(slideAfter(before, slides, at));
 
-  useEffect(() => stage.current?.focus(), []);
+  // Replacing a focused link leaves focus on the body, outside the presenter's key handler.
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) stage.current?.focus();
+  }, [now, text]);
   // The screen stays on while presenting. The browser may say no (a low battery); presenting goes on without it. It
   // lets go of the lock while the page is hidden, so coming back takes it again.
   useEffect(() => {
@@ -102,11 +106,11 @@ export function Present({ slides, start, onExit }: { slides: string[]; start: nu
     go(e.clientX - box.left < box.width / 3 ? now - 1 : now + 1);
   }
 
-  const title = titleOf(slides[now] ?? "");
+  const title = titleOf(text);
   return (
     <div ref={stage} tabIndex={-1} onKeyDown={onKeyDown} className="fixed inset-0 z-50 flex items-center justify-center bg-black outline-none" role="region" aria-label="Presenting">
       <div className="present-box" onClick={onClick}>
-        <Slide key={now} text={slides[now] ?? ""} />
+        <Slide key={now} text={text} />
       </div>
       <p className="sr-only" aria-live="polite">
         Slide {now + 1} of {slides.length}
