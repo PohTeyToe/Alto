@@ -12,7 +12,7 @@ import { escapes } from "alto-ui/keys";
 import { useCopy } from "alto-ui/use-copy";
 import { Avatar } from "../../components/Avatar";
 import { useAccounts, type ShellAccount } from "./host-accounts";
-import { isUnread, myHandle, myStorage, personByHandle, setMyHandle, signOutPressed, useAccount } from "../../lib/cloud";
+import { isUnread, signOutPressed, useAccount } from "../../lib/cloud";
 import { signIn } from "../sign-in/sign-in";
 import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";
 import { amount, type StorageUse } from "../../../../cloud/files/storage/person-storage";
@@ -28,6 +28,7 @@ import { SharedFilesOwned } from "../../files/sharing/HandOver";
 import { alone, nameField } from "../../components/looks";
 import { seekIn } from "../../shell/settings/seek";
 import { allowedShells, endFileAgent, fileAgents, removeShell } from "./access";
+import { myHandle, myStorage, personByHandle, setMyHandle } from "./profile";
 
 /** The kit's tokens its pieces here draw with, under their names in an app. Focus looks as the pointer does. */
 const kitTokens = "[--surface:var(--kit-surface)] [--ink-2:var(--kit-ink-2)] [--ink-3:var(--kit-ink-3)] [--press:var(--kit-press)] [--line:var(--kit-line)] [--tint:var(--kit-tint)] [--tint-ink:var(--kit-tint-ink)] [--danger-ink:var(--kit-danger-ink)] [--ease:var(--kit-ease)]";

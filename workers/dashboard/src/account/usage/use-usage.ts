@@ -5,8 +5,9 @@ import { useEffect, useSyncExternalStore } from "react";
 import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
 import { limitMicros } from "../../lib/ai-spend";
 import { listApps } from "../../lib/apps";
-import { myStorage, personNow, useAccount } from "../../lib/cloud";
+import { personNow, useAccount } from "../../lib/cloud";
 import { shownName } from "../../lib/shown-name";
+import { myStorage } from "../identity/profile";
 
 export interface Usage {
   storage: Awaited<ReturnType<typeof myStorage>>;

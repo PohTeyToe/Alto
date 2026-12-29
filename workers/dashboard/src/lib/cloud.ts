@@ -9,7 +9,6 @@
 
 import { noAnswer } from "./cloud-refusal";
 import type { Publishing } from "../../../cloud/apps/publishing/mint";
-import type { StorageUse } from "../../../cloud/files/storage/person-storage";
 import { dpopProof, dpopThumbprint, newDpopKey } from "../runtime/live-workers/host-client";
 import { forgetKeys } from "../platform/storage/kept";
 import { useSyncExternalStore } from "react";
@@ -20,7 +19,7 @@ import { fileName } from "./shown-name";
 import { forgetLeftDrafts } from "../files/drafts/drafts-left";
 import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson, pressedHere } from "../account/sign-in/sign-in";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "../account/sign-in/signing-out";
-import { signedInFetch, CloudError, cloudJson, readSoon, cloudAnswer } from "../platform/cloud/request";
+import { signedInFetch, CloudError, cloudJson, cloudAnswer } from "../platform/cloud/request";
 import { claimOpen } from "../files/drafts/cloud-drafts";
 import { dropCloudTreeCache } from "../files/listing/cloud-tree";
 
@@ -491,20 +490,6 @@ export async function appToken(did: string, fresh = false): Promise<AppToken> {
   return run;
 }
 
-/** The person's handle (workers/cloud/identity/accounts/handles.ts), claimed the first time; null signed out. */
-export async function myHandle(): Promise<string | null> {
-  return (await cloudJson<{ handle?: string }>("/me")).handle ?? null;
-}
-
-export async function setMyHandle(handle: string): Promise<string> {
-  const next = (await cloudJson<{ handle: string }>("/me/handle", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ handle }) })).handle;
-  dropCloudTreeCache();
-  return next;
-}
-
-/** What the person's files take in the Alto cloud, in bytes, and the most they may (null: no limit), and the same of the builds they uploaded (none from a cloud a version behind). */
-export const myStorage = (): Promise<StorageUse & { builds?: StorageUse }> => cloudJson("/storage");
-
 /** What the person published on alto.town, and under which name (workers/cloud/apps/publishing/mint.ts). */
 export const publishing = (): Promise<Publishing> => cloudJson("/publish");
 
@@ -518,14 +503,6 @@ export async function publishApp(as: string, bytes: Uint8Array, app: { app: stri
 }
 
 export const unpublishApp = (as: string, slug: string): Promise<Publishing> => cloudJson(`/publish?${new URLSearchParams({ as, app: slug })}`, { method: "DELETE" });
-
-/** Who a handle names, to invite them: their id and what Alto shows of them. Throws CloudError "no-person". */
-export function personByHandle(handle: string): Promise<{ id: string; handle: string; name?: string; image?: string }> {
-  return readSoon(`/people/${encodeURIComponent(handle.trim().replace(/^@/, ""))}`, "Try again.");
-}
-
-/** Whose page a handle is (src/pages/Person.tsx), as personByHandle has them. One they had before answers with the `handle` they have now, if they made it public or it is the asker's own. */
-export const personAt = (handle: string): ReturnType<typeof personByHandle> => readSoon(`/people/${encodeURIComponent(handle)}?past`, "Try again.");
 
 /** A file someone shared with this person that waits on their answer (workers/cloud/worker.ts Invite). */
 export interface Invite {

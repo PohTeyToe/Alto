@@ -2,7 +2,7 @@ import { File01Icon, LifebuoyIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, 
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
 import { copyText } from "alto-ui/clipboard";
-import { isUnread, myHandle, signOutPressed } from "../../lib/cloud";
+import { isUnread, signOutPressed } from "../../lib/cloud";
 import { CLOUD } from "../../lib/live-workers/model";
 import { failed, say } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
@@ -19,6 +19,7 @@ import { useHelp, type HelpRow } from "../../components/Help";
 import { Icon } from "../../components/Icon";
 import { Notices } from "../notices/Notices";
 import { Usage } from "../../account/usage/Usage";
+import { myHandle } from "../../account/identity/profile";
 
 /** A guest's picture, beside the words Sign in: a figure in the ink. An avatar to the sidebar's foot, which lays one out (alto-ui/kit/sidebar.css). */
 export const GuestFigure = ({ size = 20 }: { size?: number }) => (
