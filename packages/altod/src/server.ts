@@ -17,7 +17,6 @@ import {
   AGENT_HEADER,
   CAPACITY_REFUSAL,
   DEFAULT_STORAGE_MB,
-  FileError,
   REFUSAL_HEADER,
   armSchedules,
   boxDir,
@@ -30,6 +29,7 @@ import {
   type BoxLimits,
   type FilesOptions,
 } from "./files.ts";
+import { FileError } from "./file-database.ts";
 import { atOrigin, cors, preflight, readBytes, withCors } from "./http.ts";
 import {
   APP_HEADER,
@@ -415,7 +415,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   /**
    * The file on the build its data is from. A startup read that failed can leave the row on an older build, whose release,
    * classes, MCP or missing files say nothing about the file. So read it again before asking them, without waiting for a
-   * lock. A file's start settles it too (files.ts), in its own database.
+   * lock. A file's start calls settleBuild too, in its own database.
    */
   async function settle(id: string): Promise<FileRow | undefined> {
     const file = store.file(id);
