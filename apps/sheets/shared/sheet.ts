@@ -1386,23 +1386,74 @@ function worth(payments: number[], rate: number): [number, number] {
   return [sum, -slope * x * x];
 }
 
-/** The rate at which `payments` are worth nothing: Newton's steps from `guess`, and where they lead nowhere, the crossing nearest to it. */
+/** Whether `payments` really are worth nothing at `rate`: what is left of them is only the rounding of their sum (`left`, as a part of it). */
+function worthless(payments: number[], rate: number, left = 1e-12): boolean {
+  // Counted from the end that weighs most, so that nothing grows past what a number holds.
+  const late = rate < 0;
+  const by = late ? 1 + rate : 1 / (1 + rate);
+  let [sum, size] = [0, 0];
+  for (let i = 0; i < payments.length; i++) {
+    const n = payments[late ? i : payments.length - 1 - i]!;
+    sum = sum * by + n;
+    size = size * by + Math.abs(n);
+  }
+  return Math.abs(sum) <= left * size;
+}
+
+/**
+ * The rate at which `payments` are worth nothing: Newton's steps from `guess`, and where they lead nowhere, the crossing
+ * nearest to it that a search finds. An answer is put back in before it is given: one that doesn't fit is #NUM!.
+ */
 function irr(payments: number[], guess: number, run: Run): number | SheetError {
   if (!payments.some((n) => n > 0) || !payments.some((n) => n < 0)) return new SheetError("#NUM!", "IRR needs at least one payment out (a negative number) and one in (a positive one).");
   if (guess <= -1) return new SheetError("#NUM!", "IRR's guess is a rate above -100%.");
-  // The rate is the same for payments of any size, and tiny ones are slow to work with.
+  // The rate is the same for payments of any size, and without the empty periods before the first and after the last.
   const most = payments.reduce((n, payment) => Math.max(n, Math.abs(payment)), 0);
-  const sized = payments.map((payment) => payment / most);
+  const all = payments.map((payment) => payment / most);
+  const sized = all.slice(
+    all.findIndex((n) => n !== 0),
+    all.findLastIndex((n) => n !== 0) + 1,
+  );
+  const cost = Math.ceil(sized.length / 16);
   const at = (rate: number) => {
-    spend(run, Math.ceil(sized.length / 16));
+    spend(run, cost);
     return worth(sized, rate);
   };
+  const fits = (rate: number, left?: number) => {
+    spend(run, cost);
+    return worthless(sized, rate, left);
+  };
+  /**
+   * `rate` as exact as it gets. Where the worth only touches zero, its sum is lost in rounding for a good way around the
+   * rate, but the slope is not: there the rate is where the slope turns.
+   */
+  const settled = (rate: number) => {
+    let [lo, hi] = [rate - 1e-4 * (1 + rate), rate + 1e-4 * (1 + rate)];
+    const [[low, down], [high, up]] = [at(lo), at(hi)];
+    if (low > 0 !== high > 0 || down > 0 === up > 0) return rate;
+    for (let i = 0; i < 45; i++) {
+      const mid = (lo + hi) / 2;
+      if (at(mid)[1] > 0 === down > 0) lo = mid;
+      else hi = mid;
+    }
+    const turn = Number(((lo + hi) / 2).toFixed(12)) + 0;
+    return fits(turn, 1e-15) ? turn : rate;
+  };
   let rate = guess;
-  for (let i = 0; i < 40; i++) {
+  /** The rate Newton's steps came closest to standing still at, and how far the step there was. */
+  let [still, shortest] = [guess, Infinity];
+  for (let i = 0; i < 60; i++) {
     const [sum, slope] = at(rate);
-    const next = rate - sum / slope;
-    if (!Number.isFinite(next) || next <= -1) break;
-    if (Math.abs(next - rate) <= 1e-12 * Math.max(1, Math.abs(next))) return next;
+    if (sum === 0) return settled(rate);
+    const step = rate - sum / slope;
+    if (!Number.isFinite(step)) break;
+    // A step past -100% goes half the way there.
+    const next = step > -1 ? step : (rate - 1) / 2;
+    if (Math.abs(next - rate) <= 1e-12 * Math.max(1, Math.abs(next))) {
+      if (fits(next)) return settled(next);
+      break;
+    }
+    if (Math.abs(next - rate) < shortest) [still, shortest] = [next, Math.abs(next - rate)];
     rate = next;
   }
   // Steps of an eighth of 1 + rate's size each way: from -99.99% to about a million times the money a period.
@@ -1411,22 +1462,25 @@ function irr(payments: number[], guess: number, run: Run): number | SheetError {
     for (let i = 0; i < 120; i++) {
       const next = up ? (1 + was) * 1.125 - 1 : (1 + was) / 1.125 - 1;
       const there = at(next)[0];
-      if (sum === 0 || sum > 0 !== there > 0) return [was, next];
+      if (there === 0) return [next, next];
+      if (sum > 0 !== there > 0) return [was, next];
       [was, sum] = [next, there];
     }
     return undefined;
   };
   const [below, above] = [side(false), side(true)];
   const found = below && above ? (guess - below[0] <= above[0] - guess ? below : above) : (below ?? above);
-  if (!found) return new SheetError("#NUM!", "IRR found no rate for these payments. Give it a guess near the answer, such as IRR(B2:B9, 50%).");
-  let [lo, hi] = found;
-  const positive = at(lo)[0] > 0;
-  for (let i = 0; i < 60; i++) {
-    const mid = (lo + hi) / 2;
-    if (at(mid)[0] > 0 === positive) lo = mid;
-    else hi = mid;
-  }
-  return (lo + hi) / 2;
+  if (found) {
+    let [lo, hi] = found;
+    const positive = at(lo)[0] > 0;
+    for (let i = 0; i < 60 && lo !== hi; i++) {
+      const mid = (lo + hi) / 2;
+      if (at(mid)[0] > 0 === positive) lo = mid;
+      else hi = mid;
+    }
+    if (fits((lo + hi) / 2)) return (lo + hi) / 2;
+  } else if (fits(still)) return settled(still);
+  return new SheetError("#NUM!", "IRR found no rate for these payments. If there is one, a guess near it helps, such as IRR(B2:B9, 50%).");
 }
 
 /** The payment each period that pays `pv` off to `fv` in `periods`, at the period's end, or with `early` its start: money out is negative. */
@@ -1434,9 +1488,12 @@ function pmt(rate: number, periods: number, pv: number, fv: number, early: boole
   if (periods === 0) return new SheetError("#NUM!", "PMT's second argument, the number of payments, can't be 0.");
   if (rate <= -1) return new SheetError("#NUM!", "PMT's rate is above -100% a period.");
   if (rate === 0) return -(pv + fv) / periods;
-  // (1 + rate) ^ periods - 1, exact for a small rate too.
-  const growth = Math.expm1(periods * Math.log1p(rate));
-  return (-(pv + (pv + fv) / growth) * rate) / (early ? 1 + rate : 1);
+  // (1 + rate) ^ periods, and that less 1, exact for a small rate too.
+  const power = periods * Math.log1p(rate);
+  const growth = Math.expm1(power);
+  // Two ways to write the same: the first holds for a growth of any size, the second loses nothing where it is small.
+  const each = growth > 1 ? pv + (pv + fv) / growth : (pv * Math.exp(power) + fv) / growth;
+  return (-each * rate) / (early ? 1 + rate : 1);
 }
 
 function ifBranch(args: Node[], run: Run): Node {
