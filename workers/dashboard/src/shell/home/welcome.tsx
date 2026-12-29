@@ -62,7 +62,7 @@ export function Welcome() {
         <button type="button" data-video aria-label={`Play the video about Alto, ${ALTO_VIDEO_LENGTH}`} className="block w-full h-full p-0 border-0 rounded-none bg-muted aria-busy:opacity-50">
           <picture>
             <source type="image/webp" srcSet={`/static/welcome-640.webp 640w, ${ALTO_VIDEO_POSTER} 960w`} sizes="(min-width: 861px) min(680px, 100vw - 432px), min(432px, 100vw - 72px)" />
-            <img src="/static/welcome-video-2.jpg" fetchPriority="high" alt="" className="block w-full h-full object-cover" />
+            <img data-slot="welcome-poster" src="/static/welcome-video-2.jpg" fetchPriority="high" alt="" className="block w-full h-full object-cover" />
           </picture>
           {/* As Explore's first card has it (explore/film.tsx), whose player comes in its place. */}
           <span className="film-over film-play">
