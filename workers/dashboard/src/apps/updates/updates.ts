@@ -31,7 +31,7 @@
 import { authorLine } from "../../lib/publisher";
 import { fetchBundle, getApp, listApps, sameInstall, updateApp, sandboxTrust, type AppSummary, type InstalledApp, type UpdateState, type VerifiedSummary } from "../../lib/apps";
 import { runningApps } from "../../lib/logs";
-import { CloudError, latestCloudBundleOrThrow, signedInFetch } from "../../lib/cloud";
+import { CloudError, latestCloudBundleOrThrow } from "../../lib/cloud";
 import { backendApp, runningBuild } from "../../lib/backend";
 import { bundleUrl } from "../../lib/bundle-url";
 import { appHash, isHosted, readHosted, saveHosted, servedFrom } from "../../lib/hosted";
@@ -66,6 +66,7 @@ import {
 import { background } from "../../lib/stale-chunks";
 import { appManifest } from "../install/app-manifest";
 import { replaceBundle, verifySigned } from "../install/install-bundle";
+import { signedInFetch } from "../../platform/cloud/request";
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** How often the scheduler looks for apps that are due a check. */
