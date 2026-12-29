@@ -46,3 +46,16 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
   }
   return out.sort((a, b) => b.deleted - a.deleted);
 }
+
+/** The cloud Trash as last listed here: opening an app never goes to a file in it. */
+let inTrash = new Set<string>();
+
+export const knownTrash = (): ReadonlySet<string> => inTrash;
+
+export function rememberTrash(ids: string[], unread: boolean): void {
+  inTrash = new Set(unread ? [...inTrash, ...ids] : ids);
+}
+
+export function noteRestored(key: string): void {
+  inTrash.delete(key);
+}

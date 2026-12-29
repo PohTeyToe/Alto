@@ -36,7 +36,7 @@ import { fileApp } from "../files/file-app";
 import { liveFileForLiveWorker, openHomeFile } from "../files/opening/open-file";
 import { beginsInPage } from "../files/drafts/guest-files";
 import { keepsFilesOnHosts, newFile } from "../files/create";
-import { type TrashFile, trashFiles } from "../files/trash/entries";
+import { type TrashFile, trashFiles, knownTrash, rememberTrash, noteRestored } from "../files/trash/entries";
 
 /** One host's part of a listing, or the cloud's. `unread`: it couldn't be asked, so an empty list says nothing. */
 interface Listed {
@@ -151,7 +151,7 @@ function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | 
     const all = now()!;
     if (listedTo) void claimFiles(listedTo, new Set([...all.files.map((f) => f.id), ...all.actors.flatMap(([, list]) => list.map((e) => e.id))])).catch(() => {});
     // What was in Trash stays known while part of it can't be read.
-    inTrash = new Set([...(all.unread ? inTrash : []), ...all.trash.flatMap(([, t]) => t.map((e) => e.id)), ...all.trashElsewhere.map((t) => t.id)]);
+    rememberTrash([...all.trash.flatMap(([, t]) => t.map((e) => e.id)), ...all.trashElsewhere.map((t) => t.id)], !!all.unread);
     return all;
   });
   return { now, answer };
@@ -265,9 +265,6 @@ function currentRound(apps: AppSummary[]): Round {
   return (round = r);
 }
 
-/** The cloud Trash as last listed here: opening an app never goes to a file in it. */
-let inTrash = new Set<string>();
-
 // --- Delete
 
 /** What Delete does to a file: "trash" (the cloud), "delete" (for good: another host, this device), or "remove" (only from Files here). */
@@ -347,7 +344,7 @@ export async function restoreFile(t: TrashFile): Promise<void> {
   const app = t.install ? undefined : await getApp(t.app.id);
   await liveWorkerCall(app ? backendApp(app) : { did: t.app.bundleId }, t.key, "_restore");
   dropCloudTreeCache();
-  inTrash.delete(t.key);
+  noteRestored(t.key);
   trashWords?.postMessage(null);
   if (!app) return notifyLiveFilesChanged();
   await createLiveFile(app, { kind: "cloud", actor: t.key, from: "home", ...(t.saved !== undefined && t.saved !== app.name ? { title: t.saved } : {}) });
@@ -515,7 +512,7 @@ async function homeAt(app: InstalledApp, hosts: Asking): Promise<{ liveFile: str
   const first = await lists.find((l) => l.host === defaultHost)?.entries;
   const own = homeIn(first);
   if (own) return { liveWorker: own, missing: [] };
-  const known = (await liveFilesOf(app.id)).filter((g) => g.home && g.actor && !inTrash.has(g.actor));
+  const known = (await liveFilesOf(app.id)).filter((g) => g.home && g.actor && !knownTrash().has(g.actor));
   const knownOn = (hosts: string[]) => known.find((g) => hosts.includes(hostOf(g.actor!)));
   if (!first && knownOn([defaultHost])) return { liveFile: knownOn([defaultHost])!.id };
   const all = await Promise.all(lists.map(async (l) => ({ host: l.host, home: homeIn(await l.entries), missing: !(await l.entries) })));
@@ -635,10 +632,10 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
   const app = await getApp(appId);
   if (!app) throw new Error("That app is gone.");
   // A tab left open on a file in Trash isn't where the app opens.
-  if (app.extension) return fileAppTab(app.id, (await liveFilesOf(app.id)).filter((g) => !g.actor || !inTrash.has(g.actor)), getTabs());
+  if (app.extension) return fileAppTab(app.id, (await liveFilesOf(app.id)).filter((g) => !g.actor || !knownTrash().has(g.actor)), getTabs());
   if (!app.home) {
     const [localFiles, hidden] = await Promise.all([liveFilesOf(app.id), hiddenLiveWorkers()]);
-    const local = homeFiles([app], localFiles, new Map(), { hidden, trashed: inTrash });
+    const local = homeFiles([app], localFiles, new Map(), { hidden, trashed: knownTrash() });
     // Every local live file has `at > 0` and sorts ahead of remote-only entries (`at` undefined), so it wins without a network read.
     if (local.length) return make ? openHomeFile(local[0]) : local[0].liveFile?.id;
     if (!make) return undefined;
@@ -653,7 +650,7 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
   const list = async () => {
     const all = await Promise.all(hosts.lists().map(async (l) => ({ host: l.host, entries: await l.entries })));
     const entries = all.flatMap((l) => l.entries ?? []);
-    return { missing: all.filter((l) => !l.entries).map((l) => l.host), own: homeFiles([app], await liveFilesOf(app.id), new Map([[app.id, entries]]), { hidden: await hiddenLiveWorkers(), trashed: inTrash }) };
+    return { missing: all.filter((l) => !l.entries).map((l) => l.host), own: homeFiles([app], await liveFilesOf(app.id), new Map([[app.id, entries]]), { hidden: await hiddenLiveWorkers(), trashed: knownTrash() }) };
   };
   for (;;) {
     const { own } = await list();
@@ -698,7 +695,7 @@ async function homeOf(app: InstalledApp): Promise<string | undefined> {
         // device, the one it has or a new one, as New does (newFile), and works there or says why it can't.
         if (!(e instanceof CloudError) || (e.code !== "signed-out" && e.code !== "no-cloud")) throw e;
         if (e.code === "signed-out" && keepsFilesOnHosts(app)) return startId(app.id);
-        const [local] = homeFiles([app], await liveFilesOf(app.id), new Map(), { hidden: await hiddenLiveWorkers(), trashed: inTrash });
+        const [local] = homeFiles([app], await liveFilesOf(app.id), new Map(), { hidden: await hiddenLiveWorkers(), trashed: knownTrash() });
         const id = local ? await openHomeFile(local) : (await newLiveFile(app, beginsInPage(app))).id;
         await wentWithout(id, without);
         return id;
