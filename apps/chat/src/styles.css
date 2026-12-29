@@ -331,6 +331,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.pick-dim:not(:hover, :focus-visible) {
+  color: var(--ink-3);
+}
 .pick-none {
   margin: 0;
   padding: 6px 8px;

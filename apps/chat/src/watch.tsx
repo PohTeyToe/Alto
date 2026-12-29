@@ -97,7 +97,7 @@ export const BROWSER: Place = { id: "browser", name: "This browser", icon: Brows
 /** Why a computer refused, by Alto's code for it, in the two or three words its row has room for; Alto's own sentence is said where it is picked. One without words of its own here "can't be used". */
 const REFUSED: Record<string, string> = { "needs-update": "Needs an update", "not-paired": "Not set up here", "not-allowed": "Not allowed there" };
 /** `refused`: the computers known to refuse, with why (agents.ts useRefused). */
-export const placesOf = (hosts: Host[], refused: Record<string, Refusal> = {}): Place[] => [BROWSER, ...hosts.map((h) => ({ id: h.id, name: h.name, icon: ComputerIcon, off: !h.online ? "Offline" : refused[h.id] ? (REFUSED[refused[h.id]!.code] ?? "Can't be used") : undefined }))];
+export const placesOf = (hosts: Host[], refused: Record<string, Refusal> = {}): Place[] => [BROWSER, ...hosts.map((h) => ({ id: h.id, name: h.name, icon: ComputerIcon, ...(!h.online ? { off: "Offline" } : refused[h.id] && { refuses: REFUSED[refused[h.id]!.code] ?? "Can't be used" }) }))];
 const LEVELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
 /** A model's levels by name. Where the agent names none it takes by itself, "Default" comes first, which asks for none. */
 const levelsOf = (m: Model) => (m.efforts.length ? [...(m.effort ? [] : [{ id: "", name: "Default", default: true as const }]), ...m.efforts.map((id) => ({ id, name: LEVELS[id] ?? id, ...(id === m.effort && { default: true as const }) }))] : undefined);

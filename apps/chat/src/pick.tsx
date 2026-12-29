@@ -34,6 +34,8 @@ export interface Place {
   icon: AnyIcon;
   /** Why it can't be picked now, in a word or two at its row's end: it is grey, and after those that can. */
   off?: string;
+  /** That it refuses, as briefly. It is grey and last too, but can be picked: why, and what to do about it, is said there. */
+  refuses?: string;
 }
 /** What is picked. Without a provider, model or effort: what was used there last, or its default. */
 export interface Picked {
@@ -81,7 +83,8 @@ function useNarrow() {
  */
 export function Picker({ places: given, providers, value, onChange, fixed, still = true, mode, problem, onElsewhere, onOpen }: { places: Place[]; providers?: Provider[]; value: Picked; onChange: (to: Picked) => void; fixed?: boolean; still?: boolean; mode?: string; /** Why the picked place has nothing to pick from, in place of its models. */ problem?: string; /** The conversation has begun, so it stays where it is: another place starts a new one there, and this is told which. */ onElsewhere?: (place: string) => void; onOpen?: () => void }) {
   // Those that can be picked first.
-  const places = [...given.filter((p) => !p.off), ...given.filter((p) => p.off)];
+  const last = (p: Place) => !!(p.off || p.refuses);
+  const places = [...given.filter((p) => !last(p)), ...given.filter(last)];
   const narrow = useNarrow();
   const [step, setStep] = useState<"place" | "model" | "effort">("model");
   const [find, setFind] = useState("");
@@ -119,8 +122,8 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
       to(next?.querySelector<HTMLElement>("[aria-pressed=true], [aria-checked=true], input") ?? next?.querySelector<HTMLElement>("button"));
     }
   };
-  const row = (key: string, name: string, on: boolean, run: () => void, { icon, end, off }: { icon?: AnyIcon; end?: string; off?: boolean } = {}) => (
-    <button key={key} type="button" role="menuitemradio" aria-checked={on} aria-disabled={off || undefined} data-disabled={off || undefined} className="mi" onClick={off ? undefined : run}>
+  const row = (key: string, name: string, on: boolean, run: () => void, { icon, end, off, dim }: { icon?: AnyIcon; end?: string; off?: boolean; dim?: boolean } = {}) => (
+    <button key={key} type="button" role="menuitemradio" aria-checked={on} aria-disabled={off || undefined} data-disabled={off || undefined} className={dim ? "mi pick-dim" : "mi"} onClick={off ? undefined : run}>
       {icon && <Icon name={icon} size={16} />}
       <span className="mi-text">{name}</span>
       {end && <span className="mi-end">{end}</span>}
@@ -145,9 +148,9 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
           <div className="pick-cols">
             {several && shows("place") && (
               <div className="pick-places" data-col role="group" aria-label="Where it runs">
-                {(fixed || onElsewhere ? [place] : places).map((p) => row(p.id, p.name, p.id === place.id, () => (p.id !== place.id && pick({ place: p.id }), setStep("model")), { icon: p.icon, end: p.off, off: !!p.off }))}
+                {(fixed || onElsewhere ? [place] : places).map((p) => row(p.id, p.name, p.id === place.id, () => (p.id !== place.id && pick({ place: p.id }), setStep("model")), { icon: p.icon, end: p.off ?? p.refuses, off: !!p.off, dim: !!p.refuses }))}
                 {onElsewhere && <div className="menu-label">New conversation on</div>}
-                {onElsewhere && places.filter((p) => p.id !== place.id).map((p) => row(p.id, p.name, false, () => (onElsewhere(p.id), close()), { icon: p.icon, end: p.off, off: !!p.off }))}
+                {onElsewhere && places.filter((p) => p.id !== place.id).map((p) => row(p.id, p.name, false, () => (onElsewhere(p.id), close()), { icon: p.icon, end: p.off ?? p.refuses, off: !!p.off, dim: !!p.refuses }))}
               </div>
             )}
             {shows("model") && (providers?.length ?? 0) > 1 && (
