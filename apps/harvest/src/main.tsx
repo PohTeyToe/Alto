@@ -29,7 +29,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await worker!.fetch(path, init);
   const body = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
   if (!res.ok) throw new Error(body?.message ?? `Harvest answered ${res.status}.`);
-  return body as T;
+  if (!body) throw new Error("Harvest's answer didn't arrive whole.");
+  return body;
 }
 
 function Harvest({ startProblem }: { startProblem?: string }) {
