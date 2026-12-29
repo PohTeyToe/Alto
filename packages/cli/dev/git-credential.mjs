@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { ReadStream, isatty } from "node:tty";
+import { unstoppable } from "../src/auth.ts";
 import { configDir } from "../src/config.ts";
 import { DEFAULT_SITE, OLD_SITE } from "../src/site.ts";
 import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser, sameSecret } from "./loopback.mjs";
@@ -414,12 +415,12 @@ async function gitGet(cred, pinned) {
       if (e?.refresh_token) {
         // A refresh token is spent once: only while the lock is still this helper's.
         if (!owns()) throw new LostLock();
-        const t = await gitTokenRequest(as, { grant_type: "refresh_token", refresh_token: e.refresh_token, client_id: e.client_id, resource: target.resource });
-        if (t.ok) {
-          e = entryFrom(target, as, e.client_id, t.body);
-          writeEntry(target, e);
-          return e;
-        }
+        const t = await unstoppable(async () => {
+          const answer = await gitTokenRequest(as, { grant_type: "refresh_token", refresh_token: e.refresh_token, client_id: e.client_id, resource: target.resource });
+          if (answer.ok) writeEntry(target, (e = entryFrom(target, as, e.client_id, answer.body)));
+          return answer;
+        });
+        if (t.ok) return e;
         // Refused: drop the tokens only if they are still the ones it spent, never another git's newer ones.
         const now = readEntry(target);
         if (now?.refresh_token !== e.refresh_token && fresh(now)) return now;
