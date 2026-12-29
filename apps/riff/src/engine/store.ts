@@ -13,14 +13,14 @@
 // this page heard since added on top (useRecording). A save that fails otherwise shows, and is tried again while it may
 // still go through.
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { deviceDb } from "alto-ui/device-db";
 import { isRetryable } from "alto-ui/retry";
 import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { assemble, batches, diff, fromItems, type Items, toItems } from "../../shared/file-state";
 import type { Segment, SessionState, Utterance } from "@shared/protocol";
 import { restoreSessionState, Session } from "./session.ts";
 
-const DB = "riff";
-const STORE = "recordings";
+const tx = deviceDb("riff", "recordings");
 const SAVE_MS = 500;
 /** A file on a host is saved less often: each save goes over the network. */
 const HOST_SAVE_MS = 2000;
@@ -38,35 +38,6 @@ export type SaveError = { message: string; retrying: boolean };
 
 /** The running tab says "saved" here after each save, so a read-only tab of the same recording can follow it. */
 const saves = new BroadcastChannel("riff-saves");
-
-let dbPromise: Promise<IDBDatabase> | undefined;
-/** The database once open, so a write can start in the same task (a closing frame runs no later one). */
-let opened: IDBDatabase | undefined;
-function db() {
-  dbPromise ??= new Promise((resolve, reject) => {
-    const open = indexedDB.open(DB, 1);
-    open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: "id" });
-    open.onsuccess = () => resolve((opened = open.result));
-    open.onerror = () => reject(open.error);
-  });
-  return dbPromise;
-}
-
-/** Settles once the transaction has committed (or failed): a write that succeeded but didn't commit isn't saved. */
-function run<T>(d: IDBDatabase, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const t = d.transaction(STORE, mode);
-    const r = fn(t.objectStore(STORE));
-    t.oncomplete = () => resolve(r.result);
-    t.onabort = () => reject(t.error ?? new DOMException("The save was aborted.", "AbortError"));
-    // Commit now, not when the task ends: the frame may be gone by then (a tab closed right after an edit).
-    t.commit?.();
-  });
-}
-
-function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return opened ? run(opened, mode, fn) : db().then((d) => run(d, mode, fn));
-}
 
 /** Where a recording's record is kept: this origin's IndexedDB, or its file's LiveWorker. */
 interface Kept {
@@ -90,6 +61,11 @@ function deviceKept(id: string): Kept {
  * the next page that runs the recording here adds it (Recording.recover).
  */
 type Heard = { id: string; lines: Segment[]; partial: Utterance | null };
+/**
+ * Whether words that were still being spoken are in one of `lines` by now: one that was being said as they began (timed by
+ * its words, so not to the moment). One begun after them is another sentence.
+ */
+const finished = ({ start }: Utterance, lines: readonly Utterance[]) => lines.some((line) => line.start === start || (line.start <= start + 1 && line.end > start));
 const heardId = (name: string) => `heard:${name}`;
 const loadHeard = (name: string) => tx("readonly", (s) => s.get(heardId(name))).catch(() => undefined) as Promise<Heard | undefined>;
 
@@ -212,11 +188,8 @@ async function moveIn(id: string, kept: Kept) {
  * Not `whole`: the file's map is another one, so the recording stays here too, with its own.
  */
 async function leave(id: string, here: RecordingRecord, lines: Segment[], to: string, whole: boolean): Promise<boolean> {
-  const d = await db();
-  return new Promise((resolve, reject) => {
-    const t = d.transaction(STORE, "readwrite");
-    const s = t.objectStore(STORE);
-    let same = false;
+  let same = false;
+  await tx("readwrite", (s) => {
     const now = s.get(id);
     const old = s.get(heardId(id));
     const had = s.get(heardId(to));
@@ -227,13 +200,16 @@ async function leave(id: string, here: RecordingRecord, lines: Segment[], to: st
       if (whole) s.delete(id);
       s.delete(heardId(id));
       const [before, since] = [old.result, had.result] as (Heard | undefined)[];
-      const all = [...lines, ...(before?.lines ?? []), ...(before?.partial && since ? [{ ...before.partial, id: crypto.randomUUID() }] : []), ...(since?.lines ?? [])];
-      const heard: Heard = { id: heardId(to), lines: [...new Map(all.map((line) => [line.id, line])).values()], partial: (since ?? before)?.partial ?? null };
+      const all = [...lines, ...(before?.lines ?? []), ...(since?.lines ?? [])];
+      // Whoever recorded here may still be talking: their sentence stays unfinished (recover). The one that waited is a line
+      // of its own, unless it is the same sentence, heard earlier.
+      const [talking, waited] = [before?.partial, since?.partial];
+      if (talking && waited && !finished(waited, [...here.state.transcript, ...all, talking])) all.push({ ...waited, id: crypto.randomUUID() });
+      const heard: Heard = { id: heardId(to), lines: [...new Map(all.map((line) => [line.id, line])).values()], partial: talking ?? waited ?? null };
       if (heard.lines.length || heard.partial) s.put(heard);
     };
-    t.oncomplete = () => resolve(same);
-    t.onabort = () => reject(t.error ?? new DOMException("The move was aborted.", "AbortError"));
   });
+  return same;
 }
 
 /** Deletes the data of recordings the user deleted in Alto (they share this origin). */
@@ -345,7 +321,7 @@ export class Recording {
     const ids = new Set(had.map((line) => line.id));
     const lines: Utterance[] = heard.lines.filter((line) => !ids.has(line.id));
     const { partial } = heard;
-    if (partial && ![...had, ...heard.lines].some((line) => line.end > partial.start)) lines.push(partial);
+    if (partial && !finished(partial, [...had, ...heard.lines])) lines.push(partial);
     this.session.addLines(lines);
     this.keepHeard();
     return this;
