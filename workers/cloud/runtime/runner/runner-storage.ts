@@ -45,12 +45,12 @@ export class RunnerStorage {
    * update is measured as it ends, AppRunner #measureUpdate). __altoSize runs in its facet, on a prototype app code can't change
    * (wrap). The quota itself is the facet's (sealCtx), which app code can't reach: over it,
    * only writes that grow the file are refused, so a full file can still be opened and cleaned up
-   * (assistant-ui/alto#69).
+   * (assistant-ui/alto#69). `told`: the size, when the facet said it itself (AppRunner platformChanged).
    */
-  async measure() {
+  async measure(told?: number) {
     if (this.deps.running() && isGuest(this.deps.meta()?.owner ?? "")) {
       // At every write: how big it may get depends on what the guest's other drafts hold now.
-      const size = Number(await this.deps.size());
+      const size = told ?? Number(await this.deps.size());
       const grew = size !== this.deps.kv().get<number>("size");
       if (grew) this.deps.kv().put("size", size);
       else if (Date.now() - this.#guestMeasured < GUEST_ROOM_MS) return;
@@ -59,7 +59,7 @@ export class RunnerStorage {
     }
     if (this.deps.kv().get("stored-full")) await this.recheckFull();
     if (this.#writes++ % 25 === 0 && this.deps.running()) {
-      await this.sized(Number(await this.deps.size()));
+      await this.sized(told ?? Number(await this.deps.size()));
     }
   }
 

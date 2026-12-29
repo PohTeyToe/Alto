@@ -2878,14 +2878,25 @@ export class AppRunner extends DurableObject<Env> {
     })().catch(() => {});
   }
 
-  /** The facet's own word that its WebSockets' messages wrote rows, `writes` in all since it started (#wrote): no request of theirs passes here. */
-  async platformChanged(writes: unknown, heard?: unknown, billed?: unknown, nth?: unknown): Promise<void> {
-    if (typeof writes !== "number" || !this.#deliverable()) return;
+  /**
+   * The facet's own word that its WebSockets' messages wrote rows, `writes` in all since it started (#wrote): no request
+   * of theirs passes here. Answers how big it may get now. Its build's keys are asked about here too: only the instance
+   * that opened a stream watches them (#watchKeys).
+   */
+  async platformChanged(writes: unknown, heard?: unknown, billed?: unknown, nth?: unknown, size?: unknown): Promise<{ full?: string; most?: number } | undefined> {
+    if (typeof writes !== "number" || !this.#deliverable()) return undefined;
     this.#guestWrote(nth, writes, typeof heard === "number" ? heard : undefined, typeof billed === "number" ? billed : undefined);
     this.#changes = writes;
     this.#changedAt = Date.now();
     this.#tellUpdated();
-    await this.#measure();
+    try {
+      await this.#keysHold(this.#mayRun().running);
+    } catch (e) {
+      // Ended (#keysHold). Couldn't ask: again at the next word.
+      if (e instanceof BuildRefused) return undefined;
+    }
+    await this.#measure(typeof size === "number" ? size : undefined);
+    return { full: this.#kv.get<string>("stored-full"), most: this.#kv.get<number>("guest-most") };
   }
 
   /** Before a call that may write, the first since this runner started: how many rows the facet wrote, so the call's own writes count. */
@@ -2947,8 +2958,8 @@ export class AppRunner extends DurableObject<Env> {
     waitUntil: (work) => this.ctx.waitUntil(work),
   });
 
-  #measure() {
-    return this.#fileStorage.measure();
+  #measure(size?: number) {
+    return this.#fileStorage.measure(size);
   }
 
   // --- What it counts for in its owner's storage (person-storage.ts)
