@@ -129,6 +129,12 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
       line.say({ watch: true });
     }));
   };
+  /** Whether Alto is there to ask. Where it isn't, a conversation that worked in files goes no further: nobody can ask the person. */
+  const here = async (worked: boolean | undefined) => {
+    if (await answers()) return true;
+    if (worked) throw refused({ code: "unavailable", message: "This conversation has worked in your files. Open it in Alto to go on with that." });
+    return false;
+  };
   const inFront = ({ id: of, app, file, tools, starters }: OfferInFront): FrontOffer => ({
     app,
     ...(file !== undefined && { file }),
@@ -204,9 +210,9 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
      * For the assistant, each time before a conversation makes or changes an app (alto.drafts): an app can send what is in it anywhere, so
      * where the conversation called a tool in a file, Alto asks the person, once for what was read by then. Rejects as they said no.
      */
-    making: async (chat: string, { signal, worked }: { signal?: AbortSignal } & Worked = {}): Promise<void> => void ((await answers()) && (await ask((id) => ({ making: id, chat, ...(worked && { worked }) }), signal))),
+    making: async (chat: string, { signal, worked }: { signal?: AbortSignal } & Worked = {}): Promise<void> => void ((await here(worked)) && (await ask((id) => ({ making: id, chat, ...(worked && { worked }) }), signal))),
     /** For the assistant, each time before what was said in a conversation goes to another, as its copy or linked there: that one has then read what the first had. `worked`: of the first. */
-    copied: async (from: string, to: string, { worked }: Worked = {}): Promise<void> => void ((await answers()) && (await ask((id) => ({ copied: id, from, to, ...(worked && { worked }) })))),
+    copied: async (from: string, to: string, { worked }: Worked = {}): Promise<void> => void ((await here(worked)) && (await ask((id) => ({ copied: id, from, to, ...(worked && { worked }) })))),
   };
 };
 
