@@ -1132,21 +1132,67 @@ export function kindOnly(filter: Filter, kind: string): Filter {
   return kind ? { ...rest, kind: [kind] } : rest;
 }
 
+/** How many cards have the file itself on them at once: Alto shows no more (inline-frames.ts PICTURES). */
+const PICTURES = 24;
+/** How long a card stands still in sight before its file starts: one scrolled past doesn't. */
+const STILL_MS = 300;
+type Drawn = { inSight: boolean; take(): void };
+/** The cards that have it, those out of sight in the order they went. */
+const drawn = new Set<Drawn>();
+/** The cards that found no room, to look again. */
+const noRoom = new Set<() => void>();
+const roomAgain = () => {
+  const all = [...noRoom];
+  noRoom.clear();
+  for (const again of all) again();
+};
+
 /**
- * The file itself on its card, small, over its app's icon, which stays where it can't be shown. It runs while its card
- * is in sight and still: Alto shows so many at once, and each is its app running.
+ * The file itself on its card, small, over its app's icon, which stays where it can't be shown. Each is its app running:
+ * it starts once its card stands still in sight, and stays when the card is scrolled away, so it is there on the way
+ * back. Only when another card needs the room does the one longest out of sight go.
  */
 function OnCard({ address }: { address: string }) {
   const box = useRef<HTMLSpanElement>(null);
-  const [near, setNear] = useState(false);
+  const [on, setOn] = useState(false);
   useEffect(() => {
-    const look = new IntersectionObserver((told) => setNear(told.at(-1)!.isIntersecting));
+    const card: Drawn = { inSight: false, take: () => (drawn.delete(card), setOn(false)) };
+    let still: ReturnType<typeof setTimeout> | undefined;
+    const start = () => {
+      if (drawn.size >= PICTURES) {
+        const away = [...drawn].find((other) => !other.inSight);
+        if (!away) return void noRoom.add(wait);
+        away.take();
+      }
+      drawn.add(card);
+      setOn(true);
+    };
+    const wait = () => {
+      clearTimeout(still);
+      if (card.inSight && !drawn.has(card)) still = setTimeout(start, STILL_MS);
+    };
+    const look = new IntersectionObserver((told) => {
+      card.inSight = told.at(-1)!.isIntersecting;
+      wait();
+      if (card.inSight) return;
+      noRoom.delete(wait);
+      // To the end: it went last.
+      if (drawn.delete(card)) drawn.add(card);
+      roomAgain();
+    });
     look.observe(box.current!);
-    return () => look.disconnect();
+    addEventListener("scroll", wait, { capture: true, passive: true });
+    return () => {
+      look.disconnect();
+      removeEventListener("scroll", wait, { capture: true });
+      clearTimeout(still);
+      noRoom.delete(wait);
+      if (drawn.delete(card)) roomAgain();
+    };
   }, []);
   return (
     <span ref={box} className="big-live">
-      {near && <LiveFile address={address} />}
+      {on && <LiveFile address={address} wait={0} />}
     </span>
   );
 }
@@ -1697,14 +1743,14 @@ function useCovered(slot: RefObject<HTMLElement | null>) {
 /**
  * The file itself, live, in its own app: at its key after "see:" only to see (files.ts seenAt), after "use:" to use (opensHere). Alto lays
  * that app's page over this one, so it steps aside for a menu or a dialog, or while `away`, and it starts once the panel
- * is still and the person has stopped on the file. Aside it keeps its size, so its page doesn't move.
+ * is still and the person has stopped on the file (`wait`). Aside it keeps its size, so its page doesn't move.
  */
-export function LiveFile({ address, away = false }: { address: string; away?: boolean }) {
+export function LiveFile({ address, away = false, wait = 350 }: { address: string; away?: boolean; wait?: number }) {
   const slot = useRef<HTMLDivElement>(null);
   const aside = useCovered(slot) || away;
   useEffect(() => {
     let shown: { remove(): void } | undefined;
-    const start = setTimeout(() => (shown = alto.embedFile(slot.current!, address)), 350);
+    const start = setTimeout(() => (shown = alto.embedFile(slot.current!, address)), wait);
     return () => (clearTimeout(start), shown?.remove());
   }, [address]);
   // Alto follows the slot as it scrolls or sizes, and this is neither, nor is what is over it in Info coming in.

@@ -127,7 +127,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
   const SEE = "see:";
   /** And before a file's key, for the file as SEE has it but as a picture of itself, for one of many small ones: a page drawn small, which no press reaches. `pictures` in alto.files.all() says this shell has it. */
   const PICTURE = "pic:";
-  /** How many of those Browse shows at once beside its other pages, and how wide each one's page is before it is drawn as wide as its slot (px). */
+  /** How many of those Browse shows at once, besides its other pages (its own PICTURES says the same: one more is refused), and how wide each one's page is before it is drawn as wide as its slot (px). */
   const PICTURES = 24;
   const PICTURE_WIDTH = 480;
   /** How many of them start at once: each is an app starting, and the page under them stays quick. */
@@ -156,7 +156,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
       };
     };
     return {
-      ...(isBrowseApp(app.bundleId) && { most: 4 + PICTURES }),
+      ...(isBrowseApp(app.bundleId) && { pictures: { is: (address: string) => address.startsWith(PICTURE), most: PICTURES } }),
       async find(did) {
         // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
         const listed = (await (await import("../../lib/did-moves")).movedApp(did)).app;
@@ -234,7 +234,35 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
     };
   }
 
-  /** The file with this key in `box`, small, as Home draws one as a widget. One that can't be shown leaves the slot as it is, with what Browse has there. */
+  /** How long a picture goes on out of front, so that a look at another tab doesn't start them all again. */
+  const LEFT_MS = 3000;
+  /** How long a picture that stopped is back in sight before it starts again: one scrolled past doesn't. */
+  const STILL_MS = 300;
+
+  /** Tells whether the pane `box` is in is in front, in a window that is seen: now, and at each change. Answers what ends that. */
+  function whileInFront(box: HTMLElement, tell: (front: boolean) => void): () => void {
+    let was: boolean | undefined;
+    const look = () => {
+      // As embeds.ts hides a page that isn't.
+      const front = document.visibilityState === "visible" && !box.closest(".app-host:not(.active), .app-pane:not(.active)");
+      if (front !== was) tell((was = front));
+    };
+    const classes = new MutationObserver(look);
+    for (const at of [box.closest(".app-host"), box.closest(".app-pane")]) if (at) classes.observe(at, { attributes: true, attributeFilter: ["class"] });
+    document.addEventListener("visibilitychange", look);
+    look();
+    return () => {
+      classes.disconnect();
+      document.removeEventListener("visibilitychange", look);
+    };
+  }
+
+  /**
+   * The file with this key in `box`, small, as Home draws one as a widget. One that can't be shown leaves the slot as it is,
+   * with what Browse has there. It runs only while Browse is in front: each is an app with a line to its file, which keeps
+   * the file awake. No browser keeps what another site's frame drew, so out of front the slot is as it was before, and in
+   * front again a picture starts anew once it is in sight.
+   */
   function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): void }): () => void {
     const page = document.createElement("div");
     Object.assign(page.style, { width: `${PICTURE_WIDTH}px`, transformOrigin: "0 0", opacity: "0", transition: "opacity 300ms ease" });
@@ -248,38 +276,69 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
     const sizes = new ResizeObserver(fit);
     sizes.observe(box);
     fit();
-    let failed = false;
-    let gone = false;
-    let stop: (() => void) | undefined;
-    const say = (shown: boolean) => {
-      if (gone) return;
-      if (shown) turn.done();
-      // One that failed can still draw its page, which says why in the app's place.
-      on.loaded(shown && !failed);
-      page.style.opacity = shown && !failed ? "1" : "0";
+
+    /** Starts it in its turn. Answers what takes it away. */
+    const run = (): (() => void) => {
+      let failed = false;
+      let gone = false;
+      let stop: (() => void) | undefined;
+      const say = (shown: boolean) => {
+        if (gone) return;
+        if (shown) turn.done();
+        // One that failed can still draw its page, which says why in the app's place.
+        on.loaded(shown && !failed);
+        page.style.opacity = shown && !failed ? "1" : "0";
+      };
+      const fail = () => ((failed = true), turn.done(), say(false));
+      const start = async () => {
+        const f = await findFile(key);
+        if (gone) return;
+        if (!f) return fail();
+        const { appId, liveFile } = fileShown(f);
+        const off = await showFileIn(page, appId, liveFile, { loaded: say, fail });
+        if (gone) off();
+        else stop = off;
+      };
+      // One that says nothing for long doesn't hold up the rest.
+      let late: ReturnType<typeof setTimeout> | undefined;
+      const turn = inTurn(() => {
+        late = setTimeout(() => turn.done(), 8000);
+        void start().catch(fail);
+      });
+      return () => {
+        say(false);
+        gone = true;
+        clearTimeout(late);
+        turn.done();
+        stop?.();
+      };
     };
-    const fail = () => ((failed = true), turn.done(), say(false));
-    const start = async () => {
-      const f = await findFile(key);
-      if (gone) return;
-      if (!f) return fail();
-      const { appId, liveFile } = fileShown(f);
-      const off = await showFileIn(page, appId, liveFile, { loaded: say, fail });
-      if (gone) off();
-      else stop = off;
+
+    let end: (() => void) | undefined;
+    let front = false;
+    let inSight = false;
+    /** It ran before: from then on it waits to be still. */
+    let ran = false;
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const changed = () => {
+      clearTimeout(soon);
+      if (end && !front)
+        soon = setTimeout(() => {
+          end?.();
+          end = undefined;
+        }, LEFT_MS);
+      if (end || !front || !inSight) return;
+      soon = setTimeout(() => ((ran = true), (end = run())), ran ? STILL_MS : 0);
     };
-    // One that says nothing for long doesn't hold up the rest.
-    let late: ReturnType<typeof setTimeout> | undefined;
-    const turn = inTurn(() => {
-      late = setTimeout(() => turn.done(), 8000);
-      void start().catch(fail);
-    });
+    const sight = new IntersectionObserver((told) => ((inSight = told.at(-1)!.isIntersecting), changed()));
+    sight.observe(box);
+    const offFront = whileInFront(box, (now) => ((front = now), changed()));
     return () => {
-      gone = true;
-      clearTimeout(late);
-      turn.done();
+      clearTimeout(soon);
+      offFront();
+      sight.disconnect();
       sizes.disconnect();
-      stop?.();
+      end?.();
     };
   }
 
