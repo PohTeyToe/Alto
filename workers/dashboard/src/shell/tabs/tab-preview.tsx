@@ -8,12 +8,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { createPortal } from "react-dom";
 import { PreviewCard } from "alto-ui/kit/preview-card";
 import { TabName } from "../../components/FileName";
-import { lay, panesOf, release } from "./LiveTab";
-import { IconPicture, PagePicture } from "../sidebar/RowPicture";
+import { lay, panesOf, release } from "./live-tab";
+import { IconPicture, PagePicture } from "../sidebar/row-picture";
 import { keepOpening, useOpenings, useShowing } from "../../lib/opening";
 import { HOME_TAB_ID, NEW_TAB_ID, isBuiltinId, isPageId } from "./tab-ids";
 import { useTabInfo, useTabs } from "./tabs";
-import { TabIcon, tabHref } from "./TabParts";
+import { TabIcon, tabHref } from "./tab-parts";
 
 /** The card's width, that of the picture in front, and the room over and under it (alto-ui/kit/preview-card.css .is-across). */
 const WIDTH = 280;

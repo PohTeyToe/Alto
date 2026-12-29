@@ -26,7 +26,7 @@ import { MODES, type Mode } from "../../../../../apps/chat/src/modes";
 import { AppIcon } from "../../components/AppIcon";
 import { AccountButton } from "../header/HeaderMenus";
 import { Icon, IconSwap } from "../../components/Icon";
-import { NavOpen } from "../sidebar/NavSidebar";
+import { NavOpen } from "../sidebar/nav-sidebar";
 import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../panels/PagePanels";
 import { Tooltip } from "../../components/Tooltip";
 import { Wallpaper } from "../home/Wallpaper";

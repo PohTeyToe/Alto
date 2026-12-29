@@ -51,7 +51,7 @@ import { useHelp } from "../../components/Help";
 import { Icon, IconSwap } from "../../components/Icon";
 import { UnderPanel } from "../../components/Panels";
 import { PinItem } from "../../components/PinButton";
-import { FilePicture, IconPicture, PagePicture } from "./RowPicture";
+import { FilePicture, IconPicture, PagePicture } from "./row-picture";
 import { Tooltip } from "../../components/Tooltip";
 import { flatBar } from "../../components/looks";
 import type { HomeFile } from "../../files/listing/entries";

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { HomeFile } from "../listing/entries";
 import { AppIcon } from "../../components/AppIcon";
 import { FileName, extOf } from "../../components/FileName";
-import { LiveFile } from "../../shell/sidebar/RowPicture";
+import { LiveFile } from "../../shell/sidebar/row-picture";
 
 /** How long the cards are there before a file runs: a page that is only passed through runs none. */
 const REST_MS = 250;

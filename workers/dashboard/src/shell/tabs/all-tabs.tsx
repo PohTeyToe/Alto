@@ -10,9 +10,9 @@ import { TabName } from "../../components/FileName";
 import { HOME_TAB_ID, isPageId, isPagePane } from "./tab-ids";
 import { reorderTabs, useTabInfo } from "./tabs";
 import { Icon } from "../../components/Icon";
-import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "./LiveTab";
+import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "./live-tab";
 import { pressDrag, type Press } from "../../components/press-drag";
-import { TabIcon, tabHref, useCloseTab } from "./TabParts";
+import { TabIcon, tabHref, useCloseTab } from "./tab-parts";
 import { Wallpaper } from "../home/Wallpaper";
 
 const MS = 350;

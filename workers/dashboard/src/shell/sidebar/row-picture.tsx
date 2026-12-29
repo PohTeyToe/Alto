@@ -7,7 +7,7 @@ import { fileShown } from "../../files/opening/open-file";
 import { HOME_TAB_ID, pageTabAt } from "../tabs/tab-ids";
 import { WIDGET_SCALE, useLiveFile } from "../../files/browser/file-widgets";
 import { AppIcon } from "../../components/AppIcon";
-import { DrawnPage, TabPage } from "../tabs/LiveTab";
+import { DrawnPage, TabPage } from "../tabs/live-tab";
 import type { HomeFile } from "../../files/listing/entries";
 
 /** How long the pointer stays on a file's row before the file runs: one passed by doesn't. */

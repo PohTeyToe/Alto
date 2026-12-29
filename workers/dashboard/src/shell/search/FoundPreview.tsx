@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { FileName } from "../../components/FileName";
 import { picture } from "../../../explore/picture";
 import { HitIcon, type Hit } from "./results";
-import { LiveFile, PagePicture } from "../sidebar/RowPicture";
+import { LiveFile, PagePicture } from "../sidebar/row-picture";
 
 /** How long a row is the one before its page is drawn or its file runs: one passed by isn't. */
 const REST_MS = 200;
