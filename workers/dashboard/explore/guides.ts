@@ -143,7 +143,7 @@ async function pages(watch: (path: string) => void): Promise<Content> {
     if (!doc || (id && !doc.headings.some((h) => h.id === id))) throw new Error(`docs: search destination ${key} is missing`);
   }
   // The file readers use for the Library walkthrough. Keep it downloadable without an account.
-  const sample = join(gallery, "docs/Timetable.pdf");
+  const sample = join(gallery, "docs/timetable.pdf");
   watch(sample);
   files.set(TIMETABLE, readFileSync(sample));
   files.set("/explore/llms.txt", llms(index));
