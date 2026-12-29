@@ -527,9 +527,9 @@ export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { labe
 /** Search in Trash: what is there, by its name alone. */
 export const trashSearch = (index: FileIndex, trash: TrashedFile[]) => (query: string) => findByName(entriesIn(index, trash, { at: "trash" }).sort((a, b) => byName(a.name, b.name)), query, (e) => e.name, () => undefined);
 
-/** Search: the apps and drafts here, and the person's own folders and the files on every host, whose name has `query` in it, best match first. Names only, a file's with its ending or without. */
+/** Search: the hosts, the apps and drafts here, and the person's own folders and the files on every host, whose name has `query` in it, best match first. Names only, a file's with its ending or without. */
 export function entrySearch(index: FileIndex) {
-  const entries = [...appEntries(index), ...draftEntries(index), ...index.folders.map(folderEntry), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name));
+  const entries = [...locationEntries(index), ...appEntries(index), ...draftEntries(index), ...index.folders.map(folderEntry), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name));
   return (query: string) => findByName(entries, query, (e) => e.name, (e) => (e.kind === "file" ? shownEnding(e.file.app, e.name) : undefined));
 }
 

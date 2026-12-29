@@ -42,13 +42,13 @@ const fromOutside = (data: DataTransfer | null) => !dragsOwn && !!data?.types.in
 const ONLINE = { degraded: false as const, reconnect() {} };
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-/** Does it to each in turn, and throws the first failure once all have been tried. */
+const cancelled = (e: unknown) => e instanceof CloudError && e.code === "cancelled";
+/** Does it to each in turn, and throws the first failure once all have been tried: a no to Alto's question only where nothing failed. */
 async function each<T>(all: T[], work: (one: T) => Promise<unknown> | undefined) {
   const failed: unknown[] = [];
   for (const one of all) await work(one)?.catch((e: unknown) => failed.push(e));
-  if (failed.length) throw failed[0];
+  if (failed.length) throw failed.find((e) => !cancelled(e)) ?? failed[0];
 }
-const cancelled = (e: unknown) => e instanceof CloudError && e.code === "cancelled";
 
 /** How the person likes to look at their files: kept in the page's own storage, which is only a cache. */
 function useKept<T extends string>(key: string, all: readonly T[], first: T) {
