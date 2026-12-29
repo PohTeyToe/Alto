@@ -46,6 +46,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const TRIES = 5;
+/** How often a fetch refused because another worktree's was writing the same ref is asked again. */
+const FETCH_TRIES = 5;
 /** Where a TraceHub trailer points (the hook reads the trace id at its end). */
 const TRACEHUB_WEB = "https://tracehub.aui.dev";
 /** A trace id in an Assisted-by trailer, anywhere in a message (TraceHub's own pattern). */
@@ -288,8 +290,17 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
     t = now;
   }
 
+  /**
+   * main, fetched. Worktrees of one clone share origin/main: while another's fetch writes it, this one is refused
+   * ("cannot lock ref"), so it is asked again a few times, a moment later, before that is a failure.
+   */
   async function fetchMain() {
-    await git(["fetch", "-q", "origin", "main"]);
+    for (let tries = 1; ; tries++) {
+      const r = await run("git", ["fetch", "-q", "origin", "main"]);
+      if (r.code === 0) break;
+      if (tries === FETCH_TRIES || !/cannot lock ref|unable to (create|update|lock)|\.lock': File exists/i.test(r.out)) throw new Error(`git fetch failed:\n${r.out.trim()}`);
+      await new Promise((done) => setTimeout(done, 300 * tries));
+    }
     return (await git(["rev-parse", "refs/remotes/origin/main"])).trim();
   }
 
