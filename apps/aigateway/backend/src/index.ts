@@ -23,6 +23,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 // The same option rules as Alto's own gateway (no imports there; it bundles as is).
 import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../../../workers/dashboard/src/lib/ai-call";
 import { callMeter } from "../../../../packages/ai/src/meter";
+import { answerTokens } from "../../../../packages/ai/src/output";
 import type { OtherProvider } from "../../../../packages/ai/src/providers";
 import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
@@ -40,10 +41,6 @@ const ALLOWED = "ai-gateway-instead";
 
 const ORDER = Object.keys(PROVIDERS) as Provider[];
 const isProvider = (v: unknown): v is Provider => typeof v === "string" && Object.hasOwn(PROVIDERS, v);
-
-/** The most one call may write, and what it writes unless it asks: as Alto's own gateway. */
-const MAX_OUTPUT_TOKENS = 128_000;
-const DEFAULT_OUTPUT_TOKENS = 4096;
 
 export interface SavedKey {
   id: number;
@@ -352,8 +349,7 @@ export class Gateway extends DurableObject {
         : `AI Gateway doesn't work with ${other}. The user can let this app use ${name} instead in Alto.`;
       return Response.json({ error: { message, type: "invalid_request_error", code: "other-provider", asked: other } }, { status: 403, headers: { "cache-control": "no-store" } });
     }
-    const asked = Number(options.maxOutputTokens);
-    options.maxOutputTokens = Number.isFinite(asked) && asked > 0 ? Math.min(Math.floor(asked), MAX_OUTPUT_TOKENS) : DEFAULT_OUTPUT_TOKENS;
+    options.maxOutputTokens = answerTokens(options);
     if (picked.provider === "anthropic") withRefusalFallback(options, picked.model);
     else delete options.providerOptions;
     // Requests the current try has sent. Google's SDK sends more to finish a long answer: past the first, some of the

@@ -1,7 +1,7 @@
 import { tokenCount, isRecord } from "./usage.ts";
 
 /** What one AI call writes when it sets no maxOutputTokens, and what a running call is then held for. */
-export const DEFAULT_OUTPUT_TOKENS = 4096;
+const DEFAULT_OUTPUT_TOKENS = 4096;
 
 /** The most output tokens a call may ask for: Claude's largest (128,000). The provider caps each model at its own. */
 export const MAX_OUTPUT_TOKENS = 128_000;
@@ -68,7 +68,7 @@ export function holdsToolInput(options: OutputOptions & { tools?: unknown }): bo
 }
 
 /** A call's answer in whole tokens: maxOutputTokens as asked, up to MAX_OUTPUT_TOKENS; unset or not a count, the default. */
-const answerTokens = (options: OutputOptions) => Math.floor(Math.min(tokenCount(Number(options.maxOutputTokens)), MAX_OUTPUT_TOKENS)) || DEFAULT_OUTPUT_TOKENS;
+export const answerTokens = (options: OutputOptions) => Math.floor(Math.min(tokenCount(Number(options.maxOutputTokens)), MAX_OUTPUT_TOKENS)) || DEFAULT_OUTPUT_TOKENS;
 
 /** What a call may write at `model`: its answer (answerTokens) and any thinking budget on top. */
 export function askedTokens(options: OutputOptions, model: string): number {
