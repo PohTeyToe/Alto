@@ -2,7 +2,19 @@
 // until Alto's shell gives it the real ones. Loaded only by a page that asks for it (?agents=made-up). It behaves as the
 // real path is meant to: an answer grows a line at a time, a message the person sends stands at once under the id Chat
 // gave it and stays under it, and Stop cuts the turn that runs.
-import type { Agent, AgentError, Answer, CallPart, Message, Sent, Source, Thread, ThreadHead, Watched } from "./agents";
+import type { Message, MessageCall as CallPart } from "trajectory-next/convert";
+import { messageTree, TREE_VERSION } from "trajectory-next/tree";
+import type { Agent, AgentError, Answer, Message as Tree, Sent, Source, Thread as Shown, ThreadHead, Watched } from "./agents";
+
+/** A conversation as it is here, before its messages are made into what Chat gets, as a host does before it sends them. */
+type Thread = Omit<Shown, "messages"> & { messages: Message[] };
+const trees = new WeakMap<Message, Promise<Tree>>();
+const treeOf = (m: Message) => trees.get(m) ?? (trees.set(m, messageTree(m, { maxBytes: 100_000 })), trees.get(m)!);
+const shown = async (t: Thread): Promise<Shown> => {
+  const messages = await Promise.all(t.messages.map(treeOf));
+  if (then === "wrong") messages.splice(1, 0, { ...messages[1]!, id: "w1", children: [{ type: "call" }] } as unknown as Tree, { ...messages[1]!, id: "w2", children: undefined } as unknown as Tree);
+  return { ...t, tree: TREE_VERSION, messages };
+};
 
 const said = (id: string, role: Message["role"], children: Message["children"], status: Message["status"] = "done"): Message => ({ type: "message", id, role, status, harness: "claude-code", ...(role === "assistant" && { model: "opus" }), children });
 const call = (id: string, name: string, input: CallPart["input"], status: CallPart["status"] = "done", preview?: string, bytes?: number): CallPart => ({ type: "call", id, name, status, input, ...(preview !== undefined && { preview, bytes: bytes ?? preview.length }) });
@@ -21,8 +33,8 @@ const BEFORE: Message[] = [
 type Turn = { lines: string[]; calls?: [name: string, input: CallPart["input"], preview?: string][]; after?: string[] };
 const FIRST: Turn = {
   lines: ["The session reads the wall clock directly, so the test fails whenever it runs across a second boundary.", " I'll take the time from the clock the session is given, then run the tests."],
-  calls: [["Edit", { file_path: "src/auth/session.ts" }], ["Bash", { command: "pnpm test login" }, TESTS]],
-  after: ["Fixed: the three login tests pass, twenty runs in a row."],
+  calls: [["Edit", { file_path: "src/auth/session.ts", old_string: "  const expires = Date.now() + TTL;\n  return { user, expires };", new_string: "  const expires = clock.now() + TTL;\n  return { user, expires, clock };" }, "The file src/auth/session.ts has been updated."], ["Bash", { command: "pnpm test login" }, TESTS]],
+  after: ["Fixed: the three login tests pass, **twenty runs in a row**.", "\n\n| Test | Before | Now |\n| - | -: | -: |\n| signs in with a code | 18 of 20 | 20 of 20 |\n\nThe session takes its time from `clock`:", "\n\n```ts\nconst expires = clock.now() + TTL;\n```"],
 };
 const NEXT: Turn = {
   lines: ["On it.", " I'll look at what that touches before I change anything."],
@@ -36,18 +48,38 @@ const AGENTS: Agent[] = [
   { harness: "antigravity-cli", name: "Antigravity", signedIn: true, models: [{ id: "gemini-pro", name: "Gemini 4 Pro (High)", default: true, efforts: [] }], why: "own-sign-in" },
   { harness: "codex", name: "Codex", signedIn: false, why: "signed-out", models: [{ id: "gpt-6.3-astra", name: "GPT-6.3 Astra", default: true, efforts: LEVELS.slice(0, 4), effort: "medium" }] },
 ];
-/** How the made-up world ends up, for a look at each state: &then=disconnected, no-access, account, empty, or cancel (the person says no in Alto's window). */
+/** How the made-up world ends up, for a look at each state: &then=disconnected, no-access, account, empty, wrong (two messages of a shape Chat can't draw), or cancel (the person says no in Alto's window). */
 const then = new URLSearchParams(location.search).get("then");
 
 /** The conversation on the one computer that is online, and who hears of its changes. */
 let thread: Thread | undefined = then === "empty" ? undefined : { id: "t1", title: "Fix the flaky login test", harness: "claude-code", model: "opus", effort: "high", status: "running", can: { send: true, interrupt: true, answer: false, model: false }, mode: "acts on its own", queued: [], messages: BEFORE };
-let ended: Watched | undefined;
-const hearing = new Set<(now: Watched) => void>();
-const now = (): Watched => ended ?? { status: "live", data: thread ?? { id: "", title: "", harness: "claude-code", status: "ended", can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [], messages: [] } };
+type Here = { status: "live" | "offline"; data: Thread } | Extract<Watched, { status: "ended" }>;
+let ended: Here | undefined;
+/** Tells what is here now, its messages as trees: one that was overtaken meanwhile isn't told. */
+const teller = (hear: (now: Watched) => void) => {
+  let told = 0;
+  return (here: Here) => {
+    const mine = ++told;
+    if (here.status === "ended") hear(here);
+    else void shown(here.data).then((data) => mine === told && hear({ status: here.status, data }));
+  };
+};
+const hearing = new Set<(here: Here) => void>();
+const now = (): Here => ended ?? { status: "live", data: thread ?? { id: "", title: "", harness: "claude-code", status: "ended", can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [], messages: [] } };
 /** The ones before it on that computer, which take no more words here: one that is done, one cut short with part of an answer left on the computer, the newest first. */
 const idle = (id: string, title: string, messages: Message[]): Thread => ({ id, title, harness: "claude-code", model: "sonnet", status: "idle", can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [], messages });
 const earlier: Thread[] = then === "empty" ? [] : [
   idle("t0", "Tighten the API types", [said("o1", "user", [{ type: "text", text: "Make the API's answers typed end to end." }]), said("o2", "assistant", [{ type: "text", text: "Every route has a typed answer now, and the client reads the same types." }])]),
+  // A long one, to scroll through.
+  idle("t-2", "Move the settings to one file", Array.from({ length: 100 }, (_, i) => [
+    said(`l${i}u`, "user", [{ type: "text", text: `Now setting ${i + 1}, please.` }]),
+    said(`l${i}a`, "assistant", [
+      { type: "text", text: `Setting ${i + 1} is read in two places. I'll move it to \`src/settings.ts\` and look for what is left.` },
+      call(`l${i}e`, "Edit", { file_path: "src/settings.ts", old_string: "export const settings = {", new_string: `export const settings = {\n  setting${i + 1}: read("setting-${i + 1}"),` }, "done", "The file src/settings.ts has been updated."),
+      call(`l${i}b`, "Bash", { command: `grep -rn "setting-${i + 1}" src | grep -v settings.ts; pnpm test settings 2>&1 | tail -5` }, i % 9 === 4 ? "failed" : "done", " 12 passed", i % 9 === 4 ? 48_200 : undefined),
+    ]),
+    said(`l${i}z`, "assistant", [{ type: "text", text: `- Setting ${i + 1} is in one place now\n- The tests pass` }]),
+  ]).flat()),
   idle("t-1", "Read the whole changelog", [said("p1", "user", [{ type: "text", text: "Read the changelog and say what changed this year." }]), { ...said("p2", "assistant", [{ type: "text", text: "This year's entries, the newest first:\n\n- The sign-in moved to codes.\n- The session keeps its own clock.", bytes: 48_200 }]), more: 3 }]),
 ];
 const times = new Map<string, string>();
@@ -124,12 +156,13 @@ export const madeUp: Source = {
   thread(host, hear, id) {
     if (host !== "made-up-1") return (hear({ status: "loading" }), () => {});
     const old = earlier.find((t) => t.id === id);
-    if (old) return (hear({ status: "live", data: old }), () => {});
+    const tell = teller(hear);
+    if (old) return (tell({ status: "live", data: old }), () => {});
     // Asked anew after reading ended, it can be read: as when the person put right what ended it.
     if (ended?.status === "ended" && hearing.size === 0) ended = undefined;
-    hearing.add(hear);
-    hear(now());
-    return () => void hearing.delete(hear);
+    hearing.add(tell);
+    tell(now());
+    return () => void hearing.delete(tell);
   },
   async start(host, { harness, model, effort, message }) {
     online(host);

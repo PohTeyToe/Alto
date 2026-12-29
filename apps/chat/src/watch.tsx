@@ -1,70 +1,63 @@
-// A conversation of an agent on one of the person's computers (agents.ts): its messages as Chat draws its own, a tool
-// call as one line of a trace with the first of what came back, and a box to write to it, with Stop while it works. A
+// A conversation of an agent on one of the person's computers (agents.ts): what it said and did as trajectory-ui
+// draws it (transcript.tsx), the person's words in Chat's own bubble, and a box to write to it, with Stop while it works. A
 // new one starts from Chat's own box (main.tsx Composer), in the same menu. The box sends the person's words and nothing else:
 // none of what Chat's own box adds (the app in front, a selection, links to files and other conversations).
-// All of it is plain text: what an agent read may be a stranger's words, so nothing in it is loaded or followed (agents.ts).
+// What an agent read may be a stranger's words: nothing in it is loaded, and a link is followed only by a press (agents.ts).
 // A piece shows as it arrives, whole: nothing here makes words come one by one.
-import { AiMagicIcon, BrowserIcon, ComputerIcon, ComputerTerminal01Icon, File01Icon, PencilEdit02Icon, Search01Icon } from "@hugeicons/core-free-icons";
-import { type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
+import { BrowserIcon, ComputerIcon, ComputerTerminal01Icon } from "@hugeicons/core-free-icons";
+import { Boundary } from "alto-ui/boundary";
+import { type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { AntigravityLogo, ClaudeCodeLogo, CodexLogo } from "alto-ui/kit/logos";
 import { useFoot } from "alto-ui/use-foot";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { agents, askRefusedAgain, failed, useAgents, useRefused, useThread, type Agent, type CallPart, type Host, type Message, type Older, type TextPart, type Model, type Thread, type Watched as Now, type Refusal } from "./agents";
+import { agents, askRefusedAgain, failed, useAgents, useRefused, useThread, type Agent, type Host, type Message, type Older, type Model, type Thread, type Watched as Now, type Refusal } from "./agents";
 import { Picker, type Place, type Provider } from "./pick";
 
-/** A tool as a line of the trace: while it runs, once it ran, when it couldn't; and what of its input says which. */
-const TOOLS: Record<string, [icon: AnyIcon, doing: string, done: string, failed: string, what: string]> = {
-  Bash: [ComputerTerminal01Icon, "Running", "Ran", "Couldn't run", "command"],
-  Read: [File01Icon, "Reading", "Read", "Couldn't read", "file_path"],
-  Edit: [PencilEdit02Icon, "Editing", "Edited", "Couldn't edit", "file_path"],
-  Write: [PencilEdit02Icon, "Writing", "Wrote", "Couldn't write", "file_path"],
-  Grep: [Search01Icon, "Searching for", "Searched for", "Couldn't search for", "pattern"],
-  Glob: [Search01Icon, "Looking for", "Looked for", "Couldn't look for", "pattern"],
-};
 const size = (bytes: number) => (bytes < 1000 ? `${bytes} B` : bytes < 1_000_000 ? `${Math.round(bytes / 1000)} kB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
-function Call({ call }: { call: CallPart }) {
-  const [icon, doing, done, failed, what] = TOOLS[call.name] ?? [AiMagicIcon, `Using ${call.name}`, `Used ${call.name}`, `Couldn't use ${call.name}`, ""];
-  const about = typeof call.input[what] === "string" ? (call.input[what] as string).split("\n")[0]!.slice(0, 80) : "";
-  const cut = call.preview !== undefined && call.bytes !== undefined && call.bytes > call.preview.length;
-  return (
-    <TraceStep icon={icon} title={`${call.status === "running" ? doing : call.status === "failed" ? failed : done} ${about}`.trim()} status={call.status === "running" ? "running" : call.status === "failed" ? "failed" : undefined} note={cut ? size(call.bytes!) : undefined}>
-      {call.preview && <pre tabIndex={0}>{call.preview}</pre>}
-    </TraceStep>
-  );
+/** What draws an agent's messages (transcript.tsx): asked for as the first of its conversations is opened. */
+type Drawing = typeof import("./transcript");
+let drawing: Drawing | undefined;
+function useDrawing(): { drawing?: Drawing; failed: boolean } {
+  const [now, setNow] = useState({ drawing, failed: false });
+  useEffect(() => {
+    if (now.drawing) return;
+    let gone = false;
+    import("./transcript").then(
+      (loaded) => ((drawing = loaded), gone || setNow({ drawing, failed: false })),
+      () => gone || setNow({ drawing: undefined, failed: true }),
+    );
+    return () => void (gone = true);
+  }, [now.drawing]);
+  return now;
 }
 
-/** A text, and that it is only the beginning where the computer sent no more. */
-const Words = ({ part }: { part: TextPart }) => (
+/** That more of a message is on the host than it sent. */
+const More = ({ message: { more } }: { message: Message }) => !!more && <Notice title="Too long to show whole">{more === 1 ? "One more part of it is on the host." : `${more} more parts of it are on the host.`}</Notice>;
+
+/** The person's own words, as they typed them. */
+const Typed = ({ part }: { part: Extract<Message["children"][number], { type: "root" }> }) => (
   <>
-    {part.text.trim() && <p>{part.text}</p>}
-    {part.bytes !== undefined && <Notice title="Too long to show whole">{`This is the beginning of ${size(part.bytes)}. The rest is on the computer.`}</Notice>}
+    <p>{part.children.map((node) => (node.type === "text" ? node.value : "")).join("")}</p>
+    {part.data.bytes !== undefined && <Notice title="Too long to show whole">{`This is the beginning of ${size(part.data.bytes)}. The rest is on the host.`}</Notice>}
   </>
 );
-/** That more of a message is on the computer than it sent. */
-const More = ({ message: { more } }: { message: Message }) => !!more && <Notice title="Too long to show whole">{more === 1 ? "One more part of it is on the computer." : `${more} more parts of it are on the computer.`}</Notice>;
 
-function Said({ message }: { message: Message }) {
-  if (message.role === "user") return <li className="chat-asked">{message.children.map((part, i) => part.type === "text" && <Words key={i} part={part} />)}<More message={message} /></li>;
-  // Calls in a row are one trace.
-  const groups: Message["children"][] = [];
-  for (const part of message.children) {
-    const group = groups.at(-1);
-    if (part.type === "call" && group?.[0]?.type === "call") group.push(part);
-    else groups.push([part]);
-  }
+/** A message that can't be drawn, of a wrong shape say, costs its own place alone. */
+const Said = (said: { message: Message; drawing: Drawing }) => (
+  <Boundary of={said.message} instead={<li className="chat-answer"><Notice title="This message can't be shown" /></li>}>
+    <Row {...said} />
+  </Boundary>
+);
+function Row({ message, drawing: { Drawn } }: { message: Message; drawing: Drawing }) {
+  if (message.role === "user") return <li className="chat-asked">{message.children.map((part, i) => part.type === "root" && <Typed key={i} part={part} />)}<More message={message} /></li>;
   const last = message.children.at(-1);
+  // Words that grow and a call that runs show by themselves that it works.
+  const shows = last?.type === "root" ? last.data.part === "text" : last?.type === "call" && last.status === "running";
   return (
     <li className="chat-answer">
-      {groups.map((group, i) => {
-        const [first] = group;
-        if (first!.type === "text") return <Words key={i} part={first!} />;
-        if (first!.type === "reasoning") return <Trace key={i}><TraceStep icon={AiMagicIcon} title="Thought"><Words part={first!} /></TraceStep></Trace>;
-        if (first!.type === "error") return <Notice key={i} tone="problem" title="The agent ran into a problem">{first!.message}</Notice>;
-        if (first!.type === "call") return <Trace key={i}>{group.map((part) => part.type === "call" && <Call key={part.id} call={part} />)}</Trace>;
-        return null;
-      })}
-      {message.status === "streaming" && last?.type !== "text" && !(last?.type === "call" && last.status === "running") && <span role="status"><ShimmerText>Thinking</ShimmerText></span>}
+      {message.children.length > 0 && <Drawn message={message} />}
+      {message.status === "streaming" && !shows && <span role="status"><ShimmerText>Thinking</ShimmerText></span>}
       <More message={message} />
       {message.status === "interrupted" && <Notice title="Stopped">Commands the agent started in the background go on.</Notice>}
       {message.status === "failed" && !message.children.some((part) => part.type === "error") && <Notice tone="problem" title="This answer failed" />}
@@ -179,8 +172,9 @@ function Earlier({ older, root }: { older: Older; root: React.RefObject<HTMLDivE
 export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; now: Now; onProblem: Told } & Elsewhere) {
   const { data, status } = now;
   const box = useRef<HTMLDivElement>(null);
+  const { drawing, failed: undrawn } = useDrawing();
   const foot = useFoot(box, 60);
-  const there = !!data;
+  const there = !!data && !!drawing;
   useLayoutEffect(() => {
     if (there) foot.toFoot();
   }, [there]);
@@ -189,29 +183,35 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
   useLayoutEffect(() => {
     if (sent) foot.toFoot();
   }, [sent]);
-  // What was at the top stays where it was on the screen as earlier messages come in above it.
+  // What was at the top stays where it was on the screen as earlier messages come in above it. Its place is measured in
+  // the list: what offsetTop counts from changes as the loading animation ends.
   const top = useRef<{ el: HTMLElement; at: number }>(undefined);
+  const placeOf = (el: HTMLElement) => el.offsetTop - el.parentElement!.offsetTop;
   useLayoutEffect(() => {
     const was = top.current;
-    if (was?.el.isConnected && box.current) box.current.scrollTop += was.el.offsetTop - was.at;
+    if (was?.el.isConnected && box.current) box.current.scrollTop += placeOf(was.el) - was.at;
     const el = box.current?.querySelector<HTMLElement>("ol > li:not(.chat-earlier)");
-    top.current = el ? { el, at: el.offsetTop } : undefined;
+    top.current = el ? { el, at: placeOf(el) } : undefined;
   });
   // Every hook is above: what follows leaves early, and may not be so on the next draw.
   if (status === "ended") return <div className="chat-scroll"><div className="chat-messages"><Notice title={`Chat can't read the agents on ${host.name}`}>{now.message}</Notice></div></div>;
   if (!host.online && !data) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="warning" title={`${host.name} is offline`}>Open Alto on that computer to read its agents' conversations here.</Notice></div></div>;
+  if (data && data.messages.length > 0 && !data.tree) return <div className="chat-scroll"><div className="chat-messages"><Notice title={`Update Alto's program on ${host.name}`}>It is too old to show its agents' conversations here.</Notice></div></div>;
+  if (undrawn) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="problem" title="This conversation couldn't be shown">Reload the page to try again.</Notice></div></div>;
   return (
     <>
     <div className="chat-scroll" style={{ overflowAnchor: data?.older ? "none" : undefined }} ref={box} {...foot.handlers}>
-      <SkeletonReveal loading={!data} skeleton={<Wait />}>
-        {data && (
+      <SkeletonReveal loading={!there} skeleton={<Wait />}>
+        {data && drawing && (
+          <drawing.Transcript messages={data.messages} scroller={box.current}>
           <ol className="chat-messages" aria-label={data.title}>
-            {data.messages.flatMap((m) => [...(data.older ?? []).filter((o) => o.before === m.id).map((o) => <Earlier key={`before ${m.id}`} older={o} root={box} />), <Said key={m.id} message={m} />])}
+            {data.messages.flatMap((m) => [...(data.older ?? []).filter((o) => o.before === m.id).map((o) => <Earlier key={`before ${m.id}`} older={o} root={box} />), <Said key={m.id} message={m} drawing={drawing} />])}
             {data.queued.map((w) => <li key={w.id} className="chat-asked"><p>{w.text}</p>{data.status === "running" && <small>The agent reads it after this turn</small>}</li>)}
             {data.interrupting && <li role="status"><ShimmerText>Stopping</ShimmerText></li>}
             {!data.messages.length && <li><Notice title="No conversation to show yet">Chat shows the conversations of agents you started from Alto on this computer, not ones started in a terminal there.</Notice></li>}
             {status === "offline" && <li><Notice tone="warning" title={`Not connected to ${host.name}`}>This is what Chat read last. The rest comes by itself once the connection is back.</Notice></li>}
           </ol>
+          </drawing.Transcript>
         )}
       </SkeletonReveal>
     </div>

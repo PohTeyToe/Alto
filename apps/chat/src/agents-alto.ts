@@ -39,7 +39,7 @@ function whole({ messages: all, ...about }: Told): Thread {
 }
 
 /** Asks `host` one thing, until what it gives back is called. */
-function ask<Data>(host: string, name: string, tell: (now: Answer<Data>) => void): () => void {
+function ask<Data>(host: string, name: string, tell: (now: Answer<Data>) => void, params?: Record<string, unknown>): () => void {
   let stop = () => {};
   let over = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -49,7 +49,7 @@ function ask<Data>(host: string, name: string, tell: (now: Answer<Data>) => void
       if (over) return;
       if (refused && document.hidden) return void (timer = setTimeout(begin, FIXED_MS, true));
       const client = new StatewireQueryClient<any>({ transport: StatewireWebsocket({ url: "https://host.invalid/", webSocket: hosts.webSocket(host) }) });
-      const query = client.query(name);
+      const query = client.query(name, params);
       let done = false;
       const look = () => {
         const now = query.getSnapshot() as Answer<Data>;
@@ -88,7 +88,8 @@ export const fromAlto: Source = {
       // It shows by itself once an agent there has one.
       if (now.status === "ended" && now.reason === "no-conversation") tell({ status: "live", data: EMPTY });
       else tell(now.data ? { status: now.status, data: whole(now.data) } : now);
-    }),
+      // As trees, for transcript.tsx to draw: a host that makes none answers without `tree`.
+    }, { trees: true }),
   start: hosts.start,
   send: hosts.send,
   interrupt: hosts.interrupt,

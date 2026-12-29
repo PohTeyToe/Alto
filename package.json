@@ -65,6 +65,7 @@
     "react-router": "8.5.5",
     "shiki": "4.7.0",
     "statewire": "0.38.4",
+    "trajectory-next": "file:apps/chat/vendor/trajectory-3a41c4e749.tgz",
     "wbn": "0.0.10",
     "zod": "4.6.7"
   },

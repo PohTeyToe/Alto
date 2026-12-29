@@ -3,53 +3,18 @@
 // (what can be started there) and "thread": the newest conversation there, a document that grows as the agent writes.
 // Starting one, writing to it and stopping it are calls to the shell, which checks the person's own press and signs:
 // Chat never signs, and never confirms anything itself. Alto gives it only where it is switched on (agents-alto.ts), and for
-// everybody else nothing here shows. A page whose address asks for it (?agents=made-up) has a made-up one (agents-made-up.ts).
+// everybody else nothing here shows. On the dev server a page whose address asks for it (?agents=made-up) has a made-up one (agents-made-up.ts).
 //
 // A transcript can hold words a stranger wrote (a web page the agent read, a file, a tool's output). So what is read here
-// is drawn as plain text and nothing else (watch.tsx): no picture, preview or link is loaded from it. And it stays in
+// is drawn from a closed set of elements (transcript.tsx): no HTML and no picture, and a link only opens by a press. And it stays in
 // this page: none of it goes to Chat's file or backend, into a model's prompt, a title, or what Alto shares as selected.
 import type { ExperimentalHost } from "../../../packages/sdk/src/experimental-hosts";
+import type { MessageTree } from "trajectory-next/react/tree";
 import { keep, kept } from "alto-ui/kept";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-/** One answer from the model, one thing a person wrote, or one thing the agent's program put in. @assistant-ui/trajectory's, by its readers: read from there once it is released with it. */
-export interface Message {
-  type: "message";
-  /** Not for anything lasting: an answer that grows has one id, and the finished one that takes its place another. */
-  id: string;
-  role: "user" | "assistant" | "system";
-  status: "streaming" | "done" | "interrupted" | "failed";
-  harness: string;
-  model?: string;
-  /** When it started, ISO 8601, where the agent's record says. */
-  at?: string;
-  children: MessagePart[];
-  /** How many more parts it has on the computer, where it didn't send them all. */
-  more?: number;
-}
-/** One of a type this page doesn't know is drawn as nothing. */
-export type MessagePart = TextPart | CallPart | ErrorPart | { type: "request" | "media" | "compaction" };
-export interface TextPart {
-  type: "text" | "reasoning";
-  text: string;
-  /** How big it is whole, only where the computer sent the first of it. */
-  bytes?: number;
-}
-/** A tool call, whole: what went in, and the first of what came out. */
-export interface CallPart {
-  type: "call";
-  id: string;
-  name: string;
-  status: "running" | "done" | "failed" | "unknown";
-  input: Record<string, unknown>;
-  preview?: string;
-  /** How big the whole output is. */
-  bytes?: number;
-}
-export interface ErrorPart {
-  type: "error";
-  message: string;
-}
+/** One answer from the model, one thing a person wrote, or one thing the agent's program put in: what is in it comes as a finished tree, for transcript.tsx to draw. Nothing lasting goes by its id: an answer that grows has one, and the finished one that takes its place another. */
+export type Message = MessageTree;
 
 /** A computer of the person's, by an id Alto made for this app. */
 export type Host = ExperimentalHost;
@@ -98,6 +63,8 @@ export interface Thread {
   /** How it runs, chosen in Alto's own window as it starts. */
   mode: "acts on its own" | "asks first";
   messages: Message[];
+  /** Which version of the tree its messages are in; none from a host whose program is too old to send any. */
+  tree?: number;
   /** Messages that aren't here but on the computer, each by the one they stand before. */
   older?: Older[];
 }
@@ -146,7 +113,7 @@ export interface Source {
 }
 
 const source: Promise<Source> | undefined =
-  new URLSearchParams(location.search).get("agents") === "made-up"
+  import.meta.env.DEV && new URLSearchParams(location.search).get("agents") === "made-up"
     ? import("./agents-made-up").then((m) => m.madeUp)
     : window.parent !== window
       ? import("./agents-alto").then((m) => m.fromAlto)

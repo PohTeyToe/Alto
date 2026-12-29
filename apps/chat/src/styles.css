@@ -80,7 +80,8 @@
   list-style: none;
   font: 400 14px/20px var(--font);
 }
-.chat-messages p {
+/* Not inside what trajectory-ui draws (transcript.css). */
+.chat-messages p:where(:not(.chat-agent *)) {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
