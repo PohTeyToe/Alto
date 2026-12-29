@@ -1,5 +1,8 @@
 import type { InstalledApp } from "../../../apps/records/model";
+import type { ShellRequestName } from "../../../../../../packages/protocol/src/shell-requests";
 import { declares, notDeclared, type Api } from "../../../../../../packages/app-bundle/src/swbn/manifest";
+
+type AnsweredApart = "alto:backend" | "alto:live-file" | "alto:restart" | "alto:permission" | "alto:connections" | "alto:open-settings" | "alto:open-external" | "alto:sign-in-redirect";
 
 interface SdkRequest {
   /** The manifest API it needs. */
@@ -69,7 +72,7 @@ export const SDK_REQUESTS = {
   "alto:drafts-write": { api: "drafts", readOnly: false, shellAction: "never", beforePress: false, inPicture: false, needsClick: false, wantsFile: false },
   "alto:drafts-open": { api: "drafts", readOnly: false, shellAction: "always", beforePress: true, inPicture: false, needsClick: "alto.drafts.open shows a draft only from the person's click or key press in the app, within a few seconds of it.", wantsFile: false },
   "alto:drafts-logs": { api: "drafts", readOnly: false, shellAction: "never", beforePress: false, inPicture: false, needsClick: false, wantsFile: false },
-} as const satisfies Record<`alto:${string}`, SdkRequest>;
+} as const satisfies Record<Exclude<ShellRequestName, AnsweredApart>, SdkRequest>;
 export type SdkRequestName = keyof typeof SDK_REQUESTS;
 
 export const sdkRequest = (type: string): SdkRequest | undefined => (Object.hasOwn(SDK_REQUESTS, type) ? SDK_REQUESTS[type as SdkRequestName] : undefined);

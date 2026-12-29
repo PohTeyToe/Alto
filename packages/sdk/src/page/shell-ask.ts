@@ -1,5 +1,6 @@
 import { NO_CHECKED_PARENT, parentOrigin } from "./parent-origin.ts";
 import { CloudError } from "./cloud-error.ts";
+import type { SdkRequestName } from "../../../protocol/src/shell-requests.ts";
 
 // --- The shell, over postMessage
 
@@ -41,7 +42,7 @@ export const PERSON_MS = 24 * 3600_000;
 
 /** Asks the Alto shell; it answers only frames it opened, on their own origin. */
 export function ask<T>(
-  type: string,
+  type: SdkRequestName,
   data: Record<string, unknown> = {},
   timeoutMs = 20_000,
   transfer: Transferable[] = [],
