@@ -17,7 +17,7 @@ import { bundleUrl } from "./bundle-url";
 import { noAnswer, readRefusal } from "./cloud-refusal";
 import type { AppRef, HostFile } from "../runtime/live-workers/hosts";
 import type { Publishing } from "../../../cloud/mint";
-import type { StorageUse } from "../../../cloud/person-storage";
+import type { StorageUse } from "../../../cloud/files/storage/person-storage";
 import { CLOUD, type Role } from "./live-workers/model";
 import { dpopProof, dpopThumbprint, newDpopKey } from "../runtime/live-workers/host-client";
 import { signedOutOf } from "../runtime/live-workers/saved-hosts";

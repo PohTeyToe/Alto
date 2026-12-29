@@ -6,7 +6,7 @@ import { Closings, type Closing } from "./closing";
 import { AdminChanges, type AdminChange } from "../../admin-changes";
 import { HandleError } from "../../../dashboard/src/lib/handles";
 import { firstSecret } from "../../ai-keys";
-import { AllStorage } from "../../person-storage";
+import { AllStorage } from "../../files/storage/person-storage";
 import type { Env } from "../../platform/config";
 
 export class Directory extends DurableObject<Env> {

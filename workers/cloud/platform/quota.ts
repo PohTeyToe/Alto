@@ -1,5 +1,5 @@
 import { fail } from "../answers";
-import { BUILDS_FULL, YOURS_FULL, type StorageUse } from "../person-storage";
+import { BUILDS_FULL, YOURS_FULL, type StorageUse } from "../files/storage/person-storage";
 import { log } from "./log";
 import { LIMITS } from "./config";
 

@@ -2,7 +2,7 @@
 // (Accounts.tsx), and the answer in Home of who is asked (Invited.tsx).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
-import { amount } from "../../../../cloud/person-storage";
+import { amount } from "../../../../cloud/files/storage/person-storage";
 import { appWithBundleId } from "../../lib/apps";
 import { useAccount } from "../../lib/cloud";
 import { acceptHandOver, askHandOver, declineHandOver, filePeople, handOvers, lookHandOver, sharedFilesOwned, takeBackHandOver, type FilePerson, type HandOverAsk, type HandOverLook, type OwnedFile } from "./hand-over";

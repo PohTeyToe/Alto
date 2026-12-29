@@ -7,7 +7,7 @@ import { useAccounts, type ShellAccount } from "./host-accounts";
 import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOutPressed, useAccount, type AllowedShell, type FileAgent } from "../../lib/cloud";
 import { signIn } from "../sign-in/sign-in";
 import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";
-import { amount, type StorageUse } from "../../../../cloud/person-storage";
+import { amount, type StorageUse } from "../../../../cloud/files/storage/person-storage";
 import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, signInAgain } from "../../runtime/live-workers/saved-hosts";
 import { refusedSignIn, type HostLogin } from "../../runtime/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../../lib/agent-scopes";

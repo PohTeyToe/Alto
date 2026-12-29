@@ -45,7 +45,7 @@ import { AiAccount } from "./ai-account";
 import { MintStore } from "./mint";
 import { ConnectionsAccount } from "./connections-account";
 import { settleAdminChanges } from "./admin-changes";
-import { AllStorage, amount } from "./person-storage";
+import { AllStorage, amount } from "./files/storage/person-storage";
 import { log } from "./platform/log";
 import type { Env } from "./platform/config";
 

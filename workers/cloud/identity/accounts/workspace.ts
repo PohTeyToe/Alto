@@ -7,7 +7,7 @@ import type { StoreAbout } from "../../app-store";
 import { listedHolders, type RoleName, type RolesState } from "../../../../packages/app-bundle/src/app-roles";
 import { loggedAlarm } from "../../alarm-error";
 import { allStorageKey, allStorageNotice, storageWarning } from "../../files/storage/storage-warning";
-import { PersonStorage, RECOUNT_MS, STORAGE, amount, fileKey, type StorageKind, type StorageUse } from "../../person-storage";
+import { PersonStorage, RECOUNT_MS, STORAGE, amount, fileKey, type StorageKind, type StorageUse } from "../../files/storage/person-storage";
 import { log } from "../../platform/log";
 import { type Env, LIMITS } from "../../platform/config";
 
