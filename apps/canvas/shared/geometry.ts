@@ -7,6 +7,7 @@ export type Box = { x: number; y: number; w: number; h: number };
 export type ById = ReadonlyMap<string, Item>;
 
 export const R = (n: number) => Math.round(n * 100) / 100;
+export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 export const middle = (b: Box): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 /** `p` turned about `c` by `deg` degrees, clockwise as the board is seen. */
