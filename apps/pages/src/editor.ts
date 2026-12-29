@@ -402,7 +402,7 @@ function unread(step: Step, { put = [], remove = [], place: _, from: __, filesFr
   const place = kept.filter((b) => !before.blocks.some((was) => was.id === b.id)).map(({ id }) => ({ id, after: after.blocks[after.blocks.findIndex((b) => b.id === id) - 1]?.id ?? null }));
   const less = (edit: Edit): Edit =>
     Object.fromEntries(
-      Object.entries(edit).flatMap(([key, value]) => {
+      Object.entries(edit).flatMap<[string, Edit[keyof Edit]]>(([key, value]) => {
         const same = page[key as keyof typeof page];
         if (same === undefined) return [[key, value]];
         if (key !== "files" && key !== "look") return [];
