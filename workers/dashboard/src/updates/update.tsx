@@ -12,7 +12,7 @@ export function useUpdate(): { label: string; run: () => void; desktop: boolean;
   return updateReady ? { label: "Reload to update", run: applyUpdate, desktop: false, dismissed: updateDismissed } : undefined;
 }
 
-/** Its id among the shell's toasts, whose own count from 1 (components/Said.tsx). */
+/** Its id among the shell's toasts, whose own count from 1 (shell/panels/Said.tsx). */
 const ID = 0;
 /** With nothing in use the page moves by itself, in less than this (lib/pwa.ts applyWhenQuiet): no toast flashes by before that. */
 const BY_ITSELF_MS = 2000;

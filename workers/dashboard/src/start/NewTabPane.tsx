@@ -4,7 +4,7 @@
 // (shell/search/results.tsx useFound), kept to a kind by its buttons, over what the person pinned and the files they used
 // last (components/FileCards.tsx), or, with Search picked, over their apps and Alto's settings; Create and Ask are said to Chat, over things to say, with what else there is to do.
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
-// (StartPane.tsx). At its top right is Apps, as on Home (components/PagePanels.tsx), and Customize, in More (components/MorePanel.tsx), also says
+// (StartPane.tsx). At its top right is Apps, as on Home (shell/panels/PagePanels.tsx), and Customize, in More (shell/panels/MorePanel.tsx), also says
 // which of its parts the page has.
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Message01Icon, Search01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
@@ -25,7 +25,7 @@ import { AppIcon } from "../components/AppIcon";
 import { AccountButton } from "../shell/header/HeaderMenus";
 import { Icon, type IconName } from "../components/Icon";
 import { NavOpen } from "../shell/sidebar/NavSidebar";
-import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
+import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../shell/panels/PagePanels";
 import { Tooltip } from "../components/Tooltip";
 import { Wallpaper } from "../components/Wallpaper";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "../shell/search/results";
@@ -33,7 +33,7 @@ import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";
 import { pickedApp, useAssistant } from "../agents/assistant/assistant";
 import { tellAssistant, type Told } from "../agents/assistant/told";
-import { openMore } from "../lib/more";
+import { openMore } from "../shell/panels/more";
 import { openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { isAppItself } from "../lib/live-files";
 import { browseAt, openBrowse } from "../lib/open-browse";

@@ -26,7 +26,7 @@ import { useStore } from "../lib/use-store";
 import type { Shown } from "../components/ExploreInfo";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ConfirmDialog } from "../components/HomeSheets";
-import { BesidePage } from "../components/PagePanels";
+import { BesidePage } from "../shell/panels/PagePanels";
 import { NARROW } from "../components/Panels";
 import { useKept } from "../lib/use-kept";
 import { shown } from "../lib/timing-watch";

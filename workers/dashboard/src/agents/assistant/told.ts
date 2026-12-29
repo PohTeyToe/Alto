@@ -1,6 +1,6 @@
 // What the person said to Chat elsewhere in Alto (a new tab's field, start/NewTabPane.tsx), from there until Chat has it
 // in its box. It is theirs alone: under who they are, in this browser tab, so it outlives a reload and a sign-in, and it
-// goes as they sign out (cloud.ts signOut). While Chat hasn't taken it, a toast has it, to copy (components/Said.tsx).
+// goes as they sign out (cloud.ts signOut). While Chat hasn't taken it, a toast has it, to copy (shell/panels/Said.tsx).
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
 import { onAccount, onAccountChanged, onSignIn, personNow, useAccount } from "../../lib/cloud";
@@ -110,5 +110,5 @@ export function useToldToast(): { toast?: Toast; onClose: () => void } {
   }, [id, ids, text, asks, late, closed]);
   return { toast, onClose: () => setClosed(id) };
 }
-/** Its toast's, apart from the others' (components/Said.tsx). */
+/** Its toast's, apart from the others' (shell/panels/Said.tsx). */
 const ID = -2;

@@ -5,7 +5,7 @@ import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { AccountButton } from "../shell/header/HeaderMenus";
 import { NavOpen } from "../shell/sidebar/NavSidebar";
-import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../components/PagePanels";
+import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../shell/panels/PagePanels";
 import { Wallpaper } from "../components/Wallpaper";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { HostIcon } from "../components/Glyph";
@@ -114,7 +114,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * A file-based app's start page: what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing. It is over Home's wallpaper, as a new tab's page
  * is, and has a bar over it: at its start the app, whose menu has what can be done with it, and at its end Pin, Download and
- * Fork, New, and Home's Apps. App info, Updates, Tools and New open in panels beside the page (components/PagePanels.tsx).
+ * Fork, New, and Home's Apps. App info, Updates, Tools and New open in panels beside the page (shell/panels/PagePanels.tsx).
  * Under it is every file of the app on every host and here as a grid of cards: its home file,
  * the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
  * tab into the file, in its place. Under the pointer a card has Pin and More: Select, Share, Rename, Move to

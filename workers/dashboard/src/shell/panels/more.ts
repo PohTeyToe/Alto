@@ -1,6 +1,6 @@
-import type { IconName } from "../components/Icon";
+import type { IconName } from "../../components/Icon";
 
-/** What More's menu has (Layout.tsx), each a panel of its own (components/MorePanel.tsx). `tools` is for a tab whose file has them. */
+/** What More's menu has (Layout.tsx), each a panel of its own (shell/panels/MorePanel.tsx). `tools` is for a tab whose file has them. */
 export const MORE_VIEWS = [
   { id: "tabs", label: "Tabs", icon: "left-to-right-list-bullet" },
   { id: "tools", label: "Agent tools", icon: "wrench-01" },

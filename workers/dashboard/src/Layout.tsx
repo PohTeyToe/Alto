@@ -15,7 +15,7 @@ import { signInProblem } from "./account/sign-in/sign-in-problem";
 import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./tabs/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
-import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./components/PagePanels";
+import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./shell/panels/PagePanels";
 import { Menu, MenuItem, loadMenus } from "./components/Menu";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Tooltip } from "./components/Tooltip";
@@ -48,10 +48,10 @@ import { usePeek } from "alto-ui/kit/peek";
 import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./files/picker";
 import { saveTab } from "./drafts/drafts";
-import { Said } from "./components/Said";
+import { Said } from "./shell/panels/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { useKept } from "./lib/use-kept";
-import { MORE_VIEWS, OPEN_MORE, openMore, type MoreView } from "./lib/more";
+import { MORE_VIEWS, OPEN_MORE, openMore, type MoreView } from "./shell/panels/more";
 import { HOME_TAB_ID, LIBRARY_PATH, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPageId, isPagePane, pageTabAt } from "./tabs/tab-ids";
 import { accountNow, guestOf, useAccount } from "./lib/cloud";
 import { useBrought } from "./lib/brought";
@@ -83,7 +83,7 @@ const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({
 const AgentBridge = lazy(() => import("./agents/tools/AgentBridge").then((m) => ({ default: m.AgentBridge })));
 const loadQuickOpen = () => import("./shell/search/QuickOpen");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));
-const loadMore = () => import("./components/MorePanel");
+const loadMore = () => import("./shell/panels/MorePanel");
 const MorePanel = lazy(() => loadMore().then((m) => ({ default: m.MorePanel })));
 const SettingsDialog = lazy(() => import("./settings/Settings").then((m) => ({ default: m.SettingsDialog })));
 
@@ -410,7 +410,7 @@ export function Layout() {
   const barH = NATIVE_BAR ? "0px" : titleBar ? "40px" : "calc(43px + var(--safe-top))";
   const headerGlass = clear.header;
   const sidebarFloating = useSyncExternalStore(onThemeChanged, sidebarFloats);
-  // More's panel (components/MorePanel.tsx), before the docked chat, which its menu opens: it is there again after a reload, but on a phone, where it is a sheet, it never comes up by itself.
+  // More's panel (shell/panels/MorePanel.tsx), before the docked chat, which its menu opens: it is there again after a reload, but on a phone, where it is a sheet, it never comes up by itself.
   const [more, setMore] = useKept<{ open: boolean; view: MoreView }>("alto:more", { open: false, view: "tabs" });
   const [moreWidth, setMoreWidth] = useKept("alto:more-width", 296);
   const [moreSheet, setMoreSheet] = useState(false);
@@ -439,13 +439,13 @@ export function Layout() {
   const panelsAreCards = useSyncExternalStore(onThemeChanged, panelsFloat);
   const moreTakes = more.open && !sidebar.phone && moreFits ? roomOf(moreWidth, panelsAreCards) : 0;
   const beside = { marginLeft: besideNav, marginRight: besideChat + moreTakes };
-  // Home's Apps (components/PagePanels.tsx). In all tabs what is open is put away, and comes back.
+  // Home's Apps (shell/panels/PagePanels.tsx). In all tabs what is open is put away, and comes back.
   const homePanels = usePagePanels("home", main, onHome && !allTabs);
   /** A sheet of Home's is up, on a phone: it has the foot of the page, so its corners are out of sight. */
   const homeSheet = homePanels.phone && !!homePanels.open;
   // A new tab's page and an app's start page have the assistant in their corner too, but not with an app beside them, which has that corner. Their panels are their own.
   const [panePanels, setPanePanels] = useState<PanePanels>({ taken: 0, sheet: false });
-  // A panel of the shell's own page in front (Explore's, components/PagePanels.tsx BesidePage): where it goes, and the room it takes.
+  // A panel of the shell's own page in front (Explore's, shell/panels/PagePanels.tsx BesidePage): where it goes, and the room it takes.
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const [pageBeside, setPageBeside] = useState<PanePanels>({ taken: 0, sheet: false });
   const besidePage = useMemo(() => (place && !allTabs ? { place, tell: setPageBeside } : undefined), [place, allTabs]);

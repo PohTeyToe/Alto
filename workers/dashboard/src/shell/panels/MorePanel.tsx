@@ -3,27 +3,27 @@
 // and what is the page's own; and Settings' panes, which open over the page. It is a sheet on a phone. Its code comes as it first opens.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SidebarItem } from "alto-ui/kit/sidebar";
-import { TabName } from "./FileName";
-import { onAppsChanged } from "../lib/apps";
-import { pickedApp, useAssistant } from "../agents/assistant/assistant";
-import { earlierHome, restoreEarlier } from "../lib/home-sync";
-import { setHomeView, useHomeView } from "../lib/home-view";
-import { MORE_VIEWS, type MoreView } from "../lib/more";
-import type { TabFile } from "../agents/sessions/file-agents";
-import { failed } from "../lib/say";
-import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, panelsFloat, setBackgroundMotion, setGlass, setPanelsFloat, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../lib/theme";
-import { useTopBarCanHide } from "../shell/header/top-bar";
-import { openSettings } from "../settings/open";
-import { SETTINGS_FINDS } from "../settings/panes";
-import { HOME_TAB_ID } from "../tabs/tab-ids";
-import { TabIcon, useCloseTab } from "../tabs/TabParts";
-import { useTabInfo } from "../tabs/tabs";
-import { BackgroundChoice } from "./BackgroundChoice";
-import { Button, IconButton } from "./Button";
-import { FileTools } from "./FileTools";
-import { Icon } from "./Icon";
+import { TabName } from "../../components/FileName";
+import { onAppsChanged } from "../../lib/apps";
+import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
+import { earlierHome, restoreEarlier } from "../../lib/home-sync";
+import { setHomeView, useHomeView } from "../../lib/home-view";
+import { MORE_VIEWS, type MoreView } from "./more";
+import type { TabFile } from "../../agents/sessions/file-agents";
+import { failed } from "../../lib/say";
+import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, panelsFloat, setBackgroundMotion, setGlass, setPanelsFloat, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../../lib/theme";
+import { useTopBarCanHide } from "../header/top-bar";
+import { openSettings } from "../../settings/open";
+import { SETTINGS_FINDS } from "../../settings/panes";
+import { HOME_TAB_ID } from "../../tabs/tab-ids";
+import { TabIcon, useCloseTab } from "../../tabs/TabParts";
+import { useTabInfo } from "../../tabs/tabs";
+import { BackgroundChoice } from "../../components/BackgroundChoice";
+import { Button, IconButton } from "../../components/Button";
+import { FileTools } from "../../components/FileTools";
+import { Icon } from "../../components/Icon";
 import { Choice, PanelHead, SwitchRow, panelBody, sectionName } from "./PagePanels";
-import { UnderPanel, useIsMobile } from "./Panels";
+import { UnderPanel, useIsMobile } from "../../components/Panels";
 
 /** The least and the most a drag of its edge makes it. */
 const LIMITS = [272, 480] as const;

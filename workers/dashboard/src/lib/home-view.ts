@@ -1,4 +1,4 @@
-// How Home shows its apps, picked in Home's Customize (components/MorePanel.tsx), as
+// How Home shows its apps, picked in Home's Customize (shell/panels/MorePanel.tsx), as
 // aiellie.apps' Apps has it (apps/apps/src/apps.tsx View): as icons on the desktop or as a list, their order, and their icons' size.
 // And whether Home's tips are on (Help's Tips, from the account's menu: components/Help.tsx; components/Tips.tsx).
 // Kept per browser, as the theme is (theme.ts); signed in, the person's other devices get the order, the look and the size too (home-sync.ts).
