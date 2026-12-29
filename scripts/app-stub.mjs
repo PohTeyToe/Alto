@@ -26,7 +26,7 @@
 //   - An app that draws its own start page (the manifest's alto.startPage: Kit) opens on it, with no file. The files it
 //     makes there are LiveWorkers of their own (<url>/__alto/actor/file-<n>), gone when the stub stops. ?file=<id> opens one,
 //     in this tab where Alto gives it its own, and ?file=stub the stub's own, a new file.
-//   - Its schedules (workers/cloud/schedules.ts) are kept, replaced and cancelled as in the cloud, but never come due.
+//   - Its schedules (workers/cloud/runtime/schedules/schedules.ts) are kept, replaced and cancelled as in the cloud, but never come due.
 //     signUrl() has no address to sign at, and notify() and what else of ctx only the cloud has throw an error that says so.
 //   - Alto's connections are one stand-in for the page (alto.connections, alto.github: the client's alto:connections
 //     asks go to <url>/__alto/connections) and the LiveWorker (env.alto.connections, env.alto.github) alike:
@@ -333,7 +333,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   noMethod = runtime.noMethod;
   const { durableCtx, durableStorage } = await server.ssrLoadModule(join(repo, "packages/host-kit/durable-sql.ts"));
   const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/blobs.ts"));
-  const { Schedules } = await server.ssrLoadModule(join(repo, "workers/cloud/schedules.ts"));
+  const { Schedules } = await server.ssrLoadModule(join(repo, "workers/cloud/runtime/schedules/schedules.ts"));
   oauth = await server.ssrLoadModule(join(repo, "workers/cloud/identity/oauth/sign-in.ts"));
   ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/identity/auth/cookies.ts")));
   modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);

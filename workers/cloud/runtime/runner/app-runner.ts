@@ -24,7 +24,7 @@ import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "..
 import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "../../acl";
 import { loggedAlarm } from "../../alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, backendModules, configVersion, isUnattached, noMethod } from "../../runtime";
-import { NotReached, SCHEDULE_LIMITS, Schedules } from "../../schedules";
+import { NotReached, SCHEDULE_LIMITS, Schedules } from "../schedules/schedules";
 import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "../../guest-id";
 import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "../../storage-warning";
@@ -5929,7 +5929,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Facets can't set alarms, so schedules run from the supervisor's. The rules (at least once, retries) are
-   * workers/cloud/schedules.ts, the same on every host. A LiveWorker in Trash runs nothing: its schedules wait there
+   * workers/cloud/runtime/schedules/schedules.ts, the same on every host. A LiveWorker in Trash runs nothing: its schedules wait there
    * without a wake until it is restored (#trashCall) or purged.
    */
   async alarm() {

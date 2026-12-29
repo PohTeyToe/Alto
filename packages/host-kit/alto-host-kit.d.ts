@@ -484,7 +484,7 @@ export declare const BUNDLE_HASH: RegExp;
 export declare function sha512Hex(bytes: Uint8Array): Promise<string>;
 export declare function packFiles(files: { path: string; body: Uint8Array | string }[]): Uint8Array;
 
-// --- Schedules (workers/cloud/schedules.ts): env.alto.schedule() and onSchedule(), the same on every host
+// --- Schedules (workers/cloud/runtime/schedules/schedules.ts): env.alto.schedule() and onSchedule(), the same on every host
 export type ScheduleExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 export interface ScheduleRuntime {
   /** The supervisor's own SQLite, never the app's. */
