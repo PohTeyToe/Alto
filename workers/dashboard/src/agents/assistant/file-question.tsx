@@ -25,7 +25,7 @@ export function FileQuestionDialog({ question: { id, file, yes, always, viewer, 
       : both
         ? [
             `Let Alto work in ${file.name} and in ${read} together?`,
-            `${shared && !viewer ? `${file.name} is shared: others can see changes there at once. ` : ""}What others write in ${file.name} can influence what Alto does in ${read}.`,
+            `${viewer ? "" : `${file.name} is shared: others can see changes there at once. `}What others write in ${file.name} can influence what Alto does in ${read}.`,
           ]
         : yes
           ? [`Let Alto work in ${file.name}?`, `It can read everything there${viewer ? "" : ", change what you can, and what it writes goes to the app"}.${shared && !viewer ? " Others may be able to open this file, and see a change at once." : ""}${read ? ` It has read ${read}, which may end up there.` : ""}`]
