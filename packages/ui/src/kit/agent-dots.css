@@ -36,7 +36,7 @@ button.agent-dots.is-clear {
   border-radius: 999px;
   background: currentColor;
 }
-.agent-dots:not(.is-still):is(:hover, :focus-visible) i,
+.agent-dots:where(:not(.is-still)):is(:hover, :focus-visible) i,
 .agent-dots i[data-blink] {
   animation: agent-blink 360ms ease-in-out;
 }
