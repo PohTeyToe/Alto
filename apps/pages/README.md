@@ -80,7 +80,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   model, how long it thinks, and whether it may change the page. Its card is
   dragged anywhere, by its edges to another size, or is a panel at the right.
 - **Find.** The bar's search button opens out to a field (`src/find.tsx`) that goes
-  through the words as they are drawn, and marks them where they stand. A
+  through the words as they are drawn, and marks them where they stand.
+  Find ignores case and keeps accents distinct. It finds `Café` whether
+  `é` is stored as one character or as `e` with a separate accent. A
   match can span changes in formatting but stops at a hard line break. In
   tables and HTML grids, Find searches each field separately and scrolls to
   the one that matches.

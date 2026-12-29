@@ -12,6 +12,19 @@ const MARK = "pages-found";
 const MARK_ON = "pages-found-on";
 /** How much of what is around the words is shown with them. */
 const AROUND = 48;
+const graphemes = new Intl.Segmenter();
+
+/** Map NFC offsets back to the original UTF-16 offsets used by DOM ranges. */
+function sourceOffsets(text: string) {
+  const offsets = [0];
+  for (const { segment, index } of graphemes.segment(text)) {
+    const nfc = segment.normalize();
+    // Inside a changed grapheme there may be no corresponding boundary in the original.
+    for (let i = 1; i < nfc.length; i++) offsets.push(nfc === segment ? index + i : -1);
+    offsets.push(index + segment.length);
+  }
+  return offsets;
+}
 
 /** The words in a block, wherever they are in it, however they are marked, in small letters or capitals. */
 function inBlock(row: HTMLElement, words: RegExp, fields = row): { place: Place; before: string; match: string; after: string }[] {
@@ -19,7 +32,16 @@ function inBlock(row: HTMLElement, words: RegExp, fields = row): { place: Place;
   let text = "";
   const found: ReturnType<typeof inBlock> = [];
   const look = (text: string, place: (from: number, to: number) => Place) => {
-    for (const { 0: match, index } of text.matchAll(words)) found.push({ place: place(index, index + match.length), before: text.slice(Math.max(0, index - AROUND), index), match, after: text.slice(index + match.length, index + match.length + AROUND) });
+    const nfc = text.normalize();
+    const changed = nfc !== text;
+    let offsets: number[] | undefined;
+    for (const { 0: match, index } of nfc.matchAll(words)) {
+      if (changed) offsets ??= sourceOffsets(text);
+      const from = offsets?.[index] ?? index;
+      const to = offsets?.[index + match.length] ?? index + match.length;
+      if (from < 0 || to < 0) continue;
+      found.push({ place: place(from, to), before: text.slice(Math.max(0, from - AROUND), from), match: text.slice(from, to), after: text.slice(to, to + AROUND) });
+    }
   };
   const rangeAt = (from: number, to: number) => {
     const range = document.createRange();
@@ -59,11 +81,13 @@ export function Find({ root, blocks, el, onClose }: { root: { current: HTMLEleme
   const self = useRef<HTMLDivElement>(null);
   const at = Math.min(current, Math.max(0, hits.length - 1));
   usePlaced(root, () => {
-    const asked = words.trim();
+    const asked = words.trim().normalize();
     const next: SearchHit[] = [];
     places.current = [];
     if (asked) {
-      const like = new RegExp(asked.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"), "giu");
+      const literal = asked.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+      // Some accents stay separate even in NFC. Don't end a match just before a combining diacritic.
+      const like = new RegExp(literal + "(?!(?=\\p{M})\\p{Diacritic})", "giu");
       // Tables and grids keep their fields over the editor's empty rows. Only the fields belong to the page.
       const cells = new Map<string, HTMLElement>();
       for (const box of root.current?.parentElement?.querySelectorAll<HTMLElement>(':scope > .drawn > [data-for]:is([data-kind="table"], [data-kind="grid"])') ?? []) cells.set(box.dataset.for!, box);
