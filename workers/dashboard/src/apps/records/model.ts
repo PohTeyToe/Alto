@@ -3,6 +3,7 @@ import type { Api, Heritage, ConnectionsInfo, FramePermission, ManifestInfo } fr
 import type { UpdateEntry, UpdateMode } from "../../../../../packages/app-bundle/src/swbn/updates";
 import type { RoleName } from "../../../../../packages/app-bundle/src/app-roles";
 import { appManifest } from "../bundles/manifest";
+import { compareReleases, type Release } from "../../../../../packages/app-bundle/src/swbn/release";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -214,6 +215,12 @@ export interface UpdateState {
    */
   held?: { version: string; build?: number; hash: string; hosts: string[]; from: "feed" | "host" | "cloud"; src: string; allowed?: true };
 }
+
+/**
+ * What stays held once `installed` is the app's build: nothing when that is the held build or a newer one. A record
+ * that takes a build keeps only this, so an Allow serves the build it was given for and no later one.
+ */
+export const heldAfter = (held: UpdateState["held"], installed: Release): UpdateState["held"] => (held && compareReleases(held, installed) > 0 ? held : undefined);
 
 /** What the sandbox origin verified, as it reported it. */
 export interface VerifiedSummary {

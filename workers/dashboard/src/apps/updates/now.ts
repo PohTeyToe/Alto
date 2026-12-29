@@ -11,7 +11,8 @@ import { appManifest } from "../bundles/manifest";
 import { servedFrom } from "../bundles/hosted";
 import { feedUrl, heldFor, message, releaseOf, type CheckResult } from "./feed";
 import { feedEntries } from "./published";
-import { NetworkHeld } from "./checks";
+import { NetworkHeld, allowedBuild } from "./checks";
+import { bytesHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { apply, applyBundle, moveHosted } from "./apply";
 import { after, idle, once, recordFailure, running } from "./one-at-a-time";
 import { checkForUpdate } from "./check";
@@ -60,7 +61,7 @@ export function applyPending(id: string, action: "launch" | "explicit" = "explic
       const refused = pinRefuses(fresh, queued);
       if (refused) throw new UpdateError(refused);
       const next = readManifest(queued.bundle);
-      if (addedHosts(appManifest(fresh).network, next.network).length && !fresh.updates?.held?.allowed) {
+      if (addedHosts(appManifest(fresh).network, next.network).length && !allowedBuild(fresh, await bytesHash(new Uint8Array(bundle)))) {
         throw new UpdateError(`${releaseLabel(releaseOf(next))} wants to reach ${hostsText(addedHosts(appManifest(fresh).network, next.network))}: it waits for your OK.`);
       }
       return await applyBundle(fresh, bundle, true);

@@ -16,6 +16,12 @@ export class NetworkHeld extends UpdateError {
   }
 }
 
+/** Whether the person allowed this very build, by its hash, to reach more hosts than the installed one (askHeld). */
+export function allowedBuild(app: Pick<InstalledApp, "updates">, hash: string): boolean {
+  const held = app.updates?.held;
+  return !!held?.allowed && held.hash === hash;
+}
+
 /**
  * The checks every update makes of a build it found, before its signatures (stage, readHosted): signed as this app,
  * the hash and release its feed entry named (when it came from one), and newer than the installed build. Last, one
@@ -40,8 +46,7 @@ export function checkUpdate(
     throw new UpdateError(`${releaseLabel(found.release)} is not newer than ${releaseLabel(releaseOf(app))}.`);
   }
   const hosts = addedHosts(appManifest(app).network, found.network);
-  const held = app.updates?.held;
-  if (hosts.length && !(held?.allowed && held.hash === found.hash)) throw new NetworkHeld({ ...found.release, hash: found.hash, hosts, ...via });
+  if (hosts.length && !allowedBuild(app, found.hash)) throw new NetworkHeld({ ...found.release, hash: found.hash, hosts, ...via });
 }
 
 /** A whole bundle's checks that need no sandbox (checkUpdate). */

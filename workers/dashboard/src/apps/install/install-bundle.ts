@@ -9,7 +9,7 @@ import { compareReleases, releaseLabel } from "../../../../../packages/app-bundl
 import { bundleHash, verifyBundle, type VerifiedBundle } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { didSource, keepPin, pinRefuses } from "./app-source";
 import { removalLock, removalOf } from "../../lib/remove-app";
-import { type InstalledApp, movedFromOf, type UpdateState, type AppSource, type AppSummary, type Provenance, summarize, manifestFields } from "../records/model";
+import { type InstalledApp, movedFromOf, type UpdateState, type AppSource, type AppSummary, type Provenance, summarize, manifestFields, heldAfter } from "../records/model";
 import { type Opened, broughtMarks } from "./opened";
 import { addApp, readApps, appWithBundleId, notifyAppsChanged, getApp } from "../records/store";
 import { getHomeLayout } from "../../shell/home/layout";
@@ -231,6 +231,7 @@ export async function replaceBundle(
       available: undefined,
       newest: undefined,
       pending: undefined,
+      held: heldAfter(base.updates?.held, manifest),
     },
     pendingBundle: undefined,
     // The bundle is here now: no longer read from its host.

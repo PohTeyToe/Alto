@@ -1,4 +1,4 @@
-import { type AppSummary, type UpdateState } from "../records/model";
+import { heldAfter, type AppSummary, type UpdateState } from "../records/model";
 import { hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
 import { followedFeed } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { DEV_ORIGINS } from "./dev-origins";
@@ -93,6 +93,5 @@ export function updateStatus(app: AppSummary): string | undefined {
 
 /** The app's held build, while it is newer than the installed one. */
 export function heldFor(app: Pick<AppSummary, "updates" | "version" | "build"> | undefined): Held | undefined {
-  const held = app?.updates?.held;
-  return app && held && compareReleases(held, releaseOf(app)) > 0 ? held : undefined;
+  return app && heldAfter(app.updates?.held, releaseOf(app));
 }
