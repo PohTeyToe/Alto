@@ -8,7 +8,7 @@
 // Every app builds with React and Tailwind v4, so one that imports alto-ui (its
 // components, and alto-ui/styles.css from its own CSS) looks like nomOS and the
 // Board; an app that uses neither builds as it would without them.
-// Either an entry file, or a package folder (its own package.json, tsconfig.json and src/, as apps/harvest/backend),
+// Either an entry file, or a package folder (its own package.json and src/, as apps/harvest/backend),
 // whose src/index.ts is bundled with "react" read as tap's react-shim (backendReactShim), the rule tap's own packages
 // are built with.
 import { readFileSync, statSync } from "node:fs";
