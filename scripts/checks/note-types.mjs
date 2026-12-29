@@ -1,6 +1,7 @@
 // Notes type errors in the working tree at a push, and never refuses one: a build only strips the types, so nothing else
-// would say it. `tsc --noEmit` at the root (`pnpm typecheck` has the smaller projects too). No errors, no output.
-// "pre-push: note: " is what pnpm land passes on. A check that can't run, or takes over 6 seconds, is given up.
+// would say it. `tsc --noEmit` at the root alone: `pnpm typecheck` has the smaller projects too, `pnpm -C apps/examples
+// typecheck` the examples, which would make each push half a second longer. No errors, no output. "pre-push: note: " is
+// what pnpm land passes on. A check that can't run, or takes over 6 seconds, is given up.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
