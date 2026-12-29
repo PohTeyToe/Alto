@@ -5,12 +5,12 @@
 // it signs. Every public URL to a file needs this one grant. The app only asks
 // (alto.requestOpenWeb()); the grant lives on the LiveWorker in the cloud,
 // and App info and the Files app show it and close it. Closed by default.
-import { authorLine } from "./publisher";
-import type { InstalledApp } from "./apps";
-import { backendApp, shareCall } from "./backend";
-import { CloudError, myHandle } from "./cloud";
-import { appManifest } from "./hosted";
-import { askOwner } from "./owner-prompts";
+import { authorLine } from "../../lib/publisher";
+import type { InstalledApp } from "../../lib/apps";
+import { backendApp, shareCall } from "../../lib/backend";
+import { CloudError, myHandle } from "../../lib/cloud";
+import { appManifest } from "../../lib/hosted";
+import { askOwner } from "../../lib/owner-prompts";
 
 /** Since when a file is open, and its address plus .git (none while it has no address). */
 interface OpenWebState {

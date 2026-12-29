@@ -23,7 +23,7 @@ import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fileLocation, hostInSentence, stillComing, unlisted, type FileTree, type HomeFile } from "../lib/files";
 import { hostsThat } from "../files/use-files";
 import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
-import { setOpenWeb } from "../lib/open-web";
+import { setOpenWeb } from "../files/sharing/open-web";
 import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/blobs";
 import { launch, sandboxOrigin } from "../sandbox/sandbox";

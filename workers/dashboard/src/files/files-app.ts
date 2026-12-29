@@ -28,7 +28,7 @@ import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.
 import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker";
 import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "../lib/pinned";
 import { getLiveFile, notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "../lib/live-files";
-import { openWebTarget } from "../lib/open-web-close.ts";
+import { openWebTarget } from "./sharing/open-web-close.ts";
 import { removalOf, removeSaid } from "../lib/remove-app";
 import { triedInCloud } from "../lib/try-files";
 import { isBrowseApp, mayListFiles, slotKeys, TUCKED } from "../lib/public-apps";

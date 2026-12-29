@@ -489,7 +489,7 @@ export async function listLiveWorkers(app: BackendApp, hosts = liveWorkerHosts()
 
 /**
  * Home's own calls on a LiveWorker (Delete, Restore, Delete now), its Trash, opening it to the web (Alto's
- * prompt, App info, Files; src/lib/open-web.ts) and giving it room (src/lib/storage.ts): never an app frame's.
+ * prompt, App info, Files; src/files/sharing/open-web.ts) and giving it room (src/lib/storage.ts): never an app frame's.
  */
 export type ShellCall = "_delete" | "_restore";
 /**

@@ -38,7 +38,7 @@ import { giveTold } from "../agents/assistant/told";
 import { onStoreShown, showFor, toldTo } from "../lib/store-shown";
 import { askOwner } from "../lib/owner-prompts";
 import { askGone } from "../lib/delete-question";
-import { requestOpenWeb } from "../lib/open-web";
+import { requestOpenWeb } from "../files/sharing/open-web";
 import { addByDid, takeBundle, watchInstalled } from "../install/app-install";
 import { openApp } from "../lib/files";
 import { tellRefused } from "../lib/guest";
