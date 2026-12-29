@@ -55,7 +55,7 @@ export function focusFrame(frame: HTMLIFrameElement): void {
 }
 
 /** Whether the person is in a field or another page they see. */
-function theirs(): boolean {
+export function theirs(): boolean {
   const at = document.activeElement;
   return at instanceof HTMLElement && inFront(at) && (at.matches("iframe, input, textarea, select") || at.isContentEditable);
 }

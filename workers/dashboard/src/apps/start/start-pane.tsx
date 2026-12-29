@@ -42,6 +42,7 @@ import { signIn } from "../../account/sign-in/sign-in";
 import { askHostsAgain } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { launch } from "../../runtime/sandbox/sandbox";
+import { theirs } from "../../runtime/sandbox/frame-focus";
 import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
 import { ready } from "../../shell/tabs/opening";
 import { NewFilePanel } from "./new-file-panel";
@@ -362,8 +363,9 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     return [{ key: o.entry.address, size: "small", show }];
   });
 
-  // Shown: the home file has focus, else the first file, so Enter opens it. Only when nothing has the focus, and once:
-  // the files may come long after the page, and whoever types elsewhere by then keeps the focus.
+  // Shown: the home file has focus, else the first file, so Enter opens it. Once, and not from a field or another page
+  // the person is in: the files may come long after the page, and whoever types elsewhere by then keeps the focus. A
+  // button they pressed to come here (the sidebar's) gives it up.
   const focused = useRef(false);
   const autoOpened = useRef(false);
   useEffect(() => {
@@ -371,7 +373,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     // A frame later: until then the cards are behind their skeleton, where nothing takes focus.
     const frame = requestAnimationFrame(() => {
       focused.current = true;
-      if ((document.activeElement && document.activeElement !== document.body) || document.querySelector("dialog[open]")) return;
+      if (theirs() || document.querySelector("dialog[open]")) return;
       (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
