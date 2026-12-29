@@ -1,5 +1,5 @@
-// A sandbox: an app to try, on the colors of its icon, with its code on the other side. After Library's (apps/browse
-// sandbox.tsx). An entry of its own, so an app without one doesn't load the highlighter or the resizing.
+// A sandbox: an app to try, on the colors of its icon, with its code on the other side. After Library's.
+// An entry of its own, so an app without one doesn't load the highlighter or the resizing.
 import { ReloadIcon } from "@hugeicons/core-free-icons";
 import { Fragment, useState, type ReactNode } from "react";
 import { Code } from "./code";
@@ -11,6 +11,13 @@ import { Segments } from "./selection";
 
 export type SandboxFile = { path: string; text: string };
 type Side = "preview" | "code";
+
+/** What a sandbox stands on: an app's icon, so large and soft that only its colors are left. */
+export const SandboxGround = ({ icon }: { icon?: string }) => (
+  <div className="sand-ground" aria-hidden>
+    {icon && [0, 1, 2].map((i) => <img key={i} src={icon} alt="" draggable={false} />)}
+  </div>
+);
 
 /**
  * `children` is what runs: an iframe, or something of the app's own. Reload starts it again, and it runs on while its code
@@ -25,13 +32,7 @@ export function Sandbox({ label = "Sandbox", icon, files, foot, className, child
   const open = fileOf(files, reading);
   return (
     <section className={cx("sand", className)} aria-label={label}>
-      {icon && (
-        <div className="sand-ground" aria-hidden>
-          {[0, 1, 2].map((i) => (
-            <img key={i} src={icon} alt="" draggable={false} />
-          ))}
-        </div>
-      )}
+      {icon && <SandboxGround icon={icon} />}
       <div className="sand-bar">
         <Segments label="Show" value={side} options={[{ value: "preview", label: "Preview" }, { value: "code", label: "Code" }]} onChange={setSide} />
         {side === "preview" ? (

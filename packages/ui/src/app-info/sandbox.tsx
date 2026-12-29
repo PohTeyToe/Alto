@@ -9,6 +9,7 @@ import { keep, kept } from "../storage/kept";
 import { IconButton, Segments, SkeletonReveal } from "../kit";
 import { CopyButton } from "../kit/copy-button";
 import { CodeTree, FilesSplit, type FilesAt } from "../kit/code-files";
+import { SandboxGround } from "../kit/sandbox";
 import { AppPicture, Words } from "./parts";
 import { readCode, readTries, type CodeFile, type ListedApp, type Tries } from "./says";
 
@@ -31,12 +32,7 @@ interface Left extends FilesAt {
   closed: string[];
 }
 
-/** What it all stands on: an app's icon, so large and soft that only its colors are left. */
-export const Ground = ({ icon }: { icon?: string }) => (
-  <div className="sandbox-ground" aria-hidden>
-    {icon && [0, 1, 2].map((i) => <img key={i} src={icon} alt="" draggable={false} />)}
-  </div>
-);
+export { SandboxGround as Ground };
 
 /** Whether `node` has been in sight: an app that runs out of sight would run for nothing. */
 export function useSeen(node: RefObject<HTMLElement | null>) {
@@ -88,7 +84,7 @@ export function Sandbox({ app, live }: { app: ListedApp; live: (away: boolean) =
   const runsNow = seen && !!tries?.preview && (!tries.cloud || runs > 0);
   return (
     <section className="sandbox" aria-label="Sandbox">
-      <Ground icon={app.icon} />
+      <SandboxGround icon={app.icon} />
       <div className="sandbox-bar">
         <Segments label="Show" value={side} options={SIDES} onChange={(to) => leave({ side: to })} />
         {side === "code" && open && (
