@@ -166,7 +166,7 @@ export function NavToggle({ nav: { phone, open, peek, onRest, sheet, toggle } }:
 // A section's chevron shows while the section is folded, and while the pointer is on it or the keys are on its name.
 const quietChevrons = "can-hover:[&_.sidebar-section:not(:hover)>.sidebar-label>[aria-expanded=true]:not(:focus-visible)>svg]:opacity-0 [&_.sidebar-label>button>svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1),opacity_120ms_ease-out]";
 // The kit's sidebar (alto-ui/kit/sidebar.css) in the shell: its type, its hairline, and the shell's own icons and faces at the kit's sizes. A section's button that has its blue dot (a filter is set) shows without the pointer, so the dot is seen.
-const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-end_button:focus-visible]:outline-none! [&_.sidebar-end_button:focus-visible]:bg-kit-hover [&_.sidebar-chevron>button:hover]:bg-hover! [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
+const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_:is(.sidebar-end,.sidebar-chevron)_button:focus-visible]:outline-none! [&_:is(.sidebar-end,.sidebar-chevron)_button:focus-visible]:bg-kit-hover [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
 
 /** Whether the sidebar is there, open or floating, or on a phone the menu that is it, for a page that has the person in its corner: its foot has them then. */
 export const NavOpen = createContext(false);
@@ -779,8 +779,11 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   /** An app with its files under it: it opens as any app's row, and the chevron folds them. One with none is its row alone, and so is any while they are elsewhere. */
   const appRows = ({ app, files: its }: (typeof own)[number]) => {
     if (by !== "app" || its.length === 0) return appRow(app);
+    const open = unfolded.includes(foldId(app));
+    // The same button as its More, filled under the pointer alone: a More is filled while its menu is open.
+    const arrow = <IconButton size="md" icon="arrow-right-01" label={`What is in ${app.name}`} aria-expanded={open} className="not-hover:aria-expanded:bg-transparent not-hover:aria-expanded:text-ink-secondary" onClick={() => fold(app)} />;
     return (
-      <SidebarFold key={foldId(app)} label={app.name} open={unfolded.includes(foldId(app))} onFold={() => fold(app)} {...(app.id ? appParts(app) : awayParts(app))}>
+      <SidebarFold key={foldId(app)} label={app.name} open={open} fold={arrow} {...(app.id ? appParts(app) : awayParts(app))}>
         <Files files={its} first={OF_APP} row={fileRow} />
       </SidebarFold>
     );

@@ -220,11 +220,12 @@
   padding: 5px 10px 5px calc(var(--sidebar-pad, 10px) + 24px + var(--level, 0) * 14px);
   color: var(--kit-ink-2);
 }
-/* One that folds (SidebarFold): its chevron is a button of its own in its picture's place while the pointer or the keyboard is on it, as a folder's, and the rest of the row is still its press. */
+/* One that folds (SidebarFold): the button that folds it is in its picture's place while the pointer or the keyboard is on it, as far from this end as `end` is from the other, and the rest of the row is still its press. */
 .sidebar-chevron {
   position: absolute;
   top: 2px;
-  left: calc(var(--sidebar-pad, 10px) + var(--level, 0) * 14px - 6px);
+  left: calc(2px + var(--level, 0) * 14px);
+  display: flex;
   transition: opacity 120ms ease-out;
 }
 .sidebar-item.has-fold > :is(a, button) > :first-child {
@@ -232,21 +233,6 @@
 }
 .sidebar-item.has-fold:has(> .sidebar-chevron > :focus-visible) > :is(a, button) > :first-child {
   opacity: 0;
-}
-.sidebar-chevron > button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--kit-ink-2);
-}
-.sidebar-chevron > button:is(:hover, :focus-visible) {
-  background: var(--kit-hover);
-  color: var(--kit-ink);
 }
 .sidebar-text {
   flex: 1;
@@ -291,6 +277,10 @@
   top: 2px;
   right: 2px;
 }
+/* See-through on a row, so its circle is seen on a selected one, whose own fill is --kit-hover. */
+.sidebar-item .ib:not([aria-pressed="true"], .is-on, :active):is(:hover, :focus-visible, [data-open]) {
+  background: color-mix(in srgb, var(--kit-ink) 6%, transparent);
+}
 /* A finger's: nothing shows under it before a tap, so the chevron is always there, by the name, and the picture stays. */
 @media (hover: none) {
   .sidebar-item.has-fold {
@@ -324,20 +314,10 @@
     position: relative;
     inset: auto;
     flex: none;
-    margin: 0 34px 0 3px;
+    margin: 0 34px 0 2px;
   }
   .sidebar-item.has-fold > :is(a, button) > :first-child {
     opacity: 1 !important;
-  }
-  .sidebar-chevron > button {
-    position: relative;
-    width: 32px;
-    height: 32px;
-  }
-  .sidebar-chevron > button::after {
-    position: absolute;
-    inset: -4px;
-    content: "";
   }
 }
 @media (hover: hover) {

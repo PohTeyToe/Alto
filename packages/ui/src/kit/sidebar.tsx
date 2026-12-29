@@ -217,17 +217,10 @@ export function SidebarItem({ icon, media, selected, note, badge, end, preview, 
   );
 }
 
-/** A row whose own rows fold out under it, such as an app over its files: a press opens it as any row, and the chevron in its picture's place folds them (by its name on a touch screen). They stand a step further in, as in a folder. */
-export const SidebarFold = ({ label, open, onFold, children, ...row }: { label: string; open: boolean; onFold: () => void; children: ReactNode } & Pick<ComponentProps<typeof SidebarItem>, "media" | "selected" | "end" | "preview" | "onClick">) => (
+/** A row whose own rows fold out under it, such as an app over its files: a press opens it as any row. `fold`: the button that folds them, a chevron with `aria-expanded`, in its picture's place (by its name on a touch screen). They stand a step further in, as in a folder. */
+export const SidebarFold = ({ label, open, children, ...row }: { label: string; open: boolean; fold: ReactNode; children: ReactNode } & Pick<ComponentProps<typeof SidebarItem>, "media" | "selected" | "end" | "preview" | "onClick">) => (
   <div className="sidebar-fold" role="group" aria-label={label}>
-    <SidebarItem
-      {...row}
-      fold={
-        <button type="button" aria-expanded={open} aria-label={`What is in ${label}`} onClick={onFold}>
-          <Icon name="chevron-right" size={14} />
-        </button>
-      }
-    >
+    <SidebarItem {...row}>
       <span translate="no">{label}</span>
     </SidebarItem>
     <Fold open={open}>
