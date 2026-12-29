@@ -73,8 +73,8 @@ importers:
         specifier: workspace:*
         version: link:packages/ui
       aui-auth:
-        specifier: 0.5.4
-        version: 0.5.4(hono@4.13.28)(next@16.5.3(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 0.5.5
+        version: 0.5.5(hono@4.13.28)(next@16.5.3(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       diagrammatic:
         specifier: 0.0.4
         version: 0.0.4(@types/react@19.3.4)(react@19.3.1)
@@ -1831,8 +1831,8 @@ importers:
         specifier: 0.3.0
         version: 0.3.0
       aui-auth:
-        specifier: 0.5.4
-        version: 0.5.4(hono@4.13.28)(next@16.5.3(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 0.5.5
+        version: 0.5.5(hono@4.13.28)(next@16.5.3(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       toolport:
         specifier: 0.4.4
         version: 0.4.4
@@ -4394,8 +4394,8 @@ packages:
   asynckit@0.4.0:
     resolution: {integrity: sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==}
 
-  aui-auth@0.5.4:
-    resolution: {integrity: sha512-fvYykSd0i+j/4S/CzLgHTGNFxUTfOT4/CCcExTFkAh6r022j2+yjcf3uLq03Uf9UyM7S3mRyFfEiZVh/9dEiVw==}
+  aui-auth@0.5.5:
+    resolution: {integrity: sha512-5+vXu+CH8NbxtM6xMCfkxNf8aU3i8aq7Slq4tKen5cBbkRjD77vs+a7qg0WLNzhnIMfiyM6QKSZREyP4fXNbJQ==}
     peerDependencies:
       hono: '>=4'
       next: '>=16.3'
@@ -4408,8 +4408,8 @@ packages:
       react:
         optional: true
 
-  authical@0.0.4:
-    resolution: {integrity: sha512-hnFU9cSRRR9WgbbCPc3Br7ahaGKYlvX0AK76zXsMGrLTxuNq/5hCDsyN68aVd+IwwThkDgI4sxaVSe5JLcrNLw==}
+  authical@0.0.5:
+    resolution: {integrity: sha512-mttPf5S25MkcbAAQs2FjT/PzUAGL6EhlDL/CLOKby/O7mDYVtD8s4OyjxV3p/WsdR2i0o9VAFiP85wW4Hdvh3g==}
 
   bail@2.0.2:
     resolution: {integrity: sha512-0xO6mYd7JB2YesxDKplafRpsiOzPt9V02ddPCLbY1xYGPOX24NTyN50qnUxgCPcSoYMhKpAuBTjQoRZCAkUDRw==}
@@ -8093,15 +8093,15 @@ snapshots:
 
   asynckit@0.4.0: {}
 
-  aui-auth@0.5.4(hono@4.13.28)(next@16.5.3(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  aui-auth@0.5.5(hono@4.13.28)(next@16.5.3(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
-      authical: 0.0.4
+      authical: 0.0.5
     optionalDependencies:
       hono: 4.13.28
       next: 16.5.3(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
 
-  authical@0.0.4: {}
+  authical@0.0.5: {}
 
   bail@2.0.2: {}
 
