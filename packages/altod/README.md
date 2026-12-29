@@ -237,6 +237,10 @@ ran out of room, start altod with a higher `--storage-mb` first. The app's write
 and the host's record are separate commits. If the host stops after an app write but before saving completion in
 `host.sqlite`, or that save itself fails, the hook can run again. Write hooks so repeating a step is safe.
 
+If you restore a file's folders after an interrupted update, the next call retries `onUpgrade` from the last completed
+version. It uses the build that started the update or a newer one already selected for the file. If the host has only
+the hash of the interrupted build, it can't tell which is newer. It answers `build-gone` (409) until Alto sends that build.
+
 ### Attachment storage and backups
 
 A replacement's first part is written beside the one in use, and the old parts are deleted only once SQLite has

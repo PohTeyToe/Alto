@@ -259,6 +259,9 @@ const NOTE_TABLES = `
   CREATE TABLE IF NOT EXISTS data_note (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, version TEXT NOT NULL, number INTEGER NOT NULL, mark TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS pending_upgrade (id INTEGER PRIMARY KEY CHECK (id = 1), previous TEXT NOT NULL, build TEXT NOT NULL);
 `;
+const UPDATE_ROOM = `
+  CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL);
+`;
 
 /** Notes in a file's host SQLite that its data is from `build` now: with the data, so that a restore of the file's folders brings it back too. */
 function noteData(db: DatabaseSync, store: Store, build: string): DataNote {
@@ -307,12 +310,37 @@ function settleBuild(
     row.ran = ran;
     row.ranMark = note.mark;
   }
-  // A restore can leave the selected build behind the data. Reconcile it here because the
-  // host checks the build's classes before starting a box.
-  const selected = row.build !== ran ? store.build(row.build) : undefined;
+  // The allowance is saved before the new box can write and removed after its
+  // completion note. A row for the completed build only means cleanup was interrupted.
+  const room = db
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'update_room'")
+    .get()
+    ? db.prepare("SELECT build FROM update_room WHERE build <> ?").get(ran)
+    : undefined;
+  // Reconcile the selection before class checks. The completed note still supplies
+  // the starting version for onUpgrade, even when a newer build takes over.
+  const selected = room || row.build !== ran ? store.build(row.build) : undefined;
   const olderThanData = (record: Deployed) =>
     releaseLess(releaseOf(record), { version: note.version, build: note.number });
-  if (selected && olderThanData(selected.record)) {
+  let required: string | undefined;
+  if (room) {
+    const hash = room.build as string;
+    const attempted = store.build(hash);
+    if (attempted?.did !== row.did) {
+      // The hash alone can't tell us which release is newer. The failed read leaves
+      // the file unarmed, so the next call or timer checks again after a resend.
+      const error = new FileError(
+        "build-gone",
+        "This file began an update with a build this host doesn't have. Open it from an Alto that runs that build to send it again.",
+        409,
+      );
+      restores.set(row.id, () => error);
+      throw error;
+    }
+    const newer = selected && releaseLess(releaseOf(attempted.record), releaseOf(selected.record));
+    if (!newer && !olderThanData(attempted.record)) required = hash;
+  }
+  if (!required && selected && olderThanData(selected.record)) {
     if (store.build(ran)?.did !== row.did) {
       const error = new FileError(
         "build-gone",
@@ -322,8 +350,11 @@ function settleBuild(
       restores.set(row.id, (record) => (olderThanData(record) ? error : undefined));
       throw error;
     }
-    store.setBuild(row.id, ran);
-    row.build = ran;
+    required = ran;
+  }
+  if (required && row.build !== required) {
+    store.setBuild(row.id, required);
+    row.build = required;
   }
   restores.delete(row.id);
   return note;
@@ -564,7 +595,9 @@ function openFile(o: FilesOptions) {
     };
     let openedReadOnly = !canWrite();
     setDeleteJournal(db);
-    db.exec("CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL)");
+    // Give a new database its first page before dataAt. Older files can open
+    // read-only without this table until their first update.
+    if (!opened.ran) db.exec(UPDATE_ROOM);
     /** The databases open here, by dataAt: the box's once it has started one. */
     const inUse: DatabaseIdentities = { host: dataAt(hostDb) };
     const blobs = fileBlobs(getDb, join(own, "blobs"), (line) => o.onLog?.(id, line));
@@ -708,6 +741,7 @@ function openFile(o: FilesOptions) {
       if (recovering) boxDatabaseFile(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
+      if (updating) db.exec(UPDATE_ROOM);
       const saved = updating
         ? db.prepare("SELECT bytes FROM update_room WHERE build = ?").get(row.build)
         : undefined;
