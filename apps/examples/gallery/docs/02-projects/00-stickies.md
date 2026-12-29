@@ -8,9 +8,10 @@ Anyone you [share the board with](../02-apps-and-files/03-sharing.md) can read e
 
 ## Put up a note
 
-1. Open [Home](https://alto-os.com/) and choose **Stickies**. If there are already notes here, you’ll be adding to the same board.
-2. Choose **New sticky** or the **+** beside Stickies. Type *Pack the blue mug*.
-3. Add another note for *Train tickets*. Select that note and choose **Color → Blue** at the bottom right.
+1. Open [Explore](https://alto-os.com/explore). Under **Notes**, choose **+** beside **Stickies**. Alto puts it on Home and takes you there. If it’s on Home already, skip this step.
+2. On Home, choose **Stickies**. If there are already notes here, you’ll be adding to the same board.
+3. Choose **New sticky** or the **+** beside Stickies. Type *Pack the blue mug*.
+4. Add another note for *Train tickets*. Select that note and choose **Color → Blue** at its bottom right.
 
 ![Two notes in Stickies. The blue Train tickets note is selected, with Color and Remove in its lower-right corner.](../screens/notes.png)
 

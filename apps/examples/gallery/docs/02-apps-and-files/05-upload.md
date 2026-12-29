@@ -7,10 +7,10 @@ Try it with this [sample timetable (PDF)](https://alto-os.com/explore/docs/Timet
 ## Upload from your device
 
 1. [Sign in](../01-start-here/02-sign-in.md) and open **Library → Alto cloud**. Open your folder and check its name at the top.
-2. In Library’s toolbar, choose **New → Upload files**. On a phone, tap the lower **+**, to the right of Search.
+2. In Library’s toolbar, choose **New → Upload files**.
 3. Pick one or more files. On a computer you can also drag them into the folder. Keep Library open until you see **Uploaded** and check that every file is there.
 
-![On a phone, the plus sign in the second toolbar opens Library’s menu. Upload files is below Folder and File.](../screens/upload.png)
+![Library on a phone with its New menu open. Upload files is below Folder and File.](../screens/upload.png)
 
 Open the uploaded file in Library. Alto adds the app it needs.
 

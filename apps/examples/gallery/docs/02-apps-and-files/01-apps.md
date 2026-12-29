@@ -4,9 +4,9 @@ Use Explore to find a tool for the job. You can also [open a link or file someon
 
 ## Pick an app
 
-Open [Explore](https://alto-os.com/explore) from the sidebar. Select an app to see who made it, what it does and what it may ask to use. **Add** puts it in your apps. If Explore asks you to [sign in](../01-start-here/02-sign-in.md), use **Alto Cloud**. You can still keep files on a [different host](../01-start-here/05-accounts.md#add-a-different-host).
+Open [Explore](https://alto-os.com/explore) from the sidebar. Select an app to see who made it, what it does and what it may ask to use. **Add to your apps**, or the **+** beside its name, puts it on Home. If Explore asks you to [sign in](../01-start-here/02-sign-in.md), use **Alto Cloud**. You can still keep files on a [different host](../01-start-here/05-accounts.md#add-a-different-host).
 
-You can try **Canvas** and **Stickies** on Home while signed out. To add **Pages**, **Frame**, **Slides** or **Community** from Explore, or to upload files to Library, sign in first.
+You can add **Canvas** and **Stickies** while signed out. To add **Pages**, **Frame**, **Slides** or **Community**, or to upload files to Library, sign in first.
 
 | I want to… | Try |
 | --- | --- |
@@ -24,9 +24,9 @@ An app can read what you give it and may send data to other services. Check **Ap
 
 ## Open an app from somewhere else
 
-For an [app page or `.wbn` download](08-open-a-link.md), use **Open in Alto** on the page or **App file** in a new tab. On a computer you can also drop a `.wbn` onto Home.
+For an [app page or `.wbn` download](08-open-a-link.md), use **Open in Alto** on the page, or open a new tab and choose **+ → Create**, then **Open an app file**. On a computer you can also drop a `.wbn` onto Home.
 
-For a web app you visit at its own address, choose **Open by URL** in a new tab. This follows what the publisher serves there. Some websites don’t support it.
+For a web app you visit at its own address, choose **+ → Create** in a new tab, then **Open by URL**. This follows what the publisher serves there. Some websites don’t support it.
 
 If Alto says **It came from a link**, check the app’s name. Choose **Open** to pick a file or make one. Some apps ask you to **Sign in** first.
 

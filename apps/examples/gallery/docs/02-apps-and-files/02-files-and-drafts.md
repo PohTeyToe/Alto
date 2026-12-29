@@ -4,12 +4,12 @@ A file is one thing you can open again, such as a Canvas board or a Pages docume
 
 ## Create and name a file
 
-1. On Home, open the menu for an app such as **Canvas** with a right-click or a long press. Choose **New file**.
+1. On Home, open the menu for an app such as **Canvas** with a right-click or a long press. Choose **New file**. If Canvas isn’t there, [add it from Explore](01-apps.md#pick-an-app).
 2. Make a change. For a draft, choose **Save** on its tab or beside its name on a phone. You can also press **⌘S** or **Ctrl+S**. Enter *Saturday route*, choose a folder and save.
 3. If the file already has a name and there’s no **Save** button, find it in **Recents**, choose **… → Rename** and call it *Saturday route*.
 4. Open **Library**, choose **Search** and type *Saturday route*. Double-click the result or tap it on a phone. If it opens beside Library, choose **Open here** for the full window.
 
-![In Library, Canvas is an app. Saturday route.canvas and Welcome.canvas are two boards. This device and Alto cloud are separate locations.](../screens/library.png)
+![In Library, Canvas is an app. Saturday route.canvas is a board made with it. This device and Alto cloud are separate locations.](../screens/library.png)
 
 Some apps ask for a name up front. Others, like Stickies, take you back to one board. Those don’t need the draft step.
 

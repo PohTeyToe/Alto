@@ -4,9 +4,13 @@ Sketch a Saturday walk in Canvas. You can try it signed out in this browser. For
 
 ## Start a blank board
 
-[Open Alto](https://alto-os.com/). On your first visit, choose **Continue as guest**. On Home, right-click **Canvas** and choose **New file**. On a phone, touch and hold the Canvas icon, then tap **New file**.
+[Open Alto](https://alto-os.com/). On your first visit, choose **Continue as guest**. Home starts empty, so add Canvas first.
 
-The tab may say **Canvas 2**. If you see **Welcome**, you’ve opened the sample board. Go back to Home and use **New file** on Canvas.
+1. Choose **Explore** in the sidebar. On a phone, open the top-left menu and tap **Explore**.
+2. Under **Write**, choose **+** beside **Canvas**. Alto takes you back to Home, where Canvas now has an icon.
+3. Right-click **Canvas** and choose **New file**. On a phone, touch and hold the icon, then tap **New file**.
+
+A blank board opens. Its tab says **Canvas.canvas** until you name it.
 
 ## Add two stops
 
@@ -20,8 +24,8 @@ The tab may say **Canvas 2**. If you see **Welcome**, you’ve opened the sample
 ## Name it and find it again
 
 1. Open **Recents** in the sidebar. On a phone, open the top-left menu and expand **Recents**.
-2. Look for **…** beside your board. On a computer, point at the board’s name to see it. Choose **… → Rename**. Enter *Saturday route* and confirm. If your tab has a **Save** button, use that to name the board instead.
-3. Close the board’s tab in Alto. Open **Library** on Home and find **Saturday route.canvas**.
+2. Look for **…** beside your board. On a computer, point at the board’s name to see it. Choose **… → Rename**. Enter *Saturday route* and choose **Rename**. If your tab has a **Save** button, use that to name the board instead.
+3. Close the board’s tab in Alto. Open **Library** in the sidebar or the phone menu, choose the **Files** tab and find **Saturday route.canvas**.
 4. Double-click it on a computer or tap it on a phone. If the board opens beside Library, choose **Open here** to give it the full window. Check for both notes and the arrow.
 
 **Canvas** is the app. **Saturday route** is your file. To work on the route again, [open the file](../02-apps-and-files/02-files-and-drafts.md).

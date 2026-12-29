@@ -4,16 +4,16 @@ Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file
 
 ## Get back to something
 
-- **Home** brings back your desktop. The Alto logo at the top does the same thing. On a phone, the menu at the top left has **Home**, **Explore**, **Library**, **Agents**, **Recents**, **Help & docs** and **Trash**.
+- **Home** brings back your desktop. The house at the start of the tabs does the same thing. On a phone, the menu at the top left has **Home**, **Explore**, **Library**, **Agents**, **Recents**, **Help & docs** and **Trash**.
 - **All tabs** shows what’s still open. Closing an Alto tab leaves the file in place. If an app says it’s saving or offline, keep its tab open until it catches up.
 - **Recents** in the sidebar takes you straight to things you’ve opened here. For an older file, open **Library**, under **Explore**.
 
 ## Which plus button?
 
-![Two plus buttons on a phone. Alto’s is next to All tabs. Library’s is on its own page, with its menu open.](../screens/upload.png)
+![Library on a phone. The plus in the top bar is Alto’s. New is Library’s own, with its menu open.](../screens/upload.png)
 
-- The **+** in the **top bar** opens a new Alto tab. Type part of a name to find an app, file or setting, or choose **App file** to [open a `.wbn`](../02-apps-and-files/08-open-a-link.md#i-got-a-download). On a computer, **New** in the sidebar opens the same tab.
-- **Inside Library**, use the lower **+** to make a folder or [upload a photo or PDF](../02-apps-and-files/05-upload.md). Check the folder name at the top before you upload.
+- The **+** in the **top bar** opens a new Alto tab. Type part of a name to find an app, file or setting. To [open a `.wbn`](../02-apps-and-files/08-open-a-link.md#i-got-a-download), choose **+ → Create** beside the search field, then **Open an app file**. On a computer, **New** in the sidebar opens the same tab.
+- **Inside Library**, use **New** to make a folder or [upload a photo or PDF](../02-apps-and-files/05-upload.md). Check the folder name at the top before you upload.
 
 ## Make a file easy to reach
 
@@ -27,7 +27,7 @@ A shortcut is for you. To [share a file](../02-apps-and-files/03-sharing.md#invi
 
 ## Change the way Home looks
 
-Open **Customize** on Home.
+On Home, open the **…** menu at the top right and choose **Customize**.
 
 - Under **Background**, choose a wallpaper for Home and new tabs, or **None** for a plain background. Turn off **Motion** to keep it still.
 - Under **Show apps as**, switch between **Icons** and **List**. **Icon size** is available on a computer and in list view on a phone.

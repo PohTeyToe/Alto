@@ -4,27 +4,26 @@ import { useState } from "react";
 type Box = [x: number, y: number, width: number, height: number];
 type Place = { picture?: keyof typeof sizes; label: string; description: string; desktop: Box; phone: Box };
 const home: Place[] = [
-  { label: "Welcome", description: "Open this sample board to see what you can make in Canvas.", desktop: [314, 101, 475, 249], phone: [18, 101, 354, 242] },
-  { label: "Canvas", description: "Start a blank board here. Right-click or touch and hold, then choose New file.", desktop: [799, 106, 108, 111], phone: [17, 357, 84, 107] },
-  { label: "Library", description: "Find your apps and files together, including boards you took off Home.", desktop: [799, 236, 108, 111], phone: [198, 357, 84, 107] },
-  { label: "Explore", description: "Find more apps in Explore. On a phone, open this menu first.", desktop: [9, 118, 270, 34], phone: [6, 5, 40, 34] },
-  { label: "Ask Alto", description: "Open the assistant beside your work. The default Chat app needs an AI provider key.", desktop: [994, 498, 52, 52], phone: [328, 508, 52, 52] },
+  { label: "Explore", description: "Start here: choose + beside an app to put it on Home. On a phone, open this menu first.", desktop: [8, 118, 272, 34], phone: [6, 5, 40, 34] },
+  { label: "Canvas", description: "Start a blank board here. Right-click or touch and hold, then choose New file.", desktop: [316, 102, 109, 116], phone: [16, 102, 86, 114] },
+  { label: "Library", description: "Find your apps and files together, including boards you took off Home. On a phone, open this menu first.", desktop: [8, 152, 272, 34], phone: [6, 5, 40, 34] },
+  { label: "Ask Alto", description: "Open the assistant beside your work. It asks you to sign in first, and the default Chat app needs an AI provider key.", desktop: [1002, 502, 44, 44], phone: [336, 512, 44, 44] },
 ];
 const library: Place[] = [
-  { label: "Your board", description: "The .canvas ending tells you which app opens Saturday route. To see where it’s saved, check its location.", desktop: [764, 150, 125, 113], phone: [259, 149, 122, 113] },
-  { label: "The app", description: "Canvas is the tool. Use the same app to open Saturday route or Welcome.", desktop: [635, 150, 125, 113], phone: [135, 149, 120, 113] },
-  { label: "This device", description: "Look inside for Saturday route. Files here stay in this browser, even after you sign out.", desktop: [893, 150, 125, 95], phone: [10, 265, 121, 96] },
-  { label: "Alto cloud", description: "Open this location after signing in. Check for your board inside it before switching devices.", desktop: [506, 150, 125, 95], phone: [10, 149, 121, 96] },
-  { label: "Check a file", picture: "location", description: "Right-click a file or touch and hold it. Choose Get info. The line under the name ends in “This device.” You can only open this board in the original browser.", desktop: [787, 120, 129, 22], phone: [149, 120, 129, 22] },
+  { label: "Your board", description: "The .canvas ending tells you which app opens Saturday route. To see where it’s saved, check its location.", desktop: [306, 758, 232, 194], phone: [18, 495, 177, 154] },
+  { label: "The app", description: "Canvas is the tool. Use the same app to open Saturday route or start another board.", desktop: [306, 509, 232, 194], phone: [18, 286, 177, 154] },
+  { label: "This device", description: "Look inside for Saturday route. Files here stay in this browser, even after you sign out.", desktop: [542, 260, 232, 194], phone: [195, 76, 177, 154] },
+  { label: "Alto cloud", description: "Open this location after signing in. Check for your board inside it before switching devices.", desktop: [306, 260, 232, 194], phone: [18, 76, 177, 154] },
+  { label: "Check a file", picture: "location", description: "Right-click a file or touch and hold it. Choose Get info. The line under the name ends in “This device.” You can only open this board in the original browser.", desktop: [788, 117, 140, 26], phone: [150, 117, 140, 26] },
 ];
 
 const route: Place[] = [
-  { label: "New file", picture: "new-file", description: "Right-click Canvas on Home or touch and hold on a phone. Choose New file for a blank board.", desktop: [856, 195, 172, 32], phone: [23, 119, 172, 32] },
+  { label: "New file", picture: "new-file", description: "Right-click Canvas on Home or touch and hold on a phone. Choose New file for a blank board.", desktop: [374, 195, 172, 33], phone: [62, 178, 172, 33] },
   { label: "Sticky note", description: "Choose Sticky note or press N, then tap the board where you want a note.", desktop: [747, 512, 36, 36], phone: [255, 522, 36, 36] },
   { label: "Arrow", description: "Choose Arrow or press A, then drag from inside Station to inside Lake.", desktop: [687, 512, 36, 36], phone: [195, 522, 36, 36] },
   { label: "Select", description: "Choose Select or press V, then drag Lake. Look for the arrow to move with it.", desktop: [497, 512, 36, 36], phone: [35, 522, 36, 36] },
-  { label: "Rename", picture: "rename", description: "In Recents, open … beside the board. Choose Rename and enter Saturday route.", desktop: [258, 322, 172, 32], phone: [206, 360, 172, 32] },
-  { ...library[0], label: "Reopen", picture: "library", description: "In Library, double-click Saturday route.canvas or tap it on a phone. Check for both stops." },
+  { label: "Rename", picture: "rename", description: "In Recents, open … beside the board. Choose Rename and enter Saturday route.", desktop: [258, 265, 172, 33], phone: [206, 295, 172, 33] },
+  { ...library[0], label: "Reopen", picture: "library", description: "In Library, double-click Saturday route.canvas under Files, or tap it on a phone. Check for both stops." },
   { label: "Share", description: "To invite someone, choose Share and enter their handle. Signed out, sign in there first.", desktop: [960, 47, 91, 38], phone: [348, 48, 36, 36] },
 ];
 
@@ -62,7 +61,7 @@ const tours = {
   walk: { places: walk, label: "Find the folder and share a file", start: 0 },
   desk: { places: desk, label: "Explore the counter screenshot", start: 0 },
   chat: { places: chat, label: "Find in Chat", start: 1 },
-  home: { places: home, label: "Find on Home", start: 1 },
+  home: { places: home, label: "Find on Home", start: 0 },
   library: { places: library, label: "Find in Library", start: 0 },
   route: { places: route, label: "Find a step", start: 1 },
 };
@@ -87,12 +86,11 @@ function Highlight({ size, places, index, select, mobile }: {
 }
 
 // [width, height, phone height]. All phone captures are 390 pixels wide.
-const librarySize = [1028, 554, 568] as const;
 const walkSize = [800, 486, 534] as const;
 const sizes = {
   skill: [970, 608, 560], "skill-save": [970, 608, 560],
   walk: walkSize, "walk-folder": walkSize, "walk-files": walkSize, "walk-invite": walkSize,
-  desk: [624, 324, 324], chat: [540, 273, 273], library: librarySize, location: librarySize,
+  desk: [624, 324, 324], chat: [540, 273, 273], library: [1028, 1020, 673], location: [1028, 1020, 568],
   home: [1056, 558, 568], route: [1056, 558, 568], "new-file": [1056, 558, 568], rename: [1056, 558, 568],
 } as const;
 
