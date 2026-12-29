@@ -823,16 +823,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   /** Keep formula-like text literal in other spreadsheets while leaving negative numbers alone. */
-  function exportCellText(r: number, c: number, from: { cells: Cells; values: Values } = { cells, values }) {
+  function exportCellText(r: number, c: number) {
     const key = addr(r, c);
-    const cell = from.cells[key];
+    const cell = cells[key];
     if (!cell) return "";
-    const v = from.values(key);
+    const v = values(key);
     const text = display(cell, v);
     return typeof v === "string" ? asText(text) : text;
   }
 
-  /** The selection, as it shows, onto the clipboard; a cut empties it. */
+  /** The selection, as it shows without numbers being tried, onto the clipboard; a cut empties it. */
   function copyOut(e: ClipboardEvent, cut: boolean) {
     if (waits()) {
       // The selection shown is from before the rows moved: neither the clipboard nor the cells are touched.
@@ -843,10 +843,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const block: (Cell | undefined)[][] = [];
     for (let r = g.r1; r <= g.r2; r++) {
       const row: (Cell | undefined)[] = [];
-      for (let c = g.c1; c <= g.c2; c++) row.push(trial.cells[addr(r, c)]);
+      for (let c = g.c1; c <= g.c2; c++) row.push(cells[addr(r, c)]);
       block.push(row);
     }
-    const text = formatRows(block.map((row, i) => row.map((_, j) => exportCellText(g.r1 + i, g.c1 + j, trial))), "\t");
+    const text = formatRows(block.map((row, i) => row.map((_, j) => exportCellText(g.r1 + i, g.c1 + j))), "\t");
     if (!e.clipboardData) return;
     // A later plain-text copy can have the same displayed value as a formula.
     const id = crypto.randomUUID();
