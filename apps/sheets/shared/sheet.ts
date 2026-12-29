@@ -647,10 +647,11 @@ export function rowsMoved(input: string, at: number, count: number): string {
     let moved: string;
     if (!t.b) {
       const r = row(t.a.r!);
+      if (r === t.a.r) continue;
       moved = r === undefined ? "#REF!" : text(t.a, r);
     } else if (t.a.r === undefined && t.b.r === undefined) {
       // Whole columns (A:C) stay whole columns.
-      moved = src.slice(t.s, t.e);
+      continue;
     } else {
       // A range's ends as written may run either way (B5:B2); the top one is lo, an end with no row (A2:A) the sheet's.
       const [ra, rb] = [t.a.r ?? MAX_ROWS - 1, t.b.r ?? MAX_ROWS - 1];
@@ -658,12 +659,14 @@ export function rowsMoved(input: string, at: number, count: number): string {
       const [nlo, nhi] = [row(lo, "lo"), row(hi, "hi")];
       const gone = nlo === undefined || (count < 0 && lo >= at && hi <= last);
       const top = (e: End, r: number) => (e.r === undefined ? undefined : r === lo ? nlo : nhi);
-      moved = gone ? "#REF!" : `${text(t.a, top(t.a, ra))}:${text(t.b, top(t.b, rb))}`;
+      const [a, b] = [top(t.a, ra), top(t.b, rb)];
+      if (!gone && a === t.a.r && b === t.b.r) continue;
+      moved = gone ? "#REF!" : `${text(t.a, a)}:${text(t.b, b)}`;
     }
     out += src.slice(from, t.s) + moved;
     from = t.e;
   }
-  return `=${out}${src.slice(from)}`;
+  return from ? `=${out}${src.slice(from)}` : input;
 }
 
 /**
