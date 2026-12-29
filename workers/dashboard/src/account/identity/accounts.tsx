@@ -10,7 +10,7 @@ import { SettingsRow, SettingsSection } from "alto-ui/kit/settings";
 import { UsageMeter } from "alto-ui/kit/usage-meter";
 import { escapes } from "alto-ui/keys";
 import { useCopy } from "alto-ui/use-copy";
-import { Avatar } from "../../components/Avatar";
+import { Avatar } from "../../components/avatar";
 import { useAccounts, type ShellAccount } from "./host-accounts";
 import { isUnread, useAccount } from "../session";
 import { signOutPressed } from "../sign-in/sign-out";

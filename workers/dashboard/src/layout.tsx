@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { TabName } from "./components/file-name";
-import { TabSelection, useTabSlide } from "./components/Tabs";
+import { TabSelection, useTabSlide } from "./components/tabs";
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AppIcon } from "./components/app-icon";
@@ -34,7 +34,7 @@ import { NavOpen, NavPanel, NavToggle, useNavSidebar } from "./shell/sidebar/nav
 import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./agents/assistant/assistant";
 import { Wallpaper } from "./shell/home/wallpaper";
 import { AccountButton } from "./shell/header/header-menus";
-import { TipsBar } from "./components/Help";
+import { TipsBar } from "./components/help";
 import { SkeletonWait } from "./components/skeleton-reveal";
 import { AddMenu, useNewApp } from "./apps/new-app";
 import { NoticesCorner } from "./shell/notices/notices";

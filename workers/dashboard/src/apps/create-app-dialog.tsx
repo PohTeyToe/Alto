@@ -7,8 +7,8 @@ import { devIcon, newDevAppId, DEV_ICON } from "../developer/dev-store";
 import { AppIcon } from "../components/app-icon";
 import { Dialog, dialogActions } from "../components/dialog";
 import { FileInput } from "../components/FileInput";
-import { ImageCropper, cropImage, type ImageCrop } from "../components/ImageCropper";
-import { Tabs } from "../components/Tabs";
+import { ImageCropper, cropImage, type ImageCrop } from "../components/image-cropper";
+import { Tabs } from "../components/tabs";
 import { appFieldError, createAppGrid, nameField, sheetLook } from "../components/looks";
 
 const createAppAnother = "create-app-another focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 self-start p-0 border-0 [background:none] text-muted-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui underline underline-offset-[2px] hover:text-foreground";

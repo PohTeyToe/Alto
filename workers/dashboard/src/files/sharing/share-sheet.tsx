@@ -30,7 +30,7 @@ import { eraseAppData } from "../../runtime/sandbox/erase";
 import { signIn } from "../../account/sign-in/sign-in";
 import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type ShareLinkRow } from "./link-access";
 import { AGENT_VIA, type AgentVia } from "../../lib/agent-scopes";
-import { Avatar } from "../../components/Avatar";
+import { Avatar } from "../../components/avatar";
 import { Dialog, dialogActions } from "../../components/dialog";
 import { HandOverDialog } from "./hand-over-dialogs";
 import { ConfirmDialog } from "../../components/home-sheets";

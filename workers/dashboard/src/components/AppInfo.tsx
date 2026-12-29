@@ -13,7 +13,7 @@ import { Icon } from "./icon";
 import { Dialog } from "./dialog";
 import { Menu, MenuItem } from "./menu";
 import { HoverPreview } from "alto-ui/hover-preview";
-import { Tabs } from "./Tabs";
+import { Tabs } from "./tabs";
 import { PageSkeleton, Skeleton, SkeletonReveal } from "./skeleton-reveal";
 import { ago } from "alto-ui/ago";
 import { bundleless, movedFromOf, sourceLabel, type AppSummary, type InstalledApp } from "../apps/records/model";

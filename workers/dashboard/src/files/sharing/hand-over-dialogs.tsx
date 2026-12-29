@@ -8,7 +8,7 @@ import { useAccount } from "../../account/session";
 import { acceptHandOver, askHandOver, declineHandOver, filePeople, handOvers, lookHandOver, sharedFilesOwned, takeBackHandOver, type FilePerson, type HandOverAsk, type HandOverLook, type OwnedFile } from "./hand-over";
 import { initials } from "./link-access";
 import { shownName } from "../../lib/shown-name";
-import { Avatar } from "../../components/Avatar";
+import { Avatar } from "../../components/avatar";
 import { Button, ghostButton } from "../../components/button";
 import { Dialog } from "../../components/dialog";
 import { useArmed } from "../../components/use-armed";

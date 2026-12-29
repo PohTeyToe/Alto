@@ -27,7 +27,7 @@ import { isTeamOnly } from "../../team-apps";
 import { signIn } from "../account/sign-in/sign-in";
 import { Button } from "../components/button";
 import { useArmed } from "../components/use-armed";
-import { Avatar } from "../components/Avatar";
+import { Avatar } from "../components/avatar";
 import { shownName } from "../lib/shown-name";
 import { appUrl, cleanAppPath } from "../shell/tabs/navigation/location";
 import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
