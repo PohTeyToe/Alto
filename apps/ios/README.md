@@ -16,7 +16,7 @@ apps/ios/run.sh http://localhost:10031   # the same on a local Alto (pnpm dev, p
 - **App-bound domains.** WebKit gives an app's web view service workers only on the domains in `WKAppBoundDomains`, with
   `limitsNavigationsToAppBoundDomains` on. Apps run on service workers, so without both none opens. The app frames'
   own domain needs no entry. The list is fixed in the build, so the app can't open an Alto on another domain.
-- **Sign-in** (`SignIn.swift`) is in the system's browser sheet, not the web view. It is the hand-off an Alto on the Home
+- **Sign-in** (`sign-in.swift`) is in the system's browser sheet, not the web view. It is the hand-off an Alto on the Home
   Screen uses (`workers/dashboard/handoff.ts`): copy the code the sheet shows, close it, and paste the code in the app.
   The code can't come back by `alto://`: another app could start a hand-off and catch it.
 - **Links.** `alto://<path>` opens that page of Alto, if it is one `Origin.opens` lists: any app can send a link, and it opens signed in. A new window an app's frame asks for goes the same way. Links to other sites open in a Safari sheet over the app.
