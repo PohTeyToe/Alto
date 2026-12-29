@@ -1,5 +1,5 @@
 // For the Library app (apps/browse). `picture` is the file's own, as Library shows it.
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import blossom from "../../../kit/src/examples/flowers/blossom.jpg";
 import "./widget.css";
@@ -39,6 +39,8 @@ function Look({ file }: { file: StarredFile }) {
 
 export default function FavoriteFiles({ title = "Favorites", files = SAMPLE, onOpen }: { title?: string; files?: StarredFile[]; onOpen?: (file: StarredFile) => void }) {
   const [up, setUp] = useState<string>();
+  /** Whether the press that a click ends pulled the file up. */
+  const pulled = useRef(false);
   const shown = files.slice(0, 5);
   const one = shown.find((file) => file.id === up);
   return (
@@ -55,8 +57,12 @@ export default function FavoriteFiles({ title = "Favorites", files = SAMPLE, onO
             onPointerEnter={(e) => e.pointerType === "mouse" && setUp(file.id)}
             onFocus={() => setUp(file.id)}
             // A finger pulls it up first, then opens it.
-            onPointerDown={(e) => e.pointerType !== "mouse" && up !== file.id && (e.preventDefault(), setUp(file.id))}
-            onClick={() => (up === file.id ? onOpen?.(file) : setUp(file.id))}
+            onPointerDown={(e) => {
+              pulled.current = e.pointerType !== "mouse" && up !== file.id;
+              if (pulled.current) setUp(file.id);
+            }}
+            // A key's click has no press before it (detail 0).
+            onClick={(e) => (up === file.id && !(e.detail && pulled.current) ? onOpen?.(file) : setUp(file.id))}
           >
             <Look file={file} />
           </button>

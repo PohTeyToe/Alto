@@ -11,10 +11,17 @@ function sample(now: number): CalendarEvent[] {
   const event = (id: string, summary: string, from: number, long: number, location?: string): CalendarEvent => ({ id, summary, location, allDay: false, start: new Date(quarter + from * MINUTE).toISOString(), end: new Date(quarter + (from + long) * MINUTE).toISOString() });
   return [event("1", "Design review", 15, 45, "Studio"), event("2", "Coffee with Ana", 90, 60, "Fábrica"), event("3", "Call the school", 210, 15)];
 }
-const time = (iso: string) => new Date(iso).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" });
+/** The time, with its day where that isn't today. */
+function time(iso: string, now: number): string {
+  const at = new Date(iso);
+  const today = at.toDateString() === new Date(now).toDateString();
+  const day = Math.abs(at.getTime() - now) < 6 * 24 * 60 * MINUTE ? ({ weekday: "short" } as const) : ({ month: "short", day: "numeric" } as const);
+  return at.toLocaleString("en", { hour: "numeric", minute: "2-digit", ...(!today && day) });
+}
 function until({ start, end }: CalendarEvent, now: number): string {
   const minutes = Math.ceil((Date.parse(start) - now) / MINUTE);
-  if (minutes <= 0) return `Now, until ${time(end)}`;
+  if (minutes <= 0) return `Now, until ${time(end, now)}`;
+  if (minutes > 12 * 60) return time(start, now);
   return minutes < 60 ? `In ${minutes} min` : `In ${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
 }
 
@@ -44,7 +51,7 @@ export default function CalendarWidget({ events, onOpen }: { events?: CalendarEv
             <li key={event.id}>
               <button type="button" data-next={i === 0 || undefined} onClick={() => onOpen?.(event)}>
                 <strong>{event.summary}</strong>
-                <small>{i ? time(event.start) : [until(event, now), event.location].filter(Boolean).join(" · ")}</small>
+                <small>{i ? time(event.start, now) : [until(event, now), event.location].filter(Boolean).join(" · ")}</small>
               </button>
             </li>
           ))}
