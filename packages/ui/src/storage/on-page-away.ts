@@ -14,26 +14,28 @@ export function onPageAway(save: () => void, leave = save, first = false): () =>
 
 /** Coming back to the page (from another tab, or from Alto beside or over it): runs once when both events fire together. */
 export function onPageBack(back: () => void): () => void {
-  let away = document.visibilityState !== "visible" || !document.hasFocus();
-  const leave = () => {
-    away = true;
-  };
-  const run = () => {
+  let hidden = document.visibilityState !== "visible";
+  let shownAt = -Infinity;
+  const onVis = () => {
     if (document.visibilityState !== "visible") {
-      away = true;
+      hidden = true;
       return;
     }
-    if (!away) return;
-    away = false;
+    if (!hidden) return;
+    hidden = false;
+    shownAt = performance.now();
     back();
   };
-  document.addEventListener("visibilitychange", run);
-  window.addEventListener("focus", run);
-  window.addEventListener("blur", leave);
+  const onFocus = () => {
+    if (document.visibilityState !== "visible") return;
+    hidden = false;
+    if (performance.now() - shownAt >= 50) back();
+  };
+  document.addEventListener("visibilitychange", onVis);
+  window.addEventListener("focus", onFocus);
   return () => {
-    document.removeEventListener("visibilitychange", run);
-    window.removeEventListener("focus", run);
-    window.removeEventListener("blur", leave);
+    document.removeEventListener("visibilitychange", onVis);
+    window.removeEventListener("focus", onFocus);
   };
 }
 
