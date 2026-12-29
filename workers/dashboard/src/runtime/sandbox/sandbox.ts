@@ -1,26 +1,14 @@
 import { frameVisibility } from "./frame-visibility";
 import { drawn, drawsWith, leavesKeyboard, NOT_DRAWN, NOT_IN_PICTURE, PICTURE_ALLOW, PICTURE_FLAGS, quietAnswer } from "./picture";
 import { openSettings } from "../../shell/settings/open";
-import { getApp, noteShown, onAppsChanged, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
+import { getApp, noteShown, onAppsChanged, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
 import { authorLine } from "../../lib/publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "../../lib/backend";
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../../lib/hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
-import {
-  accountNow,
-  CloudError,
-  createLiveText,
-  driveChange,
-  filesUnread,
-  guestOf,
-  loadAccount,
-  onAccount,
-  onSignIn,
-  resolvePath,
-  signInPage,
-} from "../../lib/cloud";
+import { accountNow, CloudError, createLiveText, driveChange, filesUnread, loadAccount, onAccount, onSignIn, resolvePath, signInPage } from "../../lib/cloud";
 import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
 import { cleanText } from "../../lib/shown-name";
 import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
@@ -30,7 +18,7 @@ import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileT
 import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, makeBegun, moveToHost, newOf, openHomeFile, signInFrom } from "../../lib/files";
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../../files/app-scope";
 import { saveTab } from "../../files/drafts/drafts";
-import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "../../files/picker/picker";
+import { accountNeeded, noHosts, createFile, pickFiles, saveFile, sandboxed, sandboxFile } from "../../files/picker/picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "../../files/library";
 import { ADD, addOthers, openedOther, openOther, OTHER } from "../../apps/catalog/other-apps";
 import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "../../lib/public-apps";
@@ -100,6 +88,7 @@ import { CHUNK_FAILED, waited } from "../../lib/stale-chunks";
 import { takeOpenStart } from "../../lib/opening";
 import { sandboxOrigin, NO_APP_HOST } from "./origin";
 import { eraseAppData, trackFrame } from "./erase";
+import { launchLinks, openShare } from "../../files/sharing/open-share";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
@@ -109,23 +98,6 @@ async function keyOwner(): Promise<string | null> {
   const a = await loadAccount();
   if (a.status === "signed-in") return a.user.id;
   return a.status === "loading" || (a.status === "unavailable" && a.unreachable) ? null : "";
-}
-
-/** Where each live file was opened from, when it was a share link (ShareOpen.tsx): sign-in comes back there, and joins. */
-export const launchLinks = new Map<string, string>();
-/**
- * Opens the Share sheet on a cloud file, whose app needn't be on this device. A draft is saved first, in the Save dialog; nothing more opens when the person
- * cancels that. Throws while the cloud can't say whether it is one. A draft made without an account is shared once it is in
- * one: the sheet says so, as of a file on this device.
- */
-export async function openShare(app: AppSummary, liveWorker: string, title?: string): Promise<void> {
-  if (guestOf(await loadAccount())) liveWorker = "";
-  else   if (await isCloudDraft(liveWorker)) {
-    const saved = await saveFile((app.id && (await getApp(app.id))) || { ...app, bundle: new ArrayBuffer(0) }, liveWorker, { name: title && title !== "Untitled" ? title : app.name, heading: "Save before sharing" });
-    if (!saved) return;
-    title = saved.name;
-  }
-  window.dispatchEvent(new CustomEvent<ShareAsk>(OPEN_SHARE, { detail: { app, liveWorker, ...(title ? { title } : {}) } }));
 }
 
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";

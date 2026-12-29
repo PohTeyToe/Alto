@@ -3,7 +3,7 @@
 import { CLOUD } from "../lib/live-workers/model";
 import { filesChange } from "./library";
 import type { HomeFile } from "../lib/files";
-import { openShare } from "../runtime/sandbox/sandbox";
+import { openShare } from "./sharing/open-share";
 import { eraseAppData } from "../runtime/sandbox/erase";
 
 /**
