@@ -1,0 +1,444 @@
+/* Agent run: a chat. The prompt is the person's bubble, on the right; the agent's turns follow, its words and its tool
+   calls, each call a row that opens to what it ran and what came back. */
+.transcript-pane {
+  background: var(--surface);
+}
+/* The tab scrolls inside its pane, and fades out (a mask, so in either theme) at an edge it can scroll past. */
+.transcript-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  --fade-above: 0px;
+  --fade-below: 0px;
+  mask-image: linear-gradient(to bottom, transparent, black var(--fade-above), black calc(100% - var(--fade-below)), transparent);
+}
+.transcript-scroll[data-above="true"] {
+  --fade-above: 40px;
+}
+.transcript-scroll[data-below="true"] {
+  --fade-below: 40px;
+}
+.transcript {
+  list-style: none;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  /* Room on the left for the header's avatar, which hangs 36px left of the column: a narrow pane shrinks the column
+     rather than clip it. */
+  padding: 56px 16px 56px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.turn .doc {
+  max-width: 720px;
+}
+.turn .doc > :last-child {
+  margin-bottom: 0;
+}
+.user-turn {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--hover);
+}
+/* The header's name starts where the timeline's icons do; its avatar hangs to the left of them, as a chat's does. */
+.agent-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 0 -36px;
+}
+.agent-name {
+  font-weight: 500;
+}
+.agent-effort {
+  margin-left: -4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: light-dark(#c2410c, #f0a070);
+  font-size: 14px;
+}
+.totals {
+  color: var(--fg);
+  font-size: 12px;
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.totals:hover {
+  opacity: 1;
+}
+.end-mark {
+  display: flex;
+}
+.end-mark[data-state="done"] {
+  color: color-mix(in srgb, light-dark(#1a7f37, #3fb950) 70%, var(--muted));
+}
+.end-mark[data-state="failed"] {
+  color: light-dark(#cf222e, #f85149);
+}
+.call {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 0;
+}
+.call-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+}
+.call-name {
+  flex: none;
+  font-weight: 600;
+}
+.call-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.call[data-failed] .call-name {
+  color: var(--danger);
+}
+.call-one + .call-one {
+  border-top: 1px solid var(--border);
+}
+/* What the agent thought (a summary): same quiet opacity as read commands until hovered or opened, two lines until a click shows the rest. */
+.block:has(.thought) {
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.block:has(.thought):hover,
+.block:has(.thought[data-open]),
+.block:has(.thought:focus-visible) {
+  opacity: 1;
+}
+.block:has(.thought) .block-icon {
+  color: var(--fg);
+}
+.thought {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.92em;
+  font-style: italic;
+  text-align: left;
+  white-space: pre-wrap;
+}
+.thought[data-expandable] {
+  cursor: pointer;
+}
+.thought[data-expandable]:hover {
+  color: var(--fg);
+}
+.thought[data-expandable]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.thought[data-open] {
+  display: block;
+}
+/* Shell commands: lines after a terminal icon in the conversation, no box. The icon says how the call ended. */
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shell-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  /* The hover tint reaches 6px past the column, so the icon sits in the gutter with every block's (.block). */
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* The agent's turn as a timeline: each block an icon in a narrow gutter, centered on its first line, and its content
+   in one text column. Icons are muted; a shell command's says how it ended. */
+.block {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.block-icon {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+  color: var(--muted);
+}
+.block-body {
+  min-width: 0;
+}
+/* Agent messages sit at the same quiet opacity as read commands and thinking until hovered, so actions/edits stand out. */
+.block:has(.doc) {
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.block:has(.doc):hover {
+  opacity: 1;
+}
+.block:has(.doc) .block-icon {
+  color: var(--fg);
+}
+.shell-piece {
+  position: relative;
+  z-index: 1;
+  display: block;
+}
+.shell-diff {
+  display: block;
+}
+/* Non-edits (pure read/inspection commands) fade out until hovered, so edits and actions stand out without extra chrome.
+   With recorded statements, each read statement fades in individually (--st-<i>); without them, the whole row fades. */
+.shell-row[data-role="read"]:not([data-statements]) {
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.shell-row[data-role="read"]:not([data-statements]):hover,
+.shell-row[data-role="read"]:not([data-statements]):focus-visible {
+  opacity: 1;
+}
+.shell-row[data-role="read"] .shell-mark {
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.shell-row[data-role="read"]:hover .shell-mark,
+.shell-row[data-role="read"]:focus-visible .shell-mark {
+  opacity: 1;
+}
+.shell-row[data-role="read"] .shell-mark[data-state="done"] {
+  color: var(--muted);
+}
+/* A command Bakeoff recorded (transcript.tsx useStatementBoxes), under its text: one that failed faintly red, the one
+   under the pointer tinted. Its call as a whole has no hover of its own. */
+.statement {
+  position: absolute;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.statement[data-state="failed"] {
+  background: light-dark(rgb(207 34 46 / 0.07), rgb(248 81 73 / 0.1));
+}
+.statement[data-hover] {
+  background: var(--hover);
+}
+.statement[data-state="failed"][data-hover] {
+  background: light-dark(rgb(207 34 46 / 0.14), rgb(248 81 73 / 0.2));
+}
+.shell-row[data-statements] {
+  cursor: default;
+}
+.shell-row[data-statements]:hover {
+  background: none;
+}
+.shell-row[data-statements] .shell-command[data-hover] {
+  cursor: pointer;
+}
+/* Indent guides (transcript.tsx useGuides): VS Code's, a faint 1px line at each indent column of a command;
+   along a heredoc diff's outer column, the same 1px line turns green for additions and red for deletions. */
+.indent-guide {
+  position: absolute;
+  width: 1px;
+  background: color-mix(in srgb, var(--muted) 22%, transparent);
+  pointer-events: none;
+}
+.indent-guide[data-diff="add"] {
+  background: light-dark(#1a7f37, #3fb950);
+}
+.indent-guide[data-diff="del"] {
+  background: light-dark(#cf222e, #f85149);
+}
+.shell-command {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.shell-mark {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  color: var(--muted);
+}
+.shell-mark[data-state="done"] {
+  color: light-dark(#1a7f37, #3fb950);
+}
+.shell-mark[data-state="failed"] {
+  color: light-dark(#cf222e, #f85149);
+}
+.shell-row:hover,
+.call-open:hover {
+  background: var(--hover);
+}
+.shell-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* Another tool's call: clickable, a tint on hover, a ring on keyboard focus. */
+.call-open {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.call-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.call-open > .call-line {
+  display: block;
+  padding: 6px 10px 0;
+  font-size: 12.5px;
+  white-space: normal;
+}
+.call-one[data-failed] .call-line {
+  color: var(--danger);
+}
+/* A call's response: Radix's popover (transcript.tsx Response), a card under (or over) what was clicked, its output
+   scrolling inside, an arrow at what it points to. Nothing behind it dims. */
+.response-popover {
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(50vh, var(--radix-popover-content-available-height));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.12);
+  outline: none;
+}
+.response-scroll {
+  min-height: 0;
+  overflow: auto;
+  border-radius: inherit;
+  outline: none;
+}
+.response-arrow {
+  fill: var(--bg);
+  stroke: var(--border);
+  stroke-width: 1px;
+}
+.response-body {
+  overflow: auto;
+  min-height: 0;
+}
+.response-popover .response-body:focus-visible {
+  outline: none;
+}
+.response-body {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+/* One command's response, as a terminal shows it: a prompt and the command, what it printed (stderr in a muted red),
+   and its exit status when it isn't 0, in a small red pill. */
+.terminal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.terminal-input {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  width: 100%;
+}
+.terminal-prompt {
+  color: var(--muted);
+  line-height: 20px;
+}
+.terminal pre {
+  width: 100%;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* stderr, and output discarded: a muted red and the muted grey, each at least 4.5:1 on the popover's background. */
+.terminal-err {
+  color: light-dark(rgb(207 34 46 / 0.9), rgb(248 81 73 / 0.9));
+}
+.terminal-muted {
+  color: var(--muted);
+}
+.terminal-discarded {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.terminal-divider {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.terminal-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed var(--border);
+}
+.terminal-none {
+  margin: 0;
+  color: var(--muted);
+}
+.exit-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: light-dark(rgb(207 34 46 / 0.1), rgb(248 81 73 / 0.15));
+  color: light-dark(#cf222e, #f85149);
+  font-size: 11px;
+  line-height: 16px;
+}

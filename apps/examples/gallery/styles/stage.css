@@ -1,0 +1,319 @@
+.example-content {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+.example-head {
+  flex: none;
+  padding: 20px 24px 12px;
+}
+.prose {
+  margin: 0;
+  max-width: 760px;
+  color: var(--fg);
+}
+.prose p,
+.prose ul {
+  margin: 0 0 10px;
+}
+.prose ul {
+  padding-left: 20px;
+}
+
+/* The tabs sit between the example's intro and its running app, code or instructions. */
+.view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 420px;
+  min-width: 0;
+  overflow: hidden;
+}
+.tabs {
+  flex: none;
+  display: flex;
+  gap: 18px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+.tabs a {
+  padding: 8px 0;
+  margin-bottom: -1px;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+}
+.tabs a:hover {
+  color: var(--fg);
+}
+.tabs a[aria-selected="true"] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}
+.pane,
+.pane-slot {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pane-slot[hidden],
+.pane[hidden] {
+  display: none;
+}
+.project-pane {
+  overflow: auto;
+  padding: 20px 24px 32px;
+  overflow-wrap: anywhere;
+}
+.project-file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.download-project {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 9px;
+  font-weight: 550;
+  background: var(--fg);
+  color: var(--bg);
+  text-decoration: none;
+}
+.download-project:hover {
+  opacity: .85;
+}
+.doc > .download-project {
+  margin-bottom: 14px;
+}
+.project-pane pre {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  white-space: pre-wrap;
+}
+.project-pane pre code {
+  background: transparent;
+  padding: 0;
+}
+
+/* Code: a narrow file-tree column, the open file's code beside it. */
+.source-pane {
+  flex-direction: row;
+}
+.files {
+  flex: none;
+  width: 240px;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+/* @pierre/trees draws the tree in its own shadow root, in its own colors. It scrolls itself, so it gets a height; it
+   keeps clear of the tab row above it. */
+.tree {
+  height: 100%;
+  box-sizing: border-box;
+  padding-block: 12px;
+}
+.file {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.file-picker {
+  display: none;
+}
+.pane-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 600;
+}
+/* A host fills the pane: its controls stack above the app, which takes the rest (style={{ flex: 1 }}). */
+.app-body,
+.mount {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-head {
+  align-items: center;
+  font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.file-head .path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copy-file {
+  flex: none;
+  margin-left: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--fg);
+  background: var(--bg);
+  font: 500 13px/1.5 ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+}
+.copy-file:hover {
+  background: var(--hover);
+}
+.code {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding-block: 12px;
+}
+.code .image {
+  display: block;
+  max-width: 100%;
+}
+.starts-from {
+  margin: 0;
+  padding: 12px 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}
+
+/* What the examples' hosts use: a bar of controls above the app, and a panel beside or below it. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.toolbar button,
+.panel button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.toolbar button.primary,
+.panel button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.panel {
+  padding: 12px;
+  margin: 0;
+  border-top: 1px solid var(--border);
+  overflow: auto;
+}
+.panel:only-child {
+  border-top: 0;
+}
+.panel pre {
+  margin: 4px 0 10px;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 120px;
+  overflow: auto;
+}
+.panel dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 12px 0;
+}
+.panel dt {
+  color: var(--muted);
+}
+.panel dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.panel .toolbar {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+@media (max-width: 760px) {
+  .copy-file,
+  .file-picker {
+    height: 40px;
+  }
+  .file-picker {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: inherit;
+  }
+  .example-content {
+    display: block;
+    overflow: visible;
+    padding: 0;
+  }
+  .example-head {
+    padding: 16px 16px 10px;
+  }
+  .tabs {
+    gap: clamp(10px, 3.6vw, 16px);
+    padding: 0 12px;
+    flex-wrap: wrap;
+  }
+  .tabs a {
+    padding: 10px 0;
+    white-space: nowrap;
+  }
+  .view {
+    flex: none;
+    height: min(82vh, 640px);
+    height: min(82dvh, 640px);
+    min-height: 0;
+  }
+  .view:has(#panel-app:not([hidden])) {
+    height: clamp(360px, 100dvh - 248px, 640px);
+  }
+  .view:has(#panel-project:not([hidden])) {
+    height: auto;
+  }
+  .project-pane {
+    padding: 16px 16px 24px;
+  }
+  .source-pane {
+    height: auto;
+  }
+  .code {
+    max-height: 75vh;
+  }
+  .files,
+  .file-head .path {
+    display: none;
+  }
+}
