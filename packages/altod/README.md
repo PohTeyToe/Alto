@@ -585,7 +585,7 @@ off as in a crash.
 The shell lists file changes to the minute. When a box call ends, altod reads the SQLite change counter in the header
 of `boxes/<id>/liveworker.sqlite` without locking the database. Only an app that opens that file itself, with
 `node:sqlite`, and puts it in WAL mode can keep commits out of that header; altod sees those once SQLite copies them
-into the main file.
+into the main file. Leaving WAL mode counts as an edit too, once.
 
 altod also records blob-index changes on puts and deletes. A read-only call leaves the time alone, and so does moving
 to a newer build whose `onUpgrade` writes nothing. A commit counts even when the final contents are unchanged,

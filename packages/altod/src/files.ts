@@ -422,6 +422,9 @@ function fileBlobs(getDb: () => DatabaseSync, dir: string, log: (line: string) =
   return blobs;
 }
 
+/** What failed on this computer under an app's call: for the log, never for the app. */
+class HostError extends Error {}
+
 interface DatabaseIdentities {
   host: string | undefined;
   box?: string | undefined;
@@ -570,8 +573,7 @@ function openFile(o: FilesOptions) {
       try {
         if (openedReadOnly && canWrite()) reopenHostDb(file());
       } catch (e) {
-        // The app hears why in openError's words. It may catch them, so the log has the error even if a wake succeeds.
-        throw wakeDetail.exit(() => openError(o, id, e));
+        throw e instanceof FileError ? e : new HostError(messageOf(e), { cause: e });
       }
       return operation();
     }
@@ -636,7 +638,7 @@ function openFile(o: FilesOptions) {
           return await call(...args);
         } catch (e) {
           // By its system call: one that fails past the open, as a write to a full disk, has no path.
-          if (!(e instanceof Error) || !("syscall" in e)) throw e;
+          if (!(e instanceof HostError) && !(e instanceof Error && "syscall" in e)) throw e;
           o.onAppLog?.(id, `${name} failed: ${e.message}`);
           throw new Error("altod couldn't read or write this file's data, and altod's log says why.");
         }
