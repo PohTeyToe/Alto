@@ -1057,6 +1057,13 @@ export async function tryApp(box: HTMLElement, key: string, on: InBox, hold: Lau
 const USE = "use:";
 /** And before a file's key, for the file only to see, whatever its app says of other apps showing its files. `previews` in alto.files.all() says this shell has it. */
 const SEE = "see:";
+/** And before a file's key, for the file as SEE has it but as a picture of itself, for one of many small ones: a page drawn small, which no press reaches. `pictures` in alto.files.all() says this shell has it. */
+const PICTURE = "pic:";
+/** How many of those Browse shows at once beside its other pages, and how wide each one's page is before it is drawn as wide as its slot (px). */
+const PICTURES = 24;
+const PICTURE_WIDTH = 480;
+/** How many of them start at once: each is an app starting, and the page under them stays quick. */
+const PICTURES_STARTING = 4;
 /** And before an app's key, for a copy of the app to try, on a file that is nobody's (picker.ts sandboxFile, try-files.ts). `sandbox` on an app in alto.files.all() says this shell has it. */
 const TRY = "try:";
 
@@ -1066,7 +1073,7 @@ const TRY = "try:";
  * one). A file (alto.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
  * that opens it, as opening the address gets that app (ShareOpen's appForLink); it runs on this device's live file for
  * it, else on one made for this frame alone, kept nowhere: shown in another app, it isn't opened, so it isn't in Recent.
- * Browse alone opens one to use (USE), the file as its own tab runs it, with the person's role, to see (SEE), as Home shows one, or an app to try (TRY). Browse is Alto's own, by
+ * Browse alone opens one to use (USE), the file as its own tab runs it, with the person's role, to see (SEE), as Home shows one, small (PICTURE), or an app to try (TRY). Browse is Alto's own, by
  * its DID, as Home is, so it asks the file's app nothing and can't be the app whose trick a click is (embeds.ts).
  * A page that didn't show goes to `app`'s log.
  */
@@ -1081,6 +1088,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
     };
   };
   return {
+    ...(isBrowseApp(app.bundleId) && { most: 4 + PICTURES }),
     async find(did) {
       // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
       const listed = (await (await import("../lib/did-moves")).movedApp(did)).app;
@@ -1103,6 +1111,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
         box.inert = !liveFile.actor;
         return showFileIn(box, appId, liveFile, on);
       }
+      if (isBrowseApp(app.bundleId) && address.startsWith(PICTURE)) return pictureIn(box, address.slice(PICTURE.length), on);
       if (isBrowseApp(app.bundleId) && address.startsWith(TRY)) {
         return shownIn(box, (on) => tryApp(box, address.slice(TRY.length), on, hold), on);
       }
@@ -1127,6 +1136,80 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
     },
     cleanText,
     report: (text) => pushLog(app.id, { level: "error", text, time: Date.now() }),
+  };
+}
+
+let starting = 0;
+const toStart: (() => void)[] = [];
+const startNext = () => {
+  while (starting < PICTURES_STARTING && toStart.length) toStart.shift()!();
+};
+/** Runs `start` in its turn, after this. `done`, once it has started or isn't wanted any more, lets the next one start. */
+function inTurn(start: () => void): { done(): void } {
+  let state: "waiting" | "starting" | "done" = "waiting";
+  const go = () => {
+    state = "starting";
+    starting++;
+    start();
+  };
+  toStart.push(go);
+  queueMicrotask(startNext);
+  return {
+    done() {
+      if (state === "starting") starting--;
+      else if (state === "waiting") toStart.splice(toStart.indexOf(go), 1);
+      state = "done";
+      startNext();
+    },
+  };
+}
+
+/** The file with this key in `box`, small, as Home draws one as a widget. One that can't be shown leaves the slot as it is, with what Browse has there. */
+function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): void }): () => void {
+  const page = document.createElement("div");
+  Object.assign(page.style, { width: `${PICTURE_WIDTH}px`, transformOrigin: "0 0", opacity: "0", transition: "opacity 300ms ease" });
+  Object.assign(box.style, { overflow: "hidden", pointerEvents: "none", borderRadius: "10px 10px 0 0" });
+  box.inert = true;
+  box.append(page);
+  const fit = () => {
+    const k = box.clientWidth / PICTURE_WIDTH || 1;
+    Object.assign(page.style, { height: `${box.clientHeight / k}px`, transform: `scale(${k})` });
+  };
+  const sizes = new ResizeObserver(fit);
+  sizes.observe(box);
+  fit();
+  let failed = false;
+  let gone = false;
+  let stop: (() => void) | undefined;
+  const say = (shown: boolean) => {
+    if (gone) return;
+    if (shown) turn.done();
+    // One that failed can still draw its page, which says why in the app's place.
+    on.loaded(shown && !failed);
+    page.style.opacity = shown && !failed ? "1" : "0";
+  };
+  const fail = () => ((failed = true), turn.done(), say(false));
+  const start = async () => {
+    const f = await findFile(key);
+    if (gone) return;
+    if (!f) return fail();
+    const { appId, liveFile } = fileShown(f);
+    const off = await showFileIn(page, appId, liveFile, { loaded: say, fail });
+    if (gone) off();
+    else stop = off;
+  };
+  // One that says nothing for long doesn't hold up the rest.
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const turn = inTurn(() => {
+    late = setTimeout(() => turn.done(), 8000);
+    void start().catch(fail);
+  });
+  return () => {
+    gone = true;
+    clearTimeout(late);
+    turn.done();
+    sizes.disconnect();
+    stop?.();
   };
 }
 

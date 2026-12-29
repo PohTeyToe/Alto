@@ -635,6 +635,9 @@ export const hasLink = (f: IndexedFile): boolean => sharedHow(f) === BY_LINK || 
 /** What the shell shows the file by, only to see (alto.embedFile; its `previews`, in no SDK type yet). None for one whose app isn't here: opening the file is what brings that. */
 export const seenAt = (index: FileIndex, f: IndexedFile): string | undefined => ((index as { previews?: true }).previews && !f.install ? `see:${f.key}` : undefined);
 
+/** The same, small, as one of many: a picture of the file as it is now, which no press reaches (its `pictures`). */
+export const picturedAt = (index: FileIndex, f: IndexedFile): string | undefined => ((index as { pictures?: true }).pictures && !f.install ? `pic:${f.key}` : undefined);
+
 /** When a file last changed, when its host says (the shell's `updated`, in no SDK type yet). */
 export const changedAt = (f: IndexedFile) => (f as { updated?: number }).updated;
 

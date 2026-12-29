@@ -76,7 +76,7 @@ import { AskAlto } from "alto-ui/ask-alto";
 import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
-import { useProfiles } from "alto-ui/here";
+import { shownInside, useProfiles } from "alto-ui/here";
 import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { Bg } from "alto-ui/kit/bg";
 import { BgChoice } from "alto-ui/kit/bg-choice";
@@ -2604,9 +2604,10 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   /** Where this page's person is in it, as last said to the file: said again only when it moves, a moment after it does. */
   const placed = useRef<{ where?: Where; timer?: ReturnType<typeof setTimeout> }>({});
   // This page says it is here as it attaches (the host's contextChanged): `tab` is its own name for itself, so it knows
-  // which of the people on the page it is.
+  // which of the people on the page it is. One only shown inside another page says nothing: nobody has it open there.
   const [tab] = useState(newId);
   useEffect(() => {
+    if (shownInside()) return;
     try {
       setContext("default", { tab, ...(placed.current.where && { where: placed.current.where }) });
     } catch {
@@ -2615,7 +2616,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   }, [setContext, tab]);
   const tellWhere = useCallback(
     (where: Where | undefined) => {
-      if (JSON.stringify(where) === JSON.stringify(placed.current.where)) return;
+      if (shownInside() || JSON.stringify(where) === JSON.stringify(placed.current.where)) return;
       placed.current.where = where;
       // Once for a run of keys: the others see a caret that keeps up, not every place it passed.
       placed.current.timer ??= setTimeout(() => {

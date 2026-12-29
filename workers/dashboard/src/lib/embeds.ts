@@ -64,7 +64,7 @@ export type EmbedOf = {
 
 type Rect = { x: number; y: number; width: number; height: number };
 
-/** How many pages one frame shows at once. */
+/** How many pages one frame shows at once, unless its shell says another number (EmbedShell.most). */
 const MAX_EMBEDS = 4;
 /** The most of a selection's text that goes, the longest label, and the longest address. */
 const MAX_SELECTION = 16_000;
@@ -151,6 +151,8 @@ export type EmbedShell<App extends { embeddable?: string[] }> = {
     embed: EmbedOf,
     on: { loaded(on: boolean): void; fail(why: string): void; refuse(why: string): void },
   ): Promise<() => void> | (() => void);
+  /** How many pages the frame shows at once, in place of MAX_EMBEDS. */
+  most?: number;
   /** `text` on one line, without characters that draw nothing, at most `max` long; undefined when nothing is left. */
   cleanText(text: string, max: number): string | undefined;
   /** A page that didn't show, in a line. */
@@ -291,7 +293,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
       if (had && (had.app !== app || had.path !== path || had.address !== address)) end(id);
       const now = shown.get(id);
       if (now) return void place(now.box, rect, seen);
-      if (shown.size >= MAX_EMBEDS) return;
+      if (shown.size >= (shell.most ?? MAX_EMBEDS)) return;
       // The page's frame goes in here, hidden until it has loaded, the slot's light or dark around it.
       const box = document.createElement("div");
       box.className = "app-embed [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:[border:none] [&_iframe]:bg-transparent [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible!";

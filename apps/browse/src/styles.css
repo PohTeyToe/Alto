@@ -325,12 +325,18 @@
 }
 .big-sheet {
   position: absolute;
-  inset: 15% 19% 0;
+  inset: 32px 20px 0;
   display: grid;
   place-items: center;
   border-radius: 10px 10px 0 0;
   background: var(--surface);
   box-shadow: var(--shadow-card);
+}
+/* The file itself: Alto lays it over this, rounded as the sheet is. */
+.big-live,
+.big-live > .preview-live {
+  position: absolute;
+  inset: 0;
 }
 @media (width < 560px) {
   .tiles.cards {

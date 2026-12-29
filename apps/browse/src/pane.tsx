@@ -67,7 +67,7 @@ import { createPortal, flushSync } from "react-dom";
 import { radioKeys } from "alto-ui/keys";
 import { nameParts, shownExtension } from "alto-ui/file-kinds";
 import { canMove, canShare, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { byTab, tabsOf, appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
+import { byTab, tabsOf, appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps, picturedAt } from "./files";
 import { FilePreview } from "./file-preview";
 
 /** `cards`: the Default view, with a tab for each kind of thing. */
@@ -1082,15 +1082,37 @@ function kindOnly(filter: Filter, kind: string): Filter {
   return kind ? { ...rest, kind: [kind] } : rest;
 }
 
-/** A file is a sheet with its app's icon; anything else is its own picture. */
+/**
+ * The file itself on its card, small, over its app's icon, which stays where it can't be shown. It runs while its card
+ * is in sight and still: Alto shows so many at once, and each is its app running.
+ */
+function OnCard({ address }: { address: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const look = new IntersectionObserver((told) => setNear(told.at(-1)!.isIntersecting));
+    look.observe(box.current!);
+    return () => look.disconnect();
+  }, []);
+  return (
+    <span ref={box} className="big-live">
+      {near && <LiveFile address={address} />}
+    </span>
+  );
+}
+
+/** A file is a sheet with the file on it, as it is now; anything else is its own picture. */
 function Card({ entry, lead }: { entry: Entry; lead: boolean }) {
-  const where = useBrowse().namesakes?.get(entry.id);
+  const b = useBrowse();
+  const where = b.namesakes?.get(entry.id);
+  const address = entry.kind === "file" ? picturedAt(b.index!, entry.file) : undefined;
   return (
     <div className="tile big" {...useOption(entry, lead)}>
       <span className="big-ground">
         {entry.kind === "file" ? (
           <span className="big-sheet">
             <Glyph entry={entry} size={40} />
+            {address && <OnCard address={address} />}
           </span>
         ) : (
           <Glyph entry={entry} size={72} />
@@ -1597,17 +1619,17 @@ function Gallery() {
 
 // --- The Info panel: what a thing looks like, then what there is to say about it.
 
-/** Whether a dialog that `slot` isn't in is open, or a menu over the box it is in. */
+/** Whether a dialog that `slot` isn't in is open, or a menu or a notice over the box it is in. */
 function useCovered(slot: RefObject<HTMLElement | null>) {
   const [covered, setCovered] = useState(false);
   useEffect(() => {
     const over = (el: Element) => {
       if (el.contains(slot.current)) return false;
-      if (!el.matches(".menu")) return true;
+      if (el.matches(MODAL)) return true;
       const [a, b] = [el, slot.current!.parentElement!].map((x) => x.getBoundingClientRect()) as [DOMRect, DOMRect];
       return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     };
-    const look = () => slot.current && setCovered([...document.querySelectorAll(`.menu:popover-open, ${MODAL}`)].some(over));
+    const look = () => slot.current && setCovered([...document.querySelectorAll(`:is(.menu, .toasts):popover-open, ${MODAL}`)].some(over));
     // A menu has its place a moment after it opens.
     const toggled = () => (look(), requestAnimationFrame(look));
     // One taken out of the page while it is open says nothing as it goes.
@@ -2227,9 +2249,18 @@ function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, lea
   );
 }
 
-/** A place with nothing in it: one line on what goes there, beside what adds it. */
+/** A place with nothing in it: one line on why, over what brings something back and what adds something. */
 function Nothing() {
   const b = useBrowse();
+  /** `main`: the first of the two. */
+  const button = (label: string, onClick: () => void, main = false) => (
+    <button type="button" className={main ? "solid-btn" : "outline-btn"} onClick={onClick}>
+      {label}
+    </button>
+  );
+  // The field is empty and ready for other words.
+  const clearSearch = () => (b.find(""), document.querySelector<HTMLElement>(".search > input")?.focus());
+  const newFile = b.newFile && button("New file", b.newFile);
   const place = b.place;
   const index = b.index!;
   const missing = unlisted(index, place, b.query);
@@ -2237,9 +2268,10 @@ function Nothing() {
     return (
       <>
         <p>Nothing here matches the filter. {missing}</p>
-        <button type="button" className="outline-btn" onClick={() => clearFilter(b)}>
-          Clear filter
-        </button>
+        <div className="alone-do">
+          {button("Clear filter", () => clearFilter(b), true)}
+          {b.query ? button("Clear search", clearSearch) : newFile}
+        </div>
       </>
     );
   // A host out of reach isn't empty.
@@ -2250,19 +2282,30 @@ function Nothing() {
           {b.query && `Nothing found so far for “${b.query}”. `}
           {missing}
         </p>
-        <button type="button" className="outline-btn" onClick={b.load}>
-          Try again
-        </button>
+        <div className="alone-do">
+          {button("Try again", b.load, true)}
+          {b.query && button("Clear search", clearSearch)}
+        </div>
       </>
     );
-  if (b.query) return <p>Nothing matches “{b.query.trim()}”. Search looks at names, not at what is in files.</p>;
+  if (b.query)
+    return (
+      <>
+        <p>Nothing matches “{b.query.trim()}”. Search looks at names, not at what is in files.</p>
+        <div className="alone-do">
+          {button("Clear search", clearSearch, true)}
+          {newFile}
+        </div>
+      </>
+    );
   return (
     <>
       <p>{place.at === "library" ? "No files yet." : place.folder ? "This folder is empty." : `No files on ${placeName(b.index, place)} yet.`}</p>
-      {b.newFile && (
-        <button type="button" className="outline-btn" onClick={b.newFile}>
-          New file
-        </button>
+      {(b.newFile || b.pickFiles) && (
+        <div className="alone-do">
+          {b.newFile && button("New file", b.newFile, true)}
+          {b.pickFiles && button("Upload files", b.pickFiles, !b.newFile)}
+        </div>
       )}
     </>
   );
