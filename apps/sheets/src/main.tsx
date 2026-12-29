@@ -153,6 +153,10 @@ type Editing = {
   text: string;
   arrows: boolean;
   from: "cell" | "bar";
+  /** It began by typing over the cell: it is the person's own also when it comes to what the cell showed. */
+  over?: boolean;
+  /** Its text was changed since it was opened, if only back to what it was. */
+  typed?: boolean;
   pointing?: { at: number; length: number; anchor: Pos; g: Range };
 };
 /** What this page put on the clipboard last, to paste as cells (formulas, bold, format) rather than as text. */
@@ -265,7 +269,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const [editing, setEditingState] = useState<Editing>();
   /** The edit as a ref: a commit and the blur that follows it see the same one, so it commits once. */
   const editingRef = useRef<Editing>(undefined);
-  const setEditing = (e: Editing | undefined) => {
+  const setEditing = (next: Editing | undefined) => {
+    const was = editingRef.current;
+    const e = next && was && next.text !== was.text ? { ...next, typed: true } : next;
     editingRef.current = e;
     // The field is emptied, which ends a composition in it, in Chromium without a word.
     if (!e) composition.current = undefined;
@@ -584,7 +590,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
     // Textareas use LF for both the value and caret offsets. An unchanged edit must leave the stored line endings alone.
     const initial = (trial.cells[activeKey]?.input ?? "").replace(/\r\n?/g, "\n");
-    return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from };
+    return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from, over: text !== undefined };
   }
 
   function startEdit(text?: string, arrows = false) {
@@ -643,10 +649,13 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function commit() {
     const e = editingRef.current;
     if (!e) return true;
-    if (e.text !== e.initial) {
-      // Rows that moved while the edit was open took its cell with them.
-      const since = movesSince(moves, e.seen);
-      const key = since && addrAfter(e.key, since);
+    // Rows that moved while the edit was open took its cell with them.
+    const since = movesSince(moves, e.seen);
+    const key = since && addrAfter(e.key, since);
+    // Text that comes to what the cell showed can still be news to the sheet: it showed a number being tried, or
+    // somebody changed it since. Then it counts if the person typed it; an edit opened and left alone changes nothing.
+    const again = key && (e.over || (e.typed && key in trial.changes)) && e.text !== (cells[key]?.input ?? "").replace(/\r\n?/g, "\n");
+    if (e.text !== e.initial || again) {
       if (!key) {
         setProblem("The row you were typing in was deleted or sorted meanwhile, so this wasn't saved. Copy your text, then press Escape.");
         return false;
