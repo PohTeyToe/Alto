@@ -1,4 +1,4 @@
-// What a board is, for its host (../backend/src/host.ts) and its page (../src) alike: its items, its settings, what each may be,
+// What a board is, for its host and its page alike: its items, its settings, what each may be,
 // and how a command changes it. Plain, so the page takes it without the host's code, and the host, the page's own
 // guess at a command it hasn't heard back about, and a board kept in this browser all change a board the same way.
 
@@ -97,7 +97,7 @@ export type Presence = {
 /**
  * Someone on the board now: one per connection, which the file names, with the person the platform verified. The page
  * shows their account's name; `name` is for one that has none. `agent`: no person, but an agent at work here through the
- * board's MCP server (host.ts). It has no `user`, so nobody's name is ever put on it, and its own the page asks for
+ * board's MCP server. It has no `user`, so nobody's name is ever put on it, and its own the page asks for
  * (AgentNames), since not everyone on the board may see it.
  */
 export type Peer = Presence & { id: string; user: string; name: string; color: Color; agent?: true };

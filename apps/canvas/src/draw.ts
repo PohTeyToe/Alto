@@ -186,7 +186,7 @@ export class Drawer {
   }
 }
 
-/** An item as far as it is drawn; undefined before its stroke begins. A line is drawn whole, and shown up to `stroke` (items.tsx). */
+/** An item as far as it is drawn; undefined before its stroke begins. A line is drawn whole, and shown up to `stroke`. */
 export function drawn<T extends Item>(item: T, { stroke, letters }: { stroke: number; letters: number }): T | undefined {
   if (!stroke) return undefined;
   if (item.kind === "line") return item;

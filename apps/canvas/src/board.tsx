@@ -1,6 +1,6 @@
 // The board: a ground without edges that pans and zooms, the items on it, and everything a person does to them. What
 // is drawn is the board's state with this person's gesture in hand laid over it (a drag, a stroke half drawn); a
-// gesture becomes commands only when it is let go, as one step of undo (ops.ts). The bar, the tools, what is over the
+// gesture becomes commands only when it is let go, as one step of undo. The bar, the tools, what is over the
 // selection and the settings are their own files, and get what they need from here.
 import { carriedOut, errorText } from "alto-ui/error-text";
 import { composing } from "alto-ui/keys";
@@ -88,7 +88,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   pictures: Pictures;
   /** Keeps a picture's data on the board, under a new name; `pictures` answers it from then on. */
   keepPicture: (id: string, data: string) => Promise<unknown>;
-  /** The most characters a picture's data may be, where the board takes less than a file's does (link.ts). */
+  /** The most characters a picture's data may be, where the board takes less than a file's does. */
   pictureMax?: number;
   /** Whether anybody changed the board yet, for one that isn't made before that (alto-ui/begun): drawing it is no change. */
   begun?: () => boolean;
@@ -142,7 +142,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [toasts, setToasts] = useState<Toast[]>([]);
   const flash = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
 
-  /** What the AI's agent is drawing, over the board's state (draw.ts). */
+  /** What the AI's agent is drawing, over the board's state. */
   const [drawer] = useState(() => new Drawer(items));
   const [drawing, setDrawing] = useState<Drawing>(NOTHING);
 
@@ -234,10 +234,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [, setTick] = useState(0);
   /** The items this page changed last: their words are fitted here (fit). */
   const touched = useRef(new Set<string>());
-  /** When this page last changed each item itself: what it changed is there at once, where another's change glides (stage.tsx). */
+  /** When this page last changed each item itself: what it changed is there at once, where another's change glides. */
   const moved = useRef(new Map<string, number>());
   const mine = useEvent((id: string) => {
-    // An item the agent draws has its size from the drawing in every frame (draw.ts).
+    // An item the agent draws has its size from the drawing in every frame.
     if (drawing.parts.has(id)) moved.current.set(id, performance.now());
     return !!preview?.has(id) || draft?.id === id || performance.now() - (moved.current.get(id) ?? -Infinity) < 1000;
   });

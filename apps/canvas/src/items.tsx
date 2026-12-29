@@ -1,6 +1,6 @@
 // How each item of a board is drawn: a shape and its words, a sticky note, text, a pen stroke, a line with its heads,
-// a picture. Each is one element on the board's world (board.tsx), placed and turned by its own box; the world's
-// transform pans and zooms them all. Colors are the board's inks (styles.css), so each has its dark sheet.
+// a picture. Each is one element on the board's world, placed and turned by its own box; the world's
+// transform pans and zooms them all. Colors are the board's inks, so each has its dark sheet.
 import { Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { escapes } from "alto-ui/keys";
 import { Base, lay, type Kept, type Save } from "alto-ui/lay";
@@ -145,7 +145,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     at.given = text;
     const sent = base.sent(text);
     const { begins } = base;
-    // Without the least height the item keeps meanwhile: the words' own, and the margins around them (styles.css).
+    // Without the least height the item keeps meanwhile: the words' own, and the margins around them.
     void onText(typed ? text : undefined, el ? el.offsetHeight + (item.kind === "text" ? 8 : 32) : 0, how, sent.from, at.caret).then((took) => {
       if (took) base.kept(sent, took);
       else if (at.open) {
@@ -274,8 +274,8 @@ function Line({ item, a, b, flat, upTo }: { item: LineItem; a: Pt; b: Pt; flat: 
 }
 
 /**
- * One item where it is. `ax` to `by` and `flat`: a line's ends as they are now, and the way it leaves them (geometry.ts
- * endsOf), so it follows what it is joined to; `upTo`: how much of the line is drawn, 0 to 1 (draw.ts). `faint`: the eraser is over it.
+ * One item where it is. `ax` to `by` and `flat`: a line's ends as they are now, and the way it leaves them
+ * (endsOf), so it follows what it is joined to; `upTo`: how much of the line is drawn, 0 to 1. `faint`: the eraser is over it.
  */
 export const ItemView = memo(function ItemView({ item, ax = 0, ay = 0, bx = 0, by = 0, flat = true, upTo = 1, editing, faint, ready, pictures, onText, onFit }: {
   item: Item;

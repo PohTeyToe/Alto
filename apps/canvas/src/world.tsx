@@ -1,4 +1,4 @@
-// The board's items, each drawn by items.tsx, a line from where what it is joined to is.
+// The board's items, each drawn by ItemView, a line from where what it is joined to is.
 import { memo } from "react";
 import type { Item } from "../shared/board";
 import type { Drawing } from "./draw";

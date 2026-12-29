@@ -1,5 +1,5 @@
 // A picture on its way to the board: a file a person dropped, pasted or chose, made small enough to send (a request
-// carries 1 MB at most, board.ts MAX_IMAGE_CHARS; a board shared by a link takes much less, link.ts), with the size
+// carries 1 MB at most, MAX_IMAGE_CHARS; a board shared by a link takes much less), with the size
 // it is shown at.
 import { MAX_IMAGE_CHARS } from "../shared/board";
 

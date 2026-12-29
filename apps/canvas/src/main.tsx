@@ -1,9 +1,9 @@
-// Canvas's page: a board without edges (board.tsx), live for everyone on its file. With a host (signed in) the board
-// is the file's: its state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport,
+// Canvas's page: a board without edges, live for everyone on its file. With a host (signed in) the board
+// is the file's: its state and commands are the file's Statewire host's, over cloudTransport,
 // and an agent's item shows the moment it is added. Signed out, or on a file still on this device, it is a board in
 // this browser, which is only a cache (Safari wipes it at every quit). Signed in, it moves into the person's own file:
 // by itself while that is empty and nobody else is seen to have it, else once they say yes (alto-ui/move-in).
-// Sharing takes an account (alto.share). A board shared before it did is a link's board (link.ts): in the cloud with no
+// Sharing takes an account (alto.share). A board shared before it did is a link's board: in the cloud with no
 // owner, live for everyone who has the link. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the board is the
 // ground, and the bar, the tools and the settings float over it.
 import "./styles.css";
@@ -32,7 +32,7 @@ import { templateItems } from "./templates";
 import { isWelcome, welcome, WELCOME_FILE } from "./welcome";
 
 // Shown inside another page (Alto's Home shows a file as a widget; another app shows one with alto.embedFile): the
-// board alone, with none of its bars or tools (styles.css :root[data-shown]). Nothing there changes it, and whoever looks
+// board alone, with none of its bars or tools (:root[data-shown]). Nothing there changes it, and whoever looks
 // at that page isn't one more person on the board (useHere). Alto says so with its hello, before it says which file this is.
 alto.onSelection(() => document.documentElement.setAttribute("data-shown", ""));
 
@@ -77,7 +77,7 @@ function Name() {
   );
 }
 
-/** Longer than Alto keeps a page it started out of sight and nobody opened (workers/dashboard/src/shell/tabs/opening.ts DROP_MS, then AppView's LINGER_MS). */
+/** Longer than Alto keeps a page it started out of sight and nobody opened (DROP_MS, then AppView's LINGER_MS). */
 const OPENED_MS = 3_500;
 
 /**

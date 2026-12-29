@@ -1,7 +1,7 @@
 // Movement between two places, for what someone else moves: a drag comes some 30 times a second and an agent's change
 // once, and the page draws every frame. Something set to go somewhere goes there from where it is drawn now, evenly,
 // and is then exactly there. It is behind by about one update and no more: nothing is guessed ahead, so nothing
-// overshoots or comes back. Stage (stage.tsx) moves the board's items and the others' cursors with it.
+// overshoots or comes back. Stage moves the board's items and the others' cursors with it.
 
 /** A place on the board: a point, or a box with its turn and the size of its words. */
 export type Place = { x: number; y: number; w?: number; h?: number; rot?: number; size?: number };
@@ -45,7 +45,7 @@ export class Glide {
 }
 
 /**
- * How long a page waits between what it says of its person (board.tsx): about 30 times a second, and less often the more
+ * How long a page waits between what it says of its person: about 30 times a second, and less often the more
  * `others` hear it or the more items they have in hand (ms). What `Pace` takes for a pause is told from the same number.
  */
 export const sendEvery = (others: number, inHand: number) => Math.max(33, 4 * others, 2 * inHand);

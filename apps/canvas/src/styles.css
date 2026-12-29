@@ -78,7 +78,7 @@
   }
 }
 
-/* The board: the whole window, under everything else. Its ground's pattern is placed and sized by board.tsx, so it
+/* The board: the whole window, under everything else. Its ground's pattern is placed and sized by the board, so it
    pans and zooms with what is on it. */
 .cv {
   position: absolute;
@@ -175,13 +175,13 @@
 .cv-item[data-kind="shape"] > .cv-words {
   padding: 8px 12px;
 }
-/* A sticky note: a sheet of its paper, 16px of margin around its words (items.tsx measures them with it). */
+/* A sticky note: a sheet of its paper, 16px of margin around its words (its words are measured with it). */
 .cv-item[data-kind="note"] {
   padding: 16px;
   border-radius: 12px;
   box-shadow: var(--shadow-card);
 }
-/* Text: 4px over and under its words (items.tsx). */
+/* Text: 4px over and under its words. */
 .cv-item[data-kind="text"] {
   padding: 4px 6px;
 }
@@ -225,7 +225,7 @@
   grid-column: 1 / -1;
 }
 
-/* Shown inside another page (main.tsx): the board alone. Its bars, its tools and what an empty board says to do are for
+/* Shown inside another page: the board alone. Its bars, its tools and what an empty board says to do are for
    the board opened in its own tab. */
 :root[data-shown] :is(.bar, .cv-tools, .cv-blank) {
   display: none;

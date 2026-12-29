@@ -1,7 +1,7 @@
 // The boards a person can start from. Alto shows them on the app's start page, by their names in the manifest's
-// alto.templates, each as the board it makes; picking one puts its items on a blank board (board.tsx), as copies with ids of
+// alto.templates, each as the board it makes; picking one puts its items on a blank board, as copies with ids of
 // their own. The first is the Welcome board, and each is about something people do in Alto: what it says of Alto has to stay
-// true (apps/examples/gallery/docs). The rest of the words say what goes where, to be written over.
+// true (as the docs have it). The rest of the words say what goes where, to be written over.
 //
 // Laid out on the board's grid of 24, about 1080 wide: a new board shows all of it at 100% on a laptop. A panel is
 // locked, so what stands on it is dragged without it; its notes are as tall as their words need, so opening one changes nothing.

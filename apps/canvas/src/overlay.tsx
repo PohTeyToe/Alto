@@ -27,7 +27,7 @@ export type OverlayProps = {
   quiet: boolean;
   /** Other connected tabs/people (excluding this tab): their colored selection outlines and live cursors. */
   peers?: readonly Other[];
-  /** Where the agent that draws a board is (draw.ts). */
+  /** Where the agent that draws a board is. */
   agent?: Pt;
 };
 

@@ -1,15 +1,15 @@
 // The board a signed-out Home started with until Dec 28, 2026, for whoever has it still: a Canvas file called Welcome,
-// under one id (workers/dashboard/src/shell/home/layout.ts WELCOME_FILE), and the first time that file opens in a browser that has nothing
+// under one id (WELCOME_FILE), and the first time that file opens in a browser that has nothing
 // kept for it, this is the board. It gives someone who has just arrived a few things to try, in the board's own items, so
 // every part of it can be moved, changed or removed: after that it is the person's board as any other.
-// It is also the first of the boards to start from (templates.ts).
+// It is also the first of the boards to start from.
 import { addItems, DEFAULTS, itemOf, type Item, type State } from "../shared/board";
 import { ABOUT, EARLIER, NOTES, notes, ROW, SIDE, STEP, TITLE, WIDE } from "./welcome-words";
 
 /** The Welcome file's id, as Alto's Home names it. */
 export const WELCOME_FILE = "welcome";
 
-/** The Welcome board, as a new one: its words over a row of notes. `draft`: it becomes a draft at the first change to it (welcome-words.ts). */
+/** The Welcome board, as a new one: its words over a row of notes. `draft`: it becomes a draft at the first change to it. */
 export function welcome(draft = false): State {
   const raw: unknown[] = [
     { id: "welcome-title", kind: "text", x: 0, w: WIDE, ...TITLE, bold: true },

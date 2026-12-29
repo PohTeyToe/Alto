@@ -1,8 +1,8 @@
-// The board as it is drawn this frame: its items (items.tsx) and what is over them (overlay.tsx). What this person
+// The board as it is drawn this frame: its items and what is over them. What this person
 // moves is where their pointer has it, at once. What anyone else moves (their drag, an agent's change, an undo in
-// another window) comes in steps, and glides from one to the next (glide.ts), with the lines joined to it, its frame and
+// another window) comes in steps, and glides from one to the next, with the lines joined to it, its frame and
 // their cursor, so all of it stays together. Only this draws every frame while something glides; the board
-// (board.tsx) works with where things are going. Nothing glides for someone who asked for less motion, or in a hidden tab,
+// works with where things are going. Nothing glides for someone who asked for less motion, or in a hidden tab,
 // which shows how things are when it is looked at again.
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";

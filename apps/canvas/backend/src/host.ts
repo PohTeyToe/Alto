@@ -1,18 +1,18 @@
 // Canvas's Statewire host: the board's state for the page, its commands, and its MCP server for agents, all one
 // instance, served by @alto-os/sdk/statewire's statewireFile (canvasHost). The items, the settings and the pictures'
 // data live in the file's SQLite (Store); the state is what the page shows, read from there when the host is built and
-// kept in step by each command. What an item and a setting may be is board.ts's.
+// kept in step by each command. What an item and a setting may be is the shared board's.
 //
-//   State   { items: [...], settings: {...} }   items lowest first (board.ts)
+//   State   { items: [...], settings: {...} }   items lowest first
 //   Tools   below: each says itself what it does and takes
 //   Events  added   a new item, from the page or an agent
 //
 // A picture's data is not in the state: the page sends it once (the image command) and reads it back by its name
-// (Canvas.image, index.ts), so a board with many pictures still opens at once. The page makes a new item's id, so
+// (Canvas.image), so a board with many pictures still opens at once. The page makes a new item's id, so
 // adding it again (a retry after a lost answer, an undo done twice) adds nothing. Its events live in the file's SQLite
 // too (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts or upgrades. A command
 // names its caller (`by`), so the MCP session that made an item doesn't hear it back. Hooks come from "react", which
-// this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside
+// this package's build and `pnpm app:stub` read as tap's react-shim, so a hook inside
 // the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
@@ -146,7 +146,7 @@ export class Store {
   }
 }
 
-/** The file as the host reads and writes it. Canvas (index.ts) gives it. */
+/** The file as the host reads and writes it. Canvas gives it. */
 interface CanvasFile {
   board: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */

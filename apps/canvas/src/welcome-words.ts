@@ -1,4 +1,4 @@
-// What the Welcome board says, and where on it (welcome.ts).
+// What the Welcome board says, and where on it.
 
 /** The words over the notes: from where, in what room and how large. */
 export const TITLE = { y: 0, h: 64, size: 48, text: "Try it here" };
@@ -10,7 +10,7 @@ export const NOTES = [
   { fill: "green-soft", text: "Start your own\n\nOn Home, right-click Canvas and choose New file." },
   { fill: "pink-soft", text: "Find it again\n\nLibrary, in the sidebar, lists what you make." },
 ] as const;
-/** The last note where the board begins in its page and is a draft from the first change on (alto-ui/begun): Alto's Home and this app both go by lib/guest.ts's switch. */
+/** The last note where the board begins in its page and is a draft from the first change on (alto-ui/begun): Alto's Home and this app both go by the shell's guest switch. */
 const DRAFT = "Yours to keep\n\nOnce you change this board it's a draft, deleted 24 hours after it was last open. Sign in to keep it, and to share it.";
 /** The notes as they read now: `draft`, where the board becomes a draft. */
 export const notes = (draft: boolean) => NOTES.map((note) => ({ ...note, text: draft && note.fill === "pink-soft" ? DRAFT : note.text }));
