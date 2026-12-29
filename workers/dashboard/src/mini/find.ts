@@ -67,7 +67,7 @@ export async function findFile(app: MiniApp, at: { file?: string; page?: string 
       if (had) return { id: had.id, page: at.page };
       const there = await fileAtHost(at.file, again);
       if (!("file" in there)) throw new NotOpened(whyNot(there));
-      if (miniOf(there.file.app.did) !== app) throw new NotOpened(`This link is to a file of ${there.file.app.name ?? "another app"}, not of ${app.name}. Open it in Alto.`);
+      if (miniOf(there.file.app.did) !== app) throw new NotOpened(`This link is to a file of another app, not of ${app.name}. Open it in Alto.`);
       // An app that is one file shows no file's name: somebody else's would pass for the person's own.
       if (!installed.extension && there.file.role !== "owner") throw new NotOpened(`This link is to somebody else's ${app.name}. Open it in Alto.`);
       return { id: await liveFileForLiveWorker(installed, at.file, "link", there.file.title), page: at.page };
