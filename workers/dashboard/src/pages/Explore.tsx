@@ -21,9 +21,9 @@ import { listApps, showOnHome } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
 import { addedByPerson } from "../lib/first-open";
 import { FOR_GUESTS } from "../lib/public-apps";
-import { failed, say } from "../lib/say";
 import { signIn } from "../account/sign-in/sign-in";
 import { catalogEntry, storeApp } from "../apps/catalog/catalog";
+import { useAdding } from "../apps/catalog/use-adding";
 import { useStore } from "../apps/catalog/use-store";
 import type { Shown } from "../apps/catalog/ExploreInfo";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -47,28 +47,18 @@ export function Explore() {
   const fromLink = useNavigationType() === "PUSH";
   const member = useAccount().status === "signed-in";
   const { named, signInLabel } = useCloudSignIn();
-  const store = useStore();
-  /** The apps a guest is adding now, by their DIDs. */
-  const [toHomeNow, setToHomeNow] = useState<string[]>([]);
-  const adding = (app: App) => (store ? store.adding(app) : toHomeNow.includes(app.did));
-  const toHome = async ({ did, name }: App) => {
-    if (toHomeNow.includes(did)) return;
+  const { adding, add } = useAdding();
+  const store = useStore(add);
+  const toHome = async (app: App) => {
     const at = window.location.href;
-    setToHomeNow((dids) => [...dids, did]);
-    say(`Adding ${name}…`);
-    try {
-      const app = copyOf(await listApps(), did) ?? (await storeApp(catalogEntry(FOR_GUESTS.find((e) => e.id === did)!)!));
+    const added = await add(app, async () => {
+      const { id } = copyOf(await listApps(), app.did) ?? (await storeApp(catalogEntry(FOR_GUESTS.find((e) => e.id === app.did)!)!));
       // Theirs from now on, also when a link had brought it here; and back on Home, where they had hidden it.
-      await addedByPerson(app.id);
-      await showOnHome([app.id]);
-      say(`${name} added`);
-      // Not over a person who went elsewhere meanwhile.
-      if (window.location.href === at) navigate("/");
-    } catch (e) {
-      failed(e);
-    } finally {
-      setToHomeNow((dids) => dids.filter((d) => d !== did));
-    }
+      await addedByPerson(id);
+      await showOnHome([id]);
+    });
+    // Not over a person who went elsewhere meanwhile.
+    if (added && window.location.href === at) navigate("/");
   };
   /** The app whose + someone signed out pressed: it says why it leaves for sign-in, before it does. */
   const [wanted, setWanted] = useState<App>();

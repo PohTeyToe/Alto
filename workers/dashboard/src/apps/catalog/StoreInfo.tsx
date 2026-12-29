@@ -4,6 +4,7 @@
 import { Suspense, useState, useSyncExternalStore } from "react";
 import apps from "virtual:store-apps";
 import { onStoreShown, showInStore, storeShown } from "../../lib/store-shown";
+import { useAdding } from "./use-adding";
 import { useStore } from "./use-store";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { ExploreInfo } from "./ExploreInfo";
@@ -12,7 +13,8 @@ import { BesidePage } from "../../shell/panels/PagePanels";
 export function StoreInfo({ tab }: { tab: string }) {
   const shown = useSyncExternalStore(onStoreShown, storeShown);
   const now = shown?.tab === tab ? shown : undefined;
-  const store = useStore();
+  const { adding, add } = useAdding();
+  const store = useStore(add);
   /** It stays drawn while the panel leaves. */
   const [last, setLast] = useState(now);
   if (now && now !== last) setLast(now);
@@ -23,7 +25,7 @@ export function StoreInfo({ tab }: { tab: string }) {
       {did && (
         <ErrorBoundary resetOn={did} fallback={() => <p className="m-0 py-1 px-4 text-ui leading-ui text-kit-ink-2">Couldn't open this app's info. Reload to try again.</p>}>
           <Suspense>
-            <ExploreInfo shown={{ did, app }} add={(app) => store?.add(app)} adding={(app) => store?.adding(app) === true} onShow={({ did }) => showInStore({ tab, did })} />
+            <ExploreInfo shown={{ did, app }} add={(app) => store?.add(app)} adding={adding} onShow={({ did }) => showInStore({ tab, did })} />
           </Suspense>
         </ErrorBoundary>
       )}

@@ -14,12 +14,13 @@ import { removeAppsConfirm } from "../../lib/live-files";
 import { appPin } from "../../lib/pinned";
 import { isExploreApp } from "../../lib/public-apps";
 import { removeSaid, useRemovals } from "../../lib/remove-app";
-import { failed, say } from "../../lib/say";
+import { failed } from "../../lib/say";
 import { useStorePlace } from "../../lib/store-role";
 import { glassParts, onThemeChanged, panelsFloat } from "../../lib/theme";
 import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../lib/use-open-app";
-import { useOthers, type Other } from "../../apps/catalog/use-others";
+import { useAdding } from "../../apps/catalog/use-adding";
+import { useOthers } from "../../apps/catalog/use-others";
 import { usePeek } from "alto-ui/kit/peek";
 import { useAppActs, type Opens } from "../../apps/catalog/AppActs";
 import { AppIcon } from "../../components/AppIcon";
@@ -308,7 +309,7 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
   const storeShown = useStoreAccess();
   const [menu, setMenu] = useState<{ of: string; x: number; y: number } | null>(null);
   const [ask, setAsk] = useState<{ title: string; text: string; action: string; run: () => void }>();
-  const [adding, setAdding] = useState<string[]>([]);
+  const { add } = useAdding();
   // Where a drag has put them, till the list is read again with that saved.
   const [moved, setMoved] = useState<string[] | null>(null);
   useEffect(() => setMoved(null), [apps]);
@@ -326,13 +327,6 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
   });
   const openMine = (app: AppSummary) => open(() => openApp(app.id));
   const acts = useAppActs(apps ?? [], { openApp: openMine, open, fail: failed });
-  const add = async ({ did, name, add }: Other) => {
-    if (adding.includes(did)) return;
-    setAdding((dids) => [...dids, did]);
-    say(`Adding ${name}…`);
-    await add().then(() => say(`${name} added`), failed);
-    setAdding((dids) => dids.filter((d) => d !== did));
-  };
   const remove = async (app: AppSummary) => {
     const { local, ...words } = await removeAppsConfirm([app]);
     setAsk({ ...words, run: () => void removeSaid([{ id: app.id, local: local[0]!, install: app.install }]) });
@@ -385,7 +379,7 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
               <MenuItem icon="arrow-up-right-01" onClick={() => open(other!.open)}>
                 Open
               </MenuItem>
-              <MenuItem icon="add-01" onClick={() => void add(other!)}>
+              <MenuItem icon="add-01" onClick={() => void add(other!, other!.add)}>
                 Add to your apps
               </MenuItem>
             </>
