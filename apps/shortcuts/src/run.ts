@@ -92,7 +92,7 @@ function unchecked(text: string): string[] {
       else {
         const marker = /^\s*(`{3,}|~{3,})\s*$/.exec(line)?.[1];
         // Four extra spaces make even a closing fence literal.
-        if (marker?.startsWith(fence.marker) && (!fence.indent || indent - fence.indent < 4)) fence = undefined;
+        if (marker?.startsWith(fence.marker) && indent - fence.indent < 4) fence = undefined;
         continue;
       }
     }
