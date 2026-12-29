@@ -9,7 +9,8 @@ import { appLoading, appMessage } from "../components/looks";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { openApp } from "../lib/files";
 import { openAt } from "../lib/opening";
-import { isExploreApp } from "../lib/public-apps";
+import { addRoleApp } from "../apps/catalog/catalog";
+import { EXPLORE_ENTRY, isExploreApp } from "../lib/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
 import { getTabs, replaceTab } from "../shell/tabs/tabs";
 import { STORE_PATH, pageTabAt } from "../shell/tabs/tab-ids";
@@ -32,7 +33,7 @@ export function StoreOpen() {
     if (!store.app) {
       setFirst(true);
       // One that can't be added now is tried again the next time.
-      void storeRole.addOwn().catch(() => {});
+      if (EXPLORE_ENTRY) void addRoleApp(EXPLORE_ENTRY).catch(() => {});
       return;
     }
     const { id: appId } = store.app;

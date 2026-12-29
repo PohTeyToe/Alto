@@ -30,8 +30,6 @@ export const isAssistantKey = (e: KeyboardEvent) => e.key === "." && (e.metaKey 
 export type Assistant = Holder;
 
 export const assistantRole = roleHolder("assistant", () => CHAT_ENTRY);
-/** Adds Chat, where a press opens it and it isn't here: the person's own from then on. */
-export const addChat = assistantRole.addOwn;
 /** The assistant now, outside React. */
 export const assistantNow = assistantRole.now;
 /** Whether the app `did` is the person's assistant; `now` asks the account first, as another window or device may have changed it. */

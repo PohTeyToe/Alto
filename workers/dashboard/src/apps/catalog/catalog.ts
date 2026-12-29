@@ -13,6 +13,7 @@
 
 import { useEffect, useState } from "react";
 import { copyOf } from "../../../app-moves";
+import type { BROWSE_ENTRY } from "../../lib/public-apps";
 import { getApp, listApps, type AppSummary, type Opened } from "../../lib/apps";
 import { accountNow, loadAccount, useAccount } from "../../lib/cloud";
 import { deviceStore } from "../../platform/storage/device-store";
@@ -87,6 +88,10 @@ function url(v: unknown, base: string): string | undefined {
 
 /** One entry as the catalog has it (lib/public-apps.ts), read as loadCatalog reads the catalog's. */
 export const catalogEntry = (raw: object): CatalogApp | undefined => parseCatalog({ apps: [raw] }, new URL(CATALOG_URL, location.href).href)[0];
+
+export async function addRoleApp(entry: typeof BROWSE_ENTRY): Promise<AppSummary> {
+  return (await getApp((await storeApp(catalogEntry(entry)!)).id))!;
+}
 
 /**
  * `{ "apps": [...] }`, with URLs relative to `base` (the catalog's URL).

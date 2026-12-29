@@ -16,7 +16,9 @@ import { Tooltip } from "../../components/Tooltip";
 import { useArmed } from "../../components/useArmed";
 import { alone, appLoading, appMessage, panelTitle } from "../../components/looks";
 import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/PlaceGone";
-import { addChat, front as newFront, useGlance, type Assistant, type Glance } from "./assistant";
+import { addRoleApp } from "../../apps/catalog/catalog";
+import { CHAT_ENTRY } from "../../lib/public-apps";
+import { front as newFront, useGlance, type Assistant, type Glance } from "./assistant";
 import { useAccount } from "../../lib/cloud";
 import type { AppAgentSession } from "../sessions/agent-start";
 import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../sessions/file-agents";
@@ -198,7 +200,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
     if (removed) return onClose();
     let gone = false;
     setError(undefined);
-    addChat().catch((e: unknown) => !gone && setError(e instanceof Error ? e.message : String(e)));
+    addRoleApp(CHAT_ENTRY).catch((e: unknown) => !gone && setError(e instanceof Error ? e.message : String(e)));
     return () => void (gone = true);
   }, [app, open, signedOut, turn]);
   useEffect(() => {

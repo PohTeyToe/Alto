@@ -3,8 +3,7 @@
 // the store (store-role.ts) are each one of these.
 import { useSyncExternalStore } from "react";
 import { copyOf } from "../../app-moves";
-import { getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "./apps";
-import { catalogEntry, storeApp } from "../apps/catalog/catalog";
+import { listApps, onAppsChanged, type AppSummary, type InstalledApp } from "./apps";
 import { isUnread, loadAccount } from "./cloud";
 import { appNamed, committedMoves } from "../apps/updates/identities";
 import type { BROWSE_ENTRY } from "./public-apps";
@@ -13,7 +12,7 @@ import { loadRoles, onRolesChanged, setRoleHolder } from "../account/roles-accou
 import { shownName } from "./shown-name";
 
 export interface Holder {
-  /** Its app's DID, and the app itself: none for Alto's own where it isn't here yet (addOwn). */
+  /** Its app's DID, and the app itself: none for Alto's own where it isn't here yet. */
   did: string;
   app?: AppSummary;
   /** Its name, as Alto's own lines say it. */
@@ -129,10 +128,6 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
     /** This app was removed here: were it the one they picked, under any DID it had, none is again, on every device. */
     async removed(app: AppSummary | InstalledApp): Promise<void> {
       if (holder && appNamed([app], holder, moves)) await setRoleHolder(role, null);
-    },
-    /** Adds the one that comes with Alto: the person's own from then on. */
-    async addOwn(): Promise<AppSummary> {
-      return (await getApp((await storeApp(catalogEntry(entry()!)!)).id))!;
     },
   };
 }
