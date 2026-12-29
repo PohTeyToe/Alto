@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, HANDED_PREFIX, OPEN_PATH, PROOF_PATH, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
-import { agentSource, companionRelayScript, withAgent } from "./inject.ts";
+import { agentSource, companionRelayScript } from "./inject.ts";
+import { withAgent } from "./page-html.ts";
 import {
   bundleDigests,
   clearBundle,
