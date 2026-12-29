@@ -1,5 +1,5 @@
 // A tab's menu (right-click, or a touch held on it): its file's agents, and Close. The phone's menu of tabs
-// (Layout.tsx PhoneTabs) has the same agent rows for the tab shown.
+// (layout.tsx PhoneTabs) has the same agent rows for the tab shown.
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { AgentDots } from "../../agents/assistant/agent-dots";
 import { appsOn } from "../../../../cloud/agents/sessions/protocol";
@@ -14,7 +14,7 @@ import { OPEN_AGENT_SESSION } from "../shell-actions";
 /** Where a session runs, under its name: "Claude Code on Mac mini". */
 const where = (s: AppAgentSession) => (s.provider && s.host ? `${s.provider} on ${s.host}` : undefined);
 
-/** Opens session `id`'s page in Agents (Layout.tsx). */
+/** Opens session `id`'s page in Agents (layout.tsx). */
 export const showAgent = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_AGENT_SESSION, { detail: id }));
 
 /** What went wrong adding or removing an agent, said once the menu is gone. */

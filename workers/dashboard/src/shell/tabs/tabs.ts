@@ -474,7 +474,7 @@ export interface TabInfo {
   /** The tab is a file of its app, not the app itself (its home file, its start page). */
   file?: boolean;
   title: string;
-  /** A file's, shown after its name (components/FileName.tsx). */
+  /** A file's, shown after its name (components/file-name.tsx). */
   ext?: string;
   error?: string;
   /** A build made on this machine (`alto push`, the Dev page): its tab says "dev". */
@@ -482,7 +482,7 @@ export interface TabInfo {
   /** The app the tab runs, by its own name, and its file's title where it has one. None for a page of Alto's own. */
   app?: { did: string; name: string };
   fileTitle?: string;
-  /** A draft (pages/Dev.tsx), with what says which apps may change it (draft-changers.ts). */
+  /** A draft (pages/dev.tsx), with what says which apps may change it (draft-changers.ts). */
   draft?: Pick<DevApp, "id" | "madeBy" | "letIn">;
 }
 

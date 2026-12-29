@@ -6,7 +6,7 @@ import { STORE_NAME } from "../../name";
  * may still be kept (tabs.ts), and /apps/store may be linked (main.tsx): both are its page now.
  */
 export const STORE_ID = "store";
-/** Its page (src/pages/Explore.tsx). */
+/** Its page (src/pages/explore.tsx). */
 export const STORE_PATH = "/explore";
 /** Its icon on Home and in search. */
 export const STORE = { name: STORE_NAME, icon: "/icons/store.svg", appKey: STORE_ID };
@@ -22,10 +22,10 @@ export const startId = (appId: string) => `${START_PREFIX}${appId}`;
 /** The app a start page tab is of. */
 export const startAppId = (id: string) => id.slice(START_PREFIX.length);
 
-/** A draft's id (dev-store.ts): no tab, but the side window shows one beside the assistant (Layout.tsx). */
+/** A draft's id (dev-store.ts): no tab, but the side window shows one beside the assistant (layout.tsx). */
 export const isDraftId = (id: string) => id.startsWith("dev-");
 
-/** The new tab's page (src/shell/tabs/NewTabPane.tsx): the tab the strip's plus opens, one at a time, until something is picked there. */
+/** The new tab's page (src/shell/tabs/new-tab-pane.tsx): the tab the strip's plus opens, one at a time, until something is picked there. */
 export const NEW_TAB_ID = "new-tab";
 
 /** Home, as one of the shell's pages. */
@@ -36,7 +36,7 @@ export const HOME_ID = "page-home";
  * Dec 29, 2026, so theirs may still be kept (tabs.ts).
  */
 export const PAGE_PATHS: Readonly<Record<string, string>> = { [HOME_ID]: "/", "page-agents": "/agents", "page-explore": STORE_PATH };
-/** Library's address, which opens the app that it is (src/pages/BrowseOpen.tsx). */
+/** Library's address, which opens the app that it is (src/pages/browse-open.tsx). */
 export const LIBRARY_PATH = "/library";
 /** Its tab, until Dec 26, 2026, so one may still be kept (tabs.ts). */
 export const LIBRARY_ID = "page-library";
