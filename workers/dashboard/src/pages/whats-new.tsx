@@ -74,7 +74,8 @@ export function WhatsNew() {
   const coming = !index || (!all && days.length < asked);
   useEffect(() => {
     if (coming || all || failed) return;
-    const io = new IntersectionObserver((told) => told.some((e) => e.isIntersecting) && setAsked((n) => n + STEP), { rootMargin: "600px" });
+    // Before the reader gets there: the shell's main is what scrolls.
+    const io = new IntersectionObserver((told) => told.some((e) => e.isIntersecting) && setAsked((n) => n + STEP), { root: end.current!.closest("main"), rootMargin: "1500px" });
     io.observe(end.current!);
     return () => io.disconnect();
   }, [coming, all, failed]);
