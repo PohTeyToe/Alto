@@ -99,6 +99,8 @@ export interface RolesState {
   holders: Partial<Record<RoleName, string>>;
   /** Their assistant may read the agents on their computers: experimental, and only where it is switched on (workers/cloud/agents/sessions/assistant-line.ts). */
   hosts?: true;
+  /** Their assistant may work in the file in front: only where it is switched on (workers/cloud/shell-entry.ts rolesRoute). */
+  files?: true;
 }
 
 /**

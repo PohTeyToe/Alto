@@ -1262,11 +1262,13 @@ export const mayAddHost = (env: { ALTO_HOST_OWNERS?: string }, user: string): bo
   return owners.includes("*") || owners.includes(user);
 };
 
-/** For whom the chat app they chose may read their computers (assistant-line.ts): accounts' ids with spaces between, "*" for everyone; nobody without it. */
-export const linesOn = (env: { ALTO_ASSISTANT_HOSTS?: string }, user: string): boolean => {
-  const on = (env.ALTO_ASSISTANT_HOSTS ?? "").split(/\s+/);
+/** Whether a switch in wrangler.jsonc is on for `user`: `list` has accounts' ids with spaces between, or "*" for everyone; nobody without it. */
+export const named = (list: string | undefined, user: string): boolean => {
+  const on = (list ?? "").split(/\s+/);
   return user !== "" && (on.includes("*") || on.includes(user));
 };
+/** For whom the chat app they chose may read their computers (assistant-line.ts). */
+export const linesOn = (env: { ALTO_ASSISTANT_HOSTS?: string }, user: string): boolean => named(env.ALTO_ASSISTANT_HOSTS, user);
 
 /** A new computer of `user`'s, from either way there is to add one: agentbase login, and Alto's app on it. A removed one that comes back is a new one. */
 export async function registerHost(env: { ALTO_HOST_OWNERS?: string }, user: string, exports: any, body: { name?: unknown; platform?: unknown } | null): Promise<Response> {

@@ -5043,6 +5043,15 @@ export class AppRunner extends DurableObject<Env> {
     return user === undefined || user === null ? user : ((await this.#userOf(user)) ?? "");
   }
 
+  /** What `user` is here, and whether it is theirs alone: nobody else is in it, asked to it, or can open it by a link or its address (agents/assistant-files.ts). Null where they aren't in it. */
+  async platformAssistantLook(user: string): Promise<{ role: Role; alone: boolean } | null> {
+    await this.#notRestoring();
+    const role = this.#meta() && this.#roleNow(user);
+    if (!role) return null;
+    const alone = role === "owner" && !Object.keys(this.#grants().grants).length && !Object.keys(this.#invites()).length && !liveLinks(await this.#links(), Date.now()).length && this.#kv.get("open-web") === undefined;
+    return { role, alone };
+  }
+
   async platformMembers() {
     this.#budget.charge();
     const [owner, roles] = await Promise.all([this.#idOf(this.#meta()!.owner), this.#keyedAsApp(this.#grants().grants)]);
