@@ -82,7 +82,7 @@ import {
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { asText, formatSize, imageType, imageUrl } from "./content";
+import { asText, formatSize, imageType, imageUrl } from "../shared/content";
 import { onPageAway } from "alto-ui/on-page-away";
 import { DiffRows, LineCounts } from "alto-ui/diff";
 import { commitFirst, composing, escapes } from "alto-ui/keys";

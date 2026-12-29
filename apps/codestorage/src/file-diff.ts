@@ -2,7 +2,7 @@
 // saying why they aren't.
 import { CloudError } from "@alto-os/sdk";
 import { lineDiff, type DiffLine } from "alto-ui/diff";
-import { asText } from "./content";
+import { asText } from "../shared/content";
 import { isSubmodule, type FileChange } from "./git";
 
 /**

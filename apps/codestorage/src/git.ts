@@ -8,9 +8,9 @@
 import { isGenerated, lineCounts, tooLargeToDiff } from "alto-ui/diff-counts";
 import git, { type CommitObject, type ReadCommitResult, type TreeEntry } from "isomorphic-git";
 import { buildBundle, parseBundle } from "../shared/bundle";
-import { asText } from "./content";
+import { asText } from "../shared/content";
 import type { RepoFs } from "../shared/fs";
-import { isVendored, languageFor } from "./languages";
+import { isVendored, languageFor } from "../shared/languages";
 import { indexPack, OBJECT_COST, type ObjectType, type PackEntries } from "../shared/pack";
 
 export type { ObjectType };
@@ -23,7 +23,7 @@ interface GitFs {
 
 import { parentsOf, targetOf, treeOf } from "../shared/links";
 import { GITDIR, RefClash, validRef } from "../shared/refs";
-import { readTree, treeBytes, unsafeName } from "./tree";
+import { readTree, treeBytes, unsafeName } from "../shared/tree";
 export { GITDIR, RefClash, StoreFull, TooManyRefs } from "../shared/refs";
 export const DEFAULT_BRANCH = "main";
 
