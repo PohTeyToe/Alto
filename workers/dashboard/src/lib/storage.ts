@@ -4,7 +4,8 @@
 // file's host gives one. The grant lives on the LiveWorker, on its host; App info shows it and takes it back.
 import { authorLine } from "./publisher";
 import type { InstalledApp } from "./apps";
-import { backendApp, shareCall } from "./backend";
+import { backendApp } from "../runtime/backend/app";
+import { shareCall } from "./backend";
 import { CloudError } from "../platform/cloud/request";
 import { gb } from "../../../cloud/files/storage/blobs";
 import { appManifest } from "../apps/install/app-manifest";

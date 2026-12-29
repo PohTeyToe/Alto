@@ -4,7 +4,8 @@
 // under its name once all of it is there, so one that stops halfway never shows up in the person's files.
 import { copyOf } from "../../../app-moves";
 import { getApp, listApps, type InstalledApp } from "../../lib/apps";
-import { backendApp, discardByDid, liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../../lib/backend";
+import { backendApp } from "../backend/app";
+import { discardByDid, liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../../lib/backend";
 import { loadCatalog, loadUnpublished, storeApp } from "../../apps/catalog/catalog";
 import { CloudError } from "../../platform/cloud/request";
 import { addedByPerson } from "../../lib/first-open";

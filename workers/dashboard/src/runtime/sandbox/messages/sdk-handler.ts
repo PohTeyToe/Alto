@@ -1,7 +1,8 @@
 import { quietAnswer } from "../picture";
 import { getApp, type InstalledApp } from "../../../lib/apps";
 import { authorLine } from "../../../lib/publisher";
-import { backendApp, uploadedBuild } from "../../../lib/backend";
+import { backendApp } from "../../backend/app";
+import { uploadedBuild } from "../../../lib/backend";
 import { appHash } from "../../../lib/hosted";
 import { accountNow, loadAccount } from "../../../account/session";
 import { CloudError } from "../../../platform/cloud/request";

@@ -31,7 +31,7 @@ import type { McpEvent, McpListing, McpTool } from "../../../../packages/app-bun
 import { withoutTryFiles } from "./try-list";
 import { liveWorkerLink } from "../files/sharing/links";
 import { ensureUploaded, forgetUploaded } from "../apps/install/cloud-bundles";
-import { type BackendApp, type FileApp, hashOf, uploadOf, declares } from "../runtime/backend/app";
+import { type BackendApp, type FileApp, buildOf, uploadOf, declares } from "../runtime/backend/app";
 
 const BASE = "/api/cloud/app/v1";
 const MAX_BODY = 1024 * 1024;
@@ -97,7 +97,7 @@ const jsonError = (status: number, error: string, message: string) =>
 async function clientHeaders(app: BackendApp, h: Headers) {
   h.set("x-alto-client-version", encodeURIComponent(app.version ?? "0"));
   if (app.build !== undefined) h.set("x-alto-client-build", String(app.build));
-  h.set("x-alto-client-hash", await hashOf(app));
+  h.set("x-alto-client-hash", await buildOf(app));
   h.set(DEVICE_HEADER, deviceId());
 }
 
@@ -124,7 +124,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     // The cloud lost this build since this page saw it there (ensureUploaded): whatever the call, it goes up again, once.
     if (res.status === 409) {
       const said = (await res.clone().json().catch(() => null)) as { error?: string; hash?: string } | null;
-      const hash = await hashOf(app);
+      const hash = await buildOf(app);
       if (said?.error === "bundle-unknown" && (said.hash || hash) === hash) {
         forgetUploaded(app.did, hash);
         await ensureUploaded(app.did, uploadOf(app));
@@ -148,7 +148,7 @@ function cloudSide(app: BackendApp): CloudSide {
       sendToCloud(app, backendUrl(path)!, init.method, init.headers ?? new Headers(), init.body, init.signal ?? new AbortController().signal),
     signedIn: async () => (await loadAccount()).status === "signed-in",
     declared: async () => declares(app),
-    link: async (id) => liveWorkerLink(app.did, id, await hashOf(app)),
+    link: async (id) => liveWorkerLink(app.did, id, await buildOf(app)),
   };
 }
 
@@ -158,7 +158,7 @@ function cloudSide(app: BackendApp): CloudSide {
  */
 export async function uploadedBuild(app: BackendApp, again = false): Promise<string> {
   await checkSignedIn(app.did);
-  if (again) forgetUploaded(app.did, await hashOf(app));
+  if (again) forgetUploaded(app.did, await buildOf(app));
   const [hash] = await Promise.all([ensureUploaded(app.did, uploadOf(app)), app.added && tellAgreed(app)]);
   await allowBuildNetwork(app, hash);
   return hash;
@@ -273,7 +273,7 @@ function dropWarmedInfo(actor: string) {
 async function warmInfoKey(app: BackendApp, path: string): Promise<string | undefined> {
   const acct = declares(app) ? await loadAccount() : undefined;
   const userKey = acct?.status === "signed-in" ? acct.user.id : "";
-  const hash = await hashOf(app).catch(() => undefined);
+  const hash = await buildOf(app).catch(() => undefined);
   if (!hash) return undefined;
   return `${userKey}\0${app.did}\0${app.version ?? "0"}\0${app.build ?? ""}\0${hash}\0${path}`;
 }
@@ -891,7 +891,7 @@ export function serveBackend(
           if (typeof k === "string" && typeof v === "string" && !DROPPED.test(k) && !isPlatformHeader(k)) headers.set(k, v);
         }
         // An older app's data call: its build's hosts are the person's to allow, as for one that asks its build first.
-        if (app.network && !controlCall(path, method)) await allowBuildNetwork(app, await hashOf(app));
+        if (app.network && !controlCall(path, method)) await allowBuildNetwork(app, await buildOf(app));
         const body = method === "GET" || method === "HEAD" ? undefined : m.body;
         const targetActor = method !== "GET" && method !== "HEAD" ? liveWorkerOf(path) : undefined;
         if (targetActor) dropWarmedInfo(targetActor);
@@ -964,7 +964,7 @@ export function serveBackend(
       await checkSignedIn();
       const [, hash] = await Promise.all([
         token(app.did),
-        hashOf(app),
+        buildOf(app),
         ensureUploaded(app.did, uploadOf(app)),
       ]);
       // The proof names the dial as an https request (its htu), so it is signed for the URL as it is here.
@@ -1064,5 +1064,3 @@ export function serveBackend(
     port.close();
   };
 }
-
-export { backendApp } from "../runtime/backend/app";

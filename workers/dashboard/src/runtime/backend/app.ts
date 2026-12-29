@@ -29,9 +29,7 @@ export interface BackendApp {
 export type FileApp = BackendApp | { did: string; bundle?: undefined };
 
 /** The app's build as hosts name it. */
-export const hashOf = (app: BackendApp) => (app.hosted ? Promise.resolve(app.hosted.hash) : bundleHash(app.bundle));
-/** The hash of the app's build here. */
-export const buildOf = (app: BackendApp): Promise<string> => hashOf(app);
+export const buildOf = (app: BackendApp): Promise<string> => (app.hosted ? Promise.resolve(app.hosted.hash) : bundleHash(app.bundle));
 /** What the cloud is sent to hold this build: the bundle, or how to get it. */
 export const uploadOf = (app: BackendApp) => app.hosted ?? app.bundle;
 
