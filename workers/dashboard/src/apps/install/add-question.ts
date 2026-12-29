@@ -8,7 +8,7 @@ import { fetchBundle } from "../bundles/bytes";
 import { listApps } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
 import { mine } from "../records/brought";
-import { readBundleMeta } from "../bundles/bundle-meta";
+import { readBundleMeta } from "../../../../../packages/shell/src/bundle-meta";
 import { addedByPerson } from "../../runtime/permissions/first-open";
 import { installFrom } from "./install-hosted";
 import { offered } from "./offered";

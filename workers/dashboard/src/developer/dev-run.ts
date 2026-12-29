@@ -7,7 +7,7 @@
 // never stored, so it isn't on Home and doesn't open without alto dev.
 import { DEV_RUN, isDevBuild, manifestFields, type InstalledApp } from "../apps/records/model";
 import { appWithBundleId } from "../apps/records/store";
-import { readBundleMeta } from "../apps/bundles/bundle-meta";
+import { readBundleMeta } from "../../../../packages/shell/src/bundle-meta";
 import { connectDevServer, type DevEvent, type DevLink, type DevTransport } from "./dev-server";
 import { newPlacement } from "../runtime/sandbox/origins";
 import { waited } from "../platform/browser/stale-chunks";

@@ -10,7 +10,7 @@ import { prefetchDid } from "../../../../../packages/app-bundle/src/swbn/did-fet
 import { parseDid, type Trust } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { checkUpdateUrl, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates";
 import type { KeptPart } from "../../../../../packages/app-bundle/src/swbn/range";
-import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-hosted";
+import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "../../../../../packages/shell/src/read-hosted";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in

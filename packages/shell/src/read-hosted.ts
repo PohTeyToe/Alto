@@ -3,10 +3,10 @@
 //
 // Shared by Alto's shell and @alto-os/shell, so it imports only from swbn/ and bundle-meta.
 import { bundleMeta, iconDataUrl } from "./bundle-meta";
-import { isSigned } from "../../../../../packages/app-bundle/src/swbn/integrity";
-import { manifestInfo, manifestPaths, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
-import { BundleRangeError, HttpRangeSource, KeptSource, outage, RangeBundle, readHead, type KeptPart, type RangeHead } from "../../../../../packages/app-bundle/src/swbn/range";
-import { hex } from "../../../../../packages/app-bundle/src/swbn/digest";
+import { isSigned } from "../../app-bundle/src/swbn/integrity";
+import { manifestInfo, manifestPaths, type ManifestInfo } from "../../app-bundle/src/swbn/manifest";
+import { BundleRangeError, HttpRangeSource, KeptSource, outage, RangeBundle, readHead, type KeptPart, type RangeHead } from "../../app-bundle/src/swbn/range";
+import { hex } from "../../app-bundle/src/swbn/digest";
 
 export interface BundleAt {
   url: string;

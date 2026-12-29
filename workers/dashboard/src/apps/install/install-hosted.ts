@@ -11,7 +11,7 @@ import { labelForId } from "../../../../../packages/app-bundle/src/swbn/identity
 import { isSigned, parseSignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { compareReleases, releaseLabel } from "../../../../../packages/app-bundle/src/swbn/release";
 import { rangeHash } from "../../../../../packages/app-bundle/src/swbn/range";
-import type { BundleAt } from "../bundles/read-hosted";
+import type { BundleAt } from "../../../../../packages/shell/src/read-hosted";
 import { didSource, hostedOverPin, keepPin } from "./app-source";
 import type { movedApp } from "../moves/did-moves";
 import { offered } from "./offered";

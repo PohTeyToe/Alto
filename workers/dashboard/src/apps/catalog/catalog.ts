@@ -27,7 +27,7 @@ import { alreadyOffered, offered } from "../install/offered";
 import { getSalt } from "../../runtime/sandbox/origins";
 import { personHere } from "../../account/person-here";
 import { prioritizeApp } from "../../shell/pwa";
-import { OPENING_MS, hostSilent } from "../bundles/read-hosted";
+import { OPENING_MS, hostSilent } from "../../../../../packages/shell/src/read-hosted";
 import { DEV_ORIGINS } from "../updates/dev-origins";
 import { untilRemoved } from "../records/remove-app";
 import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";

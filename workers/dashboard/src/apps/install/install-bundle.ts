@@ -1,5 +1,5 @@
 import { equal, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
-import { readBundleMeta } from "../bundles/bundle-meta";
+import { readBundleMeta } from "../../../../../packages/shell/src/bundle-meta";
 import { committed, req, store } from "../../platform/storage/db";
 import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";

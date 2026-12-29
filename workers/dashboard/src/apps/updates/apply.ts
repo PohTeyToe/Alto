@@ -5,7 +5,7 @@ import { asTrust } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { bundleHash, identitySummary, type VerifiedBundle } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { confirmTrust, hiddenBootFrame } from "../../runtime/sandbox/sandbox-frame";
 import { bootTarget } from "../../runtime/sandbox/origins";
-import { readBundleMeta } from "../bundles/bundle-meta";
+import { readBundleMeta } from "../../../../../packages/shell/src/bundle-meta";
 import { compareReleases } from "../../../../../packages/app-bundle/src/swbn/release";
 import { UpdateError, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { replaceBundle, verifySigned } from "../install/install-bundle";
