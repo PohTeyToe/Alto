@@ -88,7 +88,7 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
   let made: { password: string; auth: SingleUserAuth } | undefined;
   /**
    * The kit's sign-in, made for the owner's password. `altod passwd` runs in another process and ends every login and
-   * code: from then on the one made for the old password reads nothing and keeps nothing (store.ts agentRecord).
+   * code: from then on the one made for the old password reads nothing and keeps nothing (agentRecord).
    */
   function auth(): SingleUserAuth {
     const { id, name, password } = store.owner()!;
