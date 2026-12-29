@@ -13,7 +13,7 @@ import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../packages/app-bundle/sr
 import { releaseLess, releaseOf, type Deployed, storedDeployed } from "./deploy";
 import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { fileName } from "../dashboard/src/lib/shown-name";
-import { ROLE_HEADER, isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
+import { ROLE_HEADER, isPlatformHeader } from "../../packages/protocol/src/cloud-headers";
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../../packages/app-bundle/src/swbn/release";
 import { addedHosts, hostsText } from "../../packages/app-bundle/src/swbn/network";
 import { instanceName, type InstanceTarget } from "./routing";

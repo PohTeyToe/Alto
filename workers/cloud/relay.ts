@@ -22,7 +22,7 @@ import { RELAY_LIMITS } from "./relay-client";
 import { loggedAlarm } from "./alarm-error";
 import { randomId, timingSafeEqual } from "./b64";
 import { RelayQueue } from "./relay-queue.ts";
-import { isPlatformHeader, isProxyHeader } from "../dashboard/src/lib/cloud-headers";
+import { isPlatformHeader, isProxyHeader } from "../../packages/protocol/src/cloud-headers";
 import { readJson, readRequestCapped } from "./bodies";
 import { fail, json } from "./answers";
 

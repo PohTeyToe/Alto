@@ -25,7 +25,7 @@ import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
-import { GUEST_ID_HEADER } from "./cloud-headers";
+import { GUEST_ID_HEADER } from "../../../../packages/protocol/src/cloud-headers";
 import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, GuestMake, GuestRefusal } from "./guest-calls";
 import { fileName } from "./shown-name";
 import { forgetLeftDrafts } from "../drafts/drafts-left";

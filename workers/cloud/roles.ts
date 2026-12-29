@@ -19,7 +19,7 @@
 import { appRunner, appStore, storageDid } from "./did-alias";
 import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
-import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
+import { isPlatformHeader } from "../../packages/protocol/src/cloud-headers";
 import { type Call, log } from "./worker";
 import { AI_GATEWAY_PATH, AI_INSTEAD_HEADER, AI_INSTEAD_PATH, OLD_AI_GATEWAY_PATH, ROLES, isRole, lacksHome, mayHoldRole, type RoleName, type RolesState } from "../../packages/app-bundle/src/app-roles";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";

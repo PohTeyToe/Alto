@@ -10,7 +10,7 @@
 import { DBAT_TOKEN_TYPE } from "../cloud/dbat-record";
 import { bearerOf } from "../cloud/routing";
 import { peekTokenType } from "../cloud/token";
-import { SERVER_REDIRECT_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
+import { SERVER_REDIRECT_HEADER, isPlatformHeader } from "../../packages/protocol/src/cloud-headers";
 
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Header names a preflight may ask for: tokens, comma separated. */

@@ -63,7 +63,7 @@ import { attach as attachStatewireNode } from "statewire/node";
 import { unclaimedResponse } from "statewire/host-internal";
 import { createServer, normalizePath } from "vite";
 import { backendReactShim } from "../apps/static-app.vite.ts";
-import { isPlatformHeader } from "../workers/dashboard/src/lib/cloud-headers.ts";
+import { isPlatformHeader } from "../packages/protocol/src/cloud-headers.ts";
 
 const repo = resolve(import.meta.dirname, "..");
 const OWNER = "simon";

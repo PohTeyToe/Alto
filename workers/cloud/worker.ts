@@ -39,7 +39,7 @@ import type { EndedWhy } from "./agent-sessions";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { type Membership } from "./auth";
 import { fetchDidDocument, readCapped } from "../../packages/app-bundle/src/swbn/did-fetch";
-import { isPlatformHeader, isProxyHeader } from "../dashboard/src/lib/cloud-headers";
+import { isPlatformHeader, isProxyHeader } from "../../packages/protocol/src/cloud-headers";
 import { isStorePath } from "../dashboard/store";
 import { MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../../packages/app-bundle/src/swbn/updates";
 import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../dashboard/src/lib/bundle-url";

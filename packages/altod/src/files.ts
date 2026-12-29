@@ -55,7 +55,7 @@ import {
 } from "./store.ts";
 import { scheduleOpenError, scheduleReadFailure } from "./schedule-read.ts";
 import type { NotWoken, WakeDetail } from "./wakes.ts";
-import { isPlatformHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
+import { isPlatformHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
 
 /** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
 export const AGENT_HEADER = "x-alto-agent";

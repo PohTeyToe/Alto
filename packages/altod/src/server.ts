@@ -56,7 +56,7 @@ import {
 } from "./kit.ts";
 import { createSessions } from "./session.ts";
 import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
-import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
+import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
 import { releaseLabel } from "../../app-bundle/src/swbn/release.ts";
 import {
   LinkedBoxDatabase,

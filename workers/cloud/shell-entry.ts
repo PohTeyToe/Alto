@@ -57,7 +57,7 @@ import { STORE_CATALOG } from "./names";
 import { NOT_OFFERED, isOffered } from "./offers";
 import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, overBuilds, platformKeys, safeDecode, shellOrigins } from "./worker";
 import { BUNDLE_MAX_BYTES } from "../../packages/app-bundle/src/swbn/updates";
-import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER, PERSON_HEADER } from "../dashboard/src/lib/cloud-headers";
+import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER, PERSON_HEADER } from "../../packages/protocol/src/cloud-headers";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { guestCookie, guestOf, isGuest } from "./guest-id";
 import { handOverRoute } from "./hand-over";

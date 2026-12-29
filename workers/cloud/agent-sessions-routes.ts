@@ -62,7 +62,7 @@ import { jsonBody, log } from "./worker";
 import { formatSecret } from "./oauth";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { fileAtAddress } from "./drive";
-import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
+import { DESKTOP_APP } from "../../packages/protocol/src/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, aliasFrom, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
 import { askBeside } from "./agent-session";

@@ -117,7 +117,7 @@ import { CLOUD, HOST_RE, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, parseHos
 import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import type { ErrorReport } from "../error-reports";
-import { ROLE_CAP_HEADER, isPlatformHeader } from "../cloud-headers";
+import { ROLE_CAP_HEADER, isPlatformHeader } from "../../../../../packages/protocol/src/cloud-headers";
 import { withKeepalive } from "../keepalive";
 import { ShellError } from "../shell-error";
 

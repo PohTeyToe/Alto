@@ -25,7 +25,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { loggedAlarm } from "./alarm-error";
 import { readJson, readRequestCapped } from "./bodies";
-import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
+import { CLIENT_IP_HEADER } from "../../packages/protocol/src/cloud-headers";
 import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import {
   FILE_ID_BYTES,

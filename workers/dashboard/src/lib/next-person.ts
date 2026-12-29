@@ -7,7 +7,7 @@
 // nobody's either. A page loaded again takes whoever is signed in then for its own, so tabs never reload each other in
 // turn.
 import { accountNow, loadAccount, onAccountChanged } from "./cloud";
-import { PERSON_HEADER } from "./cloud-headers";
+import { PERSON_HEADER } from "../../../../packages/protocol/src/cloud-headers";
 
 /** Whose page this is: the first person known here. */
 let mine: string | undefined;

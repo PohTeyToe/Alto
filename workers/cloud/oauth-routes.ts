@@ -51,7 +51,7 @@ import {
 } from "./oauth";
 import { readJson, readRequestCapped } from "./bodies";
 import { fileAt } from "./drive";
-import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
+import { CLIENT_IP_HEADER } from "../../packages/protocol/src/cloud-headers";
 import {
   AUTHZ_REQUEST_TYPE,
   FILE_TOKEN_TYPE,

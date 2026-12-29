@@ -15,7 +15,7 @@
 //   payloads, so client navigation works between static pages.
 // @alto-os/sdk loads on first use: it reads the document when it starts.
 import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError } from "../../../protocol/src/ai-gateway.ts";
-import { SERVER_REDIRECT_HEADER } from "../../../../workers/dashboard/src/lib/cloud-headers.ts";
+import { SERVER_REDIRECT_HEADER } from "../../../protocol/src/cloud-headers.ts";
 
 const client = () => import("../index.ts");
 
