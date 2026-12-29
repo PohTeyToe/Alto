@@ -51,7 +51,6 @@ import { usePages } from "../header/header-nav";
 import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { useAppActs } from "../../apps/catalog/app-acts";
-import { lineIcon } from "../../components/line-icons";
 import { pickIcons, useIconSet, type Icons } from "../../components/icon-set";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { useHelp } from "../header/help";
@@ -580,11 +579,6 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const { icons, color, failed: noColor } = useIconSet();
   /** A type's icon, or that of one file of it, by its name: in color the ending says more. */
   const typeIcon = (t: FileType, name = t.like) => (icons === "line" || noColor ? t.icon : (color?.fileMark(t.app, name) ?? NO_ICON));
-  /** An app's icon in its row, in a line where that is picked. */
-  const appIcon = (app: AppSummary) => {
-    const line = icons === "line" && lineIcon(app.bundleId);
-    return line ? <KitIcon name={line} /> : <AppIcon name={app.name} icon={app.icon} appKey={app.key} />;
-  };
   /** Whether all of the one list shows. */
   const [listAll, setListAll] = useState(false);
   /** The menu that is open, of which section, and its button. */
@@ -764,7 +758,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   // An app's menu, as Home's has it for one, and its App info.
   const acts = useAppActs(apps, { openApp: openOf, open: (what) => void what().then(goFromHere(), failed), fail: failed });
   const appParts = (app: AppSummary) => ({
-    media: appIcon(app),
+    media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />,
     // Its start page, or the home file it opens on.
     selected: !!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`)),
     // Its home file, else the one opened last, as opening it does.
@@ -773,7 +767,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     end: <More name={app.name}>{acts.items(app)}</More>,
   });
   /** An app that isn't on this device, known by its files alone: a press folds them, and opening one adds it. */
-  const awayParts = (app: AppSummary) => ({ media: appIcon(app), onClick: () => fold(app) });
+  const awayParts = (app: AppSummary) => ({ media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />, onClick: () => fold(app) });
   const appRow = (app: AppSummary) => (
     <SidebarItem key={app.id} {...appParts(app)}>
       <AppName name={app.name} did={app.bundleId} />
@@ -881,7 +875,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     </MenuSub>
   );
   const iconChoice = (
-    <MenuSub icon={PaintBoardIcon} label="Icons">
+    <MenuSub icon={PaintBoardIcon} label="File icons">
       {choices(ICONS, icons, pickIcons)}
     </MenuSub>
   );

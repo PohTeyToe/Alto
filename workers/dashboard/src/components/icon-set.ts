@@ -1,15 +1,15 @@
 // How Alto draws its own apps: in one set in color (./color-icons), everywhere, which loads as Alto starts. The sidebar has
-// a choice of its own, under Icons in its menu and kept on this device: the same set for its apps and files, or "line",
-// each in a gray line.
+// a choice for its files, under File icons in its menu and kept on this device: the same set, or "line", each kind in a
+// gray line.
 import { useSyncExternalStore } from "react";
 
 export type Icons = "line" | "color";
 interface IconSet {
-  /** The sidebar's. */
+  /** The sidebar's files'. */
   icons: Icons;
   /** The set in color, once it is here. */
   color?: typeof import("./color-icons");
-  /** It did not load: apps have their own logos, and the sidebar its lines. */
+  /** It did not load: apps have their own logos, and the sidebar's files their lines. */
   failed?: boolean;
 }
 
