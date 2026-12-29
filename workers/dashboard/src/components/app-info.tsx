@@ -5,7 +5,7 @@
 // where it can run in one, and its code; and what is known of it, a fact a line. Then, where the app has them: what it
 // may use, where its builds come from, and what it offers agents.
 import { createContext, lazy, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { FileName, extOf } from "./file-name";
+import { FileName, extOf, Name } from "./file-name";
 import { LazyPart } from "./error-boundary";
 import { AppIcon } from "./app-icon";
 import { Button, IconButton, ghostButton } from "./button";
@@ -340,7 +340,7 @@ function Author({ app }: { app: AppSummary }) {
   return (
     <SettingsSection name="Author">
       <SettingsRow label="By">
-        <span className="min-w-0 text-end wrap-anywhere">{by.who ?? by.text}</span>
+        <span className="min-w-0 text-end wrap-anywhere">{by.who ? <Name>{by.who}</Name> : by.text}</span>
       </SettingsRow>
       <SettingsRow label="Verified" about={why}>
         {by.check && <VerifiedMark who={by.who!} />}
@@ -1062,7 +1062,7 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
   const from = !answered ? null : live.length > 1 ? (
     <Pick label="From" value={file!.key} choices={live.map((f) => ({ value: f.key, label: f.title }))} onPick={pick} />
   ) : (
-    <small>From {file!.title}</small>
+    <small>From <Name>{file!.title}</Name></small>
   );
   return (
     <div ref={part} className={aboutLists}>

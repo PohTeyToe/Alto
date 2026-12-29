@@ -544,7 +544,7 @@ function SeenByRow({ handle, email }: { handle: string; email: string }) {
       }
     >
       <Avatar label={seen.name ?? handle} image={seen.image} small />
-      <span className={oneLine}>{seen.name ?? `@${handle}`}</span>
+      <span className={oneLine}><Name>{seen.name ?? `@${handle}`}</Name></span>
     </SettingsRow>
   );
 }

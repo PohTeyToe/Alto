@@ -202,7 +202,7 @@ export function AppBar({ app, status, onFiles, onReload, onMenu, menuOpen }: {
   return (
     <>
       <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
-      <span className="dev-name focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:min-w-0 [.dev_&]:h-7 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-sm [.dev_&]:font-book [.dev_&]:overflow-hidden [.dev_&]:text-ellipsis [.dev_&]:whitespace-nowrap [.dev_&]:leading-[28px]">{app.name}</span>
+      <span className="dev-name focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:min-w-0 [.dev_&]:h-7 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-sm [.dev_&]:font-book [.dev_&]:overflow-hidden [.dev_&]:text-ellipsis [.dev_&]:whitespace-nowrap [.dev_&]:leading-[28px]" translate="no">{app.name}</span>
       <span className={devBadge} data-promoted="">Installed</span>
       <span className={devStatus} role="status">
         {status}
@@ -219,7 +219,7 @@ function Name({ app }: { app: DevApp }) {
   const [editing, setEditing] = useState(false);
   if (!editing) {
     return (
-      <button type="button" className="dev-name focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:min-w-0 [.dev_&]:h-7 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-sm [.dev_&]:font-book [.dev_&]:overflow-hidden [.dev_&]:text-ellipsis [.dev_&]:whitespace-nowrap [.dev_&:hover]:bg-accent" title="Rename" onClick={() => setEditing(true)}>
+      <button translate="no" type="button" className="dev-name focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:min-w-0 [.dev_&]:h-7 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-sm [.dev_&]:font-book [.dev_&]:overflow-hidden [.dev_&]:text-ellipsis [.dev_&]:whitespace-nowrap [.dev_&:hover]:bg-accent" title="Rename" onClick={() => setEditing(true)}>
         {app.name}
       </button>
     );
@@ -489,7 +489,7 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
               <Icon name="arrow-right-01" size={14} />
             </span>
             <Icon name={isOpen ? "folder-open" : "folder-01"} />
-            <span>{child.name}</span>
+            <span translate="no">{child.name}</span>
           </button>
         </li>,
         ...(isOpen ? rows(child, depth + 1) : []),

@@ -488,7 +488,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
                 {app?.extension && (
                   // The app's extension, just after the name as typed: the name again, unseen, then the extension, dimmed.
                   <span className="absolute inset-y-0 inset-x-[9px] flex items-center overflow-hidden whitespace-pre pointer-events-none text-kit-ink-2 [&>span]:invisible" aria-hidden>
-                    <span>{keepsNames ? name : appName}</span>.{app.extension}
+                    <span><Name>{keepsNames ? name : appName}</Name></span>.{app.extension}
                   </span>
                 )}
               </span>

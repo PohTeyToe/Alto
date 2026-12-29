@@ -25,6 +25,7 @@ import { openSettings } from "../shell/settings/open";
 import { LIBRARY_PATH } from "../shell/tabs/tab-ids";
 import type { HomeFile } from "../files/listing/entries";
 import { personAt } from "../account/identity/profile";
+import { Name } from "../components/file-name";
 
 /** The most files there are at first, and more with each press of Show more. */
 const FILES = 12;
@@ -35,7 +36,7 @@ export function Person({ handle }: { handle: string }) {
   if (account.status === "signed-out")
     return (
       <div className={shareOpen}>
-        <h2>Sign in to see @{handle}</h2>
+        <h2>Sign in to see <Name>@{handle}</Name></h2>
         <button type="button" onClick={() => signIn()}>
           {signInLabel}
         </button>
@@ -86,7 +87,7 @@ function Page({ handle, me }: { handle: string; me?: string }) {
           <Avatar label={name} image={person?.image} text={initials(person?.name ?? handle)} />
           <div className="flex-1 min-w-40">
             <h1 className="m-0 text-title-lg leading-8 font-medium tracking-[-0.01em] wrap-anywhere" translate="no">{name}</h1>
-            {person?.name && <p className="m-0 text-muted-foreground wrap-anywhere">@{handle}</p>}
+            {person?.name && <p className="m-0 text-muted-foreground wrap-anywhere"><Name>@{handle}</Name></p>}
           </div>
           <div className="flex gap-2">
             {mine && (

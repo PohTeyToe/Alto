@@ -50,6 +50,7 @@ import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../../cloud/agen
 import { newFolderIn, readHosts, type AgentbaseHostView } from "../../agents/sessions/session-client";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
 import { CLOUD_NAME } from "../../lib/live-workers/model";
+import { Name } from "../../components/file-name";
 
 /** An address. As tall as the longest host (253 characters) needs on a small phone: its end, which says whose it is, is never below the fold. */
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[18em] overflow-y-auto";
@@ -456,7 +457,7 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
                 <span className="flex-none inline-flex [--icon:20px] [&_.icon-tile]:rounded-xs">
                   <AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />
                 </span>
-                <span className="min-w-0 truncate">{f.title}</span>
+                <span className="min-w-0 truncate"><Name>{f.title}</Name></span>
                 {f.inside && <span className="flex-none max-w-[40%] ml-auto truncate text-muted-foreground text-caption">{f.inside}</span>}
               </label>
             ))}
@@ -997,7 +998,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             <legend className="mb-1.5 text-muted-foreground">Host</legend>
             {online.map((h) => (
               <label key={h.id}>
-                <input type="radio" name="agent-host" checked={h.id === host} onChange={() => setHost(h.id)} /> {h.name}
+                <input type="radio" name="agent-host" checked={h.id === host} onChange={() => setHost(h.id)} /> <Name>{h.name}</Name>
               </label>
             ))}
           </fieldset>
@@ -1131,7 +1132,7 @@ function AgentAttachDialog({ prompt }: { prompt: AgentAttachPrompt }) {
             <legend className="mb-1.5 text-muted-foreground">Session</legend>
             {prompt.sessions.map((s) => (
               <label key={s.id}>
-                <input type="radio" name="agent-session" checked={s.id === picked} onChange={() => setPicked(s.id)} /> {s.name}
+                <input type="radio" name="agent-session" checked={s.id === picked} onChange={() => setPicked(s.id)} /> <Name>{s.name}</Name>
                 <span className="text-muted-foreground">{s.provider && s.host ? `${s.provider} on ${s.host}${s.state === "offline" ? ", offline" : ""}` : SESSION_STATE[s.state]}</span>
               </label>
             ))}

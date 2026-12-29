@@ -30,6 +30,7 @@ import { showAssistant } from "../../runtime/sandbox/sandbox";
 import { signIn } from "../../account/sign-in/sign-in";
 import { useTabInfo } from "../../shell/tabs/tabs";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
+import { Name } from "../../components/file-name";
 
 /** Keeps `layer` over `slot`, inside its border, until the returned function is called. */
 function follow(slot: HTMLElement, layer: HTMLElement): () => void {
@@ -129,7 +130,7 @@ function LetIn({ file, name, app, sessions }: { file: TabFile; name: string; app
         <Menu label={`Let into ${name}`} anchor={trigger.current} align="end" onClose={() => setPicking(false)}>
           {sessions.map((s) => (
             <MenuItem key={s.id} media={<AgentDots />} description={s.provider && s.host ? `${s.provider} on ${s.host}` : undefined} onClick={() => add(s)}>
-              {s.name}
+              <Name>{s.name}</Name>
             </MenuItem>
           ))}
         </Menu>
@@ -273,7 +274,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
     >
       <div className="assistant-head flex-none flex items-center gap-2 h-12 pl-3 pr-2 [--icon:20px] [box-shadow:inset_0_-1px_var(--border)]">
         {assistant.own ? <AltoFace size={20} /> : app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
-        <span className={`${panelTitle} px-0! flex-1`}>{name}</span>
+        <span className={`${panelTitle} px-0! flex-1`}><Name>{name}</Name></span>
         <HistoryButton
           history={front.history}
           onPick={() => {
