@@ -137,7 +137,7 @@ async function readPaneRecord(id: string): Promise<{
   });
 }
 
-const LiveWorkerOpen = lazy(() => import("./LiveWorkerOpen").then((m) => ({ default: m.LiveWorkerOpen })));
+const LiveWorkerOpen = lazy(() => import("./live-worker-open").then((m) => ({ default: m.LiveWorkerOpen })));
 
 /** The /apps/:id route: selects (or opens) that live file's tab. `id` is a
  * live file id; an app's first live file has the app's id, so links from before

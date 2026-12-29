@@ -73,7 +73,7 @@ function DraftsLeft() {
   const account = useAccount();
   return account.status === "signed-in" && account.guest ? <GuestDrafts /> : null;
 }
-const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
+const DraftBeside = lazy(() => import("./pages/draft-beside").then((m) => ({ default: m.DraftBeside })));
 const StoreInfo = lazy(() => import("./apps/catalog/StoreInfo").then((m) => ({ default: m.StoreInfo })));
 const FilePicker = lazy(() => import("./files/picker/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./files/sharing/ShareSheet").then((m) => ({ default: m.ShareSheet })));
