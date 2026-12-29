@@ -86,16 +86,20 @@ export function guestUnheard(was: GuestFacet | undefined): boolean {
 
 type Exit = { kind: "large"; rows?: number } | { kind: "restarted"; deploy: boolean } | { kind: "unreported" };
 
-/** `version`: the cloud's now. A deploy ends every draft's facet, which is nobody's doing, however many a day has: free, unless the facet had ended itself before. */
+/**
+ * `version`: the cloud's now. What is known comes first: a facet that ended itself did it for a command that needed more,
+ * whatever restarted since. A deploy ends every draft's facet, which is nobody's doing, however many a day has: free.
+ */
 export function guestExit(a: GuestAccount, was: GuestFacet | undefined, overran: number | undefined, version: string | undefined): Exit | undefined {
   if (overran !== undefined) return { kind: "large", rows: Math.max(0, overran - (was?.billed ?? 0)) };
   if (!was) return;
+  if (was.gone === "cut") return { kind: "large" };
   const restarted = was.isolate !== isolate();
   if (restarted) {
-    if (version && was.version && was.version !== version && was.gone !== "cut") return { kind: "restarted", deploy: true };
+    if (version && was.version && was.version !== version) return { kind: "restarted", deploy: true };
     a.restarted = (a.restarted ?? 0) + 1;
     if (a.restarted <= GUEST_COST.losses) return { kind: "restarted", deploy: false };
   }
-  if (was.gone === "cut" || Date.now() - was.at < GUEST_YOUNG_MS) return { kind: "large" };
+  if (Date.now() - was.at < GUEST_YOUNG_MS) return { kind: "large" };
   if (restarted || guestUnheard(was)) return { kind: "unreported" };
 }

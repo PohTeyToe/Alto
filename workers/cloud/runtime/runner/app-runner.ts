@@ -1544,10 +1544,12 @@ export class AppRunner extends DurableObject<Env> {
   }
   /** Counts what requests wrote, which no message tells of: after each, since a facet that ends takes its count with it. How many rows the facet changed. */
   async #guestCounted(ms?: number): Promise<number> {
+    const was = this.#guestAccount()?.facet;
+    const gone = was?.gone && was.nth;
     const counts: [number, number, number, number] = await this.#asked((facet) => facet.__altoBilled(), ms);
-    // It answers, so it is still there.
+    // Asked after it was taken for gone, it answers: it is still there, whatever the app's error said.
     const a = this.#guestAccount();
-    if (a?.facet?.gone === "failed") {
+    if (gone && a?.facet?.nth === gone) {
       delete a.facet.gone;
       this.#kv.put("guest-account", a);
     }
