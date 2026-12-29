@@ -34,7 +34,7 @@ import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, deviceHeaders, unstoppable } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { defaultCredentialsFile } from "aui-auth/cli";
-import { Refused, hostOrigin, personalSignIn, type Out } from "./host.ts";
+import { Refused, answerOf, hostOrigin, personalSignIn, type Out } from "./host.ts";
 import { signedInSite } from "./site.ts";
 
 const ROUTE = "/api/cloud/cli/agents";
@@ -48,16 +48,6 @@ const ID = /^as_[A-Za-z0-9_-]{22}$/;
 type Grant = { url: string; refresh: string; tokenEndpoint?: string; access?: string; expiresAt?: number };
 const grantsFile = () => join(configDir(), "agent-sessions.json");
 const grants = () => readJson<Record<string, Grant>>(grantsFile(), {});
-
-async function answerOf(host: string, res: Response): Promise<any> {
-  const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
-  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: alto login ${host}`);
-  if (!res.ok) {
-    const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
-    throw new Refused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`, res.status);
-  }
-  return answer;
-}
 
 /** Where `alto session` talks: the Alto site (`personal` false), or a personal host that runs agent sessions. */
 type Place = { host: string; personal: boolean };

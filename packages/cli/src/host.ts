@@ -102,6 +102,17 @@ export class Refused extends Error {
  */
 export const refusedByCaller = (e: Refused) => e.status !== undefined && callersMistake(e.status, !e.code.startsWith("http-"));
 
+/** A drive, file or session response, or the reason it was refused. */
+export async function answerOf(host: string, res: Response): Promise<unknown> {
+  const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
+  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: alto login ${host}`);
+  if (!res.ok) {
+    const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
+    throw new Refused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`, res.status);
+  }
+  return answer;
+}
+
 type HostApp = { did: string; version?: string; build?: number; classes: string[]; home?: true };
 
 /** An app's short name, from its DID: `did:web:…:apps:bakeoff` → bakeoff. */
