@@ -6,13 +6,16 @@ import { backendApp } from "../../runtime/backend/app";
 import { listLiveWorkers, listTrash, type TrashEntry } from "../../runtime/live-workers/listing";
 import { loadAccount } from "../../account/session";
 import { claimFiles } from "../livefile/records";
-import { noteHostApps } from "../livefile/hosts";
+import { noteHostApps, rememberHome } from "../livefile/hosts";
 import { withoutTryFiles } from "../../lib/try-list";
 import type { FileHost } from "../location";
 import type { HostName, HostFolder } from "./entries";
 import { rememberTrash } from "../trash/entries";
-import { appIn, cloudTreeSoFar, type CloudTrashed, type CloudTreeSoFar, type TrashedSession } from "./cloud-tree";
+import { appIn, cloudTreeSoFar, filesOfApp, type CloudTrashed, type CloudTreeSoFar, type TrashedSession } from "./cloud-tree";
 import { cloudTreeDrops } from "./cloud-cache";
+
+/** An app's file in Trash, by its store or by the tree, which leaves out its class. */
+type Trashed = Omit<TrashEntry, "name">;
 
 /** One host's part of a listing, or the cloud's. `unread`: it couldn't be asked, so an empty list says nothing. */
 export interface Listed {
@@ -23,7 +26,7 @@ export interface Listed {
   host: FileHost;
 }
 export interface CloudListed extends Listed {
-  trash: (readonly [string, TrashEntry[]])[];
+  trash: (readonly [string, Trashed[]])[];
   trashElsewhere: CloudTrashed[];
   sessions: TrashedSession[] | null;
   folders: HostFolder[];
@@ -51,7 +54,7 @@ const NO_TREE: CloudTreeSoFar = { files: [], folders: [], trash: [], sessions: [
  */
 export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | undefined; answer: Promise<CloudListed> } {
   const installed = new Set(apps.map((a) => a.bundleId));
-  const own = new Map<string, { entries: LiveWorkerEntry[]; trash: TrashEntry[]; unread: boolean }>();
+  const own = new Map<string, { entries: LiveWorkerEntry[]; trash: Trashed[]; unread: boolean }>();
   let tree: () => CloudTreeSoFar | undefined = () => undefined;
   /** The sign-in couldn't be read. */
   let unknown = false;
@@ -65,7 +68,7 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
     const late = new Set(over ? [] : said.waiting);
     const silent = new Set([...said.silent, ...(over ? said.waiting : [])]);
     const actors: [string, LiveWorkerEntry[]][] = [];
-    const trash: [string, TrashEntry[]][] = [];
+    const trash: [string, Trashed[]][] = [];
     /** Files, and apps by the DID the tree has them by, of apps here that aren't in: never shown as an app's that isn't here. */
     const heldIds = new Set<string>();
     const heldApps = new Set<string>();
@@ -103,21 +106,37 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
       host: CLOUD,
     };
   };
+  const reading = loadAccount()
+    .catch(() => ({ status: "unavailable" as const, unreachable: true as const }))
+    .then((account) => {
+      if (account.status !== "signed-in") {
+        unknown = account.status === "unavailable" && !!account.unreachable;
+        tree = () => NO_TREE;
+        return undefined;
+      }
+      listedTo = account.user.id;
+      const read = cloudTreeSoFar(account.user.id, got);
+      tree = read.now;
+      return read;
+    });
+  /** What the tree says of an app that is in it: the same as its store would, asked by itself. Undefined where that has to be asked. */
+  const inTree = async (did: string) => {
+    const has = filesOfApp(did);
+    const said = await (await reading)?.enough((t) => has(t) || t.silent.has(appIn(t, did) ?? "")).catch(() => undefined);
+    const as = said && appIn(said, did);
+    if (!as || !has(said)) return undefined;
+    return { entries: withoutTryFiles(said.files.filter((f) => f.app.did === as)), trash: said.trash.filter((t) => t.app.did === as) };
+  };
   const answer = Promise.all([
-    loadAccount()
-      .catch(() => ({ status: "unavailable" as const, unreachable: true as const }))
-      .then(async (account) => {
-        if (account.status !== "signed-in") {
-          unknown = account.status === "unavailable" && !!account.unreachable;
-          tree = () => NO_TREE;
-          return;
-        }
-        listedTo = account.user.id;
-        const read = cloudTreeSoFar(account.user.id, got);
-        tree = read.now;
-        await read.whole.catch(() => {});
-      }),
+    reading.then((read) => read?.whole.catch(() => {})),
     eachApp(apps, async (a, full) => {
+      const there = full && (await inTree(a.bundleId));
+      if (there) {
+        own.set(a.id, { ...there, unread: false });
+        void rememberHome(a.bundleId, CLOUD, there.entries.find((e) => e.home)?.id).catch(() => {});
+        return got?.();
+      }
+      // One the tree doesn't have is asked for by itself: that also has the cloud note it, for the tree to have it from then on.
       const [listed, trash] = full ? await Promise.all([listLiveWorkers(full, []), listTrash(full)]) : [{ entries: [], missing: [] }, []];
       own.set(a.id, { entries: listed.entries, trash: trash ?? [], unread: listed.missing.length > 0 || !trash });
       got?.();

@@ -133,11 +133,11 @@ function startTree(user: string): TreeRead {
   return read;
 }
 
-/** The person's tree as it comes: `now()` is undefined until the folders are in, `got` hears of each part, and `whole` settles once every app is in. */
-export function cloudTreeSoFar(user: string, got?: () => void): { now(): CloudTreeSoFar | undefined; whole: Promise<unknown> } {
+/** The person's tree as it comes: `now()` is undefined until the folders are in, `got` hears of each part, `enough` answers it once it has that, and `whole` settles once every app is in. */
+export function cloudTreeSoFar(user: string, got?: () => void): { now(): CloudTreeSoFar | undefined; whole: Promise<unknown>; enough(enough: Enough): Promise<CloudTreeSoFar | undefined> } {
   const read = cachedTree(user, startTree);
   if (got && read.at === undefined) read.heard.add(got);
-  return { now: () => read.now, whole: read.whole };
+  return { now: () => read.now, whole: read.whole, enough: (enough) => waitForTree(read, enough).then(() => read.now) };
 }
 
 /** What of the tree a caller needs, so that it doesn't wait for the other apps' stores. */
