@@ -1,4 +1,9 @@
-export const USAGE =
+import { DEV_COMMANDS } from "../src/dev-tool.ts";
+
+/** What `--version` printed when these commands were a script of their own (scripts/alto.mjs): Alto's version. */
+const CLI_VERSION = "0.0.1";
+
+const USAGE =
   "usage:\n" +
   "  alto push <dir|file.wbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
   "             [--url <alto-url>] [--token <token>] [--no-build]\n" +
@@ -49,7 +54,7 @@ export const USAGE =
   "  build: alto.build in the manifest, one number per bundle. alto.minimumBuild (1 up to the build) is the\n" +
   "         oldest build a copy that ran this one may go back to";
 
-export function usage(code = 1) {
+function usage(code = 1) {
   console.error(USAGE);
   process.exit(code);
 }
@@ -71,7 +76,7 @@ export function misuse(why, cmd) {
   process.exit(1);
 }
 
-export function parseArgs(argv, cmd) {
+function parseArgs(argv, cmd) {
   const out = { _: [], build: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -94,4 +99,24 @@ export function parseArgs(argv, cmd) {
     } else out._.push(a);
   }
   return out;
+}
+
+export function developerCommands(handlers) {
+  const named = new Set([...USAGE.matchAll(/^  alto ([a-z][a-z0-9-]*) /gm)].map((m) => m[1]));
+  for (const cmd of new Set([...DEV_COMMANDS.keys(), ...named, ...Object.keys(handlers)])) {
+    if (!DEV_COMMANDS.has(cmd) || !named.has(cmd) || !Object.hasOwn(handlers, cmd)) throw new Error(`alto ${cmd} needs a name in dev-tool.ts, a usage line and a handler.`);
+  }
+  return async function devCommand([cmd, ...rest]) {
+    if (cmd === "--version" || cmd === "version") {
+      console.log(CLI_VERSION);
+      process.exit(0);
+    }
+    const opts = parseArgs(rest, cmd);
+    const command = DEV_COMMANDS.get(cmd);
+    if (command && (opts._.length === 1 || (command.optionalTarget && !opts._.length))) {
+      const run = handlers[cmd];
+      await run(opts._[0], opts);
+    } else if (!USAGE.includes(`  alto ${cmd} `)) usage();
+    else misuse(`${cmd} takes ${command?.optionalTarget ? "at most one argument" : "one argument"}, not ${opts._.length}.`, cmd);
+  };
 }

@@ -35,7 +35,7 @@ import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
 import { bundleModulesError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../app-bundle/src/swbn/platform-key.ts";
 import { MINT_HOST, MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
-import { USAGE, misuse, parseArgs, usage } from "./arguments.mjs";
+import { developerCommands, misuse } from "./arguments.mjs";
 import { gitCredential } from "./git-credential.mjs";
 import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser, sameSecret } from "./loopback.mjs";
 import { readJson, writePrivate } from "./private-files.mjs";
@@ -63,9 +63,6 @@ const repo = (() => {
 const typedIn = process.env.INIT_CWD ?? process.cwd();
 /** A path argument, as typed in that folder. */
 const pathArg = (path) => resolve(typedIn, path);
-/** What `--version` printed when these commands were a script of their own (scripts/alto.mjs): Alto's version. */
-const CLI_VERSION = "0.0.1";
-
 /** Set by `alto dev`: errors throw (and the watch goes on) instead of exiting. */
 let keepAlive = false;
 
@@ -1448,29 +1445,17 @@ function gitSetup(target) {
   for (const origin of old ? [OLD_SITE, DEFAULT_SITE] : [target ?? siteOf()]) gitSetupFor(origin.replace(/\/+$/, ""));
 }
 
-/**
- * One developer command, as `alto <command> …` runs it: argv is the command and its arguments. A command that fails
- * exits the process (die, usage); `alto dev` keeps it running.
- */
-export async function devCommand(argv) {
-  const [cmd, ...rest] = argv;
-  if (cmd === "--version" || cmd === "version") {
-    console.log(CLI_VERSION);
-    process.exit(0);
-  }
-  const opts = parseArgs(rest, cmd);
-  if (cmd === "push" && opts._.length === 1) await push(opts._[0], opts);
-  else if (cmd === "dev" && opts._.length === 1) await dev(opts._[0], opts);
-  else if (cmd === "sign" && opts._.length === 1) await sign(opts._[0], opts);
-  else if (cmd === "pack" && opts._.length === 1) await packCmd(opts._[0], opts);
-  else if (cmd === "publish" && opts._.length === 1) await publish(opts._[0], opts);
-  else if (cmd === "promote" && opts._.length === 1) await promote(opts._[0], opts);
-  else if (cmd === "prune" && opts._.length === 1) prune(opts._[0], opts);
-  else if (cmd === "keygen" && opts._.length <= 1) keygen(opts._[0], opts);
-  else if (cmd === "origin" && opts._.length === 1) await origin(opts._[0], opts);
-  else if (cmd === "secrets" && opts._.length === 1) await secrets(opts._[0], opts);
-  else if (cmd === "git-credential" && opts._.length === 1) await gitCredential(opts._[0], opts);
-  else if (cmd === "git-setup" && opts._.length <= 1) gitSetup(opts._[0]);
-  else if (!USAGE.includes(`  alto ${cmd} `)) usage();
-  else misuse(`${cmd} takes ${cmd === "keygen" || cmd === "git-setup" ? "at most one argument" : "one argument"}, not ${opts._.length}.`, cmd);
-}
+export const devCommand = developerCommands({
+  push,
+  dev,
+  sign,
+  pack: packCmd,
+  publish,
+  promote,
+  prune,
+  keygen,
+  origin,
+  secrets,
+  "git-credential": gitCredential,
+  "git-setup": gitSetup,
+});

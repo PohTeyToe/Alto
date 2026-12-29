@@ -278,7 +278,7 @@ async function afterAttach(code: number, io: Out, command = "attach"): Promise<n
 }
 
 /** Names the CLI keeps for itself: never a file's command. */
-const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS, "host", "hosts", "drive", "session", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair", "headers"]);
+const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS.keys(), "host", "hosts", "drive", "session", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair", "headers"]);
 
 /**
  * `alto attach <url>` for a file that isn't a board: its surface (GET <file>/agent), kept in files.json by its
