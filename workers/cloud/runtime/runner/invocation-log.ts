@@ -4,7 +4,7 @@
 // A schedule's delivery gets an `app-schedule` line from much less on (scheduleLine).
 // This file alone decides which invocations get those lines: the Tail logs whatever the two return.
 
-import { OBJECT_GONE } from "./runner-reset";
+import { CONNECTION_LOST, OBJECT_GONE } from "./runner-reset";
 
 /** The parts of a Workers trace item this reads. */
 export interface TracedInvocation {
@@ -19,26 +19,19 @@ export interface TracedInvocation {
 const LOGGED_OUTCOMES = new Set(["exceededCpu", "exceededMemory", "exception"]);
 
 /**
- * What the runtime throws in an invocation whose answer's reader went away: an event stream's client left (a page closed,
- * a CLI stopped, a deploy or restart cut the connection). Workers fails the invocation with it in production: the
- * body's pump meets a write to a reader that disconnected, and fails with that after cancelling the app's stream. In
- * wrangler dev the pump is dropped instead, and the invocation ends fine (ER-3342). Workers throws the same message when
- * one of the app's own subrequests loses its connection (an upstream stream it pipes, say an LLM's through the gateway),
- * and the two can't be told apart here.
- */
-export const READER_GONE = "Network connection lost.";
-
-/**
- * Whether `e` is an event stream (the request asked for text/event-stream) that ended only with READER_GONE, or because
- * the Durable Object it ran in shut down (OBJECT_GONE: a deploy or an eviction; its client reconnects to the new
- * instance, ER-3449): most often its client left, so the Tail logs it as an `app-stream-closed` line (info in error
- * reports, counted per app) instead of an app-exception, which keeps an upstream that keeps dropping in sight. Any
- * other exception, or these on any other request, stays an error.
+ * An event stream (the request asked for text/event-stream) ended only with CONNECTION_LOST or OBJECT_GONE.
+ * The Tail counts it per app as an `app-stream-closed` line at info level. Other exceptions and requests stay errors.
+ *
+ * When a page closes or a CLI stops, the next write to the disconnected reader cancels the app's stream and fails
+ * the invocation with CONNECTION_LOST. In wrangler dev the pump is dropped and the invocation ends fine (ER-3342).
+ * An upstream stream the app pipes, such as an LLM's through the gateway, can fail with the same message. Counting
+ * these keeps a dropping upstream in sight. A deploy or eviction can also cut the stream with OBJECT_GONE as the
+ * Durable Object shuts down. Its client reconnects to the new instance (ER-3449).
  */
 export function readerGone(e: TracedInvocation & { exceptions?: { message?: string }[] }): boolean {
   const headers = (e.event as { request?: { headers?: Record<string, unknown> } } | null | undefined)?.request?.headers;
   const accept = headers?.accept;
-  return typeof accept === "string" && accept.includes("text/event-stream") && !!e.exceptions?.length && e.exceptions.every((x) => x.message === READER_GONE || !!x.message?.includes(OBJECT_GONE));
+  return typeof accept === "string" && accept.includes("text/event-stream") && !!e.exceptions?.length && e.exceptions.every((x) => x.message === CONNECTION_LOST || !!x.message?.includes(OBJECT_GONE));
 }
 
 /** The path a traced invocation answered (no query: it may carry tokens), or the RPC method it ran. */
