@@ -5,13 +5,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { FileName } from "../components/FileName";
-import { IconButton } from "../components/Button";
+import { FileName } from "../../components/FileName";
+import { IconButton } from "../../components/Button";
 import { FoundPreview } from "./FoundPreview";
-import { Icon } from "../components/Icon";
-import { useIsMobile } from "../components/Panels";
-import { useFiles } from "../files/use-files";
-import { openMore } from "../lib/more";
+import { Icon } from "../../components/Icon";
+import { useIsMobile } from "../../components/Panels";
+import { useFiles } from "../../files/use-files";
+import { openMore } from "../../lib/more";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "./results";
 
 function useSearch(query: string, done: (to: Where) => void) {

@@ -28,7 +28,7 @@ import { ConfirmDialog } from "./HomeSheets";
 import { Icon, type IconName } from "./Icon";
 import { Menu, MenuItem, MenuSeparator } from "./Menu";
 import { UnderPanel, useIsMobile } from "./Panels";
-import type { Where } from "../search/results";
+import type { Where } from "../shell/search/results";
 import { useHomeDrag } from "./useHomeDrag";
 import { barFocus, barInPanel, flatBar, floatBar, iconLift, switchToggle } from "./looks";
 import { Tooltip } from "./Tooltip";

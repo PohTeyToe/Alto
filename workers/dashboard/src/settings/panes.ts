@@ -16,7 +16,7 @@ export type SettingsPane = (typeof panes)[number]["id"];
 /** A pane, or something in one (`within`, the pane's name). */
 export type SettingsFind = { key: string; pane: SettingsPane; name: string; icon: IconName; within?: string };
 
-/** Everything Settings' own field finds, and Search's (search/results.tsx): each pane, then what is in it. */
+/** Everything Settings' own field finds, and Search's (shell/search/results.tsx): each pane, then what is in it. */
 export const SETTINGS_FINDS: SettingsFind[] = panes.flatMap((p): SettingsFind[] => {
   if (p.id === "notifications" && !PUSH_READY) return [];
   return [

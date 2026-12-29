@@ -1,10 +1,10 @@
 // The right side of Search (QuickOpen.tsx): the row the pointer or the keys are on, large, with what it is and what Enter does.
 // An app's picture from Explore, a file itself, live and only to see, or a page of the shell's as it is; of anything else its icon.
 import { useEffect, useState } from "react";
-import { FileName } from "../components/FileName";
-import { picture } from "../../explore/picture";
+import { FileName } from "../../components/FileName";
+import { picture } from "../../../explore/picture";
 import { HitIcon, type Hit } from "./results";
-import { IconPicture, LiveFile, PagePicture } from "../components/RowPicture";
+import { IconPicture, LiveFile, PagePicture } from "../../components/RowPicture";
 
 /** How long a row is the one before its page is drawn or its file runs: one passed by isn't. */
 const REST_MS = 200;
