@@ -29,7 +29,8 @@
 import "../shared/buffer";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite } from "@alto-os/sdk/statewire";
-import { leanCommit, MovedError, OID, RefClash, Repo as GitRepo, StoreFull, type Author, type Changes } from "../shared/git";
+import { MovedError, OID, RefClash, Repo as GitRepo, StoreFull, type Author, type Changes } from "../shared/git";
+import { leanCommit } from "../shared/history";
 import { unframeFiles } from "../shared/batch";
 import { bundleHead } from "../shared/bundle";
 import { sqlAnswers } from "./answers";

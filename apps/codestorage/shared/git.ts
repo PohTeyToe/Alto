@@ -32,7 +32,6 @@ import type { PackEntries } from "./pack-index";
 import { GITDIR, RefClash, validRef } from "./refs";
 import { readTree, treeBytes, unsafeName } from "./tree";
 
-export { leanCommit } from "./history";
 export type { ObjectType };
 export { GITDIR, RefClash, StoreFull, TooManyRefs } from "./refs";
 

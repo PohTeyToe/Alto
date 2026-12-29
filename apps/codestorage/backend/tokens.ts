@@ -2,6 +2,7 @@
 // stored as SHA-256 hashes, shown once, work only in the file that made them (a
 // duplicate copies the rows, not the file id, so none work there), and are gone
 // when revoked or when their person loses access (onAccess).
+import { hexOf } from "../shared/hex";
 import { error, json } from "./reply";
 import type { Sql } from "./sqlfs";
 
@@ -29,8 +30,10 @@ export interface Members {
 const TOKEN_PREFIX = "csg_";
 export const CANT_PUSH = "You can fetch from this repository, not push to it.";
 
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-const sha256 = async (text: string) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+const sha256 = async (text: string) => {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return hexOf(digest, 0, digest.byteLength);
+};
 const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 /** The password of an HTTP Basic credential (git sends the token there; any user name). */
