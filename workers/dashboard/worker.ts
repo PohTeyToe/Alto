@@ -189,13 +189,13 @@ function fromBrowser(request: Request, cookie = true): boolean {
 /** App origins. */
 const APPS_SRC = "https://*.apps.auiusercontent.com";
 
-/** Runs a call to accounts, or for this origin's proof, and logs which one it was and how long it took: no address, person or token. */
-async function timed<T>(call: string, run: () => Promise<T>): Promise<T> {
+/** Runs a call a sign-in waits for (accounts, this origin's proof, the renewal record) and logs which one it was and how long it took: no address, person or token. */
+async function timed<T>(step: string, run: () => Promise<T>): Promise<T> {
   const at = Date.now();
   try {
     return await run();
   } finally {
-    console.log(JSON.stringify({ src: "alto", event: "accounts-call", call, ms: Date.now() - at }));
+    console.log(JSON.stringify({ src: "alto", event: "sign-in-step", step, ms: Date.now() - at }));
   }
 }
 
@@ -289,9 +289,9 @@ function names(request: Request, env: Env): TokenNames {
 function renewals(env: Env): RenewalStore {
   const cloud = env.CLOUD;
   return {
-    get: async (id) => (cloud ? cloud.renewalGet(id) : null),
+    get: async (id) => (cloud ? timed("record-read", () => cloud.renewalGet(id)) : null),
     put: async (id, value) => {
-      if (cloud) await cloud.renewalPut(id, value);
+      if (cloud) await timed("record-write", () => cloud.renewalPut(id, value));
     },
   };
 }
