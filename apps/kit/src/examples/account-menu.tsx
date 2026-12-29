@@ -15,7 +15,7 @@ export default function Account() {
           <Item icon={SentIcon} onSelect={go}>Invite a friend</Item>
           <Item icon={PaintBoardIcon} onSelect={go}>Personalization</Item>
           <Item icon={UserCircleIcon} onSelect={go}>Profile</Item>
-          <Item icon={Settings01Icon} shortcut="⌘," onSelect={go}>Settings</Item>
+          <Item icon={Settings01Icon} shortcut="mod+," onSelect={go}>Settings</Item>
           <Line />
           <Sub icon={LifebuoyIcon} label="Help" width={256}>
             <MenuNews
@@ -30,7 +30,7 @@ export default function Account() {
             <Line />
             <Item icon={SmartPhone01Icon} onSelect={go}>Set up your phone</Item>
             <Item icon={SlackLogo} onSelect={go}>Set up Slack</Item>
-            <Item icon={KeyboardIcon} shortcut="⌘/" onSelect={go}>Keyboard shortcuts</Item>
+            <Item icon={KeyboardIcon} shortcut="mod+/" onSelect={go}>Keyboard shortcuts</Item>
             <Item icon={BookOpen01Icon} end={web} onSelect={go}>Guide</Item>
             <Item icon={SquareLock02Icon} end={<Icon name={LinkSquare02Icon} />} onSelect={go}>Privacy</Item>
           </Sub>
