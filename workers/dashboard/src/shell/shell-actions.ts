@@ -49,8 +49,10 @@ const FILES_DO_ACTIONS = new Set(["delete", "fork", "share", "new"]);
  * so an app can't bury the person in them. alto:open-settings, alto:connections' add and alto:open-external
  * (sandbox-frame.ts) count too; reads, quiet requests and the Files app's files-open-in don't.
  */
-export const isShellAction = (msg: { type?: unknown; op?: unknown }): boolean =>
-  !!sdkRequest(String(msg.type))?.shellAction || (msg.type === "alto:files-do" && FILES_DO_ACTIONS.has(String(msg.op)));
+export const isShellAction = (msg: { type?: unknown; op?: unknown }): boolean => {
+  const shows = sdkRequest(String(msg.type))?.shellAction;
+  return shows === "always" || (shows === "when it asks" && FILES_DO_ACTIONS.has(String(msg.op)));
+};
 const SHELL_ACTIONS_MAX = 5;
 const SHELL_ACTION_WINDOW_MS = 10_000;
 const shellActionTimes = new Map<string, number[]>();
