@@ -1,5 +1,5 @@
-// Alto for Mac's page (alto-for-mac.tsx), as a page of its own beside the landing page's (explore/mac.html), with its words in for
-// whoever reads it without running scripts, and its picture for a link to it (words.ts).
+// Alto for Mac's page, as a page of its own beside the landing page's (explore/mac.html), with its words in for
+// whoever reads it without running scripts, and its picture for a link to it.
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
 import { MAC_NEEDS, MAC_NOTE, MAC_TEXT, MAC_TITLE } from "./mac-words.ts";

@@ -1,7 +1,7 @@
 // Alternative names people use for a page or a task. Explore can use these without loading the articles.
 // A #heading points the docs search to the step that answers the question.
 // A term of one word matches longer queries with that word too: "tokens" would take "oauth tokens" along.
-// Another spelling of a word ("e-mail") goes in doc-matches.ts normalize().
+// Another spelling of a word ("e-mail") goes in the matcher's normalize().
 export const docTerms: Record<string, string[]> = {
   "what-is-alto": ["alto", "overview", "browser desktop", "operating system", "replace Windows"],
   "what-is-alto#keep-your-work": ["quit Safari", "close Safari"],
@@ -169,7 +169,7 @@ export const keywordsFor = (slug: string) => byPage[slug] ?? [];
 
 /**
  * What someone can ask to be rid of ("delete this app"), and the section that says how. The thing named decides, before
- * any other word: instructions for another one can cost more than was meant (doc-matches.ts removalOf).
+ * any other word: instructions for another one can cost more than was meant (removalOf).
  */
 export const removals: Record<string, string> = {
   "apps#hide-or-remove-an-app": "app application",
@@ -185,5 +185,5 @@ export const removals: Record<string, string> = {
   "your-data#close-your-account": "account",
 };
 
-/** People the guides call "someone": those of their examples, and these. A word the guides don't have at all can be one too (doc-matches.ts withSomeone). */
+/** People the guides call "someone": those of their examples, and these. A word the guides don't have at all can be one too (withSomeone). */
 export const people = "jo sam ada boss manager colleague coworker teammate student".split(" ");

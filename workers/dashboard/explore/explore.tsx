@@ -59,11 +59,11 @@ const examples = docs.filter((d) => d.category === "examples").map(guideRow);
 const HOME = "/";
 
 /**
- * As a page of Alto's shell (../src/pages/explore.tsx), which has the bar, who is signed in and the theme: no bar of its
+ * As a page of Alto's shell, which has the bar, who is signed in and the theme: no bar of its
  * own, and its links go to the shell's pages without a page load.
  */
 export interface InShell {
-  /** Its address, one of its own pages' (pages.ts). */
+  /** Its address, one of its own pages'. */
   path: string;
   /** Whether the reader was opened by an in-app navigation. The shell remounts this page on leaving Explore. */
   fromLink: boolean;
@@ -92,7 +92,7 @@ export interface InShell {
   menu?: AppMenu;
 }
 
-/** The apps that work signed out (src/apps/catalog/public-apps.ts). */
+/** The apps that work signed out. */
 export const GUEST_APPS = new Set<string>(FOR_GUESTS.map((a) => a.id));
 
 export function Explore({ shell }: { shell?: InShell }) {
@@ -106,7 +106,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   const pictured = useContext(Pictured);
   /**
    * Home for a member (the shell's page alone has one), else sign-in, which comes back to Home. The sign-in drops a
-   * #fragment (a link's key), so it is kept for the shell to put back as it starts (src/account/sign-in/sign-in.ts).
+   * #fragment (a link's key), so it is kept for the shell to put back as it starts.
    */
   function open(app?: App) {
     // In the shell, signed in: the app is added right here, and one that is here opens.
@@ -128,7 +128,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   const adding = (app: App) => shell?.adding(app) === true;
   const [ownDark, setDark] = useState(() => !shell && theme() === "dark");
   const dark = shell ? shell.dark : ownDark;
-  // Which of the page's own pages this is (pages.ts), and which page of the docs.
+  // Which of the page's own pages this is, and which page of the docs.
   // A search can take the reader to a new section of the same article. pushState doesn't fire
   // hashchange, so keep the whole address for links that follow the current section.
   const [ownLocation, setOwnLocation] = useState(() => new URL(location.href));
@@ -153,7 +153,7 @@ export function Explore({ shell }: { shell?: InShell }) {
     setOwnLocation(new URL(location.href));
     if (!location.hash) scrollTo({ top: 0, behavior: "instant" });
   };
-  // Back on one of them. In the shell its page does this (src/pages/explore.tsx), as it is what scrolls.
+  // Back on one of them. In the shell its page does this, as it is what scrolls.
   useLayoutEffect(() => {
     if (!shell) places.current?.goToPlace();
   }, [path, shell, places]);

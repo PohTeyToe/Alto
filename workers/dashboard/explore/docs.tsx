@@ -183,7 +183,7 @@ function Outline({ doc, drawn, children }: { doc: Doc; drawn: boolean; children?
     const page = main ?? document.documentElement;
     const scroller = main ?? window;
     const update = () => {
-      // A few pixels under where a link to a heading puts it (docs.css), which the phone's status bar and its row move.
+      // A few pixels under where a link to a heading puts it, which the phone's status bar and its row move.
       const line = (main?.getBoundingClientRect().top ?? 0) + parseFloat(getComputedStyle(headings[0]).scrollMarginTop) + 8;
       // Several short sections can land at the very same scroll position. Keep the one the reader chose.
       if (page.scrollHeight - page.clientHeight - page.scrollTop <= 1) {
@@ -220,7 +220,7 @@ function Outline({ doc, drawn, children }: { doc: Doc; drawn: boolean; children?
 }
 
 /**
- * Where there is no room beside the article (docs.css): a row over its top once its title has scrolled away, with the
+ * Where there is no room beside the article: a row over its top once its title has scrolled away, with the
  * title, which opens its headings, and search. In a low window it makes way while the page scrolls down.
  */
 function ReadingRow({ doc, drawn, onSearch }: { doc: Doc; drawn: boolean; onSearch: () => void }) {

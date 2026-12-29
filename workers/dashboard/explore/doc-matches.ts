@@ -277,7 +277,7 @@ function resultsByName(query: string, index: Index, unbracketed = false): Match[
   for (const p of index.passages) {
     const text = unbracketed ? p.code : ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
     let score = 0;
-    // The guides, a mention in the reference, the method's own row, a section doc-terms.ts names it for. Close enough
+    // The guides, a mention in the reference, the method's own row, a section docTerms names it for. Close enough
     // for the other words to pick a section of the reference, too far for them to bring a guide before it.
     for (const { has, row, term } of patterns) if (has.test(text)) score += p.doc.category !== "api" ? 10 : p.terms.includes(term) ? 64 : row.test(text) ? 60 : 52;
     if (!score) continue;

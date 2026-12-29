@@ -799,7 +799,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px 14px;
-    /* After the shell's first buttons, where they lie over the page (layout.tsx --nav-room). */
+    /* After the shell's first buttons, where they lie over the page (--nav-room). */
     padding-left: max(0px, calc(var(--nav-room, 0px) - 14px));
   }
   .ex-chapters .ex-docs-back {

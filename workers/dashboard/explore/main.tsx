@@ -33,7 +33,7 @@ onChunkFailed(async (error) => {
 });
 // An installed app that came back from signing in through Safari, started over here (members-only's guest Home): back to paste its code.
 resumeHandoff();
-// The scrollbar's width, which the page keeps as room while a dialog holds it still (explore.css html:has).
+// The scrollbar's width, which the page keeps as room while a dialog holds it still (html:has).
 document.documentElement.style.setProperty("--scrollbar", `${innerWidth - document.documentElement.clientWidth}px`);
 
 watchTranslation();

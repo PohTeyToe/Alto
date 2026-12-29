@@ -1,4 +1,4 @@
-// The installed app's sign-in hand-off pages' one script (workers/dashboard/handoff.ts HANDOFF_SCRIPT), built with the
+// The installed app's sign-in hand-off pages' one script (HANDOFF_SCRIPT), built with the
 // landing page. Safari's page: Copy puts its code on the clipboard. The app's page: Paste (where the browser can read
 // the clipboard) puts the code in and signs in.
 // The browser's page of Alto Desktop's hand-off goes back to the app with the code by itself, once, and shows it to copy

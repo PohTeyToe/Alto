@@ -1,8 +1,8 @@
 /* The page's own layout. Everything else is the design system's (./ds). */
-/* Light unless the theme button says dark (dark.css). */
+/* Light unless the theme button says dark. */
 :root {
   color-scheme: light;
-  /* Selected text, as the shell has it (../src/tailwind.css --selection): a wash of blue, so the text under it keeps its colour. */
+  /* Selected text, as the shell has it (--selection): a wash of blue, so the text under it keeps its colour. */
   --selection: color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent);
 }
 ::selection {
@@ -68,7 +68,7 @@ main {
   flex-wrap: wrap;
   gap: 0 var(--space-16);
 }
-/* The privacy policy and the terms, in the page (legal.ts): one column to read. */
+/* The privacy policy and the terms, in the page: one column to read. */
 .ex-legal {
   box-sizing: border-box;
   width: 100%;
@@ -146,7 +146,7 @@ main {
   }
 }
 
-/* The directory (apps.tsx), in the design system's Explore layout: a head with search, then sections of catalog rows. */
+/* The directory, in the design system's Explore layout: a head with search, then sections of catalog rows. */
 .ex-explore {
   --ex-pad: var(--space-24);
   box-sizing: border-box;
@@ -201,7 +201,7 @@ main {
   color: var(--ink);
   text-decoration: underline;
 }
-/* The title and the line under it are set as the shell's Agents page has them (src/pages/agents.tsx). */
+/* The title and the line under it are set as the shell's Agents page has them. */
 .ex-explore h1 {
   margin: 0;
   font-size: 22px;
@@ -234,7 +234,7 @@ main {
   line-height: 20px;
   font-weight: 500;
 }
-/* Apps under a heading (apps.tsx), in rows as the kit's list row is (packages/ui/src/kit/list-row.css), two across where there is room. */
+/* Apps under a heading, in rows as the kit's list row is, two across where there is room. */
 .ex-rows {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -381,7 +381,7 @@ main {
 .hs-navbar-sticky {
   background: var(--ground);
 }
-/* Search (explore.tsx): beside the results, what the one picked is (search-preview.tsx). What runs past the side fades out. */
+/* Search: beside the results, what the one picked is. What runs past the side fades out. */
 .ex-found {
   display: flex;
   flex-direction: column;
@@ -458,7 +458,7 @@ main {
   background: var(--scrim);
 }
 /* The page behind stays put while a dialog, the search or the phone's menu is open, and keeps the scrollbar's room
-   (--scrollbar, main.tsx), so nothing shifts sideways. The design system holds the body still for the last two; here
+   (--scrollbar), so nothing shifts sideways. The design system holds the body still for the last two; here
    the document is what scrolls, and a body that clips would take the bar off the top. */
 html:has(.ex-details[open], .hs-searchdlg, .hs-navbar[data-open]) {
   overflow: hidden;
@@ -467,7 +467,7 @@ html:has(.ex-details[open], .hs-searchdlg, .hs-navbar[data-open]) {
 body {
   overflow: visible !important;
 }
-/* An app's details (app-details.tsx), in its sheet: its icon, name and button, what it is for, a
+/* An app's details, in its sheet: its icon, name and button, what it is for, a
    picture of it, then one fact a row. */
 .ex-app {
   display: flex;
@@ -628,7 +628,7 @@ body {
   }
 }
 
-/* What an address's #part goes to (doc-list.ts toHeading) stops under the bar over the page: the shell's header, or the landing page's own (ds NavBar). */
+/* What an address's #part goes to (toHeading) stops under the bar over the page: the shell's header, or the landing page's own (ds NavBar). */
 :is(.ex-explore, .ex-doc) [id] {
   scroll-margin-top: calc(var(--header-h, 60px) + var(--space-12));
 }
@@ -738,7 +738,7 @@ body {
   line-height: 24px;
   font-weight: 500;
 }
-/* A guide's diagram: the gallery's (apps/examples/gallery/diagram.css), drawn in this page's colours. */
+/* A guide's diagram: the gallery's, drawn in this page's colours. */
 .ex-prose :is(.diagram, .wbn-sample, .wbn-pending, .doc-tour, .doc-source) {
   --fg: var(--ink);
   --muted: var(--ink-muted);
@@ -750,7 +750,7 @@ body {
     padding: var(--space-24) var(--space-20, 20px) var(--space-32);
   }
 }
-/* Alto for Mac (alto-for-mac.tsx): its icon, name and words, the download, and its window under them. */
+/* Alto for Mac: its icon, name and words, the download, and its window under them. */
 .mac {
   box-sizing: border-box;
   display: flex;

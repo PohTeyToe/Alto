@@ -1,6 +1,6 @@
 // The top of Explore: what Alto is for, on wide cards in the kit's Carousel, after the App Store's stories. A card's words are at
-// its side and its picture beside them (./featured-art.tsx), and a press on it goes to the page that is about it. The first is Alto's video, which plays in its place. The kit's
-// styles are kept inside .explore-top (./scoped-css.ts), as the page around it is drawn in another design system's, and named
+// its side and its picture beside them, and a press on it goes to the page that is about it. The first is Alto's video, which plays in its place. The kit's
+// styles are kept inside .explore-top, as the page around it is drawn in another design system's, and named
 // here one by one, as the shell takes none by itself.
 import "alto-ui/kit/shared.css?scoped=explore-top";
 import "alto-ui/kit.css?scoped=explore-top";
@@ -35,7 +35,7 @@ const STORIES: Story[] = [
   { about: "Alto for Mac", title: "Alto in your Dock", text: "A window of its own, with the same apps and files.", to: "/mac", bg: "slate", art: (apps) => <MacArt apps={apps} /> },
 ];
 
-/** Alto's video, the one Welcome has (../src/shell/home/welcome.tsx). `site`: a page of Alto's, whose files these are: the Explore app is on another address. */
+/** Alto's video, the one Welcome has. `site`: a page of Alto's, whose files these are: the Explore app is on another address. */
 function VideoStory({ site }: { site: string }) {
   const [open, setOpen] = useState(false);
   const file = (path: string) => new URL(path, new URL(site, location.href)).href;

@@ -1,4 +1,4 @@
-// An app's icon on the explore page: the store's icon for it (./store-apps.ts), or, for an app with none, its first
+// An app's icon on the explore page: the store's icon for it, or, for an app with none, its first
 // letter on a plain tile.
 
 /** `size`: its width and height in pixels. It says nothing to a screen reader: the app's name is beside it. */

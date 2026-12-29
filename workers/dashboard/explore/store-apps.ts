@@ -1,6 +1,6 @@
 // The App Store's apps for the explore page, as the module "virtual:store-apps": each app's name, DID, description, what it
-// needs, publisher and the Alto APIs its manifest lists, read from the catalog (public/apps/catalog.json) when the page is built, then the apps that are coming soon (SOON). The catalog itself is for members
-// (workers/dashboard/store.ts), so the page can't fetch it, and only what the page shows is copied: no feed or
+// needs, publisher and the Alto APIs its manifest lists, read from the catalog (public/apps/catalog.json) when the page is built, then the apps that are coming soon (SOON). The catalog itself is for members,
+// so the page can't fetch it, and only what the page shows is copied: no feed or
 // bundle. The apps offered to the team alone (TEAM_ONLY_DIRS) are left out. Each app's icon is the store's own (apps/<app>/public/icon.svg, or the store's copy in public/apps/ for an app
 // not in this repository), inlined as a data: URL, so the page keeps no copy of its own and loads none from /apps/.
 import { existsSync, readFileSync } from "node:fs";
@@ -39,7 +39,7 @@ function soon([folder, category]: [string, string]) {
 
 /**
  * The file of a catalog icon (`<app>/icon.svg`, under /apps/): the store's copy in public/apps/ when it has one, else the
- * app's own, which scripts/apps/app-icons.ts serves there.
+ * app's own, which the build's icon plugin serves there.
  */
 const iconFile = (icon: string) => {
   const copy = join(dashboard, "public/apps", icon);
@@ -47,7 +47,7 @@ const iconFile = (icon: string) => {
   return existsSync(copy) ? copy : join(dashboard, "../../apps", app!, "public", ...rest);
 };
 
-/** `files`: also the list as a file, /explore/list.json, which the Explore app (apps/explore) reads, with the categories' names in each language, as they may be newer than the app's build, and as words (words.ts), beside the landing page (its own build). */
+/** `files`: also the list as a file, /explore/list.json, which the Explore app reads, with the categories' names in each language, as they may be newer than the app's build, and as words, beside the landing page (its own build). */
 export function storeApps(files = false): Plugin {
   let all: { name: string; did: string; description: string; icon?: string }[] = [];
   let out = "";
