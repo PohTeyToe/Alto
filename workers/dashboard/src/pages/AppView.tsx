@@ -6,18 +6,8 @@ import { reportMessage } from "../platform/telemetry/error-reports";
 import { publisherLabel } from "../lib/publisher";
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import {
-  asQueued,
-  getApp,
-  isDevBuild,
-  listApps,
-  onAppsChanged,
-  sourceLabel,
-  updateApp,
-  type AppSummary,
-  type InstalledApp,
-  type VerifiedSummary,
-} from "../lib/apps";
+import { asQueued, isDevBuild, sourceLabel, type AppSummary, type InstalledApp, type VerifiedSummary } from "../apps/records/model";
+import { getApp, listApps, onAppsChanged, updateApp } from "../apps/records/store";
 import { launch, type AccessProblem, type OpenTiming } from "../runtime/sandbox/sandbox";
 import { openSettings } from "../shell/settings/open";
 import { primeSalt, runsOn } from "../lib/origins";

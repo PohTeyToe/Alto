@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useArmed } from "../components/useArmed";
 import { useAccount } from "../account/session";
 import { signIn } from "../account/sign-in/sign-in";
-import { listApps } from "../lib/apps";
+import { listApps } from "../apps/records/store";
 import { fileName, shownName } from "../lib/shown-name";
 import { ConsentCard, consentActions, consentFacts, consentNote, consentPath, consentSecondary, consentWarning } from "../components/ConsentCard";
 import { useCloudSignIn } from "../account/identity/host-accounts";

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate } from "react-router";
-import { listApps, openedHere } from "../lib/apps";
+import { listApps } from "../apps/records/store";
+import { openedHere } from "../apps/install/opened";
 import { CloudError } from "../platform/cloud/request";
 import { cloudFile } from "../files/listing/cloud-tree";
 import { loadAccount } from "../account/session";
