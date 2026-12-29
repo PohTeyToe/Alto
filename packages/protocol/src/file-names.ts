@@ -10,5 +10,8 @@
 /** A name in the form Alto keeps it in: composed (NFC). Nothing else about it changes. */
 export const keptForm = (name: string): string => name.normalize("NFC");
 
+/** A name without halves of a character, as one cut at its most can end or begin with: half an emoji can't be sent in an address. */
+export const wholeCharacters = (name: string): string => name.replace(/\p{Cs}/gu, "");
+
 /** What a name is told from another by: case doesn't count, and neither does the form it is written in. Composed after lowercasing too: the lowercase of a composed name isn't always composed. */
 export const nameKey = (name: string): string => keptForm(keptForm(name).toLowerCase());

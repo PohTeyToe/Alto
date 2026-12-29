@@ -69,7 +69,7 @@ import { filesUnread } from "./listing/unread";
 import { cloudPeople, peopleComing } from "./listing/cloud-tree";
 import { ownCloudFolders } from "./listing/own-cloud";
 import { driveChange, dropCloudTreeCache } from "./listing/cloud-cache";
-import { keptForm, nameKey } from "../../../../packages/protocol/src/file-names";
+import { keptForm, nameKey, wholeCharacters } from "../../../../packages/protocol/src/file-names";
 
 /**
  * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as
@@ -900,7 +900,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     case "rename": {
       if (!f.liveWorker && f.liveFile && !f.workspace) {
         // This device keeps no folders: a name unique among its files.
-        const name = keptForm(str(msg.name) ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+        const name = wholeCharacters(keptForm(str(msg.name) ?? "").replace(/\s+/g, " ").trim().slice(0, 120)).trim();
         if (!name || /[/\\]/.test(name)) throw new CloudError("bad-name", 'Give it a name, without "/" or "\\".');
         const shown = fileName(name) ?? name;
         const taken = all.some((x) => x.host === DEVICE && x.key !== f.key && nameKey(x.title) === nameKey(shown));

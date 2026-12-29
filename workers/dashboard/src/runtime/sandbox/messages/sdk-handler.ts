@@ -41,6 +41,7 @@ import { brokerHello } from "../../dbat/shell";
 import { brokerHelloFor } from "../../dbat/remote";
 import { connectHost, hostOffline } from "../../dbat/connect";
 import { loadHosts } from "../../live-workers/saved-hosts";
+import { wholeCharacters } from "../../../../../../packages/protocol/src/file-names";
 import { onShellHost } from "../../../../../../packages/protocol/src/file-host";
 import { eraseAppData } from "../erase";
 import { launchLinks, openShare } from "../../../files/sharing/open-share";
@@ -405,7 +406,7 @@ export async function cloudRequest(
     }
     case "alto:set-title": {
       // The app names the file it runs, as a document names itself (alto.setTitle, whose comment in the SDK says when).
-      let title = typeof msg.title === "string" ? msg.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+      let title = typeof msg.title === "string" ? wholeCharacters(msg.title.replace(/\s+/g, " ").trim().slice(0, 120)).trim() : "";
       // Someone else's file goes by its owner's name for it.
       if (!liveFile || !title || (await getLiveFile(liveFile.id))?.theirs) return {} satisfies Reply<"alto:set-title">;
       // A cloud file its user owns: its name in their files too, until they rename it (workers/cloud/files/drive/tree.ts). Anyone else's: no-file.
