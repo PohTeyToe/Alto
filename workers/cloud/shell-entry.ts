@@ -24,8 +24,8 @@ import { pickHolder } from "./roles";
 import { endLines } from "./agents/sessions/assistant-line";
 import { adminRoute } from "./identity/accounts/admin-changes";
 import { mintOrigin, mintPublic } from "./identity/did/documents";
-import { mintCall, mintDeploy, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./apps/publishing/mint";
-import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./apps/publishing/mint-core";
+import { mintRoute, publishRoute } from "./apps/publishing/routes";
+import { parseMintPath } from "./apps/publishing/mint-core";
 import { connectionsRoute } from "./integrations/connections/routes";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./apps/deployment/secrets";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
@@ -436,85 +436,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // The Discord gate (discord.ts), on the same requests.
     if (p && request.headers.get(DISCORD_GATE) === "1" && (await this.#gateAccess(request, p.id)) !== "member") throw new NotInDiscord();
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
-  }
-
-  async #mint(request: Request, path: string, user: string): Promise<Response> {
-    const parts = path === "/cli/mint/sign-parts";
-    if (request.method !== "POST" && !(parts && request.method === "PUT")) return fail("method", "POST it.", 405);
-    try {
-      if (parts) {
-        // A build over the cap, signed in parts (mint.ts mintSignParts): POST ?did=&size= starts it, PUT ?did=&id=&part=
-        // sends each part, POST ?did=&id= { etags } ends it and answers the signature.
-        const q = new URL(request.url).searchParams;
-        const id = q.get("id");
-        if (request.method === "PUT") {
-          const bytes = await readRequestCapped(request, BUNDLE_PART_BYTES);
-          if (!bytes) return fail("too-big", `A part is at most ${BUNDLE_PART_BYTES >> 20} MB.`, 413);
-          return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "part", id: id ?? "", part: Number(q.get("part")), bytes }));
-        }
-        if (id) {
-          const body = (await jsonBody(request)) as { etags?: unknown } | null;
-          const etags = body?.etags;
-          if (!Array.isArray(etags) || etags.some((e) => typeof e !== "string")) return fail("bad-request", "Send the parts' etags, in order.", 400);
-          return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "end", id, etags: etags as string[] }));
-        }
-        return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "begin", size: Number(q.get("size")) }));
-      }
-      if (path === "/cli/mint/sign-secrets") {
-        // A server secrets upload's payload (secrets.ts), signed with the key Mint holds for its app: { did, sig }.
-        const payload = await readRequestCapped(request, MAX_UPLOAD_BYTES);
-        if (!payload) return fail("too-big", SECRETS_TOO_BIG, 413);
-        return json(await mintSignSecrets(this.ctx.exports, user, payload));
-      }
-      if (path === "/cli/mint/call") {
-        const body = (await jsonBody(request)) as { op?: unknown; input?: unknown } | null;
-        if (!body || typeof body.op !== "string") return fail("bad-request", "Send { op, input }.", 400);
-        return json(await mintCall(this.ctx.exports, user, body.op, body.input));
-      }
-      const q = new URL(request.url).searchParams;
-      const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);
-      if (!bytes) return fail("too-big", `A build is capped at ${MAX_DEPLOY_BYTES >> 20} MB.`, 413);
-      if (!bytes.length) return fail("bad-request", "Send the app's .wbn as the body.", 400);
-      if (path === "/cli/mint/sign") {
-        // Only the signed bundle comes back; publishing it is the App Store upload, which takes the proof.
-        const s = await mintSign(this.ctx.exports, user, bytes);
-        return new Response(s.bundle as Uint8Array<ArrayBuffer>, {
-          headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-alto-did": s.did, "x-alto-bundle-hash": s.hash, "x-alto-upload-proof": s.proof },
-        });
-      }
-      const over = await overBuilds(this.ctx.exports, user, bytes.length);
-      if (over) return over;
-      return json(await mintDeploy(this.ctx.exports, user, { app: q.get("app") ?? "", bytes, note: q.get("note") ?? undefined, store: q.get("store") ?? undefined }));
-    } catch (e) {
-      if (!(e instanceof MintError)) throw e;
-      // Something here didn't answer, which nobody else would see. Never who asked, nor for which app.
-      if (e.status === 503) log("mint-unavailable", { path, code: e.code, cause: e.cause });
-      return fail(e.code, e.message, e.status);
-    }
-  }
-
-  /**
-   * The shell's Publish (mint.ts, alto.town). GET /publish: the person's public name and what they published. POST
-   * /publish?app= with the app's .wbn: publishes its next build, or with ?once=&name= a new app (mint.ts publishApp). DELETE
-   * /publish?app=: takes it off. Both
-   * name whom the page asked for, ?as=: another tab may have signed someone else in since, and a publish can't be undone.
-   */
-  async #publish(request: Request, user: string): Promise<Response> {
-    const q = new URL(request.url).searchParams;
-    try {
-      if (request.method === "GET") return json(await publishing(this.ctx.exports, user));
-      if (q.get("as") !== user) return fail("other-user", "Someone else is signed in now. Close this and open it again.", 409);
-      if (request.method === "DELETE") return json(await unpublishApp(this.ctx.exports, user, q.get("app") ?? ""));
-      if (request.method !== "POST") return fail("method", "POST it.", 405);
-      const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);
-      if (!bytes) return fail("too-big", `An app of over ${MAX_DEPLOY_BYTES >> 20} MB can't be published yet.`, 413);
-      const over = await overBuilds(this.ctx.exports, user, bytes.length);
-      if (over) return over;
-      return json(await publishApp(this.ctx.exports, user, { bytes, app: q.get("app") ?? undefined, once: q.get("once") ?? undefined, name: q.get("name") ?? undefined }));
-    } catch (e) {
-      if (e instanceof MintError) return fail(e.code, e.message, e.status);
-      throw e;
-    }
   }
 
   /**
@@ -953,7 +874,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const r: { handle?: string; error?: { code: string; message: string; status: number } } = await this.ctx.exports.Directory.getByName("all").set(user, body?.handle);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json({ handle: r.handle });
     }
-    if (path === "/publish") return this.#publish(request, user);
+    if (path === "/publish") return publishRoute(request, user, this);
     const who = /^\/people\/([^/]+)$/.exec(path);
     if (who && request.method === "GET") {
       // Invite by handle: the person it names, with what Alto shows of them. Never an email. ?past, for a person's page
@@ -977,10 +898,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const profile: Profile | null = await this.ctx.exports.Inbox.getByName(id).profile().catch(() => null);
       return json({ id, handle, ...(profile?.name ? { name: profile.name } : {}), ...(profile?.image ? { image: profile.image } : {}) });
     }
-    // Mint (workers/cloud/apps/publishing/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
+    // Mint (mintRoute), from its CLI on the person's device login: /cli/mint/call { op, input }, and
     // /cli/mint/deploy?app=&note=&store= with the bundle as the body, and /cli/mint/sign with an app's .wbn (a key Mint holds).
     // /cli/mint/sign-parts: the same for a build over the cap, in parts. /cli/mint/sign-secrets: a secrets upload's payload.
-    if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign" || path === "/cli/mint/sign-parts" || path === "/cli/mint/sign-secrets") return this.#mint(request, path, user);
+    if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign" || path === "/cli/mint/sign-parts" || path === "/cli/mint/sign-secrets") return mintRoute(request, path, user, this);
     // A file's address: the page's, or a CLI's on its device login (the Board CLI's board attach).
     if ((path === "/path" || path === "/cli/path") && request.method === "GET") return this.#resolvePath(new URL(request.url).searchParams.get("p") ?? "", user);
     // The person's file tree (workers/cloud/files/drive/tree.ts): the page's, or a CLI's on their device login.

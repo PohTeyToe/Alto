@@ -1,7 +1,7 @@
 // Reached from a CLI on its device login (/api/cloud/cli/mint/…), the shell's Publish (/publish) and the public files
-// (/mint/<store>/…: DID documents, feeds, the store's catalog), which the dashboard worker passes on, all in
-// workers/cloud/shell-entry.ts; from alto.town's Worker (TownEntry in workers/cloud/town.ts); and from the Mint app's
-// LiveWorker (env.alto.host.call("mint", …), for that app only) in runtime/runner/app-runner.ts.
+// (/mint/<store>/…: DID documents, feeds, the store's catalog), which the dashboard worker passes on to ShellEntry.
+// Also reached from alto.town's Worker (TownEntry) and from the Mint app's LiveWorker
+// (env.alto.host.call("mint", …), for that app only) through AppRunner.platformHostCall.
 import type { CloudExports } from "../../platform/rpc";
 import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { MAX_DEPLOY_BYTES, MintError, type Deployment } from "./mint-core";
@@ -68,7 +68,7 @@ export interface ShownApp {
 /**
  * Errors cross Durable Object RPC as their message only, so the store's methods answer a refusal as { refused } and
  * the callers here throw it again as a MintError, with its code and status. `cause`: what failed under it, in its own
- * words, for the log alone (ShellEntry #mint).
+ * words, for the log alone (mintRoute).
  */
 export type Answer<T> = { ok: T } | { refused: { code: string; message: string; status: number; cause?: string } };
 
@@ -188,7 +188,7 @@ export async function mintDeploy(exports: CloudExports, user: string, input: { a
 
 /** What the shell shows of a person's publishing (its Publish button). */
 export interface Publishing {
-  /** Whose this is: a publish says it back, so what one person's page asks never goes out as another's (shell-entry.ts). */
+  /** Whose this is: a publish says it back, so what one person's page asks never goes out as another's (publishRoute). */
   user: string;
   /** Their handle, the name they publish under. */
   name: string;
