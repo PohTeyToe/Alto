@@ -1174,8 +1174,9 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (asked.deleted !== now.deleted) return fail("trashed-again", "This file was put back and deleted again since, so it wasn't deleted for good.", 409);
     await this.#purge(now);
-    await store.forget(meta.className, meta.name);
+    // The store last: what it still lists, its own purge finishes once the 30 days are over.
     await this.#drive(meta).forget(meta.app, this.#id(meta));
+    await store.forget(meta.className, meta.name);
     return json({ purged: true });
   }
 

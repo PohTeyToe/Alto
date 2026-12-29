@@ -303,8 +303,14 @@ export class AppStore extends DurableObject<Env> {
         this.ctx.storage.sql.exec(`UPDATE rooms SET deleted = ? WHERE class = ? AND name = ? AND deleted = ?`, left.kept, target.className, target.name, r.deleted);
         continue;
       }
+      // Its name in the Drive first: while the row here stands, the next run comes back to it.
+      try {
+        await this.ctx.exports.Drive.getByName(r.owner as string).forget(did, liveWorkerId({ host: "cloud", name: target.className, key: target.name }));
+      } catch {
+        failed++;
+        continue;
+      }
       this.forget(target.className, target.name);
-      await this.ctx.exports.Drive.getByName(r.owner as string).forget(did, liveWorkerId({ host: "cloud", name: target.className, key: target.name }));
       n++;
     }
     if (n) log("trash-purged", { app: did, n });
