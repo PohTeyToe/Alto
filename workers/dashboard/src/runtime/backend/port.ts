@@ -53,28 +53,37 @@ export function serveBackend(port: MessagePort, frame: BackendFrame): () => void
   const sockets = new Map<number, WebSocket>();
   const send = (m: unknown, transfer: Transferable[] = []) => port.postMessage(m, transfer);
 
-  async function doFetch(m: Extract<Message, { op: "fetch" }>) {
+  async function doFetch(m: FrameRequest) {
     const abort = new AbortController();
     aborts.set(m.id, abort);
     try {
-      const { path, res } = await frameRequest(m, frame, abort.signal);
-      // For the shell, not the app.
+      const { signal } = abort;
+      const { path, res: answer } = await frameRequest(m, frame, signal);
+      if (signal.aborted) {
+        void answer.body?.cancel().catch(() => {});
+        return;
+      }
+      // Access checks clone error bodies. Stop both branches even when a host ignores cancellation.
+      const res = !answer.ok && answer.body ? new Response(answer.body.pipeThrough(new TransformStream(), { signal }), answer) : answer;
       const refused = res.headers.get(AI_REFUSED_HEADER);
       const since = res.headers.get(AI_SINCE_HEADER);
       if (refused) onAiRefused?.(refused);
       const access = await accessOf(res, path);
+      if (signal.aborted) {
+        void res.body?.cancel().catch(() => {});
+        return;
+      }
       if (access) onAccess?.(access);
       // For the shell, not the app: the page hears its role through alto.onAccess.
       const headers = [...res.headers].filter(([k]) => !/^x-alto-(ai-|role$)/i.test(k));
       send({ op: "head", id: m.id, status: res.status, statusText: res.statusText, headers });
       if (res.body) {
-        const reader = res.body.getReader();
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          send({ op: "chunk", id: m.id, data: value }, [value.buffer]);
-        }
+        const chunks = new WritableStream<Uint8Array>({
+          write: (data) => send({ op: "chunk", id: m.id, data }, [data.buffer]),
+        });
+        await res.body.pipeTo(chunks, { signal });
       }
+      if (signal.aborted) return;
       send({ op: "end", id: m.id });
       // A streamed server response makes its model calls as it streams: once it ends, was one refused?
       if (onAiRefused && !refused && since && !res.headers.get("content-length")) {
