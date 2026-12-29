@@ -9,7 +9,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { labelForId, parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import { shellOnlyCall } from "../../packages/protocol/src/shell-calls";
 import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./identity/auth/dbat";
-import { type Deployed } from "./deploy";
+import { type Deployed } from "./apps/deployment/deploy";
 import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, CLIENT_IP_HEADER, DEVICE_HEADER, ROLE_CAP_PARAM, SERVER_REDIRECT_HEADER, SHELL_CALL_HEADER, roleCapOf } from "../../packages/protocol/src/cloud-headers";
 import { isDisplayVersion, parseBuild } from "../../packages/app-bundle/src/swbn/release";

@@ -55,7 +55,7 @@ import { readTownDid, TOWN, townDid, townFeed, townPage } from "./town-did";
 import { personStore } from "./town";
 import { FROM_MINT, newDid } from "../dashboard/app-moves";
 import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "./ai-keys";
-import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "./deploy";
+import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "./apps/deployment/deploy";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import type { R2BucketLike } from "./platform/config";
 import { didFetcher, mintOrigin, storeName } from "./identity/did/documents";
@@ -68,7 +68,7 @@ import { partsProof } from "../../packages/app-bundle/src/swbn/parts";
 import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../../packages/app-bundle/src/swbn/keys";
 import { allowedKeys, isPlatformHost, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../../packages/app-bundle/src/swbn/identity";
 import { cleanHandle, HandleError } from "../dashboard/src/lib/handles";
-import { readPayload, SecretsError } from "./secrets";
+import { readPayload, SecretsError } from "./apps/deployment/secrets";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminSet } from "./admin-changes";
 
 interface MintEnv extends SealingEnv {

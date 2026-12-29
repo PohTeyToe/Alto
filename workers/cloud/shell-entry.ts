@@ -6,7 +6,7 @@ import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./identity/auth/auth";
 import { labelForId, labelForUrl, parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import type { Upload } from "../dashboard/store-uploads";
-import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, type Deployed } from "./deploy";
+import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, type Deployed } from "./apps/deployment/deploy";
 import { normalizeAppUrl } from "../dashboard/src/lib/remote";
 import { API_PREFIX, cliUrlApp, isPlatformHost, parseTarget } from "./routing";
 import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, parseFileRef, shellReturn } from "./identity/oauth/sign-in";
@@ -33,7 +33,7 @@ import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, ty
 import { providerOf } from "./providers";
 import { parseConnections } from "../../packages/app-bundle/src/swbn/manifest";
 import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
-import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
+import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./apps/deployment/secrets";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { ROOT, fileAtAddress, filesOnceAt } from "./files/drive/tree";
 import { filePeople } from "./files/drive/people";
@@ -1263,7 +1263,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const r = await (await this.#storeOf(did)).remove(did, Number(q.get("at")), signature);
       return "error" in r ? fail(r.error, r.message, r.status) : json(r);
     }
-    // An app server's secrets: the publisher's signature is the credential (workers/cloud/secrets.ts).
+    // An app server's secrets: the publisher's signature is the credential (workers/cloud/apps/deployment/secrets.ts).
     const sec = /^\/secrets\/([^/]+)$/.exec(path);
     if (sec && request.method === "POST") {
       const did = didIn(sec[1]);

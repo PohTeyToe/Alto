@@ -7,7 +7,7 @@ export declare function didKeyFor(raw: Uint8Array): string;
 export declare function labelForId(id: string): Promise<string>;
 export declare function parseDid(id: unknown): { method: "key" | "web" | "plc"; id: string } | undefined;
 
-// --- Bundles (workers/cloud/deploy.ts)
+// --- Bundles (workers/cloud/apps/deployment/deploy.ts)
 export interface Release {
   version?: string;
   build?: number;
@@ -22,7 +22,7 @@ export interface VerifiedIdentity {
 export interface OpenWebInfo {
   maxBody: number;
 }
-/** What verifyDeploy makes of a bundle (workers/cloud/deploy.ts Deployed; keep them matching). */
+/** What verifyDeploy makes of a bundle (workers/cloud/apps/deployment/deploy.ts Deployed; keep them matching). */
 export interface Deployed {
   did: string;
   label: string;

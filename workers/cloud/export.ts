@@ -18,7 +18,7 @@
 // The app stops only while its data is read into a facet beside its own (SPOOL), so the copy is one moment of the
 // database and a slow download holds nobody up. Attachments are read as they are sent: one deleted meanwhile is left
 // out, and one replaced half way ends the download with an error.
-import type { Deployed } from "./deploy";
+import type { Deployed } from "./apps/deployment/deploy";
 import { SKIPPED } from "./fork-copy";
 import { worksOutside } from "../dashboard/src/lib/works-outside";
 

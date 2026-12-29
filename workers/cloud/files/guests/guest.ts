@@ -25,7 +25,7 @@ import { jsonBody } from "../../runtime/requests";
 import { log } from "../../platform/log";
 import { platformKeys } from "../../identity/keys";
 import type { Env } from "../../platform/config";
-import type { Deployed } from "../../deploy";
+import type { Deployed } from "../../apps/deployment/deploy";
 import type { Purged } from "../../runtime/runner/app-runner";
 
 interface Draft {

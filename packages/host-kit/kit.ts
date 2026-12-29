@@ -4,7 +4,7 @@
 // cloud runs them, from one source:
 //
 //   - bundles: verify a signed bundle and read its LiveWorker module out of it,
-//     with the cloud's own deploy checks (workers/cloud/deploy.ts)
+//     with the cloud's own deploy checks (workers/cloud/apps/deployment/deploy.ts)
 //   - the LiveWorker wrapper: the platform module that gives a class env.alto
 //     (workers/cloud/runtime.ts), the same one the cloud loads
 //   - a LiveWorker in a box (box.ts): the modules that run the wrapped class in a
@@ -16,8 +16,8 @@
 // can test against the real client.
 export { didKeyFor, labelForId, parseDid } from "../app-bundle/src/swbn/identity";
 import { verifyMove } from "../app-bundle/src/swbn/identity";
-import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/deploy";
-export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
+import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/apps/deployment/deploy";
+export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/apps/deployment/deploy";
 /** The cap on a signed bundle sent whole, in one request (packages/app-bundle/src/swbn/updates.ts BUNDLE_MAX_BYTES). */
 export { BUNDLE_MAX_BYTES as MAX_BUNDLE_BYTES } from "../app-bundle/src/swbn/updates";
 export { rangeAnswer } from "../app-bundle/src/swbn/range";
@@ -128,8 +128,8 @@ export { fileBlobObjects } from "./file-blobs";
 // isPrivateAddress is its address rule alone, for the host's own fetches (a shell's client document, a did:web
 // document), which may reach Alto's hosts as a box may not.
 export { checkEgress, isPrivateAddress, withoutKeys, type EgressVerdict, type Network } from "../../workers/cloud/runtime/network/egress";
-// An app's server secrets as its publisher uploads them (workers/cloud/secrets.ts), checked against its DID document.
-export { MAX_UPLOAD_BYTES, SecretsError, verifySecrets } from "../../workers/cloud/secrets";
+// An app's server secrets as its publisher uploads them (workers/cloud/apps/deployment/secrets.ts), checked against its DID document.
+export { MAX_UPLOAD_BYTES, SecretsError, verifySecrets } from "../../workers/cloud/apps/deployment/secrets";
 // How verifyDeploy's `fetcher` answers a `/__alto/did?id=<did>` request (no redirects, 64 KB, JSON, the DID's own
 // document), over the network fetch a host passes: on Node, one that keeps off private addresses.
 export { fetchDidDocument } from "../app-bundle/src/swbn/did-fetch";
@@ -264,8 +264,8 @@ export type _KitTypesMatch = [
   Holds<AllSame<import("./alto-host-kit").LiveWorkerHost, import("../../workers/dashboard/src/runtime/live-workers/hosts").LiveWorkerHost>>,
   Holds<AllSame<import("./alto-host-kit").HostLogin, import("../../workers/dashboard/src/runtime/live-workers/host-client").HostLogin>>,
   Holds<AllSame<import("./alto-host-kit").Person, import("../../workers/cloud/identity/auth/auth").Person>>,
-  Holds<AllSame<import("./alto-host-kit").Deployed, import("../../workers/cloud/deploy").Deployed>>,
-  Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../../workers/cloud/deploy").DeployResult>>,
+  Holds<AllSame<import("./alto-host-kit").Deployed, import("../../workers/cloud/apps/deployment/deploy").Deployed>>,
+  Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../../workers/cloud/apps/deployment/deploy").DeployResult>>,
   Holds<AllSame<import("./alto-host-kit").HostSignIn, import("../../workers/dashboard/src/runtime/live-workers/host-client").HostSignIn>>,
   Holds<AllSame<import("./alto-host-kit").BoxAttach, import("./box").BoxAttach>>,
   Holds<AllSame<import("./alto-host-kit").BoxCaller, import("./box").BoxCaller>>,

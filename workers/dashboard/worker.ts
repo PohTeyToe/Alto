@@ -119,7 +119,7 @@ interface Env {
 
 /** A live file, by its link. Making one (/api/cloud/files itself) takes a sign-in, as the rest of the cloud does. */
 const isFilesPath = (p: string) => p.startsWith("/api/cloud/files/");
-/** An app server's secrets (workers/cloud/secrets.ts): the publisher's signature is the credential, from the CLI. */
+/** An app server's secrets (workers/cloud/apps/deployment/secrets.ts): the publisher's signature is the credential, from the CLI. */
 const isSecretsPath = (p: string) => p.startsWith("/api/cloud/secrets/");
 /** A webhook delivery to a LiveWorker: the path's key is the credential, from the sending service. */
 const isHookPath = (p: string) => p.startsWith("/api/cloud/hook/");

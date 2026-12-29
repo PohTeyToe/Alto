@@ -17,7 +17,7 @@ import {
   type Deployed,
   storedDeployed,
   type DeployResult,
-} from "./deploy";
+} from "./apps/deployment/deploy";
 import { bundleObject } from "../dashboard/src/lib/bundle-url";
 import { partsProofs, PROOF_MS, removalProof } from "../../packages/app-bundle/src/swbn/parts";
 import { MAX_HEAD, parseHead } from "../../packages/app-bundle/src/swbn/range";
@@ -35,7 +35,7 @@ import { readRequestCapped } from "./bodies";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { fail, json } from "./answers";
 import { mintBundlesInUse } from "./mint";
-import { SecretsError, verifySecrets } from "./secrets";
+import { SecretsError, verifySecrets } from "./apps/deployment/secrets";
 import { STORE_CATALOG } from "./names";
 import { BUNDLE_HTTP, bundleKey, feedFailure, listedKey, logFeedFailure, readFeeds } from "./apps/store/bundles";
 import { type Env, LIMITS } from "./platform/config";
@@ -793,7 +793,7 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * The app server's secrets (workers/cloud/secrets.ts) and their revision, which names the loaded code. They are
+   * The app server's secrets (workers/cloud/apps/deployment/secrets.ts) and their revision, which names the loaded code. They are
    * AES-GCM sealed with ALTO_AI_KEYS_SECRET (ai-keys.ts), bound to this store.
    */
   async secrets(): Promise<{ rev: number; values: Record<string, string> }> {
@@ -820,7 +820,7 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * Replaces every secret with a signed upload (POST /api/cloud/secrets/<did>, workers/cloud/secrets.ts), sealed.
+   * Replaces every secret with a signed upload (POST /api/cloud/secrets/<did>, workers/cloud/apps/deployment/secrets.ts), sealed.
    * Verified here, as an upload or a removal is: the cloud's stateless entrypoint can't read a DID document on
    * appos.assistant-ui.workers.dev (a Worker can't fetch a workers.dev Worker of its own account, error 1042), so
    * every first-party app's upload was refused there as not signed by a key its DID lists.

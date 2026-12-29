@@ -10,7 +10,7 @@ import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity"
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError, updateFeedsFromDidDocument } from "../../../../packages/app-bundle/src/swbn/identity";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates";
-import { releaseLess, releaseOf, type Deployed, storedDeployed } from "../../deploy";
+import { releaseLess, releaseOf, type Deployed, storedDeployed } from "../../apps/deployment/deploy";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { fileName } from "../../../dashboard/src/lib/shown-name";
 import { ROLE_HEADER, isPlatformHeader } from "../../../../packages/protocol/src/cloud-headers";
@@ -44,7 +44,7 @@ import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, 
 import { providerOf } from "../../providers";
 import { ROOT, type DriveFile } from "../../files/drive/tree";
 import { addressPath } from "../../../dashboard/src/lib/address";
-import { appSealKey } from "../../seal-key";
+import { appSealKey } from "../../apps/deployment/seal-key";
 import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, flowHost, isSignInPage, keepFlow, keptClient, networkRefusal, newNonce, oauthDefinition, redirectUriFor, startFlow, takeFlow, type Flow, type KeptClient } from "../../identity/oauth/sign-in";
 import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "../../identity/auth/signed-url";
 import { drop, endable, isLongLived } from "../../streams";
@@ -2921,7 +2921,7 @@ export class AppRunner extends DurableObject<Env> {
       this.#loadOpen = true;
       // One isolate per file: two files of one build never share one, so nothing one keeps in memory reaches another
       // (another owner's, too).
-      // The app's server secrets (`alto secrets`, workers/cloud/secrets.ts), as its server gets them: what a service
+      // The app's server secrets (`alto secrets`, workers/cloud/apps/deployment/secrets.ts), as its server gets them: what a service
       // app's LiveWorker needs to refresh a token, say. A facet keeps the ones it started with; the next one (after an
       // upgrade, a restart, an eviction) gets newer ones. Their revision is in the loader id, so a warm isolate loaded
       // with older ones is not reused.
