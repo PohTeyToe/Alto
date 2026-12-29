@@ -14,7 +14,7 @@ import type { InstalledApp } from "../../apps/records/model";
 import type { LiveFile } from "../../files/livefile/records";
 import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { pushLog } from "../../lib/logs";
-import type { Press } from "../../lib/first-open";
+import { TELLS_PRESS, type Press } from "../../lib/first-open";
 import { plainName } from "../../lib/shown-name";
 import { plainly } from "../../lib/plainly";
 import { OWN_ASSISTANT, isAltoApp } from "../../../../../packages/app-bundle/src/app-roles";
@@ -183,8 +183,10 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
   let on = false;
   let sent: string | undefined;
   const say = (m: ToAssistant) => post({ type: "alto:experimental-assistant", ...m });
+  // And only where the browser says of a message whether the person just pressed in its frame (Safari and Firefox don't):
+  // a turn begins by such a press alone, and with the panel beside a tab nothing else tells whose a press was.
   const now = () => {
-    const offer = on ? front?.get().offer : undefined;
+    const offer = on && TELLS_PRESS ? front?.get().offer : undefined;
     return offer && isAltoApp(offer.app.bundleId) ? offer : null;
   };
   const look = () => {
