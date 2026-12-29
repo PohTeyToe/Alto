@@ -48,7 +48,6 @@ import { usePeek } from "alto-ui/kit/peek";
 import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./files/picker";
 import { saveTab } from "./drafts/drafts";
-import { SaveDraft } from "./drafts/SaveDraft";
 import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { useKept } from "./lib/use-kept";
@@ -74,7 +73,6 @@ function DraftsLeft() {
   const account = useAccount();
   return account.status === "signed-in" && account.guest ? <GuestDrafts /> : null;
 }
-const TabTools = lazy(() => import("./tabs/TabTools").then((m) => ({ default: m.TabTools })));
 const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
 const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ default: m.StoreInfo })));
 const FilePicker = lazy(() => import("./files/FilePicker").then((m) => ({ default: m.FilePicker })));
@@ -479,6 +477,8 @@ export function Layout() {
   };
   /** The tab of what is in front, if it has one. */
   const frontTab = active ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined);
+  const frontFile = useTabFile(frontTab ?? "");
+  const toolsOf = frontFile && appManifest(frontFile.app).mcp === true && !guestOf(accountNow()) ? frontFile : null;
   const goTab = (id: string) => {
     if (allTabs) return zoom.current?.leave(id);
     if (id === frontTab) return;
@@ -545,6 +545,7 @@ export function Layout() {
                     <Menu label="More" anchor={moreButton.current} align="end" sideOffset={10} onClose={() => setMoreMenu(false)}>
                       {MORE_VIEWS.map((v) => {
                         const on = moreOpen && more.view === v.id;
+                        if (v.id === "tools" && !toolsOf && !on) return null;
                         return <MenuItem key={v.id} icon={v.icon} checked={on} onClick={() => (on ? showMore(false) : openMore(v.id))}>{v.label}</MenuItem>;
                       })}
                     </Menu>
@@ -619,6 +620,7 @@ export function Layout() {
                 onClose={() => (showMore(false), moreButton.current?.focus({ preventScroll: true }))}
                 tabs={allOpen}
                 front={frontTab}
+                toolsOf={toolsOf}
                 onPick={(id) => (setMoreSheet(false), goTab(id))}
                 onHome={onHome}
                 earlier={toEarlier}
@@ -902,12 +904,11 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
   };
   return (
     // A tab as the kit's WebPreview has one (packages/ui/src/kit/strip.css .doctab): 28px high and 238px wide, narrower as
-    // there are more, down to 88px, and then the strip scrolls. A draft stays wider, by what its Save (and its agent) takes,
-    // so its name has as much room. What is at its end is always there, each in its own
-    // place after the name: Save, its agent, its tools, and Close.
+    // there are more, down to 88px, and then the strip scrolls. What is at its end is always there, each in its own
+    // place after the name: its agent, and Close.
     <li
       ref={ref}
-      className={`app-tab ${tabShape} relative w-[238px] min-w-22 shrink grow-0 inline-flex [--icon:14px] [&_.icon-tile]:rounded-xs [-webkit-touch-callout:none] [&:has(.dev-tag)]:min-w-31 [&:has(.app-tab-tools)]:min-w-30 [&:has(.save-draft)]:min-w-34 [&:has(.save-draft):has(.app-tab-agent)]:min-w-40 [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [.app-tabs.reordering>&.is-dragging]:z-2 [&:is(.is-dragging,.is-settling)]:bg-background [&:is(.is-dragging,.is-settling)]:[background-image:linear-gradient(var(--kit-hover),var(--kit-hover))] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-lifted]:bg-kit-hover ${tabTone(active, peeked)}${info?.error ? " has-error" : ""}`}
+      className={`app-tab ${tabShape} relative w-[238px] min-w-22 shrink grow-0 inline-flex [--icon:14px] [&_.icon-tile]:rounded-xs [-webkit-touch-callout:none] [&:has(.dev-tag)]:min-w-31 [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [.app-tabs.reordering>&.is-dragging]:z-2 [&:is(.is-dragging,.is-settling)]:bg-background [&:is(.is-dragging,.is-settling)]:[background-image:linear-gradient(var(--kit-hover),var(--kit-hover))] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-lifted]:bg-kit-hover ${tabTone(active, peeked)}${info?.error ? " has-error" : ""}`}
       role="tab"
       aria-selected={active}
       data-id={id}
@@ -976,10 +977,8 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
         {info?.dev && <span className="dev-tag flex-none h-4 py-0 px-1.5 rounded-full bg-accent-soft text-caption leading-[16px] font-book text-accent-ink select-none">dev</span>}
         <TabBadge count={count} />
       </NavLink>
-      {/* A draft's Save, after its name. */}
-      <SaveDraft id={id} file={file} name={name} className="mr-1" />
       {agent && (
-        // The tab's agent: its mark, before its tools and Close.
+        // The tab's agent: its mark, before Close.
         <button
           type="button"
           className="app-tab-agent flex-none w-5 h-5 mr-1 p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent outline-none [&:is(:hover,:focus-visible)]:bg-kit-press"
@@ -990,11 +989,6 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
         >
           <AgentMark />
         </button>
-      )}
-      {file && appManifest(file.app).mcp === true && !guestOf(accountNow()) && (
-        <LazyPart background>
-          <TabTools file={file} name={name} />
-        </LazyPart>
       )}
       {/* Close, last in the tab and always there, as Base's is: 20px, a little more to hit than it shows. */}
       <button

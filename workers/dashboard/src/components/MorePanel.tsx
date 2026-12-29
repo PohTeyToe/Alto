@@ -1,5 +1,5 @@
 // More's panel, beside whatever page or app is open, at what was picked in the menu of the top bar's last button (Layout.tsx): the open tabs, to go to
-// and to close; Customize, which changes Alto's theme, the background, which is one for them all, the top bar, the sidebar, the panels, what is of glass,
+// and to close; the tools the shown one's file serves agents; Customize, which changes Alto's theme, the background, which is one for them all, the top bar, the sidebar, the panels, what is of glass,
 // and what is the page's own; and Settings' panes, which open over the page. It is a sheet on a phone. Its code comes as it first opens.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SidebarItem } from "alto-ui/kit/sidebar";
@@ -8,6 +8,7 @@ import { pickedApp, useAssistant } from "../lib/assistant";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { MORE_VIEWS, type MoreView } from "../lib/more";
+import type { TabFile } from "../lib/file-agents";
 import { failed } from "../lib/say";
 import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, panelsFloat, setBackgroundMotion, setGlass, setPanelsFloat, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../lib/theme";
 import { useTopBarCanHide } from "../lib/top-bar";
@@ -18,6 +19,7 @@ import { TabIcon, useCloseTab } from "../tabs/TabParts";
 import { useTabInfo } from "../tabs/tabs";
 import { BackgroundChoice } from "./BackgroundChoice";
 import { Button, IconButton } from "./Button";
+import { FileTools } from "./FileTools";
 import { Icon } from "./Icon";
 import { Choice, PanelHead, SwitchRow, panelBody, sectionName } from "./PagePanels";
 import { UnderPanel, useIsMobile } from "./Panels";
@@ -26,10 +28,10 @@ import { UnderPanel, useIsMobile } from "./Panels";
 const LIMITS = [272, 480] as const;
 
 /**
- * `tabs`: the open ones, Home first. `front`: the one shown, if a tab is. `onHome`: Home is the page, so Customize has its choices
+ * `tabs`: the open ones, Home first. `front`: the one shown, if a tab is, and `toolsOf` its file, if that has tools for agents. `onHome`: Home is the page, so Customize has its choices
  * (`earlier`: at the way back to the earlier Home); another page draws its own in `slot`. `over`: it lies over the page, which has no room to give it.
  */
-export function MorePanel({ open, view, sheet, over, width, onWidth, onOpen, onClose, tabs, front, onPick, onHome, earlier, slot }: {
+export function MorePanel({ open, view, sheet, over, width, onWidth, onOpen, onClose, tabs, front, toolsOf, onPick, onHome, earlier, slot }: {
   open: boolean;
   view: MoreView;
   sheet: boolean;
@@ -42,6 +44,7 @@ export function MorePanel({ open, view, sheet, over, width, onWidth, onOpen, onC
   onClose: () => void;
   tabs: string[];
   front?: string;
+  toolsOf: TabFile | null;
   onPick: (id: string) => void;
   onHome: boolean;
   earlier?: boolean;
@@ -77,6 +80,8 @@ export function MorePanel({ open, view, sheet, over, width, onWidth, onOpen, onC
             </Customize>
           ) : view === "settings" ? (
             <SettingsRows />
+          ) : view === "tools" ? (
+            toolsOf ? <FileTools key={toolsOf.lw} file={toolsOf} /> : <p className="m-0 py-1.5 px-2 text-ui leading-ui text-muted-foreground">This tab has no tools for agents</p>
           ) : (
             <OpenTabs tabs={tabs} front={front} onPick={onPick} />
           )}

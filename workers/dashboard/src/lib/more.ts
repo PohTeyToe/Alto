@@ -1,8 +1,9 @@
 import type { IconName } from "../components/Icon";
 
-/** What More's menu has (Layout.tsx), each a panel of its own (components/MorePanel.tsx). */
+/** What More's menu has (Layout.tsx), each a panel of its own (components/MorePanel.tsx). `tools` is for a tab whose file has them. */
 export const MORE_VIEWS = [
   { id: "tabs", label: "Tabs", icon: "left-to-right-list-bullet" },
+  { id: "tools", label: "Agent tools", icon: "wrench-01" },
   { id: "customize", label: "Customize", icon: "magic-wand-01" },
   { id: "settings", label: "Settings", icon: "settings-01" },
 ] as const satisfies readonly { id: string; label: string; icon: IconName }[];

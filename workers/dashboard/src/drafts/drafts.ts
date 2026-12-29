@@ -1,6 +1,6 @@
 // Drafts: files on the Alto cloud that are in none of the person's folders until they save them. Alto itself saves them,
 // for every app: ⌘S or Ctrl+S (in an app that does nothing with the key, sandbox.ts alto:save-key, or in the shell), the
-// Save on a draft's tab (drafts/SaveDraft.tsx), Share, and Move in Files.
+// Save over a draft's page (drafts/SaveBar.tsx), Share, and Move in Files.
 import { useEffect, useState } from "react";
 import { getApp, type InstalledApp } from "../lib/apps";
 import { backendApp, isBlank } from "../lib/backend";
@@ -24,7 +24,7 @@ export const startsAsDraft = (app: InstalledApp): boolean => !!app.extension && 
 
 /**
  * The tabs whose files were drafts when last read, or were just made as one (files.ts newOf), kept on this device: such
- * a tab has its Save from its first paint, before its file or the cloud is read. The newest MOST of them. Every window
+ * a page has its Save from its first paint, before its file or the cloud is read. The newest MOST of them. Every window
  * of Alto writes it, so it is read afresh each time, and a change in one is heard in the others (`storage`).
  */
 const KEPT = "alto:drafts";

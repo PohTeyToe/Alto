@@ -89,6 +89,7 @@ import { Icon } from "../components/Icon";
 import { PlaceGoneNotice, usePlaceGone } from "../components/PlaceGone";
 import { background } from "../lib/stale-chunks";
 import { OpenedBar } from "../components/OpenedBar";
+import { SaveBar } from "../drafts/SaveBar";
 import { useBrought } from "../lib/brought";
 import { appLoading, appMessage, activeLook, appFrame, appPane, frameNotice } from "../components/looks";
 import { GuestDraft } from "../drafts/GuestDraft";
@@ -986,6 +987,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       inert={!active}
     >
       {brought && !brought.brought!.quiet && <OpenedBar app={brought} verifiedId={identity?.id} />}
+      {/* A draft made without an account says so itself (GuestDraft). */}
+      {app && liveFile && !liveFile.guest && !liveFile.unmade && !error && !access && <SaveBar id={id} />}
       {app === null ? (
         <div className={appMessage}>
           <p>This file is no longer here.</p>
