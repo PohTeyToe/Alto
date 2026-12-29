@@ -340,6 +340,9 @@ export type Output = { title: string; items: string[]; counts: number[]; duplica
  */
 const oneWay = (text: string) => text.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/g, "\n");
 
+/** Lowercasing Σ produces either ς or σ depending on the surrounding letters. */
+const caseKey = (text: string) => text.toLowerCase().replaceAll("ς", "σ");
+
 /** Runs the steps on `input`, the saved note or the one asked for at this run. */
 export async function run(shortcut: Shortcut, input: string, signal: AbortSignal): Promise<Output> {
   if (input.length > MAX_INPUT) throw new RunError("Shorten the note to 20,000 characters.");
@@ -372,7 +375,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       case "unique": {
         const seen = new Set<string>();
         items = items.filter((item) => {
-          const key = step.matchCase ? item : item.toLowerCase();
+          const key = step.matchCase ? item : caseKey(item);
           if (seen.has(key)) {
             duplicates++;
             return false;
@@ -401,9 +404,9 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
           .filter(Boolean);
         break;
       case "filter": {
-        const text = step.text.trim().normalize("NFC").toLowerCase();
+        const text = caseKey(step.text.trim().normalize("NFC"));
         if (!text) throw new RunError("Filter items needs the text to look for.");
-        items = items.filter((item) => item.toLowerCase().includes(text) === step.keep);
+        items = items.filter((item) => caseKey(item).includes(text) === step.keep);
         if (!items.length) throw new RunError(step.keep ? "No items contain “" + step.text.trim() + "”." : "Every item contains “" + step.text.trim() + "”.");
         break;
       }
@@ -432,7 +435,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       case "count": {
         const counted = new Map<string, { item: string; n: number }>();
         for (const item of items) {
-          const key = item.toLowerCase();
+          const key = caseKey(item);
           const seen = counted.get(key);
           if (seen) seen.n++;
           else counted.set(key, { item, n: 1 });
