@@ -157,10 +157,12 @@ function splitCommas(text: string) {
  */
 const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
 const localPhone = String.raw`\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*|(?<![\p{L}\p{N}_.,])0\d{2,4} \d{3,}(?:[ -]\d{2,})*`;
-// A plus right after a number (its last digit, %, ‰, currency symbol or closing bracket) adds two numbers (“3%+4%”,
-// “5€+3€”, “(2)+3”): it begins neither a signed number nor a phone number.
-const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\d\))`;
-const internationalPhone = String.raw`${notAdding}\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d)`;
+// A plus right after a number (its last digit, %, ‰ or currency symbol, or a bracket that holds one number and no
+// more: “(2)”, “(5%)”, “(€5)”) adds two numbers (“3%+4%”, “5€+3€”, “(2)+3”): it begins neither a signed number nor a
+// phone number. After “1)” or “(Room 12)” it may.
+const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\([+−-]?\p{Sc}?[ \u00a0\u202f]?\d[\d.,' \u00a0\u202f]*[%‰\p{Sc}]?\))`;
+// A phone number doesn't go on as a number, nor end in % or a currency: that is an amount (“a)+1.500.000€”).
+const internationalPhone = String.raw`${notAdding}\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d|[.,]\d|[%‰\p{Sc}])`;
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
 const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
 const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
@@ -209,16 +211,17 @@ function numbers(text: string) {
 }
 
 /**
- * The marks that belong to the letter or number before them ("हि" is ह with a vowel sign). U+FE0F is none of them: it
- * makes an emoji of what it follows ("1️⃣"), as it ends one ("❤️").
+ * The marks that belong to the letter or number before them ("हि" is ह with a vowel sign). The two selectors, U+FE0E
+ * (as text) and U+FE0F (as emoji), are none of them: they say how the symbol before them is drawn ("☎︎", "❤️", "1️⃣").
  */
-const marks = String.raw`(?:(?!\ufe0f)\p{M})*`;
+const selector = String.raw`[\ufe0e\ufe0f]`;
+const marks = String.raw`(?:(?!${selector})\p{M})*`;
 /** One letter or number, or one of `also`, with its marks: what emails, tags and mentions are made of. */
 const letter = (also = "") => String.raw`[\p{L}\p{N}${also}]${marks}`;
 /** Not right after a letter: a tag or mention begins a word. After an emoji it does. */
 const notAfter = (also: string) => String.raw`(?<!${letter(also)})`;
-// Don't restart after a stray mark, even across an apostrophe. The marks ending ❤️ and 1️⃣ belong to the emoji.
-const emailStart = String.raw`(?:(?<![\p{L}\p{M}\p{N}._%+-]['’]?)|(?<=\p{Emoji}\ufe0f\u20e3?['’]?))`;
+// Don't restart after a stray mark, even across an apostrophe. A selector after a symbol (☎︎, ❤️, 1️⃣) belongs to the symbol.
+const emailStart = String.raw`(?:(?<![\p{L}\p{M}\p{N}._%+-]['’]?)|(?<=[\p{Emoji}\p{S}]${selector}\u20e3?['’]?))`;
 const emailPart = String.raw`(?:${letter()}|[._%+-])+`;
 const emailLocal = String.raw`${emailStart}${emailPart}(?:['’]${emailPart})*`;
 const punycodePrefix = "[Xx][Nn]--";
