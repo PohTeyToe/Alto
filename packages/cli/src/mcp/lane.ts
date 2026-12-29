@@ -58,11 +58,10 @@ class SubscriptionRefused extends LaneError {}
 
 /** The most files and bytes a tool takes in its `attach`, as its listing says (`_meta["board/attach"]`). */
 type Caps = { files: number; bytes: number };
-/**
- * Per server (its MCP URL and who calls): its tools by name, each with its `attach` caps where it lists them, its lane's
- * event types where it streams the lane (none: it doesn't), and until when that holds. No tools: it serves no MCP.
- */
-const known = new Map<string, { tools?: Map<string, Caps | undefined>; types?: string[]; until: number }>();
+type Served = { tools: Map<string, Caps | undefined>; types?: string[] };
+
+/** Per server URL and caller. Without `served` there is no MCP. Without `types` its lane cannot stream. */
+const known = new Map<string, { served?: Served; until: number }>();
 const keyOf = (client: BoardClient) => JSON.stringify([client.entry.url, client.constructor.name, client.identity.agent ?? null]);
 
 let nextId = 1;
@@ -136,10 +135,10 @@ async function call(client: BoardClient, method: string, params: Record<string, 
 }
 
 /** What a server serves: its tools and lane event types (served), kept a while; undefined when it serves no MCP. */
-async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ tools: Map<string, Caps | undefined>; types?: string[] } | undefined> {
+async function servedBy(client: BoardClient, signal: AbortSignal): Promise<Served | undefined> {
   const key = keyOf(client);
   const kept = known.get(key);
-  if (kept && kept.until > Date.now()) return kept.tools && { tools: kept.tools, ...(kept.types && { types: kept.types }) };
+  if (kept && kept.until > Date.now()) return kept.served;
   // Both lists at once: a stream's start waits for them.
   const [listedTools, events] = await Promise.all([listed(client, "tools/list", "tools", signal), listed(client, "events/list", "events", signal)]);
   if (!listedTools) {
@@ -155,8 +154,9 @@ async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ too
   const open = !!(listedTools.find((t) => t.name === "events")?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties?.open;
   const names = (events ?? []).filter((e) => typeof e.name === "string" && e.name !== OWNER_WORDS && Array.isArray(e.delivery) && e.delivery.includes("push")).map((e) => e.name as string);
   const types = open && names.length ? (names.includes(LANE) ? [LANE] : names) : undefined;
-  known.set(key, { tools, ...(types && { types }), until: Date.now() + (types ? TYPES_KEPT_MS : UNSERVED_MS) });
-  return { tools, ...(types && { types }) };
+  const served = { tools, ...(types && { types }) };
+  known.set(key, { served, until: Date.now() + (types ? TYPES_KEPT_MS : UNSERVED_MS) });
+  return served;
 }
 
 /** The lane's events this server streams (`lane` alone, else each type's), or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
