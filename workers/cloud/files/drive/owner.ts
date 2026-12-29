@@ -110,7 +110,7 @@ export class Drive extends DurableObject<Env> {
         case "folder":
           return { folder: t.updateFolder(op.id, { name: op.name, parent: op.parent, color: op.color, icon: op.icon }) };
         case "rmdir":
-          t.rmdir(op.id);
+          t.rmdir(op.id, op.all);
           return {};
       }
     } catch (e) {
@@ -126,4 +126,4 @@ export type DriveOp =
   | { op: "save"; app: string; id: string; name: unknown; folder: string }
   | { op: "mkdir"; name: unknown; parent: string; color?: unknown; icon?: unknown }
   | { op: "folder"; id: string; name?: unknown; parent?: string; color?: unknown; icon?: unknown }
-  | { op: "rmdir"; id: string };
+  | { op: "rmdir"; id: string; all?: boolean };

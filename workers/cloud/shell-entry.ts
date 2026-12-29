@@ -158,7 +158,7 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
   const look = { ...(body?.color !== undefined ? { color: body.color } : {}), ...(body?.icon !== undefined ? { icon: body.icon } : {}) };
   if (op === "mkdir") return { op, name: body!.name, parent: str(body!.parent) ?? ROOT, ...look };
   if (op === "folder" && id) return { op, id, ...(body!.name !== undefined ? { name: body!.name } : {}), ...(str(body!.parent) !== undefined ? { parent: str(body!.parent) } : {}), ...look };
-  if (op === "rmdir" && id) return { op, id };
+  if (op === "rmdir" && id) return { op, id, ...(body!.all === true ? { all: true } : {}) };
   return undefined;
 }
 
@@ -1048,7 +1048,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * The person's file tree (workers/cloud/files/drive/tree.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
-   * rename, move, save, mkdir, folder (rename or move one, or change its look), rmdir.
+   * rename, move, save, mkdir, folder (rename or move one, or change its look), rmdir (`all`: with the folders in it).
    */
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);

@@ -123,7 +123,7 @@ async function trashFile(host: string, which: string): Promise<DriveFile> {
 async function restoreFile(host: string, which: string): Promise<{ file: DriveFile; name: string }> {
   const file = findFile(await readDrive(host), which, true);
   const answer = (await fileCall(host, file, "_restore", {})) as { title?: unknown } | null;
-  // Read again: a restore may move it too (to the top, when its folder is gone).
+  // Read again: a restore may move it too (into its deleted folder, which comes back with it).
   const back = (await readDrive(host)).files.find((f) => f.app === file.app && f.id === file.id) ?? file;
   return { file: back, name: typeof answer?.title === "string" ? answer.title : back.name };
 }

@@ -11,7 +11,8 @@ import { parseLiveWorkerId, type LiveWorkerRef } from "../../../dashboard/src/li
 // count), and files and folders share that namespace, since a path names either. Making a file never fails on
 // its name: it takes the first free one of "Draw", "Draw (2)", "Draw (3)", … Renaming or moving onto a taken
 // name is refused (409 name-taken). A file in Trash holds no name; restoring it takes its name back, or the
-// next free one, in its folder, or at the top when its folder is gone.
+// next free one, in its folder. A deleted folder is remembered while a file in Trash was in it or below it (gone_folders),
+// and comes back with the first of them.
 //
 // Pure over a Durable Object's SQL.
 
@@ -58,6 +59,8 @@ export interface Folder {
   color?: string;
   icon?: string;
 }
+/** A deleted folder. `went`: which deletion it went in, the later the higher. */
+type Gone = { id: string; parent: string; name: string; created: number; color: string | null; icon: string | null; went: number };
 /** A look to give a folder: "" takes it off, and what isn't there stays as it is. */
 type Look = { color?: unknown; icon?: unknown };
 
@@ -163,6 +166,7 @@ export class Tree {
       sql.exec(`DROP TABLE IF EXISTS moved_folders`);
     }
     for (const col of ["color", "icon"]) if (!looks.has(col)) sql.exec(`ALTER TABLE folders ADD COLUMN ${col} TEXT`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS gone_folders (id TEXT PRIMARY KEY, parent TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, color TEXT, icon TEXT, went INTEGER NOT NULL)`);
   }
 
   list(): { folders: Folder[]; files: DriveFile[] } {
@@ -397,7 +401,7 @@ export class Tree {
     this.sql.exec(`UPDATE files SET trashed = ? WHERE app = ? AND id = ? AND trashed IS NULL`, now, app, id);
   }
 
-  /** Back from Trash: its folder (the top when that's gone) and its name, or the next free one. Drafts return as drafts. */
+  /** Back from Trash: its folder, deleted or not (#comeBack), and its name, or the next free one. Drafts return as drafts. */
   restore(app: string, id: string): DriveFile | undefined {
     const f = this.get(app, id);
     if (!f) return undefined;
@@ -406,9 +410,10 @@ export class Tree {
       this.sql.exec(`UPDATE files SET trashed = NULL WHERE app = ? AND id = ?`, app, id);
       return this.get(app, id);
     }
-    const folder = f.folder === ROOT || this.#folder(f.folder) ? f.folder : ROOT;
+    const folder = this.#comeBack(f.folder);
     const name = freeName(f.name, this.#taken(folder, { app, id }));
     this.sql.exec(`UPDATE files SET trashed = NULL, folder = ?, name = ?, since = ? WHERE app = ? AND id = ?`, folder, name, this.#step(), app, id);
+    this.#forgetGone();
     return this.get(app, id);
   }
 
@@ -416,12 +421,14 @@ export class Tree {
   forget(app: string, id: string) {
     this.sql.exec(`DELETE FROM files WHERE app = ? AND id = ?`, app, id);
     this.sql.exec(`DELETE FROM was_file WHERE app = ? AND id = ?`, app, id);
+    this.#forgetGone();
   }
 
   /** Somebody else's now (hand-over.ts): it leaves this tree, and the address it had here is kept for it (MOVED). */
   handOver(app: string, id: string) {
     this.#leaves(app, id, true);
     this.sql.exec(`DELETE FROM files WHERE app = ? AND id = ?`, app, id);
+    this.#forgetGone();
   }
 
   /** The time of a change of place: now, but later than every one before, so that their order is certain (MOVED). */
@@ -568,15 +575,71 @@ export class Tree {
     return this.#folder(id)!;
   }
 
-  /** Deletes an empty folder. One with files or folders in it is refused: move them out first (no file goes with a folder). */
-  rmdir(id: string) {
+  /** Deletes a folder, with `all` the folders in it too. Refused while a file is in one (no file goes with a folder), or without `all` a folder. */
+  rmdir(id: string, all = false) {
     if (!this.#folder(id)) throw new DriveError("That folder is gone.", "no-folder", 404);
-    const inside =
-      (this.sql.exec(`SELECT count(*) AS n FROM folders WHERE parent = ?`, id).toArray()[0]!.n as number) +
-      (this.sql.exec(`SELECT count(*) AS n FROM files WHERE folder = ? AND trashed IS NULL AND draft IS NULL`, id).toArray()[0]!.n as number);
-    if (inside) throw new DriveError("Only an empty folder can be deleted. Move what's in it out first.", "not-empty", 409);
-    // Files in Trash that were in it go back to the top when restored.
-    this.sql.exec(`DELETE FROM folders WHERE id = ?`, id);
+    const going = [id];
+    for (const at of going) going.push(...this.sql.exec(`SELECT id FROM folders WHERE parent = ?`, at).toArray().map((r) => r.id as string));
+    const files = going.some((at) => this.sql.exec(`SELECT 1 FROM files WHERE folder = ? AND trashed IS NULL AND draft IS NULL LIMIT 1`, at).toArray().length);
+    if (files || (!all && going.length > 1)) throw new DriveError("Only an empty folder can be deleted. Move what's in it out first.", "not-empty", 409);
+    const went = this.#step();
+    for (const at of going) {
+      this.sql.exec(`INSERT OR REPLACE INTO gone_folders (id, parent, name, created, color, icon, went) SELECT id, parent, name, created, color, icon, ? FROM folders WHERE id = ?`, went, at);
+      this.sql.exec(`DELETE FROM folders WHERE id = ?`, at);
+    }
+    this.#forgetGone();
+    // No more of them than of folders: the first deleted go first, and files of those come back at the top.
+    while ((this.sql.exec(`SELECT count(*) AS n FROM gone_folders`).toArray()[0]!.n as number) > DRIVE_LIMITS.folders) {
+      this.sql.exec(`DELETE FROM gone_folders WHERE went = (SELECT min(went) FROM gone_folders)`);
+      this.#forgetGone();
+    }
+  }
+
+  /** The deleted folders, those in each that went together with it (`inside`), and which have a file in Trash in them or below (`full`). */
+  #goneFolders() {
+    const gone = new Map((this.sql.exec(`SELECT * FROM gone_folders ORDER BY created`).toArray() as unknown as Gone[]).map((g) => [g.id, g]));
+    const inside = new Map<string, Gone[]>();
+    for (const g of gone.values()) if (gone.get(g.parent)?.went === g.went) inside.set(g.parent, [...(inside.get(g.parent) ?? []), g]);
+    const full = new Set<string>();
+    if (gone.size) {
+      for (const r of this.sql.exec(`SELECT DISTINCT folder FROM files WHERE trashed IS NOT NULL`).toArray()) {
+        for (let g = gone.get(r.folder as string); g && !full.has(g.id); g = gone.get(g.parent)) full.add(g.id);
+      }
+    }
+    return { gone, inside, full };
+  }
+
+  /** Forgets the deleted folders that no file in Trash can bring back any more. */
+  #forgetGone() {
+    const { gone, inside, full } = this.#goneFolders();
+    const kept = new Set(full);
+    for (const id of kept) for (const g of inside.get(id) ?? []) kept.add(g.id);
+    for (const id of gone.keys()) if (!kept.has(id)) this.sql.exec(`DELETE FROM gone_folders WHERE id = ?`, id);
+  }
+
+  /**
+   * The folder a file in Trash goes back to. A deleted one comes back, with the deleted ones above it: a folder does when
+   * something in it does, and one with nothing in it with its parent, if they went together. Each keeps its id, so the next
+   * file finds it wherever it is by then; a name taken meanwhile becomes the next free one. The top, where the
+   * folder isn't known any more or there is no room for it.
+   */
+  #comeBack(id: string): string {
+    const { gone, inside, full } = this.#goneFolders();
+    const back: Gone[] = [];
+    for (let g = gone.get(id); g; g = gone.get(g.parent)) back.unshift(g);
+    if (!back.length) return this.#folder(id) ? id : ROOT;
+    for (const f of back) back.push(...(inside.get(f.id) ?? []).filter((g) => !full.has(g.id)));
+    const top = this.#folder(back[0]!.parent) ? back[0]!.parent : ROOT;
+    const depth = new Map([[top, this.#depth(top)]]);
+    for (const g of back) depth.set(g.id, (depth.get(g.parent) ?? depth.get(top)!) + 1);
+    const n = this.sql.exec(`SELECT count(*) AS n FROM folders`).toArray()[0]!.n as number;
+    if (n + back.length > DRIVE_LIMITS.folders || Math.max(...depth.values()) > DRIVE_LIMITS.depth) return ROOT;
+    for (const g of back) {
+      const parent = g === back[0] ? top : g.parent;
+      this.sql.exec(`INSERT INTO folders (id, parent, name, created, color, icon, since) VALUES (?, ?, ?, ?, ?, ?, ?)`, g.id, parent, freeName(g.name, this.#taken(parent, { id: g.id })), g.created, g.color, g.icon, this.#step());
+      this.sql.exec(`DELETE FROM gone_folders WHERE id = ?`, g.id);
+    }
+    return id;
   }
 
   /** A file's path from the top: its folders' names, then its name. Undefined when it isn't here, is a draft, or is in Trash. */
