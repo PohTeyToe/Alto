@@ -14,6 +14,10 @@
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
+/* The kit's own hover ground is more specific than the rule above. */
+[data-glass] button.agent-dots.is-pill:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--glass);
+}
 [data-glass] :is(.menu, .outline-names) {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
