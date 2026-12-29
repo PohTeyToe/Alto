@@ -1,17 +1,17 @@
 # Run a coding agent on your Mac
 
-**Limited access.** Open [Agents](https://alto-os.com/agents), in the sidebar or in a phone’s menu, to see whether you can connect a computer. If Alto says connecting isn’t open yet, you can still [make an app with Chat](04-make-an-app.md) or [build it yourself](../05-building-apps/01-build-in-alto.md).
+**Limited access.** Open [Agents](https://alto-os.com/agents), or **Settings → Agents → Open Agents**, to see whether you can connect a computer. If Alto says connecting isn’t open yet, you can still [make an app with Chat](04-make-an-app.md) or [build it yourself](../05-building-apps/01-build-in-alto.md).
 
 A coding agent can run commands, edit a project and work with Alto files you open for it. **It runs as you on your Mac.** The folder you choose is where it starts. It can reach other files and use programs available to your Mac account. Your agent provider’s plan and usage charges apply. Alto’s daily AI limits don’t cover this work.
 
 ## Start a small task
 
-1. Open [Alto for Mac](../01-start-here/04-devices.md#get-the-mac-app), sign in, then open **Agents**, and there **This Mac**. Choose **Use this Mac**. Check the account email before you agree.
+1. Open [Alto for Mac](../01-start-here/04-devices.md#get-the-mac-app), sign in, then open **Settings → Agents → Open Agents**, and there **This Mac**. Choose **Use this Mac**. Check the account email before you agree.
 2. Follow the setup steps for an agent such as Claude Code. You may need to install it and sign in separately, even if you already use it in Terminal.
 3. Choose a **new folder** for your first task. Only add project folders you trust under **Folders**. Projects can contain instructions and scripts that run automatically.
 4. In **What should the agent do?**, try *Create a single index.html with a packing list and three checkboxes. Use only HTML. Tell me how to open it.* Check the folder, agent and message, then choose **Start**.
 
-Starting here is your approval. Check **Sessions** for progress. In a browser signed in to the same account, open **Agents**, choose the computer, then the session to read its **Transcript** or send another message.
+Starting here is your approval. Check **Sessions** for progress. In a browser signed in to the same account, open **Settings → Agents → Open Agents**, choose the computer, then the session to read its **Transcript** or send another message.
 
 ## Let it use an Alto file
 
@@ -23,11 +23,11 @@ Choose **Remove agent** in the file tab’s menu to close that file for the sess
 
 ## Start from a phone or browser
 
-To reach your Mac while you’re away, leave Alto open and keep the Mac awake and connected. Before you go, open **Agents** on your phone and check that the Mac says **Online**.
+To reach your Mac while you’re away, leave Alto open and keep the Mac awake and connected. Before you go, open **Settings → Agents → Open Agents** on your phone and check that the Mac says **Online**.
 
 The Mac may ask you to approve a new session. Check the whole first message and the folder there. If you see a code, check it against the **Agents** page on the device you’re using.
 
-To approve starts on your own phone or browser instead, open **Agents** there and choose the computer. Choose **Set up this browser** if offered. On your Mac, open **Agents**, then **This Mac → Devices**. Enter the code shown on the other device’s **Agents** page, name the device and choose **Add**.
+To approve starts on your own phone or browser instead, open **Settings → Agents → Open Agents** there and choose the computer. Choose **Set up this browser** if offered. On your Mac, open **Settings → Agents → Open Agents**, then **This Mac → Devices**. Enter the code shown on the other device’s **Agents** page, name the device and choose **Add**.
 
 - Only use a code you got there yourself. Never add a code sent in a message or shown by another app.
 - Keep **Confirm each start** on. Use Face ID, Touch ID or your device password when prompted.

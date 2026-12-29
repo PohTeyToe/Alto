@@ -1110,7 +1110,7 @@ function AgentAttachDialog({ prompt }: { prompt: AgentAttachPrompt }) {
     >
       <p className={noticeLine}>
         {none
-          ? "You have no live agent sessions. Start one in Agents, then try again."
+          ? "You have no live agent sessions. Start one in Settings, under Agents, then try again."
           : `${prompt.appName}’s file opens in the session you pick, and its agent hears ${prompt.appName} too. ${prompt.appName} sees only that session, never your other ones.`}
       </p>
       <form

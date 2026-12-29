@@ -243,7 +243,7 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
     }
     case "new": {
       const { session } = (await call(at, "", "POST", pos[0] ? { name: pos.join(" ") } : {})) as { session: View };
-      io.out(json ? JSON.stringify({ session }) : `${line(session)}\n${at.personal ? `Open connections in it in Alto, under Agents; connect this machine: alto session connect ${session.id} --host ${host}` : `Open files in it: alto session open ${session.id} <address> [--as <alias>]`}`);
+      io.out(json ? JSON.stringify({ session }) : `${line(session)}\n${at.personal ? `Open connections in it in Alto's Settings, under Agents; connect this machine: alto session connect ${session.id} --host ${host}` : `Open files in it: alto session open ${session.id} <address> [--as <alias>]`}`);
       return 0;
     }
     case "open": {

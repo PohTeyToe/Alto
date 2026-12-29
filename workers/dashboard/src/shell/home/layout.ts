@@ -16,7 +16,7 @@ export function sortApps(apps: AppSummary[], saved: SavedHome): AppSummary[] {
 /**
  * The icons Home adds by itself, in this order, which stand at its end until the person moves them: the store, and two of the
  * store's apps, Browse and Alto examples. Browse is for everyone signed in (public-apps.ts BROWSE_ENTRY);
- * the other two are the store's members'. Agents, Developer and Settings have no icon on Home, in any view: Agents is in the sidebar,
+ * the other two are the store's members'. Agents, Developer and Settings have no icon on Home, in any view: Agents is in Settings,
  * Settings in the account's menu, Developer is Create's and Quick Open's.
  */
 const LAST = [STORE_ID, "browse", "examples"];

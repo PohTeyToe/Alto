@@ -24,7 +24,7 @@ import { docPath, type Doc } from "../../../explore/doc-list";
 import { searchName } from "../../../former-names";
 import { openSettings } from "../settings/open";
 import { type SettingsPane, SETTINGS_FINDS } from "../settings/panes";
-import { APPS_PATH, PAGE_PATHS, STORE, STORE_PATH } from "../tabs/tab-ids";
+import { APPS_PATH, STORE, STORE_PATH } from "../tabs/tab-ids";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
 import { useTopBarCanHide } from "../header/top-bar";
 import { hostLabel } from "../../files/location";
@@ -142,7 +142,6 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
       // The store, by the names it had too.
       { ...app, key: "app:store", name: storePlace.name, finds: `${storePlace.name} ${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: storePlace, open: async () => ({ path: STORE_PATH }) },
       { ...app, key: "app:apps", name: "Apps", meta: "Every app, yours and the ones you haven't added.", icon: "grid-view", open: async () => ({ path: APPS_PATH }) },
-      { ...app, key: "app:agents", name: "Agents", meta: "Coding agents on your computers, and their sessions.", icon: "robot-01", open: async () => ({ path: PAGE_PATHS["page-agents"]! }) },
     ],
     typed ? others.map((o): Hit => ({ key: `other:${o.did}`, group: "Not added yet", name: o.name, finds: searchName(o.name, o.did), meta: o.description || "An app.", does: "Add and open", icon: { name: o.name, icon: o.icon, appKey: o.did }, shows: { app: o.name }, open: async () => tabOf(await o.open()) })) : [],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
