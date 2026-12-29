@@ -20,6 +20,7 @@
 //
 // A waiter looks again every POLL_MS, from a timer of its own request, rather than being woken by the request before
 // it: so its work goes on in its own request (and its own LiveWorker's), never from another's code.
+import { perSecond } from "./body";
 
 export const HEAVY = {
   /** How long a request may wait its turn (or a place), how many may wait at once, and how many of them one person's. */
@@ -206,7 +207,7 @@ export const pushes = new Slots({
 /**
  * The isolate's places for answers being sent as they're made (a clone's pack): each holds what was planned for it
  * (some 30 bytes an object, fetch.ts) and a few parts, and its lease is renewed each time its client reads, so long as
- * it's read at HEAVY.minRate and within HEAVY.streamMs (index.ts, sentAsMade).
+ * it's read at HEAVY.minRate and within HEAVY.streamMs (sentAsMade).
  */
 export const sending = new Slots({
   most: HEAVY.streams,
@@ -247,4 +248,114 @@ export async function inTurn<T>(user: string, fn: () => Promise<T>): Promise<T> 
   } finally {
     release();
   }
+}
+
+export const busy = () => Response.json({ error: "busy", message: BUSY }, { status: 503, headers: { "cache-control": "no-store", "retry-after": "5" } });
+
+/** `user`'s `work` in its turn at the isolate's gate for heavy work; `refused` if its turn doesn't come. */
+export async function heavily(user: string, work: () => Promise<Response>, refused: () => Response | Promise<Response> = busy): Promise<Response> {
+  const release = await heavy.enter(user);
+  if (!release) return refused();
+  try {
+    return await work();
+  } finally {
+    release();
+  }
+}
+
+/**
+ * `user`'s answer made as it's sent (a clone's pack, a bundle): what's planned is worked out in its turn at the gate,
+ * the rest in one of the isolate's places for answers being sent (`sending`), never in a turn, so a client
+ * that reads slowly holds up no one. The place is a lease each read renews: an answer not read for
+ * HEAVY.streamIdleMs (or whose LiveWorker was aborted), read slower than HEAVY.minRate past its first HEAVY.graceMs,
+ * or not read whole within HEAVY.streamMs, is cut off and its place freed. `refused` if there's no place or turn.
+ */
+export async function sentAsMade(user: string, work: () => Promise<Response>, refused: () => Response | Promise<Response> = busy): Promise<Response> {
+  const place = await sending.take(user);
+  if (!place) return refused();
+  let res: Response;
+  try {
+    res = await heavily(user, work, refused);
+  } catch (e) {
+    place();
+    throw e;
+  }
+  if (!res.body) {
+    place();
+    return res;
+  }
+  const reader = res.body.getReader();
+  let out: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let finished = false;
+  let cut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const start = Date.now();
+  /** Bytes the client has read: each puts its deadline 1/HEAVY.minRate s later. */
+  let sent = 0;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    place();
+  };
+  const cutOff = (why: string) => {
+    if (finished) return;
+    done();
+    cut = true;
+    out?.error(new Error(why));
+    reader.cancel("too slow").catch(() => {});
+  };
+  /**
+   * The client read: its place renewed, and it has HEAVY.streamIdleMs to read again, or less if it falls behind
+   * HEAVY.minRate or HEAVY.streamMs before that; false if it's past either now (and cut off).
+   */
+  const read = () => {
+    place.renew();
+    clearTimeout(timer);
+    const total = start + HEAVY.streamMs;
+    const rated = start + HEAVY.graceMs + (sent * 1000) / HEAVY.minRate;
+    const left = Math.min(total, rated) - Date.now();
+    const why =
+      left > HEAVY.streamIdleMs
+        ? "This answer wasn't read for too long."
+        : rated < total
+          ? `This answer was read slower than ${perSecond(HEAVY.minRate)}.`
+          : `This answer took more than ${HEAVY.streamMs / 1000} s to send.`;
+    if (left <= 0) return (cutOff(why), false);
+    timer = setTimeout(() => cutOff(why), Math.min(left, HEAVY.streamIdleMs));
+    return true;
+  };
+  read();
+  const body = new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        out = controller;
+      },
+      async pull(controller) {
+        if (!read()) return;
+        try {
+          const { done: end, value } = await reader.read();
+          // Cut off while it was made: the stream has failed already.
+          if (cut) return;
+          if (end) {
+            done();
+            controller.close();
+          } else {
+            sent += value.byteLength;
+            controller.enqueue(value);
+          }
+        } catch (e) {
+          if (cut) return;
+          done();
+          controller.error(e);
+        }
+      },
+      cancel(reason) {
+        done();
+        return reader.cancel(reason);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return new Response(body, { status: res.status, headers: res.headers });
 }
