@@ -13,6 +13,9 @@ type Told = Pick<Thread, "id" | "harness" | "status" | "messages"> & Partial<Thr
 /** Alto may list them again in a while; for any other reason it won't. */
 const PASSES = new Set(["try-again", "too-many"]);
 const AGAIN_MS = 30_000;
+/** A computer's refusals that end as the person changes something there: it is asked again, so that what they did shows by itself. */
+const FIXED_THERE = new Set(["not-paired", "not-allowed", "needs-update"]);
+const FIXED_MS = 10_000;
 const READ_ONLY: Pick<Thread, "can" | "mode" | "queued"> = { can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [] };
 const EMPTY: Thread = { id: "", title: "", harness: "", status: "idle", messages: [], ...READ_ONLY };
 
@@ -20,16 +23,30 @@ const EMPTY: Thread = { id: "", title: "", harness: "", status: "idle", messages
 function ask<Data>(host: string, name: string, tell: (now: Answer<Data>) => void): () => void {
   let stop = () => {};
   let over = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   void Promise.all([import("@statewire/query"), import("statewire")]).then(([{ StatewireQueryClient }, { StatewireWebsocket }]) => {
-    if (over) return;
-    const client = new StatewireQueryClient<any>({ transport: StatewireWebsocket({ url: "https://host.invalid/", webSocket: hosts.webSocket(host) }) });
-    const query = client.query(name);
-    const look = () => tell(query.getSnapshot() as Answer<Data>);
-    const off = query.subscribe(look);
-    stop = () => (off(), client.dispose());
-    look();
+    /** `refused`: it was, and that stands until something else is known. */
+    const begin = (refused = false) => {
+      if (over) return;
+      if (refused && document.hidden) return void (timer = setTimeout(begin, FIXED_MS, true));
+      const client = new StatewireQueryClient<any>({ transport: StatewireWebsocket({ url: "https://host.invalid/", webSocket: hosts.webSocket(host) }) });
+      const query = client.query(name);
+      let done = false;
+      const look = () => {
+        const now = query.getSnapshot() as Answer<Data>;
+        if (done || (refused && now.status === "loading")) return;
+        const again = now.status === "ended" && FIXED_THERE.has(now.reason);
+        if (again) timer = setTimeout(() => (stop(), (stop = () => {}), begin(true)), FIXED_MS);
+        done = again;
+        tell(now);
+      };
+      const off = query.subscribe(look);
+      stop = () => (off(), client.dispose());
+      look();
+    };
+    begin();
   });
-  return () => ((over = true), stop());
+  return () => ((over = true), clearTimeout(timer), stop());
 }
 
 export const fromAlto: Source = {
