@@ -26,7 +26,7 @@ import { at, measure, PLAIN, scaleOf, type Look, type Mark, type Note, type Stro
 import { PictureAssistant } from "./assistant";
 import { NewComment, Part, Pins, type Place } from "./comments";
 import { Crop } from "./crop";
-import { useHistory } from "./history";
+import { useHistory, type Did } from "./history";
 import { pictureIn, takeIn } from "./intake";
 import { draws, Marks, PEN, thinned, unitOf, Writing, type Pen } from "./marks";
 import { Picture, usePainted } from "./picture";
@@ -92,6 +92,35 @@ const saved = (blob: Blob, name: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
 const bare = (name: string) => name.replace(/\.[^.]+$/, "");
+
+// What a step reads and sets (history.ts). Made out here, not in the page's function: a step is kept long after, and what is
+// made in there keeps all that was on the page then, the painted picture too.
+type Live = Pick<ReturnType<typeof useStatewire<State | undefined, Commands>>, "getState" | "commands">;
+type Part<T> = Pick<Did<T>, "now" | "to">;
+/** These parts of the look. */
+const lookOf = ({ getState, commands }: Live, parts: (keyof Look)[]): Part<Partial<Look>> => ({
+  now: () => Object.fromEntries(parts.map((part) => [part, getState()!.look[part]])) as Partial<Look>,
+  to: (is) => commands.look(is),
+});
+/** The ones of a list with these ids: one that isn't among those set goes. */
+const someOf = <T extends { id: string }>(ids: string[], all: () => T[], put: (things: T[]) => Promise<unknown>, drop: (ids: string[]) => Promise<unknown>): Part<T[]> => ({
+  now: () => all().filter(({ id }) => ids.includes(id)),
+  to: (is) => {
+    const gone = ids.filter((id) => !is.some((one) => one.id === id));
+    return Promise.all([is.length && put(is), gone.length && drop(gone)]);
+  },
+});
+const strokesOf = ({ getState, commands }: Live, ids: string[]) => someOf(ids, () => getState()!.strokes, (strokes) => commands.paint(strokes), (gone) => commands.unpaint(gone));
+const marksOf = ({ getState, commands }: Live, ids: string[]) => someOf(ids, () => getState()!.marks, (marks) => commands.mark(marks), (gone) => commands.unmark(gone));
+/** The whole look, and every stroke and mark there is now. */
+const wholeOf = (live: Live): Part<{ look: Partial<Look>; strokes: Stroke[]; marks: Mark[] }> => {
+  const { strokes, marks } = live.getState()!;
+  const [look, painted, drawn] = [lookOf(live, Object.keys(PLAIN) as (keyof Look)[]), strokesOf(live, strokes.map(({ id }) => id)), marksOf(live, marks.map(({ id }) => id))];
+  return {
+    now: () => ({ look: look.now(), strokes: painted.now(), marks: drawn.now() }),
+    to: (is) => Promise.all([look.to(is.look), painted.to(is.strokes), drawn.to(is.marks)]),
+  };
+};
 
 function Images({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
@@ -179,48 +208,22 @@ function Images({ worker }: { worker: LiveWorker }) {
 
   // What is kept, each a step to go back
 
+  const wire = { getState, commands };
+  /** Does it, and keeps the step. */
+  const step = async <T,>({ now, to }: Part<T>, change: T) => {
+    const before = now();
+    await to(change);
+    history.did({ now, to, before, after: now() });
+  };
   const changeLook = async (change: Partial<Look>) => {
-    const parts = Object.keys(change) as (keyof Look)[];
-    const now = () => Object.fromEntries(parts.map((part) => [part, getState()!.look[part]])) as Partial<Look>;
-    const before = now();
-    if (JSON.stringify(before) === JSON.stringify(change)) return;
-    await commands.look(change);
-    const after = now();
-    const still = (is: Partial<Look>) => JSON.stringify(now()) === JSON.stringify(is);
-    history.did({ back: () => still(after) && commands.look(before), again: () => still(before) && commands.look(after) });
+    const part = lookOf(wire, Object.keys(change) as (keyof Look)[]);
+    if (JSON.stringify(part.now()) !== JSON.stringify(change)) await step(part, change);
   };
-  const paint = async (one: Stroke) => {
-    await commands.paint([one]);
-    history.did({ back: () => commands.unpaint([one.id]), again: () => commands.paint([one]) });
-  };
-  const unpaint = async (ids: string[]) => {
-    const gone = getState()!.strokes.filter(({ id }) => ids.includes(id));
-    await commands.unpaint(ids);
-    history.did({ back: () => commands.paint(gone), again: () => commands.unpaint(ids) });
-  };
-  const mark = async (sent: Mark[]) => {
-    const ids = sent.map(({ id }) => id);
-    const now = () => getState()!.marks.filter(({ id }) => ids.includes(id));
-    const before = now();
-    await commands.mark(sent);
-    const after = now();
-    history.did({
-      back: () => (!before.length ? commands.unmark(ids) : JSON.stringify(now()) === JSON.stringify(after) && commands.mark(before)),
-      again: () => commands.mark(after),
-    });
-  };
-  const unmark = async (ids: string[]) => {
-    const gone = getState()!.marks.filter(({ id }) => ids.includes(id));
-    await commands.unmark(ids);
-    history.did({ back: () => commands.mark(gone), again: () => commands.unmark(ids) });
-  };
-  const toOriginal = async () => {
-    const { look, strokes, marks } = getState()!;
-    const [painted, drawn] = [strokes.map(({ id }) => id), marks.map(({ id }) => id)];
-    const off = () => Promise.all([commands.look(PLAIN), painted.length && commands.unpaint(painted), drawn.length && commands.unmark(drawn)]);
-    await off();
-    history.did({ back: () => Promise.all([commands.look(look), painted.length && commands.paint(strokes), drawn.length && commands.mark(marks)]), again: off });
-  };
+  const paint = (one: Stroke) => step(strokesOf(wire, [one.id]), [one]);
+  const unpaint = (ids: string[]) => step(strokesOf(wire, ids), []);
+  const mark = (sent: Mark[]) => step(marksOf(wire, sent.map(({ id }) => id)), sent);
+  const unmark = (ids: string[]) => step(marksOf(wire, ids), []);
+  const toOriginal = () => step(wholeOf(wire), { look: PLAIN, strokes: [], marks: [] });
   const done = () => {
     if (draft) void run(() => changeLook(draft));
     leave();
