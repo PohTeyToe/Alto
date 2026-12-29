@@ -104,7 +104,6 @@
   text-align: center;
   text-wrap: balance;
 }
-.sand-files,
 .sand-text,
 .sand-text > .code-block > pre {
   height: 100%;
@@ -125,67 +124,4 @@
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
   white-space: pre-wrap;
-}
-.sand-tree {
-  padding: 8px;
-}
-.sand-tree [role="treeitem"] {
-  outline: none;
-}
-.sand-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  margin-bottom: 2px;
-  padding: 0 10px 0 calc(4px + (var(--tree-level) - 1) * 14px);
-  border-radius: 10px;
-  cursor: default;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: background-color 120ms ease-out;
-}
-.sand-row > svg {
-  flex: none;
-  color: var(--kit-ink-2);
-}
-.sand-row:hover,
-[role="treeitem"]:focus-visible > .sand-row {
-  background: color-mix(in srgb, var(--kit-hover) 70%, transparent);
-}
-[role="treeitem"][data-current] > .sand-row {
-  background: var(--kit-hover);
-}
-.sand-arrow {
-  flex: none;
-  width: 16px;
-  margin-inline-end: -4px;
-  color: var(--kit-ink-2);
-}
-.sand-arrow > * {
-  display: grid;
-  place-items: center;
-  height: 28px;
-}
-.sand-arrow svg {
-  transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-[role="treeitem"][data-expanded] > .sand-row .sand-arrow svg {
-  rotate: 90deg;
-}
-.sand-row-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sand-group {
-  height: var(--tree-group-height);
-  overflow: hidden;
-  transition: height 220ms cubic-bezier(0.4, 0, 0.2, 1), opacity 160ms ease-out;
-}
-.sand-group:is([data-starting-style], [data-ending-style]) {
-  height: 0;
-  opacity: 0;
 }

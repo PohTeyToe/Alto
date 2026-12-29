@@ -263,12 +263,10 @@ canvas {
   background: var(--hover);
 }
 /* The solid and the muted button are in buttons.css, which Alto's shell draws with too. */
-.send:not([aria-disabled="true"]):is(:hover, :focus-visible) {
-  opacity: 0.88;
-}
 /* An icon button too, so its hover isn't theirs. */
 .send:not([aria-disabled="true"]):is(:hover, :focus-visible) {
   background: var(--solid);
+  opacity: 0.88;
 }
 /* What can't be undone: dark red words on the lightest red. */
 .solid-btn.is-danger {

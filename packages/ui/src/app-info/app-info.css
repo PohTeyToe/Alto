@@ -123,16 +123,14 @@
 .info-words {
   margin: 0 0 20px;
 }
-/* Its corners are square: this far in, they are inside the round ones. */
+/* Its corners are square: this far in, they are inside the round ones. No transition: with less motion the kit gives
+   everything a moment's transition, and Alto would place the page over it by where it was. */
 .preview-live {
   position: absolute;
   inset: 4px;
-}
-/* Out of sight at its own size: the page Alto has over it is where it is. At once: with less motion the kit gives
-   everything a moment's transition, and Alto would place the page by where this was. */
-.preview-live {
   transition: none;
 }
+/* Out of sight at its own size: the page Alto has over it is where it is. */
 .preview-live[data-aside] {
   transform: translateX(-300vw);
 }
@@ -302,7 +300,6 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
 }
-.sandbox-files,
 .sandbox-text {
   height: 100%;
 }
@@ -321,15 +318,6 @@
 }
 .sandbox-code > :first-child {
   border-bottom: 1px solid var(--line);
-}
-.sandbox-files .tree {
-  padding: 2px 8px 8px;
-}
-.sandbox-files .tree-row {
-  height: 28px;
-}
-.sandbox-files .tree-arrow > * {
-  height: 28px;
 }
 .sandbox-text > .code-block,
 .sandbox-text > .code-block > pre {
@@ -592,72 +580,4 @@ button.about-goes:is(:hover, :focus-visible) > span:last-child {
   text-decoration: underline;
   text-decoration-color: var(--ink-3);
   text-underline-offset: 3px;
-}
-
-/* A tree: the files of an app's build, and Library's sidebar. Its rows are a sidebar's, each level 14px further in, and it opens as a Fold does. */
-.tree [role="treeitem"] {
-  outline: none;
-}
-.tree-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  margin-bottom: 2px;
-  padding: 0 10px 0 calc(4px + (var(--tree-level) - 1) * 14px);
-  border-radius: 12px;
-  cursor: default;
-  user-select: none;
-  transition: background-color 120ms ease-out;
-}
-.tree-row > svg {
-  flex: none;
-  color: var(--ink-2);
-}
-.tree-row:hover,
-[role="treeitem"]:focus-visible > .tree-row {
-  background: color-mix(in srgb, var(--hover) 70%, transparent);
-}
-[role="treeitem"][data-current] > .tree-row {
-  background: var(--hover);
-}
-.tree-arrow {
-  flex: none;
-  width: 16px;
-  margin-right: -4px;
-  color: var(--ink-2);
-}
-.tree-arrow > * {
-  display: grid;
-  place-items: center;
-  height: 32px;
-}
-.tree-arrow svg {
-  transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-[role="treeitem"][data-expanded] > .tree-row .tree-arrow svg {
-  rotate: 90deg;
-}
-.tree-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tree-row small {
-  color: var(--ink-2);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.tree-group {
-  height: var(--tree-group-height);
-  overflow: hidden;
-  transition:
-    height 220ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 160ms ease-out;
-}
-.tree-group:is([data-starting-style], [data-ending-style]) {
-  height: 0;
-  opacity: 0;
 }

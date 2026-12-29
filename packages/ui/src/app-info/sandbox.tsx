@@ -2,14 +2,13 @@
 // build it runs as a tree beside the one that is open, to read. Alto runs the copy on a file that is nobody's (`live`), and
 // reads the build (says.ts readCode). Both wait until it is in sight. It comes back after a reload on the side, the file
 // and the folders it was left on, the line between the files and the code too.
-import { ArrowRight01Icon, Folder01Icon, ReloadIcon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
-import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
+import { ReloadIcon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { formatSize } from "../files/files";
 import { keep, kept } from "../storage/kept";
-import { Icon, IconButton, ScrollFade, Segments, SkeletonReveal } from "../kit";
+import { IconButton, Segments, SkeletonReveal } from "../kit";
 import { CopyButton } from "../kit/copy-button";
-import { FilesSplit, KindIcon, type FilesAt } from "../kit/code-files";
+import { CodeTree, FilesSplit, type FilesAt } from "../kit/code-files";
 import { AppPicture, Words } from "./parts";
 import { readCode, readTries, type CodeFile, type ListedApp, type Tries } from "./says";
 
@@ -139,7 +138,7 @@ export function Sandbox({ app, live }: { app: ListedApp; live: (away: boolean) =
             <SkeletonReveal loading={!all} skeleton={<CodeSkeleton />}>
               {all && open && (
                 <FilesSplit at={left} onAt={leave}>
-                  <FileTree files={all} open={open.path} closed={left.closed} onOpen={(path) => leave({ path })} onClosed={(closed) => leave({ closed })} />
+                  <CodeTree paths={all.map((f) => f.path)} open={open.path} closed={left.closed} onOpen={(path) => leave({ path })} onClosed={(closed) => leave({ closed })} />
                   <Shown key={open.path} file={open} view={view} />
                 </FilesSplit>
               )}
@@ -148,65 +147,6 @@ export function Sandbox({ app, live }: { app: ListedApp; live: (away: boolean) =
       </div>
       {side === "preview" && tries?.preview && <p className="sandbox-foot">{tries.cloud ? "It runs on a temporary file, deleted when you leave" : "What you do here stays out of your files"}</p>}
     </section>
-  );
-}
-
-/** A row of a tree, and under it what is in it. `children` draws that only once it is open. Library's own tree has it too. */
-export function Branch({ id, label, icon, note, inside, row, children }: { id: string; label: string; icon: ReactNode; note?: ReactNode; inside?: boolean; row?: HTMLAttributes<HTMLElement>; children?: ReactNode }) {
-  return (
-    <TreeItem value={id} label={label}>
-      <div className="tree-row" {...row}>
-        <span className="tree-arrow">
-          {inside && (
-            <TreeItemIndicator>
-              <Icon name={ArrowRight01Icon} size={14} />
-            </TreeItemIndicator>
-          )}
-        </span>
-        {icon}
-        <TreeItemLabel className="tree-name">{label}</TreeItemLabel>
-        {note != null && <small>{note}</small>}
-      </div>
-      {inside && (
-        <TreeGroup className="tree-group">
-          <div>{children}</div>
-        </TreeGroup>
-      )}
-    </TreeItem>
-  );
-}
-
-const folderOf = (path: string) => `${path}/`;
-
-/** The files as the sidebar's tree draws its own: in each folder its folders first, then its files, by their names. */
-function FileTree({ files, open, closed, onOpen, onClosed }: { files: CodeFile[]; open: string; closed: string[]; onOpen: (path: string) => void; onClosed: (closed: string[]) => void }) {
-  const folders = useMemo(() => [...new Set(files.flatMap(({ path }) => path.split("/").slice(0, -1).map((_, i, parts) => folderOf(parts.slice(0, i + 1).join("/")))))], [files]);
-  return (
-    <ScrollFade className="sandbox-files">
-      <Tree className="tree" aria-label="Files" mode="none" current={open} expanded={folders.filter((f) => !closed.includes(f))} onExpandedChange={(now: string[]) => onClosed(folders.filter((f) => !now.includes(f)))} onAction={(id: string) => !id.endsWith("/") && onOpen(id)}>
-        <Inside files={files} folder="" />
-      </Tree>
-    </ScrollFade>
-  );
-}
-
-function Inside({ files, folder }: { files: CodeFile[]; folder: string }) {
-  const here = files.filter((f) => f.path.startsWith(folder)).map((f) => ({ ...f, rest: f.path.slice(folder.length) }));
-  const within = [...new Set(here.filter((f) => f.rest.includes("/")).map((f) => f.rest.split("/")[0]!))].sort((a, b) => a.localeCompare(b));
-  return (
-    <>
-      {within.map((name) => (
-        <Branch key={name} id={folderOf(folder + name)} label={name} icon={<Icon name={Folder01Icon} size={16} />} inside>
-          <Inside files={files} folder={folderOf(folder + name)} />
-        </Branch>
-      ))}
-      {here
-        .filter((f) => !f.rest.includes("/"))
-        .sort((a, b) => a.rest.localeCompare(b.rest))
-        .map((f) => (
-          <Branch key={f.path} id={f.path} label={f.rest} icon={<KindIcon path={f.path} />} />
-        ))}
-    </>
   );
 }
 

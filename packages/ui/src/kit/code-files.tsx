@@ -1,10 +1,12 @@
-// A set of code files as Library's Info and Pages' sandbox show it: each file's icon in the color of its kind, and the
-// files beside the one that is open, with a line between them to drag. An entry of its own, so an app without it doesn't
-// load the resizing.
-import { Archive01Icon, BinaryCodeIcon, BracesIcon, CodeXmlIcon, ComputerTerminal01Icon, CssFile02Icon, Database01Icon, File01Icon, FlashIcon, GitBranchIcon, HashtagIcon, Image01Icon, JavaScriptIcon, Legal01Icon, MusicNote01Icon, NpmIcon, Pdf02Icon, PythonIcon, ReactIcon, Settings01Icon, SourceCodeIcon, Svg01Icon, Table01Icon, TextAlignLeftIcon, TextFontIcon, Typescript01Icon, Video01Icon } from "@hugeicons/core-free-icons";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+// A set of code files as a sandbox shows it: each file's icon in the color of its kind, the files as a tree, and the
+// tree beside the one that is open, with a line between them to drag. An entry of its own, so an app without it doesn't
+// load the tree or the resizing.
+import { Archive01Icon, ArrowRight01Icon, BinaryCodeIcon, BracesIcon, CodeXmlIcon, ComputerTerminal01Icon, CssFile02Icon, Database01Icon, File01Icon, FlashIcon, Folder01Icon, GitBranchIcon, HashtagIcon, Image01Icon, JavaScriptIcon, Legal01Icon, MusicNote01Icon, NpmIcon, Pdf02Icon, PythonIcon, ReactIcon, Settings01Icon, SourceCodeIcon, Svg01Icon, Table01Icon, TextAlignLeftIcon, TextFontIcon, Typescript01Icon, Video01Icon } from "@hugeicons/core-free-icons";
+import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Icon, type AnyIcon } from "./icons";
+import { ScrollFade } from "./scroll-fade";
 
 /** A file's icon by its kind, and the color it is known by: the icon is dark in it, on a light tile of it (.file-kind). */
 interface Kind {
@@ -109,5 +111,60 @@ export function FilesSplit({ at, onAt, children: [files, code] }: { at: FilesAt;
         </Group>
       )}
     </div>
+  );
+}
+
+/** The files as a tree: in each folder its folders first, then its files, by their names. */
+export function CodeTree({ paths, open, closed, onOpen, onClosed }: { paths: string[]; open: string; closed: string[]; onOpen: (path: string) => void; onClosed: (closed: string[]) => void }) {
+  const folders = useMemo(() => [...new Set(paths.flatMap((path) => path.split("/").slice(0, -1).map((_, i, parts) => `${parts.slice(0, i + 1).join("/")}/`)))], [paths]);
+  return (
+    <ScrollFade className="sand-files">
+      <Tree className="sand-tree" aria-label="Files" mode="none" current={open} expanded={folders.filter((f) => !closed.includes(f))} onExpandedChange={(now: string[]) => onClosed(folders.filter((f) => !now.includes(f)))} onAction={(id: string) => !id.endsWith("/") && onOpen(id)}>
+        <Inside paths={paths} folder="" />
+      </Tree>
+    </ScrollFade>
+  );
+}
+
+function Inside({ paths, folder }: { paths: string[]; folder: string }) {
+  const here = paths.filter((p) => p.startsWith(folder)).map((p) => p.slice(folder.length));
+  const within = [...new Set(here.filter((p) => p.includes("/")).map((p) => p.split("/")[0]!))].sort((a, b) => a.localeCompare(b));
+  return (
+    <>
+      {within.map((name) => (
+        <Row key={name} id={`${folder}${name}/`} name={name} icon={<Icon name={Folder01Icon} size={16} />}>
+          <Inside paths={paths} folder={`${folder}${name}/`} />
+        </Row>
+      ))}
+      {here
+        .filter((p) => !p.includes("/"))
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => (
+          <Row key={name} id={folder + name} name={name} icon={<KindIcon path={name} />} />
+        ))}
+    </>
+  );
+}
+
+function Row({ id, name, icon, children }: { id: string; name: string; icon: ReactNode; children?: ReactNode }) {
+  return (
+    <TreeItem value={id} label={name}>
+      <div className="sand-row">
+        <span className="sand-arrow">
+          {children && (
+            <TreeItemIndicator>
+              <Icon name={ArrowRight01Icon} size={14} />
+            </TreeItemIndicator>
+          )}
+        </span>
+        {icon}
+        <TreeItemLabel className="sand-row-name">{name}</TreeItemLabel>
+      </div>
+      {children && (
+        <TreeGroup className="sand-group">
+          <div>{children}</div>
+        </TreeGroup>
+      )}
+    </TreeItem>
   );
 }
