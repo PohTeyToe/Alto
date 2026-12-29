@@ -16,7 +16,7 @@ import { ADD_PAUSED, addCancelled, mayAdd } from "../../../shell/shell-actions";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../../../account/connections/connections-account";
 import { askInstead } from "../../capabilities/ai-instead";
 import { serveAi } from "../../capabilities/ai";
-import type { FramePost } from "../sandbox-frame";
+import type { FramePost } from "../../../../../../packages/shell/src/sandbox-frame";
 import type { Press } from "../../permissions/first-open";
 import type { ShellRequestOpReply as OpReply, ShellRequestReply as Reply } from "../../../../../../packages/sdk/src/page/shell-request-shapes";
 import { mustDeclare } from "./sdk-requests";

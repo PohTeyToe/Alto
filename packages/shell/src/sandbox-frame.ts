@@ -3,14 +3,14 @@
 // frames, color-scheme + pinch forwarding, external links, and offline-first background head checks.
 //
 // Shared by dashboard and @alto-os/shell, so it imports only from lightweight local/swbn/ helpers.
-import { watchColorScheme, type ColorSchemePreference } from "../../lib/color-scheme.ts";
-import { openExternal } from "../capabilities/external-link.ts";
-import { BOOT_PATH, BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../../sandbox/src/config.ts";
+import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts";
+import { openExternal } from "./external-link.ts";
+import { BOOT_PATH, BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../workers/sandbox/src/config.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
-import { emptyReason, type EmptyReason } from "../../../../../packages/protocol/src/empty-reason.ts";
-import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "../../../../../packages/app-bundle/src/swbn/range.ts";
-import { hex } from "../../../../../packages/app-bundle/src/swbn/digest.ts";
-import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "../../../../../packages/app-bundle/src/swbn/identity.ts";
+import { emptyReason, type EmptyReason } from "../../protocol/src/empty-reason.ts";
+import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "../../app-bundle/src/swbn/range.ts";
+import { hex } from "../../app-bundle/src/swbn/digest.ts";
+import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "../../app-bundle/src/swbn/identity.ts";
 
 /**
  * The iframe's sandbox flags: shared by Alto app frames, hidden boot frames, and @alto-os/shell embeds.

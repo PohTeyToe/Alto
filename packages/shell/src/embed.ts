@@ -33,7 +33,7 @@
 import { ownSandbox, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { loadApp, loadBundle, type EmbeddedApp, type RemoteSrc, type AppSource } from "./loader.ts";
 import { BASE_FRAME_ALLOW, frameAllow, type FramePermission } from "../../app-bundle/src/swbn/manifest.ts";
-import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
+import { type ColorSchemePreference } from "./color-scheme.ts";
 import { aiBudget, browserSpendStore, pageSpendLimit, serveAiPort, type AiService, type SpendStore } from "./ai.ts";
 import type { SpendLimit } from "../../ai/src/limits.ts";
 import { errorFiler, type ErrorDest, type ErrorReport } from "../../protocol/src/error-reports.ts";

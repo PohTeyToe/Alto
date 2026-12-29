@@ -43,7 +43,7 @@ import { pinOf } from "../install/app-source";
 import { firstToday } from "../../platform/storage/daily";
 import { fileShellCount } from "../../platform/telemetry/error-filing";
 import { bootTarget, newPlacement, onLegacyLabel } from "../../runtime/sandbox/origins";
-import { hiddenBootFrame } from "../../runtime/sandbox/sandbox-frame";
+import { hiddenBootFrame } from "../../../../../packages/shell/src/sandbox-frame";
 import { moveDeviceGrants } from "../../runtime/permissions/permissions";
 import { freeEverywhere, letGo } from "../updates/release-app-tabs";
 import { moveLiveFiles } from "../../files/livefile/records";

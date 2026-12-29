@@ -1,6 +1,6 @@
 import { getApp, updateApp } from "../../apps/records/store";
 import { replaced, sameInstall, type InstalledApp } from "../../apps/records/model";
-import { hiddenBootFrame } from "./sandbox-frame";
+import { hiddenBootFrame } from "../../../../../packages/shell/src/sandbox-frame";
 import { forgetKept } from "../../platform/storage/kept";
 import { eraseTarget, formerOriginsOf } from "./origins";
 import { ERASE_PATH } from "../../../../sandbox/src/config";

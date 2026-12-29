@@ -30,7 +30,7 @@ import { freeEverywhere } from "../updates/release-app-tabs";
 import { allLiveFiles } from "../../files/livefile/records";
 import { bootTarget, newPlacement, onLegacyLabel } from "../../runtime/sandbox/origins";
 import { removalOf } from "../records/remove-app";
-import { hiddenBootFrame } from "../../runtime/sandbox/sandbox-frame";
+import { hiddenBootFrame } from "../../../../../packages/shell/src/sandbox-frame";
 import { deleteKey, getSigner, hasKey, newSigningKey, signBuild, signerOf } from "../install/signing";
 import { sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
 import { parseDid, signMoveOp, type MoveOp } from "../../../../../packages/app-bundle/src/swbn/identity";

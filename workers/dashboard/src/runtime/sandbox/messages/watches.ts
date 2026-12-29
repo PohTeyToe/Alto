@@ -9,7 +9,7 @@ import { frameUses } from "../../../agents/assistant/offers";
 import { watchAgents, type AgentsWatch } from "../../../agents/sessions/agent-start";
 import { pushLog } from "../logs";
 import type { Press, TurnPress } from "../../permissions/first-open";
-import type { FramePost } from "../sandbox-frame";
+import type { FramePost } from "../../../../../../packages/shell/src/sandbox-frame";
 import type { EmbedOf } from "../embeds";
 
 /** The most listeners alto.onInstalled keeps for one frame. */

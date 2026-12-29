@@ -1,4 +1,4 @@
-import { warmSandboxOrigin } from "./sandbox-frame";
+import { warmSandboxOrigin } from "../../../../../packages/shell/src/sandbox-frame";
 import { KEEP_LABEL } from "../../../../sandbox/src/config";
 
 /**

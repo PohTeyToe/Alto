@@ -4,7 +4,7 @@ import type { Role } from "../../../../../../packages/protocol/src/live-workers"
 import type { LiveFile } from "../../../files/livefile/records";
 import { tellRefused } from "../../../lib/guest";
 import { DAY_OVER } from "../../../../../../packages/protocol/src/guest-calls";
-import type { FramePost } from "../sandbox-frame";
+import type { FramePost } from "../../../../../../packages/shell/src/sandbox-frame";
 import type { EmbedOf } from "../embeds";
 import type { LaunchHandlers, AccessProblem } from "../sandbox";
 

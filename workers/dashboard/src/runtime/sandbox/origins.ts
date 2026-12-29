@@ -27,7 +27,7 @@ import { META, done, req, transaction } from "../../platform/storage/db";
 import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
 import { copyKey, labelIn, labelInSalted, legacyCopyKey, legacyLabelInSalted, SALT_RE, takesSalt } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { sandboxOrigin } from "./origin";
-import { hiddenBootFrame } from "./sandbox-frame";
+import { hiddenBootFrame } from "../../../../../packages/shell/src/sandbox-frame";
 import { BOOT_PATH, KEEP_LABEL } from "../../../../sandbox/src/config";
 
 const SALT_KEY = "origin-salt";

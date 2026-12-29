@@ -5,7 +5,7 @@
 import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid, SALT_RE, takesSalt, type Trust } from "../../app-bundle/src/swbn/identity.ts";
 import { normalizeAppUrl } from "../../protocol/src/remote-app-url.ts";
 import { toBase64Url } from "../../app-bundle/src/swbn/keys.ts";
-import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/runtime/sandbox/sandbox-frame.ts";
+import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "./sandbox-frame.ts";
 import { bytesHash, innerBundle } from "../../app-bundle/src/swbn/integrity.ts";
 import { sha256Hex } from "../../app-bundle/src/swbn/digest.ts";
 import { readManifest, type ManifestInfo } from "../../app-bundle/src/swbn/manifest.ts";

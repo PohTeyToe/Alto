@@ -5,7 +5,7 @@ import { BOOT_PATH } from "../../../../sandbox/src/config";
 import { getSalt, runsOn } from "../../runtime/sandbox/origins";
 import { frameAllowFor } from "../../runtime/permissions/permissions";
 import { sandboxOrigin } from "../../runtime/sandbox/origin";
-import { createSandboxFrame, type SandboxFrame, type SandboxFrameOptions } from "../../runtime/sandbox/sandbox-frame";
+import { createSandboxFrame, type SandboxFrame, type SandboxFrameOptions } from "../../../../../packages/shell/src/sandbox-frame";
 import { chainOf, copyKey, labelInChain } from "../../../../../packages/app-bundle/src/swbn/identity";
 
 export interface StoreBoot {

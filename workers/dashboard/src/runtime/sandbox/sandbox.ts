@@ -31,7 +31,7 @@ import { logFromMessage, markRunning, pushLog } from "./logs";
 import { updateNow } from "../../apps/updates/now";
 import { noteOpen } from "../../apps/updates/open";
 import { whenQuiet } from "../../apps/updates/build-moves";
-import { externalUrl, openPage } from "../capabilities/external-link";
+import { externalUrl, openPage } from "../../../../../packages/shell/src/external-link";
 import { linkedPage } from "../../shell/shell-paths";
 import { firstPress, framePresses, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../permissions/first-open";
 import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../permissions/press-question";
@@ -43,7 +43,7 @@ import { mayAct, RATE_LIMITED, isShellAction, type SheetGate } from "../../shell
 import { askInstead } from "../capabilities/ai-instead";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../shell/theme";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "./sandbox-frame";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "../../../../../packages/shell/src/sandbox-frame";
 import type { StoreBoot } from "../../apps/install/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/kept";
