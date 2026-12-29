@@ -24,7 +24,7 @@ const APORTS_COMMIT = "b52cea3aa8201f39769a614bd1a3d422eafc8a1c";
 /**
  * An app's Linux, from its linux.json: `name` names its distro image (<name>.erofs) and data disk, `packages` are what
  * the image adds to Alpine and `contact` is the address the written offer of source names. `dir` is the
- * app's folder, where linux-packages.txt, public/linux/ and linux-source/ live.
+ * app's folder, where public/linux/ (the image and its package list) and linux-source/ live.
  */
 export interface LinuxConfig {
   name: string;
@@ -39,8 +39,11 @@ export function readConfig(file: string): LinuxConfig {
   return { name, packages, contact, dir: dirname(resolve(file)) };
 }
 
-/** The app's distro image's packages, written by the image's build. */
-export const packageList = ({ dir }: Pick<LinuxConfig, "dir">) => join(dir, "linux-packages.txt");
+/**
+ * The app's distro image's packages, written by the image's build beside the image, and in the bundle with it: so the
+ * list is always that image's, and a build writes nothing into what is committed.
+ */
+export const packageList = ({ dir, name }: Pick<LinuxConfig, "dir" | "name">) => join(dir, "public/linux", `${name}.packages.txt`);
 
 /** Each file of the source: where it comes from, its SHA-256 where upstream publishes one, and what it is. */
 const FILES: { name: string; url: string; sha256?: string; what: string }[] = [
@@ -73,7 +76,12 @@ const FILES: { name: string; url: string; sha256?: string; what: string }[] = [
  * from, whose folder for it (APKBUILD, patches) and the upstream sources it names are its source.
  */
 function gplPackages(list: string): { name: string; version: string; origin: string; commit: string; license: string }[] {
-  if (!existsSync(list)) return [];
+  // No image, no packages to name. An image without its list is one from before the list was written beside it.
+  if (!existsSync(list)) {
+    const image = list.replace(/\.packages\.txt$/, ".erofs");
+    if (existsSync(image)) throw new Error(`${image} has no package list beside it (${list}): build the image again, node apps/code/linux/image.ts <app>/linux.json.`);
+    return [];
+  }
   return readFileSync(list, "utf8")
     .split("\n")
     .filter((line) => line && !line.startsWith("#"))

@@ -4,7 +4,7 @@
 //
 //   node apps/code/linux/image.ts <app>/linux.json
 //       writes <app>/public/linux/<name>.erofs (gitignore it), which the app's `vite build` puts in the bundle, and
-//       <app>/linux-packages.txt: what the image holds and the aports commit each package was built from, for its
+//       beside it <name>.packages.txt: what the image holds and the aports commit each package was built from, for its
 //       source
 //
 // It follows unkernel's own Alpine image (guest/distro/alpine at the commit the app's unkernel was built from): the
@@ -97,7 +97,7 @@ function build({ name, packages, dir }: LinuxConfig) {
   const image = join(out, `${name}.erofs`);
   copyFileSync(join(context, `${name}.erofs`), image);
   writeHeader(image, id, name);
-  writeFileSync(packageList({ dir }), `# ${id}: package version origin aports-commit license (image.ts)\n${readFileSync(join(context, "packages.txt"), "utf8")}`);
+  writeFileSync(packageList({ dir, name }), `# ${id}: package version origin aports-commit license (image.ts)\n${readFileSync(join(context, "packages.txt"), "utf8")}`);
   rmSync(tree);
   console.log(`\n${id} → ${image}: ${statSync(image).size} bytes`);
 }

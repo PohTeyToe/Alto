@@ -146,7 +146,7 @@ reads it a 1 MiB Range request at a time, through the app's service worker,
 from either kind of bundle: a range-loaded one reads the image whole once,
 checks it against its hash and answers each read from it, and a whole one
 answers Range from the stored file. The build
-also writes `linux-packages.txt`, each package with its license and the
+also writes `code.packages.txt` beside the image (so in the bundle too), each package with its license and the
 aports commit it was built from, and `SOURCE.md` and `node apps/code/linux/source.ts apps/code/linux.json`
 take the GPL ones' source from it. What the guest changes outside `/workspace`
 (installed packages, its home, npm's cache) is kept on a data disk in the app
