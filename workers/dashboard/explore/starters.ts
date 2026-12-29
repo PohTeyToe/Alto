@@ -1,5 +1,6 @@
 // Make the downloadable tutorials from their named code blocks: every one a guide has goes in its ZIP, so the guide is the
-// one list of its files. A page or script that names a file its project doesn't have is a build error.
+// one list of its files. A build error: a page or script that names a file its project doesn't have (checkLinks), and a
+// guide without a file nothing names, such as a worker, a manifest or a Next.js page (what `files` is given).
 import { versions, type Starter } from "../../../apps/examples/gallery/published.ts";
 import { starterFiles } from "../src/developer/starter.ts";
 import type { Project } from "./projects.ts";
@@ -48,27 +49,25 @@ function checkLinks(slug: string, project: Files) {
 }
 
 export function starterProjects(pages: Map<string, { text: string }>, kit: Files): Record<Starter, Project> {
-  /** The files a guide shows, by the names on its code blocks: all of them, or `names`. */
-  function files(slug: string, ...names: string[]) {
+  /** The files a guide shows, by the names on its code blocks. It must have `needs`, and brings any other along. */
+  function files(slug: string, ...needs: string[]) {
     const page = pages.get(slug);
     if (!page) throw new Error(`docs: no page for ${slug}`);
     const all = blocks(page.text, slug);
-    if (!names.length) return all;
-    return Object.fromEntries(names.map((name) => {
-      if (!all[name]) throw new Error(`docs: missing ${name} in ${slug}`);
-      return [name, all[name]];
-    }));
+    for (const name of needs) if (!all[name]) throw new Error(`docs: missing ${name} in ${slug}`);
+    return all;
   }
 
-  const reader = files("local-development");
-  const arrivalConfig = files("live-files", "vite.config.mjs");
+  const reader = files("local-development", "index.html", "vite.config.mjs");
+  const arrivals = files("live-files", "public/manifest.webmanifest", "public/counter.js", "index.html", "vite.config.mjs");
+  const arrivalConfig = { "vite.config.mjs": arrivals["vite.config.mjs"] };
   const statewire = {
     ...arrivalConfig,
-    ...files("statewire"),
+    ...files("statewire", "public/manifest.webmanifest", "counter-worker.js", "index.html"),
   };
   const manifest = JSON.parse(statewire["public/manifest.webmanifest"]);
   manifest.alto.mcp = true;
-  const frontDesk = files("embed-an-app");
+  const frontDesk = files("embed-an-app", "hello/index.html", "index.html");
 
   // Follow the same two edits as in "Suggest a title". The site is the root project and the app is in app/.
   const addition = files("ai-and-permissions", "index.html", "main.js", "public/manifest.webmanifest");
@@ -78,7 +77,7 @@ export function starterProjects(pages: Map<string, { text: string }>, kit: Files
   const projects: Record<Starter, Files> = {
     // This one goes straight into Developer → Add → Zip file. No npm, build step or extra files in the app.
     "build-in-alto": {
-      ...files("build-in-alto"),
+      ...files("build-in-alto", "index.html"),
       "manifest.webmanifest": json({ name: "Pocket tally", start_url: "/" }),
       "kit.css": kit["/kit.css"],
       "icons.svg": kit["/icons.svg"],
@@ -87,35 +86,35 @@ export function starterProjects(pages: Map<string, { text: string }>, kit: Files
     "local-development": { ...pkg("reading-time", sdk), ...reader },
     "nextjs-app": {
       ...pkg("temperature", { ...sdk, ...react, next: "16.5.3" }, { dev: "next dev", build: "next build" }, {}),
-      ...files("nextjs-app"),
+      ...files("nextjs-app", "next.config.mjs", "app/layout.jsx", "app/page.jsx", "app/api/temperature/route.js"),
     },
     "live-files": {
       ...pkg("arrivals", sdk),
-      ...files("live-files"),
+      ...arrivals,
     },
     "move-a-file": {
       ...pkg("meeting-place", sdk),
       ...arrivalConfig,
-      ...files("move-a-file"),
+      ...files("move-a-file", "public/manifest.webmanifest", "public/card.js", "index.html"),
     },
     statewire: { ...pkg("arrivals-live", sync), ...statewire },
     mcp: {
       ...pkg("arrivals-tools", { ...sync, "@modelcontextprotocol/server": "2.6.0" }),
       ...statewire,
       "public/manifest.webmanifest": json(manifest),
-      ...files("mcp"),
+      ...files("mcp", "counter-worker.js", "tools.js"),
     },
     "agent-results": {
       ...pkg("readme-review", { ...sync, "@modelcontextprotocol/server": "2.6.0" }),
       ...arrivalConfig,
-      ...files("agent-results"),
+      ...files("agent-results", "public/manifest.webmanifest", "index.html", "review.js"),
     },
     "embed-an-app": { ...site("front-desk", "alto-sdk pack hello --out public/hello.wbn"), ...frontDesk },
     "provide-ai": {
       ...site("title-demo", "vite build app && node copy.mjs"),
       "copy.mjs": 'import { copyFileSync, mkdirSync } from "node:fs";\nmkdirSync("public", { recursive: true });\ncopyFileSync("app/dist/app.wbn", "public/reader.wbn");\n',
       "index.html": frontDesk["index.html"].replaceAll("Front desk", "Title suggestions"),
-      ...files("provide-ai"),
+      ...files("provide-ai", "main.jsx"),
       "app/index.html": html,
       "app/main.js": reader["main.js"] + "\n" + addition["main.js"],
       "app/public/manifest.webmanifest": addition["public/manifest.webmanifest"],
