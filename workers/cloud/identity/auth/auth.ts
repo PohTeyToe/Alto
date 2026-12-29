@@ -247,9 +247,20 @@ const oauthError = (status: number, error: string) => json({ error, error_descri
 
 type Grant = { agent: string; app: string } | { agent: string; scopes: AgentScope[] };
 type Device = { userCode: string; deviceName?: string; app?: string; scopes?: AgentScope[]; expiresAt: number; approved?: Grant };
-/** A login as kept: its current refresh token's hash beside it, and the key its tokens are bound to (`jkt`), if any. */
-type Kept = Login & { refresh: string; jkt?: string };
-const view = ({ refresh: _, jkt: __, ...login }: Kept): Login => login;
+/**
+ * A login as kept, with the key its tokens are bound to (`jkt`), if any, and its refresh tokens as hashes:
+ * `refresh`, the newest, issued when the one before it was presented; `was`, that one before, and since when: still
+ * good, since nothing says yet that the answer with the newest arrived; `also`, more newest ones, each issued when
+ * `was` came again; `spent`, the last few from before `was`, kept only to know one that comes back.
+ * One kept before Dec 29, 2026 has `refresh` alone.
+ */
+type Kept = Login & { refresh: string; jkt?: string; was?: { hash: string; at: number }; also?: string[]; spent?: string[] };
+const view = ({ refresh: _, jkt: __, was: ___, also: ____, spent: _____, ...login }: Kept): Login => login;
+/** How long a login without a key takes the refresh token before its newest: there the token alone is the sign-in. */
+const WAS_UNBOUND_MS = 2 * 60_000;
+/** The most newest refresh tokens a login has beside the first (`also`), and the most it remembers as spent. */
+const ALSO_MAX = 3;
+const SPENT_MAX = 8;
 
 /**
  * The auth provider of a host with one account. It serves what accounts serves a CLI, on the host itself:
@@ -263,7 +274,7 @@ const view = ({ refresh: _, jkt: __, ...login }: Kept): Login => login;
  * (`scope` at /device/code, AGENT_SCOPES) gets a host login with exactly those, once the owner approves them as asked.
  * Access tokens are EdDSA JWTs
  * (typ at+jwt) for `origin`, ten minutes long, naming their login (`sid`), and good only while it lives; refresh
- * tokens rotate and are kept as hashes. The same client code signs in against it as against accounts (aui-auth/cli
+ * tokens rotate (rotate) and are kept as hashes. The same client code signs in against it as against accounts (aui-auth/cli
  * with issuer = app = the host's origin).
  * A CLI that sends a DPoP proof (RFC 9449) at /device/token gets its login bound to that key: its access tokens carry
  * `cnf.jkt` (`token_type: "DPoP"`) and stand only with a proof from the key for each request (verifyRequest), and its
@@ -343,11 +354,53 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
     return json({ access_token: await accessToken(login.id, login.scopes, login.jkt), refresh_token: refresh, token_type: login.jkt ? "DPoP" : "Bearer", expires_in: ACCESS_S });
   }
 
-  /** The login a refresh token is the current one of, with its id. */
-  const byRefresh = async (token: string) => {
+  /** Whether `hash` is one of the login's newest refresh tokens. */
+  const newest = (l: Kept, hash: string) => l.refresh === hash || !!l.also?.includes(hash);
+
+  /**
+   * The refresh_token grant. A refresh token is spent only once its successor has been used: until then nothing says
+   * that the answer which carried the successor arrived (a host that restarts, a line that drops), so the one before
+   * is taken again. All of it in one turn, and the answer only after the store took it.
+   * - One of the newest (`refresh`, `also`): a new one for the login; the presented one becomes `was`, and the `was`
+   *   before it is spent. The login's days run from here, and only a newest one binds a login to a key.
+   * - `was`: one more newest beside those there, which stay good: another process of the same CLI may hold one. The
+   *   first that comes back decides. A login without a key takes `was` for WAS_UNBOUND_MS only.
+   * - One spent: refused. A login without a key ends with it, and no other login: there a spent token that comes back
+   *   is the one sign of a copy. A login with a key stays: only the device with the key can have sent it.
+   * - Any other: refused.
+   * A bound login's tokens are taken only with a proof from its key, whichever they are.
+   */
+  async function rotate(token: string, jkt: string | undefined) {
     const hash = await sha256B64(token);
-    return Object.values(await kept()).find((l) => l.refresh === hash);
-  };
+    const refresh = randomId(32);
+    const next = await sha256B64(refresh);
+    const login = await serial(async () => {
+      const all = await kept();
+      const l = Object.values(all).find((l) => newest(l, hash) || l.was?.hash === hash || !!l.spent?.includes(hash));
+      if (!l) return oauthError(400, "invalid_grant");
+      if (l.jkt && l.jkt !== jkt) return oauthError(400, "invalid_dpop_proof");
+      let to: Kept;
+      if (newest(l, hash)) {
+        const spent = [...(l.spent ?? []), ...(l.was ? [l.was.hash] : [])].slice(-SPENT_MAX);
+        const { also: _, ...rest } = l;
+        to = { ...rest, refresh: next, was: { hash, at: now() }, ...(spent.length ? { spent } : {}), used: now(), expiresAt: now() + REFRESH_S * 1000, ...(jkt ? { jkt } : {}) };
+      } else if (l.was?.hash === hash && (l.jkt || now() - l.was.at <= WAS_UNBOUND_MS)) {
+        // The first newest is never dropped: its answer may have arrived. The later ones make room for each other.
+        to = { ...l, also: [...(l.also ?? []), next].slice(-ALSO_MAX) };
+      } else {
+        if (!l.jkt) {
+          delete all[l.id];
+          await store.put("auth:logins", all);
+        }
+        return oauthError(400, "invalid_grant");
+      }
+      all[l.id] = to;
+      await store.put("auth:logins", all);
+      return to;
+    });
+    if (login instanceof Response) return login;
+    return json({ access_token: await accessToken(login.id, login.scopes, login.jkt), refresh_token: refresh, token_type: login.jkt ? "DPoP" : "Bearer", expires_in: ACCESS_S });
+  }
 
   /** The person a token names with its login, and the key it is bound to (`cnf.jkt`), if any. */
   async function check(token: string): Promise<{ person: Person & { login: Login }; jkt?: string } | null> {
@@ -497,20 +550,13 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
             return { id: randomId(12), ...d.approved, ...(d.deviceName ? { device: d.deviceName } : {}), at: now(), ...(jkt ? { jkt } : {}) };
           });
         }
-        if (grant === "refresh_token") {
-          const login = await byRefresh(form.get("refresh_token") ?? "");
-          if (!login) return oauthError(400, "invalid_grant");
-          // A bound login's refresh token is spent only with a proof from its key; an unbound one is bound by its first.
-          if (login.jkt && login.jkt !== jkt) return oauthError(400, "invalid_dpop_proof");
-          // Rotation: the one presented is spent, once; the login goes on with the new one. A login revoked or refreshed
-          // since it was found is refused, not kept again.
-          const { refresh: spent, expiresAt: __, ...rest } = login;
-          return issue(async (all) => (all[login.id]?.refresh === spent ? { ...rest, used: now(), ...(jkt ? { jkt } : {}) } : oauthError(400, "invalid_grant")));
-        }
+        if (grant === "refresh_token") return rotate(form.get("refresh_token") ?? "", jkt);
         return oauthError(400, "unsupported_grant_type");
       }
       if (path === "/device/revoke") {
-        const login = await byRefresh(form.get("token") ?? "");
+        // By any refresh token the login still takes: a client that lost an answer signs out with the one it has.
+        const hash = await sha256B64(form.get("token") ?? "");
+        const login = Object.values(await kept()).find((l) => newest(l, hash) || l.was?.hash === hash);
         if (login) await revoke(login.id);
         return new Response(null, { status: 200 });
       }
