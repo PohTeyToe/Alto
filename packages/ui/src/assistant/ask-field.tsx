@@ -1,5 +1,5 @@
 // The one line that asks the assistant about something on the page, standing at it: words that are selected, or what it
-// changed itself (flag.tsx). The words stay marked (the CSS Custom Highlight API), as the browser marks them only while the page has the focus.
+// changed itself (Flag). The words stay marked (the CSS Custom Highlight API), as the browser marks them only while the page has the focus.
 import { ArrowUp02Icon, Mic01Icon, StopIcon } from "@hugeicons/core-free-icons";
 import { canDictate, dictate } from "./dictate";
 import { IconButton } from "../kit";
