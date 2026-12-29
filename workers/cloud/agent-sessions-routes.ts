@@ -58,7 +58,8 @@
 import { appStore, storageDid } from "./did-alias";
 import { randomId } from "./b64";
 import { fail, json } from "./answers";
-import { jsonBody, log } from "./worker";
+import { jsonBody } from "./runtime/requests";
+import { log } from "./platform/log";
 import { formatSecret } from "./oauth";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { fileAtAddress } from "./drive";
