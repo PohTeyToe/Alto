@@ -1,5 +1,5 @@
 // The shell's own agents for a file: the person's live agent sessions that have a tab's file open, and adding or
-// removing one from Alto's UI (the tab's menu, Layout.tsx, and the agents pinned to the top bar, PinnedAgents.tsx).
+// removing one from Alto's UI (the tab's menu, layout.tsx, and the agents pinned to the top bar, pinned-agents.tsx).
 // The same calls an app's alto.agents makes (agent-start.ts), without its sheets: the person picks here, in Alto's own
 // menu. A session started or joined here has the file open as editor and its agent hears it (its channel), as
 // alto.agents.start and attach do.

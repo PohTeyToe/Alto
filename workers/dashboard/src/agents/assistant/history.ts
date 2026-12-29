@@ -1,5 +1,5 @@
 // The person's conversations in the assistant's panel: Chat's page there tells them (apps/chat/src/panel.ts, which has the
-// messages) and hears which one was picked in the head (HistoryButton.tsx). Chat's alone, and only in the panel's frame
+// messages) and hears which one was picked in the head (history-button.tsx). Chat's alone, and only in the panel's frame
 // (messages/watches.ts).
 import { MAX_CHATS, MAX_TITLE, type Listed } from "../../../../../apps/chat/shared/chat";
 import { fileName } from "../../lib/shown-name";

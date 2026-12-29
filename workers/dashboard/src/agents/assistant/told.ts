@@ -1,6 +1,6 @@
-// What the person said to Chat elsewhere in Alto (a new tab's field, shell/tabs/NewTabPane.tsx), from there until Chat has it
+// What the person said to Chat elsewhere in Alto (a new tab's field, shell/tabs/new-tab-pane.tsx), from there until Chat has it
 // in its box. It is theirs alone: under who they are, in this browser tab, so it outlives a reload and a sign-in, and it
-// goes as they sign out (account/sign-in/sign-out.ts signOut). While Chat hasn't taken it, a toast has it, to copy (shell/panels/Said.tsx).
+// goes as they sign out (account/sign-in/sign-out.ts signOut). While Chat hasn't taken it, a toast has it, to copy (shell/panels/said.tsx).
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
 import { onAccount, onAccountChanged, onSignIn, personNow, useAccount } from "../../account/session";
@@ -49,7 +49,7 @@ onAccountChanged(() => {
   if (who && kept.some((t) => t.of !== who)) set(kept.flatMap((t) => (t.of === null || t.of === who ? { ...t, of: who } : [])));
 });
 
-/** Keeps it for Chat, which pages/ChatOpen.tsx opens. */
+/** Keeps it for Chat, which pages/chat-open.tsx opens. */
 export const tellAssistant = (what: Omit<Told, "id">) => set([...kept, { ...what, id: crypto.randomUUID(), of: personNow() ?? null }]);
 
 const theirs = (all: readonly Kept[]) => all.filter((t) => t.of === null || t.of === personNow());
@@ -113,5 +113,5 @@ export function useToldToast(): { toast?: Toast; onClose: () => void } {
   }, [id, ids, text, asks, late, closed]);
   return { toast, onClose: () => setClosed(id) };
 }
-/** Its toast's, apart from the others' (shell/panels/Said.tsx). */
+/** Its toast's, apart from the others' (shell/panels/said.tsx). */
 const ID = -2;

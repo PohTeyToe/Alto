@@ -1,6 +1,6 @@
 // The person's assistant (agents/assistant/assistant.ts) in the shell: Alto's head, which names the app, and under it the app's home
 // file, run as its tab runs it. It stands over the pane `slot` (a floating panel or the
-// sidebar, Sidebar.tsx), but isn't in it: a frame that moves in the page loads again, so this layer stays put, follows
+// sidebar, sidebar.tsx), but isn't in it: a frame that moves in the page loads again, so this layer stays put, follows
 // the slot as it moves and sizes, and is hidden with its frame running while there is none.
 // The head is the shell's, above the frame and never under it: the app can't draw there or cover it. Its second line says
 // what the app sees of what is in front (the glance, agents/assistant/assistant.ts), always, so no page can pass one of its own for it,
@@ -52,7 +52,7 @@ function follow(slot: HTMLElement, layer: HTMLElement): () => void {
   const sizes = new ResizeObserver(place);
   sizes.observe(slot);
   sizes.observe(document.documentElement);
-  // And the shell's: a panel that opens beside the page moves the floating one over (Layout.tsx --beside), at its own size.
+  // And the shell's: a panel that opens beside the page moves the floating one over (layout.tsx --beside), at its own size.
   const moves = new MutationObserver(come);
   moves.observe(slot.closest(".shell")!, { attributeFilter: ["style"] });
   return () => {
@@ -221,7 +221,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
     };
   }, [app?.id, signedOut, front, turn]);
 
-  // Asked as a tab's app is, as it comes into view (AppView.tsx).
+  // Asked as a tab's app is, as it comes into view (app-view.tsx).
   useEffect(() => {
     if (open && app?.apis?.includes("notifications")) void requestPermission(app, "notifications");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -258,7 +258,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
   return (
     <div
       ref={layer}
-      // Over the floating panel, or the sidebar's card (Panels.tsx UnderPanel), with its corners and on its ground: clear, so the pane's own glass
+      // Over the floating panel, or the sidebar's card (panels.tsx UnderPanel), with its corners and on its ground: clear, so the pane's own glass
       // shows, or solid. Over an open app it is always solid: what an app draws under the panel must not show in Alto's own lines.
       className={`assistant-panel outline-none absolute flex flex-col overflow-hidden ${glass ? "" : "bg-background"} text-ink text-body leading-body ${slot ? "" : "invisible"} ${shows ? "" : "pointer-events-none"} ${inCard ? "z-5 rounded-[16px] [--bg:var(--kit-surface)]" : "z-30 rounded-[calc(var(--radius-xl)_-_1px)]"}`}
       role="group"
