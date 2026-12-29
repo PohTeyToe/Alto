@@ -6,24 +6,23 @@
 // A viewer of a file on a host only reads it: no Edit, no Import.
 // Drawn with alto-ui, as nomOS and the Board are.
 import "./styles.css";
-import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
-import { isRetryable } from "alto-ui/retry";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cn, copyText, Button } from "alto-ui";
 import { useCanWrite } from "alto-ui/live";
 import { onPageAway } from "alto-ui/on-page-away";
-import { lay } from "alto-ui/lay";
 import { isQuick, tooMuch, unkerned } from "alto-ui/markdown-limits";
 import { withoutPictures } from "alto-ui/markdown-pictures";
-import { useMoveIn, type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
+import { useMoveIn } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
-import { holds, kept, rebase } from "alto-ui/rebase";
-import { SentSaves } from "alto-ui/saves";
+import { kept } from "alto-ui/rebase";
 import { Unsaved } from "alto-ui/unsaved";
 import { type Job, useWithin } from "alto-ui/use-within";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { createHostDoc, HELD, MOVE_WORDS } from "./host-doc";
+import { createLinkedDoc } from "./linked-doc";
 import { render, titleOf } from "./render";
-import { channel, currentFile, deleteDoc, loadDoc, saveDoc } from "./store";
+import { channel, currentFile, loadDoc, saveDoc } from "./store";
 
 const SAVE_MS = 400;
 /** On this device it is kept this soon after the first unsaved key: IndexedDB may keep nothing more once the page goes. */
@@ -42,14 +41,11 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 /** Whether something here waits to be saved. */
 const waits = () => !!(saveTimer || retryTimer);
+const retryIn = (ms: number) => void (retryTimer ??= setTimeout(() => void flush(), ms));
 /** Whether anything here isn't yet where the document is kept: the page then never says that it's saved, nor lets Alto restart it. */
-const unsent = () => (live ? text !== there || sent !== undefined : waits() || !!writes || unstored || held);
+const unsent = () => (linked.live ? linked.unsent() : waits() || !!writes || unstored || host.held);
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let lastTitle: string | undefined;
-/** The cloud copy, once this document is a live file. */
-let live: LiveText | undefined;
-/** The file's LiveWorker, when the file is on a host: it holds the text, and this device keeps none. */
-let worker: LiveWorker | undefined;
 /** Writes on their way (flush). */
 let writes = 0;
 /** The text couldn't be stored, or its host refused it: only this page has it. */
@@ -60,30 +56,11 @@ let refusal = "";
 let retrying = false;
 /** False for a viewer of a file on a host (Page says, following role changes): the text is theirs to read only. */
 let writable = true;
-/** The LiveWorker's revision of the text this page last read or wrote, and that text: what the typing here is over. While `held`, the text before theirs. */
-let rev = 0;
-let saved = "";
-/** The saves on their way to the LiveWorker, and those nobody answered. */
-const saves = new SentSaves();
-/** What the LiveWorker says it has: `text` with `rev`, and the last save of this page it took (none said: one from before it counted them). */
-type Doc = { text: string; rev: number; took?: number };
-/** Someone else changed the lines the typing here changed too: nothing saves over theirs until Save (⌘S). */
-let held = false;
 /** Looks again for what this device keeps for the file (Markdown). */
 let moveAgain: (() => void) | undefined;
 /** The text box, while editing. */
 let editor: HTMLTextAreaElement | null = null;
 let picker: HTMLInputElement | null = null;
-
-/**
- * False while a live file's text isn't known yet (its cloud copy hasn't come; this device's copy shows meanwhile): an
- * empty-looking document then may not be empty, so Import opens a new one.
- */
-let known = true;
-
-/** Settles when the document turns out to be on a link of its own, whose text may take long to come. */
-let linkWaits!: () => void;
-const linkWaiting = new Promise<void>((r) => (linkWaits = r));
 
 /** What the page shows. A new object on every change, which redraws it. */
 /** True when Alto didn't say which file this is: the page opens none (and writes none) until it asks again. */
@@ -96,10 +73,10 @@ let box = 0;
 let carry: { range: [number, number]; scroll: number; focused: boolean } | undefined;
 /** While an input method composes in the text box: a fresh one would end the composition. */
 let composing = false;
-let view = { text, editing, started, message, failed, box, worker, linked: false, refusal, retrying };
+let view = { text, editing, started, message, failed, box, worker: undefined as LiveWorker | undefined, linked: false, refusal, retrying };
 const redraws = new Set<() => void>();
 function redraw() {
-  view = { text, editing, started, message, failed, box, worker, linked: !!live, refusal, retrying };
+  view = { text, editing, started, message, failed, box, worker: host.worker, linked: !!linked.live, refusal, retrying };
   for (const r of redraws) r();
 }
 
@@ -141,6 +118,13 @@ function showInEditor(el: HTMLTextAreaElement, fresh = false) {
   if (!range) say("Someone else changed the text you had selected. Select it again.", 6000);
 }
 
+function applyText(next: string) {
+  text = next;
+  nameFile();
+  if (editing && editor) showInEditor(editor, true);
+  redraw();
+}
+
 function setEditing(on: boolean) {
   if (editing && !on) void flush();
   editing = on;
@@ -150,11 +134,42 @@ function setEditing(on: boolean) {
   redraw();
 }
 
-const HELD = "Someone else edited this part too. ⌘S keeps your version.";
+const host = createHostDoc({
+  id: () => id,
+  text: () => text,
+  setText: (next) => (text = next),
+  applyText,
+  setEditing,
+  say,
+  waits,
+  flush,
+  retryIn,
+  synced() {
+    // The file has it: a save whose answer was lost went through after all.
+    if (unstored) say("Saved");
+    unstored = false;
+    if (refusal) ((refusal = ""), redraw());
+  },
+});
+
+const linked = createLinkedDoc(
+  {
+    id: () => id,
+    text: () => text,
+    setText: (next) => (text = next),
+    applyText,
+    nameFile,
+    message: () => message,
+    say,
+    waits,
+    flush,
+  },
+  DEVICE_SAVE_MS,
+);
 
 /** Saves what is waiting to be saved; `now`: saves the text whether or not a save waits. True once the text is saved. */
 async function flush(now = false): Promise<boolean> {
-  if (held) {
+  if (host.held) {
     clearTimeout(saveTimer);
     clearTimeout(retryTimer);
     saveTimer = retryTimer = undefined;
@@ -172,48 +187,16 @@ async function flush(now = false): Promise<boolean> {
   }
 }
 
-/**
- * Writes `sent` into the file over revision `over`: its bytes as the body, so what a document may hold always fits the request.
- * `n`: its number (saves), for the text box's own text alone. What is typed is laid over the save the file took last, so one
- * with more in it than the text box had would read as taken out there.
- */
-async function put(to: LiveWorker, sent: string, over: number, n?: number): Promise<Partial<Doc> & { rev: number }> {
-  const res = await to.fetch(`/text?rev=${over}&page=${saves.page}${n === undefined ? "" : `&n=${n}`}`, { method: "PUT", headers: { "content-type": "text/plain; charset=utf-8" }, body: sent });
-  if (res.ok) {
-    const answer = (await res.json()) as Partial<Doc> & { rev: number };
-    // With a text it wasn't taken: that is what the file has instead. Unless it came there twice, and was the first time.
-    if (n === undefined) return answer;
-    if (answer.text === undefined) saves.landed(n);
-    else if (answer.took !== n) saves.refused(n);
-    return answer;
-  }
-  const said = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-  const failed = new CloudError(said.error ?? "error", said.message ?? `The file answered ${res.status}.`, res.status);
-  if (n !== undefined && !isRetryable(failed)) saves.refused(n);
-  throw failed;
-}
-
 /** One save of the text as it is now (flush). */
 async function write(): Promise<boolean> {
-  if (live) return sendLinked(live);
+  if (linked.live) return linked.send();
   let stored = true;
   /** Why the file refused the text (a viewer's write, too long): trying again won't help. */
   let refused: string | undefined;
-  if (worker) {
-    const sent = text;
-    const over = rev;
-    const r = await put(worker, sent, over, saves.send(sent)).catch((e: unknown) => {
-      stored = false;
-      if (isRetryable(e)) return;
-      refused = e instanceof CloudError && e.status === 413 ? "It is over 900 KB, the most a document holds." : e instanceof Error ? e.message : String(e);
-    });
-    // Someone else saved since this page read the text: the typing goes over theirs, and saves again.
-    if (r?.text !== undefined) return hear({ ...r, text: r.text }, over);
-    if (r) {
-      // Unless a newer text came first, which has this one.
-      if (r.rev > rev) ((rev = r.rev), (saved = sent));
-      channel.postMessage({ type: "saved", id });
-    }
+  if (host.worker) {
+    const res = await host.save();
+    if ("done" in res) return res.done;
+    ({ stored, refused } = res);
   } else await saveDoc(id, text).catch(() => (stored = false));
   nameFile();
   unstored = !stored;
@@ -224,173 +207,19 @@ async function write(): Promise<boolean> {
   // Not tried again: the next edit tries once more, and someone else's text goes under it meanwhile (hear).
   if (refused) return say("Not saved", 0), false;
   // Still to be saved: it says so until a save goes through, and Save (or the next try) writes it again.
-  retryTimer ??= setTimeout(() => void flush(), RETRY_MS);
-  say(worker ? "Couldn't save. Trying again…" : "Couldn't save on this device. Trying again…", 0);
+  retryIn(RETRY_MS);
+  say(host.worker ? "Couldn't save. Trying again…" : "Couldn't save on this device. Trying again…", 0);
   return false;
 }
-
-/** When saves went out right after an answer, lately. */
-let again: number[] = [];
-/** Saves over what the file just answered: at once, but for a few in a second. Then the next waits, as each may be refused in turn. */
-async function saveAgain(): Promise<boolean> {
-  const now = Date.now();
-  again = again.filter((at) => at > now - 1000);
-  if (again.length < 3) return again.push(now), flush(true);
-  retryTimer ??= setTimeout(() => void flush(), 1000);
-  return false;
-}
-
-/**
- * The file's text on its host, someone else's newer than `saved`: the typing not saved yet laid over it (rebase), and
- * saved, or held when it changed the same lines theirs did. True once the text here is the file's. `over`: the revision
- * here when it was asked for. One before that is no late answer: the file was taken back to an earlier moment.
- */
-async function hear(doc: Doc, over: number): Promise<boolean> {
-  // What came since is as new, or newer.
-  if (doc.rev <= rev && doc.rev >= over) return text === saved || saveAgain();
-  const base = saves.heard(saved, doc.text, doc.took);
-  const merged = rebase(base, text, doc.text);
-  rev = doc.rev;
-  saved = merged.lost ? base : doc.text;
-  held = !!merged.lost;
-  if (!merged.lost && merged.text !== text) {
-    text = merged.text;
-    nameFile();
-    if (editing && editor) showInEditor(editor, true);
-    redraw();
-  }
-  if (held) return say(HELD, 0), false;
-  if (text !== saved) return saveAgain();
-  // The file has it: a save whose answer was lost went through after all.
-  if (unstored) say("Saved");
-  unstored = false;
-  if (refusal) ((refusal = ""), redraw());
-  return true;
-}
-
-// ---- A document on a link of its own
-//
-// Its text is the cloud's, which takes one only over the text this page saw last (LiveText.saveOver). Where somebody
-// else changed it meanwhile, what is typed here is laid together with theirs first (alto-ui/lay): what each of them wrote stays.
-// This device keeps a copy to open with until the cloud's text comes, and with it what the cloud may not have yet.
-
-/** The cloud's text as it was last heard here; before it comes, the one this device's copy was typed over. */
-let there = "";
-/** A text on its way to the cloud, until it is there. */
-let sent: string | undefined;
-let settling: ReturnType<typeof setTimeout> | undefined;
-/** The copy here, about to be written with what was just typed. */
-let copying: ReturnType<typeof setTimeout> | undefined;
-
-/** Whether the document can take what is typed now: its text came, and the line isn't down. */
-const reached = (file: LiveText) => known && file.status.state !== "offline";
-
-const copyHere = (leaving = false) => void saveDoc(id, text, unsent() ? { over: there, ...(sent !== undefined && { sent }) } : undefined, leaving).catch(() => {});
-
-/** A save of it: the cloud first, as nothing after a wait is carried out once the page goes. True once the cloud has it. */
-async function sendLinked(file: LiveText): Promise<boolean> {
-  took(file);
-  // One at a time: what is typed until it is answered goes out over that answer (settle).
-  if (reached(file) && !file.saving && text !== there) {
-    const mine = (sent = text);
-    void file.saveOver(mine).then((theirs) => theirs && hearLinked(file, theirs.text, theirs.maybe ? over(theirs.text) : there));
-  }
-  copyHere();
-  nameFile();
-  for (let i = 0; file.saving && i < 20; i++) await new Promise((r) => setTimeout(r, 100));
-  return settle(file);
-}
-
-/** What the text here was typed over, for a text of the cloud's: the one sent last where that one has it, which its answer didn't say. */
-const over = (theirs: string) => (sent !== undefined && holds(there, sent, theirs) ? sent : there);
-
-/** The text sent is in the cloud, once nothing waits for an answer: a refused one is `sent` no more. */
-function took(file: LiveText) {
-  if (!known || file.saving || sent === undefined) return;
-  there = sent;
-  sent = undefined;
-  copyHere();
-}
-
-/** Says where the text is: in the cloud, or only here. True once the cloud has it. */
-function settle(file: LiveText): boolean {
-  clearTimeout(settling);
-  const waited = sent !== undefined;
-  took(file);
-  if (waited && !file.saving && unsent() && !waits() && reached(file)) void flush(true);
-  const now = file.status;
-  if (now.state === "offline") say(now.message, 0);
-  else if (!unsent()) say("Saved");
-  // What the cloud refused says why (onStatus); what is being typed goes in a moment.
-  else if (now.state !== "error" && !waits() && message !== WAITING) say(WAITING, 0);
-  if (known && file.saving) settling = setTimeout(() => settle(file), 250);
-  return !unsent();
-}
-const WAITING = "Not sent yet. Waiting for the cloud…";
-
-/** The cloud's text, someone else's, for a text here typed over `base`: what was typed since is laid over it, and sent. */
-function hearLinked(file: LiveText, theirs: string, base = sent ?? there) {
-  const next = text === base ? theirs : lay(base, text, theirs).text;
-  there = theirs;
-  sent = undefined;
-  if (next !== text) {
-    text = next;
-    nameFile();
-    if (editing && editor) showInEditor(editor, true);
-    redraw();
-  }
-  copyHere();
-  if (unsent() && !waits() && reached(file)) void flush(true);
-}
-
-/**
- * Opens it: the cloud's text, or while that is slow or out of reach this device's copy, until it comes. With no copy it
- * isn't open before: an empty box would pass for the document.
- */
-async function startLinked(file: LiveText) {
-  live = file;
-  known = false;
-  linkWaits();
-  file.onChange((theirs) => hearLinked(file, theirs));
-  file.onStatus((s) => {
-    if (s.state === "offline" || s.state === "error") say(s.state === "error" && unsent() ? `Not saved. ${s.message}` : s.message, 0);
-    else if (s.state === "live" && message.startsWith("Can't reach")) say("Back online");
-    // Refused, it never got there.
-    if (s.state === "error" && !file.saving) sent = undefined;
-    if (s.state === "live" && known && unsent() && !file.saving) void flush(true);
-  });
-  const copy = await loadDoc(id).catch(() => undefined);
-  if (copy) {
-    text = copy.text;
-    there = copy.unsent?.over ?? copy.text;
-    sent = copy.unsent?.sent;
-  }
-  const came = file.loaded().then((theirs) => {
-    known = true;
-    if (message === WAITING || message === OPENING) say("");
-    hearLinked(file, theirs, over(theirs));
-  });
-  const slow = new Promise<void>((r) => setTimeout(r, 1500));
-  if (text.trim() || copy?.unsent) return Promise.race([came, slow]);
-  void slow.then(() => !known && !message && say(OPENING, 0));
-  return came;
-}
-const OPENING = "Waiting for this document…";
-
-// ----
 
 function typed(value: string) {
   text = value;
   // Only here: neither in a file on a host nor in the cloud on a link of its own, or not yet.
-  if (!worker && !(live && reached(live))) {
+  if (!host.worker && !linked.reached()) {
     saveTimer ??= setTimeout(() => void flush(), DEVICE_SAVE_MS);
     return;
   }
-  if (live)
-    copying ??= setTimeout(() => {
-      copying = undefined;
-      copyHere();
-    }, DEVICE_SAVE_MS);
+  if (linked.live) linked.scheduleCopy();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void flush(), SAVE_MS);
 }
@@ -403,12 +232,12 @@ async function place(incoming: string) {
       () => true,
       () => false,
     ),
-    linkWaiting.then(() => started),
+    linked.waiting.then(() => started),
   ]);
-  if (read && known && writable && !text.trim()) {
+  if (read && linked.known && writable && !text.trim()) {
     text = incoming;
     // Shown at once: typed into the empty box while the cloud answers, it would be gone again.
-    if (live) setEditing(false);
+    if (linked.live) setEditing(false);
     await flush(true);
     nameFile();
     setEditing(false);
@@ -444,12 +273,12 @@ async function newDocument() {
 async function share() {
   // Not waited for on a link of its own: a browser copies only right after the press.
   const saving = flush();
-  if (!live) await saving;
+  if (!linked.live) await saving;
   // Alto's Share sheet: people, their roles and the links. For a document on this device it says that sharing takes an
   // account, with Sign in. One shared by a link of its own, from before it did, has that link to copy again.
-  if (!live) return alto.share(worker?.id).catch((e: unknown) => say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000));
+  if (!linked.live) return alto.share(host.worker?.id).catch((e: unknown) => say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000));
   try {
-    await copyText(live.url);
+    await copyText(linked.live.url);
   } catch {
     return say("The browser blocked copying the link.");
   }
@@ -463,10 +292,10 @@ document.addEventListener("keydown", (e) => {
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
     // The key is Alto's, which saves a draft to a folder and says Saved. With text here still to be saved it waits for
     // that save, and goes on to Alto only once it went through; one that didn't says so itself.
-    if (!held && !waits() && !(live && unsent()) && (!worker || text === saved)) return;
+    if (!host.held && !waits() && !(linked.live && unsent()) && !host.hasUnsaved()) return;
     e.preventDefault();
     // Held: the person chose their version over the lines someone else changed.
-    held = false;
+    host.clearHeld();
     const { key, metaKey, ctrlKey } = e;
     void flush(true).then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey, ctrlKey, bubbles: true, cancelable: true })));
   }
@@ -482,10 +311,10 @@ document.addEventListener("drop", (e) => {
 
 onPageAway(flush, () => {
   // What isn't kept on this device yet, or only on its way there.
-  const here = !worker && started && (!!copying || unsent());
+  const here = !host.worker && started && (linked.copying || unsent());
   void flush();
   if (!here) return;
-  if (live) copyHere(true);
+  if (linked.live) linked.copyHere(true);
   else void saveDoc(id, text, undefined, true).catch(() => {});
 });
 // Alto wants to restart the page: what is typed is saved first.
@@ -498,9 +327,9 @@ alto.onRestart(async () => {
 channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string }>) => {
   if (e.data?.type !== "saved" || e.data.id !== id || waits()) return;
   // A live file hears changes from the cloud instead.
-  if (live) return;
+  if (linked.live) return;
   // A file on a host: its text there (another window saved it), or this device's record for it (Import made it).
-  if (worker) return void refresh().then(() => moveAgain?.());
+  if (host.worker) return void host.refresh().then(() => moveAgain?.());
   const before = text;
   void loadDoc(id).then((rec) => {
     // Typing while it was read is newer than what it read.
@@ -513,85 +342,14 @@ channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string 
   });
 });
 
-/** The text on the file's host, when it changed there since this page read it (another window, another device). */
-async function refresh() {
-  if (!worker || waits()) return;
-  const over = rev;
-  const doc = await worker.call<Doc>("read", saves.page).catch(() => undefined);
-  if (!doc || doc.rev === rev || waits()) return;
-  void hear(doc, over);
-}
-
-/**
- * How what this device kept for the file (made before it moved to a host, or by Import in another window) goes into it
- * (alto-ui/move-in): as its text while it has none, else below it.
- */
-const moveOf = (to: LiveWorker): MoveIn => {
-  /** What is here, as it was read last: another tab may still write. */
-  let here = "";
-  const add = async ([part]: Part[]) => {
-    const kept = part!.what as string;
-    // Written over the text it was read with: someone else's save in between is read, and the kept text goes below it.
-    for (let tries = 0; tries < 5; tries++) {
-      if (!(await flush())) throw new Error("This document isn't saved yet.");
-      if (saved.includes(kept)) return;
-      const next = saved.trim() ? `${saved.trimEnd()}\n\n${kept}` : kept;
-      const was = saved;
-      const over = rev;
-      const r = await put(to, next, over);
-      if (r.text !== undefined) {
-        await hear({ ...r, text: r.text }, over);
-        continue;
-      }
-      await hear({ text: next, rev: r.rev, took: 0 }, over);
-      if (!was.trim()) setEditing(false);
-      return;
-    }
-    throw new Error("This document kept changing.");
-  };
-  return {
-    key: `markdown:${id}`,
-    to: to.id,
-    async read() {
-      const rec = await loadDoc(id);
-      here = rec?.text ?? "";
-      return rec && { parts: rec.text.trim() ? [{ id: "text", what: rec.text }] : [] };
-    },
-    empty: () => !text.trim(),
-    there: () => undefined,
-    next: (left) => left,
-    add,
-    drop: () => deleteDoc(id, here),
-  };
-};
-
-const MOVE_WORDS: MoveWords = {
-  moving: "Moving your document from this device…",
-  parts: "A document",
-  where: "It goes below the text that is there.",
-  file: "this document",
-  elsewhere: { text: "A document you made signed out may still be only on this device", detail: "To finish, open the file it was moving into in this browser." },
-};
-
-/** A file on a host: its text is the LiveWorker's. */
-async function startOnHost(actor: string) {
-  worker = await alto.liveWorkers.open(actor);
-  const doc = await worker.call<Doc>("read");
-  rev = doc.rev;
-  text = saved = doc.text;
-  // Changed on another device while this one looked away.
-  addEventListener("focus", () => void refresh());
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void refresh());
-}
-
 async function start() {
   const here = await currentFile();
   id = here.id;
   const file = await alto.liveText().catch(() => undefined);
-  if (file) await startLinked(file);
+  if (file) await linked.start(file);
   // Any other file is on a host: Alto moves one on this device to the person's host as soon as one takes it (signed
   // in), since this origin's storage is only a cache. Signed out, it stays here.
-  else if (here.actor) await startOnHost(here.actor);
+  else if (here.actor) await host.start(here.actor);
   else text = (await loadDoc(id))?.text ?? text;
   nameFile();
   started = true;
@@ -618,7 +376,7 @@ function Markdown() {
   const canEdit = useCanWrite(v.worker);
   // Only into the person's own file.
   const mine = v.started && !!v.worker?.roles.includes("owner");
-  const moved = useMoveIn(mine, () => [moveOf(v.worker!)], MOVE_WORDS);
+  const moved = useMoveIn(mine, () => [host.moveOf(v.worker!)], MOVE_WORDS);
   moveAgain = mine ? moved.again : undefined;
   useEffect(() => {
     writable = canEdit;
