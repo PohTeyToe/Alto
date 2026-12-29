@@ -129,6 +129,7 @@
     "./kept": "./src/storage/kept.ts",
     "./kept-names": "./src/storage/kept-names.ts",
     "./on-page-away": "./src/storage/on-page-away.ts",
+    "./device-db": "./src/storage/device-db.ts",
     "./leaving": "./src/storage/leaving.ts",
     "./own-kept": "./src/storage/own-kept.ts",
     "./shared-draft": "./src/shared-draft.ts",
