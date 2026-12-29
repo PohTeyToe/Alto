@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { installFromUrl } from "../lib/apps";
-import { openApp } from "../lib/files";
-import { openAt } from "../lib/opening";
+import { installFromUrl } from "../../lib/apps";
+import { openApp } from "../../lib/files";
+import { openAt } from "../../lib/opening";
 import { addFromLink } from "./add-question";
 import { askToInstallFrom, installSource, isPrivateAddress } from "./install-question";
-import { say } from "../lib/say";
+import { say } from "../../lib/say";
 
 /**
  * /?install=<url> gets an app and opens it (install links), once the person says so: any page can link here. Only on Home: an app's page puts its own address, query and all, in the shell's (/apps/<id>?…, src/tabs/navigation/location.ts), so an

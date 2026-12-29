@@ -1,5 +1,5 @@
 import { appStillHere, installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "../../lib/apps";
-import { askToInstallFrom } from "../../install/install-question";
+import { askToInstallFrom } from "../../apps/install/install-question";
 import { createLiveFile, liveFilesOf } from "../../lib/live-files";
 import type { Template } from "../../developer/dev-apps";
 import { listDevApps, promotedApp } from "../../developer/dev-store";

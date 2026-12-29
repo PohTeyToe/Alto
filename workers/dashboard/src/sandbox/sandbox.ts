@@ -39,7 +39,7 @@ import { onStoreShown, showFor, toldTo } from "../lib/store-shown";
 import { askOwner } from "../lib/owner-prompts";
 import { askGone } from "../lib/delete-question";
 import { requestOpenWeb } from "../files/sharing/open-web";
-import { addByDid, takeBundle, watchInstalled } from "../install/app-install";
+import { addByDid, takeBundle, watchInstalled } from "../apps/install/app-install";
 import { openApp } from "../lib/files";
 import { tellRefused } from "../lib/guest";
 import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
@@ -430,7 +430,7 @@ async function cloudRequest(
       return { ...(await requestOpenWeb(current, actor, title)) };
     }
     case "alto:install": {
-      // alto.install(bundle): the app opens in a tab, or Alto asks first (src/install/app-install.ts).
+      // alto.install(bundle): the app opens in a tab, or Alto asks first (src/apps/install/app-install.ts).
       // By its DID (`did`): the person's store asks Alto to add it.
       return { app: msg.did !== undefined ? await addByDid(current, msg.did, msg.pressed === true, open, press) : await takeBundle(current, msg.bundle, msg.pressed === true, open) };
     }

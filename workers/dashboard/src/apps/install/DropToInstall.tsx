@@ -1,12 +1,12 @@
 import { lazy, useEffect, useRef, useState } from "react";
-import { LazyPart } from "../components/ErrorBoundary";
+import { LazyPart } from "../../components/ErrorBoundary";
 import { useLocation, useNavigate } from "react-router";
-import { installFromFile, openFile } from "../lib/apps";
-import { openApp } from "../lib/files";
-import { tabAt } from "../tabs/navigation/addresses";
-import { openAt, useShowing } from "../lib/opening";
-import { consumeLaunchQueue } from "../lib/pwa";
-import { failed, say } from "../lib/say";
+import { installFromFile, openFile } from "../../lib/apps";
+import { openApp } from "../../lib/files";
+import { tabAt } from "../../tabs/navigation/addresses";
+import { openAt, useShowing } from "../../lib/opening";
+import { consumeLaunchQueue } from "../../lib/pwa";
+import { failed, say } from "../../lib/say";
 
 const INSTALL_FILES = "alto:install-files";
 
@@ -18,7 +18,7 @@ function installFiles(files: File[]) {
 /** The longest the overlay stays once the app's tab is open: a slow one then shows as it loads, as any open does. */
 const COVER_MS = 5_000;
 
-const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
+const AppFileDialog = lazy(() => import("../../components/AppFileDialog"));
 
 /**
  * Add's "App file…" (Home's, Dev's): a dialog with a file dropper that takes what is dropped or picked like a drop

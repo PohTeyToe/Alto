@@ -2,7 +2,7 @@ import { lazy, useEffect, useRef, useState } from "react";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../components/Button";
-import { useAppFilePicker } from "../install/DropToInstall";
+import { useAppFilePicker } from "../apps/install/DropToInstall";
 import { GooeyPlus, type GooeyAction } from "../shell/header/GooeyPlus";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
