@@ -74,8 +74,8 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   had on for now, and Safari drops them when it quits. Its options pick the
   model, how long it thinks, and whether it may change the page. Its card is
   dragged anywhere, by its edges to another size, or is a panel at the right.
-- **Find.** The bar's search (`src/find.tsx`) goes through the words as they are
-  drawn, and marks them where they stand.
+- **Find.** The bar's search button opens out to a field (`src/find.tsx`) that goes
+  through the words as they are drawn, and marks them where they stand.
 - **Settings.** How a page is set (`Page.look`: its font, spacing, background,
   numbered headings, a title in the middle) is the file's, the same for everyone
   on it. How a person likes pages (`src/prefs.ts`) is theirs, on their device.

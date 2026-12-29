@@ -1501,9 +1501,9 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const [about, setAbout] = useState<Quoted>();
   /** The Comments panel's search is open. */
   const [finding, setFinding] = useState(false);
-  /** In a narrow bar the search is open: it has its button there (find.tsx). */
+  /** The search is open (find.tsx). Its button opens out to it, or in a narrow bar has it under the bar. */
   const [seeking, setSeeking] = useState(false);
-  const searching = tight && <IconButton icon={Search01Icon} label="Find in page" on={seeking} onClick={() => setSeeking(!seeking)} />;
+  const searching = <IconButton icon={Search01Icon} label="Find in page" on={seeking} onClick={() => setSeeking(!seeking)} />;
   /** Starts a comment about what is selected: the block it is in, or the first of them, its words as they read, and where in the block they begin. */
   const commentOn = () => {
     const block = blocks.find((b) => b.id === chosen?.ids[0]);
@@ -1584,6 +1584,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
 
   const blocks = state.order.flatMap((id) => state.blocks[id] ?? []);
   const editor = held.current;
+  const find = <Find root={root} blocks={blocks} el={(id) => editor?.el(id)} onClose={() => setSeeking(false)} />;
   /** A sandbox page's files, the same list for as long as they hold the same. */
   const code = JSON.stringify(state.files);
   const files = useMemo(() => Object.entries(state.files).map(([path, text]) => ({ path, text })), [code]);
@@ -2404,8 +2405,13 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
             </Item>
           </Menu>
         </div>
-        {(!tight || seeking) && <Find root={root} blocks={blocks} el={(id) => editor?.el(id)} onClose={tight ? () => setSeeking(false) : undefined} />}
+        {tight && seeking && <div className="bar-find">{find}</div>}
         <div className="bar-side">
+          {!tight && (
+            <div className="bar-find" data-open={seeking || undefined}>
+              {seeking ? find : <div className="pill">{searching}</div>}
+            </div>
+          )}
           {canEdit ? (
             <>
               {/* The kit's LikeButton with a pin, as Alto's own pin is: it fills with a pop as it is pinned. */}
@@ -2413,7 +2419,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
                 <Tip label={state.pinned ? "Unpin" : "Pin"}>
                   <LikeButton icon={PinIcon} liked={state.pinned} label={state.pinned ? "Unpin page" : "Pin page"} onChange={(pinned) => send({ pinned })} />
                 </Tip>
-                {searching}
+                {tight && searching}
                 {commenting}
                 <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => show(settings ? undefined : "settings")} />
               </div>
@@ -2421,7 +2427,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
           ) : (
             <>
               <div className="pill">
-                {searching}
+                {tight && searching}
                 {commenting}
                 <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => show(settings ? undefined : "settings")} />
               </div>

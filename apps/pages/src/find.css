@@ -1,11 +1,25 @@
-/* Find in page (find.tsx), the kit's search in the middle of the bar: a pill as the bar's others are, and under it, over
-   the page, the line of what it found. */
+/* Find in page (find.tsx): a round button in the bar that opens out to the kit's search, a pill as the bar's others are,
+   and under it, over the page, the line of what it found. */
 .bar-find {
-  flex: 0 1 340px;
-  align-self: flex-start;
-  min-width: 0;
-  margin: 0 12px;
+  flex: 0 1 auto;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
   pointer-events: auto;
+  transition: width 220ms var(--ease);
+}
+.bar-find[data-open] {
+  width: 340px;
+}
+/* Where there is less room than that, it takes what there is. */
+.bar-side:has(> .bar-find) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-find {
+    transition: none;
+  }
 }
 .bar-find .field {
   box-shadow: var(--shadow-card);
@@ -31,7 +45,7 @@
   .bar-find {
     position: absolute;
     inset: 40px 0 auto;
-    margin: 0;
+    width: auto;
   }
 }
 

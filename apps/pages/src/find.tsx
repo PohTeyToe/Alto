@@ -40,8 +40,7 @@ function inBlock(row: HTMLElement, words: RegExp): { place: Place; before: strin
   return found;
 }
 
-/** `onClose`: it can be put away, as in a narrow bar. Without it, it only lets go of its words. */
-export function Find({ root, blocks, el, onClose }: { root: { current: HTMLElement | null }; blocks: Block[]; el: (block: string) => HTMLElement | null | undefined; onClose?: () => void }) {
+export function Find({ root, blocks, el, onClose }: { root: { current: HTMLElement | null }; blocks: Block[]; el: (block: string) => HTMLElement | null | undefined; onClose: () => void }) {
   const [words, setWords] = useState("");
   /** The one asked for: a new object each time, so that the page is drawn again, and goes there, also for the one it is on. */
   const [{ current }, setCurrent] = useState({ current: 0 });
@@ -76,14 +75,14 @@ export function Find({ root, blocks, el, onClose }: { root: { current: HTMLEleme
   });
   useEffect(() => () => void (CSS.highlights?.delete(MARK), CSS.highlights?.delete(MARK_ON)), []);
   // Opened by its button, it is there to be typed in.
-  useEffect(() => void (onClose && self.current?.querySelector("input")?.focus()), []);
+  useEffect(() => void self.current?.querySelector("input")?.focus(), []);
   const ask = (to: string) => {
     going.current = true;
     setWords(to);
     setCurrent({ current: 0 });
   };
   return (
-    <div ref={self} className="bar-find">
+    <div ref={self}>
       <ConversationSearch
         label="Find in page"
         value={words}
@@ -91,7 +90,7 @@ export function Find({ root, blocks, el, onClose }: { root: { current: HTMLEleme
         current={at}
         onChange={ask}
         onCurrent={(to) => ((going.current = true), setCurrent({ current: to }))}
-        onClose={onClose ?? (words ? () => setWords("") : undefined)}
+        onClose={onClose}
       />
     </div>
   );
