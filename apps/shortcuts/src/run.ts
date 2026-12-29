@@ -41,8 +41,10 @@ function links(text: string): string[] {
     const open: string[] = [];
     for (let i = 0; i < link.length; i++) {
       const char = link[i]!;
-      if (char === "(" || char === "[") open.push(char === "(" ? ")" : "]");
-      else if ((char === ")" || char === "]") && open.pop() !== char) link = link.slice(0, i);
+      if (char === "(") open.push(")");
+      else if (char === "[") open.push("]");
+      else if (char === "{") open.push("}");
+      else if ((char === ")" || char === "]" || char === "}") && open.pop() !== char) link = link.slice(0, i);
     }
     start.lastIndex = at.index + link.length;
     // Alone, or between brackets made for it, a link is whole. In a sentence the punctuation at its end isn't the link's.
