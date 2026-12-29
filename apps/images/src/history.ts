@@ -18,8 +18,11 @@ const MOST = 200;
 /** `does` sends the parts that change, and keeps the step once the file took them. `did`: a step the file took already, by another way: what one part was and is. */
 export type History = { does: (changes: Change[]) => Promise<void>; did: <T>(part: Piece<T>, before: T, after: T) => void; undo?: () => void; redo?: () => void; clear: () => void };
 
-/** `run` sends a command and says why where it couldn't. `stays`: says that a part of a step was left as it is. */
-export function useHistory(run: (work: () => Promise<unknown>) => Promise<boolean>, stays: () => void): History {
+/** How a step's way back or forth went: the file took it, the file itself refused it, or it never got there. */
+export type Went = "taken" | "refused" | "unsent";
+
+/** `run` sends a command, says why where it couldn't, and answers how it went. `stays`: says that a part of a step was left as it is. */
+export function useHistory(run: (work: () => Promise<unknown>) => Promise<Went>, stays: () => void): History {
   /** `made`: counts up with every new step, and when all are forgotten. */
   const steps = useRef({ past: [] as Step[], next: [] as Step[], made: 0 }).current;
   const [, drawn] = useState(0);
@@ -43,13 +46,14 @@ export function useHistory(run: (work: () => Promise<unknown>) => Promise<boolea
       else {
         const { made } = steps;
         step.going = true;
-        // It changes lists only once the file took it: one that couldn't be sent is still there to try again.
+        // It changes lists once the file took it. One that couldn't be sent is still there to try again; one the file
+        // refuses would be refused each time, and is let go, so that the steps under it can be reached.
         void told.current
           .run(() => Promise.all(left.map((part) => part.to(part[will]))))
-          .then((taken) => {
+          .then((went) => {
             step.going = false;
-            if (taken) out();
-            if (taken && steps.made === made) steps[to] = [...steps[to], step];
+            if (went !== "unsent") out();
+            if (went === "taken" && steps.made === made) steps[to] = [...steps[to], step];
             drawn((n) => n + 1);
           });
       }

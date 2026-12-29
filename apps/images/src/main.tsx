@@ -21,14 +21,14 @@ import { send } from "alto-ui/original-parts";
 import { templateOnCard, useTemplateAsked } from "alto-ui/templates";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire, type Statewire } from "statewire";
+import { StatewireSendError, useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 import { drawnAs, REACH } from "../shared/agent";
 import { at, lookKept, markKept, measure, PLAIN, scaleOf, strokeKept, type Look, type Mark, type Note, type Stroke, type Thread } from "../shared/picture";
 import { PictureAssistant } from "./assistant";
 import { NewComment, Part, Pins, type Place } from "./comments";
 import { Crop } from "./crop";
-import { change, useHistory, type Change, type Piece } from "./history";
+import { change, useHistory, type Change, type Piece, type Went } from "./history";
 import { pictureIn, takeIn } from "./intake";
 import { CLAUDE, make, modelOf, shapeOf, type Ask } from "./make";
 import { Maker, pickedModel, pickedShape, type Start, type Wanted } from "./maker";
@@ -175,7 +175,14 @@ function Images({ worker }: { worker: LiveWorker }) {
       () => true,
       (e) => (problem(e), false),
     );
-  const history = useHistory(run, () => say({ text: "Someone has changed that since", detail: "It stays as they left it." }));
+  /** The file itself said no (a StatewireReject), which it would say again. */
+  const refused = (e: unknown) => e instanceof StatewireSendError && e.failure.fate === "rejected";
+  const went = (work: () => Promise<unknown>): Promise<Went> =>
+    work().then(
+      () => "taken",
+      (e) => (problem(e), refused(e) ? "refused" : "unsent"),
+    );
+  const history = useHistory(went, () => say({ text: "Someone has changed that since", detail: "It stays as they left it." }));
 
   // The tool in hand, and what it has not kept yet
 
