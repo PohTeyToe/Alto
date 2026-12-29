@@ -51,7 +51,8 @@ export class Pages extends DurableObject<Env> {
   #serve(request: Request): Promise<Response> {
     if (!this.#host) {
       this.#host = pagesHost({ page: this.#page, events: this.#events, changed: (page, by) => this.#changed(page, by) }, this.env, this.ctx.storage.sql);
-      this.ctx.waitUntil(this.#media.sweep());
+      // Nothing waits for it. (Not every host has ctx.waitUntil.) One cut short is made up for at the next start.
+      void this.#media.sweep().catch(() => {});
     }
     return this.#host(request);
   }
