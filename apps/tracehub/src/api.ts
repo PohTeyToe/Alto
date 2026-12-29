@@ -1,5 +1,5 @@
 // What the host's LiveWorker answers its page (backend/index.ts, /api/…).
-import type { Agent } from "../upstream/src/protocol/sessionRef";
+import type { Agent } from "../upstream/src/protocol/session-ref";
 
 export interface RepoSummary {
   owner: string;
