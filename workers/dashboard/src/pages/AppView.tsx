@@ -22,7 +22,7 @@ import {
 import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../sandbox/sandbox";
 import { openSettings } from "../shell/settings/open";
 import { primeSalt, runsOn } from "../lib/origins";
-import { focusFrame, opening } from "../sandbox/frame-focus";
+import { focusFrame, opening } from "../runtime/sandbox/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { loadAccount, useAccount, type Account } from "../lib/cloud";
 import { followEntry } from "../files/browser/drive-entry";

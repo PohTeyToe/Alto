@@ -1,11 +1,11 @@
-import { frameVisibility } from "./frame-visibility";
+import { frameVisibility } from "../runtime/sandbox/frame-visibility";
 import { openSettings } from "../shell/settings/open";
 import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../lib/apps";
 import { authorLine } from "../lib/publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "../lib/backend";
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../lib/hosted";
-import { checkLoadedBuild } from "./loaded-build";
+import { checkLoadedBuild } from "../runtime/sandbox/loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import {
   accountNow,
@@ -54,12 +54,12 @@ import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../files/livefile/proto
 import { serveLiveFile } from "../files/livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "../lib/logs";
 import { appForLaunch, noteOpen, updateNow } from "../apps/updates/updates";
-import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "./upload-files";
+import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../runtime/sandbox/upload-files";
 import { whenQuiet } from "../apps/updates/build-moves";
 import { externalUrl, openPage } from "../lib/external-link";
 import { linkedPage } from "../lib/shell-paths";
 import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../lib/first-open";
-import { keepOnBuild } from "./frame-build";
+import { keepOnBuild } from "../runtime/sandbox/frame-build";
 import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../lib/press-question";
 import { say } from "../lib/say";
 import { newTryFile, triedInCloud } from "../lib/try-files";
@@ -86,8 +86,8 @@ import type { BlankError } from "../../../sandbox/src/blank";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "../lib/kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "../lib/origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
-import { SDK_REQUESTS } from "./sdk-requests";
-import { Signs, signWords } from "./sign-words";
+import { SDK_REQUESTS } from "../runtime/sandbox/sdk-requests";
+import { Signs, signWords } from "../runtime/sandbox/sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "../lib/embeds";
 import { placeGoneIn } from "../apps/updates/place-gone";
 import { fileToEmbed } from "../lib/embed-file";
@@ -95,7 +95,7 @@ import { addShellPart, askToLeave } from "../lib/dbcr";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "../lib/dbat";
 import { loadHosts } from "../lib/live-workers/saved-hosts";
 import { onShellHost } from "../../../../packages/sdk/src/dbat";
-import { hostSignIn } from "./sign-in-start";
+import { hostSignIn } from "../runtime/sandbox/sign-in-start";
 import { CHUNK_FAILED, waited } from "../lib/stale-chunks";
 
 /**

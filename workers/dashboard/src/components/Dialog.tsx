@@ -1,6 +1,6 @@
 import { useState, useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactNode, type RefObject } from "react";
 import { besideDialog } from "../lib/beside-dialog";
-import { focusFrame, letGo, openings } from "../sandbox/frame-focus";
+import { focusFrame, letGo, openings } from "../runtime/sandbox/frame-focus";
 
 /**
  * The shell's modal surface. A layout sets --dialog-width or its own padding. Every dialog opens the same way: it fades

@@ -1,4 +1,4 @@
-import type { BlankError } from "../../../sandbox/src/blank";
+import type { BlankError } from "../../../../sandbox/src/blank";
 
 /** Show the frame anyway if the app never reports back. */
 const REVEAL_TIMEOUT_MS = 8000;
