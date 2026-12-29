@@ -30,7 +30,7 @@ import { type Press, unpressed } from "../../lib/first-open";
 import { isTryFile } from "../../lib/try-list";
 import { grantsOf, requestPermission } from "../permissions/permissions";
 import { outage } from "../../../../../packages/app-bundle/src/swbn/range";
-import { API_OF, mustDeclare, READ_ONLY_ASKS, READ_ONLY } from "./sdk-requests";
+import { SDK_REQUESTS, mustDeclare, READ_ONLY } from "./sdk-requests";
 import type { EmbedOf } from "./embeds";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "../../lib/dbat";
 import { loadHosts } from "../live-workers/saved-hosts";
@@ -77,7 +77,8 @@ export async function cloudRequest(
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). What an app does by itself as it opens is let go quietly (picture.ts).
-  if (embed?.role === "viewer" && !READ_ONLY_ASKS.has(String(msg.type))) {
+  const request = SDK_REQUESTS.get(String(msg.type));
+  if (embed?.role === "viewer" && !request?.readOnly) {
     const quiet = quietAnswer(msg);
     if (quiet) return quiet;
     throw new CloudError("read-only", READ_ONLY);
@@ -145,7 +146,7 @@ export async function cloudRequest(
   }
   // The newest copy: an update may have replaced the bundle since launch.
   const current = await readCurrent();
-  mustDeclare(current, API_OF[String(msg.type)], (m) => new CloudError("not-declared", m));
+  mustDeclare(current, request?.api, (m) => new CloudError("not-declared", m));
   const did = current.bundleId;
   const here = liveFile?.id ?? app.id;
   // Apps from a URL's server have no bundle, so no build and no cloud backend. An app its host serves has both.
@@ -180,7 +181,7 @@ export async function cloudRequest(
     case "alto:files-save": {
       // Canvas's builds of Dec 21, 2026 (0.0.14 on) ask for the Save dialog themselves, on their own ⌘S (alto.files.save(),
       // never released): they get it, and its answer. Remove on Jan 21, 2027, with its lines in sdk-requests.ts,
-      // shell-actions.ts and API_OF.
+      // shell-actions.ts and SDK_REQUESTS.
       const actor = liveFile?.actor;
       if (!actor) throw new CloudError("no-file", "Sign in to save files to your Drive.");
       const latest = await getLiveFile(liveFile.id);
