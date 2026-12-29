@@ -23,7 +23,7 @@ import { useEffect, useRef } from "react";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { canWrite, statewireFile } from "@alto-os/sdk/statewire";
 import { tool, useMcpServer } from "statewire/mcp";
-import { clear, COLORS, commit, EDGE, MAX_POINTS, SIZES, strokeOf, undo, type BoardState, type Stroke } from "../src/board";
+import { clear, COLORS, commit, EDGE, MAX_POINTS, SIZES, strokeOf, undo, type BoardState, type Stroke } from "../shared/board";
 
 /** Where @statewire/cloudflare kept a board's state before. */
 const OLD_SNAPSHOT = "statewire:snapshot";

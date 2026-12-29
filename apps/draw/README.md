@@ -13,7 +13,7 @@ editors draw; viewers watch.
 
   There's no clear tool, since Clear can't be undone.
 
-A stroke (`src/board.ts`) is `{ id, color, size, points, by }`:
+A stroke (`shared/board.ts`) is `{ id, color, size, points, by }`:
 
 - `points`: flat `[x0, y0, x1, y1, ...]`, 2 to 4000 numbers, in board widths from the top left. x 0 is the left edge,
   1 the right, and y grows down in the same unit. Each is from -0.5 to 10; the page zooms out to show every stroke.
