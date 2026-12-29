@@ -197,8 +197,9 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   now.current = { state, loading, runs, held, front, offer, outbox };
   /** The file in front for one answer in `chat`, right at the person's press: whatever is in front by the time it is written, it works in this one. */
   const inFile = (chat: string): InFile | undefined => {
-    const { front, offer } = now.current;
-    return front && offer?.tools.length ? { names: namesOf(front), tools: offer.tools, call: offer.begin(chat).call } : undefined;
+    const { offer, held } = now.current;
+    // The names come with the tools, of one tab: what else is known of the front may be a moment ahead or behind.
+    return offer?.tools.length ? { names: JSON.stringify({ app: offer.app, ...(offer.file !== undefined && { file: offer.file }) }), tools: offer.tools, call: offer.begin(chat, { worked: workedInFiles(held[chat]?.messages ?? []) }).call } : undefined;
   };
 
   // The conversation the page starts on may be here before the list, which has the word on it once it comes.
@@ -473,7 +474,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     if (again && messages.at(-1)?.id !== message.id) return true;
     // A conversation linked in it brings what that one read in files.
     try {
-      for (const { link } of own) if (link?.kind === "chat" && workedInFiles(await readAll(worker, link.to))) await alto.experimental.assistant.copied(link.to, chat);
+      for (const { link } of own) if (link?.kind === "chat") await alto.experimental.assistant.copied(link.to, chat, { worked: workedInFiles(await readAll(worker, link.to)) });
     } catch (e) {
       setToasts([{ id: Date.now(), text: `Kept, but not answered yet: Alto couldn't check what the linked conversation has read. ${errorText(e)}`, problem: true }]);
       return true;
@@ -533,7 +534,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   async function fork(chat: Head) {
     const id = newId();
     try {
-      if (workedInFiles(await readAll(worker, chat.id))) await alto.experimental.assistant.copied(chat.id, id);
+      await alto.experimental.assistant.copied(chat.id, id, { worked: workedInFiles(await readAll(worker, chat.id)) });
       await commands.fork(chat.id, id);
       // Read again once it is in the list, which may come later than the answer.
       setHeld((all) => ({ ...all, [id]: { messages: all[chat.id]?.messages ?? [], rev: 0 } }));
@@ -889,7 +890,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               />
             </>
           ) : fresh ? (
-            <Hello composer={composer} writing={writing} canEdit={canEdit} on={placed?.name} app={front && offer?.starters.length ? { name: front.app.name, starters: offer.starters } : undefined} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) || offer?.starters.includes(mine.kept<string>("text:new")?.trim() ?? "") ? fill(idea) : setReplacing(idea))}>
+            <Hello composer={composer} writing={writing} canEdit={canEdit} on={placed?.name} app={offer?.starters.length ? { name: offer.app, starters: offer.starters } : undefined} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) || offer?.starters.includes(mine.kept<string>("text:new")?.trim() ?? "") ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (
                 <Notice icon={Clock01Icon} title="This browser has earlier chats from before Alto kept accounts apart. Are they yours?">
                   <p>If they are, you can read them here and move them to your account. Nobody else can see them here afterwards.</p>

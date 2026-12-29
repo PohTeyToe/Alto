@@ -11,7 +11,7 @@
  *
  * In the assistant's page:
  *   alto.experimental.assistant.onOffer((offer) => …);   // of the app in front, or null
- *   const turn = offer.begin(chat);                          // right as the person sends a message
+ *   const turn = offer.begin(chat, { worked });              // right as the person sends a message
  *   const answer = await turn.call("list", {}, { signal });
  *
  * A tool runs in the app's own page, as the person who has it open: what they can't do there, it can't. Alto asks the
@@ -43,10 +43,12 @@ type Refusal = { code: string; message: string };
 export type FromOffering = { offer: { tools: AssistantTool[]; starters: string[] } | null } | { answer: string; output?: unknown; error?: string } | { open: true };
 /** Alto to an app's page: a call of one of its tools, or that one is over. */
 export type ToOffering = { call: string; tool: string; input: unknown } | { stop: string };
-/** What Alto tells the assistant's page is in front. `id` is Alto's own, one for as long as the app's page runs on its file: what is offered there may change under it. */
-export type OfferInFront = { id: string; tools: AssistantTool[]; starters: string[] };
+/** What Alto tells the assistant's page is in front. `id` is Alto's own, one for as long as the app's page runs on its file: what is offered there may change under it. `app`, `file`: their names, of the same tab as the rest. */
+export type OfferInFront = { id: string; app: string; file?: string; tools: AssistantTool[]; starters: string[] };
 /** The assistant's page to Alto. */
-export type FromAssistant = { watch: true } | { begin: string; of: string; chat: string } | { ask: string; turn: string; tool: string; input: unknown } | { drop: string } | { making: string; chat: string } | { copied: string; from: string; to: string };
+export type FromAssistant = { watch: true } | ({ begin: string; of: string; chat: string } & Worked) | { ask: string; turn: string; tool: string; input: unknown } | { drop: string } | ({ making: string; chat: string } & Worked) | ({ copied: string; from: string; to: string } & Worked);
+/** The assistant's word that a conversation has worked in files before: where Alto has no record of it any more, it asks as if it had read some. */
+type Worked = { worked?: boolean };
 /** Alto to the assistant's page. */
 export type ToAssistant = { front: OfferInFront | null } | { done: string; output?: unknown; error?: Refusal } | { begun: string; ok: boolean };
 
@@ -59,6 +61,8 @@ export interface AssistantLine {
 /** A browser counts presses within 6 s as one, so a turn begun by a second one only holds after: until then it is asked for again. */
 const PRESS_AGAIN_MS = 700;
 const PRESS_TRIES = 11;
+/** How long Alto has to say what is in front. One that never does is from before this, or another shell: it lets the assistant work in no file. */
+const SHELL_MS = 3_000;
 
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -112,15 +116,30 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
       listen();
       line.say(say(id));
     });
-  const inFront = ({ id: of, tools, starters }: OfferInFront): FrontOffer => ({
+  /** Whether Alto answers here at all: asked once. */
+  let answering: Promise<boolean> | undefined;
+  const answers = () => {
+    if (front !== undefined) return Promise.resolve(true);
+    return (answering ??= new Promise<boolean>((ok) => {
+      const end = (heard: boolean) => (watchers.delete(yes), clearTimeout(late), ok(heard));
+      const yes = () => end(true);
+      const late = setTimeout(() => end(false), SHELL_MS);
+      watchers.add(yes);
+      listen();
+      line.say({ watch: true });
+    }));
+  };
+  const inFront = ({ id: of, app, file, tools, starters }: OfferInFront): FrontOffer => ({
+    app,
+    ...(file !== undefined && { file }),
     tools,
     starters,
-    begin(chat) {
+    begin(chat, { worked } = {}) {
       const turn = crypto.randomUUID();
       const once = () =>
         new Promise<boolean>((ok) => {
           beginning.set(turn, ok);
-          line.say({ begin: turn, of, chat }, true);
+          line.say({ begin: turn, of, chat, ...(worked && { worked }) }, true);
         });
       const begun = (async () => {
         for (let tries = PRESS_TRIES; !(await once()) && tries > 1; tries--) await new Promise((done) => setTimeout(done, PRESS_AGAIN_MS));
@@ -182,24 +201,28 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
       return () => void watchers.delete(fn);
     },
     /**
-     * For the assistant, before a conversation that called a tool in a file makes or changes an app (alto.drafts): an app can send what is in it
-     * anywhere, so Alto asks the person, once for what was read by then. Rejects as they said no.
+     * For the assistant, each time before a conversation makes or changes an app (alto.drafts): an app can send what is in it anywhere, so
+     * where the conversation called a tool in a file, Alto asks the person, once for what was read by then. Rejects as they said no.
      */
-    making: async (chat: string, { signal }: { signal?: AbortSignal } = {}): Promise<void> => void (await ask((id) => ({ making: id, chat }), signal)),
-    /** For the assistant, before what was said in such a conversation goes to another, as its copy or linked there: that one has then read what the first had. */
-    copied: async (from: string, to: string): Promise<void> => void (await ask((id) => ({ copied: id, from, to }))),
+    making: async (chat: string, { signal, worked }: { signal?: AbortSignal } & Worked = {}): Promise<void> => void ((await answers()) && (await ask((id) => ({ making: id, chat, ...(worked && { worked }) }), signal))),
+    /** For the assistant, each time before what was said in a conversation goes to another, as its copy or linked there: that one has then read what the first had. `worked`: of the first. */
+    copied: async (from: string, to: string, { worked }: Worked = {}): Promise<void> => void ((await answers()) && (await ask((id) => ({ copied: id, from, to, ...(worked && { worked }) })))),
   };
 };
 
 /** What the app in front offers, for the assistant. All of it is that app's words. */
 export interface FrontOffer {
+  /** The app's name and its file's, as Alto shows them. */
+  app: string;
+  file?: string;
   tools: AssistantTool[];
   starters: string[];
   /**
    * Begins the assistant's turn in this file, right at the person's press that sends their message, one turn for each: only within one
-   * do calls go through, for ten minutes at most. `chat`: the assistant's own name for the conversation it is in.
+   * do calls go through, for ten minutes at most. `chat`: the assistant's own name for the conversation it is in. `worked`: it has
+   * called a tool in a file before.
    */
-  begin(chat: string): AssistantTurn;
+  begin(chat: string, how?: { worked?: boolean }): AssistantTurn;
 }
 export interface AssistantTurn {
   /**

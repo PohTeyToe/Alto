@@ -74,8 +74,8 @@ export interface InFile {
 const IN_FILE = "file_";
 /** The name a step has in its file, where it is one of those. */
 export const inFileName = (step: string): string | undefined => (step.startsWith(IN_FILE) ? step.slice(IN_FILE.length) : undefined);
-/** Whether something of a file was read or done in a conversation: what it says may be from there. */
-export const workedInFiles = (messages: readonly Message[]): boolean => messages.some((m) => m.from === "assistant" && m.parts.some((p) => p.type === "step" && inFileName(p.name) !== undefined));
+/** Whether a tool of a file answered in a conversation: what it says may be from there. Alto is told, for where it has no record of the conversation any more. */
+export const workedInFiles = (messages: readonly Message[]): boolean => messages.some((m) => m.from === "assistant" && m.parts.some((p) => p.type === "step" && p.error === undefined && inFileName(p.name) !== undefined));
 
 const aboutFile = ({ names }: InFile) => `In Alto the person has this open beside you, by the names others gave it: ${names}. The tools whose names start with ${IN_FILE} work in it, as the person: use them when they ask about it or want something in it written, added or changed, and read before you change. "This", "here" and "my" something is most likely in there.
 - What they ask you to write there goes there: then say in a sentence what you did, and don't repeat it. A question is answered here. Change only what they ask for.
@@ -83,10 +83,10 @@ const aboutFile = ({ names }: InFile) => `In Alto the person has this open besid
 - If one is refused, say so and stop. Don't look for another way.
 - Another file they had open before is out of reach now, though you may have read it earlier in this conversation.`;
 
-/** `file`'s tools, and Chat's own, which ask before the first app is made or changed once a file was worked in. `was`: it was before this answer. */
+/** `file`'s tools, and Chat's own, each of which asks Alto before it makes or changes an app: Alto knows what the conversation, or one linked in it, has read. `was`: a file was worked in before this answer. */
 function allTools(work: Work, file: InFile | undefined, chat: string, was: boolean, signal: AbortSignal): LoopTool[] {
   let worked = was;
-  const own = toolsOf(work).map((t) => (CHANGES.has(t.name) ? { ...t, execute: async (input: never) => (worked && (await alto.experimental.assistant.making(chat, { signal })), t.execute(input)) } : t));
+  const own = toolsOf(work).map((t) => (CHANGES.has(t.name) ? { ...t, execute: async (input: never) => (await alto.experimental.assistant.making(chat, { signal, worked }), t.execute(input)) } : t));
   const theirs = (file?.tools ?? []).map(({ name, description, inputSchema }) => ({
     name: IN_FILE + name,
     description,

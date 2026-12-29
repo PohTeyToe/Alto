@@ -21,7 +21,7 @@ export function FileQuestionDialog({ question: { id, file, yes, always, viewer, 
   const [heading, words] = !file
     ? [`Let Alto make an app from ${read}?`, "An app can send what is in it anywhere."]
     : sends
-      ? [`Let Alto do this in ${file.name}?`, `It can't be taken back, or goes beyond this file.${read ? ` Alto has read ${read}, which may be in it.` : ""}`]
+      ? [`Let Alto do this in ${file.name}?`, "It can't be taken back, or goes beyond this file."]
       : yes
         ? [`Let Alto work in ${file.name}?`, `It can read everything there${viewer ? "" : ", change what you can, and what it writes goes to the app"}.${read ? ` It has read ${read}, which may end up there.` : ""}`]
         : [`Let Alto go on in ${file.name}?`, `It has read ${read}, which may end up there.`];

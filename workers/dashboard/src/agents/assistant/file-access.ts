@@ -21,8 +21,9 @@ export const forgetFileGrant = (what: { file: string } | { app: string }): Promi
 export const CANT_CHECK = "Alto can't check right now whether the person allows this. They can try again in a moment.";
 const SAID_NO = "The person said no. Don't try again before their next message.";
 const ASKED = "The person was asked something already for this message. Say what else you would do, and go on once they write again.";
+const OUTSIDE_NEXT = "The person let you work in this file. This step goes beyond it or can't be taken back, so they are asked about it on its own: say what you would do, and do it once they write again.";
 
-/** The question on screen (file-question.tsx). `file`: none for the first app a conversation makes. `sends`: what the tool sends out of the file, whole. */
+/** The question on screen (file-question.tsx). `file`: none for the first app a conversation makes. `sends`: what the tool sends out of the file, whole; a yes to that is for this one call and kept nowhere. */
 export interface FileQuestion extends AssistantAsk {
   id: number;
   file?: { name: string; app: string; icon?: string; appKey: string; publisher: string };
@@ -54,36 +55,38 @@ export async function mayWorkIn({ app, file }: AppOffer, turn: Turn, tool: Assis
   const now = (await getLiveFile(file.id)) ?? file;
   const name = plainName(liveFileTitle(now, app), 200);
   const appName = shownName(app.name, app.bundleId);
-  const call = { do: "may", chat: turn.chat, app: app.bundleId, file: now.actor ?? `device:${file.id}`, name, appName };
+  const call = { do: "may", chat: turn.chat, app: app.bundleId, file: now.actor ?? `device:${file.id}`, name, appName, ...(turn.worked && { worked: true }) };
+  const shown = { name, app: appName, icon: app.icon, appKey: app.key, publisher: authorLine(app) };
   try {
     const may = await post(call);
     if ("ok" in may && !tool.outside) return undefined;
     if (turn.asked) return ASKED;
     turn.asked = true;
-    const how = await ask(
-      {
-        ...("ask" in may ? may.ask : { yes: false, always: false, from: [], viewer: false }),
-        file: { name, app: appName, icon: app.icon, appKey: app.key, publisher: authorLine(app) },
-        ...(tool.outside && { sends: { tool: tool.name, what: plainly(JSON.stringify(input, null, 2) ?? "") } }),
-      },
-      signal,
-    );
+    // Whether it may work here at all comes first, and alone: the press on what a tool sends out counts for nothing else.
+    if ("ask" in may) {
+      const how = await ask({ ...may.ask, file: shown }, signal);
+      if (!how) return (turn.no = true), SAID_NO;
+      const done = await post({ ...call, how: may.ask.yes ? how : "on" });
+      if (may.ask.yes) void kept.load(true);
+      if (!("ok" in done)) return CANT_CHECK;
+      return tool.outside ? OUTSIDE_NEXT : undefined;
+    }
+    const how = await ask({ yes: false, always: false, from: [], viewer: false, file: shown, sends: { tool: tool.name, what: plainly(JSON.stringify(input, null, 2) ?? "") } }, signal);
     if (!how) return (turn.no = true), SAID_NO;
-    if ("ok" in may) return undefined;
-    const done = await post({ ...call, how: may.ask.yes ? how : "on" });
-    if (may.ask.yes) void kept.load(true);
-    return "ok" in done ? undefined : CANT_CHECK;
+    // They may have taken a while: it still has to stand.
+    return "ok" in (await post(call)) ? undefined : CANT_CHECK;
   } catch {
     return CANT_CHECK;
   }
 }
 
 /** Why conversation `chat` may not make or change an app now; undefined where it may. */
-export async function mayMake(chat: string, signal: AbortSignal): Promise<string | undefined> {
-  const may = await post({ do: "draft", chat });
+export async function mayMake(chat: string, worked: boolean, signal: AbortSignal): Promise<string | undefined> {
+  const call = { do: "draft", chat, ...(worked && { worked }) };
+  const may = await post(call);
   if ("ok" in may) return undefined;
   if (!(await ask(may.ask, signal))) return SAID_NO;
-  return "ok" in (await post({ do: "draft", chat, said: true })) ? undefined : CANT_CHECK;
+  return "ok" in (await post({ ...call, said: true })) ? undefined : CANT_CHECK;
 }
-/** Conversation `to` is a copy of `from`. */
-export const noteCopy = async (from: string, to: string): Promise<undefined> => void (await post({ do: "copied", from, to }));
+/** Conversation `to` is a copy of `from`. `worked`: of `from`. */
+export const noteCopy = async (from: string, to: string, worked: boolean): Promise<undefined> => void (await post({ do: "copied", from, to, ...(worked && { worked }) }));

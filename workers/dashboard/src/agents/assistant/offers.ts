@@ -17,7 +17,8 @@ import { pushLog } from "../../lib/logs";
 import type { Press } from "../../lib/first-open";
 import { plainName } from "../../lib/shown-name";
 import { plainly } from "../../lib/plainly";
-import { OWN_ASSISTANT } from "../../../../../packages/app-bundle/src/app-roles";
+import { OWN_ASSISTANT, isAltoApp } from "../../../../../packages/app-bundle/src/app-roles";
+import { isUnread, loadAccount } from "../../account/session";
 import type { Front } from "./assistant";
 import { CANT_CHECK, mayMake, mayWorkIn, noteCopy } from "./file-access";
 
@@ -155,6 +156,8 @@ export function frameOffers({ app, file, started, post, tell, open }: { app(): P
 export interface Turn {
   offer: string;
   chat: string;
+  /** The assistant says the conversation has worked in files before. */
+  worked?: true;
   until: number;
   calls: number;
   /** A question was asked in it: one for each press. */
@@ -167,7 +170,9 @@ const begun = new WeakSet<Press>();
 /**
  * The assistant's page in the panel: what `front` has it offered, and its calls. Everything ends as another tab comes in
  * front, and as the panel closes. Only Alto's own Chat is offered anything: whatever it reads in a file goes to it, and
- * another's is somebody else's. Without `front`, in a tab of its own, it only asks about what a conversation goes on to.
+ * another's is somebody else's. And only what Alto's own apps offer: what an app says of its tools is read by the model
+ * before the person said anything, so another maker's waits until that comes after their yes. Without `front`, in a tab of
+ * its own, it only asks about what a conversation goes on to.
  */
 export function frameUses(front: Front | undefined, app: InstalledApp, post: (m: { type: string } & ToAssistant) => void) {
   const calls = new Map<string, { of: string; stop: AbortController }>();
@@ -178,12 +183,17 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
   let on = false;
   let sent: string | undefined;
   const say = (m: ToAssistant) => post({ type: "alto:experimental-assistant", ...m });
-  const now = () => (on ? front?.get().offer ?? null : null);
+  const now = () => {
+    const offer = on ? front?.get().offer : undefined;
+    return offer && isAltoApp(offer.app.bundleId) ? offer : null;
+  };
   const look = () => {
     const offer = now();
     for (const { of, stop } of calls.values()) if (of !== offer?.id) stop.abort();
     if (!watching) return;
-    const told = offer && { id: offer.id, tools: offer.tools, starters: offer.starters };
+    // The names are of the same tab as the tools, in one message (assistant.ts useGlance).
+    const names = front?.get().context;
+    const told = offer && { id: offer.id, app: names?.app.name ?? plainName(offer.app.name, 200), ...(names?.file && { file: names.file.name }), tools: offer.tools, starters: offer.starters };
     const text = JSON.stringify(told);
     if (text === sent) return;
     sent = text;
@@ -195,11 +205,20 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
     look();
   };
   const offs = [front?.subscribe(look), onRolesChanged(() => void readSwitch())];
-  const begin = async (of: string, chat: string, pressed: Promise<Press | undefined>): Promise<Turn | undefined> => {
+  const begin = async (of: string, chat: string, worked: boolean, pressed: Promise<Press | undefined>): Promise<Turn | undefined> => {
     const press = await pressed;
     if (!press || begun.has(press) || performance.now() - press.last > PRESS_MS) return undefined;
     begun.add(press);
-    return { offer: of, chat, until: performance.now() + TURN_MS, calls: 0 };
+    return { offer: of, chat, ...(worked && { worked }), until: performance.now() + TURN_MS, calls: 0 };
+  };
+  /** Whether the assistant works in files for this person at all. Where it doesn't, no conversation of theirs has read one. Throws while that can't be told. */
+  const worksInFiles = async (): Promise<boolean> => {
+    const account = await loadAccount();
+    if (isUnread(account)) throw new Error("unread");
+    if (account.status !== "signed-in") return false;
+    const roles = await loadRoles();
+    if (!roles) throw new Error("unread");
+    return roles.files === true;
   };
   const call = async (id: string, by: unknown, tool: unknown, input: unknown) => {
     const stop = new AbortController();
@@ -231,25 +250,27 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
   const other = async (id: string, does: (signal: AbortSignal) => Promise<string | undefined>) => {
     const stop = new AbortController();
     others.add(stop);
-    const no = app.bundleId === OWN_ASSISTANT ? await does(stop.signal).catch(() => CANT_CHECK) : CANT_CHECK;
+    const no = app.bundleId === OWN_ASSISTANT ? await worksInFiles().then((works) => (works ? does(stop.signal) : undefined)).catch(() => CANT_CHECK) : CANT_CHECK;
     others.delete(stop);
     say(no ? { done: id, error: { code: "denied", message: no } } : { done: id });
   };
   return {
-    hear(m: Partial<Record<"making" | "copied" | "from" | "to" | "watch" | "begin" | "of" | "chat" | "ask" | "turn" | "tool" | "input" | "drop", unknown>> | FromAssistant, press: Promise<Press | undefined>) {
+    hear(m: Partial<Record<"making" | "copied" | "from" | "to" | "watch" | "begin" | "of" | "chat" | "worked" | "ask" | "turn" | "tool" | "input" | "drop", unknown>> | FromAssistant, press: Promise<Press | undefined>) {
       if ("watch" in m) {
         watching = true;
         sent = undefined;
+        // At once, before the switch is read: the page waits for this to know that Alto answers it at all.
+        look();
         void readSwitch();
       } else if ("drop" in m) calls.get(String(m.drop))?.stop.abort();
       else if ("begin" in m && typeof m.begin === "string") {
         const id = m.begin;
-        const now = begin(String(m.of), String(m.chat).slice(0, 100), press);
+        const now = begin(String(m.of), String(m.chat).slice(0, 100), m.worked === true, press);
         turn = { id, now };
         void now.then((t) => say({ begun: id, ok: !!t }));
       }
-      else if ("making" in m && typeof m.making === "string") void other(m.making, (signal) => mayMake(String(m.chat), signal));
-      else if ("copied" in m && typeof m.copied === "string") void other(m.copied, () => noteCopy(String(m.from), String(m.to)));
+      else if ("making" in m && typeof m.making === "string") void other(m.making, (signal) => mayMake(String(m.chat), m.worked === true, signal));
+      else if ("copied" in m && typeof m.copied === "string") void other(m.copied, () => noteCopy(String(m.from), String(m.to), m.worked === true));
       else if ("ask" in m && typeof m.ask === "string" && !calls.has(m.ask)) void call(m.ask, m.turn, m.tool, m.input);
     },
     end() {

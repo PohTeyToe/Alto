@@ -8,7 +8,7 @@ import { listedHolders, type RoleName, type RolesState } from "../../../../packa
 import { loggedAlarm } from "../../alarm-error";
 import { allStorageKey, allStorageNotice, storageWarning } from "../../files/storage/storage-warning";
 import { PersonStorage, RECOUNT_MS, STORAGE, amount, fileKey, type StorageKind, type StorageUse } from "../../files/storage/person-storage";
-import { AssistantFiles, decide, decideDraft, type AssistantGrants, type AssistantMay } from "../../agents/assistant-files";
+import { AssistantFiles, decide, decideDraft, talkOf, type AssistantGrants, type AssistantMay } from "../../agents/assistant-files";
 import { log } from "../../platform/log";
 import { type Env, LIMITS } from "../../platform/config";
 
@@ -301,14 +301,14 @@ export class Workspace extends DurableObject<Env> {
   assistantMay(...[now, asked]: [Parameters<typeof decide>[1], Parameters<typeof decide>[2]]): AssistantMay {
     return decide(new AssistantFiles(this.ctx.storage.kv), now, asked);
   }
-  assistantDraft(chat: string, said: boolean): AssistantMay {
-    return decideDraft(new AssistantFiles(this.ctx.storage.kv), chat, said);
+  assistantDraft(chat: string, said: boolean, worked?: boolean): AssistantMay {
+    return decideDraft(new AssistantFiles(this.ctx.storage.kv), chat, said, worked);
   }
   /** Conversation `to` has what was said in `from`, as its copy or as it was linked there: it has read what that one had. */
-  assistantCopied(from: string, to: string): void {
+  assistantCopied(from: string, to: string, worked?: boolean): void {
     const kept = new AssistantFiles(this.ctx.storage.kv);
-    const [was, now] = [kept.chat(from), kept.chat(to)];
-    if (was.at) kept.putChat(to, { ...now, reads: { ...was.reads, ...now.reads } });
+    const [was, now] = [talkOf(kept, from, worked), kept.chat(to)];
+    if (Object.keys(was.reads).length) kept.putChat(to, { ...now, reads: { ...was.reads, ...now.reads } });
   }
   assistantForget({ file, app }: { file?: string; app?: string }): AssistantGrants {
     const kept = new AssistantFiles(this.ctx.storage.kv);
