@@ -49,7 +49,7 @@
     "./file-rules": "./src/files/file-rules.ts",
     "./files": "./src/files/files.ts",
     "./own-picture": "./src/markdown/own-picture.ts",
-    "./places": "./src/files/places.ts",
+    "./places": "./src/storage/places.ts",
     "./unsaved": "./src/storage/unsaved.tsx",
     "./use-within": "./src/markdown/use-within.ts",
     "./use-foot": "./src/input/use-foot.ts",
