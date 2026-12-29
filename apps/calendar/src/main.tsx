@@ -6,6 +6,7 @@ import "./styles.css";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
+import { onPageBack } from "alto-ui/on-page-away";
 import { Button } from "alto-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/sign-in";
 import { googleCalendar } from "../../shared/google/clients";
@@ -182,12 +183,10 @@ function Events({ worker }: { worker: LiveWorker }) {
       if (document.visibilityState === "visible" && loadedFor.current !== daysKey()) void load();
     };
     const timer = setInterval(back, 60_000);
-    document.addEventListener("visibilitychange", back);
-    window.addEventListener("focus", back);
+    const stop = onPageBack(back);
     return () => {
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", back);
-      window.removeEventListener("focus", back);
+      stop();
     };
   }, [load]);
   /** An event read again: in place of the listed one, at its own time (it may have moved, even out of the days listed,

@@ -12,6 +12,25 @@ export function onPageAway(save: () => void, leave = save, first = false): () =>
   };
 }
 
+/** Coming back to the page (from another tab, or from Alto beside or over it): runs once when both events fire together. */
+export function onPageBack(back: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const run = () => {
+    if (document.visibilityState !== "visible" || timer !== undefined) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+    });
+    back();
+  };
+  document.addEventListener("visibilitychange", run);
+  window.addEventListener("focus", run);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", run);
+    window.removeEventListener("focus", run);
+  };
+}
+
 /**
  * The Save shortcut is Alto's, which saves a draft to a folder and says Saved. While `waiting()` says text here still
  * needs saving, the key waits for `flush()` and goes on to Alto only once that went through.
