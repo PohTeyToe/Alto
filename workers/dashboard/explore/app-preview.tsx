@@ -2,7 +2,7 @@
 // picture, icon, name and what it is for.
 import type { App } from "./app-details";
 import { picture } from "./picture";
-import { AppIcon } from "./AppIcon";
+import { AppIcon } from "./app-icon";
 import type { Strings } from "./strings";
 
 export function AppPreview({ app, t }: { app: App; t: Strings }) {

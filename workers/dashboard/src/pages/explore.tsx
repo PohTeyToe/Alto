@@ -14,7 +14,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncEx
 import { keepPlaces, type Places } from "alto-ui/places";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { copyOf } from "../../app-moves";
-import { Explore as LandingPage, GUEST_APPS } from "../../explore/Explore";
+import { Explore as LandingPage, GUEST_APPS } from "../../explore/explore";
 import { PlacesHere } from "../../explore/places";
 import type { App } from "../../explore/app-details";
 import { listApps } from "../apps/records/store";

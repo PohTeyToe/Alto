@@ -1,11 +1,11 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useState, type MouseEvent } from "react";
 import docs from "virtual:docs";
-import { FreshDocLink } from "./FreshDocLink";
+import { FreshDocLink } from "./fresh-doc-link";
 import legal from "virtual:legal";
 import storeApps from "virtual:store-apps";
 import { Button, Footer, Icon, IconSwap, NavBar } from "./ds";
 import { AppDetails, AppSheet, type App } from "./app-details";
-import { AppIcon } from "./AppIcon";
+import { AppIcon } from "./app-icon";
 import { Apps, type AppMenu } from "./apps";
 import { download, readChapter, useDownload } from "./doc-content";
 import { chapterOf, docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
@@ -21,9 +21,9 @@ import { FOR_GUESTS } from "../src/lib/public-apps";
 import { ErrorBoundary } from "../src/components/error-boundary";
 import { SOURCE, STORE_NAME } from "../src/name";
 
-let reader: ReturnType<typeof download<typeof import("./Docs")>> | undefined;
+let reader: ReturnType<typeof download<typeof import("./docs")>> | undefined;
 function loadReader() {
-  if (!reader || (reader.result && "error" in reader.result)) reader = download(import("./Docs"));
+  if (!reader || (reader.result && "error" in reader.result)) reader = download(import("./docs"));
   return reader;
 }
 

@@ -3,7 +3,7 @@
 // Information table, and the tools its files serve agents.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import apps from "virtual:store-apps";
-import { AppIcon } from "./AppIcon";
+import { AppIcon } from "./app-icon";
 import { Button, IconButton } from "./ds";
 import { picture } from "./picture";
 import type { Strings } from "./strings";

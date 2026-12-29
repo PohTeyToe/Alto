@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { copyOf } from "../../../app-moves";
-import type { InShell } from "../../../explore/Explore";
+import type { InShell } from "../../../explore/explore";
 import type { App } from "../../../explore/app-details";
 import { listApps, onAppsChanged } from "../records/store";
 import type { AppSummary } from "../records/model";

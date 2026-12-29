@@ -4,7 +4,7 @@
 // Explore didn't open, or the person chose the page over a store that didn't.
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { docsLink } from "../../explore/Explore";
+import { docsLink } from "../../explore/explore";
 import { appLoading, appMessage } from "../components/looks";
 import { PageSkeleton } from "../components/skeleton-reveal";
 import { openApp } from "../files/opening/open-app";

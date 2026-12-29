@@ -13,7 +13,7 @@ import "./app.css";
 import { moreRows, onShown, showInfo, stopped, toolsOf } from "./shell";
 import { AppDetails, AppSheet, type App } from "../../../workers/dashboard/explore/app-details";
 import { Apps } from "../../../workers/dashboard/explore/apps";
-import { AppIcon } from "../../../workers/dashboard/explore/AppIcon";
+import { AppIcon } from "../../../workers/dashboard/explore/app-icon";
 import { Button, IconButton, SearchDialog } from "../../../workers/dashboard/explore/ds";
 import { AppPreview } from "../../../workers/dashboard/explore/app-preview";
 import { LANGUAGES, detected } from "../../../workers/dashboard/explore/strings";

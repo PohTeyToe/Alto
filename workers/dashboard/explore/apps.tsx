@@ -3,7 +3,7 @@
 // sheet (AppDetails.tsx). Search is in the bar above (Explore.tsx).
 import { useRef, type ReactNode } from "react";
 import type { App } from "./app-details";
-import { AppIcon } from "./AppIcon";
+import { AppIcon } from "./app-icon";
 import { IconButton, ListRow, Tooltip } from "./ds";
 import { Featured, type LinkTo } from "./featured";
 import type { Strings } from "./strings";

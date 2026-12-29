@@ -3,7 +3,7 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type M
 import { escapes } from "alto-ui/keys";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
-import { FreshDocLink } from "./FreshDocLink";
+import { FreshDocLink } from "./fresh-doc-link";
 import { type readChapter, useDownload } from "./doc-content";
 import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";

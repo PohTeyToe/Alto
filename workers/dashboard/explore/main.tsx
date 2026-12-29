@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { keepPlaces } from "alto-ui/places";
 import "./ds/tokens.css";
 import "./ds/bundle.css";
-import { Explore } from "./Explore";
+import { Explore } from "./explore";
 import { PlacesHere } from "./places";
 import "./explore.css";
 import "./docs.css";

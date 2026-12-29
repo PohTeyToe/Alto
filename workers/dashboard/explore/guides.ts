@@ -255,7 +255,7 @@ export function docs(files: boolean | "downloads" = true): Plugin {
         if (file.type === "chunk" && file.facadeModuleId) chunks.set(file.facadeModuleId, file.fileName);
       }
       const modules = (doc?: Doc) => [
-        chunks.get(join(import.meta.dirname, "Docs.tsx")),
+        chunks.get(join(import.meta.dirname, "docs.tsx")),
         doc && chunks.get("\0" + CHAPTER + chapterOf(doc)),
       ].filter((file) => file !== undefined);
       writeWords(out, "docs", { title: "Docs", description: "Get started with Alto, share a file or build an app.", article: listed(index), modules: modules() });
