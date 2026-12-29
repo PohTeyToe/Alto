@@ -23,7 +23,7 @@ import { askOwner } from "../../permissions/owner-prompts";
 import { askFolderGone, askGone } from "../../../files/trash/delete-question";
 import { requestOpenWeb } from "../../../files/sharing/open-web";
 import { addByDid, takeBundle } from "../../../apps/install/app-install";
-import { requestStorage } from "../../../lib/storage";
+import { requestStorage } from "../../capabilities/storage";
 import { agentsCall, appDids, type AgentsWatch } from "../../../agents/sessions/agent-start";
 import { listDevApps } from "../../../developer/dev-store";
 import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_NEW_APP, OPEN_FORK, type ForkAsk, OPEN_SHARE, type ShareAsk, type SheetGate } from "../../../shell/shell-actions";

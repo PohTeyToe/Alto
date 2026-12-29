@@ -34,15 +34,15 @@ import { signOutNoted } from "./account/sign-in/signing-out";
 import { tellArrived } from "./lib/arrived";
 import { showHome } from "./shell/home/first-picture";
 import { backFromSignIn } from "./account/sign-in/sign-in-problem";
-import { syncAi } from "./lib/ai-account";
+import { syncAi } from "./runtime/capabilities/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./platform/telemetry/error-filing";
 import { ensureShellStyles } from "./shell/shell-styles";
 import { errorText } from "./components/error-boundary";
-import { onAnyPrompt, refuseAll } from "./lib/prompt-kinds";
+import { onAnyPrompt, refuseAll } from "./runtime/permissions/prompt-kinds";
 import { LINGER_MS, goWithoutFrames, leaveFrame } from "./runtime/sandbox/leave-frame";
 import { quietApps } from "./runtime/sandbox/sandbox";
 import { reportMessage } from "../../../packages/protocol/src/error-reports";
-import { dbcrReturn } from "./lib/dbcr";
+import { dbcrReturn } from "./runtime/dbat/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";
 import type { PageName } from "./shell/pages";
@@ -52,7 +52,7 @@ import { ownPage } from "./mini/apps";
 // The dev server's shell says so in the browser's tab.
 if (import.meta.env.DEV) document.title += " dev";
 
-/** DBCR's way back (src/lib/dbcr.ts): the window the sign-in's state names, reopened once (StrictMode renders twice). */
+/** DBCR's way back (src/runtime/dbat/dbcr.ts): the window the sign-in's state names, reopened once (StrictMode renders twice). */
 const dbcrTargets = new Map<string, string>();
 function DbcrCallback() {
   const search = window.location.search;
@@ -159,7 +159,7 @@ const ROUTES: Record<PageName, { bare: Paths; layout?: Paths } | { bare?: Paths;
   accounts: { layout: { "": <Dashboard /> } },
   // Alto's consent page for agents: no shell around it either.
   oauth: { bare: { authorize: <Authorize />, device: <Authorize device /> } },
-  // Where a host's DBCR sends the tab back after an app's sign-in (src/lib/dbcr.ts).
+  // Where a host's DBCR sends the tab back after an app's sign-in (src/runtime/dbat/dbcr.ts).
   dbcr: { bare: { callback: <DbcrCallback /> } },
   // An Alto admin confirms a change of who somebody's file or key is shared with, and makes the passkey they do it with.
   admin: { bare: { "share/:id": <AdminShare />, passkey: <AdminPasskey /> } },
@@ -399,6 +399,6 @@ function start() {
     // What an app was tried on, left by a window that went without closing it.
     if (tryFiles().length) void import("./lib/try-files").then((m) => m.sweepTryFiles()).catch(() => {});
     // This device's notifications: only for who is signed in here, and closed once their notice is gone.
-    void import("./lib/push").then((m) => m.startPush()).catch(() => {});
+    void import("./runtime/capabilities/push").then((m) => m.startPush()).catch(() => {});
   });
 }

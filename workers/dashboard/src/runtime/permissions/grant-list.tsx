@@ -5,7 +5,7 @@ import { useArmed } from "../../components/use-armed";
 import { ghostButton } from "../../components/button";
 import { settingsAside, settingsHint, settingsSaved } from "../../components/looks";
 import { stopVoice } from "../capabilities/voice";
-import { loadCloudAi, onCloudAiChanged, putInstead } from "../../lib/ai-account";
+import { loadCloudAi, onCloudAiChanged, putInstead } from "../capabilities/ai-account";
 import { BUILT_IN, type InsteadAnswers } from "../../../../../packages/ai/src/providers";
 import { onAccount } from "../../account/session";
 import { onOutboxChanged, pendingOf, type AccountCap } from "./grant-outbox";

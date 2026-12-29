@@ -128,7 +128,7 @@ export interface InstalledApp {
   manifest?: ManifestInfo;
   /**
    * The label of the origin the app runs on in this Alto: labelInSalted(bundleId, Alto's origin, this install's salt),
-   * or labelIn(bundleId, Alto's origin) for an app that doesn't salt (src/lib/origins.ts). Missing or any other: an old
+   * or labelIn(bundleId, Alto's origin) for an app that doesn't salt (src/runtime/sandbox/origins.ts). Missing or any other: an old
    * label, which bootTarget places anew before the app boots.
    */
   runsOn?: string;

@@ -1,4 +1,4 @@
-/** Where a host's DBCR sign-in sends the tab back to this shell (src/lib/dbcr.ts). */
+/** Where a host's DBCR sign-in sends the tab back to this shell (src/runtime/dbat/dbcr.ts). */
 export const DBCR_CALLBACK = "/dbcr/callback";
 
 /**

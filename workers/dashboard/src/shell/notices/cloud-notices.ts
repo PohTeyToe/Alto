@@ -6,7 +6,7 @@ export interface CloudNotice {
   title: string;
   body?: string;
   at: number;
-  /** One notice per key: a newer one takes its place, and a push's notification closes once its notice is gone (src/lib/push.ts). */
+  /** One notice per key: a newer one takes its place, and a push's notification closes once its notice is gone (src/runtime/capabilities/push.ts). */
   key?: string;
   path?: string;
   /** Alto's line for an app the person never answered about notifications: what it sent shows once they allow it. */

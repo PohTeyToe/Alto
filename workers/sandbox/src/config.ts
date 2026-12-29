@@ -80,7 +80,7 @@ export const WARM_PATH = `${RESERVED_PREFIX}warm`;
 export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
 
 /**
- * The label of the origin where an Alto install keeps a copy of its salt (workers/dashboard/src/lib/origins.ts). Never an app's: app
+ * The label of the origin where an Alto install keeps a copy of its salt (workers/dashboard/src/runtime/sandbox/origins.ts). Never an app's: app
  * labels are 52 base32 characters, with no hyphen.
  */
 export const KEEP_LABEL = "appos-keep"; // a host name from before the Alto rename: it stays, as the others do

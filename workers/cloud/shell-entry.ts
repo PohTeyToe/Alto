@@ -196,7 +196,7 @@ export function decidedBy(request: Request): By | undefined {
 }
 
 /**
- * Web push (workers/cloud/push.ts), for the shell (workers/dashboard/src/lib/push.ts): GET /push, the key it subscribes
+ * Web push (workers/cloud/push.ts), for the shell (workers/dashboard/src/runtime/capabilities/push.ts): GET /push, the key it subscribes
  * with and each app's notifications grant; PUT /push/apps { [did]: { allowed, name } | null }, from its grant outbox,
  * taken only over an earlier decision (decidedAt) and answering the one that stands; PUT /push/devices, a device's
  * subscription as PushSubscription.toJSON() gives it, with its browser's userAgent for its label; DELETE /push/devices

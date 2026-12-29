@@ -1,6 +1,6 @@
 import { getApp } from "../records/store";
 import { type InstalledApp } from "../records/model";
-import { runningApps } from "../../lib/logs";
+import { runningApps } from "../../runtime/sandbox/logs";
 import { backendApp } from "../../runtime/backend/app";
 import { runningBuild } from "../../runtime/live-workers/files";
 import { bootTarget } from "../../runtime/sandbox/origins";

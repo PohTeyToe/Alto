@@ -12,16 +12,16 @@
 // - Taking a notice out of the Inbox (its key, Inbox remove) is never a push, since Safari ends a subscription whose
 //   pushes show nothing. The shell closes the notifications whose notice is gone as it opens or comes back into view.
 import { useEffect, useState } from "react";
-import { serviceWorkers } from "../../../sandbox/src/service-worker";
-import { accountResource, decisionPut, type Clicked } from "../account/account-resource";
-import { loadAccount, onAccount } from "../account/session";
-import { META, committed, req, store } from "../platform/storage/db";
-import { isIos, isStandalone } from "./pwa";
-import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
+import { serviceWorkers } from "../../../../sandbox/src/service-worker";
+import { accountResource, decisionPut, type Clicked } from "../../account/account-resource";
+import { loadAccount, onAccount } from "../../account/session";
+import { META, committed, req, store } from "../../platform/storage/db";
+import { isIos, isStandalone } from "../../lib/pwa";
+import { fromBase64 } from "../../../../../packages/app-bundle/src/swbn/keys";
 import { standing } from "./ai-account";
-import { pushDeviceId, type PushDeviceSummary, type PushPolicy, type PushSummary } from "../../../cloud/push";
-import { cloudWord } from "../runtime/live-workers/hosts";
-import { notifications } from "../shell/notices/cloud-notices";
+import { pushDeviceId, type PushDeviceSummary, type PushPolicy, type PushSummary } from "../../../../cloud/push";
+import { cloudWord } from "../live-workers/hosts";
+import { notifications } from "../../shell/notices/cloud-notices";
 
 /** Settings shows Notifications (it waited for apps to be able to ask for the grant). */
 export const PUSH_READY = true;

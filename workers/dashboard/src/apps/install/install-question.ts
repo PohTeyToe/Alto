@@ -4,7 +4,7 @@
 // question is Alto's own dialog (PermissionPrompts' UrlInstallDialog), and the address shows whole, as text in a box
 // of its own, so the URL can't write the question's words or hide its query.
 
-import { promptQueue } from "../../lib/prompt-queue";
+import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { isPublicHost } from "../../../../../packages/app-bundle/src/swbn/identity";
 
 /** Where an install from a URL may come from: https, or http on this machine. Anything else (data:, blob:, javascript:) isn't asked about. */

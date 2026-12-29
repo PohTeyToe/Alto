@@ -1,4 +1,4 @@
-import type { PromptQueue, Queued } from "../lib/prompt-queue";
+import type { PromptQueue, Queued } from "../runtime/permissions/prompt-queue";
 import type { AppSummary } from "../apps/records/model";
 import { sdkRequest } from "../runtime/sandbox/messages/sdk-requests";
 

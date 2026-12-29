@@ -1,7 +1,7 @@
 // The person's AI gateway app (packages/app-bundle/src/app-roles.ts), as Alto's own lines name it: it serves every app's AI calls with its own
 // keys and counts what they use, so the daily limits kept in Alto hold for none of them.
 import { useEffect, useState } from "react";
-import { aiGatewayName } from "../lib/ai-instead";
+import { aiGatewayName } from "../runtime/capabilities/ai-instead";
 import { onAppsChanged } from "../apps/records/store";
 import { useAccount } from "../account/session";
 import { onRolesChanged } from "../account/roles-account";

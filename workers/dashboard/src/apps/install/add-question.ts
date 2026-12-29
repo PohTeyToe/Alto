@@ -14,7 +14,7 @@ import { installFrom } from "./install-hosted";
 import { offered } from "./offered";
 import { FOR_EVERYONE } from "../../lib/public-apps";
 import { authorLine, publisherLabel, type PublisherOf } from "../../lib/publisher";
-import { promptQueue } from "../../lib/prompt-queue";
+import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { looksLike, shownName } from "../../../../../packages/protocol/src/shown-name";
 import { isSigned } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { declares, type AskedApi, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";

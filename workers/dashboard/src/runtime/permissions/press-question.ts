@@ -4,7 +4,7 @@
 import { getApp } from "../../apps/records/store";
 import type { InstalledApp } from "../../apps/records/model";
 import { authorLine } from "../../lib/publisher";
-import { promptQueue } from "../../lib/prompt-queue";
+import { promptQueue } from "./prompt-queue";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 
 export interface PressPrompt {

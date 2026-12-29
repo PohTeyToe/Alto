@@ -3,18 +3,18 @@
 // (workers/cloud/ai/account.ts instead). It asks as a call of the app's is refused for it, or, for one refused with nobody
 // there, as the app next comes into view.
 import { loadInstead, putInstead } from "./ai-account";
-import type { OtherProvider } from "../../../../packages/ai/src/providers";
-import { listApps } from "../apps/records/store";
-import type { InstalledApp } from "../apps/records/model";
-import { answersEnd } from "../runtime/capabilities/ai";
-import { loadAccount } from "../account/session";
-import { appNamed, committedMoves } from "../apps/updates/identities";
-import { grantsOf, insteadNotNow } from "../runtime/permissions/permissions";
-import { promptQueue } from "./prompt-queue";
-import { authorLine } from "./publisher";
-import { loadRoles } from "../account/roles-account";
-import { shownName } from "../../../../packages/protocol/src/shown-name";
-import { notice } from "../platform/browser/stale-chunks";
+import type { OtherProvider } from "../../../../../packages/ai/src/providers";
+import { listApps } from "../../apps/records/store";
+import type { InstalledApp } from "../../apps/records/model";
+import { answersEnd } from "./ai";
+import { loadAccount } from "../../account/session";
+import { appNamed, committedMoves } from "../../apps/updates/identities";
+import { grantsOf, insteadNotNow } from "../permissions/permissions";
+import { promptQueue } from "../permissions/prompt-queue";
+import { authorLine } from "../../lib/publisher";
+import { loadRoles } from "../../account/roles-account";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
+import { notice } from "../../platform/browser/stale-chunks";
 
 export interface InsteadPrompt {
   id: number;

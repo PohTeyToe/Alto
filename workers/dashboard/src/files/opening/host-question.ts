@@ -2,7 +2,7 @@
 // tries again, or goes on without it. And once that host is back with a file of the app after all (files/opening/hosts.ts sayOther):
 // which one the app opens, and the way to the other. PermissionPrompts shows both.
 import type { AppSummary } from "../../apps/records/model";
-import { promptQueue } from "../../lib/prompt-queue";
+import { promptQueue } from "../../runtime/permissions/prompt-queue";
 
 type OfApp = Pick<AppSummary, "bundleId" | "name" | "icon" | "key">;
 

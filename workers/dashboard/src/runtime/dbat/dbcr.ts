@@ -4,9 +4,9 @@
 // (workers/cloud/identity/oauth/sign-in.ts, shellReturn). Back at /dbcr/callback (main.tsx), the shell reopens the
 // window the state names and passes on how it went. Nothing here is secret: the host never tells the shell the code.
 
-import { DBCR_CALLBACK } from "../../client-metadata";
-import { promptQueue } from "./prompt-queue";
-import { plainName, shownName } from "../../../../packages/protocol/src/shown-name";
+import { DBCR_CALLBACK } from "../../../client-metadata";
+import { promptQueue } from "../permissions/prompt-queue";
+import { plainName, shownName } from "../../../../../packages/protocol/src/shown-name";
 
 const KEY = "alto:dbcr:";
 /** As long as the host keeps a sign-in in progress. */

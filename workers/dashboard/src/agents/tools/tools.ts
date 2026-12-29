@@ -5,7 +5,7 @@ import { createLiveFile } from "../../files/livefile/create";
 import { liveFilesOf } from "../../files/livefile/records";
 import type { Template } from "../../developer/dev-apps";
 import { listDevApps, promotedApp } from "../../developer/dev-store";
-import { getLogs } from "../../lib/logs";
+import { getLogs } from "../../runtime/sandbox/logs";
 import { isDraftId } from "../../shell/tabs/tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
 import { ShellError } from "../../platform/telemetry/shell-error";

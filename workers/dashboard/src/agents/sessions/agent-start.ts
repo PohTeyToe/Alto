@@ -34,7 +34,7 @@ import { attachInSession, attachPicked, endSession, listHosts, listSessions, onS
 import { findLiveWorkerLiveFile } from "../../files/livefile/records";
 import { liveFileTitle } from "../../files/livefile/names";
 import { closeFile, tellLeft } from "./session-pair";
-import { promptQueue } from "../../lib/prompt-queue";
+import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { firstPartyDids } from "../../../app-moves";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import type { Asker } from "../../files/trash/delete-question";

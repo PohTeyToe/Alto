@@ -170,7 +170,7 @@ export const newNonce = () => {
 /** An OAuth error code as the provider sent it, or invalid_request. */
 export const errorCode = (raw: unknown) => (typeof raw === "string" && /^[a-z_]{1,64}$/.test(raw) ? raw : "invalid_request");
 
-/** The shell's way back (its /dbcr/callback and state, DBCR in workers/dashboard/src/lib/dbcr.ts), when it is one of `shells`'. */
+/** The shell's way back (its /dbcr/callback and state, DBCR in workers/dashboard/src/runtime/dbat/dbcr.ts), when it is one of `shells`'. */
 export function shellReturn(q: URLSearchParams, shells: readonly string[]): { to: string; state: string } | undefined {
   const to = URL.parse(q.get("redirect_uri") ?? "");
   const state = q.get("state") ?? "";

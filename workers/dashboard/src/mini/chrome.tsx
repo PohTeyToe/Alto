@@ -9,7 +9,7 @@ import { Add01Icon, LinkSquare02Icon, Login03Icon, Logout03Icon, Settings01Icon,
 import { Said } from "../shell/panels/said";
 import { AllowSheet, useAllowWanted } from "../runtime/dbat/allow";
 import { allowNotNow } from "../runtime/dbat/remote";
-import { anyPrompt, onAnyPrompt, refuseAll } from "../lib/prompt-kinds";
+import { anyPrompt, onAnyPrompt, refuseAll } from "../runtime/permissions/prompt-kinds";
 import { answerPick, currentPick, onPicks } from "../files/picker/picker";
 import { loadOwnFiles, startLists, type Own } from "../files/app-scope";
 import { openHomeFile } from "../files/opening/open-file";

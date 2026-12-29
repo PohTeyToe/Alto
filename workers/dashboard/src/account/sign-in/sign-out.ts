@@ -5,7 +5,7 @@ import { forgetKept } from "../../lib/person-here";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
 import { loadAccount, onAccountChanged, accountNow, personNow, beginSignOut } from "../session";
 import { END_SIGN_IN } from "../../../../../packages/protocol/src/cloud-headers";
-import { onAnyPrompt, refuseAll } from "../../lib/prompt-kinds";
+import { onAnyPrompt, refuseAll } from "../../runtime/permissions/prompt-kinds";
 import { appsLeave, goWithoutFrames } from "../../runtime/sandbox/leave-frame";
 
 /**
@@ -47,10 +47,10 @@ export function signOut() {
   form.action = "/api/auth/logout";
   form.hidden = true;
   document.body.append(form);
-  // This device's notifications end with the sign-in (src/lib/push.ts), while the account can still drop them: at most
+  // This device's notifications end with the sign-in (src/runtime/capabilities/push.ts), while the account can still drop them: at most
   // SIGN_OUT_PUSH_MS, then the logout goes on regardless. One that didn't end in time ends as the next page starts
   // signed out (startPush), and the account drops it when its next push answers 410.
-  const pushEnded = import("../../lib/push").then((m) => m.endPushForSignOut()).catch(() => {});
+  const pushEnded = import("../../runtime/capabilities/push").then((m) => m.endPushForSignOut()).catch(() => {});
   // What the account alone has on Home goes with it (home-sync.ts).
   const left = import("../../shell/home/home-sync").then((m) => m.leaveHome()).catch(() => {});
   // And what was written to agents.

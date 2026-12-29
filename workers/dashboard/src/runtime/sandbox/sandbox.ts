@@ -27,11 +27,11 @@ import { assistantNow, closeChat, openChat, toggleChat, type Front } from "../..
 import { appDids } from "../../agents/sessions/agent-start";
 import { liveFileUrl } from "../../files/livefile/protocol";
 import { serveLiveFile } from "../../files/livefile/serve";
-import { logFromMessage, markRunning, pushLog } from "../../lib/logs";
+import { logFromMessage, markRunning, pushLog } from "./logs";
 import { updateNow } from "../../apps/updates/now";
 import { noteOpen } from "../../apps/updates/open";
 import { whenQuiet } from "../../apps/updates/build-moves";
-import { externalUrl, openPage } from "../../lib/external-link";
+import { externalUrl, openPage } from "../capabilities/external-link";
 import { linkedPage } from "../../shell/shell-paths";
 import { firstPress, framePresses, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../permissions/first-open";
 import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../permissions/press-question";
@@ -40,7 +40,7 @@ import { appVisible } from "../../lib/pwa";
 import { askToRaiseLimit, askToSetUpAi, refreshAccountGrants, requestPermission } from "../permissions/permissions";
 import { declares, notDeclared } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { mayAct, RATE_LIMITED, isShellAction, type SheetGate } from "../../shell/shell-actions";
-import { askInstead } from "../../lib/ai-instead";
+import { askInstead } from "../capabilities/ai-instead";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../lib/theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "./sandbox-frame";
@@ -51,7 +51,7 @@ import { bootTarget, runsOn } from "./origins";
 import { SDK_REQUESTS, sdkRequest, READ_ONLY } from "./messages/sdk-requests";
 import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf } from "./embeds";
-import { addShellPart, askToLeave } from "../../lib/dbcr";
+import { addShellPart, askToLeave } from "../dbat/dbcr";
 import { hostSignIn } from "./sign-in-start";
 import { takeOpenStart } from "../../lib/opening";
 import { sandboxOrigin, NO_APP_HOST } from "./origin";
@@ -370,7 +370,7 @@ export function launch(
     reportOpenRefusal(app, code, message, liveFile?.actor);
     shown(message, code);
   };
-  // Set once the app is placed (src/lib/origins.ts): an app still on an old label is put on its origin first, where it
+  // Set once the app is placed (src/runtime/sandbox/origins.ts): an app still on an old label is put on its origin first, where it
   // starts fresh. Until then no message is the app's.
   let origin = "";
   const start = takeOpenStart();
@@ -455,7 +455,7 @@ export function launch(
       frame.openBoot(bootUrl);
       return;
     }
-    // Resolves the app's placed origin and copy key for salted origins (src/lib/origins.ts).
+    // Resolves the app's placed origin and copy key for salted origins (src/runtime/sandbox/origins.ts).
     void bootTarget(app).then(
       ({ url, key }) => {
         if (disposed) return;
@@ -1061,7 +1061,7 @@ export function launch(
       case "alto:sign-in-redirect": {
         // liveWorker.oauth's signIn (host-owned sign-in, workers/cloud/identity/oauth/sign-in.ts): the whole tab goes to the file's
         // host's /dbcr/<the app's DID, or one it had>/start, and nowhere else (no relay). From
-        // the person's tap in the app only, with the shell's part (src/lib/dbcr.ts): its client metadata, its
+        // the person's tap in the app only, with the shell's part (src/runtime/dbat/dbcr.ts): its client metadata, its
         // /dbcr/callback, and a state naming this window, which opens again there.
         const msg = event.data as { id?: unknown; url?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";

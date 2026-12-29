@@ -181,7 +181,7 @@ export async function labelIn(id: string, parent?: string): Promise<string> {
 export const takesSalt = (id: string): boolean => id.startsWith("did:");
 
 /**
- * The origin label of an app whose page brings a secret salt (Alto's per-install salt, workers/dashboard/src/lib/origins.ts; any site's
+ * The origin label of an app whose page brings a secret salt (Alto's per-install salt, workers/dashboard/src/runtime/sandbox/origins.ts; any site's
  * `salt`, @alto-os/shell): labelInChain on the chain from the page's origin and the app's key from that salt
  * (chainOf, copyKey). Still bound to the page around it, which the sandbox checks against the origin the browser
  * reports; the salt only keeps the origin from naming the app, or the page, to anyone without it.

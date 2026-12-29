@@ -37,7 +37,7 @@ const PROTOCOL_FILES = [
   "workers/dashboard/src/lib/did-moves.ts",
   "workers/dashboard/src/apps/updates/apply.ts",
   "workers/dashboard/src/apps/updates/open.ts",
-  "workers/dashboard/src/lib/origins.ts",
+  "workers/dashboard/src/runtime/sandbox/origins.ts",
   "workers/dashboard/src/lib/store-boot.ts",
 ];
 

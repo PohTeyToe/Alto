@@ -1,4 +1,4 @@
-import { promptQueue } from "../../lib/prompt-queue";
+import { promptQueue } from "../permissions/prompt-queue";
 
 /**
  * "Connect home.example.com": the host of the file an app opened wants the person first, to sign in there or to let this

@@ -4,7 +4,7 @@
 //
 // Shared by dashboard and @alto-os/shell, so it imports only from lightweight local/swbn/ helpers.
 import { watchColorScheme, type ColorSchemePreference } from "../../lib/color-scheme.ts";
-import { openExternal } from "../../lib/external-link.ts";
+import { openExternal } from "../capabilities/external-link.ts";
 import { BOOT_PATH, BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../../sandbox/src/config.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
 import { emptyReason, type EmptyReason } from "../../../../../packages/protocol/src/empty-reason.ts";

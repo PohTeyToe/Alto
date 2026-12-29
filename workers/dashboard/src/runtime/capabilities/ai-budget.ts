@@ -1,13 +1,13 @@
 // Each app's AI spend limit, as the user set it (the permission prompt,
 // App info, Settings), and what the app spent today on this device when the
 // shell calls the provider itself (signed out). Signed in, the limit is the
-// account's (src/lib/ai-account.ts), which meters and enforces it
+// account's (src/runtime/capabilities/ai-account.ts), which meters and enforces it
 // (workers/cloud/ai/account.ts); this device's is used signed out.
 // Prices and formats: packages/ai/src/pricing.ts and packages/ai/src/limits.ts.
-import { META, committed, req, store } from "../platform/storage/db";
-import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../packages/ai/src/limits";
-import { decide } from "../runtime/permissions/decisions";
-import { accountView, onOutboxChanged, type Unread } from "../runtime/permissions/grant-outbox";
+import { META, committed, req, store } from "../../platform/storage/db";
+import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../../packages/ai/src/limits";
+import { decide } from "../permissions/decisions";
+import { accountView, onOutboxChanged, type Unread } from "../permissions/grant-outbox";
 
 export const LIMITS = "ai-limits";
 const SPEND = "ai-spend";

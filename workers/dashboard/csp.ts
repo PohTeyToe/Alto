@@ -3,7 +3,7 @@
 import { sha256 } from "../../packages/app-bundle/src/swbn/digest";
 import { STARTUP } from "./startup";
 import { ENTRY_RETRY } from "./entry-retry";
-import { REMOTE_BROKER_PATH } from "./src/lib/broker-path";
+import { REMOTE_BROKER_PATH } from "./src/runtime/dbat/broker-path";
 
 // Allow only the exact inline scripts the build put in index.html and explore/index.html.
 export const scriptHash = async (script: string): Promise<string> => `'sha256-${btoa(String.fromCharCode(...await sha256(new TextEncoder().encode(script))))}'`;

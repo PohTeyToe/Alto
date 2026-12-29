@@ -9,7 +9,7 @@ import { useIsMobile } from "../../components/panels";
 import { GrantList, useGrants } from "../../runtime/permissions/grant-list";
 import { useAiGateway } from "../../components/use-ai-gateway";
 import { useArmed } from "../../components/use-armed";
-import { dropKeyCopy, loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../../lib/ai-account";
+import { dropKeyCopy, loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../../runtime/capabilities/ai-account";
 import { isUnread, UNREAD_WORDS, useAccount } from "../../account/session";
 import { signIn } from "../../account/sign-in/sign-in";
 import { listApps, onAppsChanged } from "../../apps/records/store";
@@ -47,7 +47,7 @@ import { type SettingsPane, SETTINGS_FINDS, type SettingsFind } from "./panes";
 import { seekIn } from "./seek";
 import { AI_BILLING_DOCS } from "../../name";
 import { Icon } from "../../components/icon";
-import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../../lib/push";
+import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../../runtime/capabilities/push";
 import type { PushDeviceSummary } from "../../../../cloud/push";
 import { ghostButton } from "../../components/button";
 import { SignInAgain } from "../../account/sign-in/sign-in-again";
@@ -288,7 +288,7 @@ function Choice<T extends string>({ label, value, choices, disabled, onPick }: {
 }
 
 /**
- * Notifications (src/lib/push.ts): this device's part, turned on here, and every device it's on for, each stopped here.
+ * Notifications (src/runtime/capabilities/push.ts): this device's part, turned on here, and every device it's on for, each stopped here.
  * That signs none out, so for a lost one it says where that is done (LostDevice). Which apps may send them is each app's
  * grant, under App permissions; the account holds both.
  */

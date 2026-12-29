@@ -11,7 +11,7 @@
 //   server is asked beside it, and one that no longer gives it is asked first again. A reload asks it too.
 // - /assets/* (hashed, immutable): cache first.
 // - /__alto/* and other origins: never touched.
-// - Pushes: the notices apps send (src/lib/push.ts, workers/cloud/push.ts), shown under the app's name; a tap opens
+// - Pushes: the notices apps send (src/runtime/capabilities/push.ts, workers/cloud/push.ts), shown under the app's name; a tap opens
 //   what the notice opens, else Home.
 //
 // Updates: a new build installs in the background and waits until every
@@ -179,7 +179,7 @@ self.addEventListener("fetch", (event) => {
 // subscription whose pushes show nothing: the app's name as the title (as the person allowed it), so no app passes as
 // Alto or as another app, and its text under it. A notice with an Inbox key (notify()'s key, which the cloud keeps
 // per app and file) is tagged with it, so a newer one replaces it and the shell closes it once the notice is gone
-// (src/lib/push.ts); one without a key stands alone.
+// (src/runtime/capabilities/push.ts); one without a key stands alone.
 self.addEventListener("push", (event) => {
   let p = null;
   try {

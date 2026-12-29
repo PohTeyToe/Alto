@@ -27,9 +27,9 @@ export type {
   ConnectionsSummary as CloudConnections,
 } from "../../../../cloud/integrations/connections/connections";
 import type { ConnectionPolicy, CustomSummary as CustomConnection, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../../cloud/integrations/connections/connections";
-import { promptQueue } from "../../lib/prompt-queue";
+import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { answerAddPrompt } from "../../shell/shell-actions";
-import { standing } from "../../lib/ai-account";
+import { standing } from "../../runtime/capabilities/ai-account";
 import { SIGN_IN_ENDED } from "../../../../../packages/protocol/src/live-workers";
 import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { cloudWord } from "../../runtime/live-workers/hosts";

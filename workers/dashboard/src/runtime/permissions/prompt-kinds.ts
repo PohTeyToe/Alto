@@ -1,21 +1,21 @@
 // Alto's own questions, one list for the two places that read them: Layout mounts the prompt layer while any is
 // waiting, and PermissionPrompts shows one dialog at a time, the first kind here with a question. A new kind is added
 // here only (each keeps its queue in its own module: prompt-queue.ts).
-import { answerPrompt, currentLimitNotice, currentPrompt, currentSetupNotice, dismissLimitNotice, dismissSetupNotice, onPrompts } from "../runtime/permissions/permissions";
-import { answerInsteadPrompt, currentInsteadPrompt, onInsteadPrompts } from "./ai-instead";
-import { answerOwnerPrompt, currentOwnerPrompt, onOwnerPrompts } from "../runtime/permissions/owner-prompts";
-import { answerDeletePrompt, currentDeletePrompt, onDeletePrompts } from "../files/trash/delete-question";
-import { answerHomePrompt, currentHomePrompt, onHomePrompts } from "../files/opening/host-question";
-import { answerAddPrompt, currentAddPrompt, onAddPrompts } from "../apps/install/add-question";
-import { answerUrlInstallPrompt, currentUrlInstallPrompt, onUrlInstallPrompts } from "../apps/install/install-question";
-import { answerConnectionPrompt, currentConnectionPrompt, onConnectionPrompts } from "../account/connections/connections-account";
-import { answerLeavePrompt, currentLeavePrompt, onLeavePrompts } from "./dbcr";
-import { answerConnectPrompt, currentConnectPrompt, onConnectPrompts } from "../runtime/dbat/prompts";
-import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts } from "./network-question";
-import { answerPressPrompt, currentPressPrompt, onPressPrompts } from "../runtime/permissions/press-question";
-import { answerAgentAttachPrompt, answerAgentStartPrompt, currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../agents/sessions/agent-start";
-import { answerFileQuestion, currentFileQuestion, onFileQuestions } from "../agents/assistant/file-access";
-import { answerStartSheet, currentStartSheet, onStartSheets } from "../agents/assistant/host-calls";
+import { answerPrompt, currentLimitNotice, currentPrompt, currentSetupNotice, dismissLimitNotice, dismissSetupNotice, onPrompts } from "./permissions";
+import { answerInsteadPrompt, currentInsteadPrompt, onInsteadPrompts } from "../capabilities/ai-instead";
+import { answerOwnerPrompt, currentOwnerPrompt, onOwnerPrompts } from "./owner-prompts";
+import { answerDeletePrompt, currentDeletePrompt, onDeletePrompts } from "../../files/trash/delete-question";
+import { answerHomePrompt, currentHomePrompt, onHomePrompts } from "../../files/opening/host-question";
+import { answerAddPrompt, currentAddPrompt, onAddPrompts } from "../../apps/install/add-question";
+import { answerUrlInstallPrompt, currentUrlInstallPrompt, onUrlInstallPrompts } from "../../apps/install/install-question";
+import { answerConnectionPrompt, currentConnectionPrompt, onConnectionPrompts } from "../../account/connections/connections-account";
+import { answerLeavePrompt, currentLeavePrompt, onLeavePrompts } from "../dbat/dbcr";
+import { answerConnectPrompt, currentConnectPrompt, onConnectPrompts } from "../dbat/prompts";
+import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts } from "../../lib/network-question";
+import { answerPressPrompt, currentPressPrompt, onPressPrompts } from "./press-question";
+import { answerAgentAttachPrompt, answerAgentStartPrompt, currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../../agents/sessions/agent-start";
+import { answerFileQuestion, currentFileQuestion, onFileQuestions } from "../../agents/assistant/file-access";
+import { answerStartSheet, currentStartSheet, onStartSheets } from "../../agents/assistant/host-calls";
 
 /**
  * In the order they show. `no`: what Escape answers, for a question nobody can answer any more (refuse, refuseAll). But "Sign out

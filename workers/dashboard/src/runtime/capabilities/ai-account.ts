@@ -3,20 +3,20 @@
 // app's grant and spend limit. Signed in, the shell's own AI calls go
 // through the cloud too (cloudModel), so both paths spend one key against
 // one limit per app; signed out, the shell calls the provider with the key
-// on this device and meters locally (src/lib/ai-budget.ts).
-import { loadAccount } from "../account/session";
-import { RefusalError, answeredBody } from "../platform/cloud/refusal";
-import { accountResource, decisionPut, type Clicked } from "../account/account-resource";
-import { moveSignedOutGrants } from "../runtime/permissions/permissions";
-import { flush } from "../runtime/permissions/grant-outbox";
-import { CapabilityError, OtherProviderError } from "../runtime/capabilities/errors";
-import { forgetAnthropicKey, loadAiSettings } from "../runtime/capabilities/settings";
-import { keyId } from "../../../../packages/protocol/src/ai-key-id";
-import type { ShellModel } from "../runtime/capabilities/ai";
+// on this device and meters locally (src/runtime/capabilities/ai-budget.ts).
+import { loadAccount } from "../../account/session";
+import { RefusalError, answeredBody } from "../../platform/cloud/refusal";
+import { accountResource, decisionPut, type Clicked } from "../../account/account-resource";
+import { moveSignedOutGrants } from "../permissions/permissions";
+import { flush } from "../permissions/grant-outbox";
+import { CapabilityError, OtherProviderError } from "./errors";
+import { forgetAnthropicKey, loadAiSettings } from "./settings";
+import { keyId } from "../../../../../packages/protocol/src/ai-key-id";
+import type { ShellModel } from "./ai";
 
-export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "../../../../packages/ai/src/limits";
-import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi, type SpendLimit } from "../../../../packages/ai/src/limits";
-import type { OtherProvider } from "../../../../packages/ai/src/providers";
+export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "../../../../../packages/ai/src/limits";
+import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi, type SpendLimit } from "../../../../../packages/ai/src/limits";
+import type { OtherProvider } from "../../../../../packages/ai/src/providers";
 
 const ai = accountResource<CloudAi>("ai");
 

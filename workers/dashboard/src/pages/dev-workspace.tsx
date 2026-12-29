@@ -17,7 +17,7 @@ import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, removeDevA
 import { codeKey, deleteDraftText, devIcon, onDevAppsChanged, promotedApp, type DevApp } from "../developer/dev-store";
 import { whenWritten } from "../apps/drafts/draft-writes";
 import { appBytes } from "../apps/bundles/bytes";
-import { clearLogs, getLogs, markRunning, onLogs, pushLog, type LogEntry } from "../lib/logs";
+import { clearLogs, getLogs, markRunning, onLogs, pushLog, type LogEntry } from "../runtime/sandbox/logs";
 import { changerNames, makerName } from "../apps/drafts/draft-changers";
 import { newPlacement } from "../runtime/sandbox/origins";
 import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";

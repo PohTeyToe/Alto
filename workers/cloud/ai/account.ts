@@ -6,7 +6,7 @@
 // The key is AES-GCM encrypted with ALTO_AI_KEYS_SECRET (a cloud secret,
 // never stored), bound to the user's id. It leaves this object only as the
 // apiKey of a model call; no route returns it and nothing logs it. Which key it is (keyId, a hash) the person's own page
-// hears, to drop a copy of it on their device (workers/dashboard/src/lib/ai-account.ts dropKeyCopy).
+// hears, to drop a copy of it on their device (workers/dashboard/src/runtime/capabilities/ai-account.ts dropKeyCopy).
 import { DurableObject } from "cloudflare:workers";
 import { loggedAlarm } from "../alarm-error";
 import { keyHint, openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "../ai-keys";

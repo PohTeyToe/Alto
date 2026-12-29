@@ -1,6 +1,6 @@
 // What an app by itself needs Alto's own dialogs for (chrome.tsx), heard before their code is here: a question to the
 // person, a file to pick, the Share sheet, Settings, something said, the menu. Kept until the dialogs take it.
-import { anyPrompt, onAnyPrompt } from "../lib/prompt-kinds";
+import { anyPrompt, onAnyPrompt } from "../runtime/permissions/prompt-kinds";
 import { currentPick, onPicks } from "../files/picker/picker";
 import { currentAllow, onAllow } from "../runtime/dbat/remote";
 import { SAY, SAY_WHILE } from "../lib/say";

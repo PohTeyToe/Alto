@@ -19,7 +19,7 @@ import {
   type SetupNotice,
 } from "./permissions";
 import { openSettings } from "../../shell/settings/open";
-import { answerInsteadPrompt, type InsteadPrompt } from "../../lib/ai-instead";
+import { answerInsteadPrompt, type InsteadPrompt } from "../capabilities/ai-instead";
 import { answerOwnerPrompt, type OwnerPrompt } from "./owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../../files/trash/delete-question";
 import { hostInSentence } from "../../files/location";
@@ -30,16 +30,16 @@ import { answerAddPrompt, type AddPrompt } from "../../apps/install/add-question
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../../apps/install/install-question";
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../../lib/network-question";
 import { answerPressPrompt, type PressPrompt } from "./press-question";
-import { onAnyPrompt, refuse, shownPrompt, shownValue, type PromptKind } from "../../lib/prompt-kinds";
+import { onAnyPrompt, refuse, shownPrompt, shownValue, type PromptKind } from "./prompt-kinds";
 import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../../account/connections/connections-account";
 import { gb } from "../../../../cloud/files/storage/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../../../../../packages/ai/src/limits";
 import { loadRoles } from "../../account/roles-account";
 import { LimitNoticeBar, LimitPicker } from "./spend-limit";
 import { useArmed } from "../../components/use-armed";
-import { answerLeavePrompt, type LeavePrompt } from "../../lib/dbcr";
+import { answerLeavePrompt, type LeavePrompt } from "../dbat/dbcr";
 import { answerConnectPrompt, type ConnectPrompt } from "../dbat/prompts";
-import type { DevicePush } from "../../lib/push";
+import type { DevicePush } from "../capabilities/push";
 import { errorLine, noticeLine } from "../../components/looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../../agents/sessions/agent-start";
 import type { FileQuestion } from "../../agents/assistant/file-access";
@@ -65,13 +65,13 @@ const confirm = "[--dialog-width:400px] [--dialog-gutter:20px] rounded-[20px] te
 const promptNote = "notice text-muted-foreground m-0";
 
 /**
- * Alto's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",
+ * Alto's own questions, one at a time, in src/runtime/permissions/prompt-kinds.ts's order: "Riff wants to use your microphone",
  * "Set up AI", another AI provider than the app asked for, a file owner's questions, an app's delete of a file, an app whose file may be on a host out of reach, an app to install, a connection, a sign-in that leaves the tab, an update
  * that wants to reach new hosts, an agent session an app starts or joins. Then the AI spend limit's notice bar. Each question for an app says under its name who
  * the app is by, as Alto checked it (src/lib/publisher.ts authorLine), never what the app says of itself.
  */
 export function PermissionPrompts() {
-  // Re-rendered whenever the question on screen changes, of whatever kind (src/lib/prompt-kinds.ts keeps the order).
+  // Re-rendered whenever the question on screen changes, of whatever kind (src/runtime/permissions/prompt-kinds.ts keeps the order).
   useSyncExternalStore(onAnyPrompt, shownValue, shownValue);
   // The questions that wait for this layer know it is here (network-question.ts).
   useEffect(() => promptLayerMounted(), []);
@@ -353,17 +353,17 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       setLimit(DEFAULT_LIMIT);
     });
   }, [ai]);
-  // Notifications: this device's part (src/lib/push.ts). Allow turns it on too where it's off, in the click itself, so
+  // Notifications: this device's part (src/runtime/capabilities/push.ts). Allow turns it on too where it's off, in the click itself, so
   // the browser asks next; why it couldn't shows in Settings. Its code is this question's alone (requestPermission has
   // loaded it by now): no other question waits for it.
   const notifications = prompt.cap === "notifications";
-  const [push, setPush] = useState<typeof import("../../lib/push")>();
+  const [push, setPush] = useState<typeof import("../capabilities/push")>();
   const [device, setDevice] = useState<DevicePush>();
   useEffect(() => {
     if (!notifications) return;
     let live = true;
     let off = () => {};
-    void import("../../lib/push").then(
+    void import("../capabilities/push").then(
       (m) => {
         if (!live) return;
         setPush(m);

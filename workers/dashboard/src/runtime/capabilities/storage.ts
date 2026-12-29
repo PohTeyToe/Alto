@@ -2,14 +2,14 @@
 // app whose manifest declares alto.storage may ask for more for the file a frame runs (alto.requestStorage(bytes));
 // Alto asks the file's owner in its own prompt ("Let <app> keep up to 20 GB of files in <file>?"), within the most the
 // file's host gives one. The grant lives on the LiveWorker, on its host; App info shows it and takes it back.
-import { authorLine } from "./publisher";
-import type { InstalledApp } from "../apps/records/model";
-import { backendApp } from "../runtime/backend/app";
-import { shareCall } from "../runtime/live-workers/sharing";
-import { CloudError } from "../platform/cloud/request";
-import { gb } from "../../../cloud/files/storage/blobs";
-import { appManifest } from "../apps/bundles/manifest";
-import { askOwner } from "../runtime/permissions/owner-prompts";
+import { authorLine } from "../../lib/publisher";
+import type { InstalledApp } from "../../apps/records/model";
+import { backendApp } from "../backend/app";
+import { shareCall } from "../live-workers/sharing";
+import { CloudError } from "../../platform/cloud/request";
+import { gb } from "../../../../cloud/files/storage/blobs";
+import { appManifest } from "../../apps/bundles/manifest";
+import { askOwner } from "../permissions/owner-prompts";
 
 /** A file's room for blobs, as its host answers it in `_info`: what it may keep now, and the most the host gives one. */
 interface StorageRoom {

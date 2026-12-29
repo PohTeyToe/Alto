@@ -142,7 +142,7 @@ export function browserSpendStore(): SpendStore {
 
 /**
  * One app's daily AI spend limit in an embed, metered like Alto's signed-out
- * shell (workers/dashboard/src/lib/ai-budget.ts): each call's token usage times the model's list
+ * shell (workers/dashboard/src/runtime/capabilities/ai-budget.ts): each call's token usage times the model's list
  * price (packages/ai/src/pricing.ts), per UTC day. A call starts only while the app
  * is under its limit, counting what the calls still running hold.
  */

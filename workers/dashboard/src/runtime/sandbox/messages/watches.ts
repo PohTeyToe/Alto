@@ -7,7 +7,7 @@ import { watchInstalled } from "../../../apps/install/app-install";
 import type { Front } from "../../../agents/assistant/assistant";
 import { frameUses } from "../../../agents/assistant/offers";
 import { watchAgents, type AgentsWatch } from "../../../agents/sessions/agent-start";
-import { pushLog } from "../../../lib/logs";
+import { pushLog } from "../logs";
 import type { Press, TurnPress } from "../../permissions/first-open";
 import type { FramePost } from "../sandbox-frame";
 import type { EmbedOf } from "../embeds";

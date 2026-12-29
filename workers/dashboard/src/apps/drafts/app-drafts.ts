@@ -23,7 +23,7 @@ import { createDevApp, getDevApp, MAX_FILE_CHARS, writeFiles } from "../../devel
 import { listDevApps } from "../../developer/dev-store";
 import { madeBy, mayChange } from "./draft-changers";
 import { startNow, writing } from "./draft-writes";
-import { getLogs, runningApps } from "../../lib/logs";
+import { getLogs, runningApps } from "../../runtime/sandbox/logs";
 import { OPEN_DRAFT, type DraftShown } from "../../shell/shell-actions";
 import { normalizePath } from "../../../../../packages/app-bundle/src/pack";
 import { cleanText, shownName } from "../../../../../packages/protocol/src/shown-name";

@@ -165,7 +165,7 @@ export interface ManifestInfo extends BootManifestInfo {
  *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (alto.LanguageModel, and the app's
  *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (alto.voice) and
  *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: Alto asks as the app
- *               opens, signed in; workers/dashboard/src/lib/push.ts), and "agents" (alto.agents: agent sessions on the person's
+ *               opens, signed in; workers/dashboard/src/runtime/capabilities/push.ts), and "agents" (alto.agents: agent sessions on the person's
  *               Agentbase hosts with the app's file open; every start also takes the person's pick in Alto's own sheet,
  *               workers/dashboard/src/agents/sessions/agent-start.ts).
  * "notifications", "agents" and "drafts" count only where listed: a manifest from before alto.apis doesn't have them

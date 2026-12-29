@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { runningApps } from "../../lib/logs";
+import { runningApps } from "../../runtime/sandbox/logs";
 import { connectRelay } from "./relay-client";
 import { createTools, toolList } from "./tools";
 import { registerWebMcpTools } from "./webmcp";

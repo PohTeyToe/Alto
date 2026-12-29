@@ -29,7 +29,7 @@ import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { stillComing, unlisted, type FileTree } from "../files/listing/tree";
 import { hostsThat } from "../files/listing/use-files";
 import { setOpenWeb } from "../files/sharing/open-web";
-import { setStorage } from "../lib/storage";
+import { setStorage } from "../runtime/capabilities/storage";
 import { gb } from "../../../cloud/files/storage/blobs";
 import { launch } from "../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";

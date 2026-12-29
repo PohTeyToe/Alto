@@ -5,15 +5,15 @@
 // gets the model's stream parts back. The shell picks the model, adds the
 // credentials and makes the call; the app never sees a key.
 //
-// Signed in, the account serves every call (src/lib/ai-account.ts): the
+// Signed in, the account serves every call (src/runtime/capabilities/ai-account.ts): the
 // cloud holds the key, enforces each app's daily spend limit and meters it.
 // Signed out, the shell calls with the key on this device and meters here
-// (src/lib/ai-budget.ts), against the same limits and prices.
+// (src/runtime/capabilities/ai-budget.ts), against the same limits and prices.
 import { CapabilityError, OtherProviderError } from "./errors";
 import { loadAiSettings } from "./settings";
 import { isUnread, loadAccount } from "../../account/session";
-import { cloudModel } from "../../lib/ai-account";
-import { addLocalSpend, UNREACHABLE, limitOf, localSpent } from "../../lib/ai-budget";
+import { cloudModel } from "./ai-account";
+import { addLocalSpend, UNREACHABLE, limitOf, localSpent } from "./ai-budget";
 import { callMeter, withCost } from "../../../../../packages/ai/src/meter";
 import { claudeModel, DEFAULT_MODEL, onlyClaude, otherThanClaude } from "../../../../../packages/ai/src/providers";
 import { fitOutput } from "../../../../../packages/ai/src/output";

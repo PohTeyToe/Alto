@@ -1,5 +1,5 @@
 import type { IconName } from "../../components/icon";
-import { PUSH_READY } from "../../lib/push";
+import { PUSH_READY } from "../../runtime/capabilities/push";
 import { ROLES } from "../../../../../packages/app-bundle/src/app-roles";
 
 /** Settings' panes, and Accounts, which opens as a dialog of its own (account/identity/accounts.tsx). */

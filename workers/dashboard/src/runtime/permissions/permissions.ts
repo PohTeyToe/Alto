@@ -10,7 +10,7 @@
 //
 // "notifications" is the shell's alone: an app's frame can neither ask for it nor read it (messages/capabilities.ts). Alto asks
 // as an app that lists it in alto.apis opens, or from its notice in Notifications, and only signed in: the
-// account holds the grant, and the cloud pushes only for the apps the person allowed (src/lib/push.ts).
+// account holds the grant, and the cloud pushes only for the apps the person allowed (src/runtime/capabilities/push.ts).
 // "agents" is asked by alto.agents' first call alone (messages/sdk-handler.ts), never through alto.permissions, and kept on this
 // device: each start still takes the person's pick in Alto's own sheet (src/agents/sessions/agent-start.ts).
 // "names" is asked by alto.files.links() alone (messages/sdk-handler.ts), the same way.
@@ -21,7 +21,7 @@
 import { authorLine, type PublisherOf } from "../../lib/publisher";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { META, committed, done, req, store } from "../../platform/storage/db";
-import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "../../lib/ai-budget";
+import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "../capabilities/ai-budget";
 import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "./decisions";
 import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "./grant-outbox";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../../packages/ai/src/limits";
@@ -32,7 +32,7 @@ import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type Connection
 import type { Capability as AppCapability } from "@alto-os/sdk";
 /** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
 export type Capability = AppCapability | "notifications" | "agents" | "names";
-import { promptQueue } from "../../lib/prompt-queue";
+import { promptQueue } from "./prompt-queue";
 import { cloudWord } from "../live-workers/hosts";
 /** The capabilities that are a provider's connection (src/account/connections/connections-account.ts): the decision lives in the account. */
 export type ProviderCapability = "github" | "atproto";
@@ -135,7 +135,7 @@ export const isProvider = (v: unknown): v is ProviderCapability => v === "github
 const KEY = "permissions";
 
 /**
- * Signed in, the account is the one copy of each app's AI grant (with its limit, src/lib/ai-account.ts) and provider
+ * Signed in, the account is the one copy of each app's AI grant (with its limit, src/runtime/capabilities/ai-account.ts) and provider
  * grants (src/account/connections/connections-account.ts): they're read there with this device's waiting changes on top, and written
  * through the outbox (src/runtime/permissions/grant-outbox.ts), so a change on one device holds on every other. This device's copy is
  * used signed out; what was made signed out moves into the outbox at the next sign-in (moveSignedOutGrants).
@@ -472,8 +472,8 @@ export function requestPermission(app: Asker, cap: Capability, again = false): P
   const inflight = pending.get(k);
   if (inflight) return inflight;
   const p = (async (): Promise<boolean> => {
-    // Notifications go through the account (src/lib/push.ts): signed out, or with its pushes unreadable, nothing is asked.
-    if (cap === "notifications" && !(await (await import("../../lib/push")).loadCloudPush())) return false;
+    // Notifications go through the account (src/runtime/capabilities/push.ts): signed out, or with its pushes unreadable, nothing is asked.
+    if (cap === "notifications" && !(await (await import("../capabilities/push")).loadCloudPush())) return false;
     const all = await readAll();
     const grant = all.of(did)[cap];
     // The account is out of reach: its answer can't be read, so no yes, and no question that would replace it.
@@ -490,7 +490,7 @@ export function requestPermission(app: Asker, cap: Capability, again = false): P
     if (grant === "granted" && !again && covered) return allowed();
     if (dismissed.has(k)) return false;
     const [answer, limit] = await prompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), cap, ...(scopes ? { scopes } : {}) });
-    // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), with the grant.
+    // AI's prompt also sets the app's daily spend limit (src/runtime/capabilities/ai-budget.ts), with the grant.
     if (answer) {
       try {
         await setGrant(did, cap, answer, scopes, limit);

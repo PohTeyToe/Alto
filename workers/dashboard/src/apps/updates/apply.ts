@@ -29,7 +29,7 @@ interface Staged {
   trust?: unknown;
   /** The shell's own install checks of the bundle (verifySigned), which the store takes as they are. */
   verified: VerifiedBundle;
-  /** The origin that staged it: the app's, placed (src/lib/origins.ts bootTarget). */
+  /** The origin that staged it: the app's, placed (src/runtime/sandbox/origins.ts bootTarget). */
   origin: string;
 }
 
@@ -41,7 +41,7 @@ interface Staged {
  */
 async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Promise<Staged> {
   const verified = await verifySigned(new Uint8Array(bundle));
-  // The origin the app runs on now (placed first), with the salt it needs there (src/lib/origins.ts).
+  // The origin the app runs on now (placed first), with the salt it needs there (src/runtime/sandbox/origins.ts).
   const { origin, url, key } = await bootTarget(app);
   const copy = bundle.slice(0);
   const answer = await hiddenBootFrame(

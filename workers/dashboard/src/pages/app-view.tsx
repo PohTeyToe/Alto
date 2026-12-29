@@ -68,7 +68,7 @@ import { allLiveFiles, filesOfOthers, getLiveFile, listLiveFiles, onLiveFilesCha
 import { isAppItself, liveFileTitle } from "../files/livefile/names";
 import { removeAppConfirm } from "../files/livefile/remove";
 import { NEW_TAB_ID, STORE_PATH, isBuiltinId, isStartId, startId } from "../shell/tabs/tab-ids";
-import { askInsteadOnOpen } from "../lib/ai-instead";
+import { askInsteadOnOpen } from "../runtime/capabilities/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../runtime/permissions/permissions";
 import { fileOnLocalNetwork } from "../runtime/live-workers/saved-hosts";
 import { tabNavigation } from "../shell/tabs/navigation/navigation";
@@ -483,7 +483,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inSight, bundleDid]);
   // An app that lists "notifications" in alto.apis is asked, as it comes into view, whether its notices may reach the
-  // person's devices (src/lib/push.ts): signed in only, and only while there's no answer (requestPermission). It runs
+  // person's devices (src/runtime/capabilities/push.ts): signed in only, and only while there's no answer (requestPermission). It runs
   // meanwhile.
   // One only opened, not added, sends none, so it isn't asked about.
   const brought = useBrought(id);

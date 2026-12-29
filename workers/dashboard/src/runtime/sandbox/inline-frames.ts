@@ -12,7 +12,7 @@ import { openedOther, OTHER } from "../../apps/catalog/other-apps";
 import { isBrowseApp } from "../../lib/public-apps";
 import { startWork } from "../../lib/work";
 import type { Front } from "../../agents/assistant/assistant";
-import { pushLog } from "../../lib/logs";
+import { pushLog } from "./logs";
 import { appForLaunch } from "../../apps/updates/open";
 import { pressedInAlto } from "../permissions/first-open";
 import { keepOnBuild } from "./frame-build";

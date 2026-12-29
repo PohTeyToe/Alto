@@ -4,7 +4,7 @@
 // app has to know, or guess, whether Delete trashes a file, deletes it for good or only takes it off the person's list.
 
 import { deleteKind } from "./actions";
-import { promptQueue } from "../../lib/prompt-queue";
+import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { DEVICE } from "../location";
 import type { HomeFile } from "../listing/entries";

@@ -628,7 +628,7 @@ async function handle(origin: string, message: unknown) {
   }
 
   if (data?.type === "alto:keep-salt") {
-    // The keep origin holds each page's salt, by the page's origin, in case it loses its own (workers/dashboard/src/lib/origins.ts). No
+    // The keep origin holds each page's salt, by the page's origin, in case it loses its own (workers/dashboard/src/runtime/sandbox/origins.ts). No
     // app runs here.
     try {
       if (label !== KEEP_LABEL) throw new Error("Only the keep origin keeps a salt.");
