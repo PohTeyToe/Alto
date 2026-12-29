@@ -1,8 +1,8 @@
-// History, in the head of the assistant's panel: a menu with a new conversation, and the person's own by day.
+// History, in the head of the assistant's panel: a menu with a new conversation, and the person's own, in Chat's own two sections, Pinned and Recents.
 import { useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
-import { byDay } from "../../../../../apps/chat/shared/chat";
 import { IconButton } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../../components/Menu";
 import { Skeleton } from "../../components/SkeletonReveal";
 import type { History } from "./history";
@@ -15,6 +15,7 @@ export function HistoryButton({ history, onPick, onLeave }: { history: History; 
   const [open, setOpen] = useState(false);
   if (!listed) return null;
   const { chats, open: shown, earlier } = listed;
+  const pinned = chats?.filter((c) => c.pinned) ?? [];
   const go = (id: string | null) => {
     history.go(id);
     onPick();
@@ -30,11 +31,11 @@ export function HistoryButton({ history, onPick, onLeave }: { history: History; 
           {(!chats || chats.length > 0) && <MenuSeparator />}
           {!chats && <Waiting />}
           {chats &&
-            byDay(chats).map(([day, some]) => (
-              <div key={day} role="group" aria-label={day}>
-                <MenuLabel>{day}</MenuLabel>
+            [["Pinned", pinned] as const, ["Recents", chats.filter((c) => !c.pinned).sort((a, b) => b.at - a.at)] as const].filter(([, some]) => some.length).map(([name, some]) => (
+              <div key={name} role="group" aria-label={name}>
+                <MenuLabel>{name}</MenuLabel>
                 {some.map((c) => (
-                  <MenuItem key={c.id} checked={c.id === shown} end={c.running && "…"} onClick={() => go(c.id)}>
+                  <MenuItem key={c.id} checked={c.id === shown} end={c.running ? "…" : c.forked && <><Icon name="git-fork" size={14} /><span className="sr-only">Fork</span></>} onClick={() => go(c.id)}>
                     {c.title}
                   </MenuItem>
                 ))}
@@ -61,7 +62,7 @@ export function HistoryButton({ history, onPick, onLeave }: { history: History; 
   );
 }
 
-/** A day and its rows, before they are known. */
+/** A section and its rows, before they are known. */
 const Waiting = () => (
   <div role="status" aria-label="Reading your conversations">
     <div className="flex items-center h-6 px-2">

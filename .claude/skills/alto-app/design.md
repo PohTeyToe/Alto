@@ -123,7 +123,7 @@ written under it.
 | go between an app's few places on a phone | `TabBar`, on glass at the foot; `plain` where nothing scrolls under it |
 | put controls over a picture, a map or what scrolls | glass: `GlassBar` at the top, `GlassGroup` for buttons of one kind, `GlassButton`, `GlassMenu`, `GlassActions`, and `GlassSheet` for more about it. Only what floats over content is glass, never the content (but for a `QuoteCard`) and never glass on glass; one tinted button at most. On a plain page use the usual ones |
 | show a quote | `QuoteCard`, a few words, with an `Orb` behind its glass that barely turns |
-| write to an assistant, with files, tools or a choice of model | `Composer`, with `TrayButton`s in its `tray`; `AskBar` where there is only the question |
+| write to an assistant, with files, tools or a choice of model | `Composer`, with `TrayButton`s in its `tray`, and a `TagField` as its `field` where what is typed can name things; `AskBar` where there is only the question |
 | ask an assistant | `AskBar`, at the foot of the page |
 | offer what an assistant could do next | `Suggestions` |
 | keep a spoken conversation at hand over the page | `VoiceBar`, around an `Orb` |

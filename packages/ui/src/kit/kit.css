@@ -417,11 +417,10 @@ canvas {
   cursor: default;
 }
 .mi.is-danger:not([data-disabled]) {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 .mi.is-danger:is([data-highlighted], [data-open], :hover, :focus-visible):not([data-disabled]) {
   background: var(--danger-soft);
-  color: var(--danger-ink);
 }
 /* Its words are a quarter of a pixel under its middle: from the fifth row on that is what puts them where the design has them. */
 .mi-text,

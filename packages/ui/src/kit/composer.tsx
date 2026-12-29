@@ -1,7 +1,7 @@
 // Where a message to an assistant is written, with all that goes with it: files, tools, dictation, and a tray for what it
 // is asked with. After Agentbase's. For one line at the foot of a page there is AskBar.
 import { Add01Icon, ArrowUp02Icon, AudioWave01Icon, File01Icon, Mic01Icon, StopIcon } from "@hugeicons/core-free-icons";
-import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type DragEvent, type FormEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type DragEvent, type FormEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { commitFirst, composing } from "../keys";
 import { ComposerTools, Remove, type ComposerTool } from "./composer-tools";
 import { cx } from "./cx";
@@ -18,22 +18,31 @@ export type ComposerFile = { id: string; name: string; icon?: AnyIcon; image?: s
 /**
  * The app keeps the `text`, so that dictation can write in it too. Enter sends, Shift Enter starts a line. `hints`: what an
  * empty one says, one after another. `onFiles`: files can be added, dropped and pasted. `tools`: the ones picked for this
- * message. `onDictate`: a microphone, and `listening` while it hears: how loud, 0 to 1, and for how long. `onVoice`: a
+ * message. `onDictate`: a microphone, and `listening` while it hears: for how long and, where that is known, how loud, 0 to 1. `onVoice`: a
  * spoken conversation, in the place of Send while there is nothing to send. `onStop`: there while an answer comes, and
  * stops it. `tray`: what it is asked with, each a `TrayButton`, and `trayEnd` at its far end, such as a `UsageRing`; `docked`: over the field, for one at the foot of a talk.
+ * `field`: the app's own in place of the plain one, such as a `TagField`, with the same `text`; it calls for `onSend` on Enter itself.
+ * `add`: in place of the plus that adds files, such as a `Menu` whose trigger has `data-plus`, a plus that turns while its
+ * menu is open. `held`: it can't be sent now, whatever is in it.
  */
-export function Composer({ label = "Message", text, hints = NO_HINTS, files = [], tools = [], listening, tray, trayEnd, docked, className, onText, onSend, onStop, onFiles, onRemoveFile, onRemoveTool, onDictate, onVoice }: {
+export function Composer({ label = "Message", text, hints = NO_HINTS, files = [], tools = [], listening, tray, trayEnd, docked, field: own, add, held, inert, ref, className, onText, onSend, onStop, onFiles, onRemoveFile, onRemoveTool, onDictate, onVoice }: {
   label?: string;
   text: string;
   hints?: string[];
   files?: ComposerFile[];
   tools?: ComposerTool[];
-  listening?: { level: number; seconds: number };
+  listening?: { level?: number; seconds: number };
   tray?: ReactNode;
   trayEnd?: ReactNode;
   docked?: boolean;
+  field?: ReactNode;
+  add?: ReactNode;
+  held?: boolean;
+  inert?: boolean;
+  ref?: Ref<HTMLFormElement>;
   className?: string;
-  onText: (text: string) => void;
+  /** Not for a `field` of the app's own, which says it itself. */
+  onText?: (text: string) => void;
   onSend: () => void;
   onStop?: () => void;
   onFiles?: (files: File[]) => void;
@@ -43,17 +52,20 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
   onVoice?: () => void;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
+  const words = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   /** How many of its parts a file is over: it leaves one as it comes to the next. */
   const over = useRef(0);
   const [dropping, setDropping] = useState(false);
   const empty = !text.trim() && !files.some((f) => !f.problem);
-  const ready = !empty && !files.some((f) => f.waiting);
+  const ready = !held && !empty && !files.some((f) => f.waiting);
   useLayoutEffect(() => {
-    const el = field.current!;
+    const el = field.current;
+    if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 192)}px`;
   }, [text]);
+  useNewest(words, text, !!own && !!listening);
   const send = (e?: FormEvent) => {
     e?.preventDefault();
     if (ready && !onStop) onSend();
@@ -66,12 +78,12 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
     </div>
   );
   return (
-    <form className={cx("composer-box", docked && "is-docked", className)} onSubmit={send}>
+    <form ref={ref} inert={inert} className={cx("composer-box", docked && "is-docked", className)} onSubmit={send}>
       {docked && strip}
       <div
         className="composer-card"
         data-dropping={dropping || undefined}
-        onMouseDown={(e) => !(e.target as Element).closest("button, textarea, input, [role=menu], [role=dialog]") && (e.preventDefault(), field.current!.focus())}
+        onMouseDown={(e) => !(e.target as Element).closest("button, textarea, input, [role=textbox], [role=menu], [role=dialog]") && (e.preventDefault(), words.current!.querySelector<HTMLElement>("textarea, [role=textbox]")!.focus())}
         onDragEnter={(e) => holds(e) && (over.current++, setDropping(true))}
         onDragLeave={(e) => holds(e) && --over.current <= 0 && ((over.current = 0), setDropping(false))}
         onDragOver={(e) => holds(e) && e.preventDefault()}
@@ -82,31 +94,34 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
           setDropping(false);
           onFiles!([...e.dataTransfer.files]);
         }}
+        onPaste={(e) => {
+          if (!onFiles || !e.clipboardData.files.length) return;
+          e.preventDefault();
+          onFiles([...e.clipboardData.files]);
+        }}
       >
         {files.length > 0 && <ComposerFiles files={files} onRemove={onRemoveFile} />}
-        <div className="composer-words" data-listening={!!listening || undefined}>
-          <textarea
-            ref={field}
-            rows={1}
-            aria-label={label}
-            enterKeyHint="send"
-            value={text}
-            onChange={(e) => onText(e.target.value)}
-            onPaste={(e) => {
-              if (!onFiles || !e.clipboardData.files.length) return;
-              e.preventDefault();
-              onFiles([...e.clipboardData.files]);
-            }}
-            onKeyDown={(e) => {
-              if (composing(e) || e.key !== "Enter" || e.shiftKey) return;
-              if (!commitFirst(e)) (e.preventDefault(), send());
-            }}
-          />
+        <div ref={words} className="composer-words" data-listening={(!!listening && !own) || undefined}>
+          {own ?? (
+            <textarea
+              ref={field}
+              rows={1}
+              aria-label={label}
+              enterKeyHint="send"
+              value={text}
+              onChange={(e) => onText?.(e.target.value)}
+              onKeyDown={(e) => {
+                if (composing(e) || e.key !== "Enter" || e.shiftKey) return;
+                if (!commitFirst(e)) (e.preventDefault(), send());
+              }}
+            />
+          )}
           {!text && <Hint hints={listening ? LISTENING : hints.length ? hints : [label]} />}
-          {listening && <Heard text={text} />}
+          {listening && !own && <Heard text={text} />}
         </div>
         <div className="composer-foot">
-          {onFiles && (
+          {add}
+          {onFiles && !add && (
             <>
               <IconButton icon={Add01Icon} label="Add files" onClick={() => picker.current!.click()} />
               <input
@@ -168,6 +183,23 @@ function Hint({ hints }: { hints: string[] }) {
   );
 }
 
+/** The newest of the words as they are heard, blue in a field of the app's own, which may have more than words in it. */
+function useNewest(words: RefObject<HTMLElement | null>, text: string, on: boolean) {
+  useEffect(() => {
+    if (!on || !("highlights" in CSS)) return;
+    const nodes = document.createTreeWalker(words.current!.querySelector("[role=textbox]")!, NodeFilter.SHOW_TEXT);
+    let last: Text | undefined;
+    while (nodes.nextNode()) if (nodes.currentNode.nodeValue!.trim()) last = nodes.currentNode as Text;
+    if (!last) return;
+    const end = last.data.trimEnd().length;
+    const range = document.createRange();
+    range.setStart(last, last.data.slice(0, end).search(/\S+$/));
+    range.setEnd(last, end);
+    CSS.highlights.set("composer-newest", new Highlight(range));
+    return () => void CSS.highlights.delete("composer-newest");
+  }, [text, on]);
+}
+
 /** The words as they are heard, over the field's own: the newest is blue, and turns to ink as the next one comes. */
 function Heard({ text }: { text: string }) {
   const parts = text.split(/(\s+)/);
@@ -181,9 +213,9 @@ function Heard({ text }: { text: string }) {
 
 const QUIET = Array.from({ length: 16 }, () => 0);
 /** How loud it was over the last second, the newest at the end. */
-function Waves({ level, seconds }: { level: number; seconds: number }) {
-  const now = useRef(level);
-  now.current = level;
+function Waves({ level, seconds }: { level?: number; seconds: number }) {
+  const now = useRef(0);
+  now.current = level ?? 0;
   const [bars, setBars] = useState(QUIET);
   useEffect(() => {
     const next = setInterval(() => setBars((was) => [...was.slice(1), Math.min(1, Math.max(0, now.current))]), 60);
@@ -191,9 +223,7 @@ function Waves({ level, seconds }: { level: number; seconds: number }) {
   }, []);
   return (
     <span className="composer-waves" aria-hidden>
-      {bars.map((bar, i) => (
-        <i key={i} style={{ scale: `1 ${0.12 + bar * 0.88}` }} />
-      ))}
+      {level !== undefined && bars.map((bar, i) => <i key={i} style={{ scale: `1 ${0.12 + bar * 0.88}` }} />)}
       <span>
         {Math.floor(seconds / 60)}:{String(Math.floor(seconds % 60)).padStart(2, "0")}
       </span>

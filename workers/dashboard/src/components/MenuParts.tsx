@@ -175,7 +175,7 @@ export function MenuItem({ children, icon, media, description, end, shortcut, di
     <>
       <Mark icon={icon} media={media} />
       <Words description={description} whole={disabled && !onClick}>{children}</Words>
-      {end != null ? <End>{end}</End> : shortcut && <End className="pointer-coarse:hidden">{formatShortcut(shortcut)}</End>}
+      {end != null && end !== false ? <End>{end}</End> : shortcut && <End className="pointer-coarse:hidden">{formatShortcut(shortcut)}</End>}
     </>
   );
   if (checked === undefined)

@@ -10,7 +10,7 @@
   padding: 4px 12px;
   color: var(--ink-3);
 }
-/* A conversation's row in the sidebar, and its day, before they are known. */
+/* A conversation's row in the sidebar, and its section's name, before they are known. */
 .chat-row-wait {
   display: flex;
   align-items: center;
@@ -18,7 +18,7 @@
   padding: 0 10px;
 }
 .chat-row-wait.is-day {
-  height: 22px;
+  margin-bottom: 2px;
 }
 .chat-row-wait:not(.is-day) + .chat-row-wait {
   margin-top: 2px;
@@ -206,22 +206,22 @@
   white-space: nowrap;
 }
 
-/* A new conversation, in the middle of what the composer leaves. It starts at one height, so what comes under it or over the
-   composer moves nothing. */
+/* A new conversation, in the middle: the assistant, the box, and what to ask for. It starts at one height, so what comes under
+   the box, and a box that grows, moves nothing over it. */
 .chat-hello {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   min-height: 0;
-  padding: max(48px, 50vh - 122px) 16px 24px;
+  padding: max(52px, 50vh - 190px) 16px 24px;
   overflow-y: auto;
   text-align: center;
 }
 .chat-hello > h1 {
   margin: 0;
-  font: 500 15px/20px var(--font);
+  font: 400 24px/30px var(--font);
 }
 .chat-hello > ul {
   display: flex;
@@ -234,53 +234,16 @@
   list-style: none;
 }
 
-/* The composer: what is attached, the words, and under them what goes with them. */
-.chat-composer.field {
+/* The composer: in the middle of a new conversation, and at the foot of one that has begun, as wide as its words. */
+.chat > .chat-composer {
   flex: none;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  width: calc(100% - 24px);
-  max-width: 704px;
-  height: auto;
+  width: min(680px, 100% - 32px);
   margin: 0 auto calc(12px + env(safe-area-inset-bottom));
-  padding: 0;
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1px var(--line-2), var(--shadow-card);
 }
-.chat-composer > .chat-files {
-  padding: 8px 8px 0;
-}
-.chat-composer > .tag-field {
-  min-height: 40px;
-  max-height: 240px;
-  padding: 11px 14px 4px;
+.chat-hello > .chat-composer {
+  width: min(600px, 100%);
+  margin: 10px 0 2px;
 }
 .chat-composer .app-tag > :is(svg, img) {
   vertical-align: -3.5px;
-}
-.chat-tools {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 6px 6px;
-  /* Not the field's larger words on a phone, which are for what is typed. */
-  font-size: 13px;
-}
-.chat-mode {
-  background: var(--hover);
-}
-.chat-mode:is(:hover, :focus-visible, [data-open]) {
-  background: var(--press);
-}
-/* Where there is no room for all of them, the model's name is what gives way. */
-.chat-model {
-  flex-shrink: 1;
-  min-width: 0;
-  margin-left: auto;
-  color: var(--ink-2);
-}
-.chat-model > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

@@ -36,7 +36,9 @@ Remove unwanted selections or attachments first. Keep keys, private links and ot
 
 Choose **Stop** to interrupt the current response. Closing the panel hides Chat. To prevent future AI calls from Chat, [turn off its AI permission](02-app-permissions.md#change-your-answer). You keep your conversations and app drafts.
 
-To delete a conversation, open it, select its title, choose **Delete conversation** and read the confirmation. The conversation goes away across devices. A draft you made in it stays in **Library**.
+Each conversation in the list has a menu, **More**, and an open one has the same under its title: **Rename**, **Pin**, **Fork**, **Archive** and **Delete**. A fork is a copy to continue another way, about the same app, and has the fork icon at the end of its row. An archived conversation leaves the list until you write in it again: to see the archived ones, point at **Recents** and choose **Filter and sort → Filter by → Archived**.
+
+To delete a conversation, choose **Delete** and read the confirmation. The conversation goes away across devices. A draft you made in it stays in **Library**.
 
 To change which app opens with the face button, use **Settings → Roles → Assistant**. Check what the new assistant can see before switching.
 

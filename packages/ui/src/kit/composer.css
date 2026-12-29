@@ -94,7 +94,7 @@
 .composer-words {
   position: relative;
 }
-.composer-words > textarea,
+.composer-words > :is(textarea, .tag-field),
 .composer-heard,
 .composer-hint {
   padding: 6px 8px;
@@ -102,6 +102,10 @@
   letter-spacing: inherit;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+.composer-words > .tag-field {
+  min-height: 36px;
+  max-height: 192px;
 }
 .composer-words > textarea {
   display: block;
@@ -122,7 +126,7 @@
 }
 /* An iPhone enlarges the page around a field with smaller words. */
 @media (pointer: coarse) {
-  .composer-words > textarea,
+  .composer-words > :is(textarea, .tag-field),
   .composer-heard,
   .composer-hint {
     font-size: 16px;
@@ -145,6 +149,9 @@
 .composer-heard > [data-newest] {
   color: var(--on-tint);
 }
+::highlight(composer-newest) {
+  color: var(--on-tint);
+}
 @keyframes composer-heard {
   from {
     opacity: 0;
@@ -160,6 +167,18 @@
   flex: none;
   width: 32px;
   height: 32px;
+}
+/* The plus is a cross while its menu is open. */
+.composer-foot > [data-plus] > svg {
+  transition: rotate 250ms var(--ease);
+}
+.composer-foot > [data-plus][aria-expanded="true"] > svg {
+  rotate: 45deg;
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-foot > [data-plus] > svg {
+    transition: none;
+  }
 }
 .composer-foot > .is-hearing {
   color: var(--danger-ink);

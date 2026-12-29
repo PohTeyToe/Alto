@@ -4,13 +4,15 @@
 /** The draft a conversation is about: its id (alto.drafts), which only the browser that made it knows, and its name. */
 export type Made = { id: string; name: string };
 /** A conversation as the sidebar lists it. `at`: when it was last added to. `rev`: counts its changes, so a page knows to read it again. */
-export type Head = { id: string; title: string; at: number; rev: number; made?: Made; /** The newest turn in it (Saw), none in one nothing was said in since turns are counted. */ turn?: string; /** It moved here from Alto's earlier chat, and its original is here whole (originals.ts): of when, in that browser. */ original?: number };
+export type Head = { id: string; title: string; at: number; rev: number; made?: Made; /** The newest turn in it (Saw), none in one nothing was said in since turns are counted. */ turn?: string; /** It moved here from Alto's earlier chat, and its original is here whole (originals.ts): of when, in that browser. */ original?: number } & Marks;
+/** What the person did to a conversation, which adds nothing to it. `pinned`: over the others in the list. `archived`: out of it, but for Filter by's Archived, until something is said in it. `named`: its title is theirs, not its first message's. `forked`: it is a copy of another, which may have the same title. */
+export type Marks = { pinned?: true; archived?: true; named?: true; forked?: true };
 /** Conversations, the one added to last first. */
 export type State = { chats: Head[] };
 
-/** The conversations as Alto's panel lists them under History (../src/panel.ts). `chats`: none until they are known, the one added to last first. `open`: the one that shows, a new one without. */
+/** The conversations as Alto's panel lists them under History (../src/panel.ts). `chats`: without the archived ones, and none until they are known, the one added to last first. `open`: the one that shows, a new one without. */
 export type Listed = {
-  chats?: { id: string; title: string; at: number; /** It is being answered. */ running?: true }[];
+  chats?: { id: string; title: string; at: number; pinned?: true; forked?: true; /** It is being answered. */ running?: true }[];
   open?: string;
   /** This browser has some from Alto's earlier chat too, which only Chat's own page lists. */
   earlier?: true;
@@ -68,5 +70,14 @@ export const MAX_KEPT = 4000;
 export const MAX_TITLE = 80;
 export const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** A conversation is named by its first question. */
+/** A conversation is named by its first question, until the person names it. */
 export const titleOf = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, MAX_TITLE) || "Attachment";
+
+/** `head` named, pinned or archived as it says: an archived one isn't pinned any more. */
+export function marked(head: Head, { title, pinned, archived }: { title?: string; pinned?: boolean; archived?: boolean }): Head {
+  const next: Head = { ...head };
+  if (typeof title === "string" && title.trim()) Object.assign(next, { title: titleOf(title), named: true });
+  if (pinned !== undefined) pinned ? (next.pinned = true) : delete next.pinned;
+  if (archived !== undefined) archived ? ((next.archived = true), delete next.pinned) : delete next.archived;
+  return next;
+}

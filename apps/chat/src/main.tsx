@@ -6,7 +6,7 @@
 // It runs in a tab of its own and beside another app (a narrow panel), so everything works at 320px. Drawn with the kit
 // (alto-ui/kit, .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, AiMagicIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, CloudUploadIcon, Delete02Icon, Download01Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, RefreshIcon, Settings01Icon, SourceCodeIcon, StopIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiMagicIcon, Archive01Icon, ArchiveArrowUpIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUpDownIcon, Attachment01Icon, BookOpen01Icon, Clock01Icon, CloudUploadIcon, Delete02Icon, Download01Icon, Edit02Icon, File01Icon, FilterHorizontalIcon, FilterIcon, Folder01Icon, GitForkIcon, LeftToRightListBulletIcon, MoreHorizontalIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, PinIcon, RefreshIcon, Settings01Icon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, LiveWorker, type AssistantContext, type EmbeddedSelection } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
@@ -15,20 +15,21 @@ import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { ownPicture } from "alto-ui/own-picture";
-import { AppName as TagName, type AnyIcon, byTags, Confirm, Icon, IconButton, Item, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
+import { AgentDots, AppName as TagName, type AnyIcon, byTags, Composer as ComposerBox, Confirm, Dialog, Icon, IconButton, Item, LikeIcon, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, TagField, type TagBox, Toasts, Trace, TraceStep, TrayButton, Waiting, type Toast } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
+import { ClaudeLogo, OpenaiLogo } from "alto-ui/kit/logos";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
 import { useCanWrite } from "alto-ui/live";
 import { useFoot } from "alto-ui/use-foot";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire, type StatewireClient } from "statewire";
 import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
 import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
-import { byDay, type Attached, type Head, type Linked, type Listed, type Made, type Message, type Part, type State, type Stop } from "../shared/chat";
+import { byDay, marked, MAX_TITLE, type Attached, type Head, type Linked, type Listed, type Made, type Message, type Part, type State, type Stop } from "../shared/chat";
 import type { Commands } from "../backend/src/host";
 import { markOf } from "alto-ui/as-seen";
 import { answer, isCut, type Progress } from "./assistant";
@@ -79,8 +80,12 @@ const justMade = () => {
 
 const NONE: State = { chats: [] };
 
-/** A conversation is gone from the list as Delete is pressed, before the file answers; one that went on somewhere else since comes back. */
+/** A conversation is named, pinned or archived at once, and gone from the list as Delete is pressed, before the file answers; one that went on somewhere else since comes back. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
+  if (command.method === "mark") {
+    const [id, as] = command.params;
+    draft.chats = draft.chats.map((c) => (c.id === id ? marked({ ...c }, as) : c));
+  }
   if (command.method !== "remove") return;
   const [id, saw] = command.params;
   draft.chats = draft.chats.filter((c) => c.id !== id || (saw && !saw.own.length && (c.turn ?? null) !== saw.turn));
@@ -144,6 +149,8 @@ type First = { chat: string; got: ReturnType<typeof readChat> };
 function Chats({ state, loading, commands, outbox, connection, canEdit, worker, first }: { state: State; /** The list isn't here yet, so nothing is known to be missing from it. */ loading: boolean; commands: Send; outbox: StatewireClient.Outbox; connection: Parameters<typeof Waiting>[0]["connection"]; canEdit: boolean; worker: LiveWorker; first?: First }) {
   const [open, setOpen] = useState(() => named() ?? justMade());
   const [held, setHeld] = useState<Record<string, Held>>({});
+  /** There are words in the box. */
+  const [writing, setWriting] = useState(false);
   const [runs, setRuns] = useState<Record<string, Run>>({});
   /** Answers other pages here are writing. */
   const [others, setOthers] = useState<Record<string, Progress>>({});
@@ -158,6 +165,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   /** No longer: it is sent, or was there. */
   const sentAfterAll = () => setToasts((all) => (all.some((t) => t.unsent) ? all.filter((t) => !t.unsent) : all));
   const [deleting, setDeleting] = useState<Head>();
+  /** The one being named, whose words stay in the dialog as it closes. */
+  const [naming, setNaming] = useState<{ open: boolean; chat?: Head; title: string }>({ open: false, title: "" });
   // Good news goes by itself; a problem stays until it is closed, and what is under way until it is done.
   useEffect(() => {
     if (!toasts.length || toasts.some((t) => t.problem || t.busy)) return;
@@ -485,6 +494,40 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     }
   }
 
+  const mark = (chat: Head, as: Parameters<Commands["mark"]>[1]) => commands.mark(chat.id, as).catch(problem);
+  function rename(e: FormEvent) {
+    e.preventDefault();
+    if (!naming.title.trim()) return;
+    setNaming({ ...naming, open: false });
+    if (naming.title.trim() !== naming.chat!.title) void mark(naming.chat!, { title: naming.title });
+  }
+  function archive(chat: Head) {
+    if (chat.archived) return void mark(chat, { archived: false });
+    if (chat.id === open) go(undefined);
+    setToasts([{ id: Date.now(), text: "Archived", action: { label: "Undo", run: () => void mark(chat, { archived: false, ...(chat.pinned && { pinned: true }) }) } }]);
+    void mark(chat, { archived: true });
+  }
+  async function fork(chat: Head) {
+    const id = newId();
+    try {
+      await commands.fork(chat.id, id);
+      // Read again once it is in the list, which may come later than the answer.
+      setHeld((all) => ({ ...all, [id]: { messages: all[chat.id]?.messages ?? [], rev: 0 } }));
+      setReading(undefined);
+      go(id);
+    } catch (e) {
+      problem(e);
+    }
+  }
+  const does: Does = {
+    onRename: (chat) => setNaming({ open: true, chat, title: chat.title }),
+    onPin: (chat) => void mark(chat, { pinned: !chat.pinned }),
+    onFork: (chat) => void fork(chat),
+    onArchive: archive,
+    onSave: (h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem),
+    onDelete: setDeleting,
+  };
+
   // Alto starts the page again for a new build only while no answer is being written.
   const busy = Object.keys(runs).length > 0;
   useEffect(() => alto.onRestart(() => (busy ? false : undefined)), [busy]);
@@ -740,15 +783,18 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // In Alto's panel the list is its head's History, and this page has none.
   const listed = useMemo((): Listed => {
     const ids = new Set(answering.split(" "));
-    return { ...(!loading && { chats: state.chats.map(({ id, title, at }) => ({ id, title, at, ...(ids.has(id) && { running: true as const }) })) }), ...(open && { open }), ...(earlier && { earlier }) };
+    return { ...(!loading && { chats: state.chats.filter((c) => !c.archived).map(({ id, title, at, pinned, forked }) => ({ id, title, at, ...(pinned && { pinned }), ...(forked && { forked }), ...(ids.has(id) && { running: true as const }) })) }), ...(open && { open }), ...(earlier && { earlier }) };
   }, [state.chats, loading, answering, open, earlier]);
   const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
+  const composer = canEdit && !reading && (
+    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />
+  );
   return (
     <>
       <Panels
         glassHeader
-        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} /> }}
-        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} fresh={fresh && !reading} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
+        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} does={does} running={!!running} /> }}
+        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {reading ? (
@@ -772,7 +818,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               />
             </>
           ) : fresh ? (
-            <Hello canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={go} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
+            <Hello composer={composer} writing={writing} canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={go} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (
                 <Notice icon={Clock01Icon} title="This browser has earlier chats from before Alto kept accounts apart. Are they yours?">
                   <p>If they are, you can read them here and move them to your account. Nobody else can see them here afterwards.</p>
@@ -816,13 +862,33 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
             />
           )}
           {cant && <Waiting connection={connection} worker={worker} what="chat" />}
-          {canEdit && !reading && <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
+          {!fresh && composer}
         </section>
       </Panels>
+      <Dialog
+        open={naming.open}
+        onOpenChange={(on) => setNaming((now) => ({ ...now, open: on }))}
+        title="Rename conversation"
+        foot={
+          <>
+            <button type="button" className="outline-btn" onClick={() => setNaming((now) => ({ ...now, open: false }))}>Cancel</button>
+            <button type="submit" form="name-chat" className="solid-btn" disabled={!naming.title.trim()}>Rename</button>
+          </>
+        }
+      >
+        <form id="name-chat" onSubmit={rename}>
+          <label className="panel-named">
+            <span>Name</span>
+            <span className="field">
+              <input autoComplete="off" maxLength={MAX_TITLE} value={naming.title} onFocus={(e) => e.target.select()} onChange={(e) => setNaming((now) => ({ ...now, title: e.target.value }))} />
+            </span>
+          </label>
+        </form>
+      </Dialog>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => void remove(deleting!)}>
         It is gone on all your devices{deleting?.original !== undefined ? ", its original too" : ""}.{deleting?.made ? ` The draft of ${deleting.made.name} stays in Library.` : ""}{old?.here.some(({ id }) => idOf(id) === deleting?.id) ? " This browser keeps its copy from Alto's earlier chat, in the list." : ""}
       </Confirm>
-      <Confirm open={!!replacing} onOpenChange={(on) => !on && setReplacing(undefined)} title="Replace what you typed?" action="Replace" refocus={() => atEnd(document.querySelector<TagBox>(".chat-composer > .tag-field")!)} onAction={() => fill(replacing!)}>
+      <Confirm open={!!replacing} onOpenChange={(on) => !on && setReplacing(undefined)} title="Replace what you typed?" action="Replace" refocus={() => atEnd(document.querySelector<TagBox>(".chat-composer .tag-field")!)} onAction={() => fill(replacing!)}>
         The suggestion takes its place in the box. Nothing is sent yet.
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
@@ -915,30 +981,77 @@ interface OldList {
 const ListWait = ({ n }: { n: number }) =>
   n > 0 && (
     <div className="sidebar-group">
-      <div className="chat-row-wait is-day"><Skeleton width={40} /></div>
+      <div className="chat-row-wait is-day"><Skeleton width={56} /></div>
       {Array.from({ length: n }, (_, i) => (
         <div key={i} className="chat-row-wait"><Skeleton width={`${72 - ((i * 2) % 3) * 14}%`} /></div>
       ))}
     </div>
   );
 
-function List({ old, chats, loading, open, running, onOpen, onNew, fresh, foot }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** A new conversation is what shows. */ fresh: boolean; foot?: ReactNode }) {
+/** How the list shows, kept on this device: Recents' groups, order and what is in it, and a section that is turned off. */
+type ListView = { group: "none" | "date"; sort: "recent" | "name"; only: "all" | "made" | "forks" | "archived"; off?: "pinned" | "recents" };
+const PLAIN: ListView = { group: "none", sort: "recent", only: "all" };
+
+function List({ old, chats, loading, open, running, onOpen, onNew, does, foot }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** None where they are only read. */ does?: Does; foot?: ReactNode }) {
   const { closeSheet } = usePanels();
   const [had] = useState(() => kept<number>("listed") ?? 3);
   useEffect(() => void (!loading && keep("listed", Math.min(chats.length, 12))), [loading, chats.length]);
+  const [view, setView] = useState<ListView>(() => ({ ...PLAIN, ...kept<Partial<ListView>>("list") }));
+  const see = (to: Partial<ListView>) => {
+    const next = { ...view, ...to };
+    setView(next);
+    keep("list", next);
+  };
+  const pins = chats.filter((c) => c.pinned);
+  const pinned = view.off === "pinned" ? [] : pins;
+  // With nothing pinned Recents always is: one of the two has the buttons.
+  const recents = view.off !== "recents" || !pinned.length;
+  const order = (some: Head[]) => [...some].sort((a, b) => (view.sort === "name" ? a.title.localeCompare(b.title) : b.at - a.at));
+  const shown = order(chats.filter((c) => !pinned.includes(c) && (view.only === "archived" ? c.archived : !c.archived && (view.only === "all" || (view.only === "made" ? c.made : c.forked)))));
+  const set = recents && view.only !== "all";
+  const choices = <K extends "group" | "sort" | "only">(key: K, of: Record<ListView[K], string>) =>
+    (Object.entries(of) as [ListView[K], string][]).map(([value, name]) => (
+      <Item key={value} checked={view[key] === value} onSelect={() => see({ [key]: value } as Partial<ListView>)}>{name}</Item>
+    ));
+  const filter = (
+    <Menu label="Filter and sort" width={200} trigger={<IconButton icon={FilterHorizontalIcon} label={set ? "Filter and sort: a filter is set" : "Filter and sort"} fresh={set} />}>
+      <Sub icon={LeftToRightListBulletIcon} label="Group by" width={160}>{choices("group", { none: "None", date: "Date" })}</Sub>
+      <Sub icon={ArrowUpDownIcon} label="Sort by" width={160}>{choices("sort", { recent: "Last changed", name: "Name" })}</Sub>
+      <Sub icon={FilterIcon} label="Filter by" width={160}>{choices("only", { all: "All", made: "With an app", forks: "Forks", archived: "Archived" })}</Sub>
+      <Sub icon={ViewIcon} label="Show sections" width={160}>
+        <Item checked={view.off !== "pinned"} disabled={!recents} onSelect={() => see({ off: view.off === "pinned" ? undefined : "pinned" })}>Pinned</Item>
+        <Item checked={recents} disabled={!pinned.length} onSelect={() => see({ off: view.off === "recents" ? undefined : "recents" })}>Recents</Item>
+      </Sub>
+    </Menu>
+  );
+  const add = onNew && <IconButton icon={PencilEdit02Icon} label="New conversation" onClick={() => (onNew(), closeSheet())} />;
+  const row = (c: Head) => (
+    <SidebarItem
+      key={c.id}
+      selected={c.id === open}
+      note={running[c.id] ? "…" : c.forked && <><Icon name={GitForkIcon} size={14} /><span className="sr-only">Fork</span></>}
+      end={does && <Menu label={c.title} align="end" width={180} trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}><ChatItems chat={c} running={!!running[c.id]} does={does} /></Menu>}
+      onClick={() => (onOpen(c.id), closeSheet())}
+    >
+      {c.title}
+    </SidebarItem>
+  );
   return (
-    <Sidebar label="Conversations" foot={foot} nav={onNew && <SidebarItem icon={Add01Icon} selected={fresh} onClick={() => (onNew(), closeSheet())}>New conversation</SidebarItem>}>
+    <Sidebar label="Conversations" foot={foot}>
       <SkeletonReveal loading={loading} skeleton={<ListWait n={had} />}>
-        {!chats.length && !old && <p className="chat-none">No conversations yet.</p>}
-        {byDay(chats).map(([day, some]) => (
-          <SidebarGroup key={day} label={day}>
-            {some.map((c) => (
-              <SidebarItem key={c.id} selected={c.id === open} note={running[c.id] ? "…" : undefined} onClick={() => (onOpen(c.id), closeSheet())}>
-                {c.title}
-              </SidebarItem>
-            ))}
-          </SidebarGroup>
-        ))}
+        {pinned.length > 0 && <SidebarSection label="Pinned" keepAs="pinned" end={!recents && filter} act={add}>{order(pinned).map(row)}</SidebarSection>}
+        {recents && (
+          <SidebarSection label="Recents" keepAs="recents" end={filter} act={!pinned.length && add}>
+            {!shown.length && !(old && !chats.length) && <p className="chat-none">{set ? "Nothing matches." : chats.length ? "Nothing else yet." : "No conversations yet."}</p>}
+            {view.group === "date"
+              ? byDay(shown).map(([day, some]) => (
+                  <SidebarGroup key={day} label={day}>
+                    {order(some).map(row)}
+                  </SidebarGroup>
+                ))
+              : shown.map(row)}
+          </SidebarSection>
+        )}
         {old && (
           <SidebarGroup label="Alto's earlier chat, in this browser">
             {old.moving ? (
@@ -984,8 +1097,27 @@ function You({ worker }: { worker: LiveWorker }) {
   );
 }
 
+/** What can be done to a conversation. */
+type Does = Record<"onRename" | "onPin" | "onFork" | "onArchive" | "onDelete" | /** Saves a moved one as it was, in a file. */ "onSave", (chat: Head) => void>;
+
+/** The menu of a conversation, by its row and over it. `running`: it is being answered, and a copy would end in the middle of that. */
+function ChatItems({ chat, running, does }: { chat: Head; running: boolean; does: Does }) {
+  const [pops, setPops] = useState(0);
+  return (
+    <>
+      <Item icon={Edit02Icon} onSelect={() => does.onRename(chat)}>Rename</Item>
+      {!chat.archived && <Item keepOpen media={<LikeIcon key={pops} icon={PinIcon} on={!!chat.pinned} pops={pops} />} onSelect={() => (chat.pinned || setPops(pops + 1), does.onPin(chat))}>{chat.pinned ? "Unpin" : "Pin"}</Item>}
+      <Item icon={GitForkIcon} disabled={running} onSelect={() => does.onFork(chat)}>Fork</Item>
+      <Item icon={chat.archived ? ArchiveArrowUpIcon : Archive01Icon} onSelect={() => does.onArchive(chat)}>{chat.archived ? "Unarchive" : "Archive"}</Item>
+      {chat.original !== undefined && <Item icon={Download01Icon} onSelect={() => does.onSave(chat)}>Save the original</Item>}
+      <Line />
+      <Item icon={Delete02Icon} danger onSelect={() => does.onDelete(chat)}>Delete</Item>
+    </>
+  );
+}
+
 /** Over the conversation: its name, with what can be done to it. */
-function Bar({ head, waiting, canEdit, onSave, onDelete }: { head?: Head; /** There is one, and its name isn't here yet. */ waiting: boolean; canEdit: boolean; /** Saves a moved conversation as it was, in a file. */ onSave: (head: Head) => void; onDelete: (head: Head) => void }) {
+function Bar({ head, waiting, canEdit, does, running }: { head?: Head; /** There is one, and its name isn't here yet. */ waiting: boolean; canEdit: boolean; does: Does; running: boolean }) {
   if (!canEdit)
     return (
       <>
@@ -995,22 +1127,22 @@ function Bar({ head, waiting, canEdit, onSave, onDelete }: { head?: Head; /** Th
     );
   if (waiting) return <span><Skeleton width={120} /></span>;
   return head && (
-    <Menu label="Conversation" trigger={<button type="button" className="tb chat-title"><span>{head.title}</span><Icon name={ArrowDown01Icon} size={14} /></button>}>
-      {head.original !== undefined && <Item icon={Download01Icon} onSelect={() => onSave(head)}>Save the original</Item>}
-      <Item icon={Delete02Icon} danger onSelect={() => onDelete(head)}>Delete conversation</Item>
+    <Menu label="Conversation" width={180} trigger={<button type="button" className="tb chat-title"><span>{head.title}</span><Icon name={ArrowDown01Icon} size={14} /></button>}>
+      <ChatItems chat={head} running={running} does={does} />
     </Menu>
   );
 }
 
-/** A new conversation: the assistant's face, and a few things to ask for, by the mode, or what it asks first (`children`). An app is changed in the conversation it was made in, so Edit offers those, unless this one is about the `draft` in front. */
-function Hello({ canEdit, mode, onMode, draft, made, onOpen, onPick, children }: { canEdit: boolean; mode: Mode; onMode: (mode: Mode) => void; draft: boolean; made: Head[]; onOpen: (chat: string) => void; onPick: (idea: Idea) => void; children?: ReactNode }) {
+/** A new conversation: the assistant, which looks down at what is written, the box, and under it a few things to ask for, by the mode, or what it asks first (`children`). An app is changed in the conversation it was made in, so Edit offers those, unless this one is about the `draft` in front. */
+function Hello({ composer, writing, canEdit, mode, onMode, draft, made, onOpen, onPick, children }: { composer: ReactNode; writing: boolean; canEdit: boolean; mode: Mode; onMode: (mode: Mode) => void; draft: boolean; made: Head[]; onOpen: (chat: string) => void; onPick: (idea: Idea) => void; children?: ReactNode }) {
   const ideas = useMemo(() => someIdeas(mode, 4), [mode]);
   const apps = mode === "edit" && !draft ? [...new Map(made.filter((c) => c.made).map((c) => [c.made!.id, { label: c.made!.name, go: () => onOpen(c.id) }])).values()].slice(0, 4) : undefined;
   const offers = apps?.length ? apps : apps ? [{ label: "Build an app first", go: () => onMode("build") }] : ideas.map((idea) => ({ label: idea.label, go: () => onPick(idea) }));
   return (
     <div className="chat-hello">
-      <img src="/icon.svg" alt="" width={56} height={56} />
+      <AgentDots size={52} looking={writing} />
       <h1>{apps?.length ? "Which app do you want to change?" : apps ? "There is no app to change yet" : modeOf(mode).title}</h1>
+      {composer}
       {children}
       {canEdit && !children && (
         <ul>
@@ -1131,7 +1263,7 @@ function saveFile(url: string, name: string) {
   link.click();
 }
 
-const Files = ({ files, onRemove, onOpen, onLink }: { files: Attached[]; onRemove?: (i: number) => void; /** Shows one as it was before it moved here. */ onOpen?: (i: number) => void; onLink?: (link: Linked) => void }) => (
+const Files = ({ files, onOpen, onLink }: { files: Attached[]; /** Shows one as it was before it moved here. */ onOpen?: (i: number) => void; onLink?: (link: Linked) => void }) => (
   <ul className="chat-files" aria-label="Attached">
     {files.map((f, i) => {
       const picture = ownPicture(f.link?.icon ?? (f.type === "image" ? f.data : undefined));
@@ -1140,7 +1272,6 @@ const Files = ({ files, onRemove, onOpen, onLink }: { files: Attached[]; onRemov
           {picture ? <img src={picture} alt="" /> : <Icon name={f.link ? iconOf(f.link, f.name) : File01Icon} />}
           {f.link && onLink ? <button type="button" className="chat-link" onClick={() => onLink(f.link!)}>{f.name}</button> : <span>{f.name}</span>}
           {onOpen && <IconButton icon={ArrowExpand01Icon} label={`Open ${f.name} as it was`} onClick={() => onOpen(i)} />}
-          {onRemove && <IconButton icon={Cancel01Icon} label={`Remove ${f.name}`} onClick={() => onRemove(i)} />}
         </li>
       );
     })}
@@ -1349,11 +1480,13 @@ function atEnd(box: TagBox) {
   return box;
 }
 
-function Composer({ known, chat, empty, running, waiting, model, gateway, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read }: {
+function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read }: {
   /** Another one: what is kept of the box may be another. */
   known: number;
   chat: string;
   empty: boolean;
+  /** Whether there are words in it now. */
+  onWriting: (writing: boolean) => void;
   running?: Run;
   /** The conversation isn't read yet, or its first message isn't kept yet: if that comes back to the box, nothing was sent after it. */
   waiting: boolean;
@@ -1389,6 +1522,7 @@ function Composer({ known, chat, empty, running, waiting, model, gateway, onMode
     addEventListener("storage", changed);
     return () => removeEventListener("storage", changed);
   }, [chat, known]);
+  useEffect(() => onWriting(!!text), [!text]);
   const [files, setFiles] = useState<Attached[]>(() => attached.get(chat) ?? []);
   const change = (next: Attached[]) => (attached.set(chat, next), setFiles(next));
   const [sending, setSending] = useState(false);
@@ -1456,6 +1590,14 @@ function Composer({ known, chat, empty, running, waiting, model, gateway, onMode
     );
   };
   useEffect(() => () => listening?.stop(), [listening]);
+  /** For how long. */
+  const [heard, setHeard] = useState(0);
+  useEffect(() => {
+    if (!listening) return;
+    setHeard(0);
+    const next = setInterval(() => setHeard((s) => s + 1), 1000);
+    return () => clearInterval(next);
+  }, [listening]);
   /** The conversations that are linked are being read. The box keeps its words until that is done, and can't be changed. */
   const [reading, setReading] = useState(false);
   const refocus = useRef(false);
@@ -1465,8 +1607,7 @@ function Composer({ known, chat, empty, running, waiting, model, gateway, onMode
     atEnd(box.current!);
   }, [reading]);
   const ready = !!(text.trim() || files.length) && !sending && !waiting && !running;
-  async function submit(e?: FormEvent) {
-    e?.preventDefault();
+  async function submit() {
     if (!ready) return;
     listening?.drop();
     setSending(true);
@@ -1500,43 +1641,57 @@ function Composer({ known, chat, empty, running, waiting, model, gateway, onMode
     if (query !== undefined && links.any && menuKey(e, { rows: links.rows, at, onAt: setRow, onPick: link, onTab: links.next, onClose: sign.close })) return e.preventDefault();
     if (e.key === "Enter" && !e.shiftKey && !composing(e) && !commitFirst(e)) (e.preventDefault(), void submit());
   };
-  const onPaste = (e: ClipboardEvent) => {
-    if (!e.clipboardData.files.length) return;
-    e.preventDefault();
-    void add(e.clipboardData.files);
-  };
   const modes = MODES.map((m) => <Item key={m.id} icon={m.icon} checked={m.id === mode} end={m.about} onSelect={() => onMode(m.id)}>{m.label}</Item>);
+  const asked = chatModel(model);
+  const hint = about && mode !== "ask" ? `${modeOf(mode).more} in ${about}` : empty ? modeOf(mode).hint : modeOf(mode).more;
+  const shown = [...files.map((f, i) => ({ id: String(i), name: f.name, image: f.type === "image" ? ownPicture(f.data) : undefined })), ...(quote ? [{ id: "quote", name: `${quote.label} in ${quote.app.name}` }] : [])];
   return (
-    <form ref={form} inert={reading} className="field chat-composer" aria-label="Write" onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void add(e.dataTransfer.files))}>
+    <>
       <Float show={query !== undefined && links.any}>
         {() => {
           const { left, top, width } = form.current!.getBoundingClientRect();
           return <LinkMenu links={links} at={at} onAt={setRow} onPick={link} style={{ left, bottom: innerHeight - top + 6, width: Math.min(width, 400), maxHeight: Math.min(400, top - 14) }} />;
         }}
       </Float>
-      {files.length > 0 && <Files files={files} onRemove={(i) => change(files.filter((_, j) => j !== i))} />}
-      {quote && <Files files={[{ name: `${quote.label} in ${quote.app.name}`, type: "text", data: "" }]} onRemove={() => onQuoted(true)} />}
-      <TagField box={box} label="Message" placeholder={about && mode !== "ask" ? `${modeOf(mode).more} in ${about}` : empty ? modeOf(mode).hint : modeOf(mode).more} value={text} tags={named.map(tagOf)} onChange={sign.typed} onSelect={sign.selected} onKeyDown={onKey} onPaste={onPaste} />
-      <div className="chat-tools">
-        <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={(e) => (void add([...e.target.files!]), (e.target.value = ""))} />
-        <Menu label="Add" side="top" width={260} trigger={<IconButton icon={Add01Icon} label="Modes, files and links" data-plus />}>
-          {modes}
-          <Line />
-          <Item icon={Attachment01Icon} onSelect={() => picker.current!.click()}>Attach files</Item>
-          <Item icon={AtIcon} shortcut="@" onSelect={sign.toggle}>Link a file, app or chat</Item>
-        </Menu>
-        <Menu label="Mode" side="top" width={260} trigger={<button type="button" className="tb chat-mode" aria-label={`Mode: ${modeOf(mode).label}`}>{modeOf(mode).label}<Icon name={ArrowDown01Icon} size={14} /></button>}>
-          {modes}
-        </Menu>
-        <Menu label="Model" side="top" align="end" width={280} trigger={<button type="button" className="tb chat-model"><span>{chatModel(model).name}</span><Icon name={ArrowDown01Icon} size={14} /></button>}>
-          {CLAUDE_MODELS.map((m) => <Item key={m.id} checked={m.id === model} end={m.description} onSelect={() => onModel(m.id)}>{m.name}</Item>)}
-          {gateway && <Line />}
-          {gateway && GPT_MODELS.map((m) => <Item key={m.id} checked={m.id === model} end="With AI Gateway" onSelect={() => onModel(m.id)}>{m.name}</Item>)}
-        </Menu>
-        {canDictate && (listening ? <IconButton icon={StopIcon} label="Stop dictating" className="send is-stop" onClick={() => listening.stop()} /> : <IconButton icon={AudioWave01Icon} label="Dictate" onClick={speak} />)}
-        {running ? <IconButton icon={StopIcon} label="Stop" className="send is-stop" onClick={onStop} /> : <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!ready} />}
-      </div>
-    </form>
+      <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={(e) => (void add([...e.target.files!]), (e.target.value = ""))} />
+      <ComposerBox
+        ref={form}
+        className="chat-composer"
+        inert={reading}
+        docked={!empty}
+        text={text}
+        hints={[hint, "Type @ to link a file, app or chat"]}
+        field={<TagField box={box} label="Message" value={text} tags={named.map(tagOf)} onChange={sign.typed} onSelect={sign.selected} onKeyDown={onKey} />}
+        files={shown}
+        held={!ready}
+        listening={listening && { seconds: heard }}
+        onSend={() => void submit()}
+        onStop={running && onStop}
+        onFiles={(list) => void add(list)}
+        onRemoveFile={(id) => (id === "quote" ? onQuoted(true) : change(files.filter((_, i) => String(i) !== id)))}
+        onDictate={canDictate ? () => (listening ? listening.stop() : speak()) : undefined}
+        add={
+          <Menu label="Add" side="top" width={260} trigger={<IconButton icon={Add01Icon} label="Modes, files and links" data-plus />}>
+            {modes}
+            <Line />
+            <Item icon={Attachment01Icon} onSelect={() => picker.current!.click()}>Attach files</Item>
+            <Item icon={AtIcon} shortcut="@" onSelect={sign.toggle}>Link a file, app or chat</Item>
+          </Menu>
+        }
+        tray={
+          <>
+            <Menu label="Model" side="top" width={280} trigger={<TrayButton on icon={asked.gateway ? OpenaiLogo : ClaudeLogo} label={asked.name} />}>
+              {CLAUDE_MODELS.map((m) => <Item key={m.id} icon={ClaudeLogo} checked={m.id === model} end={m.description} onSelect={() => onModel(m.id)}>{m.name}</Item>)}
+              {gateway && <Line />}
+              {gateway && GPT_MODELS.map((m) => <Item key={m.id} icon={OpenaiLogo} checked={m.id === model} end="With AI Gateway" onSelect={() => onModel(m.id)}>{m.name}</Item>)}
+            </Menu>
+            <Menu label="Mode" tip="Mode" side="top" width={260} trigger={<TrayButton icon={modeOf(mode).icon} label={modeOf(mode).label} aria-label={`Mode: ${modeOf(mode).label}`} />}>
+              {modes}
+            </Menu>
+          </>
+        }
+      />
+    </>
   );
 }
 

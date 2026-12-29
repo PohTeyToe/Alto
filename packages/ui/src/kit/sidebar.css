@@ -68,6 +68,7 @@
   font: inherit;
 }
 .sidebar-label > button {
+  margin-inline-end: auto;
   padding: 0;
   color: inherit;
 }
@@ -87,6 +88,9 @@
   gap: 2px;
   color: var(--kit-ink-2);
   transition: opacity 120ms ease-out;
+}
+.sidebar-end + .sidebar-act {
+  margin-inline-start: 2px;
 }
 .sidebar-group > p {
   padding: 2px 10px 4px;
@@ -213,6 +217,9 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.sidebar-item small > svg {
+  display: block;
+}
 .sidebar-badge {
   padding: 0 6px;
   border-radius: 999px;
@@ -234,8 +241,16 @@
   }
 }
 @media (hover: hover) {
+  /* A note is where the button comes. */
+  .sidebar-item.has-end small {
+    margin-right: -24px;
+    transition: opacity 120ms ease-out;
+  }
+  .sidebar-item.has-end:is(:hover, :has(> .sidebar-end:is(:focus-within, :has([aria-expanded="true"])))) small {
+    opacity: 0;
+  }
   .sidebar-item:not(:hover) > .sidebar-end:not(:focus-within, :has([aria-expanded="true"])),
-  .sidebar-section:not(:hover) > .sidebar-label > .sidebar-end:not(:focus-within, :has([aria-expanded="true"])) {
+  .sidebar-section:not(:hover) > .sidebar-label > .sidebar-end:not(:focus-within, :has([aria-expanded="true"], .is-fresh)) {
     opacity: 0;
   }
   .sidebar-item:not(:hover) > .sidebar-chevron:not(:focus-within) {

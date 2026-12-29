@@ -102,8 +102,8 @@ export function Sidebar({ label, name, end, nav, last, foot, children }: { label
   );
 }
 
-/** Rows that belong together, under a label that folds them. `keepAs`: a name to keep whether it is folded under, in the page's own storage. `end`: buttons that show while the pointer is on the section, and always on a touch screen. */
-export function SidebarSection({ label, end, defaultOpen = true, keepAs, children }: { label: string; end?: ReactNode; defaultOpen?: boolean; keepAs?: string; children: ReactNode }) {
+/** Rows that belong together, under a label that folds them. `keepAs`: a name to keep whether it is folded under, in the page's own storage. `end`: buttons that show while the pointer is on the section, and always on a touch screen. `act`: one after them that always shows, such as New. */
+export function SidebarSection({ label, end, act, defaultOpen = true, keepAs, children }: { label: string; end?: ReactNode; act?: ReactNode; defaultOpen?: boolean; keepAs?: string; children: ReactNode }) {
   const [open, setOpen] = useState(() => (keepAs === undefined ? undefined : kept<boolean>(`section:${keepAs}`)) ?? defaultOpen);
   const fold = () => {
     setOpen(!open);
@@ -118,6 +118,7 @@ export function SidebarSection({ label, end, defaultOpen = true, keepAs, childre
           <Icon name="chevron-right" size={14} />
         </button>
         {end && <div className="sidebar-end">{end}</div>}
+        {act && <div className="sidebar-act">{act}</div>}
       </div>
       <Fold open={open}>{children}</Fold>
     </section>
@@ -132,7 +133,7 @@ export const SidebarGroup = ({ label, children }: { label: string; children: Rea
   </div>
 );
 
-/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. `preview`: its picture, which a card beside the sidebar shows while the pointer rests on the row or the keyboard is on it, and rolls to the next row's as PreviewList does. `fold`: the button by its name that folds its own rows (SidebarFold). */
+/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count, or a small mark; with an `end` it is in its place, and gives way to it. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. `preview`: its picture, which a card beside the sidebar shows while the pointer rests on the row or the keyboard is on it, and rolls to the next row's as PreviewList does. `fold`: the button by its name that folds its own rows (SidebarFold). */
 export function SidebarItem({ icon, media, selected, note, badge, end, preview, fold, href, onClick, onDoubleClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; preview?: RowPreview; fold?: ReactNode; href?: string; onClick?: (e: MouseEvent<HTMLElement>) => void; onDoubleClick?: () => void; children: ReactNode }) {
   // A name too long for its row slides along to show the rest of itself under the pointer.
   const [slide, setSlide] = useState(0);
@@ -159,7 +160,7 @@ export function SidebarItem({ icon, media, selected, note, badge, end, preview, 
         <span>{children}</span>
       </span>
       {badge && <span className="sidebar-badge">{badge}</span>}
-      {note != null && <small>{note}</small>}
+      {note != null && note !== false && <small>{note}</small>}
     </>
   );
   const row = { "aria-current": selected ? ("page" as const) : undefined, onClick, onDoubleClick, "data-preview": preview && id, onPointerEnter: enter, onPointerLeave: leave, onFocus: (e: FocusEvent<HTMLElement>) => preview && e.currentTarget.matches(":focus-visible") && previews?.point(e.currentTarget), onBlur: () => preview && previews?.point() };

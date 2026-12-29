@@ -8,9 +8,9 @@ import { fileName } from "../../lib/shown-name";
 function read({ chats, open, earlier }: Record<string, unknown>): Listed {
   return {
     ...(Array.isArray(chats) && {
-      chats: chats.slice(0, MAX_CHATS).flatMap((c: Partial<Record<"id" | "title" | "at" | "running", unknown>> | null) =>
+      chats: chats.slice(0, MAX_CHATS).flatMap((c: Partial<Record<"id" | "title" | "at" | "pinned" | "forked" | "running", unknown>> | null) =>
         typeof c?.id === "string" && typeof c.title === "string" && typeof c.at === "number"
-          ? [{ id: c.id, title: fileName(c.title.slice(0, MAX_TITLE)) ?? "Untitled", at: c.at, ...(c.running === true && { running: true as const }) }]
+          ? [{ id: c.id, title: fileName(c.title.slice(0, MAX_TITLE)) ?? "Untitled", at: c.at, ...(c.pinned === true && { pinned: true as const }), ...(c.forked === true && { forked: true as const }), ...(c.running === true && { running: true as const }) }]
           : [],
       ),
     }),
