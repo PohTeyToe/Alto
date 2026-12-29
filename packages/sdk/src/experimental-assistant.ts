@@ -131,10 +131,10 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
       line.say({ watch: true });
     }));
   };
-  /** Whether Alto is there to ask. Where it isn't, a conversation that worked in files goes no further: nobody can ask the person. */
+  /** Whether Alto is there to ask. Where it isn't, a conversation that worked in files, or may have, goes no further: nobody can ask the person. */
   const here = async (worked: boolean | undefined) => {
     if (await answers()) return true;
-    if (worked) throw refused({ code: "unavailable", message: "This conversation has worked in your files. Open it in Alto to go on with that." });
+    if (worked) throw refused({ code: "unavailable", message: "Alto can't be asked here what this conversation has read. Open it in Alto to go on." });
     return false;
   };
   const inFront = ({ id: of, app, file, tools, starters }: OfferInFront): FrontOffer => ({
