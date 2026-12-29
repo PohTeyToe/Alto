@@ -2,18 +2,36 @@ import { alto, type LiveWorker } from "@alto-os/sdk";
 import { useEffect, useState } from "react";
 import type { Connection } from "./toasts";
 
-/** Before the file's state comes: that it is on its way, or why it can't come. `what`: the file, as a person calls it ("deck"). */
-export function Waiting({ worker, connection, what }: { worker: Pick<LiveWorker, "info">; connection: Connection; what: string }) {
+/**
+ * Why a stream that stopped didn't open its file. The stream says only its status, so the file's own answer (info)
+ * says why: deleted, not shared with them, its host away. Each stop is reported to Alto.
+ */
+export function useWhyStopped(worker: Pick<LiveWorker, "info">, connection: { degraded: boolean; status?: string; message?: string }): string | undefined {
   const stopped = connection.degraded && connection.status === "stopped";
   const [why, setWhy] = useState<string>();
   useEffect(() => {
-    if (!stopped) return setWhy(undefined);
-    // The stream says only its status: the file's own answer says why (it is deleted, or not shared with them).
+    setWhy(undefined);
+    if (!stopped) return;
+    let live = true;
+    const stream = connection.message;
     worker.info().then(
-      () => alto.reportError("didnt-load", connection.message),
-      (e: unknown) => setWhy(e instanceof Error ? e.message : String(e)),
+      () => alto.reportError("didnt-load", stream),
+      (e: unknown) => {
+        alto.reportError("didnt-load", e);
+        if (live) setWhy(e instanceof Error ? e.message : String(e));
+      },
     );
+    return () => {
+      live = false;
+    };
   }, [stopped, worker]);
+  return why;
+}
+
+/** Before the file's state comes: that it is on its way, or why it can't come. `what`: the file, as a person calls it ("deck"). */
+export function Waiting({ worker, connection, what }: { worker: Pick<LiveWorker, "info">; connection: Connection; what: string }) {
+  const stopped = connection.degraded && connection.status === "stopped";
+  const why = useWhyStopped(worker, connection);
   if (!connection.degraded)
     return (
       <div className="alone" role="status">

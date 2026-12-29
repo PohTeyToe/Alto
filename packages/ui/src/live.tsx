@@ -4,6 +4,7 @@ import { alto, type LiveWorker } from "@alto-os/sdk"
 
 import { Button } from "./button"
 import { cn } from "./cn"
+import { useWhyStopped } from "./kit/waiting"
 
 // A LiveWorker file's page: whether the person may change it, and how its live connection is. Pages pass Statewire's
 // `connection` (useStatewire's); the shape here is the part they read, so this module needs no Statewire of its own.
@@ -35,23 +36,7 @@ type Connection = { reconnect: () => void } & (
  */
 function Waiting({ connection, worker, loading, failed }: { connection: Connection; worker: Pick<LiveWorker, "info">; loading: string; failed: string }) {
   const stopped = connection.degraded && connection.status === "stopped"
-  const [why, setWhy] = React.useState<string>()
-  React.useEffect(() => {
-    setWhy(undefined)
-    if (!stopped) return
-    let live = true
-    const stream = connection.message
-    worker.info().then(
-      () => alto.reportError("didnt-load", stream),
-      (e: unknown) => {
-        alto.reportError("didnt-load", e)
-        if (live) setWhy(e instanceof Error ? e.message : String(e))
-      },
-    )
-    return () => {
-      live = false
-    }
-  }, [stopped, worker])
+  const why = useWhyStopped(worker, connection)
   if (!connection.degraded) {
     return (
       <p role="status" className="py-10 text-center text-muted-foreground">
