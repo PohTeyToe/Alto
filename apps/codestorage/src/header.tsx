@@ -2,7 +2,7 @@ import { Button, cn, Input } from "alto-ui";
 import { BookMarked, ChartColumn, Cloud, Code, GitBranch, History, Laptop, Terminal, type LucideIcon } from "lucide-react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { showMarks } from "alto-ui/hidden-marks";
-import { answerWhose } from "./main";
+import { answerWhose } from "./changes";
 import { openView } from "./navigation";
 import { rename } from "./repo-name";
 import { server } from "./repository";

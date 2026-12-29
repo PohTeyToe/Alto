@@ -7,24 +7,10 @@ import { tooBig } from "./there";
 import { Boundary } from "alto-ui/boundary";
 import { showMarks } from "alto-ui/hidden-marks";
 import { Avatar } from "./ui";
+import { askDiscard, changes, commit, committing, draftSoon, message, named, oneLine, readAuthor, setComposingIn, setMessage, there, undo } from "./changes";
 import { baseName, statusOf } from "./committed";
 import { download } from "./import-export";
-import {
-  askDiscard,
-  changes,
-  commit,
-  committing,
-  draftSoon,
-  message,
-  named,
-  oneLine,
-  openWeb,
-  readAuthor,
-  setComposingIn,
-  setMessage,
-  there,
-  undo,
-} from "./main";
+import { openWeb } from "./main";
 import { openPath } from "./navigation";
 import { server } from "./repository";
 import { bar, branch, canWrite, editingAuthor, redraw, setBar, setEditingAuthor, type Status } from "./state";

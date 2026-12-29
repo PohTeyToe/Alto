@@ -7,8 +7,8 @@ import { hasMarks, MARKS_NOTE, showMarks } from "alto-ui/hidden-marks";
 import { isQuick, tooMuch, unkerned } from "alto-ui/markdown-limits";
 import { withoutPictures } from "alto-ui/markdown-pictures";
 import { within } from "alto-ui/within";
+import { bytesOf } from "./changes";
 import { parentDir } from "./committed";
-import { bytesOf } from "./main";
 import { linkedSection, openLinked, setLinkedSection } from "./navigation";
 import { Marks, NOTE } from "./ui";
 

@@ -1,0 +1,43 @@
+import { bytesOf, own } from "./changes";
+import { id } from "./repository";
+import { branch, path, setIsFile, setPath } from "./state";
+
+/** The files being edited and their text, kept for the person alone (alto-ui/own-kept) until Done or Cancel: a repository's together, the last one typed in first. */
+type KeptEdit = { branch: string; path: string; was: string; text: string };
+export const editKey = () => `codestorage:edit:${id}`;
+/** One alone is from before there were several (Dec 28, 2026). None is left after January 28, 2027 (alto-ui/kept KEEP_DAYS). */
+export type KeptEdits = KeptEdit | KeptEdit[];
+export const listOf = (kept: KeptEdits | undefined) => [kept ?? []].flat();
+export const isOf = (on: string, p: string) => (k: KeptEdit) => k.branch === on && k.path === p;
+export const changeEdits = (to: (all: KeptEdit[]) => KeptEdit[]) =>
+  own.change<KeptEdits>(editKey(), (kept) => {
+    const all = to(listOf(kept));
+    return all.length ? all : undefined;
+  });
+export const keptEdit = (p: string) => listOf(own.kept<KeptEdits>(editKey())).find(isOf(branch, p));
+/** Of the file `p` on the branch `on`; none: it is done with. */
+export const keepEdit = (on: string, p: string, edit?: Omit<KeptEdit, "branch" | "path">) =>
+  changeEdits((all) => {
+    const was = all.find(isOf(on, p));
+    return [...(edit ? [{ branch: on, path: p, ...edit }] : []), ...all.filter((k) => k !== was)];
+  });
+/** Goes to the file last typed in, unless they have gone to another one. An edit of a file that isn't there now waits for it. */
+export async function reopen(): Promise<boolean> {
+  const at = path;
+  for (const left of listOf(own.kept<KeptEdits>(editKey()))) {
+    if (left.branch !== branch || (path && left.path !== path)) continue;
+    const data = await bytesOf(left.path).catch(() => undefined);
+    if (path !== at) return false;
+    if (!data) continue;
+    setPath(left.path);
+    setIsFile(true);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The file's text each open editor began from (a kept edit's `was`, else the text it opened with): another window's
+ * draft can change the file under an editor whose text stays as it was.
+ */
+export const began = new WeakMap<HTMLTextAreaElement, { path: string; text: string }>();

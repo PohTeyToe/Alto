@@ -1,5 +1,5 @@
 import { type Entry } from "../shared/git";
-import { changes } from "./main";
+import { changes } from "./changes";
 import { repo } from "./repository";
 import { type Status } from "./state";
 
