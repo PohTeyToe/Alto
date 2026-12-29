@@ -45,6 +45,7 @@ import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 import {
   addr,
+  addrAfter,
   applyChanges,
   asChange,
   bounds,
@@ -58,12 +59,19 @@ import {
   MAX_COLS,
   MAX_ROWS,
   MAX_WIDTH,
+  keysAfter,
   merged,
   MIN_WIDTH,
+  movesSince,
   movingRows,
+  noteMove,
   parseAddr,
   parseRange,
+  pointAfter,
+  rangeAfter,
   rangeText,
+  rowAfter,
+  rowsMoved,
   sameCell,
   SheetError,
   shift,
@@ -76,6 +84,7 @@ import {
   type Change,
   type Changes,
   type Format,
+  type Moves,
   type Range,
   type Snapshot,
   type Values,
@@ -93,6 +102,7 @@ const UNDO_STEPS = 100;
 /** The biggest CSV file an import reads. */
 const MAX_FILE_BYTES = 5_000_000;
 const NONE: Cells = {};
+const NO_MOVES: Moves = { n: 0, last: [] };
 
 const FORMAT_SHORT: Record<Format | "auto", string> = { auto: "123", number: "0.00", percent: "%", currency: "$" };
 const FORMAT_NAMES: [Format | "auto", string, string][] = [
@@ -103,8 +113,17 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 ];
 
 type Pos = { r: number; c: number };
-/** One change of this person's, to undo: each cell it changed, as it was and as it left it (null: empty). */
-type Step = { before: Snapshot; after: Snapshot };
+/**
+ * One change of this person's, to undo. Cells: each cell it changed, as it was and as it left it (null: empty); undo
+ * skips a cell someone changed since. A sort or a row move isn't undone cell by cell, which would leave rows half
+ * moved: a sort only while its rows (`region`: every cell in the rows of `g` after it, whatever the column) are as it left them and no rows moved since
+ * (`n`: the sheet's move count after it); rows inserted or deleted, by the opposite move, with the deleted rows' cells
+ * (`gone`) and the formulas that read them (`mend`: by address, as the opposite move leaves each and as it was).
+ */
+type Step =
+  | { kind: "cells"; before: Snapshot; after: Snapshot }
+  | { kind: "sort"; before: Snapshot; after: Snapshot; g: Range; region: Snapshot; n: number }
+  | { kind: "rows"; at: number; count: number; n: number; gone: Snapshot; mend: Record<string, { now: string; was: string }> };
 /**
  * Compare against the input at focus time, since another editor can change the cell while it's open. `pointing` is the
  * reference a click put into a formula being typed (at `at`, `length` long, from `anchor` to the cells `g`): a drag
@@ -112,6 +131,8 @@ type Step = { before: Snapshot; after: Snapshot };
  */
 type Editing = {
   key: string;
+  /** The sheet's row moves when `key` was right: rows moved since move the edit with them. */
+  seen: number;
   initial: string;
   text: string;
   arrows: boolean;
@@ -141,23 +162,36 @@ function inUse(g: Range, cells: Cells): Range {
 
 /** The page's copy of a command's change, made the moment it's sent, by the host's own rules (sheet.ts). */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
+  if (command.method === "setWidth") {
+    const [column, width] = command.params;
+    if (Number.isFinite(width)) draft.widths[String(column).toUpperCase()] = Math.round(clamp(width, MIN_WIDTH, MAX_WIDTH));
+    return;
+  }
+  // As the host does it: the command's addresses follow the rows that moved since its sender looked.
+  const since = movesSince(draft.moves, command.params.at(-1));
+  if (!since) return;
   if (command.method === "write") {
-    const { changes, problems } = checkChanges(draft.cells, ...command.params);
+    const [raw, expected] = command.params;
+    const now = keysAfter(raw as Record<string, unknown>, since);
+    const expectedNow = expected ? keysAfter(expected, since) : undefined;
+    if (!now || (expected && !expectedNow)) return;
+    const { changes, problems } = checkChanges(draft.cells, now, expectedNow);
     if (!problems.length) applyChanges(draft.cells, changes);
   } else if (command.method === "clear") {
-    const g = parseRange(String(command.params[0]));
+    const range = parseRange(String(command.params[0]));
+    const g = range && rangeAfter(range, since);
     if (g) applyChanges(draft.cells, clearing(draft.cells, g));
   } else if (command.method === "sort") {
     const [range, column, descending] = command.params;
-    const g = parseRange(String(range));
-    if (g) applyChanges(draft.cells, sorting(draft.cells, g, colIndex(String(column)), descending === true));
+    const whole = parseRange(String(range));
+    const g = whole && rangeAfter(whole, since);
+    if (g && Object.keys(applyChanges(draft.cells, sorting(draft.cells, g, colIndex(String(column)), descending === true))).length) noteMove(draft.moves, { at: g.r1, to: g.r2 });
   } else if (command.method === "insertRows" || command.method === "deleteRows") {
-    const [row, count = 1] = command.params;
-    const moved = movingRows(draft.cells, row - 1, command.method === "insertRows" ? count : -count);
-    if ("changes" in moved) applyChanges(draft.cells, moved.changes);
-  } else if (command.method === "setWidth") {
-    const [column, width] = command.params;
-    if (Number.isFinite(width)) draft.widths[String(column).toUpperCase()] = Math.round(clamp(width, MIN_WIDTH, MAX_WIDTH));
+    const [row, n = 1] = command.params;
+    const count = command.method === "insertRows" ? n : -n;
+    const at = count > 0 ? pointAfter(row - 1, since) : rangeAfter({ r1: row - 1, c1: 0, r2: row - 2 + n, c2: 0 }, since)?.r1;
+    const moved = at === undefined ? undefined : movingRows(draft.cells, at, count);
+    if (moved && "changes" in moved && Object.keys(applyChanges(draft.cells, moved.changes)).length) noteMove(draft.moves, { at: at!, count });
   }
 }
 
@@ -213,6 +247,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const people = useHere(worker, state?.here, setContext);
   const cells = state?.cells ?? NONE;
   const widths = state?.widths;
+  const moves = state?.moves ?? NO_MOVES;
   const values = useMemo(() => evaluate(cells), [cells]);
 
   const [active, setActive] = useState<Pos>({ r: 0, c: 0 });
@@ -245,6 +280,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const barInput = useRef<HTMLInputElement>(null);
   const caret = useRef<number>(undefined);
   const pointingDrag = useRef(false);
+  /** The sheet's row moves this page has followed, and the count its own next move makes (its selection is set by hand). */
+  const followed = useRef(moves.n);
+  const ownMove = useRef<number>(undefined);
 
   useEffect(
     () =>
@@ -312,6 +350,19 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     else if (right > s.scrollLeft + s.clientWidth) s.scrollLeft = right - s.clientWidth;
   }, [active, corner, lefts]);
 
+  // Rows somebody else moved take the selection and an open edit with them.
+  useLayoutEffect(() => {
+    const since = movesSince(moves, followed.current);
+    followed.current = moves.n;
+    if (!since?.length) return;
+    const e = editingRef.current;
+    const key = e && addrAfter(e.key, since);
+    if (e && key !== undefined) setEditing({ ...e, key, seen: moves.n });
+    if (ownMove.current === moves.n) return;
+    setActive((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
+    setCorner((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
+  }, [moves.n]);
+
   // A reference a click put in: the caret goes after it.
   useLayoutEffect(() => {
     const at = caret.current;
@@ -338,22 +389,13 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (scroll) follow.current = { r: g.r1, c: g.c1 };
   };
 
-  /** Sends a change: kept to undo, and taken back off the undo list if the file refuses it. */
-  function perform(changes: Changes, send: () => Promise<unknown> = () => commands.write(changes)) {
-    const step: Step = { before: {}, after: {} };
-    for (const [key, change] of Object.entries(changes)) {
-      const was = cells[key];
-      const next = merged(was, change);
-      if (sameCell(was, next)) continue;
-      step.before[key] = was ?? null;
-      step.after[key] = next ?? null;
-    }
-    if (!Object.keys(step.after).length) return;
+  /** Keeps a step to undo while its change is sent, and takes it back off the list if the file refuses it. */
+  function track(step: Step, sent: Promise<unknown>, redone = false) {
     undos.current.push(step);
     if (undos.current.length > UNDO_STEPS) undos.current.shift();
-    redos.current = [];
+    if (!redone) redos.current = [];
     redraw();
-    send().then(
+    sent.then(
       () => setProblem(undefined),
       (e: unknown) => {
         setProblem(errorText(e));
@@ -363,6 +405,97 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     );
   }
 
+  /** Sends a change of cells, kept to undo (as `as` makes the step: a sort's). */
+  function perform(changes: Changes, send: () => Promise<unknown> = () => commands.write(changes, undefined, moves.n), as?: (before: Snapshot, after: Snapshot) => Step) {
+    const before: Snapshot = {};
+    const after: Snapshot = {};
+    for (const [key, change] of Object.entries(changes)) {
+      const was = cells[key];
+      const next = merged(was, change);
+      if (sameCell(was, next)) continue;
+      before[key] = was ?? null;
+      after[key] = next ?? null;
+    }
+    if (!Object.keys(after).length) return;
+    track(as ? as(before, after) : { kind: "cells", before, after }, send());
+  }
+
+  /** The non-empty cells in `g` now, with `changed` over them. */
+  function regionOf(g: Range, changed: Snapshot): Snapshot {
+    const region: Snapshot = {};
+    for (const [key, cell] of Object.entries(cells)) {
+      const p = parseAddr(key);
+      if (p && p.r >= g.r1 && p.r <= g.r2 && p.c >= g.c1 && p.c <= g.c2) region[key] = cell;
+    }
+    for (const [key, cell] of Object.entries(changed)) {
+      if (cell) region[key] = cell;
+      else delete region[key];
+    }
+    return region;
+  }
+
+  /** Takes a sort or a row move back (or makes it again) as a whole, or says why it can't. */
+  function replayWhole(step: Exclude<Step, { kind: "cells" }>, back: boolean, to: { current: Step[] }) {
+    const since = movesSince(moves, step.n);
+    if (step.kind === "sort") {
+      // Redo sorts again by the same rule only through the menu: a sort undone is gone from the list.
+      const now = regionOf({ ...step.g, c1: 0, c2: MAX_COLS - 1 }, {});
+      const same = since?.length === 0 && Object.keys(now).length === Object.keys(step.region).length && Object.keys(now).every((k) => sameCell(now[k], step.region[k]));
+      if (!back || !same) return setProblem("Those rows were changed since they were sorted, so the sort can't be undone as a whole. Sort them again the way you want them.");
+      const changes: Changes = {};
+      for (const key of Object.keys(step.before)) changes[key] = asChange(step.before[key]);
+      selectRange(step.g);
+      ownMove.current = undefined;
+      commands.write(changes, step.after, moves.n).then(
+        () => setProblem(undefined),
+        (e: unknown) => setProblem(errorText(e)),
+      );
+      return;
+    }
+    // Undoing an insert, or redoing a delete, deletes; the other two insert.
+    const deleting = step.count > 0 === back;
+    const n = Math.abs(step.count);
+    const failed = (e: unknown) => setProblem(errorText(e));
+    if (deleting) {
+      const g = since && rangeAfter({ r1: step.at, c1: 0, r2: step.at + n - 1, c2: MAX_COLS - 1 }, since);
+      if (!g) return setProblem("Rows moved since, so those rows can't be found again to undo. Delete them yourself if they should go.");
+      if (back && Object.keys(regionOf(g, {})).length) return setProblem("Someone has written in the inserted rows since, so undo would delete that. Delete the rows yourself if they should go.");
+      if (!back) return moveRows(g.r1, -n, true);
+      to.current.push({ ...step, at: g.r1, n: moves.n + 1 });
+      redraw();
+      commands.deleteRows(g.r1 + 1, n, moves.n).then(() => setProblem(undefined), failed);
+      return;
+    }
+    if (!back) {
+      if (!since) return setProblem("Rows moved since, so the place for those rows can't be found again.");
+      return moveRows(pointAfter(step.at, since), n, true);
+    }
+    // The deleted rows come back where they were, with their cells, and the formulas that read them read them again.
+    if (since?.length !== 0) return setProblem("Rows were inserted, deleted or sorted since, so the deleted rows can't be put back by undo.");
+    const moved = movingRows(cells, step.at, n);
+    if ("problem" in moved) return setProblem(moved.problem);
+    const after = { ...cells };
+    applyChanges(after, moved.changes);
+    const changes: Changes = {};
+    const expected: Snapshot = {};
+    for (const [key, cell] of Object.entries(step.gone)) {
+      changes[key] = asChange(cell);
+      expected[key] = null;
+    }
+    for (const [key, { now, was }] of Object.entries(step.mend)) {
+      if (after[key]?.input !== now) continue;
+      changes[key] = { input: was };
+      expected[key] = after[key]!;
+    }
+    to.current.push({ ...step, n: moves.n + 1 });
+    redraw();
+    const seen = moves.n;
+    commands
+      .insertRows(step.at + 1, n, seen)
+      .then(() => commands.write(changes, expected, seen + 1))
+      .then(() => setProblem(undefined), failed);
+  }
+
   /** Undo (back) or redo a step: only the cells still as the step left them; someone else's change since stays. */
   function replay(back: boolean) {
     if (!canEdit || !commit()) return;
@@ -370,9 +503,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const step = from.current.pop();
     redraw();
     if (!step) return;
+    if (step.kind !== "cells") return replayWhole(step, back, to);
     const [want, put] = back ? [step.after, step.before] : [step.before, step.after];
     const changes: Changes = {};
-    const applied: Step = { before: {}, after: {} };
+    const applied: Extract<Step, { kind: "cells" }> = { kind: "cells", before: {}, after: {} };
     for (const key of Object.keys(want)) {
       if (!sameCell(cells[key], want[key])) continue;
       changes[key] = asChange(put[key]);
@@ -385,7 +519,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     }
     to.current.push(applied);
     selectRange(bounds(Object.keys(changes))!);
-    commands.write(changes, back ? applied.after : applied.before).then(
+    commands.write(changes, back ? applied.after : applied.before, moves.n).then(
       () => setProblem(undefined),
       (e: unknown) => {
         setProblem(errorText(e));
@@ -400,7 +534,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
     const initial = cells[activeKey]?.input ?? "";
-    return { key: activeKey, initial, text: text ?? initial, arrows, from };
+    return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from };
   }
 
   function startEdit(text?: string, arrows = false) {
@@ -415,7 +549,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const e = editingRef.current;
     if (!e) return true;
     if (e.text !== e.initial) {
-      const changes = { [e.key]: { input: e.text } };
+      // Rows that moved while the edit was open took its cell with them.
+      const since = movesSince(moves, e.seen);
+      const key = since && addrAfter(e.key, since);
+      if (!key) {
+        setProblem("The row you were typing in was deleted or sorted meanwhile, so this wasn't saved. Copy your text, then press Escape.");
+        return false;
+      }
+      const changes = { [key]: { input: e.text } };
       const [problem] = checkChanges(cells, changes).problems;
       if (problem || !canEdit) {
         setProblem(`${problem ?? "You can no longer edit this sheet."} Keep a copy or press Escape to discard the edit.`);
@@ -456,15 +597,34 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (!commit()) return;
     const g = sortArea(cells, sel, active.c)?.g;
     if (!g || !canEdit) return;
-    perform(sorting(cells, g, active.c, descending), () => commands.sort(rangeText(g), colName(active.c), descending));
+    ownMove.current = moves.n + 1;
+    perform(
+      sorting(cells, g, active.c, descending),
+      () => commands.sort(rangeText(g), colName(active.c), descending, moves.n),
+      (before, after) => ({ kind: "sort", before, after, g, region: regionOf({ ...g, c1: 0, c2: MAX_COLS - 1 }, after), n: moves.n + 1 }),
+    );
   }
 
-  /** Inserts `count` empty rows before row `at` (from 0), or with a negative `count`, deletes the rows from it: one step to undo. */
-  function moveRows(at: number, count: number) {
+  /** Inserts `count` empty rows before row `at` (from 0), or with a negative `count`, deletes the rows from it: one step to undo (`redone`: a redo, which keeps the steps to redo). */
+  function moveRows(at: number, count: number, redone = false) {
     if (!canEdit || !commit()) return;
     const moved = movingRows(cells, at, count);
     if ("problem" in moved) return setProblem(moved.problem);
-    perform(moved.changes, () => (count > 0 ? commands.insertRows(at + 1, count) : commands.deleteRows(at + 1, -count)));
+    if (!Object.keys(moved.changes).length) return;
+    // What undo needs to put deleted rows back: their cells, and each formula the delete changed for good.
+    const gone: Snapshot = {};
+    const mend: Record<string, { now: string; was: string }> = {};
+    if (count < 0)
+      for (const [key, cell] of Object.entries(cells)) {
+        const p = parseAddr(key)!;
+        if (p.r >= at && p.r < at - count) gone[key] = cell;
+        else {
+          const now = rowsMoved(rowsMoved(cell.input, at, count), at, -count);
+          if (now !== cell.input) mend[key] = { now, was: cell.input };
+        }
+      }
+    ownMove.current = moves.n + 1;
+    track({ kind: "rows", at, count, n: moves.n + 1, gone, mend }, count > 0 ? commands.insertRows(at + 1, count, moves.n) : commands.deleteRows(at + 1, -count, moves.n), redone);
     const r = Math.min(at, MAX_ROWS - 1);
     selectRange({ r1: r, c1: active.c, r2: count > 0 ? at + count - 1 : r, c2: active.c });
   }

@@ -683,16 +683,100 @@ export function movingRows(cells: Cells, at: number, count: number): { changes: 
         problem: `Row ${first + 1} has cells, and ${count} more row${count === 1 ? "" : "s"} would push them past row ${MAX_ROWS}, where the sheet ends. Clear them first, or insert fewer rows.`,
       };
   }
+  const what = count > 0 ? `insert ${count === 1 ? "the row" : "the rows"}` : `delete ${count === -1 ? "the row" : "the rows"}`;
   const next: Cells = {};
   for (const [key, cell] of Object.entries(cells)) {
     const p = parseAddr(key);
     if (!p || (count < 0 && p.r >= at && p.r < at - count)) continue;
-    next[addr(p.r >= at ? p.r + count : p.r, p.c)] = { ...cell, input: rowsMoved(cell.input, at, count) };
+    const input = rowsMoved(cell.input, at, count);
+    // A formula gets longer when its references do (B9 to B10, a deleted cell to #REF!): said here, as what stops the rows.
+    if (input.length > MAX_INPUT)
+      return { problem: `Can't ${what}: the formula in ${key} would grow to ${input.length} characters as its references move, and a cell holds at most ${MAX_INPUT}. Shorten that formula first.` };
+    next[addr(p.r >= at ? p.r + count : p.r, p.c)] = { ...cell, input };
   }
+  let total = 0;
+  for (const cell of Object.values(next)) total += cell.input.length;
+  if (total > MAX_CHARS)
+    return { problem: `Can't ${what}: with the formulas' references moved the sheet would hold ${total} characters, and it holds at most ${MAX_CHARS}. Clear some cells first.` };
   const changes: Changes = {};
   for (const key of new Set([...Object.keys(cells), ...Object.keys(next)])) if (!sameCell(cells[key], next[key])) changes[key] = asChange(next[key]);
   return { changes };
 }
+
+// --- Rows that moved --------------------------------------------------------------------------------------------
+//
+// A change names its cells by address, as its sender saw the sheet. Rows inserted, deleted or sorted meanwhile put
+// other cells at those addresses, so the sheet counts each such move (`n`) and keeps the last ones: a change says the
+// count it saw, and its addresses are moved with the rows, or it is refused when they can't be (the row is gone, its
+// rows were sorted, or the moves are too long ago).
+
+/** Rows inserted (count over 0) or deleted (under 0) at row `at` (from 0), or the rows `at` to `to` sorted. */
+export type RowMove = { at: number; count: number } | { at: number; to: number };
+/** How many row moves the sheet has had, and the last of them, oldest first. */
+export type Moves = { n: number; last: RowMove[] };
+const KEPT_MOVES = 64;
+
+/** Counts a move, in place. */
+export function noteMove(moves: Moves, move: RowMove) {
+  moves.n++;
+  moves.last.push(move);
+  if (moves.last.length > KEPT_MOVES) moves.last.shift();
+}
+
+/** The moves made since the sheet had had `seen` of them; undefined when that isn't known any more. */
+export function movesSince(moves: Moves, seen: unknown): RowMove[] | undefined {
+  if (typeof seen !== "number" || !Number.isInteger(seen)) return undefined;
+  const k = moves.n - seen;
+  return k < 0 || k > moves.last.length ? undefined : k ? moves.last.slice(-k) : [];
+}
+
+/** Where row `r` is after `since`; undefined when it was deleted, or sorted with others. */
+export function rowAfter(r: number, since: RowMove[]): number | undefined {
+  for (const m of since) {
+    if ("to" in m) {
+      if (r >= m.at && r <= m.to) return undefined;
+    } else if (r >= m.at) {
+      if (m.count < 0 && r < m.at - m.count) return undefined;
+      r += m.count;
+    }
+  }
+  return r < MAX_ROWS ? r : undefined;
+}
+
+/** A place between rows (rows go in before row `r`) after `since`: where a deleted row was, if it was. */
+export function pointAfter(r: number, since: RowMove[]): number {
+  for (const m of since) if (!("to" in m) && r >= m.at) r = m.count < 0 && r < m.at - m.count ? m.at : r + m.count;
+  return Math.min(r, MAX_ROWS - 1);
+}
+
+/** An address after `since`; undefined when its row can't be followed. Text that isn't an address comes back as it is. */
+export function addrAfter(key: string, since: RowMove[]): string | undefined {
+  const p = since.length ? parseAddr(key) : undefined;
+  if (!p) return key;
+  const r = rowAfter(p.r, since);
+  return r === undefined ? undefined : addr(r, p.c);
+}
+
+/** A range after `since`: its rows as one block still, else undefined. Whole columns stay whole. */
+export function rangeAfter(g: Range, since: RowMove[]): Range | undefined {
+  if (!since.length || (g.r1 === 0 && g.r2 === MAX_ROWS - 1)) return g;
+  const [r1, r2] = [rowAfter(g.r1, since), rowAfter(g.r2, since)];
+  return r1 === undefined || r2 === undefined || r2 - r1 !== g.r2 - g.r1 ? undefined : { ...g, r1, r2 };
+}
+
+/** The cells of a change or a snapshot, by their addresses after `since`; undefined when one can't be followed. */
+export function keysAfter<T>(byKey: Record<string, T>, since: RowMove[]): Record<string, T> | undefined {
+  if (!since.length) return byKey;
+  const out: Record<string, T> = {};
+  for (const [key, value] of Object.entries(byKey)) {
+    const to = addrAfter(key, since);
+    if (to === undefined) return undefined;
+    out[to] = value;
+  }
+  return out;
+}
+
+export const MOVED = "Rows were inserted, deleted or sorted while this change was on its way, so it wasn't made. Look at the sheet and make it again.";
 
 /** The cells a formula reads, as written: each reference a range (B3 is B3:B3). None for an input that isn't a formula, or can't be read. */
 export function references(input: string): Range[] {

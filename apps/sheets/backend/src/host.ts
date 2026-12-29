@@ -3,7 +3,7 @@
 // cell (Store); the state is what the page shows, read from there when the host is built and kept in step by each
 // command. What the formulas compute is sheet.ts's, which the page runs too, so an agent reads what people see.
 //
-//   State   { cells: { "B3": { input, bold?, format? } }, widths: { "B": 140 }, here }
+//   State   { cells: { "B3": { input, bold?, format? } }, widths: { "B": 140 }, moves: { n, last }, here }
 //   Tools   read { range? }          anyone on the file: each cell's input, its computed value and what it shows
 //           write { cells }          owner, editor: cells by address, each its input or { input, bold, format }
 //           clear { range }          owner, editor: empties the cells in a range, formatting too
@@ -43,7 +43,13 @@ import {
   MAX_ROWS,
   MAX_WIDTH,
   MIN_WIDTH,
+  MOVED,
+  movesSince,
   movingRows,
+  noteMove,
+  keysAfter,
+  pointAfter,
+  rangeAfter,
   parseAddr,
   parseRange,
   rangeText,
@@ -53,27 +59,36 @@ import {
   type Cell,
   type Cells,
   type Changes,
+  type Moves,
+  type RowMove,
   type Format,
   type Range,
   type Snapshot,
 } from "../../shared/sheet";
 
-export type State = { cells: Cells; widths: Record<string, number>; here: OpenIn[] };
+/** `moves`: the row moves the sheet has had (sheet.ts Moves), which every command that names cells says it saw. */
+export type State = { cells: Cells; widths: Record<string, number>; moves: Moves; here: OpenIn[] };
 export type Commands = {
-  /** Changes cells by address: each its input alone, or { input?, bold?, format? } (null format: none). */
-  write(changes: Changes | Record<string, unknown>, expected?: Snapshot): { changed: number };
-  clear(range: string): { cleared: number };
+  /**
+   * Changes cells by address: each its input alone, or { input?, bold?, format? } (null format: none). `seen`, here
+   * and in the commands below, is state.moves.n as the sender saw it: rows that moved since move its addresses too.
+   */
+  write(changes: Changes | Record<string, unknown>, expected: Snapshot | undefined, seen: number): { changed: number };
+  clear(range: string, seen: number): { cleared: number };
   /** Sorts the rows of `range` by `column` (its letter), smallest first or, `descending`, largest first. */
-  sort(range: string, column: string, descending?: boolean): { changed: number };
+  sort(range: string, column: string, descending: boolean, seen: number): { changed: number };
   /** Inserts `count` (default 1) empty rows before row `row` (from 1); the cells under it move down. */
-  insertRows(row: number, count?: number): { changed: number };
+  insertRows(row: number, count: number | undefined, seen: number): { changed: number };
   /** Deletes `count` (default 1) rows from row `row` (from 1); the cells under them move up. */
-  deleteRows(row: number, count?: number): { changed: number };
+  deleteRows(row: number, count: number | undefined, seen: number): { changed: number };
   setWidth(column: string, width: number): { width: number };
 };
 
 /** The most cells one read answers: past them, it answers whole rows up to there and where to read on (`next`). */
 const READ_CELLS = 2000;
+
+/** Cells changed times cells there are, past which a change is sent as the whole sheet (about 20 ms of a page's time). */
+const WHOLE_SHEET = 200_000;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
@@ -85,6 +100,16 @@ export class Store {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS cells (cell TEXT PRIMARY KEY, input TEXT NOT NULL, bold INTEGER NOT NULL DEFAULT 0, format TEXT)`);
     sql(`CREATE TABLE IF NOT EXISTS columns (col TEXT PRIMARY KEY, width INTEGER NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS moves (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL)`);
+  }
+
+  /** How many row moves the sheet has had: kept, so a change sent before the LiveWorker restarted is still told from one sent after. */
+  moves(): number {
+    return Number(this.#sql(`SELECT n FROM moves WHERE id = 1`)[0]?.n ?? 0);
+  }
+
+  setMoves(n: number) {
+    this.#sql(`INSERT INTO moves (id, n) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET n = excluded.n`, n);
   }
 
   cells(): Cells {
@@ -202,7 +227,7 @@ export function readCells(cells: Cells, range?: string) {
 }
 
 const SheetsHost = resource((file: SheetsFile) => {
-  const [state] = useStatewireState<State>(() => ({ cells: file.sheet.cells(), widths: file.sheet.widths(), here: [] }));
+  const [state] = useStatewireState<State>(() => ({ cells: file.sheet.cells(), widths: file.sheet.widths(), moves: { n: file.sheet.moves(), last: [] }, here: [] }));
   const [here] = useState(() => new Here((now) => void (state.here = now)));
   const changed = useMcpEvent({
     description: "Cells changed, on the page or by an agent: the range they're in, and how many.",
@@ -217,39 +242,73 @@ const SheetsHost = resource((file: SheetsFile) => {
     const { changes, problems } = checkChanges(state.cells, raw, expected);
     if (problems.length)
       reject(problems.length === 1 ? problems[0]! : `${problems.length} problems: ${problems.slice(0, 5).join(" ")}${problems.length > 5 ? " …" : ""}`, "invalid");
-    const done = applyChanges(state.cells, changes);
+    // A change of many cells goes to the pages as one new sheet, not cell by cell: a page applies each cell's change
+    // with a pass over all the cells it has, so thousands of them at once held every open page for seconds.
+    let done: Record<string, Cell | null>;
+    const count = Object.keys(changes).length;
+    if (count * (Object.keys(state.cells).length + count) > WHOLE_SHEET) {
+      const next = { ...state.cells };
+      done = applyChanges(next, changes);
+      state.cells = next;
+    } else done = applyChanges(state.cells, changes);
     for (const [key, cell] of Object.entries(done)) file.sheet.put(key, cell);
     const keys = Object.keys(done);
     if (keys.length) file.events.emit("changed", { range: rangeText(bounds(keys)!), count: keys.length }, ctx.caller);
     return keys.length;
   }
 
+  /** The row moves since the sender saw `seen` of them, or refused when they can't be told any more. */
+  const since = (seen: unknown): RowMove[] => movesSince(state.moves, seen) ?? reject(MOVED, "moved");
+  /** Counts a row move, for the pages and (the count) for after a restart. */
+  function moved(move: RowMove) {
+    noteMove(state.moves, move);
+    file.sheet.setMoves(state.moves.n);
+  }
+
   const commands = useStatewireCommands({
-    write(changes: Changes | Record<string, unknown>, expected?: Snapshot) {
-      return { changed: change(this, changes, expected) };
-    },
-    clear(range: string) {
+    write(changes: Changes | Record<string, unknown>, expected: Snapshot | undefined, seen: number) {
       mustWrite(this);
-      return { cleared: change(this, clearing(state.cells, rangeOf(range))) };
+      const s = since(seen);
+      const byKey = typeof changes === "object" && changes !== null && !Array.isArray(changes);
+      const now = byKey ? keysAfter(changes as Record<string, unknown>, s) : changes;
+      // A page that checks nothing leaves `expected` out, and the wire carries that as null between two arguments.
+      const expectedNow = expected ? keysAfter(expected, s) : undefined;
+      if (now === undefined || (expected && !expectedNow)) return reject(MOVED, "moved");
+      return { changed: change(this, now, expectedNow) };
     },
-    sort(range: string, column: string, descending?: boolean) {
+    clear(range: string, seen: number) {
       mustWrite(this);
-      const g = rangeOf(range);
+      const g = rangeAfter(rangeOf(range), since(seen)) ?? reject(MOVED, "moved");
+      return { cleared: change(this, clearing(state.cells, g)) };
+    },
+    sort(range: string, column: string, descending: boolean, seen: number) {
+      mustWrite(this);
+      const g = rangeAfter(rangeOf(range), since(seen)) ?? reject(MOVED, "moved");
       const col = typeof column === "string" && /^[A-Za-z]{1,3}$/.test(column) ? colIndex(column) : -1;
       if (col < g.c1 || col > g.c2) reject(`\`column\` is a column of the range, ${colName(g.c1)} to ${colName(g.c2)}, not ${JSON.stringify(column)}.`, "invalid");
-      return { changed: change(this, sorting(state.cells, g, col, descending === true)) };
+      const changed = change(this, sorting(state.cells, g, col, descending === true));
+      if (changed) moved({ at: g.r1, to: g.r2 });
+      return { changed };
     },
-    insertRows(row: number, count?: number) {
+    insertRows(row: number, count: number | undefined, seen: number) {
       mustWrite(this);
-      const moved = movingRows(state.cells, ...rowsOf(row, count, false));
-      if ("problem" in moved) return reject(moved.problem, "invalid");
-      return { changed: change(this, moved.changes) };
+      const [at, n] = rowsOf(row, count, false);
+      const to = pointAfter(at, since(seen));
+      const rows = movingRows(state.cells, to, n);
+      if ("problem" in rows) return reject(rows.problem, "invalid");
+      const changed = change(this, rows.changes);
+      if (changed) moved({ at: to, count: n });
+      return { changed };
     },
-    deleteRows(row: number, count?: number) {
+    deleteRows(row: number, count: number | undefined, seen: number) {
       mustWrite(this);
-      const moved = movingRows(state.cells, ...rowsOf(row, count, true));
-      if ("problem" in moved) return reject(moved.problem, "invalid");
-      return { changed: change(this, moved.changes) };
+      const [at, n] = rowsOf(row, count, true);
+      const g = rangeAfter({ r1: at, c1: 0, r2: at - n - 1, c2: 0 }, since(seen)) ?? reject(MOVED, "moved");
+      const rows = movingRows(state.cells, g.r1, n);
+      if ("problem" in rows) return reject(rows.problem, "invalid");
+      const changed = change(this, rows.changes);
+      if (changed) moved({ at: g.r1, count: n });
+      return { changed };
     },
     setWidth(column: string, width: number) {
       mustWrite(this);
@@ -282,24 +341,24 @@ const SheetsHost = resource((file: SheetsFile) => {
           },
           required: ["cells"],
         },
-        execute: ({ cells }, { caller }) => commands.as(caller).write(cells as Record<string, unknown>),
+        execute: ({ cells }, { caller }) => commands.as(caller).write(cells as Record<string, unknown>, undefined, state.moves.n),
       }),
       clear: tool({
         description: `Empties every cell in a range (${RANGE_HELP}): input, bold and format. Answers how many it cleared.`,
         parameters: { type: "object", properties: { range: { type: "string" } }, required: ["range"] },
         annotations: { destructiveHint: true, idempotentHint: true },
-        execute: ({ range }, { caller }) => commands.as(caller).clear(range),
+        execute: ({ range }, { caller }) => commands.as(caller).clear(range, state.moves.n),
       }),
       insert_rows: tool({
         description: `Inserts empty rows before row \`row\` (1 to ${MAX_ROWS}): \`count\` of them, 1 if left out. The cells from that row down move down, and every formula's references follow the cells they name, as in other spreadsheets. Refused if it would push cells past row ${MAX_ROWS}. Answers how many cells changed.`,
         parameters: { type: "object", properties: { row: { type: "integer" }, count: { type: "integer" } }, required: ["row"] },
-        execute: ({ row, count }, { caller }) => commands.as(caller).insertRows(row, count),
+        execute: ({ row, count }, { caller }) => commands.as(caller).insertRows(row, count, state.moves.n),
       }),
       delete_rows: tool({
         description: `Deletes \`count\` rows (1 if left out) from row \`row\`, their cells with them; the cells under them move up. A formula's reference to a deleted cell becomes #REF!, and a range loses the rows deleted. Answers how many cells changed.`,
         parameters: { type: "object", properties: { row: { type: "integer" }, count: { type: "integer" } }, required: ["row"] },
         annotations: { destructiveHint: true },
-        execute: ({ row, count }, { caller }) => commands.as(caller).deleteRows(row, count),
+        execute: ({ row, count }, { caller }) => commands.as(caller).deleteRows(row, count, state.moves.n),
       }),
     },
     events: { changed },
