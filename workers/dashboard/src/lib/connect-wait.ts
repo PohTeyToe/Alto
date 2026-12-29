@@ -1,6 +1,6 @@
 // "Connect <host>" for a host the browser kept out (dbat.ts reachHost): how long the shell waits for its broker after.
 // And the trip to a host's DBAT sign-in and back (dbat.ts connectHost, connectAddedHost): what the tab keeps for it.
-import { webOrigin } from "./web-origin.ts";
+import { webOrigin } from "../../../../packages/protocol/src/web-origin.ts";
 
 /**
  * What the broker said once Continue's step is done: `signedIn` resolves when it went (true: the broker is framed

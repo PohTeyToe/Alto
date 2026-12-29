@@ -13,7 +13,7 @@
 // An app asks the broker itself, window to window, on the host's origin exactly; the token comes back the same way. This
 // page never sees an app's token. The broker's answer to this page's own ask is a token for the site, which this page
 // drops: nothing takes one yet.
-import { webOrigin } from "../../../workers/dashboard/src/lib/web-origin.ts";
+import { webOrigin } from "../../protocol/src/web-origin.ts";
 
 export interface DbatBrokerOptions {
   /** The person's Alto host: its origin (it serves /.well-known/openid-configuration). */

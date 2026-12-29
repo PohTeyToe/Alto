@@ -27,7 +27,7 @@
 import { parseDid } from "../../packages/app-bundle/src/swbn/identity.ts";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model.ts";
 import { isPlatformHost, isPublicHost } from "../../packages/app-bundle/src/swbn/identity.ts";
-import { loopback } from "../dashboard/src/lib/web-origin.ts";
+import { loopback } from "../../packages/protocol/src/web-origin.ts";
 
 /** How long a sign-in waits for its code, from its start. */
 export const OAUTH_FLOW_MS = 10 * 60_000;

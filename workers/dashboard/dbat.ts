@@ -25,7 +25,7 @@ import { cleanText, shownName } from "./src/lib/shown-name";
 import { CLICK_ARMING_SCRIPT } from "./src/lib/click-arming";
 import { isChain, parseDid, provesOrigin } from "../../packages/app-bundle/src/swbn/identity";
 import { isGuestApp } from "./src/lib/guest";
-import { loopback, webOrigin } from "./src/lib/web-origin";
+import { loopback, webOrigin } from "../../packages/protocol/src/web-origin";
 import { guestCookie, type GuestCloud } from "./guest";
 import { BROKER_RENEW_MS, parseBrokerCookie, parseRefreshCookie, sidTag, type MintResult, type Requester } from "../cloud/dbat-record";
 
