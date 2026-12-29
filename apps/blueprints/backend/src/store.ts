@@ -73,19 +73,7 @@ export class Store {
   constructor(sql: Sql, told: (change: Change) => void = () => {}) {
     this.#sql = sql;
     this.#told = told;
-    this.#proposals = new Proposals(sql, {
-      get: (id) => this.get(id),
-      versionText: (id, version) => this.versionText(id, version),
-      constraint: (id) => this.constraint(id),
-      proposal: (id) => this.proposal(id),
-      notes: (id) => this.notes(id),
-      landing: (p) => this.landing(p),
-      countBlueprints: () => this.#count(),
-      room: (table) => this.room(table),
-      writeVersion: (id, kind, text, made, now) => this.#version(id, kind, text, made, now),
-      writeConstraint: (blueprint, target, text, now) => this.#constrain(blueprint, target, text, now),
-      record: (kind, blueprint, proposal, data, at) => this.record(kind, blueprint, proposal, data, at),
-    });
+    this.#proposals = new Proposals(this, sql);
     initSchema(sql, (proposal, text, _reason, now) => {
       this.#proposals.applyEdit(proposal, text, proposal.by, "edited", now);
     });
@@ -275,7 +263,7 @@ export class Store {
     if (existing && text === existing.text) refuse(400, "no-change", "That is the constraint as it is.");
     if (target === undefined && this.constraints(blueprint).length >= MAX_CONSTRAINTS) refuse(507, "full", `A blueprint has at most ${MAX_CONSTRAINTS} constraints.`);
     if (o.owner) {
-      const constraint = this.#constrain(blueprint, target, text, now);
+      const constraint = this.writeConstraint(blueprint, target, text, now);
       this.record("constrained", blueprint, 0, { constraint: constraint?.id ?? target, rule: text, ...(remove && { removed: true }) }, now);
       return constraint ? { constraint } : {};
     }
@@ -297,7 +285,7 @@ export class Store {
     if (o.version !== undefined && o.version !== null && Number(o.version) !== bp.version) refuse(409, "changed", `Version ${bp.version} came in while you had this open: look at it first.`);
     if (o.owner) {
       const reason = typeof o.reason === "string" && o.reason.trim() ? reasonOf(o.reason) : "Removed";
-      const version = this.#version(id, bp.kind, "", { by: o.by, reason }, now);
+      const version = this.version(id, bp.kind, "", { by: o.by, reason }, now);
       this.#proposals.closeOpen(id, o.by, now);
       this.record("removed", id, 0, { title: bp.title, version, by: o.by }, now);
       return { version };
@@ -315,7 +303,7 @@ export class Store {
     if (bp.text) refuse(409, "not-removed", `${id} isn't removed.`);
     const last = this.#sql(`SELECT version, text FROM versions WHERE blueprint = ? AND text != '' ORDER BY version DESC LIMIT 1`, id)[0] ?? refuse(409, "no-text", `${id} has no version to restore.`);
     const from = Number(last.version);
-    const version = this.#version(id, bp.kind, String(last.text), { by, reason: `Restored version ${from}` }, now);
+    const version = this.version(id, bp.kind, String(last.text), { by, reason: `Restored version ${from}` }, now);
     this.record("restored", id, 0, { title: bp.title, version, from, by }, now);
     return { version };
   }
@@ -338,7 +326,9 @@ export class Store {
     return garden as Garden;
   }
 
-  #count = () => Number(this.#sql(`SELECT count(*) AS n FROM blueprints`)[0]?.n ?? 0);
+  count(): number {
+    return Number(this.#sql(`SELECT count(*) AS n FROM blueprints`)[0]?.n ?? 0);
+  }
 
   /** Refuses a writer's next row of `table` once the file keeps MAX_ROWS of them. */
   room(table: keyof typeof MAX_ROWS) {
@@ -347,7 +337,7 @@ export class Store {
   }
 
   /** `text` as the blueprint's next version (or its first; "" removes it). Its number. */
-  #version(id: string, kind: Kind, text: string, made: { proposal?: number; by: string; reason: string }, now: number): number {
+  version(id: string, kind: Kind, text: string, made: { proposal?: number; by: string; reason: string }, now: number): number {
     const bp = this.get(id);
     const title = titleOf(text) ?? bp?.title ?? refuse(409, "no-title", 'The text would have no title (a "# " line).');
     const version = (bp?.version ?? 0) + 1;
@@ -358,7 +348,7 @@ export class Store {
   }
 
   /** A constraint made (no `target`), changed, or removed (an empty `text`): what it is after, if it still is. */
-  #constrain(blueprint: string, target: number | undefined, text: string, now: number): Constraint | undefined {
+  writeConstraint(blueprint: string, target: number | undefined, text: string, now: number): Constraint | undefined {
     if (target === undefined) {
       const [r] = this.#sql(`INSERT INTO constraints (blueprint, text, created, updated) VALUES (?, ?, ?, ?) RETURNING *`, blueprint, text, now, now);
       return constraintOf(r!);

@@ -3,6 +3,7 @@
 import { notDone } from "alto-ui/as-seen";
 import { merge3 } from "./diff";
 import { KINDS, proposalOf, type Blueprint, type Change, type Constraint, type Kind, type Note, type Of, type Proposal, type Sql } from "./schema";
+import type { Store } from "./store";
 import { ID, idOf, noteOf, reasonOf, refuse, ruleOf, textOf, titleOf } from "./validate";
 
 /** Technical caps, so a runaway agent can't fill the file. A blueprint is meant to be short; this is far past that. */
@@ -14,27 +15,13 @@ const MAX_OPEN = 20;
 const noBase = (bp: Blueprint): string =>
   notDone({ what: bp.id, named: undefined, now: bp.version, by: "version", text: bp.text, why: `${bp.id} is there already, and this names no version it was written from (base).` });
 
-export interface ProposalHost {
-  get(id: string): Blueprint | undefined;
-  versionText(id: string, version: number): string | undefined;
-  constraint(id: number): Constraint | undefined;
-  proposal(id: number): Proposal | undefined;
-  notes(proposal: number): Note[];
-  landing(p: Proposal): { baseText: string; currentText: string; current: number; merged: string | null };
-  countBlueprints(): number;
-  room(table: "proposals" | "notes" | "reviews"): void;
-  writeVersion(id: string, kind: Kind, text: string, made: { proposal?: number; by: string; reason: string }, now: number): number;
-  writeConstraint(blueprint: string, target: number | undefined, text: string, now: number): Constraint | undefined;
-  record(kind: Change["kind"], blueprint: string, proposal: number, data: Record<string, unknown>, at?: number): void;
-}
-
 export class Proposals {
+  readonly #store: Store;
   readonly #sql: Sql;
-  readonly #host: ProposalHost;
 
-  constructor(sql: Sql, host: ProposalHost) {
+  constructor(store: Store, sql: Sql) {
+    this.#store = store;
     this.#sql = sql;
-    this.#host = host;
   }
 
   /**
@@ -50,7 +37,7 @@ export class Proposals {
     const title = titleOf(text) ?? refuse(400, "no-title", 'A blueprint starts with its title, a "# " line.');
     const id = typeof o.blueprint === "string" && o.blueprint.trim() ? o.blueprint.trim().toLowerCase() : idOf(title);
     if (!ID.test(id)) refuse(400, "bad-id", "A blueprint's id is lowercase letters, digits and dashes, up to 40 (harvest, alto-cloud).");
-    const bp = this.#host.get(id);
+    const bp = this.#store.get(id);
     // An id made from a new title that another blueprint has (long titles cut at 40, punctuation dropped): never an edit of it.
     if (bp && !(typeof o.blueprint === "string" && o.blueprint.trim()) && (titleOf(bp.text) ?? bp.title) !== title) refuse(409, "id-taken", `${id} is "${bp.title}", another blueprint. To edit it, name it (blueprint: ${id}); for a new one, give it an id of its own.`);
     if (bp && !bp.text) refuse(409, "removed", `${id} was removed in version ${bp.version}, and its versions stay in its history. Simon can restore it there; a new blueprint takes another id.`);
@@ -61,14 +48,14 @@ export class Proposals {
     const base = Number(o.base ?? 0);
     if (!bp && base !== 0) refuse(404, "not-found", `There is no blueprint ${id} yet: send it whole, with base 0.`);
     if (!Number.isSafeInteger(base) || base < 0 || base > (bp?.version ?? 0)) refuse(400, "bad-base", `base is the version of ${id} you wrote this from, as you read it with its text.`);
-    if (!bp && this.#host.countBlueprints() >= MAX_BLUEPRINTS) refuse(507, "full", `This file holds at most ${MAX_BLUEPRINTS} blueprints.`);
-    if (this.#host.versionText(id, base) === text) refuse(400, "no-change", `That is ${id} as it is${base ? ` in version ${base}` : ""}: nothing would change.`);
+    if (!bp && this.#store.count() >= MAX_BLUEPRINTS) refuse(507, "full", `This file holds at most ${MAX_BLUEPRINTS} blueprints.`);
+    if (this.#store.versionText(id, base) === text) refuse(400, "no-change", `That is ${id} as it is${base ? ` in version ${base}` : ""}: nothing would change.`);
     if (kind === "spec") {
       const current = bp?.text ?? "";
-      const merged = !bp || base === bp.version ? text : merge3(this.#host.versionText(id, base) ?? "", current, text);
+      const merged = !bp || base === bp.version ? text : merge3(this.#store.versionText(id, base) ?? "", current, text);
       if (merged === null) refuse(409, "conflict", `This was written against version ${base}, and a newer version changed the same lines. Read it again, then edit against the version you read.`);
       if (merged === current) refuse(400, "no-change", `${id} already says that: nothing would change.`);
-      this.#host.room("proposals");
+      this.#store.room("proposals");
       const [row] = this.#sql(
         `INSERT INTO proposals (blueprint, kind, edit, base, text, reason, by, via, status, revision, created, updated) VALUES (?, ?, 1, ?, ?, ?, ?, ?, 'applied', 1, ?, ?) RETURNING *`,
         id,
@@ -97,18 +84,18 @@ export class Proposals {
     if (p.kind === "constraint") {
       const rule = ruleOf(o.text);
       if (rule === p.text) refuse(400, "no-change", "That is the proposal's rule already.");
-      return this.#revised(p, { text: rule, reason, base: 0, by: o.by }, { title: this.#host.get(p.blueprint)?.title ?? p.blueprint, constraint: p.target ?? null, rule }, now);
+      return this.#revised(p, { text: rule, reason, base: 0, by: o.by }, { title: this.#store.get(p.blueprint)?.title ?? p.blueprint, constraint: p.target ?? null, rule }, now);
     }
     if (!p.text) refuse(409, "removal", "A removal has no text to revise: reply to the owner's comment, or withdraw it.");
     const text = textOf(o.text);
     const title = titleOf(text) ?? refuse(400, "no-title", 'A blueprint starts with its title, a "# " line.');
-    const bp = this.#host.get(p.blueprint);
+    const bp = this.#store.get(p.blueprint);
     const current = bp?.version ?? 0;
     if (p.edit) {
       if (o.base === undefined || o.base === null) refuse(409, "no-base", noBase(bp!));
       const base = Number(o.base);
       if (!Number.isSafeInteger(base) || base < 1 || base > current) refuse(400, "bad-base", `base is the version of ${p.blueprint} you wrote this from, as you read it with its text.`);
-      const merged = base === current ? text : merge3(this.#host.versionText(p.blueprint, base) ?? "", bp!.text, text);
+      const merged = base === current ? text : merge3(this.#store.versionText(p.blueprint, base) ?? "", bp!.text, text);
       if (merged === null) refuse(409, "conflict", `This was written against version ${base}, and a newer version changed the same lines. Read it again, then revise against the version you read.`);
       if (merged === bp!.text) refuse(400, "no-change", `${p.blueprint} already says that. If nothing should change, reply to the owner's comment instead.`);
       const [row] = this.#sql(`UPDATE proposals SET text = ?, reason = ?, base = ?, status = 'applied', revision = revision + 1, updated = ? WHERE id = ? RETURNING *`, merged, reason, current, now, id);
@@ -123,10 +110,10 @@ export class Proposals {
   /** Its author answers in words; its text stays. A returned change is answered: pending again, or applied again. */
   reply(id: number, o: { text: unknown; by: string }): Note {
     const now = Date.now();
-    const p = this.#host.proposal(id) ?? refuse(404, "not-found", "No such change.");
+    const p = this.#store.proposal(id) ?? refuse(404, "not-found", "No such change.");
     if (p.status !== "pending" && p.status !== "returned" && p.status !== "applied") refuse(409, "closed", `This proposal is ${p.status}.`);
     const text = noteOf(o.text, "reply");
-    this.#host.room("notes");
+    this.#store.room("notes");
     const note = this.#note(id, "agent", o.by, "reply", text, p.revision, now);
     const status = p.status === "returned" ? (p.edit ? "applied" : "pending") : p.status;
     const [row] = this.#sql(`UPDATE proposals SET status = ?, updated = ? WHERE id = ? RETURNING *`, status, now, id);
@@ -138,8 +125,8 @@ export class Proposals {
   withdraw(id: number, by: string): Proposal {
     const now = Date.now();
     // A repeat by the one who withdrew it (an answer lost on the way, say) answers as the first did: MCP's withdraw is idempotent.
-    const was = this.#host.proposal(id);
-    if (was?.status === "withdrawn" && this.#host.notes(id).filter((n) => n.kind === "withdrawn").at(-1)?.by === by) return was;
+    const was = this.#store.proposal(id);
+    if (was?.status === "withdrawn" && this.#store.notes(id).filter((n) => n.kind === "withdrawn").at(-1)?.by === by) return was;
     const p = this.#openOne(id);
     if (p.edit) refuse(409, "applied", "This edit is applied already: revise it, or reply to the owner's comment.");
     const [row] = this.#sql(`UPDATE proposals SET status = 'withdrawn', decided = ?, updated = ? WHERE id = ? RETURNING *`, now, now, id);
@@ -156,19 +143,19 @@ export class Proposals {
    */
   acknowledge(id: number, revision: unknown, by: string, seen: { current?: unknown; rule?: unknown } = {}): { proposal: Proposal; version?: number; constraint?: Constraint } {
     const now = Date.now();
-    const p = this.#host.proposal(id) ?? refuse(404, "not-found", "No such proposal.");
+    const p = this.#store.proposal(id) ?? refuse(404, "not-found", "No such proposal.");
     if (p.edit) {
       if (p.status !== "applied") refuse(409, "not-waiting", p.status === "returned" ? "This edit went back to its author with your comment: it waits for their answer." : `This edit is ${p.status === "acknowledged" ? "looked at already" : p.status}.`);
       this.#sameRevision(p, revision);
       const [row] = this.#sql(`UPDATE proposals SET status = 'acknowledged', decided = ?, updated = ? WHERE id = ? RETURNING *`, now, now, id);
       const done = proposalOf(row!);
       this.#note(id, "owner", by, "acknowledged", undefined, p.revision, now);
-      this.#change("acknowledged", done, { title: titleOf(done.text) ?? this.#host.get(p.blueprint)?.title, version: done.version, edit: true }, now);
+      this.#change("acknowledged", done, { title: titleOf(done.text) ?? this.#store.get(p.blueprint)?.title, version: done.version, edit: true }, now);
       return { proposal: done, version: done.version };
     }
     if (p.status !== "pending") refuse(409, "not-pending", p.status === "returned" ? "This one went back to its author: it waits for their answer." : `This proposal is ${p.status} already.`);
     this.#sameRevision(p, revision);
-    const { merged, current, currentText } = this.#host.landing(p);
+    const { merged, current, currentText } = this.#store.landing(p);
     // Read landing on another version (or rule) than there is now: what he saw isn't what it would do.
     const moved = p.kind === "constraint" ? typeof seen.rule === "string" && seen.rule !== currentText : seen.current !== undefined && seen.current !== null && Number(seen.current) !== current;
     if (moved) refuse(409, "moved", p.kind === "constraint" ? "That constraint changed since you read it. Read it again." : `${p.blueprint} is at version ${current} now, newer than the one you read this against: read it again.`);
@@ -176,19 +163,19 @@ export class Proposals {
       refuse(
         409,
         "conflict",
-        p.kind === "constraint" ? "The constraint it changes is gone: reject it, or comment to send it back." : !this.#host.get(p.blueprint)?.text && this.#host.get(p.blueprint) ? `${p.blueprint} was removed: reject this one.` : `This was written against version ${p.base}, and version ${current} changed the same lines. Comment to send it back for a rewrite.`,
+        p.kind === "constraint" ? "The constraint it changes is gone: reject it, or comment to send it back." : !this.#store.get(p.blueprint)?.text && this.#store.get(p.blueprint) ? `${p.blueprint} was removed: reject this one.` : `This was written against version ${p.base}, and version ${current} changed the same lines. Comment to send it back for a rewrite.`,
       );
     const [row] = this.#sql(`UPDATE proposals SET status = 'acknowledged', decided = ?, updated = ? WHERE id = ? RETURNING *`, now, now, id);
     let done = proposalOf(row!);
     this.#note(id, "owner", by, "acknowledged", undefined, p.revision, now);
     if (p.kind === "constraint") {
       // The rule it replaces, kept with it: its diff says what changed after the rule is gone.
-      if (p.target !== undefined) done = proposalOf(this.#sql(`UPDATE proposals SET was = ? WHERE id = ? RETURNING *`, this.#host.constraint(p.target)?.text ?? "", id)[0]!);
-      const constraint = this.#host.writeConstraint(p.blueprint, p.target, p.text, now);
-      this.#change("acknowledged", done, { title: this.#host.get(p.blueprint)?.title, constraint: constraint?.id ?? p.target, rule: p.text }, now);
+      if (p.target !== undefined) done = proposalOf(this.#sql(`UPDATE proposals SET was = ? WHERE id = ? RETURNING *`, this.#store.constraint(p.target)?.text ?? "", id)[0]!);
+      const constraint = this.#store.writeConstraint(p.blueprint, p.target, p.text, now);
+      this.#change("acknowledged", done, { title: this.#store.get(p.blueprint)?.title, constraint: constraint?.id ?? p.target, rule: p.text }, now);
       return { proposal: done, ...(constraint && { constraint }) };
     }
-    const title = this.#host.get(p.blueprint)?.title;
+    const title = this.#store.get(p.blueprint)?.title;
     done = this.#apply(done, merged as string, now);
     if (!merged) this.closeOpen(p.blueprint, by, now, id);
     this.#change("acknowledged", done, { title: titleOf(merged as string) ?? title, version: done.version, ...(!merged && { removed: true }) }, now);
@@ -212,7 +199,7 @@ export class Proposals {
   /** Simon's comment on a proposal or an edit: it goes back to whoever made it, to answer. */
   comment(id: number, o: { revision?: unknown; text: unknown; by: string }): Proposal {
     const now = Date.now();
-    const p = this.#host.proposal(id) ?? refuse(404, "not-found", "No such change.");
+    const p = this.#store.proposal(id) ?? refuse(404, "not-found", "No such change.");
     if (p.status !== "pending" && p.status !== "returned" && p.status !== "applied") refuse(409, "closed", `This proposal is ${p.status}.`);
     if (o.revision !== undefined) this.#sameRevision(p, o.revision);
     const text = noteOf(o.text, "comment");
@@ -230,7 +217,7 @@ export class Proposals {
       const [same] = this.#sql(`SELECT id FROM proposals WHERE blueprint = ? AND status IN ('pending', 'returned') AND text = ?`, o.blueprint, o.text);
       if (same) refuse(409, "duplicate", `#${same.id} proposes that text already: it waits for the owner.`);
     }
-    this.#host.room("proposals");
+    this.#store.room("proposals");
     const [row] = this.#sql(
       `INSERT INTO proposals (blueprint, kind, edit, target, base, text, reason, by, via, status, revision, created, updated) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?) RETURNING *`,
       o.blueprint,
@@ -289,13 +276,13 @@ export class Proposals {
 
   /** `text` as the blueprint's next version, made by `p`; `p` as it is after. */
   #apply(p: Proposal, text: string, now: number): Proposal {
-    const version = this.#host.writeVersion(p.blueprint, p.kind === "constraint" ? "spec" : p.kind, text, { proposal: p.id, by: p.by, reason: p.reason }, now);
+    const version = this.#store.version(p.blueprint, p.kind === "constraint" ? "spec" : p.kind, text, { proposal: p.id, by: p.by, reason: p.reason }, now);
     const [row] = this.#sql(`UPDATE proposals SET version = ? WHERE id = ? RETURNING *`, version, p.id);
     return proposalOf(row!);
   }
 
   #openOne(id: number): Proposal {
-    const p = this.#host.proposal(id) ?? refuse(404, "not-found", "No such change.");
+    const p = this.#store.proposal(id) ?? refuse(404, "not-found", "No such change.");
     if (p.status !== "pending" && p.status !== "returned") refuse(409, "closed", p.status === "applied" ? "This edit is applied: edit the blueprint again." : `This proposal is ${p.status}.`);
     return p;
   }
@@ -311,6 +298,6 @@ export class Proposals {
   }
 
   #change(kind: Change["kind"], p: Proposal, extra: Record<string, unknown>, at: number) {
-    this.#host.record(kind, p.blueprint, p.id, { reason: p.reason, by: p.by, status: p.status, revision: p.revision, base: p.base, of: p.kind, ...(p.edit && { edit: true }), ...extra }, at);
+    this.#store.record(kind, p.blueprint, p.id, { reason: p.reason, by: p.by, status: p.status, revision: p.revision, base: p.base, of: p.kind, ...(p.edit && { edit: true }), ...extra }, at);
   }
 }
