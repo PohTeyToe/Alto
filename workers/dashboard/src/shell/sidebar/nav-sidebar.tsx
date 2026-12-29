@@ -156,7 +156,7 @@ export function NavToggle({ nav: { phone, open, peek, onRest, sheet, toggle } }:
 // A section's chevron shows while the section is folded, and while the pointer is on it or the keys are on its name.
 const quietChevrons = "can-hover:[&_.sidebar-section:not(:hover)>.sidebar-label>[aria-expanded=true]:not(:focus-visible)>svg]:opacity-0 [&_.sidebar-label>button>svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1),opacity_120ms_ease-out]";
 // The kit's sidebar (alto-ui/kit/sidebar.css) in the shell: its type, its hairline, and the shell's own icons and faces at the kit's sizes. A section's button that has its blue dot (a filter is set) shows without the pointer, so the dot is seen.
-const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-name>span]:overflow-visible! [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-end_button:focus-visible]:outline-none! [&_.sidebar-end_button:focus-visible]:bg-kit-hover [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
+const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-end_button:focus-visible]:outline-none! [&_.sidebar-end_button:focus-visible]:bg-kit-hover [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
 
 /** Whether the sidebar is there, open or floating, or on a phone the menu that is it, for a page that has the person in its corner: its foot has them then. */
 export const NavOpen = createContext(false);
@@ -239,8 +239,7 @@ function NavMenu({ onHome, onClose, onNew, onPage }: { onHome: boolean; onClose:
   const to = (href: string, go: () => void = () => void navigate(href)) => ({
     href,
     onClick: (e: MouseEvent) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
+      if (!plain(e)) return;
       onClose();
       go();
     },
@@ -339,8 +338,7 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
   const to = (href: string, go: () => void = () => void navigate(href)) => ({
     href,
     onClick: (e: MouseEvent) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
+      if (!plain(e)) return;
       picked.current = e.detail > 0 && !("pointerType" in e.nativeEvent && e.nativeEvent.pointerType === "touch") ? e.currentTarget : null;
       go();
     },
@@ -670,8 +668,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
   const to = (href: string) => ({
     href,
     onClick: (e: MouseEvent) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
+      if (!plain(e)) return;
       navigate(href);
     },
   });
