@@ -41,6 +41,7 @@ import {
   boxDatabaseFile,
   boxEndsShort,
   checkPages,
+  hasWalHeader,
   headerOf,
   isRetryableScheduleReadError,
   isWalDatabase,
@@ -259,7 +260,10 @@ const schedulesIn = (
 
 /** A file's host SQLite. In its journal mode a commit can be undone by a power cut unless the folder is synced too (EXTRA). */
 function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
-  if (existsSync(path) && !rollsBack(path)) checkPages(path);
+  if (existsSync(path)) {
+    const header = rollsBack(path) ? headerOf(path) : checkPages(path);
+    if (hasWalHeader(header)) checkWalAccess(path);
+  }
   const db = new DatabaseSync(pathToFileURL(path), { timeout: timeoutMs });
   try {
     db.exec("PRAGMA synchronous = EXTRA");
@@ -271,12 +275,15 @@ function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
   }
 }
 
-/** SQLite can read existing WAL files read-only. It needs to write the directory to create a missing one. */
-function checkWalAccess(path: string, code: number) {
+/** SQLite can read existing WAL files read-only. Even a read creates missing ones with the database's mode. */
+function checkWalAccess(path: string, code?: number) {
   const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
   const shm = lstatSync(`${path}-shm`, { throwIfNoEntry: false });
   if ((wal && !wal.isFile()) || (shm && !shm.isFile())) return;
-  if (code === SQLITE_CANTOPEN && wal) {
+  if (code === undefined) {
+    // A new -wal or -shm would stay read-only after write access to the database returns.
+    if (!wal || !shm) accessSync(path, constants.W_OK);
+  } else if (code === SQLITE_CANTOPEN && wal) {
     accessSync(`${path}-wal`, constants.R_OK);
     if (shm) accessSync(`${path}-shm`, constants.R_OK);
     else accessSync(dirname(path), constants.W_OK);

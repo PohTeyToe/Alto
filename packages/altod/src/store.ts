@@ -208,7 +208,7 @@ function pageSizeOf(header: Buffer | undefined): number | undefined {
  * lost pages with zeroes up to a whole one, and nothing would tell the damage any more. Only for altod's own databases:
  * it reads the -wal whole, at once. A box's app writes its own: boxEndsShort.
  */
-function endsShort(path: string, pageSize = pageSizeOf(headerOf(path))): boolean {
+function endsShort(path: string, pageSize: number | undefined): boolean {
   const first = pageSize && shortPage(path, pageSize);
   if (!first) return false;
   const wal = existsSync(`${path}-wal`) ? readFileSync(`${path}-wal`) : Buffer.alloc(0);
@@ -226,9 +226,12 @@ const hasSqliteHeader = (header: Buffer) =>
   header.toString("latin1", 0, 16) === "SQLite format 3\0";
 
 /** A clean close can remove both sidecars. The database still says it reads and writes in WAL mode. */
+export function hasWalHeader(header: Buffer | undefined): boolean {
+  return header?.[18] === 2 && header[19] === 2 && hasSqliteHeader(header);
+}
+
 export function isWalDatabase(path: string): boolean {
-  const db = mainPages(path, false);
-  return !!db && hasSqliteHeader(db.header) && db.header[18] === 2 && db.header[19] === 2;
+  return hasWalHeader(mainPages(path, false)?.header);
 }
 
 /** Before taking a slot, leave any possible rollback or WAL recovery to the normal open checks. */
@@ -425,10 +428,13 @@ export const shortPageError = (path: string) =>
     `${JSON.stringify(path)} ends partway through a page. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
   );
 
-/** Refuses a database that ends short (endsShort). `db`: it is open there, and its first read rolls a -journal back. */
-export function checkPages(path: string, db?: DatabaseSync): void {
+/** Before open, return the checked header. Once open, SQLite's first read rolls a -journal back. */
+export function checkPages(path: string, db?: DatabaseSync): Buffer | undefined {
+  const header = db ? undefined : headerOf(path);
   const opened = db?.prepare("SELECT page_size FROM pragma_page_size, pragma_schema_version").get();
-  if (endsShort(path, opened?.page_size as number | undefined)) throw shortPageError(path);
+  const pageSize = (opened?.page_size as number | undefined) ?? pageSizeOf(header);
+  if (endsShort(path, pageSize)) throw shortPageError(path);
+  return header;
 }
 
 /**
