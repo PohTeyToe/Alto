@@ -40,8 +40,8 @@ import {
   boxDatabaseBytes,
   boxDatabaseFile,
   boxEndsShort,
+  checkBeforeOpen,
   checkPages,
-  hasWalHeader,
   headerOf,
   isRetryableScheduleReadError,
   isWalDatabase,
@@ -52,6 +52,7 @@ import {
   shortWithoutRecovery,
   transaction,
   walIndex,
+  walSidecars,
   type FileRow,
   type Store,
 } from "./store.ts";
@@ -261,10 +262,7 @@ const schedulesIn = (
 
 /** A file's host SQLite. In its journal mode a commit can be undone by a power cut unless the folder is synced too (EXTRA). */
 function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
-  if (existsSync(path)) {
-    const header = rollsBack(path) ? headerOf(path) : checkPages(path);
-    if (hasWalHeader(header)) checkWalAccess(path);
-  }
+  if (existsSync(path)) checkBeforeOpen(path);
   const db = new DatabaseSync(pathToFileURL(path), { timeout: timeoutMs });
   try {
     db.exec("PRAGMA synchronous = EXTRA");
@@ -277,15 +275,11 @@ function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
 }
 
 /** Check WAL permissions and report whether even a read needs to create a sidecar. */
-function checkWalAccess(path: string, code?: number): boolean {
-  const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
-  const shm = lstatSync(`${path}-shm`, { throwIfNoEntry: false });
-  if ((wal && !wal.isFile()) || (shm && !shm.isFile())) return false;
-  const missing = !wal || !shm;
-  if (code === undefined) {
-    // A new -wal or -shm would stay read-only after write access to the database returns.
-    if (missing) accessSync(path, constants.W_OK);
-  } else if (code === SQLITE_CANTOPEN && wal) {
+function checkWalAccess(path: string, code: number): boolean {
+  const sidecars = walSidecars(path);
+  if (!sidecars) return false;
+  const { wal, shm, missing } = sidecars;
+  if (code === SQLITE_CANTOPEN && wal) {
     accessSync(`${path}-wal`, constants.R_OK);
     if (shm) accessSync(`${path}-shm`, constants.R_OK);
     else accessSync(dirname(path), constants.W_OK);

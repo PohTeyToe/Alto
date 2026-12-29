@@ -1,7 +1,20 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
 import { randomUUID } from "node:crypto";
-import { constants as fsConstants, closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  constants as fsConstants,
+  accessSync,
+  closeSync,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { open } from "node:fs/promises";
 import { constants } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -234,12 +247,20 @@ const hasSqliteHeader = (header: Buffer) =>
   header.toString("latin1", 0, 16) === "SQLite format 3\0";
 
 /** A clean close can remove both sidecars. The database still says it reads and writes in WAL mode. */
-export function hasWalHeader(header: Buffer | undefined): boolean {
+function hasWalHeader(header: Buffer | undefined): boolean {
   return header?.[18] === 2 && header[19] === 2 && hasSqliteHeader(header);
 }
 
 export function isWalDatabase(path: string): boolean {
   return hasWalHeader(mainPages(path, false)?.header);
+}
+
+/** Leave a non-file at either name to SQLite to report. */
+export function walSidecars(path: string) {
+  const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
+  const shm = lstatSync(`${path}-shm`, { throwIfNoEntry: false });
+  if ((wal && !wal.isFile()) || (shm && !shm.isFile())) return;
+  return { wal, shm, missing: !wal || !shm };
 }
 
 /** Before taking a slot, leave any possible rollback or WAL recovery to the normal open checks. */
@@ -445,6 +466,12 @@ export function checkPages(path: string, db?: DatabaseSync): Buffer | undefined 
   return header;
 }
 
+export function checkBeforeOpen(path: string): void {
+  const header = rollsBack(path) ? headerOf(path) : checkPages(path);
+  // Even a read can create a -wal or -shm that stays read-only after write access to the database returns.
+  if (hasWalHeader(header) && walSidecars(path)?.missing) accessSync(path, fsConstants.W_OK);
+}
+
 /**
  * The checks before altod opens the database at `path`: its folder is one this account owns with mode 0700, and the
  * file, if there, a regular one with no symbolic or hard links. Throws why not (`ifMissing` for a missing folder or file).
@@ -532,7 +559,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false, onLo
     throw new Error(
       `${JSON.stringify(path)} is too short to be a database. Stop altod and restore the whole data folder from a backup. For a new host, pass --data with an empty folder.`,
     );
-  if (existing && !rollsBack(path)) checkPages(path);
+  if (existing) checkBeforeOpen(path);
   let db: DatabaseSync;
   try {
     const at = pathToFileURL(path);
