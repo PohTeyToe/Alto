@@ -11,7 +11,7 @@
 // The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport; nothing is kept
 // here. Agents need an account, so signed out there is no inbox. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
-import { Add01Icon, Archive01Icon, ArchiveArrowUpIcon, ArrowUp02Icon, ComputerIcon, Delete02Icon, InboxIcon, Link01Icon, LinkSquare02Icon, StopCircleIcon, Unlink01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArchiveIcon, ArchiveArrowUpIcon, ArrowUp02Icon, ComputerIcon, Delete02Icon, InboxIcon, Link01Icon, LinkSquare02Icon, StopCircleIcon, Unlink01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
@@ -490,7 +490,7 @@ function ThreadList({ groups, archived, open, sessions, canEdit, onOpen, onArchi
                 key={t.id}
                 selected={t.id === open}
                 note={t.session && <Dot state={sessions.get(t.session.id)?.state} />}
-                end={canEdit && <IconButton icon={Archive01Icon} label="Archive" size={16} onClick={() => onArchive(t)} />}
+                end={canEdit && <IconButton icon={ArchiveIcon} label="Archive" size={16} onClick={() => onArchive(t)} />}
                 onClick={() => (onOpen(t.id), closeSheet())}
               >
                 {t.title || "New thread"}
@@ -555,7 +555,7 @@ function Bar({ thread, canEdit, mayEnd, state, onAdd, onDelete, onEnd, onDetach,
                   Unarchive
                 </Item>
               ) : (
-                <Item icon={Archive01Icon} onSelect={() => onArchive(thread)}>
+                <Item icon={ArchiveIcon} onSelect={() => onArchive(thread)}>
                   Archive thread
                 </Item>
               )}

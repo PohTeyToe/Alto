@@ -3,7 +3,7 @@
 // below (workers/cloud/files/drive/tree.ts), so a name stays what it is once a folder has it; one not known here is as none.
 import {
   Airplane01Icon,
-  Archive01Icon,
+  ArchiveIcon,
   Book02Icon,
   Bookmark01Icon,
   Briefcase01Icon,
@@ -71,7 +71,7 @@ export const FOLDER_ICONS = [
   { value: "receipt", label: "Receipts", icon: Invoice01Icon },
   { value: "code", label: "Code", icon: SourceCodeIcon },
   { value: "design", label: "Design", icon: PaintBrush01Icon },
-  { value: "archive", label: "Archive", icon: Archive01Icon },
+  { value: "archive", label: "Archive", icon: ArchiveIcon },
   { value: "photo", label: "Pictures", icon: Image01Icon },
   { value: "camera", label: "Camera", icon: Camera01Icon },
   { value: "video", label: "Video", icon: Video01Icon },
