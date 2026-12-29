@@ -61,6 +61,7 @@ such as `person@example.com7` or `person@example.xn--`.
 `@মিতা` and `@ana@भारत.भारत`.
 
 **Numbers & prices** keeps signs in `+3.50`, `−10%`, `+€5` and `$+80`. In `2+3`, it returns `2` and `3`.
+It keeps fractions such as `⅝` and mixed numbers such as `4⅜` as written.
 It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
 It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before

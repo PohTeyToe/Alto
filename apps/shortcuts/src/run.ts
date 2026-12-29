@@ -155,7 +155,7 @@ function splitCommas(text: string) {
  * Numbers are copied as they are written, whole: with their . and , (which is the decimal one depends on the language),
  * sign, currency or %, and dates, times, ranges and phone numbers in one piece. Half of one looks like another number.
  */
-const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
+const digit = String.raw`[\d¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]`;
 // A plus right after a number (its last digit, %, ‰ or currency symbol, or a bracket that holds one number and no
 // more: “(2)”, “(5%)”, “(€5)”) adds two numbers (“3%+4%”, “5€+3€”, “(2)+3”): it begins neither a signed number nor a
 // phone number. After “1)” or “(Room 12)” it may.
