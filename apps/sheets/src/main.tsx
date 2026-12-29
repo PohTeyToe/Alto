@@ -510,8 +510,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       before[key] = was ?? null;
       after[key] = next ?? null;
     }
-    if (!Object.keys(after).length) return;
+    // Also when the sheet has it already: the sheet's own number typed over a tried one.
     trial.wrote(changes);
+    if (!Object.keys(after).length) return;
     // The step's addresses are right for the count it was sent at, wherever the file then made it.
     const n = moves.n;
     track(commands.write(changes, undefined, n).then((): Step => ({ kind: "cells", before, after, n })));
