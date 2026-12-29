@@ -17,7 +17,7 @@ import { useDrawing } from "./drawing";
 import { Inspector } from "./inspector";
 import { Library } from "./library";
 import { apply, artboard, container, duplicate, layers, locate, make, type Layer, type Op } from "../shared/model";
-import { importedBoard } from "../shared/jsx";
+import { importedBoard } from "../shared/paper-layout";
 import { Import } from "./import";
 import { exportJsx, fontRules } from "../shared/output";
 import { buildApp, download } from "./project";

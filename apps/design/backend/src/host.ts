@@ -6,7 +6,9 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { tool, toolResult, useMcpServer } from "statewire/mcp";
 import { ZodError } from "zod";
 import { bytes, drawing, duplicate, limits, locate, maxScreenshot, picture as imageData, uid, type Design, type Op, type Style, type Layer } from "../../shared/model";
-import { editable, importedBoard, parseSource, prepare, syntax } from "../../shared/jsx";
+import { parseSource, prepare, syntax } from "../../shared/jsx";
+import { editable } from "../../shared/jsx-serialize";
+import { importedBoard } from "../../shared/paper-layout";
 import { exportJsx } from "../../shared/output";
 import { Store, sheet, type Atomic, type Change, type PageEdit, type Receipt } from "./store";
 
