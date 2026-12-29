@@ -5,7 +5,8 @@ import { AlignBottomIcon, AlignHorizontalCenterIcon, AlignLeftIcon, AlignRightIc
 import { IconButton, Item as Row, Line, Menu, NumberField, Pop, Segments, Sub } from "alto-ui/kit";
 import { useLayoutEffect, useRef, useState } from "react";
 import { COLORS, SHAPES, SIZES, type Fill, type Item, type Kind } from "../shared/board";
-import type { Actions, View } from "./board";
+import type { Actions } from "./board";
+import type { View } from "./viewport";
 import { clamp, type Box } from "../shared/geometry";
 import { FILL_ROWS, FontField, HeadField, Named, RouteField, SHAPE_ICONS, SHAPE_NAMES, Swatches, WidthField, colorName, paint } from "./pickers";
 

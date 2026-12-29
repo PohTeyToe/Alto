@@ -6,12 +6,12 @@ import { carriedOut, errorText } from "alto-ui/error-text";
 import { composing } from "alto-ui/keys";
 import { Confirm, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { useTemplateAsked } from "alto-ui/templates";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MAX_ITEMS, MAX_PRESENT, type Item, type Kind, type LiveBox, type Presence, type Settings, type Shape, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
-import { R, align, boundsOf, clamp, distribute, union, type Box, type ById, type Edge, type Pt } from "../shared/geometry";
+import { R, align, boundsOf, distribute, union, type ById, type Edge, type Pt } from "../shared/geometry";
 import { GenerateDialog, useAiBoard } from "./ai-board";
-import { drawn, Drawer, NOTHING, still, type Drawing } from "./draw";
+import { drawn, Drawer, NOTHING, type Drawing } from "./draw";
 import { useBoardGestures } from "./gestures";
 import { sendEvery } from "./glide";
 import type { Pictures } from "./items";
@@ -25,13 +25,12 @@ import { templateItems } from "./templates";
 import { Toolbar } from "./tools";
 import { TopBar } from "./top-bar";
 import { useEvent } from "./use-event";
+import { K_MAX, K_MIN, useBoardViewport } from "./viewport";
 import { hasWords, useBoardWords } from "./words";
 
 /** The board's commands, as the page sends them: the file's, or this browser's own. */
 export type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<unknown> };
 export type Tool = "select" | "hand" | "pen" | "marker" | "eraser" | "shape" | "line" | "arrow" | "text" | "note";
-/** Where the board is in the window: a board point p is on screen at p * k + (x, y). */
-export type View = { x: number; y: number; k: number };
 
 /** A board in this browser has no connection to lose. */
 export const HERE: Connection = { reconnect: () => {}, degraded: false };
@@ -55,17 +54,8 @@ export type Step = { undo: Op; redo: Op };
 /** What the file says of a change: the items it changed, and those where somebody else's words stand above the first ones from here. */
 export type Changed = (ids: string[] | undefined, below: string[] | undefined) => void;
 
-export const K_MIN = 0.05;
-export const K_MAX = 8;
-/** A client point in the board's coordinates. */
-export const boardAt = (clientX: number, clientY: number, r: DOMRect, v: View): Pt => ({
-  x: (clientX - r.left - v.x) / v.k,
-  y: (clientY - r.top - v.y) / v.k,
-});
 /** Whether the keyboard is somewhere of its own: a field, words being written, a menu, a panel. */
 const elsewhere = (target: EventTarget | null) => target instanceof Element && !!target.closest("input, textarea, [contenteditable], [role='menu'], [role='dialog'], [popover], .panel");
-/** Whether a mouse's wheel zooms, on this device: a view setting, so this browser's storage is enough for it. */
-const WHEEL = "canvas:wheel-zooms";
 
 const NOBODY: readonly Other[] = [];
 
@@ -99,13 +89,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const narrow = useNarrow();
   const people = peers.filter((p) => !p.agent);
   const root = useRef<HTMLDivElement>(null);
-  const [view, setViewNow] = useState<View>({ x: 0, y: 0, k: 1 });
-  /** How many times the person moved the view: one that moves by itself (glide) stops for them. */
-  const moves = useRef(0);
-  const setView = useCallback((next: View | ((v: View) => View)) => {
-    moves.current++;
-    setViewNow(next);
-  }, []);
   const [tool, setTool] = useState<Tool>("select");
   const [shape, setShape] = useState<Shape>("round");
   /** What this person's tools draw with, where it isn't the board's own (its settings). */
@@ -115,7 +98,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [space, setSpace] = useState(false);
   const [panel, setPanel] = useState(false);
   const [clearing, setClearing] = useState(false);
-  const [wheelZooms, setWheelZooms] = useState(() => localStorage.getItem(WHEEL) === "1");
   /** Whether the page's fonts are here: words are measured only then (onFit). */
   const [fonts, setFonts] = useState(document.fonts.status === "loaded");
   useEffect(() => void document.fonts.ready.then(() => setFonts(true)), []);
@@ -211,45 +193,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
 
   // The view
 
-  const rect = () => root.current!.getBoundingClientRect();
-  const toBoard = (clientX: number, clientY: number, v = view): Pt => boardAt(clientX, clientY, rect(), v);
-  /** Zooms to `k`, the board point under `at` (in the window, from the board's corner) staying under it. */
-  const zoomAt = (k: number, at?: Pt) =>
-    setView((v) => {
-      const r = rect();
-      const p = at ?? { x: r.width / 2, y: r.height / 2 };
-      const next = clamp(k, K_MIN, K_MAX);
-      return { k: next, x: p.x - ((p.x - v.x) / v.k) * next, y: p.y - ((p.y - v.y) / v.k) * next };
-    });
-  /** The view that shows all of `boxes`, clear of the bars (`room`: the pixels left free across, over and under them), no closer than `closest`; with none, the board's middle. */
-  function viewOf(boxes: Box[], closest: number, room = { x: 64, top: 76, bottom: 76 }): View {
-    const r = rect();
-    if (!boxes.length) return { x: r.width / 2, y: r.height / 2, k: 1 };
-    const box = union(boxes);
-    const k = clamp(Math.min((r.width - room.x) / Math.max(box.w, 1), (r.height - room.top - room.bottom) / Math.max(box.h, 1)), K_MIN, closest);
-    return { k, x: r.width / 2 - (box.x + box.w / 2) * k, y: (r.height + room.top - room.bottom) / 2 - (box.y + box.h / 2) * k };
-  }
-  const fit = (boxes: Box[], closest = 2) => setView(viewOf(boxes, closest));
-  /** Goes to `to` in one move, unless the person moves the view meanwhile. */
-  function glide(to: View) {
-    if (still()) return setViewNow(to);
-    const from = view;
-    const mine = moves.current;
-    const start = performance.now();
-    const r = rect();
-    const mid = (v: View) => ({ x: (r.width / 2 - v.x) / v.k, y: (r.height / 2 - v.y) / v.k });
-    const a = mid(from);
-    const b = mid(to);
-    const step = (now: number) => {
-      if (moves.current !== mine) return;
-      const t = clamp((now - start) / 500, 0, 1);
-      const e = 1 - (1 - t) ** 3;
-      const k = from.k * (to.k / from.k) ** e;
-      setViewNow({ k, x: r.width / 2 - (a.x + (b.x - a.x) * e) * k, y: r.height / 2 - (a.y + (b.y - a.y) * e) * k });
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
+  const { view, setView, moves, wheelZooms, setWheelZooms, rect, toBoard, zoomAt, viewOf, fit, glide } = useBoardViewport(root);
   // A template goes on a board with nothing on it, as one step of undo.
   useTemplateAsked(canEdit, (name) => {
     const made = items.length ? undefined : templateItems(name);
@@ -258,34 +202,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     const all: ById = new Map(made.map((item) => [item.id, item]));
     fit(made.map((item) => boundsOf(item, all)), 1);
   });
-
-  const onWheel = useEvent((e: WheelEvent) => {
-    e.preventDefault();
-    const r = rect();
-    // A pinch on a trackpad comes as a wheel with Ctrl held.
-    if (e.ctrlKey || e.metaKey || (wheelZooms && !e.shiftKey && Math.abs(e.deltaY) >= 4 && !e.deltaX)) zoomAt(view.k * Math.exp(-clamp(e.deltaY, -30, 30) * (e.ctrlKey ? 0.012 : 0.006)), { x: e.clientX - r.left, y: e.clientY - r.top });
-    else setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
-  });
-  // Safari's pinch on a trackpad is a gesture of its own.
-  const pinchFrom = useRef(1);
-  const onGesture = useEvent((e: Event) => {
-    e.preventDefault();
-    const g = e as Event & { scale: number; clientX: number; clientY: number };
-    if (e.type === "gesturestart") return void (pinchFrom.current = view.k);
-    const r = rect();
-    zoomAt(pinchFrom.current * g.scale, { x: g.clientX - r.left, y: g.clientY - r.top });
-  });
-  useEffect(() => {
-    const el = root.current!;
-    el.addEventListener("wheel", onWheel, { passive: false });
-    el.addEventListener("gesturestart", onGesture);
-    el.addEventListener("gesturechange", onGesture);
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("gesturestart", onGesture);
-      el.removeEventListener("gesturechange", onGesture);
-    };
-  }, []);
 
   // Words and gestures
 
@@ -583,10 +499,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           settings={settings}
           canEdit={canEdit}
           wheelZooms={wheelZooms}
-          onWheelZooms={(on) => {
-            setWheelZooms(on);
-            localStorage.setItem(WHEEL, on ? "1" : "0");
-          }}
+          onWheelZooms={setWheelZooms}
           onSet={(fields) => {
             // What this person's tools had of their own gives way to what the board is now told.
             setOwn((o) => Object.fromEntries(Object.entries(o).filter(([key]) => !(key in fields))));

@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { flushSync } from "react-dom";
 import { MAX_POINTS, type Item, type LineItem, type Patch, type PenItem, type Settings, type Shape } from "../shared/board";
 import { R, around, boundsOf, clamp, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Guide, type Pt } from "../shared/geometry";
-import { boardAt, K_MAX, K_MIN, type Tool, type View } from "./board";
+import type { Tool } from "./board";
+import { boardAt, K_MAX, K_MIN, type View } from "./viewport";
 import { newId, settle, type Op } from "./ops";
 import { useEvent } from "./use-event";
 import { hasWords } from "./words";
