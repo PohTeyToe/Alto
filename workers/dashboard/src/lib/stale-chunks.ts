@@ -1,5 +1,5 @@
 // A lazy import that failed every try (chunk-retry.ts). Each says which kind it is. Someone waits for it: LazyPart
-// (components/ErrorBoundary.tsx) for a part of the page, waited() for what a click or an app loads, and the person is
+// (components/error-boundary.tsx) for a part of the page, waited() for what a click or an app loads, and the person is
 // offered a reload; or its caller shows the error where the person looks. Nobody waits for it: background(), or a catch
 // of its own, and it fails without a word. One that nobody caught is a caller that was missed, and is filed.
 // The page never reloads by itself here: someone may be typing or drawing in it. (A page that never drew loads itself

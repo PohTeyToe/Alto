@@ -29,7 +29,7 @@ export async function listRepoApps(): Promise<RepoApp[]> {
 
 /**
  * Runs apps/<dir> from its source: the dev server runs `alto dev` on it (the first build takes a while), and answers
- * the dev link it prints, a path on this dev server (/dev/run#<port>.<key>, pages/DevRun.tsx).
+ * the dev link it prints, a path on this dev server (/dev/run#<port>.<key>, pages/dev-run.tsx).
  */
 export async function runRepoApp(dir: string): Promise<string> {
   const res = await relay(`/repo-apps/${dir}`, { method: "POST" });

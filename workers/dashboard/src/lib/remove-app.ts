@@ -1,6 +1,6 @@
 // Removing an installed app as the person asked: one path for every Remove. The shell's perf reports get, in fixed words
 // and times only, the erase behind it, as work nobody waits for: whole ("erase removed app") and step by step ("erase
-// removed app: load"). Home times its own Remove, from the tap until the app is off it (pages/Dashboard.tsx). A failed
+// removed app: load"). Home times its own Remove, from the tap until the app is off it (pages/dashboard.tsx). A failed
 // one is filed as remove-failed.
 //
 // Remove answers at the tap and erases after (removeApps), so that work outlives the page that asked: which

@@ -1,7 +1,7 @@
 // The shell's look: its theme, Light, Dark, or System (the default), Home's background and whether it moves,
-// whether the sidebar is flat or floats, whether the top bar hides, and what is of glass, all kept per browser and picked in Customize (shell/panels/MorePanel.tsx). startup.ts applies the kept theme before the first paint as
+// whether the sidebar is flat or floats, whether the top bar hides, and what is of glass, all kept per browser and picked in Customize (shell/panels/more-panel.tsx). startup.ts applies the kept theme before the first paint as
 // <html data-theme="light|dark">, which tailwind.css keys its dark set and dark: on; this keeps it current when a choice changes
-// (here or in another tab) and, on System, when the system's does. Home's wallpaper is shell/home/Wallpaper.tsx. The
+// (here or in another tab) and, on System, when the system's does. Home's wallpaper is shell/home/wallpaper.tsx. The
 // shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing @alto-os/host
 // ships may import it.
 import { BACKGROUND_KEY, THEME_KEY } from "../../startup";
@@ -20,7 +20,7 @@ export const THEMES: { value: Theme; label: string; icon: IconName }[] = [
 /**
  * Home's backgrounds: the kit's wallpapers by their names (alto-ui/kit/bg-colors), colour that flows slowly, and none.
  * In the order Customize has them, three in sight at first: the default, a blue one and none; then the others, the muted
- * ones last. shell/home/Wallpaper.tsx draws the one picked.
+ * ones last. shell/home/wallpaper.tsx draws the one picked.
  */
 export const BACKGROUNDS = [
   { value: "graphite", label: "Graphite" },
