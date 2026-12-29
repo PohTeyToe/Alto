@@ -1,7 +1,7 @@
 // Markdown's LiveWorker (alto.actors.Doc): one document, its text in the file's own storage, with a revision that goes
 // up on every write. Its title is the first H1, as the page names the file.
 //
-//   The page (main.tsx): read() through liveWorker.call, and PUT /text?rev=<revision> with the text as the body; it
+//   The page: read() through liveWorker.call, and PUT /text?rev=<revision> with the text as the body; it
 //     reads the text whole and writes it whole, over the revision it read: a write over an older one isn't kept, and
 //     gets the text there is now, for the page to lay its typing over. `page` and `n`, the page's name and the number of
 //     this save (alto-ui/saves), tell it with that text which save of its own the file took last. A page from before that
