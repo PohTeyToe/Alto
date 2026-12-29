@@ -16,7 +16,7 @@ import { getApp, type AppSummary } from "../../lib/apps";
 import { shareCall, type FileApp } from "../../lib/backend";
 import { CloudError, personByHandle, shareLink, useAccount } from "../../lib/cloud";
 import { leaveAsk } from "../../lib/delete-question";
-import { fileApp } from "../../lib/files";
+import { fileApp } from "../file-app";
 import { handOverOf, handOvers, takeBackHandOver, wouldTakeOver, type Declined, type HandOverLook } from "./hand-over";
 import { appHash } from "../../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../../lib/live-files";

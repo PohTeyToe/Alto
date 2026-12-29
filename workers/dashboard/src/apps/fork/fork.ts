@@ -9,7 +9,7 @@ import { appWithBundleId, getApp, listApps, type AppSummary, type InstalledApp }
 import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "../../lib/backend";
 import { CloudError, driveChange, filesUnread } from "../../lib/cloud";
 import { appBytes } from "../../lib/hosted";
-import { fileApp } from "../../lib/files";
+import { fileApp } from "../../files/file-app";
 import { notifyLiveFilesChanged } from "../../lib/live-files";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { shownName } from "../../lib/shown-name";

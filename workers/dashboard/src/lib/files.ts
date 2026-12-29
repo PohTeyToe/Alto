@@ -15,21 +15,18 @@ import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { signedOutOf } from "../runtime/live-workers/saved-hosts";
 import { signIn } from "../account/sign-in/sign-in";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "../runtime/live-workers/hosts";
-import { getApp, listApps, type AppSummary, type InstalledApp, openedHere, type Opened } from "./apps";
+import { getApp, listApps, type AppSummary, type InstalledApp, openedHere } from "./apps";
 import { pressedInAlto } from "./first-open";
 import { guestDraftsOn, isGuestApp, tellRefused } from "./guest";
-import { buildOf, liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type FileApp, type HostList, type TrashEntry } from "./backend";
+import { buildOf, liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
 import type { EndedWhy } from "../../../cloud/agents/sessions/protocol";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "../agents/sessions/session-client";
 import { accountNow, appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, guestOf, guestDrafts, loadAccount, makeGuestDraft, type CloudTrashed, type CloudTreeSoFar, type TrashedSession } from "./cloud";
 import { allLiveFiles, beginAgain, claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, keepGuestDrafts, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
-import { installBuild, installFrom, servedFrom } from "./hosted";
-import { alreadyOffered } from "../apps/install/offered";
 import { askWithout, tellOther, type WithoutQuestion } from "../shell/home/home-question";
 import { firstPartyDids } from "../../app-moves";
 import { say } from "./say";
 import { SO_FAR_MS } from "../files/partial-results";
-import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace, firstClass, classMovedTo } from "../files/picker/picker";
 import { noteDraft, startsAsDraft, takeBlank } from "../files/drafts/drafts";
 import { getTabs } from "../shell/tabs/tabs";
@@ -40,6 +37,7 @@ import { withoutTryFiles } from "./try-list";
 
 import { type FileHost, DEVICE, hostLabel, hostInSentence } from "../files/location";
 import { type HomeFile, savedName, type HostName, homeFiles, titled, lastOpenedFirst, type HostFolder } from "../files/listing/entries";
+import { installRef, fileApp } from "../files/file-app";
 
 /** One host's part of a listing, or the cloud's. `unread`: it couldn't be asked, so an empty list says nothing. */
 interface Listed {
@@ -271,30 +269,6 @@ function currentRound(apps: AppSummary[]): Round {
 /** The cloud Trash as last listed here: opening an app never goes to a file in it. */
 let inTrash = new Set<string>();
 
-/** A URL that names a signed bundle, not a feed: a .wbn, or a host's bundle by hash. */
-const bundlePath = (url: string) => /(\.wbn|\/bundles\/[^/]+\/[0-9a-f]{64})$/i.test(new URL(url).pathname);
-
-/**
- * Gets the app a host named for one of its files: the build the host keeps, its bundle, or the newest build its update
- * feed lists. Read by range where it is served (src/lib/hosted.ts), so nothing is downloaded; else installed whole.
- * `opened`: a link or a file someone shared brings it here, so it isn't one the person added (first-open.ts).
- */
-export async function installRef(ref: AppRef, opened: Opened | undefined): Promise<AppSummary> {
-  // Only the app the host named: its file runs under that DID.
-  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { allowed: alreadyOffered(ref), did: ref.did, opened });
-  const src = ref.src;
-  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { allowed: alreadyOffered(ref), did: ref.did, opened });
-  const res = await fetch(src, { credentials: "omit" });
-  if (!res.ok) throw new Error(`Couldn't get ${ref.name ?? "the app"} from ${src} (${res.status}).`);
-  if ((res.headers.get("content-type") ?? "").includes("json")) {
-    const newest = pickUpdate(parseUpdateManifest(await res.json(), src), undefined);
-    if (!newest) throw new Error(`${src} lists no build of ${ref.name ?? "the app"}.`);
-    return installBuild(newest, { allowed: alreadyOffered(ref), did: ref.did, opened });
-  }
-  const bytes = await res.arrayBuffer();
-  return installFrom(src, { allowed: alreadyOffered(ref), did: ref.did, opened, download: async () => bytes });
-}
-
 // --- Delete
 
 /** What Delete does to a file: "trash" (the cloud), "delete" (for good: another host, this device), or "remove" (only from Files here). */
@@ -304,12 +278,6 @@ export function deleteKind(f: HomeFile): "trash" | "delete" | "remove" {
   // Without an account there is no Trash.
   if (f.liveFile?.guest) return "delete";
   return f.host === CLOUD ? "trash" : "delete";
-}
-
-/** A file's app as its host is asked: as it is here, else by its DID. */
-export async function fileApp(app: Pick<AppSummary, "id" | "bundleId">): Promise<FileApp> {
-  const here = app.id ? await getApp(app.id) : undefined;
-  return here ? backendApp(here) : { did: app.bundleId };
 }
 
 /** Whether the shell is signed in to a file's host. */
