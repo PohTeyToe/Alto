@@ -26,23 +26,23 @@
 //
 // Never for someone on the team (isMember without the extra members), so a slip can't delete one's own.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./identity/did/did-alias";
-import { fail, json } from "./answers";
-import { log } from "./platform/log";
-import type { Env } from "./platform/config";
-import type { Invite } from "./files/sharing/inbox";
-import { notYet, type Closing } from "./identity/accounts/closing";
-import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
-import { deleteSession, removeHost } from "./agents/sessions/agentbase";
-import { SESSION_APP } from "./agents/sessions/protocol";
-import { personStore } from "./town";
-import type { ConnectionsSummary } from "./integrations/connections/connections";
-import type { Purged } from "./runtime/runner/app-runner";
-import type { HandOverLook, No } from "./files/sharing/hand-over";
-import type { StoreAbout } from "./apps/store/app-store";
-import type { About } from "./identity/accounts/handles";
-import { readShut } from "./identity/recovery/restore";
-import { currentKeyId, type SealedTally } from "./ai-keys";
+import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "../did/did-alias";
+import { fail, json } from "../../answers";
+import { log } from "../../platform/log";
+import type { Env } from "../../platform/config";
+import type { Invite } from "../../files/sharing/inbox";
+import { notYet, type Closing } from "./closing";
+import { parseLiveWorkerId } from "../../../dashboard/src/lib/live-workers/model";
+import { deleteSession, removeHost } from "../../agents/sessions/agentbase";
+import { SESSION_APP } from "../../agents/sessions/protocol";
+import { personStore } from "../../town";
+import type { ConnectionsSummary } from "../../integrations/connections/connections";
+import type { Purged } from "../../runtime/runner/app-runner";
+import type { HandOverLook, No } from "../../files/sharing/hand-over";
+import type { StoreAbout } from "../../apps/store/app-store";
+import type { About } from "./handles";
+import { readShut } from "../recovery/restore";
+import { currentKeyId, type SealedTally } from "../../ai-keys";
 
 /** The classes with an object for each app, key, relay or person, which may name someone. */
 const ALL = ["AppStore", "MintStore", "HookRelay", "Inbox"] as const;

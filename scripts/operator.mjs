@@ -1,4 +1,4 @@
-// Reaches the cloud's Operator entrypoint (workers/cloud/operator.ts), which has no address, for scripts/account.mjs and
+// Reaches the cloud's Operator entrypoint (workers/cloud/identity/accounts/operator.ts), which has no address, for scripts/account.mjs and
 // scripts/sealing.mjs: this starts a Worker on this machine (wrangler dev, at a random port, for this run's key only)
 // bound to the deployed one, so it takes a wrangler sign-in that may deploy to the account. The same sign-in lists every
 // object the cloud has. `local`: to the cloud `pnpm dev` runs here instead.

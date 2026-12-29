@@ -23,7 +23,7 @@ import { modelCall } from "./ai/gateway";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parseLimitAlone, parsePolicy } from "./ai/account";
 import { aiByRole, builtInRefuses, insteadOf, pickHolder } from "./roles";
-import { adminRoute } from "./admin-changes";
+import { adminRoute } from "./identity/accounts/admin-changes";
 import { mintOrigin, mintPublic } from "./identity/did/documents";
 import { mintCall, mintDeploy, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./apps/publishing/mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./apps/publishing/mint-core";

@@ -69,7 +69,7 @@ import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey,
 import { allowedKeys, isPlatformHost, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
 import { cleanHandle, HandleError } from "../../../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "../deployment/secrets";
-import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminSet } from "../../admin-changes";
+import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminSet } from "../../identity/accounts/admin-changes";
 
 interface MintEnv extends SealingEnv {
   /** Alto's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */

@@ -18,21 +18,21 @@
 //
 // The privacy policy says when we look at people's content (workers/dashboard/explore/legal/privacy.md, "Security, and
 // who can read your files"): what an admin does here is held to that.
-import { appRunner, keptDid, publicDid, storageDid } from "./identity/did/did-alias";
-import { fileAtAddress, type Sql } from "./files/drive/tree";
-import { fail, json } from "./answers";
-import { jsonBody } from "./runtime/requests";
-import { log } from "./platform/log";
-import { shellOrigins, type Env } from "./platform/config";
-import type { Notice } from "./files/sharing/inbox";
-import { randomId } from "./b64";
-import { addressPath } from "../dashboard/src/lib/address";
-import { cleanHandle } from "../dashboard/src/lib/handles";
-import { fileName } from "../dashboard/src/lib/shown-name";
-import { isGrantRole, liveWorkerId, parseLiveWorkerId, type GrantRole } from "../dashboard/src/lib/live-workers/model";
-import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
-import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys";
-import { sha256 } from "../../packages/app-bundle/src/swbn/digest";
+import { appRunner, keptDid, publicDid, storageDid } from "../did/did-alias";
+import { fileAtAddress, type Sql } from "../../files/drive/tree";
+import { fail, json } from "../../answers";
+import { jsonBody } from "../../runtime/requests";
+import { log } from "../../platform/log";
+import { shellOrigins, type Env } from "../../platform/config";
+import type { Notice } from "../../files/sharing/inbox";
+import { randomId } from "../../b64";
+import { addressPath } from "../../../dashboard/src/lib/address";
+import { cleanHandle } from "../../../dashboard/src/lib/handles";
+import { fileName } from "../../../dashboard/src/lib/shown-name";
+import { isGrantRole, liveWorkerId, parseLiveWorkerId, type GrantRole } from "../../../dashboard/src/lib/live-workers/model";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
+import { fromBase64, toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
+import { sha256 } from "../../../../packages/app-bundle/src/swbn/digest";
 
 const LINK_MS = 15 * 60_000;
 /** Changes one admin's sign-in may ask for in an hour, refused ones too: an answer says who owns a file, and who is on it. */

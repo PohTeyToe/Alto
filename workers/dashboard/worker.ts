@@ -1053,7 +1053,7 @@ async function agentbase(request: Request, env: Env): Promise<Response> {
  *   /api/cloud/cli/drive                       the person's file tree (workers/cloud/files/drive/tree.ts), as /api/cloud/drive
  *   GET /api/cloud/cli/path?p=<address>        the file a short address names, as /api/cloud/path
  *   /api/cloud/cli/mint/*                       Mint (workers/cloud/apps/publishing/mint.ts), as the person
- *   /api/cloud/cli/admin/*                      an Alto admin's: prepares a change they confirm in the browser (workers/cloud/admin-changes.ts)
+ *   /api/cloud/cli/admin/*                      an Alto admin's: prepares a change they confirm in the browser (workers/cloud/identity/accounts/admin-changes.ts)
  *   POST /api/cloud/cli/agentbase/hosts         agentbase login: the person's machine as an Agentbase host (workers/cloud/agents/sessions/agentbase.ts)
  *   /api/cloud/cli/app/<DID>/<rest>            the app's backend, as
  *     /api/cloud/app/v1/<rest> with that app token as the bearer. So one URL

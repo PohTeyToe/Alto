@@ -710,7 +710,7 @@ async function sendByDid(did: string, id: string, call: string, method: string, 
   return res.status === 401 ? go(true) : res;
 }
 
-/** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export, workers/cloud/export.ts), as it starts to come. */
+/** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export, workers/cloud/identity/accounts/export.ts), as it starts to come. */
 export async function fileCopy(did: string, id: string, signal?: AbortSignal): Promise<Response> {
   const res = await sendByDid(did, id, "_export", "GET", undefined, signal);
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));

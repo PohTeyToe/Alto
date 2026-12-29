@@ -44,7 +44,7 @@ import { SignInRenewals } from "./integrations/renewals";
 import { AiAccount } from "./ai/account";
 import { MintStore } from "./apps/publishing/mint";
 import { ConnectionsAccount } from "./integrations/connections/account";
-import { settleAdminChanges } from "./admin-changes";
+import { settleAdminChanges } from "./identity/accounts/admin-changes";
 import { AllStorage, amount } from "./files/storage/person-storage";
 import { log } from "./platform/log";
 import type { Env } from "./platform/config";
@@ -115,7 +115,7 @@ export { AppStore } from "./apps/store/app-store";
 export { AppEntry } from "./app-entry";
 export { ShellEntry } from "./shell-entry";
 export { TownEntry } from "./town";
-export { Operator } from "./operator";
+export { Operator } from "./identity/accounts/operator";
 
 export default {
   fetch(): Response {

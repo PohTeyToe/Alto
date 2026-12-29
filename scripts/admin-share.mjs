@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // For Alto's admins: prepares a change of who somebody's file, or a key Mint holds for an app, is shared with. It changes
 // nothing itself: it prints a link, good once and for 15 minutes, where the admin reads the change and confirms it with
-// their passkey. So an agent on the admin's sign-in may run it. workers/cloud/admin-changes.ts has the rules.
+// their passkey. So an agent on the admin's sign-in may run it. workers/cloud/identity/accounts/admin-changes.ts has the rules.
 //
 //   node scripts/admin-share.mjs add <app DID> @handle --reason "…"                         may sign for the app
 //   node scripts/admin-share.mjs add <file's address> @handle --as viewer|editor --reason "…"

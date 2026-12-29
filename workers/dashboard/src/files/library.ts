@@ -96,7 +96,7 @@ interface ListedApp {
   drop: "remove";
   /** It can be forked (`FORK`). */
   forkable?: true;
-  /** It works with an outside service, so its files' data can't be exported (workers/cloud/export.ts). As the build here says; the file's own has the last word. */
+  /** It works with an outside service, so its files' data can't be exported (workers/cloud/identity/accounts/export.ts). As the build here says; the file's own has the last word. */
   noExport?: true;
   /** Whether it opens on a start page, where a file is picked or made. */
   startPage: boolean;
@@ -422,7 +422,7 @@ export const DOWNLOAD = "download:";
 /** The exports under way, by their file's key: asked for again, a file's starts over, as its host does (app-runner.ts #exportCall). */
 const copying = new Map<string, AbortController>();
 /**
- * Saves the data of the person's own cloud file to this device, as a .zip that needs no Alto to read and that none opens as a file (workers/cloud/export.ts).
+ * Saves the data of the person's own cloud file to this device, as a .zip that needs no Alto to read and that none opens as a file (workers/cloud/identity/accounts/export.ts).
  * Answers once it is under way: a large one takes minutes, longer than Browse waits, so Alto itself says so meanwhile, and how it ended.
  */
 export async function downloadListed(key: string): Promise<void> {

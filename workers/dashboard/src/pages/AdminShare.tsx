@@ -7,13 +7,13 @@ import { UNREAD_WORDS, useAccount } from "../lib/cloud";
 import { maySetUp, newPasskey, passkeySign } from "../account/identity/passkey";
 import { signIn } from "../account/sign-in/sign-in";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
-import type { AdminChangeView, AdminRole } from "../../../cloud/admin-changes";
+import type { AdminChangeView, AdminRole } from "../../../cloud/identity/accounts/admin-changes";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { ShellError } from "../lib/shell-error";
 
 // /admin/share/<id>: an admin of Alto confirms, with their passkey, a change of who somebody's file or an app's key is
 // shared with. An agent of theirs may have prepared it and handed them this link (scripts/admin-share.mjs), so the page
-// says all of it. /admin/passkey makes that passkey. The rules: workers/cloud/admin-changes.ts.
+// says all of it. /admin/passkey makes that passkey. The rules: workers/cloud/identity/accounts/admin-changes.ts.
 
 type State = { step: "loading" } | { step: "ask" | "confirming"; view: AdminChangeView; failed?: string } | { step: "done" | "unsure"; view: AdminChangeView } | { step: "error"; message: string };
 
