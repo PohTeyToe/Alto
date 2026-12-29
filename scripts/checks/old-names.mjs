@@ -3,7 +3,6 @@
 // or worker for a comment there, in the whole repo for one elsewhere. A push that moves nothing reads nothing.
 import { execFileSync } from "node:child_process";
 import { basename, dirname, join } from "node:path/posix";
-import { parseSync } from "vite";
 import { filesAt, readSources } from "./commit-files.mjs";
 
 // The exceptions: an old name that is meant as it stands, by the file that says it. A trailing slash is a whole folder.
@@ -39,6 +38,7 @@ for (let i = 0; moved[i]; ) {
   old.set(name, [...(old.get(name) ?? []), { path, now }]);
 }
 if (!old.size) process.exit(0);
+const { parseSync } = await import("vite");
 
 const files = filesAt(to, [], maxBuffer);
 const named = new Map();
