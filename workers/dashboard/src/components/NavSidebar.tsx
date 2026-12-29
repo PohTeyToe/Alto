@@ -13,6 +13,7 @@ import { useAssistant } from "../lib/assistant";
 import { isBrowseApp } from "../lib/public-apps";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { glassParts, onThemeChanged, sidebarFloats } from "../lib/theme";
+import { useAddedApps } from "../lib/added-apps";
 import { useOpenedApps } from "../lib/opened-apps";
 import { useRemovals } from "../lib/remove-app";
 import { isAppItself } from "../lib/live-files";
@@ -467,7 +468,7 @@ const dayOf = (at: number, now: number) => {
 /**
  * Recents: what the person had open or worked on last, whatever it is: files, apps and the apps being made
  * (drafts), the last changed first. The assistant keeps its conversations itself. Opening one doesn't move it: only a change to it does. Each has its app's icon, as in Library. By app it is
- * Apps instead: each app once, its files folded under it by their names. Under the pointer the section has Filter
+ * Apps instead: each app once, its files folded under it by their names; else the apps the person added are in an Apps of their own over it. Under the pointer the section has Filter
  * and sort, and each row More. `Section`: what its two sections are drawn as, the sidebar's or a fold of the phone's menu.
  */
 function Recents({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; children: ReactNode }) => ReactNode }) {
@@ -490,6 +491,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
   const { removing } = useRemovals();
   const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);
   const opened = useOpenedApps();
+  const added = useAddedApps();
   // The apps the rows above are: the assistant's and the store's, and Library.
   const assistant = useAssistant()?.did;
   const store = useStorePlace().did;
@@ -535,11 +537,14 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
       // And an app that keeps no files: it is the app, not a file of it. An app has nothing to change, so it stays
       // where it came in: by when it was first opened here. Not an app that opens its last-used file: that is a row above.
       ...apps.flatMap((app): Recent[] => {
-        const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity);
+        // One the person added is in Apps from then on: here by app, else in the section over Recents.
+        const joined = view.group === "app" ? added[app.id] : undefined;
+        if (added[app.id] && !joined) return [];
+        const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity, joined ?? Infinity);
         const its = files.filter((f) => f.app.id === app.id && f.at);
         if (app.bundleId === store || app.bundleId === assistant || isBrowseApp(app.bundleId)) return [];
-        const opensFile = !app.extension && its.length > 0 && !its.some(isApp);
-        return at < Infinity && !opensFile && !pins.includes(appPin(app.id)) ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0), name: app.name, app }] : [];
+        const opensFile = !joined && !app.extension && its.length > 0 && !its.some(isApp);
+        return at < Infinity && !opensFile && !pins.includes(appPin(app.id)) ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0, joined ?? 0), name: app.name, app }] : [];
       }),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, used: draft.updatedAt, name: draft.name, draft }] : [])),
     ];
@@ -556,7 +561,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
         return of.get(appOf(r))! <= OF_APP;
       })
       .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
-  }, [files, isApp, drafts, installed, view, pins, apps, opened, store, assistant]);
+  }, [files, isApp, drafts, installed, view, pins, apps, opened, added, store, assistant]);
   const groups = useMemo(() => {
     if (view.group === "none" || view.group === "app") return undefined;
     const now = Date.now();
@@ -577,6 +582,8 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
     const all = [...by].map(([id, rows]) => ({ id, rows, name: rows[0]!.kind === "file" ? rows[0]!.file.app.name : rows[0]!.name }));
     return all.sort((a, b) => a.name.localeCompare(b.name));
   }, [shown, view.group]);
+  /** While Recents isn't by app: the apps the person added, by name, and not the ones a row above or Pinned has. */
+  const addedApps = byApp ? [] : apps.filter((a) => added[a.id] && !pins.includes(appPin(a.id)) && a.bundleId !== store && a.bundleId !== assistant && !isBrowseApp(a.bundleId)).sort((a, b) => a.name.localeCompare(b.name));
   const [folded, setFolded] = useKept<string[]>("alto:folded-apps", []);
 
   // A link, so it opens in a new browser tab as one does.
@@ -780,6 +787,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
           })}
         </Section>
       )}
+      {addedApps.length > 0 && <Section label="Apps">{addedApps.map(appRow)}</Section>}
       <Section label={byApp ? "Apps" : "Recents"} end={<IconButton size="sm" icon="filter-horizontal" label={filtered ? "Filter and sort: a filter is set" : "Filter and sort"} tip="Filter and sort" data-badge={filtered ? "on" : "off"} aria-haspopup="menu" aria-expanded={!!filter} onClick={(e) => setFilter(filter ? null : e.currentTarget)} />}>
         {/* Only the files opened on this device, all in the first answer: the person may have others. */}
         {tree && !(tree instanceof Error) && shown.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">{filtered ? "Nothing matches." : "What you open shows up here."}</p>}
