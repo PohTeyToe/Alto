@@ -5,8 +5,8 @@ import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alt
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useRef, useState } from "react";
 import { useStatewire, type Statewire } from "statewire";
-import { applyEdit, edited, same, type Commands, type Edit } from "./edit";
-import { examples, readShortcuts, type Library, type Shortcut } from "./model";
+import { applyEdit, edited, same, type Commands, type Edit } from "../shared/edit";
+import { examples, readShortcuts, type Library, type Shortcut } from "../shared/model";
 
 const key = (id: string) => "shortcuts:" + id;
 const initial = { shortcuts: examples, rev: 0 };

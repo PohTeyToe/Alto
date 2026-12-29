@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents, statewireFile } from "@alto-os/sdk/statewire";
-import { examples, type Library } from "../../src/model";
+import { examples, type Library } from "../../shared/model";
 import { ShortcutsHost } from "./host";
 
 export class Shortcuts extends DurableObject {

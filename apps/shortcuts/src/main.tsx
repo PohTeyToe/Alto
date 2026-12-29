@@ -39,9 +39,9 @@ import type { Moved } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { change, edited, type Edit } from "./edit";
+import { change, edited, type Edit } from "../shared/edit";
 import { download, openLibrary, useDevice, useHosted, watchRemoved } from "./library";
-import { examples, MAX_BYTES, MAX_INPUT, MAX_SHORTCUTS, newShortcut, readShortcuts, type Library, type Shortcut } from "./model";
+import { examples, MAX_BYTES, MAX_INPUT, MAX_SHORTCUTS, newShortcut, readShortcuts, type Library, type Shortcut } from "../shared/model";
 import { Studio } from "./studio";
 
 const icons = { basket: ShoppingBasket01Icon, tasks: CheckListIcon, links: Link01Icon, bolt: FlashIcon };

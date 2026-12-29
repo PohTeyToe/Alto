@@ -4,7 +4,7 @@ import { Fold, Icon, IconSwap, Notice, Segments, TextSwap } from "alto-ui/kit";
 import { useEffect, useRef, useState } from "react";
 import { actions } from "./flow";
 import { download } from "./library";
-import type { Shortcut } from "./model";
+import type { Shortcut } from "../shared/model";
 import { render, type Output } from "./run";
 
 export type Snapshot = { shortcut: Shortcut; output: Output; id: number; checked: number[]; rerunFailed?: boolean };

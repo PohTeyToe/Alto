@@ -3,8 +3,8 @@ import { resource } from "@assistant-ui/tap";
 import { useEffect } from "react";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { applyEdit, change, edited, type Edit } from "../../src/edit";
-import { shortcut, type Library } from "../../src/model";
+import { applyEdit, change, edited, type Edit } from "../../shared/edit";
+import { shortcut, type Library } from "../../shared/model";
 
 interface ShortcutFile {
   read(): Library;

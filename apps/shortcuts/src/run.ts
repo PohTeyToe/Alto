@@ -1,6 +1,6 @@
 import { alto, CloudError } from "@alto-os/sdk";
 import { z } from "zod";
-import { MAX_INPUT, type Shortcut } from "./model.ts";
+import { MAX_INPUT, type Shortcut } from "../shared/model.ts";
 
 const MAX_OUTPUT = 100_000;
 /** Room for an answer about as long as MAX_OUTPUT. Without it, Alto stops a call at 4,096 tokens, less than one full note. */

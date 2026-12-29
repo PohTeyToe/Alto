@@ -28,7 +28,7 @@ import { ChoiceField, Confirm, Icon, IconButton, Item, Line, Menu, Notice, Numbe
 import { usePanels } from "alto-ui/kit/panels";
 import { escapes } from "alto-ui/keys";
 import { useRef, useState, type DragEvent } from "react";
-import { MAX_INPUT, MAX_STEPS, type Shortcut, type Step } from "./model";
+import { MAX_INPUT, MAX_STEPS, type Shortcut, type Step } from "../shared/model";
 import { errorText as message } from "alto-ui/error-text";
 
 export const actions = {

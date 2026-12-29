@@ -5,9 +5,9 @@ import { Panels, usePanels } from "alto-ui/kit/panels";
 import { alto } from "@alto-os/sdk";
 import { errorText as message } from "alto-ui/error-text";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { same } from "./edit";
+import { same } from "../shared/edit";
 import { Actions, Flow, tooLong, type DragAction, type Typing } from "./flow";
-import { MAX_INPUT, MAX_STEPS, type Shortcut, type Step } from "./model";
+import { MAX_INPUT, MAX_STEPS, type Shortcut, type Step } from "../shared/model";
 import { Result, type Snapshot } from "./result";
 import { run, RunError } from "./run";
 
