@@ -73,6 +73,10 @@ function die(message) {
   process.exit(1);
 }
 
+function serverLine(text) {
+  console.log(process.stdout.isTTY && typeof text === "string" ? printable(text) : text);
+}
+
 function findToken(flag) {
   if (flag) return flag;
   if (process.env.ALTO_TOKEN) return process.env.ALTO_TOKEN.trim();
@@ -929,9 +933,9 @@ async function push(target, opts) {
   bytes = await signFor(path, bytes, declared, opts);
   const { status, out } = await upload(bytes, slot, opts);
   if (status === 200) {
-    console.log(`${out.status === "updated" ? "Updated" : "Installed"} ${out.name} → ${url}/apps/${out.appId}`);
+    serverLine(`${out.status === "updated" ? "Updated" : "Installed"} ${out.name} → ${url}/apps/${out.appId}`);
   } else {
-    console.log(out.message);
+    serverLine(out.message);
   }
 }
 
@@ -1270,9 +1274,9 @@ async function secrets(target, opts) {
   }).catch((e) => die(`Could not reach ${cloud}: ${e.cause?.message ?? e.message}`));
   const answer = (await res.json().catch(() => null)) ?? {};
   if (!res.ok) die(`The cloud refused the secrets: ${res.status} ${answer.message ?? answer.error ?? ""}`);
-  console.log(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${answer.rev}).`);
+  serverLine(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${answer.rev}).`);
   if (!Array.isArray(answer.removed)) console.log(`${cloud} doesn't say which secrets this removed: any it had that isn't set above is gone.`);
-  else if (answer.removed.length) console.log(`Removed: ${answer.removed.join(", ")}.`);
+  else if (answer.removed.length) serverLine(`Removed: ${answer.removed.join(", ")}.`);
 }
 
 /** The Alto cloud's two addresses. */
