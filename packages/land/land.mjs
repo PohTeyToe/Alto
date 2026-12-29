@@ -11,7 +11,7 @@
 //      pre-push hook would then refuse the rebased commit. So before rebasing, a commit with no Assisted-by trailer
 //      that TraceHub has a trace of gets that trace's trailer (carryTraces).
 //   2. install when the lockfile moved, and check what the branch's commits can break (the repo's `checks`, when it
-//      has any: Alto has none, its build errors are caught when the release builds)
+//      has any)
 //   3. name the files about to go out, those that go back to an earlier version first, and stop when they take a commit of
 //      another run's back whole (undoneBy): an old tree committed over a newer main (read-tree, reset or checkout of an
 //      old commit) is an ordinary edit to git, and rebases without a conflict. A git revert goes through by itself;

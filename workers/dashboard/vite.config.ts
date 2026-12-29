@@ -1,3 +1,5 @@
+// First: it sees what the other plugins read.
+import { reads } from "../../scripts/build/reads.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -57,6 +59,7 @@ export default defineConfig(() => ({
     "import.meta.env.ALTO_STARTUP": JSON.stringify(STARTUP),
   },
   plugins: [
+    reads(),
     fileRetry(),
     keepComponentNames,
     react(),

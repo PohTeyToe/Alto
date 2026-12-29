@@ -34,7 +34,7 @@
 // logs/runs/<sha>.log, and a commit's later runs <sha>-2.log and on, so a failed run's stays. A failed
 // deploy's line says "deploy failed", and one says "deploy slow" when the last ten took longer than they may (LIMITS): nomOS's error sources read both from the Mac.
 // GET / is the runner's state and last runs, and which of its own files aren't main's (`outdated`); POST /kick deploys main now (even when deployed already, with the pre-push hook's header); GET /main is
-// main's head on GitHub (the deploy asks it); POST /prepush with a sha is the pre-push hook's.
+// main's head on GitHub (the deploy asks it); GET /reads is what the deployed commit's shell was built from (pnpm land asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
 import { chmodSync, chownSync, closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
@@ -74,6 +74,8 @@ const TREES = {
 // What the build makes that the deploy takes: copied, never run (deploy.mjs's own scripts are the deployer's checkout's).
 const ARTIFACTS = ["workers/dashboard/dist", "workers/sandbox/dist"];
 const STATE_FILE = join(DATA, "state.json");
+/** What the deployed commit's shell was built from (its build's reads.txt, scripts/deploy.mjs): GET /reads, which pnpm land asks. */
+const READS_FILE = join(DATA, "reads.json");
 const HOST_GIT = process.env.HOST_GIT ?? "/host/alto.git"; // the Mac's clone, read-only (compose.yaml)
 const CONFIRM_MS = 20_000;
 const SSH_KEY = join(DATA, "ssh", "deploy_key");
@@ -666,6 +668,12 @@ async function deploy(reasons) {
     current.phase = "copy";
     await stopUser("builder");
     await copyArtifacts(out);
+    // The build's word on what it read, taken as text while builder is stopped; kept once this commit is live.
+    let reads;
+    try {
+      const bytes = plainFile(join(TREES.builder.work, "run", "reads.txt"));
+      if (bytes.length < 4 << 20) reads = bytes.toString().split("\n").filter((line) => line && !line.startsWith("/") && !line.includes(".."));
+    } catch {}
     lap("copy");
     const releaseKey = secret("alto_cli_release_key");
     if (releaseKey) {
@@ -697,6 +705,10 @@ async function deploy(reasons) {
     const files = [...tree.text.matchAll(/^\d+ blob ([0-9a-f]{40})\tinfra\/deploy-runner\/(.+)$/gm)].filter(([, , name]) => name !== "README.md").map(([, id, name]) => [name, id]);
     state = { ...state, deployed: sha, failed: undefined, cli: deployedCli(), ...(files.length && { runnerFiles: Object.fromEntries(files) }) };
     saveState(state);
+    try {
+      if (reads) writeFileSync(READS_FILE, JSON.stringify({ sha, files: reads }));
+      else rmSync(READS_FILE, { force: true });
+    } catch {}
     const liveAt = Date.now();
     // The push of this sha, when its event came: GitHub's pushed_at is whole seconds, so push to live is ±1 s.
     const push = reasons.find((r) => r.after === sha && r.pushedAt);
@@ -900,6 +912,15 @@ const server = createServer((req, res) => {
     res.end(body === undefined ? "" : JSON.stringify(body, null, 2));
   };
   if (req.method === "GET" && req.url === "/") return reply(200, { deployed: state.deployed, running: current ?? false, queued: dirty, relay: RELAY ?? null, outdated: outdated(), recent });
+  if (req.method === "GET" && req.url === "/reads") {
+    try {
+      const body = readFileSync(READS_FILE);
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(body);
+    } catch {
+      return reply(404, { error: "none" });
+    }
+  }
   if (req.method === "GET" && req.url === "/main") {
     remoteHead().then(
       (sha) => (res.writeHead(200, { "content-type": "text/plain" }), res.end(sha)),

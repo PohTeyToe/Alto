@@ -13,6 +13,7 @@ import { brotliCompressSync } from "node:zlib";
 import postcss, { type AtRule } from "postcss";
 import { scriptHash } from "../../workers/dashboard/csp.ts";
 import { build, type Plugin, type Rolldown } from "vite";
+import { reads } from "./reads.ts";
 
 const LOOKS = [
   { name: "phone", width: 390 },
@@ -109,7 +110,7 @@ export function firstHome(): Plugin {
         root,
         logLevel: "error",
         define: { ...define, "import.meta.env.ALTO_FIRST_HOME": "true", "process.env.NODE_ENV": '"production"' },
-        plugins: [forNode],
+        plugins: [forNode, reads()],
         ssr: { noExternal: true },
         build: { ssr: "src/first-home.tsx", outDir: dir, minify: false, copyPublicDir: false, rolldownOptions: { output: { codeSplitting: false } } },
       });

@@ -25,7 +25,7 @@
 // output prints whole as it ends (grouped when GITHUB_ACTIONS is set), and the last line is a JSON summary:
 //   deploy.mjs: {"step":"deploy","ms":…,"parts":{"cloud":{"ms":…,"skipped":true},…},"superseded":false}
 import { spawn, execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readJsonc } from "./deploy/jsonc.mjs";
 import { promoteDashboard } from "./deploy/promote.mjs";
@@ -177,6 +177,8 @@ if (step === "build") {
   mkdirSync(dir, { recursive: true });
   // What a build can keep for the next one, in the runner's folder for it.
   if (process.env.XDG_CACHE_HOME) env.ALTO_BUILD_CACHE = join(process.env.XDG_CACHE_HOME, "alto-build");
+  // What the shell's build reads (scripts/build/reads.ts), for landings: <dir>/reads.txt, by its path in the repository.
+  env.ALTO_BUILD_READS = join(dir, "reads.raw");
   // Node compresses four files at a time by default.
   env.UV_THREADPOOL_SIZE = "16";
   // The landing page's build goes beside the shell's, which empties dist first: into a folder of its own, then into dist.
@@ -190,6 +192,13 @@ if (step === "build") {
     ["runtime check", "node", ["--no-warnings", "scripts/check-runtime.mjs"]],
   ]);
   if (r.ok) cpSync(explore, "workers/dashboard/dist", { recursive: true });
+  if (r.ok && existsSync(env.ALTO_BUILD_READS)) {
+    const here = `${process.cwd()}/`;
+    const read = new Set(readFileSync(env.ALTO_BUILD_READS, "utf8").split("\n").filter((path) => path.startsWith(here) && !path.includes("/node_modules/") && !path.includes("/dist/")).map((path) => path.slice(here.length)));
+    // What it takes from node_modules is the lockfile's.
+    read.add("pnpm-lock.yaml");
+    writeFileSync(join(dir, "reads.txt"), [...read].sort().join("\n"));
+  }
   finish({ parts: r.parts, errors: r.errors }, r.ok ? 0 : 1);
 }
 
