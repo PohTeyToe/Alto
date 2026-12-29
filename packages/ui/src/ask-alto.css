@@ -417,3 +417,14 @@
 .chat-field > textarea::placeholder {
   color: var(--ink-4);
 }
+/* The models, each with its maker's mark and how capable it is. The tick has its place in every row, so the meters are under each other. */
+.chat-models > .mi {
+  gap: 10px;
+  min-height: 34px;
+}
+.chat-models > .mi:not(:has(> .mi-check)) {
+  padding-right: 34px;
+}
+.chat-models .stripes {
+  display: flex;
+}

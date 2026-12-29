@@ -13,6 +13,9 @@ import {
   AiMagicIcon,
   ArrowMoveDownRightIcon,
   ArrowUp02Icon,
+  AtIcon,
+  Attachment01Icon,
+  BubbleChatIcon,
   Cancel01Icon,
   Comment01Icon,
   CheckmarkBadge01Icon,
@@ -29,6 +32,7 @@ import {
   Heading01Icon,
   Heading02Icon,
   Heading03Icon,
+  HeadphonesIcon,
   HighlighterIcon,
   InformationCircleIcon,
   Image01Icon,
@@ -67,6 +71,7 @@ import {
   UserIcon,
   Unlink02Icon,
   Upload01Icon,
+  Video01Icon,
 } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type LiveWorkerProfile } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
@@ -88,16 +93,16 @@ import { Float, menuKey, SignRows } from "alto-ui/kit/sign-menu";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useSyncExternalStore } from "react";
+import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { SandboxFile } from "../../shared/sandbox/files";
-import { addComment, apply, CODES, COMMENTS, diff, editComment, emptyPage, filesFrom, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Where, type PageLook } from "../shared/doc";
+import { addComment, apply, CODES, COMMENTS, diff, editComment, emptyPage, filesFrom, gridText, MAX, mediaText, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Media, type Where, type PageLook } from "../shared/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { isSeen, type Named, type Seen } from "../shared/named";
 import { GLYPHS } from "../shared/glyphs";
 import { assistantOf } from "./assistant";
-import { filesOf, fromText, gridIn, rowsOf, toDocument, toPlain, toText } from "./clip";
+import { filesOf, fromText, gridIn, mediaIn, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { drawn, GLYPH, glyphOf, PageIcon, PageMark } from "./glyphs";
 import { IconPicker } from "./icon-picker";
@@ -117,6 +122,7 @@ import { DocTable } from "./table";
 import { sayDay, TagMenu, useOffers, useTags, type Tag, type TagSources } from "./tagging";
 import { BIT, COLORS, fromMarkdown, inAlto, isTag, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
 import { AppPage } from "./app";
+import { Files, MediaBlock, PageFiles, TAKES } from "./media";
 import { DocGrid } from "./grid";
 import { PROJECT as SANDBOX_PAGE, templateBlocks, TEMPLATES, type Template } from "./templates";
 
@@ -157,37 +163,47 @@ const STARTS = {
   read: ["Summarize this page", "What are the main points?", "Explain this simply"],
 };
 /** The sections the menus of blocks are in, in their order, after Base's DocSlashMenu. */
-const GROUPS = ["Alto", "People", "Dates", "Files", "Apps", "Chats", "Pages", "Components", "Basic", "Advanced"] as const;
+const GROUPS = ["Alto", "Pages", "Media", "Components", "Basic", "Advanced", "Mention"] as const;
 type Group = (typeof GROUPS)[number];
 /**
  * What a block can be, as the menus name it, in the order they list it. `about`: a few words on what it is, beside its
- * name in the "/" menu. `group`: the section it is in. `find`: more words the "/" menu knows it by.
+ * name in the "/" menu, or `typed`: what makes one at a line's start. `group`: the section it is in. `find`: more words the "/" menu knows it by.
  */
-const KINDS: { kind: Kind; label: string; icon: AnyIcon; about: string; group: Group; find?: string }[] = [
+const KINDS: { kind: Kind; label: string; icon: AnyIcon; about?: string; typed?: string; group: Group; find?: string }[] = [
   { kind: "text", label: "Text", icon: TextIcon, about: "Plain writing", group: "Basic", find: "paragraph plain" },
-  { kind: "h1", label: "Heading 1", icon: Heading01Icon, about: "Large section heading", group: "Basic", find: "h1 title" },
-  { kind: "h2", label: "Heading 2", icon: Heading02Icon, about: "Medium section heading", group: "Basic", find: "h2" },
-  { kind: "h3", label: "Heading 3", icon: Heading03Icon, about: "Small section heading", group: "Basic", find: "h3" },
-  { kind: "todo", label: "To-do list", icon: CheckListIcon, about: "Tasks you can tick off", group: "Basic", find: "todo task checkbox" },
-  { kind: "bullet", label: "Bulleted list", icon: LeftToRightListBulletIcon, about: "A simple list", group: "Basic", find: "ul" },
-  { kind: "number", label: "Numbered list", icon: LeftToRightListNumberIcon, about: "A list in order", group: "Basic", find: "ol ordered" },
-  { kind: "quote", label: "Quote", icon: QuoteDownIcon, about: "A passage set apart", group: "Basic", find: "blockquote" },
+  { kind: "h1", label: "Heading 1", icon: Heading01Icon, typed: "#", group: "Basic", find: "h1 title" },
+  { kind: "h2", label: "Heading 2", icon: Heading02Icon, typed: "##", group: "Basic", find: "h2" },
+  { kind: "h3", label: "Heading 3", icon: Heading03Icon, typed: "###", group: "Basic", find: "h3" },
+  { kind: "todo", label: "To-do list", icon: CheckListIcon, typed: "[]", group: "Basic", find: "todo task checkbox checklist" },
+  { kind: "bullet", label: "Bulleted list", icon: LeftToRightListBulletIcon, typed: "-", group: "Basic", find: "ul" },
+  { kind: "number", label: "Numbered list", icon: LeftToRightListNumberIcon, typed: "1.", group: "Basic", find: "ol ordered" },
+  { kind: "quote", label: "Quote", icon: QuoteDownIcon, typed: ">", group: "Basic", find: "blockquote" },
   { kind: "callout", label: "Callout", icon: InformationCircleIcon, about: "A note that stands out", group: "Basic", find: "note aside info tip" },
-  { kind: "code", label: "Code", icon: SourceCodeIcon, about: "A block of code", group: "Basic", find: "pre snippet" },
+  { kind: "code", label: "Code", icon: SourceCodeIcon, typed: "```", group: "Basic", find: "pre snippet" },
   { kind: "table", label: "Table", icon: TableIcon, about: "Rows and columns", group: "Basic", find: "data grid cells" },
-  { kind: "divider", label: "Divider", icon: SolidLine01Icon, about: "A line between sections", group: "Basic", find: "line rule hr" },
+  { kind: "divider", label: "Divider", icon: SolidLine01Icon, typed: "---", group: "Basic", find: "line rule hr" },
   { kind: "math", label: "Math", icon: FunctionIcon, about: "An equation, in LaTeX", group: "Advanced", find: "equation formula katex" },
   { kind: "grid", label: "HTML", icon: HtmlFile01Icon, about: "A box of HTML, with room for more", group: "Advanced", find: "box component design system kit preview embed" },
   { kind: "sandbox", label: "Sandbox", icon: SourceCodeSquareIcon, about: "A small web app, in files, that runs", group: "Advanced", find: "html preview live run demo embed code files tree app" },
   { kind: "example", label: "Example", icon: ComponentIcon, about: "Code that uses this page's files, live", group: "Components", find: "component react jsx" },
   { kind: "app", label: "App", icon: LayoutTemplateIcon, about: "A page of another app, live", group: "Advanced" },
+  { kind: "media", label: "File", icon: Attachment01Icon, group: "Media" },
 ];
 /** What the "/" menu offers before the blocks: things the page does. */
-const DOES: { kind: "assistant" | "page" | "link" | "templates"; label: string; icon: AnyIcon; about: string; group: Group; find: string }[] = [
-  { kind: "assistant", label: "Ask Alto", icon: AltoLogo, about: "Write or edit this page", group: "Alto", find: "ai assistant chat help generate" },
+const DOES: { kind: "assistant" | "page" | "link" | "templates" | "mention" | "highlight" | "comment" | keyof typeof TAKES; label: string; icon: AnyIcon; about?: string; group: Group; find?: string }[] = [
+  { kind: "assistant", label: "Ask Alto", icon: AltoLogo, about: "Write or edit this page", group: "Alto", find: "ai assistant chat help generate prompt" },
   { kind: "page", label: "Page", icon: FileAddIcon, about: "A new page inside this one", group: "Pages", find: "subpage new" },
   { kind: "link", label: "Link to page", icon: LinkSquare02Icon, about: "A link to one of your pages", group: "Pages", find: "mention reference" },
   { kind: "templates", label: "Templates", icon: LayoutTemplateIcon, about: "Start from a ready page", group: "Pages", find: "template start" },
+  { kind: "image", label: "Image", icon: Image01Icon, about: "Upload an image", group: "Media", find: "picture photo" },
+  { kind: "video", label: "Video", icon: Video01Icon, about: "Upload a video", group: "Media", find: "movie clip" },
+  { kind: "audio", label: "Audio", icon: HeadphonesIcon, about: "Upload audio", group: "Media", find: "sound music recording" },
+  { kind: "file", label: "File", icon: Attachment01Icon, about: "Upload a file", group: "Media", find: "attachment document pdf" },
+  { kind: "highlight", label: "Highlight", icon: HighlighterIcon, about: "Mark this line", group: "Basic", find: "mark color" },
+  { kind: "comment", label: "Comment", icon: Comment01Icon, about: "Say something about this line", group: "Basic", find: "note discuss" },
+  { kind: "mention", label: "Files", icon: AtIcon, about: "Reference a file", group: "Mention", find: "mention reference" },
+  { kind: "mention", label: "Pages", icon: File01Icon, about: "Reference a page", group: "Mention", find: "mention reference" },
+  { kind: "mention", label: "Chats", icon: BubbleChatIcon, about: "Reference a chat", group: "Mention", find: "mention reference" },
 ];
 /** A block that holds words can become any of these. */
 const TURNS = KINDS.filter((k) => !SOLIDS.includes(k.kind));
@@ -359,7 +375,7 @@ function measured(sheet: HTMLElement, adds: boolean, look: PageLook): Shape {
       kind,
       ...(el.dataset.indent && { indent: Number(el.dataset.indent) }),
       lines: kind === "divider" ? 0 : Math.max(1, Math.round((box.height - top - bottom) / parseFloat(style.lineHeight))),
-      ...((kind === "table" || kind === "grid" || kind === "example") && { high: Math.round(box.height) }),
+      ...((kind === "table" || kind === "grid" || kind === "example" || kind === "media") && { high: Math.round(box.height) }),
       last: end && !("empty" in el.dataset) ? Math.round(Math.max(4, Math.min(100, ((end.right - box.left - left) / (box.width - left - right)) * 100))) : 0,
     });
   }
@@ -1195,7 +1211,7 @@ function Drawn({ editor, root, blocks, at, canEdit, made, ran, onRun, onAnnotate
     // tells its block how high it is, and the block keeps that room over its LaTeX (styles.css).
     for (const { el, row } of over) {
       const high = `${el.offsetHeight}px`;
-      if (row && (el.dataset.kind === "table" || el.dataset.kind === "sandbox" || el.dataset.kind === "grid" || el.dataset.kind === "example") && row.style.height !== high) row.style.height = high;
+      if (row && (el.dataset.kind === "table" || el.dataset.kind === "sandbox" || el.dataset.kind === "grid" || el.dataset.kind === "example" || el.dataset.kind === "media") && row.style.height !== high) row.style.height = high;
       if (row && el.dataset.kind === "math" && row.style.getPropertyValue("--drawn") !== high) row.style.setProperty("--drawn", high);
     }
     for (const { el, row } of over) {
@@ -1206,14 +1222,14 @@ function Drawn({ editor, root, blocks, at, canEdit, made, ran, onRun, onAnnotate
   };
   useLayoutEffect(place);
   // What sizes itself: a table by its rows, an equation by what it draws.
-  const tables = blocks.flatMap((b) => (b.kind === "table" || b.kind === "grid" || b.kind === "example" || b.kind === "math" ? b.id : [])).join(" ");
+  const tables = blocks.flatMap((b) => (b.kind === "table" || b.kind === "grid" || b.kind === "example" || b.kind === "media" || b.kind === "math" ? b.id : [])).join(" ");
   useEffect(() => {
     if (!root.current) return;
     const rows = new MutationObserver(place);
     rows.observe(root.current, { childList: true, subtree: true, characterData: true });
     const size = new ResizeObserver(place);
     size.observe(root.current);
-    for (const el of layer.current!.querySelectorAll(':scope > :is([data-kind="table"], [data-kind="grid"], [data-kind="example"], [data-kind="math"])')) size.observe(el);
+    for (const el of layer.current!.querySelectorAll(':scope > :is([data-kind="table"], [data-kind="grid"], [data-kind="example"], [data-kind="media"], [data-kind="math"])')) size.observe(el);
     return () => (rows.disconnect(), size.disconnect());
   }, [editor, tables]);
   return (
@@ -1229,6 +1245,8 @@ function Drawn({ editor, root, blocks, at, canEdit, made, ran, onRun, onAnnotate
           <div key={b.id} className="drawn-example" data-for={b.id} data-kind="example">
             <Example text={b.text} ran={ran} canEdit={canEdit} dark={dark} focus={b.id === made} onRun={onRun} onWrite={(text) => !!editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
           </div>
+        ) : b.kind === "media" ? (
+          <MediaBlock key={b.id} id={b.id} text={b.text} canEdit={canEdit} place={place} onProblem={(text) => say(text, true)} />
         ) : b.kind === "app" ? (
           <AppPage key={b.id} id={b.id} text={b.text} place={place} />
         ) : b.kind === "math" ? (
@@ -1622,7 +1640,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   // An app's page can't be picked here yet: an agent's edit makes one, or an app fence in pasted Markdown.
   // A sandbox page's components are rows of it, each an example that starts with its name.
   const components = slash && project ? componentsOf(files).map(({ name, path }) => ({ kind: "example" as const, label: name, icon: ComponentIcon, about: `From ${path}`, group: "Components" as const, find: "example component", text: `<${name} />` })) : [];
-  const offered = [...DOES, ...components, ...KINDS.filter((k) => k.kind === "example"), ...KINDS.filter((k) => k.kind !== "example")];
+  const offered = [...components, ...KINDS, ...DOES].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
   type Offer = ((typeof DOES)[number] | (typeof KINDS)[number] | Tag) & { text?: string; href?: string };
   const typed = slash?.sign === "@" ? slash.query.trim().toLowerCase() : undefined;
   /** What outside Pages there is to link to, by name. `ask`: Alto may ask the person now. */
@@ -1637,7 +1655,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const sources = useMemo((): TagSources => ({ file, self: self.id, members, onMembers, onShare, listed, linkable, onLinkable: readLinkable }), [file, self.id, members, onMembers, onShare, listed, linkable, readLinkable]);
   const offers = useOffers(sources);
   const tags = useTags(typed, sources);
-  const found: Offer[] = typed !== undefined ? tags.found : slash ? offered.filter((k) => k.kind !== "app" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
+  const found: Offer[] = typed !== undefined ? tags.found : slash ? offered.filter((k) => k.kind !== "app" && k.kind !== "media" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
   /** A row of the "/" or "@" menu, picked: a block of its kind, a name in the words, or what the page does, with the sign taken out first. */
   const choose = (k: Offer) => {
     if (k.kind === "tag") return held.current?.tag(k.href!, k.text!);
@@ -1650,9 +1668,21 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     if (k.kind === "grid") return setMade(held.current?.pick("grid", gridText([[{ name: "", html: "" }]])));
     // An example starts on its code, with the keyboard in it.
     if (k.kind === "example") return setMade(held.current?.pick("example", k.text ?? ""));
-    if (k.kind !== "templates" && k.kind !== "assistant" && k.kind !== "page" && k.kind !== "link") return void held.current?.pick(k.kind, k.kind === "sandbox" ? STARTER : "");
+    if (k.kind === "mention") return (tags.start(k.label as "Files" | "Pages" | "Chats"), held.current?.mention());
+    if (!DOES.some((d) => d.kind === k.kind)) return void held.current?.pick(k.kind as Kind, k.kind === "sandbox" ? STARTER : "");
+    const line = slash!.id;
     held.current?.pick();
-    if (k.kind === "templates") setTemplates("here");
+    if (k.kind in TAKES) {
+      const input = filePicker.current!;
+      putAt.current = line;
+      input.accept = TAKES[k.kind as keyof typeof TAKES];
+      input.click();
+    } else if (k.kind === "highlight") held.current?.highlight(line);
+    else if (k.kind === "comment") {
+      const words = held.current?.held.find((b) => b.id === line)?.text ?? "";
+      setThread(undefined);
+      setAbout({ block: line, quote: plain(fromMarkdown(words)).replace(/\s+/g, " ").trim().slice(0, COMMENTS.quote) });
+    } else if (k.kind === "templates") setTemplates("here");
     else if (k.kind === "link") (listed.reload(), setLinking(true));
     else if (k.kind === "assistant") assistant.set({ open: true, news: false });
     else onMake({ parent: file });
@@ -1874,6 +1904,48 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
    * a new page's (`fresh`, as the menu's New page asks). Its first heading, or its name, is the title of a page with none.
    */
   const chooser = useRef<HTMLInputElement>(null);
+  /** The files the "/" menu's Image, Video, Audio and File put here, and the line they go at. */
+  const filePicker = useRef<HTMLInputElement>(null);
+  const putAt = useRef<string>(undefined);
+  const pageFiles = useContext(Files)!;
+  /** Puts files on the page, at a line: in its place where it is empty, else under it. */
+  async function put(picked: File[], line: string | undefined) {
+    const taken = await Promise.allSettled(picked.map((f) => pageFiles.take(f)));
+    const media = taken.flatMap((t) => (t.status === "fulfilled" ? [mediaText(t.value)] : (problem(t.reason), [])));
+    if (media.length) held.current?.insert("media", media, line);
+  }
+  // Files let go over the page, or pasted, go where they are. Left to the browser, one let go would open in the app's place.
+  const putting = useRef(put);
+  putting.current = put;
+  useEffect(() => {
+    const onPage = (e: Event) => canEdit && e.target instanceof Element && !!e.target.closest(".page") && !e.target.closest("[role=dialog], .panel, .chat, textarea, input");
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files") || e.defaultPrevented) return;
+      e.preventDefault();
+      if (!onPage(e)) e.dataTransfer.dropEffect = "none";
+    };
+    // Before the editor, which would take it and do nothing with it.
+    const drop = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files") || !onPage(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const line = held.current?.held.findLast((b) => (held.current!.el(b.id)?.getBoundingClientRect().top ?? Infinity) <= e.clientY)?.id;
+      void putting.current([...e.dataTransfer.files], line);
+    };
+    const paste = (e: ClipboardEvent) => {
+      // Words copied with a picture of them, as a spreadsheet does, are words.
+      if (!e.clipboardData?.files.length || e.clipboardData.types.includes("text/plain") || !onPage(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void putting.current([...e.clipboardData.files], held.current?.chosen()?.ids.at(-1));
+    };
+    addEventListener("dragover", over);
+    const elsewhere = (e: DragEvent) => void (e.dataTransfer?.types.includes("Files") && e.preventDefault());
+    addEventListener("drop", drop, true);
+    addEventListener("drop", elsewhere);
+    addEventListener("paste", paste, true);
+    return () => (removeEventListener("dragover", over), removeEventListener("drop", drop, true), removeEventListener("drop", elsewhere), removeEventListener("paste", paste, true));
+  }, [canEdit, held]);
   const fresh = useRef(false);
   const chooseFile = (anew: boolean) => ((fresh.current = anew), chooser.current?.click());
   async function bring(picked: File | undefined) {
@@ -2539,6 +2611,8 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
       {settings && <Settings size={sideSize} page={state} facts={factsOf(state, blocks, author)} canEdit={canEdit} prefs={prefs} onEdit={(edit) => void send(edit)} onPrefs={setPrefs} onClear={blank ? undefined : () => setClearing(true)} onDelete={onDelete} onClose={() => setSide(undefined)} />}
       {/* The file Import reads, picked in the browser's own dialog. */}
       <input ref={chooser} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onChange={(e) => (void bring(e.target.files?.[0]).catch(problem), (e.target.value = ""))} />
+      {/* And the ones the "/" menu puts on the page. */}
+      <input ref={filePicker} type="file" multiple hidden onChange={(e) => (void put([...(e.target.files ?? [])], putAt.current), (e.target.value = ""))} />
       <Dialog open={!!templates} onOpenChange={(open) => !open && setTemplates(false)} title="Templates" about={templates === "here" && blank && canEdit ? "Pick one to start this page with." : "Pick one to start a new page with."} width={960}>
         <div className="templates">
           {TEMPLATES.map((t) => (
@@ -2618,6 +2692,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
 /** `onSettled`: the page has the file's state, or its word on why it can't come. */
 function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
+  const [files] = useState(() => new PageFiles(worker));
   const { state: served, getState, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   // A file still served by a build from before pages had files, or could be skills, says none.
   const state = useMemo(() => served && { ...served, files: served.files ?? {}, skill: served.skill ?? null, look: served.look ?? {} }, [served]);
@@ -2743,11 +2818,13 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
     return reach(actor, (_, theirs) => theirs.edit(edit));
   };
   /** Another file of the person's that starts as `edit`, opened in its own tab. None is made for an edit it would refuse. */
-  const make = (edit: Edit) =>
+  const make = (edit: Edit, media: Media[] = []) =>
     once(async () => {
       readEdit(edit, emptyPage());
       const { id } = await alto.liveWorkers.create("Pages");
       await change(id, edit);
+      // A copy's pictures and files are its own.
+      if (media.length) await files.copyTo(await alto.liveWorkers.open(id), media);
       const made = (await alto.files.list()).find((f) => f.actor === id);
       if (!made) throw new Error(`${edit.title || "The page"} was made, but didn't open. Find it in your files.`);
       await alto.files.open(made.address);
@@ -2755,7 +2832,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   /** A copy of what this page holds now. Who this one is shared with, and its pin, stay with it. */
   const duplicate = () => {
     const now = page.current;
-    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), look: now.look, ...(now.skill !== null && { skill: now.skill }), ...(Object.keys(now.files).length > 0 && { files: now.files }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
+    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), look: now.look, ...(now.skill !== null && { skill: now.skill }), ...(Object.keys(now.files).length > 0 && { files: now.files }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) }, now.order.flatMap((b) => (now.blocks[b]?.kind === "media" ? (mediaIn(now.blocks[b].text) ?? []) : [])));
   };
   // Alto asks the person first, saying what Delete does to this file, and closes the page once it is gone.
   const remove = () =>
@@ -2767,7 +2844,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} owned={worker.roles.includes("owner")} people={people} away={away} members={members} onMembers={readMembers} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onNamed={(now, seen) => commands.named(now, seen)} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Files value={files}><Sheet file={worker.id} state={state} canEdit={canEdit} owned={worker.roles.includes("owner")} people={people} away={away} members={members} onMembers={readMembers} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onNamed={(now, seen) => commands.named(now, seen)} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={(edit) => make(edit)} onChange={change} onShare={share} editor={editor} /></Files> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
@@ -2853,8 +2930,8 @@ function Wait({ shape }: { shape?: Shape }) {
             {rows.map((row, i) =>
               row.kind === "divider" ? (
                 <hr key={i} className="blk" />
-              ) : row.kind === "table" || row.kind === "grid" || row.kind === "example" ? (
-                // A table waits as one piece, as high as it was, and so do a grid and an example.
+              ) : row.kind === "table" || row.kind === "grid" || row.kind === "example" || row.kind === "media" ? (
+                // A table waits as one piece, as high as it was, and so do a grid, an example and a picture.
                 <div key={i} className="blk" data-kind={row.kind} style={{ height: row.high }}>
                   <Skeleton width="100%" height="100%" radius={10} />
                 </div>

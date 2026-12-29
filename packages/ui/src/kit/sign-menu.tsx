@@ -9,8 +9,8 @@ import { commitFirst, composing, escapes } from "../keys";
 import { Icon, type AnyIcon } from "./icons";
 import { ScrollFade } from "./scroll-fade";
 
-/** One thing to pick. `about`: a few words at its end. `group`: the section it is in; one with none stands first, under no name. */
-export type SignRow = { kind: string; label: string; icon?: ReactNode | AnyIcon; about?: string; group: string; href?: string };
+/** One thing to pick. `about`: a few words at its end. `typed`: what to type in its place. `group`: the section it is in; one with none stands first, under no name. */
+export type SignRow = { kind: string; label: string; icon?: ReactNode | AnyIcon; about?: string; typed?: string; group: string; href?: string };
 
 /** The icon of something to link to (alto.files.links()): its file's, or what it is. */
 export const linkIcon = (x: Pick<Linkable, "kind" | "app" | "name">): AnyIcon => (x.kind === "file" ? fileIcon(x.app, x.name) : x.kind === "chat" ? Message01Icon : DashboardSquare01Icon);
@@ -47,6 +47,7 @@ export function SignRows<T extends SignRow>({ rows, at, onAt, onPick, named, lin
         {isValidElement(k.icon) ? <span className="slash-face">{k.icon}</span> : k.icon ? <Icon name={k.icon as AnyIcon} size={16} /> : null}
         <span>{k.label}</span>
         {k.about && <small>{k.about}</small>}
+        {k.typed && <kbd>{k.typed}</kbd>}
       </div>
     </Fragment>
   ));

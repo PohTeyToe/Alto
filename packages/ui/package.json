@@ -84,6 +84,7 @@
     "./kit/icons": "./src/kit/icons.tsx",
     "./kit/badge": "./src/kit/badge.tsx",
     "./kit/badge.css": "./src/kit/badge.css",
+    "./kit/media-track": "./src/kit/media-track.tsx",
     "./kit/list-row": "./src/kit/list-row.tsx",
     "./kit/list-row.css": "./src/kit/list-row.css",
     "./kit/settings": "./src/kit/settings.tsx",

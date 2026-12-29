@@ -6,7 +6,7 @@ import {
   SANDBOX as SANDBOX_LIMITS,
   type SandboxFile,
 } from "../../shared/sandbox/files";
-import { appPage, block, CODES, GRID, gridRows, gridText, LISTS, MAX, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind } from "../shared/doc";
+import { appPage, block, CODES, GRID, gridRows, gridText, LISTS, MAX, mediaOf, mediaText, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind, type Media } from "../shared/doc";
 import { BIT, fromMarkdown, isTag, plain, toMarkdown, type Color, type Run } from "./inline";
 
 /** A block with no id yet. */
@@ -142,6 +142,14 @@ export function rowsOf(text: string): string[][] {
     return [[""]];
   }
 }
+/** What its text says a media block's file is; undefined where it can't be read. */
+export function mediaIn(text: string): Media | undefined {
+  try {
+    return mediaOf(text);
+  } catch {
+    return undefined;
+  }
+}
 /** Escape literal break tags before writing newlines as <br>. Read escapes and breaks in one pass so escaped tags stay text. */
 const toCell = (words: string) =>
   words.replace(/[\\|]|<br[^\S\n]*\/?>/gi, "\\$&").replace(/\n/g, "<br>");
@@ -187,6 +195,23 @@ function held(kind: Kind, lines: string[], rest: Kind, more?: { checked?: boolea
   return [...held(kind, lines.slice(0, half), rest, more), ...held(rest, lines.slice(half), rest)];
 }
 
+/** A picture, or another file on the page, as a line of Markdown: an image whose address is the page's own, with what a media block says of it. */
+export const MEDIA_LINE = /^!\[((?:[^\]\\]|\\.)*)\]\(media:([A-Za-z0-9-]+)\?([^)\s]*)\)\s*$/m;
+function mediaMarkdown(text: string): string {
+  const m = mediaIn(text);
+  if (!m) return "";
+  const { id, name, ...rest } = m;
+  return `![${name.replace(/[\\\]]/g, "\\$&")}](media:${id}?${new URLSearchParams(Object.entries(rest).map(([k, v]) => [k, String(v)]))})`;
+}
+function mediaLine(line: string): string | undefined {
+  const [, name, id, rest] = MEDIA_LINE.exec(line) ?? [];
+  if (!id) return undefined;
+  const q = new URLSearchParams(rest);
+  const side = (k: string) => (q.has(k) ? Number(q.get(k)) : undefined);
+  const text = mediaText({ id, name: name!.replace(/\\(.)/g, "$1"), type: q.get("type") ?? "", size: Number(q.get("size")), w: side("w"), h: side("h") });
+  return mediaIn(text) && text;
+}
+
 /** Copied text as blocks, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. Throws, with the line, at a block the file wouldn't keep. */
 export function fromText(text: string): Loose[] {
   const out: Loose[] = [];
@@ -202,6 +227,11 @@ export function fromText(text: string): Loose[] {
   const startsTable = (i: number) => lines[i]!.includes("|") && ruled(lines[i + 1] ?? "");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
+    const file = mediaLine(line);
+    if (file) {
+      add({ kind: "media", text: file }, i);
+      continue;
+    }
     if (FENCE.test(line)) {
       const fence = fenceAt(lines, i);
       if (fence) {
@@ -284,7 +314,7 @@ export function fromText(text: string): Loose[] {
   return out;
 }
 
-const PREFIX: Record<Kind, string> = { text: "", h1: "# ", h2: "## ", h3: "### ", bullet: "- ", number: "1. ", todo: "- [ ] ", quote: "> ", callout: "", code: "", math: "", sandbox: "", app: "", grid: "", example: "", table: "", divider: "---" };
+const PREFIX: Record<Kind, string> = { text: "", h1: "# ", h2: "## ", h3: "### ", bullet: "- ", number: "1. ", todo: "- [ ] ", quote: "> ", callout: "", code: "", math: "", sandbox: "", app: "", grid: "", example: "", media: "", table: "", divider: "---" };
 
 /** A table as Markdown: its headings between bars, a line of dashes, and a line a row. */
 const tableMarkdown = (rows: string[][]) => [rows[0]!, rows[0]!.map(() => "---"), ...rows.slice(1)].map((row, i) => `| ${row.map((cell) => (i === 1 ? cell : toCell(cell))).join(" | ")} |`).join("\n");
@@ -305,7 +335,7 @@ export function toText(blocks: Loose[]): string {
             : b.text;
       // A sandbox is fences that say so (sandboxFences), which this app reads back as one and any other reads as code.
       // A callout is GitHub's note: a quote whose first line says so. Math is its LaTeX between lines of two dollar signs.
-      const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;
+      const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "media" ? mediaMarkdown(b.text) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;
       const next = blocks[i + 1];
       return line + (!next ? "" : LISTS.includes(b.kind) && LISTS.includes(next.kind) ? "\n" : "\n\n");
     })
@@ -363,6 +393,7 @@ export function toHtml(blocks: Loose[]): string {
     else if (b.kind === "table") out += `<table>${rowsOf(b.text).map((row, i) => `<tr>${row.map((cell) => `<t${i ? "d" : "h"}>${safe(cell).replace(/\n/g, "<br>")}</t${i ? "d" : "h"}>`).join("")}</tr>`).join("")}</table>`;
     else if (b.kind === "sandbox") out += filesOf(b.text).map((f, _, all) => `${all.length > 1 ? `<p><code>${safe(f.path)}</code></p>` : ""}<pre><code>${safe(f.text)}</code></pre>`).join("");
     else if (b.kind === "grid") out += gridIn(b.text).flat().map((c) => `<p>${safe(c.name)}</p><pre><code>${safe(c.html)}</code></pre>`).join("");
+    else if (b.kind === "media") out += `<p>${safe(mediaIn(b.text)?.name ?? "")}</p>`;
     else if (CODES.includes(b.kind) || b.kind === "app" || b.kind === "example") out += `<pre><code>${safe(b.text)}</code></pre>`;
     else if (b.kind === "quote") out += `<blockquote>${inlineHtml(b)}</blockquote>`;
     else if (b.kind === "callout") out += `<aside${b.color || b.ink ? ` style="${[b.color && `background-color:${HUES[b.color][1]}`, b.ink && `color:${HUES[b.ink][0]}`].filter(Boolean).join(";")}"` : ""}>${inlineHtml(b)}</aside>`;
@@ -389,6 +420,7 @@ export function toPlain(blocks: Loose[]): string {
       // A sandbox's files are their text, one after another, each under its path where there are several.
       if (b.kind === "sandbox") return filesOf(b.text).map((f, _, all) => (all.length > 1 ? `${f.path}\n${f.text}` : f.text)).join("\n\n");
       if (b.kind === "grid") return gridIn(b.text).flat().map((c) => `${c.name}\n${c.html}`).join("\n\n");
+      if (b.kind === "media") return mediaIn(b.text)?.name ?? "";
       return b.kind === "divider" ? "\u2014\u2014\u2014" : "  ".repeat(depth) + mark + (CODES.includes(b.kind) || b.kind === "app" || b.kind === "example" ? b.text : plain(fromMarkdown(b.text)));
     })
     .join("\n");

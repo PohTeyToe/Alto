@@ -63,7 +63,7 @@ import {
   type TextFormatType,
 } from "lexical";
 import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page, type PageLook } from "../shared/doc";
-import { fromText, toHtml, toText, type Loose } from "./clip";
+import { fromText, MEDIA_LINE, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
 /** A place in the page: how far into a block's text. */
@@ -94,8 +94,8 @@ const FORMATS: [Mark, TextFormatType][] = [
   ["highlight", "highlight"],
 ];
 
-/** The kinds drawn whole over their rows, with text of their own making: a table's rows, a sandbox's files, the page an app shows, a grid's components, an example's code. */
-const DRAWN = ["table", "sandbox", "app", "grid", "example"] as const;
+/** The kinds drawn whole over their rows, with text of their own making: a table's rows, a sandbox's files, the page an app shows, a grid's components, an example's code, what a file is. */
+const DRAWN = ["table", "sandbox", "app", "grid", "example", "media"] as const;
 type Drawn = (typeof DRAWN)[number];
 const isDrawn = (kind: unknown): kind is Drawn => DRAWN.some((k) => k === kind);
 /**
@@ -992,7 +992,8 @@ export class Editor {
     const to = toggle && this.blocks.filter((b) => chosen.has(b.id) && b.kind === kind).length === chosen.size ? "text" : kind;
     // Blocks picked whole stay picked, with no caret.
     const whole = this.picks.length > 0;
-    this.#rebuild(this.blocks.map((b) => (chosen.has(b.id) ? retype(b, to) : b)), whole ? undefined : (this.#sel() ?? caret(ids[0]!, 0)));
+    // A picture, or another file, has no words to become another kind.
+    this.#rebuild(this.blocks.map((b) => (chosen.has(b.id) && b.kind !== "media" ? retype(b, to) : b)), whole ? undefined : (this.#sel() ?? caret(ids[0]!, 0)));
     if (whole) this.#root.focus({ preventScroll: true });
   }
 
@@ -1266,6 +1267,36 @@ export class Editor {
     this.#rebuild(blocks, caret(id, 0));
   }
 
+  /** The "/" and what was typed after it become an "@", as if it had been typed, and its menu opens. */
+  mention() {
+    const s = this.slash;
+    const b = s && this.#block(s.id);
+    if (!s || !b) return;
+    const runs = runsOf(b);
+    this.slash = { sign: "@", id: s.id, from: s.from, query: "" };
+    this.#rebuild(this.blocks.map((one) => (one === b ? withRuns(b, [...slice(runs, 0, s.from), { text: "@", marks: 0 }, ...slice(runs, s.from + 1 + s.query.length)]) : one)), caret(b.id, s.from + 1));
+  }
+
+  /** Highlights all the words of a line, with the caret at its end; on an empty one, what is typed next. */
+  highlight(id: string) {
+    const b = this.#block(id);
+    if (!b || !this.#editable) return;
+    if (!length(runsOf(b))) return this.mark("highlight");
+    this.#rebuild(this.blocks.map((one) => (one === b ? withRuns(b, runsOf(b).map((run) => ({ ...run, marks: run.marks | BIT.highlight }))) : one)), caret(id, len(b)));
+  }
+
+  /** Blocks drawn over their rows, one for each of `texts`, after the block `after` (the last, with none), or in its place where it is an empty line, and the caret on the words after them: a new line, where none follow. */
+  insert(kind: Drawn, texts: string[], after?: string) {
+    if (!this.#editable) return;
+    const i = after ? this.#index(after) : -1;
+    const at = i < 0 ? this.blocks.length - 1 : i;
+    const empty = this.blocks[at]!.kind === "text" && !this.blocks[at]!.text;
+    const next = this.blocks[at + 1];
+    const line = next && !SOLIDS.includes(next.kind) ? undefined : made(this.#opts.id(), "text", []);
+    const put = texts.map((text) => made(this.#opts.id(), kind, [{ text, marks: 0 }]));
+    this.#rebuild([...this.blocks.slice(0, empty ? at : at + 1), ...put, ...(line ? [line] : []), ...this.blocks.slice(at + 1)], caret((line ?? next)!.id, 0));
+  }
+
   // What the browser tells
 
   #key(e: KeyboardEvent) {
@@ -1331,7 +1362,8 @@ export class Editor {
       else $toggleLink(href);
       return true;
     }
-    if (data.types.some((type) => type !== "text/plain") || !text.includes("\n")) return false;
+    // A picture copied from a page is a line of Markdown, whatever comes with it.
+    if (!MEDIA_LINE.test(text) && (data.types.some((type) => type !== "text/plain") || !text.includes("\n"))) return false;
     let pasted: Loose[];
     try {
       pasted = fromText(text);

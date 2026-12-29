@@ -228,70 +228,10 @@
 .time.is-end {
   color: var(--ink-3);
 }
-.track {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  min-width: 40px;
-  height: 28px;
-  cursor: pointer;
-  touch-action: none;
-}
-.track-line {
-  width: 100%;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--press);
-}
-.track-line > span {
-  display: block;
-  height: 100%;
-  background: var(--ink);
-  transform-origin: left;
-}
-.track-knob {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
-  border-radius: 50%;
-  background: var(--ink);
-  opacity: 0;
-  transition: opacity 80ms ease-out;
-}
-.track:is(:hover, :focus-visible) > .track-knob {
-  opacity: 1;
-}
-.media.is-audio > .track {
+.media.is-audio > .media-track {
   width: 100%;
   max-width: 720px;
 }
-.track.is-wave {
-  gap: 2px;
-  height: 120px;
-  border-radius: 16px;
-}
-.track.is-wave:focus-visible {
-  background: var(--hover);
-}
-.track.is-wave > span {
-  flex: 1;
-  min-width: 1px;
-  border-radius: 999px;
-  background: var(--ink-4);
-}
-.track.is-wave > [data-past] {
-  background: var(--ink);
-}
-/* On a phone every other bar is enough. */
-@media (max-width: 720px) {
-  .track.is-wave > :nth-child(even) {
-    display: none;
-  }
-}
-
 /* A picture stands in the middle, and scrolls once it is larger than the page. */
 .picture-scroll {
   display: grid;

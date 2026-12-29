@@ -33,6 +33,12 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   the person about the first time they open one of those tabs). A person tagged is a link too
   (`person:<their id in this app>`). Nobody is told that they were tagged. So is a
   day (`date:2026-12-26`): a press on it opens a calendar to change it.
+- **Pictures, videos, sounds and files** are media blocks (`src/media.tsx`), put
+  there from the "/" menu, pasted, or let go over the page. The block says what
+  its file is; the bytes are the page's own (`backend/src/media.ts`), at most
+  100 MB each, uploaded and kept in parts of 1 MB. One no block shows any more is
+  deleted after a week, so Undo brings it back until then. Duplicate copies them;
+  a block pasted into another page has no bytes there, and says so.
 - **Comments** are beside the page, not in it (`src/comments.tsx`): about some
   words, which stay marked, or a whole block, in threads with replies and
   reactions.

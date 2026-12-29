@@ -21,7 +21,7 @@ import { Here, type OpenIn } from "alto-ui/here-host";
 import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { addComment, apply, editComment, MAX, metadataOf, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, fileRevs, revOf, revsOf, unreadIn, type Block, type Comment, type CommentInput, type Edit, type Page, type PageLook, type Where } from "../../shared/doc";
+import { addComment, apply, editComment, MAX, metadataOf, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, fileRevs, mediaOf, revOf, revsOf, unreadIn, type Block, type Comment, type CommentInput, type Edit, type Page, type PageLook, type Where } from "../../shared/doc";
 import { COMMENT, EDIT, GUIDE, READ, RESOLVE } from "../../shared/tools";
 import { notDone } from "alto-ui/as-seen";
 import { GIVING, isSeen, type Named, type Seen } from "../../shared/named";
@@ -98,6 +98,14 @@ export class Store {
     const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), JSON.parse(String(r.data)) as Block]));
     const files = Object.fromEntries(this.#sql(`SELECT path, text FROM files`).map((r) => [String(r.path), String(r.text)]));
     return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, look: JSON.parse(String(row?.look ?? "{}")) as PageLook, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], skill: typeof row?.skill === "string" ? row.skill : null, created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]), files };
+  }
+
+  /** The ids of the files its media blocks show. */
+  media(): Set<string> {
+    return new Set(this.#sql(`SELECT data FROM blocks`).flatMap((r) => {
+      const b = JSON.parse(String(r.data)) as Block;
+      return b.kind === "media" ? [mediaOf(b.text).id] : [];
+    }));
   }
 
   /** The comments beside the page, the oldest first. */

@@ -5,15 +5,15 @@
 // before in its title's menu, a menu of how it answers, and a card that is dragged anywhere, by its edges to another size, or is a panel beside the page.
 import { alto } from "@alto-os/sdk";
 import { Add01Icon, ArrowDownRight01Icon, ArrowUp02Icon, BrainIcon, Cancel01Icon, CpuIcon, Delete02Icon, HandGrabIcon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, PictureInPictureOnIcon, PreferenceHorizontalIcon, SidebarRightIcon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { isBusy, nameOfChat, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
 import { agoShort } from "./ago";
-import { assistantLook, MODELS, setAssistantLook, THINKING, useAssistantLook, type AssistantLook } from "./assistant-look";
+import { assistantLook, MAKERS, MODELS, setAssistantLook, THINKING, useAssistantLook, type AssistantLook } from "./assistant-look";
 import { ACCEPT, attach } from "./attach";
 import { canDictate, dictate } from "./dictate";
 import { errorText } from "./error-text";
 import { commitFirst, composing, escapes } from "./keys";
-import { AgentDots, ComposerFiles, cx, Icon, IconButton, Item, keep, Line, Menu, Notice, PanelSize, ShimmerText, Sub, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
+import { AgentDots, ComposerFiles, cx, Icon, IconButton, Item, keep, Line, Menu, Notice, PanelSize, ShimmerText, StripeMeter, Sub, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
 import { AltoLogo } from "./kit/logos";
 import { Float, linkIcon, menuKey, useAt, type SignRow } from "./kit/sign-menu";
 import { useFoot } from "./use-foot";
@@ -264,11 +264,20 @@ function Options({ menu, moved }: { menu?: ReactNode; moved: boolean }) {
   const look = useAssistantLook();
   return (
     <Menu label="Options" tip="Options" side="top" align="end" width={224} trigger={<button type="button" className="ib" aria-label="Options"><Icon name={PreferenceHorizontalIcon} /></button>}>
-      <Sub icon={CpuIcon} label="Models" end={MODELS.find((m) => m.id === look.model)!.name} up width={232}>
-        {MODELS.map((m) => (
-          <Item key={m.id} checked={m.id === look.model} end={m.about} onSelect={() => setAssistantLook({ model: m.id })}>
-            {m.name}
-          </Item>
+      <Sub icon={CpuIcon} label="Models" end={MODELS.find((m) => m.id === look.model)!.name} up width={320} className="chat-models">
+        {MAKERS.map((by, i) => (
+          <Fragment key={by.name}>
+            {i < 2 && (
+              <p className="menu-label" aria-hidden>
+                {i ? "With your key in AI Gateway" : "In Alto"}
+              </p>
+            )}
+            {by.models.map((m) => (
+              <Item key={m.id} media={<Icon name={by.icon} size={18} />} checked={m.id === look.model} end={<StripeMeter label="Capability" value={m.able} color={by.color} />} onSelect={() => setAssistantLook({ model: m.id })}>
+                {m.name}
+              </Item>
+            ))}
+          </Fragment>
         ))}
       </Sub>
       <Sub icon={BrainIcon} label="Thinking" end={THINKING.find((t) => t.value === look.thinking)!.name} up width={172}>

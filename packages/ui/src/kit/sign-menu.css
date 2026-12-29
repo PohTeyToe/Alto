@@ -106,6 +106,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* In a menu with no tabs they stand beside its name, and what to type is at its end. */
+.slash:not(.is-tagging) .slash-item > small {
+  margin-left: 0;
+  padding-left: 0;
+}
+.slash-item > kbd {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--ink-3);
+  font: 400 11px/18px var(--mono);
+}
+.slash-item[aria-selected="true"] > kbd {
+  background: var(--press);
+}
 
 /* What floats over the page, placed from where the caret is. */
 .floats {

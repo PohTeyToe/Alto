@@ -27,7 +27,7 @@ import { lay } from "alto-ui/lay";
 import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
 import { rebase, stretch } from "alto-ui/rebase";
 
-export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "math", "sandbox", "app", "grid", "example", "table", "divider"] as const;
+export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "math", "sandbox", "app", "grid", "example", "media", "table", "divider"] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** The colors by their names: what words are written in and stand on (src/inline.ts), and the ground a callout has. The page draws each in its own light and dark. */
@@ -37,7 +37,7 @@ export type Color = (typeof COLORS)[number];
 /** The kinds whose text is code, kept as it is typed: no marks, no links. */
 export const CODES: readonly Kind[] = ["code", "math"];
 /** The kinds that are one thing on the page, with no caret in them: picked, moved and deleted whole. */
-export const SOLIDS: readonly Kind[] = ["table", "sandbox", "app", "grid", "example", "divider"];
+export const SOLIDS: readonly Kind[] = ["table", "sandbox", "app", "grid", "example", "media", "divider"];
 
 /** A table's text for these rows: every row as wide as the widest, and at least one cell. A block's text, so MAX.text bounds it too. */
 export function tableText(rows: readonly (readonly string[])[]): string {
@@ -64,7 +64,7 @@ export const LISTS: readonly Kind[] = ["bullet", "number", "todo"];
 export type Block = {
   id: string;
   kind: Kind;
-  /** Its words, as inline Markdown; a code block's are plain; a table's are its rows (tableText) a sandbox's its files (sandboxText), an app's the page of it that shows (appPage), and a grid's its rows of boxes (gridText). A divider's is "". */
+  /** Its words, as inline Markdown; a code block's are plain; a table's are its rows (tableText) a sandbox's its files (sandboxText), an app's the page of it that shows (appPage), and a grid's its rows of boxes (gridText), and a media block's what its file is (mediaText). A divider's is "". */
   text: string;
   /** A ticked to-do. */
   checked?: true;
@@ -371,6 +371,30 @@ export const filesFrom = (files: Record<string, unknown>, was: Record<string, st
 /** A sandbox's text from its files: how the page keeps it, so two that hold the same are the same text. */
 export const sandboxText = (files: SandboxFile[]): string => JSON.stringify([...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)).map((f) => [f.path, f.text]));
 
+/** What a file on a page has at most, in bytes, and what is sent of it at once. */
+export const MEDIA = { bytes: 100 * 1024 * 1024, part: 1024 * 1024 };
+/**
+ * The file a media block shows: a picture, a video, a sound, or any other. Its bytes are the page's (backend/src/media.ts),
+ * by its id. `w`, `h`: how large a picture or a video is, in pixels; without them it is shown as a file.
+ */
+export type Media = { id: string; name: string; type: string; size: number; w?: number; h?: number };
+/** A media block's text from its file: how the page keeps it. */
+export const mediaText = ({ id, name, type, size, w, h }: Media): string => JSON.stringify({ id, name, type, size, ...(w && h && { w, h }) });
+/** The file from a media block's text. Throws, in words for whoever wrote it, when it isn't one. */
+export function mediaOf(text: string): Media {
+  let m: { [K in keyof Media]?: unknown } | undefined;
+  try {
+    m = JSON.parse(text);
+  } catch {
+    // Said below.
+  }
+  const { id, name, type, size, w, h } = m ?? {};
+  if (typeof id !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(id) || typeof name !== "string" || !name || name.length > 200 || name.includes("\n") || typeof type !== "string" || !/^[\w.+-]+\/[\w.+-]+$/.test(type) || !Number.isSafeInteger(size) || (size as number) < 1 || (size as number) > MEDIA.bytes)
+    throw new Error("A media block's text is as read gave it: only a person's upload makes one. It can be moved, copied and removed.");
+  const side = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) < 100_000;
+  return { id, name, type, size: size as number, ...(side(w) && side(h) && { w, h }) };
+}
+
 /** The most cells a grid holds, and how many of them side by side; and the letters of a cell's name. */
 export const GRID = { cells: 48, across: 3, name: 80 };
 /** One of a grid's boxes: its name, and its HTML, which is drawn with the kit's styles. */
@@ -402,7 +426,7 @@ export function block(input: unknown): Block {
   if (kind === "app" && !appPage(given)) throw new Error("An app block's text is an app's DID and the path of a page in it: did:web:alto-os.com:apps:kit/components.");
   // A table is kept as tableText writes it, so two that hold the same are the same text. One with no text is one cell.
   // A sandbox is kept as sandboxText writes it, the same way: HTML alone becomes its one page.
-  const text = kind === "table" ? tableText(given ? tableRows(given) : []) : kind === "sandbox" ? sandboxText(sandboxFiles(given)) : kind === "grid" ? gridText(given ? gridRows(given) : []) : given;
+  const text = kind === "table" ? tableText(given ? tableRows(given) : []) : kind === "sandbox" ? sandboxText(sandboxFiles(given)) : kind === "grid" ? gridText(given ? gridRows(given) : []) : kind === "media" ? mediaText(mediaOf(given)) : given;
   // What is kept can be longer than what was sent: JSON's quotes and escapes.
   if (text.length > MAX.text) throw new Error(`A block holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
   const indent = LISTS.includes(kind) && Number.isInteger(b.indent) ? Math.min(Math.max(b.indent as number, 0), MAX.indent) : 0;
@@ -542,7 +566,10 @@ export function readEdit(input: unknown, page: Page): Edit {
   if (e.look !== undefined) edit.look = readLook(e.look);
   const full = `A page holds at most ${MAX.blocks.toLocaleString("en-US")} blocks.`;
   if (Array.isArray(e.put) && e.put.length > MAX.blocks) throw new Error(full);
-  const put = list(e.put, "put").map(block);
+  // A page still open from before there were media blocks shows one as words, and sends it back so: the block stays the file it is.
+  const put = list(e.put, "put")
+    .map(block)
+    .filter((b) => !(b.kind !== "media" && page.blocks[b.id]?.kind === "media" && b.text.includes(mediaOf(page.blocks[b.id]!.text).id)));
   const place = list(e.place, "place").map((p) => {
     const { id: which, after } = (typeof p === "object" && p ? p : {}) as { id?: unknown; after?: unknown };
     return { id: id(which), after: after === null || after === undefined ? null : id(after) };
@@ -662,6 +689,7 @@ function both(kind: Kind, from: string, mine: string, now: string): string | und
       return bothFiles(from, mine, now);
     case "grid":
     case "app":
+    case "media":
     case "divider":
       return undefined;
     case "code":
