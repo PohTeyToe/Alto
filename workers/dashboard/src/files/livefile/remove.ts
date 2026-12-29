@@ -77,7 +77,7 @@ export async function removeAppsConfirm(apps: AppSummary[]): Promise<{ title: st
   return { title, text: (lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" ")) + everywhere + (await publicPages(apps)) + role, action: "Remove", local };
 }
 
-/** Which of `apps` keep a public page of this person's (developer/PublishDialog.tsx), and how to take it down first. Nothing where the cloud doesn't say soon. */
+/** Which of `apps` keep a public page of this person's (developer/publish-dialog.tsx), and how to take it down first. Nothing where the cloud doesn't say soon. */
 async function publicPages(apps: AppSummary[]): Promise<string> {
   const published = apps.filter((a) => a.publishedAs?.length);
   if (!published.length || accountNow().status !== "signed-in") return "";

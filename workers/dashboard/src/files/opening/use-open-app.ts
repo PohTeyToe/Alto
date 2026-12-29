@@ -1,4 +1,4 @@
-// Opening an app from a page, as Home does (pages/Dashboard.tsx), and Developer's sidebar the same way (pages/Dev.tsx):
+// Opening an app from a page, as Home does (pages/dashboard.tsx), and Developer's sidebar the same way (pages/dev.tsx):
 // a file opens once it is ready, never over a person who went elsewhere meanwhile, and a store app is added once,
 // however often it is clicked.
 import { useState } from "react";

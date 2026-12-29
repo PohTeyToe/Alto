@@ -71,7 +71,7 @@ export function findOpen(appId: string): Promise<string | undefined> {
 
 /**
  * Whether opening the app makes a file when it has none: here (whereAppOpens), for any app but a file-based one, or on
- * the start page a file-based one opens on, which goes straight to a new draft (apps/start/StartPane.tsx).
+ * the start page a file-based one opens on, which goes straight to a new draft (apps/start/start-pane.tsx).
  */
 export const openMakesFile = (app: InstalledApp): boolean => !app.extension || (!app.startPage && startsAsDraft(app));
 

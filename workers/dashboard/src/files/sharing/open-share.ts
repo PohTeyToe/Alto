@@ -4,7 +4,7 @@ import { guestOf, loadAccount } from "../../account/session";
 import { isCloudDraft, saveFile } from "../picker/picker";
 import { OPEN_SHARE, type ShareAsk } from "../../shell/shell-actions";
 
-/** Where each live file was opened from, when it was a share link (ShareOpen.tsx): sign-in comes back there, and joins. */
+/** Where each live file was opened from, when it was a share link (share-open.tsx): sign-in comes back there, and joins. */
 export const launchLinks = new Map<string, string>();
 /**
  * Opens the Share sheet on a cloud file, whose app needn't be on this device. A draft is saved first, in the Save dialog; nothing more opens when the person

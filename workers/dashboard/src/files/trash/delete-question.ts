@@ -1,5 +1,5 @@
 // Alto's own question before a file is deleted, in one place: what Delete does to each file (files/trash/actions.ts deleteKind), in
-// words. The start page asks it of the files selected there (src/apps/start/StartPane.tsx). The shell asks it when an app
+// words. The start page asks it of the files selected there (src/apps/start/start-pane.tsx). The shell asks it when an app
 // deletes a file (alto.files.delete: the Files app any file, another app one of its own; src/files/library.ts), so no
 // app has to know, or guess, whether Delete trashes a file, deletes it for good or only takes it off the person's list.
 
@@ -40,7 +40,7 @@ export function deleteAsk(files: readonly HomeFile[]): { title: string; text: st
   return { title: `Delete ${what}?`, text: text.filter(Boolean).join(" "), action: "Delete" };
 }
 
-/** What Leave asks first, here and in the Share sheet (files/sharing/ShareSheet.tsx). */
+/** What Leave asks first, here and in the Share sheet (files/sharing/share-sheet.tsx). */
 export const leaveAsk = (title: string) => ({
   title: title ? `Leave ${title}?` : "Leave this file?",
   text: "You lose access to it. To come back, the owner adds you again or sends you its link.",

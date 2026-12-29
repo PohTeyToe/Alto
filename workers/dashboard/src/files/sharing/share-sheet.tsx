@@ -2,7 +2,7 @@
 // app's Share, or the app's alto.share(id)). Everyone on the file sees who
 // is on it; its owner also invites people by handle or Alto ID, changes their
 // role or removes them, and picks who the file's link lets in; anyone else can
-// leave it, and the owner hands it over to somebody on it (HandOver.tsx). Sharing is per file: there are no shared folders. It also lists the agents (MCP clients,
+// leave it, and the owner hands it over to somebody on it (hand-over-dialogs.tsx). Sharing is per file: there are no shared folders. It also lists the agents (MCP clients,
 // CLIs, git) people let act as them in this file, each with Revoke:
 // the owner sees and revokes all of them, anyone else their own. The cloud
 // enforces all of it (workers/cloud/files/sharing/acl.ts, workers/cloud/files/sharing/agent-grants.ts); this only shows it. Menus are the sheet's own, inside the
@@ -417,7 +417,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
         <SkeletonWait label="Loading who it is shared with" className="sharing-wait [&_.reveal-skeleton]:flex [&_.reveal-skeleton]:flex-col [&_.reveal-skeleton]:gap-2">
           <Skeleton width="100%" height={32} radius="var(--radius-full)" />
           {[120, 88].map((w) => (
-            // A page that is coming (components/SkeletonReveal.tsx PageSkeleton): a title, lines, a field and rows, in
+            // A page that is coming (components/skeleton-reveal.tsx PageSkeleton): a title, lines, a field and rows, in
             // a column down the middle of where the page will be. Its rows are a list's too, while that is read.
             <span key={w} className={pageSkeletonRow}>
               <Skeleton width={28} height={28} radius="50%" />
