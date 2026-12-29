@@ -1,12 +1,10 @@
 // The right side of Search (QuickOpen.tsx): the row the pointer or the keys are on, large, with what it is and what Enter does.
 // An app's picture from Explore, a file itself, live and only to see, or a page of the shell's as it is; of anything else its icon.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { FileName } from "./FileName";
 import { picture } from "../../explore/picture";
-import { fileShown, type HomeFile } from "../lib/files";
-import { useLiveFile } from "./FileWidgets";
 import { HitIcon, type Hit } from "./QuickOpen";
-import { IconPicture, PagePicture } from "./RowPicture";
+import { IconPicture, LiveFile, PagePicture } from "./RowPicture";
 
 /** How long a row is the one before its page is drawn or its file runs: one passed by isn't. */
 const REST_MS = 200;
@@ -33,7 +31,7 @@ export function FoundPreview({ hit }: { hit: Hit }) {
         ) : (
           <IconPicture colors={typeof icon !== "string" && "appKey" in icon ? icon.icon : undefined}>{large}</IconPicture>
         )}
-        {shows && "file" in shows && rested && <LiveFile file={shows.file} />}
+        {shows && "file" in shows && rested && <LiveFile file={shows.file} scale={FILE_SCALE} />}
       </div>
       <div className="flex items-start gap-4 px-1">
         <div className="flex-1 min-w-0" aria-live="polite">
@@ -48,18 +46,5 @@ export function FoundPreview({ hit }: { hit: Hit }) {
         </p>
       </div>
     </div>
-  );
-}
-
-/** The file in its own app, over its icon once it is drawn. One that can't be shown leaves the icon. */
-function LiveFile({ file }: { file: HomeFile }) {
-  const box = useRef<HTMLDivElement>(null);
-  const shown = useLiveFile(box, file.key, async () => fileShown(file)) === "shown";
-  return (
-    <div
-      ref={box}
-      className={`absolute inset-0 bg-popover [transition:opacity_300ms_ease] [&_iframe]:block [&_iframe]:border-0 [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0] ${shown ? "" : "opacity-0"}`}
-      style={{ "--k": FILE_SCALE } as CSSProperties}
-    />
   );
 }

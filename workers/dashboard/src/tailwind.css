@@ -617,6 +617,12 @@ select:disabled {
   animation: none;
 }
 }
+@keyframes badge-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
 @keyframes tips-count-in {
   from {
     opacity: 0;

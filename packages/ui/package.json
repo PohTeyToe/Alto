@@ -77,6 +77,7 @@
     "./kit/controls.css": "./src/kit/controls.css",
     "./kit/carousel": "./src/kit/carousel.tsx",
     "./kit/carousel.css": "./src/kit/carousel.css",
+    "./kit/glass": "./src/kit/glass.tsx",
     "./kit/glass.css": "./src/kit/glass.css",
     "./kit/glass-bar.css": "./src/kit/glass-bar.css",
     "./kit/sandbox": "./src/kit/sandbox.tsx",

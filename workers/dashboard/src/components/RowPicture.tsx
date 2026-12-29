@@ -56,20 +56,20 @@ export function FilePicture({ file, on }: { file: HomeFile; on: boolean }) {
       <IconPicture>
         <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />
       </IconPicture>
-      {been && <Live file={file} />}
+      {been && <LiveFile file={file} scale={WIDGET_SCALE.small} />}
     </Edged>
   );
 }
 
-/** The file in its own app, as large as a small widget on Home. One that can't be shown leaves its icon. */
-function Live({ file }: { file: HomeFile }) {
+/** The file in its own app, live and only to see, over its icon once it is drawn, at `scale` of its own size. One that can't be shown leaves the icon. */
+export function LiveFile({ file, scale }: { file: HomeFile; scale: number }) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useLiveFile(box, file.key, async () => fileShown(file)) === "shown";
   return (
     <div
       ref={box}
       className={`absolute inset-0 bg-popover [transition:opacity_300ms_ease] [&_iframe]:block [&_iframe]:border-0 [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0] ${shown ? "" : "opacity-0"}`}
-      style={{ "--k": WIDGET_SCALE.small } as CSSProperties}
+      style={{ "--k": scale } as CSSProperties}
     />
   );
 }
