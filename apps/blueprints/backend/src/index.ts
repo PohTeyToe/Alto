@@ -1,5 +1,5 @@
 // Blueprints' LiveWorker (alto.actors.Blueprints): one file of blueprints, a person's philosophies and the specs of
-// their software written as it is now, each with its constraints, and the changes agents make to them (store.ts). An
+// their software written as it is now, each with its constraints, and the changes agents make to them. An
 // agent's change to a spec applies at once, and the owner looks at it; to a philosophy or a constraint, or a removal, it
 // waits for him. Only the owner, in person, decides.
 //
@@ -41,7 +41,7 @@
 //     POST /proposals/<id>/comment { revision?, text }              the owner in person: back to its author
 //     POST /blueprints/<id>/code { code }                           the code it describes (an agent)
 //     POST /blueprints/<id>/garden { garden }                       the gardener's record of its last look (an agent)
-//     GET  /reviews[?blueprint=]              { reviews, trust }: hunch reviews (reviews.ts), newest first, and trust per
+//     GET  /reviews[?blueprint=]              { reviews, trust }: hunch reviews, newest first, and trust per
 //                                             principle over its last reviews
 //     GET  /reviews/<id>                      { review, answers, misses, principles }: principles are the philosophy's
 //     POST /reviews { subject, philosophy, summary, hunches, needsSimon?, by? }   an agent files its review
@@ -51,9 +51,9 @@
 //     GET  /changes?after=<seq>&limit=        { changes, head }: what happened, in order, for a host that tells its
 //                                             person (nomOS: blueprints.proposed, .decided, .reviewed and
 //                                             .review-answered on nom's stream)
-//     /sw/stream, /sw/frames                  the file's state for the page ({ head }, mcp.ts): Statewire over HTTP
+//     /sw/stream, /sw/frames                  the file's state for the page ({ head }): Statewire over HTTP
 //   An agent names itself with `by`; without it, how it came ("an agent").
-//   Through Alto, for agents: the file's address + /mcp (mcp.ts, the platform hands it to onMcp), which the manifest
+//   Through Alto, for agents: the file's address + /mcp (the platform hands it to onMcp), which the manifest
 //   declares (alto.mcp).
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite, fileEvents, type FileEvents } from "@alto-os/sdk/statewire";
@@ -102,7 +102,7 @@ export class Blueprints extends DurableObject<Env> {
   #store: Store;
   #reviews: Reviews;
   #changed = new Set<(change: Change) => void>();
-  /** The file's MCP events: each change raises its own (mcp.ts eventOf), told by the host once it is up, kept before. */
+  /** The file's MCP events: each change raises its own (eventOf), told by the host once it is up, kept before. */
   #events: FileEvents;
   #host: ((request: Request) => Promise<Response>) | undefined;
 
@@ -127,7 +127,7 @@ export class Blueprints extends DurableObject<Env> {
     return "Blueprints";
   }
 
-  /** The file's Statewire host (mcp.ts): its MCP server for the platform's /mcp, and the page's state at /sw. */
+  /** The file's Statewire host: its MCP server for the platform's /mcp, and the page's state at /sw. */
   #statewire(request: Request): Promise<Response> {
     this.#host ??= blueprintsHost(
       {
@@ -316,7 +316,7 @@ export class Blueprints extends DurableObject<Env> {
   }
 
   /**
-   * A change with its conversation, how a proposal would land now (store.ts landing), its unified diff, the revision
+   * A change with its conversation, how a proposal would land now (landing), its unified diff, the revision
    * the owner last looked at (seen) and, for a proposal revised since, its diff from that revision (since).
    */
   #view(p: Proposal) {

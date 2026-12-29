@@ -1,15 +1,15 @@
 // Blueprints' page: for reading, and for going through what agents changed, one change at a time. The list of
 // blueprints (philosophies and specs), and what waits for you first: proposals to decide, and edits to look at. One
-// blueprint as a page of text, under its constraints (blueprint-screen.tsx); every change as a plain file diff, and a
-// revision as only what changed since you last looked at it. History and version diffs live in history-screen.tsx;
-// screen state and live refreshes live in state.ts. Everything is read from and written to the file's LiveWorker
-// (backend/src/index.ts); nothing is kept here. Drawn with alto-ui, as nomOS and the Board are.
+// blueprint as a page of text, under its constraints; every change as a plain file diff, and a
+// revision as only what changed since you last looked at it. History and version diffs are the history screen's;
+// screen state and live refreshes are kept apart from the screens. Everything is read from and written to the file's LiveWorker;
+// nothing is kept here. Drawn with alto-ui, as nomOS and the Board are.
 //
 // Routes (the page's own paths, so a shell can open one: alto:navigate):
 //   /                    what waits for you, the blueprints, the reviews, what went back to its author, the removed
-//   /b/<id>              a blueprint, read whole; ?p=<n> puts that change in front, as its diff (blueprint-screen.tsx)
-//   /b/<id>/history      its versions (who made each, why, when), what wasn't taken, and removing or restoring it (history-screen.tsx)
-//   /b/<id>/v/<n>        version n, as its diff from the one before (history-screen.tsx)
+//   /b/<id>              a blueprint, read whole; ?p=<n> puts that change in front, as its diff
+//   /b/<id>/history      its versions (who made each, why, when), what wasn't taken, and removing or restoring it
+//   /b/<id>/v/<n>        version n, as its diff from the one before
 //   /r                   hunch reviews: trust per principle, the philosophy edits waiting, the reviews
 //   /r/<n>               one review: its hunches, your agree or disagree on each, and the hunches it missed
 import "./styles.css";
@@ -132,7 +132,7 @@ function ListScreen({ s }: { s: Extract<Shown, { name: "list" }> }) {
 
 // Start.
 
-/** The file's state: `head` moves with every change in it (mcp.ts). */
+/** The file's state: `head` moves with every change in it. */
 type Live = { head: number };
 
 function App() {

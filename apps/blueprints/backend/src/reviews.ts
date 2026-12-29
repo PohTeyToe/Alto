@@ -14,9 +14,9 @@
 //                 a few words. Trust counts every name under the line it opens as the philosophy is now, so reviews
 //                 filed before a line changed join it; a name that opens no line is its own row, not written.
 //                 A security restsOn is refused while the philosophy has "It is efficient and secure"; a restsOn no
-//                 list knows files marked newName, for the gardener to classify (security.ts).
+//                 list knows files marked newName, for the gardener to classify.
 //
-// Agents file reviews (owner or editor, never the owner in person: index.ts); only the owner in person answers and adds
+// Agents file reviews (owner or editor, never the owner in person); only the owner in person answers and adds
 // misses. A review is kept as filed; the owner's answers and misses are its own rows.
 import { parse, type Sql, type Store } from "./store";
 import { ID, REPO, Refusal, oneLine } from "./validate";
@@ -44,7 +44,7 @@ export interface Hunch {
   unwritten?: boolean;
   /** An unwritten hunch's own name for the principle it rests on ("Correctness"); none on a philosophy's line. */
   restsOn?: string;
-  /** Its restsOn is on no list of security.ts's: the Blueprints gardener classifies it, security or not. */
+  /** Its restsOn is on no security list: the Blueprints gardener classifies it, security or not. */
   newName?: boolean;
   /** The suspicion, in one line, as written before checking it. */
   hunch: string;
@@ -242,7 +242,7 @@ export function lineOf(name: string, principles: string[]): string | undefined {
   return opened.length === 1 ? opened[0] : undefined;
 }
 
-/** A review as file() takes it, as JSON Schema: MCP's file_review parameters (mcp.ts). file() checks the rest. */
+/** A review as file() takes it, as JSON Schema: MCP's file_review parameters. file() checks the rest. */
 export const REVIEW_SCHEMA = {
   subject: {
     type: "object",

@@ -11,7 +11,7 @@ let worker: LiveWorker | undefined;
 export const setWorker = (w: LiveWorker) => void (worker = w);
 /** The file's LiveWorker, once start() opened it. */
 export const liveWorker = () => worker!;
-/** Only the owner decides (backend/src/index.ts): an editor or a viewer gets no decision or constraint controls. */
+/** Only the owner decides: an editor or a viewer gets no decision or constraint controls. */
 export const isOwner = () => worker!.roles.includes("owner");
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -27,7 +27,7 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
 export const post = <T,>(path: string, body: unknown) => call<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 let navigate = () => {};
-/** What go() runs once the address changed: the page reads its route again (main.tsx). */
+/** What go() runs once the address changed: the page reads its route again. */
 export const onNavigate = (fn: () => void) => void (navigate = fn);
 /** To one of the page's routes; `replace`: in place of this one (a step through what waits, which Back skips). */
 export function go(path: string, replace = false) {
@@ -38,7 +38,7 @@ export function go(path: string, replace = false) {
 
 /**
  * Draws what `update` sets, and keeps the first row on screen where it was: what came in above it pushes nothing you
- * read out of place (a live read, main.tsx). Rows say which they are with data-key.
+ * read out of place (a live read). Rows say which they are with data-key.
  */
 export function keepPlace(update: () => void) {
   const rows = () => [...document.querySelectorAll<HTMLElement>("main [data-key]")];
@@ -84,7 +84,7 @@ let markSpace = 0;
 /** The shell's chrome over the header's start (alto.markSpace()), which the header keeps clear of. */
 export const setMarkSpace = (px: number) => void (markSpace = px);
 
-/** A line under every screen's header while it holds: the connection's, when it is down (main.tsx). */
+/** A line under every screen's header while it holds: the connection's, when it is down. */
 export const Status = createContext<ReactNode>(null);
 
 /** The header: a way back, the title, and a tool (history) at the end; the Status line under it. */
@@ -137,7 +137,7 @@ export function Page({ children }: { children: ReactNode }) {
   );
 }
 
-/** The Board's composer: as tall as the Board says, its top line only while it shows (styles.css). */
+/** The Board's composer: as tall as the Board says, its top line only while it shows. */
 function Composer() {
   const slot = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -163,7 +163,7 @@ export function Screen({ header, foot, children }: { header: ReactNode; foot?: R
 /**
  * Tells Alto what is selected in a screen's text as it changes (alto.setSelection), for the composer at the foot: the
  * words, the screen's own address (`/b/writing?p=14`: the blueprint, the change in front) and the lines of its text they
- * are on, in words too. A blueprint read whole numbers its source's lines, a diff its new text's (markdown.tsx, alto-ui/diff's DiffRows:
+ * are on, in words too. A blueprint read whole numbers its source's lines, a diff its new text's (the page's Markdown, alto-ui/diff's DiffRows:
  * data-line, data-last). Anything else selected, or nothing, is null.
  */
 export function reportSelection() {

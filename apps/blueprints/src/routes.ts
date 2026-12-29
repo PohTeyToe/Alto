@@ -1,4 +1,4 @@
-// What Blueprints' page reads for each of its routes (main.tsx draws it): read whole when you open a route, and again
+// What Blueprints' page reads for each of its routes (the page draws it): read whole when you open a route, and again
 // as the file changes while it is on screen (liveRead).
 import type { ReviewSummary } from "../backend/src/reviews";
 import type { Blueprint, Constraint, Note, Proposal, VersionMeta } from "../backend/src/store";
@@ -76,7 +76,7 @@ export type Shown =
   | { name: "problem"; text: string; back?: string };
 
 /**
- * A blueprint's page as it is now, which is a read of it, or at version `at`, which isn't (backend/src/index.ts): the
+ * A blueprint's page as it is now, which is a read of it, or at version `at`, which isn't: the
  * gardener looks at a blueprint sooner the more it is read, so only opening one counts.
  */
 const pageOf = (id: string, at?: number) => call<Page>(`/blueprints/${id}${at === undefined ? "" : `?version=${at}`}`);

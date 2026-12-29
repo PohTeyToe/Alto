@@ -7,7 +7,7 @@
 // On nomOS's Mac the file is reached through nomOS: `claude mcp add blueprints -- nomos blueprints mcp`.
 //
 //   State   { head }                                    the change feed's newest row: it moves with every change,
-//                                                       and the page reads again when it does (main.tsx)
+//                                                       and the page reads again when it does
 //   Tools   list_blueprints {}                          each blueprint (no text), and the changes still open
 //           read_blueprint { id, version? }              its text, its constraints, its open changes, its history,
 //                                                       the gardener's record
@@ -24,7 +24,7 @@
 //           withdraw { id, by? }                        owner, editor: a proposal that waits
 //           set_code { id, code }                       owner, editor: the code a blueprint describes
 //           set_garden { id, garden }                   owner, editor: the gardener's record of its last look
-//           list_reviews { blueprint? }                 hunch reviews (reviews.ts), newest first, and trust per principle
+//           list_reviews { blueprint? }                 hunch reviews, newest first, and trust per principle
 //           read_review { id }                          one review, the owner's answers and misses, the principles
 //           file_review { subject, philosophy, summary, hunches, needsSimon?, by? }   owner, editor: an agent's review
 //                                                       of a change against a philosophy
@@ -34,12 +34,12 @@
 //           answered   the owner agreed or disagreed with a review's hunch
 //           missed     the owner added a hunch a review missed
 //
-// No tool decides: acknowledging, rejecting and commenting are the owner's, on the page (index.ts says who that is),
+// No tool decides: acknowledging, rejecting and commenting are the owner's, on the page (the LiveWorker says who that is),
 // and so are a review's answers and misses.
 // Events live in the file's SQLite (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts
 // or upgrades. A change a command made names its caller (`by`), so the MCP session that made it doesn't hear it back.
 //
-// Hooks come from "react", which this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's
+// Hooks come from "react", which this package's build and `pnpm app:stub` read as tap's
 // react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { useEffect } from "react";
@@ -50,10 +50,10 @@ import { STATUSES, type Change, type Proposal, type Status, type Store, type Ver
 import { Refusal, byOf } from "./validate";
 import { REVIEW_SCHEMA, type Review, type Reviews } from "./reviews";
 
-/** The file as the MCP server reads and writes it. Blueprints (index.ts) gives it. */
+/** The file as the MCP server reads and writes it. Blueprints gives it. */
 interface BlueprintsFile {
   store: Store;
-  /** The file's events (@alto-os/sdk/statewire's fileEvents): index.ts raises one for each change eventOf names. */
+  /** The file's events (@alto-os/sdk/statewire's fileEvents): the LiveWorker raises one for each change eventOf names. */
   events: FileEvents;
   /** Each change as it is recorded; returns the function that stops it. */
   onChange(listener: (change: Change) => void): () => void;
