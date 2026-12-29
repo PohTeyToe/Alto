@@ -1651,7 +1651,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
       <Float show={query !== undefined && links.any}>
         {() => {
           const { left, top, width } = form.current!.getBoundingClientRect();
-          return <LinkMenu links={links} at={at} onAt={setRow} onPick={link} style={{ left, bottom: innerHeight - top + 6, width: Math.min(width, 400), maxHeight: Math.min(400, top - 14) }} />;
+          return <LinkMenu links={links} at={at} onAt={setRow} onPick={link} style={{ left, width, bottom: innerHeight - top + 6, maxHeight: Math.min(400, top - 14) }} />;
         }}
       </Float>
       <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={(e) => (void add([...e.target.files!]), (e.target.value = ""))} />
