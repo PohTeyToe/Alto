@@ -38,6 +38,8 @@ export interface Thread {
   model?: string;
   effort?: string;
   status: "idle" | "running" | "waiting" | "ended";
+  /** With "waiting": it waits at a usage limit, until then. Without: it waits for the person. */
+  waitsUntil?: string;
   /** A stop was asked for, and the agent hasn't confirmed it yet. */
   interrupting?: true;
   /** What the person sent that the agent hasn't read yet, the oldest first: each leaves here in the step in which it stands among the messages. */
@@ -49,6 +51,8 @@ export interface Thread {
   messages: Message[];
   /** Which version of the tree its messages are in; none from a host whose program is too old to send any. */
   tree?: number;
+  /** Its beginning can't be read there, or is further up than the computer keeps: its first message here isn't the first. */
+  incomplete?: true;
   /** Messages that aren't here but on the computer, each by the one they stand before. */
   older?: Older[];
 }
