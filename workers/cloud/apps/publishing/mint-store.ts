@@ -1009,7 +1009,8 @@ export class MintStore extends DurableObject<MintEnv> {
       this.ctx.storage.sql.exec(`INSERT INTO promotions (app, deployment, build, at, by) VALUES (?, ?, ?, ?, ?)`, slug, promoted.id, promoted.build, Date.now(), user);
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-promoted", app: slug, build: promoted.build, rollback: kind === "restamp" }));
     }
-    return { production: { ...promoted, links: this.#links(slug, promoted.hash) }, ...(kind === "restamp" ? { rollbackOf: target.id } : {}), ...(kind === "current" ? { unchanged: true } : {}) };
+    const { unlisted } = this.#app(slug);
+    return { production: { ...promoted, links: this.#links(slug, promoted.hash) }, ...(unlisted ? { unlisted } : {}), ...(kind === "restamp" ? { rollbackOf: target.id } : {}), ...(kind === "current" ? { unchanged: true } : {}) };
   }
 
   /** An older deployment's contents as a new, higher build: what a rollback promotes. */
@@ -1026,6 +1027,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const record = await this.#keep(urls.did, signed, user);
     const d: Deployment = { id: newDeploymentId(), app: target.app, build, version: target.version, hash: record.bundleHash, created: Date.now(), by: user, rollbackOf: target.rollbackOf ?? target.id };
     if (target.note) d.note = target.note;
+    this.ctx.storage.sql.exec(`UPDATE apps SET name = ?, description = ? WHERE slug = ?`, stamped.name, stamped.description ?? null, target.app);
     this.#insert(d, stamped);
     return d;
   }

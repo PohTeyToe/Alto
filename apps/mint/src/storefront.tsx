@@ -18,8 +18,8 @@ export function Storefront({ store, apps }: { store: Store; apps: App[] }) {
           <h3>{store.slug}</h3>
           <p>{live.length === 1 ? "1 app" : `${live.length} apps`}</p>
         </div>
-        {/* A store from before alto.town has its data at its link, not a page. */}
-        {!store.catalog.endsWith("/catalog.json") && <CopyButton text={store.catalog} label="Copy store link" />}
+        {/* Its page is there while an app is. A store from before alto.town has its data at its link, not a page. */}
+        {live.length > 0 && !store.catalog.endsWith("/catalog.json") && <CopyButton text={store.catalog} label="Copy store link" />}
       </header>
       {live.length ? (
         <ul>
@@ -32,7 +32,7 @@ export function Storefront({ store, apps }: { store: Store; apps: App[] }) {
           ))}
         </ul>
       ) : (
-        <p className="front-none">Apps you put live show here.</p>
+        <p className="front-none">Nothing is in your store now. Apps show here while they are live.</p>
       )}
     </div>
   );

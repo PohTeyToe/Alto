@@ -217,7 +217,7 @@ async function main() {
       return;
     case "store": {
       const answer = args[0] ? await call("create-store", { store: args[0] }) : await call("store");
-      return out(answer, () => say(answer.store ? `Your store: ${answer.store.slug}. What it offers: ${answer.store.catalog}` : "You have no store yet: mint store <name>, or mint deploy --store <name>."));
+      return out(answer, () => say(answer.store ? `Your store: ${answer.store.slug}. What it offers, once an app is live: ${answer.store.catalog}` : "You have no store yet: mint store <name>, or mint deploy --store <name>."));
     }
     case "deploy": {
       const { bytes, from, folder } = buildAt(args[0] ?? ".");
@@ -239,17 +239,19 @@ async function main() {
       const answer = await call("apps");
       return out(answer, () => {
         if (!answer.apps.length) say("No apps yet: mint deploy <your build>.");
-        for (const a of answer.apps) say(`${a.slug}  ${a.name}  ${a.production ? `production ${built(a.production)}` : "not in production"}  ${a.deployments} deploys${a.unlisted ? "  unlisted" : ""}`);
+        for (const a of answer.apps) say(`${a.slug}  ${a.shown?.name ?? a.name}  ${a.down ? "taken down by Alto" : a.production ? `production ${built(a.production)}` : "not in production"}  ${a.deployments} deploys${a.unlisted ? "  unlisted" : ""}`);
       });
     }
     case "deploys": {
       if (!args[0]) die(USAGE, 2);
       const answer = await call("app", { app: args[0] });
-      const production = answer.app.production?.id;
+      const { down } = answer.app;
+      const production = down ? undefined : answer.app.production?.id;
       return out(answer, () => {
+        if (down) say(`Alto took down ${args[0]}: its builds can't be opened or promoted. Write to contact@assistant-ui.com if that is a mistake.`);
         for (const d of answer.deployments) {
           say(`${d.id}  ${built(d)}${d.id === production ? "  production" : ""}  ${new Date(d.created).toISOString()}${d.note ? `  ${d.note}` : ""}`);
-          say(`  ${d.links.open}`);
+          if (!down) say(`  ${d.links.open}`);
         }
       });
     }
@@ -262,7 +264,7 @@ async function main() {
         say(
           answer.unchanged
             ? `${args[0]} runs ${built(p)} in production already.`
-            : `${args[0]} production: ${built(p)}${answer.rollbackOf ? ` (a rollback: the contents of ${answer.rollbackOf}, signed again as build ${p.build})` : ""}. Installed copies take it on their next update check.`,
+            : `${args[0]} production: ${built(p)}${answer.rollbackOf ? ` (a rollback: the contents of ${answer.rollbackOf}, signed again as build ${p.build})` : ""}. ${answer.unlisted ? `It is unlisted, so nobody gets it until you list it again: mint relist ${args[0]}` : "Installed copies take it on their next update check."}`,
         ),
       );
     }
@@ -272,9 +274,11 @@ async function main() {
       const answer = await call(command, { app: args[0] });
       return out(answer, () =>
         say(
-          command === "unlist"
-            ? `${args[0]} is ${answer.unchanged ? "unlisted already" : "unlisted"}: your catalog doesn't offer it and its feed lists nothing. Installed copies keep the build they run. Offer it again: mint relist ${args[0]}`
-            : `${args[0]} is ${answer.unchanged ? "listed already" : "listed again"}${answer.app.production ? `, at production ${built(answer.app.production)}` : ""}.`,
+          command === "relist"
+            ? `${args[0]} is ${answer.unchanged ? "listed already" : "listed again"}${answer.app.production ? `, at production ${built(answer.app.production)}` : ""}.`
+            : answer.app.down
+              ? `${args[0]} is ${answer.unchanged ? "unlisted already" : "unlisted"}. Alto took it down, so nobody gets it, listed or not.`
+              : `${args[0]} is ${answer.unchanged ? "unlisted already" : "unlisted"}: your catalog doesn't offer it and its feed lists nothing. Installed copies keep the build they run. Offer it again: mint relist ${args[0]}`,
         ),
       );
     }

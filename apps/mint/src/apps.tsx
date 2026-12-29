@@ -16,8 +16,8 @@ export type Say = (toast: { text: string; detail?: string; good?: boolean; probl
 /** How many builds show before "Show all". */
 const FEW = 5;
 
-/** `change`: what its button says; none for the live build and one with the same contents. */
-function Build({ d, state, again, change, onChange, say }: { d: Deployment; state?: "live" | "last"; again?: boolean; change?: string; onChange: () => void; say: Say }) {
+/** `down`: Alto took the app down, so its builds don't open. `change`: what its button says; none for the live build and one with the same contents. */
+function Build({ d, state, again, down, change, onChange, say }: { d: Deployment; state?: "live" | "last"; again?: boolean; down?: boolean; change?: string; onChange: () => void; say: Say }) {
   const { open } = d.links;
   return (
     <li className="build" aria-label={`Build ${d.build}`}>
@@ -33,14 +33,16 @@ function Build({ d, state, again, change, onChange, say }: { d: Deployment; stat
           {change}
         </button>
       )}
-      <Menu label={`More for ${d.version}`} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
-        <Item icon={LinkSquare02Icon} onSelect={() => void alto.openExternal(open).catch((e: unknown) => say({ problem: true, text: "Couldn't open this build", detail: errorText(e) }))}>
-          Open this build
-        </Item>
-        <Item icon={Copy01Icon} onSelect={() => void copyText(open).then(() => say({ good: true, text: "Link copied" }), () => say({ problem: true, text: "Couldn't copy the link" }))}>
-          Copy link
-        </Item>
-      </Menu>
+      {!down && (
+        <Menu label={`More for ${d.version}`} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
+          <Item icon={LinkSquare02Icon} onSelect={() => void alto.openExternal(open).catch((e: unknown) => say({ problem: true, text: "Couldn't open this build", detail: errorText(e) }))}>
+            Open this build
+          </Item>
+          <Item icon={Copy01Icon} onSelect={() => void copyText(open).then(() => say({ good: true, text: "Link copied" }), () => say({ problem: true, text: "Couldn't copy the link" }))}>
+            Copy link
+          </Item>
+        </Menu>
+      )}
     </li>
   );
 }
@@ -60,7 +62,9 @@ const BuildsWaiting = ({ count }: { count: number }) => (
 
 /** `onChanged`: the store has changed, so its apps are read again. */
 function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app: App; hue?: number; open: boolean; onOpen: () => void; onChanged: () => Promise<void>; say: Say }) {
-  const { slug, name } = app;
+  const { slug } = app;
+  // As its store shows it, while it does: a newer build may have another name.
+  const name = app.shown?.name ?? app.name;
   const [detail, setDetail] = useState<Detail>();
   const [problem, setProblem] = useState<string>();
   const [all, setAll] = useState(false);
@@ -125,7 +129,7 @@ function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app
       title: wasLive(d) ? `Go back to ${name} ${d.version}?` : `Put ${name} ${d.version} live?`,
       text: reach(d.build),
       action: wasLive(d) ? "Go back" : "Put live",
-      run: () => run("promote", { deployment: d.id }, `${name} ${d.version} is live`, `${name} ${d.version} didn't go live`),
+      run: () => run("promote", { deployment: d.id }, app.unlisted ? `${name} ${d.version} goes out once you list it again` : `${name} ${d.version} is live`, `${name} ${d.version} didn't go live`),
     });
   const unlist = () =>
     put({
@@ -161,11 +165,11 @@ function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app
         <div className="app-in">
           {app.down && (
             <Notice tone="warning" title={`Alto took down ${name}`}>
-              Nobody can get it from your store, and no build of it can go live. Write to contact@assistant-ui.com if you think that is a mistake.
+              Nobody can get it, and its builds can't be opened or put live. Write to contact@assistant-ui.com if you think that is a mistake.
             </Notice>
           )}
           {!app.down && app.unlisted && (
-            <Notice title={`Unlisted since ${day(app.unlisted)}`} action={{ label: "List again", run: () => void run("relist", {}, `${name} is in your store again`, `${name} wasn't listed again`) }}>
+            <Notice title={`Unlisted since ${day(app.unlisted)}`} action={{ label: "List again", run: () => void run("relist", {}, app.production ? `${name} is in your store again` : `${name} is listed again`, `${name} wasn't listed again`) }}>
               Visitors don't see it. People who have it keep the build they run.
             </Notice>
           )}
@@ -184,6 +188,7 @@ function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app
                       d={d}
                       state={d !== live ? undefined : off ? "last" : "live"}
                       again={!!d.rollbackOf}
+                      down={app.down}
                       change={app.down || same(d) ? undefined : wasLive(d) ? "Go back" : "Put live"}
                       onChange={() => change(d)}
                       say={say}
