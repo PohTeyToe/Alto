@@ -5,7 +5,7 @@ import { Dialog, dialogActions } from "../../components/Dialog";
 import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes, radioKeys } from "alto-ui/keys";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/icon";
 import type { InstalledApp } from "../../apps/records/model";

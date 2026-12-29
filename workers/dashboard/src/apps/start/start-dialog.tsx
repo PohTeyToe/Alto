@@ -6,7 +6,7 @@ import { listApps } from "../records/store";
 import type { AppSummary } from "../records/model";
 import { mine } from "../../lib/brought";
 import { forkRefusal } from "../fork/fork";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { IconButton } from "../../components/button";
 import { Dialog } from "../../components/Dialog";
 import { Icon, type IconName } from "../../components/icon";

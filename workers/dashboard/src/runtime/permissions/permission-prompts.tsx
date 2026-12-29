@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog, dialogActions } from "../../components/Dialog";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import {
   AI_GATEWAY_DETAIL,
   CAPABILITIES,

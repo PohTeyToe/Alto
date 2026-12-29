@@ -4,7 +4,7 @@ import { radioKeys } from "alto-ui/keys";
 import { shownName } from "../../lib/shown-name";
 import { Dialog, dialogActions } from "../../components/Dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, limitUsedUp, parseLimit, type SpendLimit } from "../../../../../packages/ai/src/limits";
 import { limitOf, localSpent, onBudgetChanged, setLimit } from "../../lib/ai-budget";
 import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";

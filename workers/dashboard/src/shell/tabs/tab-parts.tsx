@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { abandon } from "../../lib/opening";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "./tab-ids";
 import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "./tabs";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { Icon, type IconName } from "../../components/icon";
 
 /** The icons of the shell's pages that open as tabs, as they have them where they are listed (HeaderNav.tsx). */

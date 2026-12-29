@@ -2,7 +2,7 @@ import { lazy, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LazyPart } from "../../components/error-boundary";
 import { UnderPanel, useIsMobile } from "../../components/Panels";
 import { AltoFace } from "../../components/AltoFace";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { IconButton } from "../../components/button";
 import { floatBar } from "../../components/looks";
 import { glassParts, onThemeChanged } from "../../lib/theme";

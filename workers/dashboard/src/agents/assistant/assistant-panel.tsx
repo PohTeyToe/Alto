@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { AgentDots } from "./agent-dots";
 import { AltoFace } from "../../components/AltoFace";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { Button, ghostButton, IconButton } from "../../components/button";
 import { Menu, MenuItem } from "../../components/menu";
 import { PageSkeleton } from "../../components/SkeletonReveal";

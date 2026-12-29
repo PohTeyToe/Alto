@@ -25,7 +25,7 @@ import { useAdding } from "../../apps/catalog/use-adding";
 import { useOthers } from "../../apps/catalog/use-others";
 import { usePeek } from "alto-ui/kit/peek";
 import { useAppActs, type Opens } from "../../apps/catalog/app-acts";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { IconButton } from "../../components/button";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { Icon, type IconName } from "../../components/icon";

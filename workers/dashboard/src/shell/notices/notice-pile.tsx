@@ -11,7 +11,7 @@ import { shownName } from "../../lib/shown-name";
 import { waited } from "../../lib/stale-chunks";
 import { requestPermission } from "../../runtime/permissions/permissions";
 import type { useUpdate } from "../../apps/updates/update";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { Button, IconButton } from "../../components/button";
 import { Icon } from "../../components/icon";
 import { useArmed } from "../../components/useArmed";

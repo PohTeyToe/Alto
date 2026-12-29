@@ -23,7 +23,7 @@ import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
 import { FileCards } from "../../files/browser/file-cards";
 import { isIdea, someIdeas } from "../../../../../apps/chat/src/ideas";
 import { MODES, type Mode } from "../../../../../apps/chat/src/modes";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { AccountButton } from "../header/header-menus";
 import { Icon, IconSwap } from "../../components/icon";
 import { NavOpen } from "../sidebar/nav-sidebar";

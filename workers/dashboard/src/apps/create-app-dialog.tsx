@@ -4,7 +4,7 @@ import { APP_GLYPHS, ICON_COLORS, IMAGE_SIZE, emojiIcon, glyphIcon, imageIcon, l
 import { EMOJI } from "../lib/emoji";
 import { MAX_ICON_BYTES } from "../lib/bundle-meta";
 import { devIcon, newDevAppId, DEV_ICON } from "../developer/dev-store";
-import { AppIcon } from "../components/AppIcon";
+import { AppIcon } from "../components/app-icon";
 import { Dialog, dialogActions } from "../components/Dialog";
 import { FileInput } from "../components/FileInput";
 import { ImageCropper, cropImage, type ImageCrop } from "../components/ImageCropper";

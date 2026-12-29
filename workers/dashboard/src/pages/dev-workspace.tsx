@@ -3,7 +3,7 @@ import { waited } from "../lib/stale-chunks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useFoot } from "alto-ui/use-foot";
-import { AppIcon } from "../components/AppIcon";
+import { AppIcon } from "../components/app-icon";
 import { Button, IconButton } from "../components/button";
 import { errorText } from "../components/error-boundary";
 import { ConfirmDialog } from "../components/HomeSheets";

@@ -3,7 +3,7 @@ import type { useNavigate } from "react-router";
 import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
 import { findByName } from "alto-ui/find";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { Icon, type IconName } from "../../components/icon";
 import { useIsMobile } from "../../components/Panels";
 import { listApps, onAppsChanged } from "../../apps/records/store";

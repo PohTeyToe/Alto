@@ -3,7 +3,7 @@ import { TabName } from "./components/FileName";
 import { TabSelection, useTabSlide } from "./components/Tabs";
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
-import { AppIcon } from "./components/AppIcon";
+import { AppIcon } from "./components/app-icon";
 import { Icon } from "./components/icon";
 import { IconButton } from "./components/button";
 import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/error-boundary";

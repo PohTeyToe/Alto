@@ -37,7 +37,7 @@ import { useOpenApp } from "../../files/opening/use-open-app";
 import { useStorePlace } from "../../lib/store-role";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
 import { activeAppId } from "../tabs/navigation/addresses";
-import { AppIcon } from "../../components/AppIcon";
+import { AppIcon } from "../../components/app-icon";
 import { Avatar, initials } from "../../components/Avatar";
 import { Button, IconButton } from "../../components/button";
 import { AltoMenu, GuestFigure } from "../header/header-menus";

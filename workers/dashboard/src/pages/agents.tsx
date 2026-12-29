@@ -9,7 +9,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type React
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useCopy } from "alto-ui/use-copy";
-import { AppIcon } from "../components/AppIcon";
+import { AppIcon } from "../components/app-icon";
 import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../agents/sessions/beside-files";
 import { SignInAgain } from "../account/sign-in/sign-in-again";
 import { Button, IconButton, ghostButton } from "../components/button";
