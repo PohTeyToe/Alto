@@ -469,6 +469,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     selectRange({ r1: r, c1: active.c, r2: count > 0 ? at + count - 1 : r, c2: active.c });
   }
 
+  /** Keep formula-like text literal in other spreadsheets while leaving negative numbers alone. */
+  function exportCellText(r: number, c: number) {
+    const key = addr(r, c);
+    const cell = cells[key];
+    if (!cell) return "";
+    const v = values(key);
+    const text = display(cell, v);
+    return typeof v === "string" ? asText(text) : text;
+  }
+
   /** The selection, as it shows, onto the clipboard; a cut empties it. */
   function copyOut(e: ClipboardEvent, cut: boolean) {
     const g = inUse(sel, cells);
@@ -478,17 +488,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       for (let c = g.c1; c <= g.c2; c++) row.push(cells[addr(r, c)]);
       block.push(row);
     }
-    // Text that starts like a formula (=, +, -, @) stays text where it is pasted, as in the CSV export.
-    const text = formatRows(
-      block.map((row, i) =>
-        row.map((cell, j) => {
-          if (!cell) return "";
-          const v = values(addr(g.r1 + i, g.c1 + j));
-          return typeof v === "string" ? asText(display(cell, v)) : display(cell, v);
-        }),
-      ),
-      "\t",
-    );
+    const text = formatRows(block.map((row, i) => row.map((_, j) => exportCellText(g.r1 + i, g.c1 + j))), "\t");
     if (!e.clipboardData) return;
     // A later plain-text copy can have the same displayed value as a formula.
     const id = crypto.randomUUID();
@@ -567,12 +567,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (u)
       for (let r = 0; r <= u.r2; r++) {
         const row: string[] = [];
-        for (let c = 0; c <= u.c2; c++) {
-          const key = addr(r, c);
-          const v = values(key);
-          // Text that starts like a formula (=, +, -, @) stays text where the file is opened.
-          row.push(cells[key] ? (typeof v === "string" ? asText(display(cells[key], v)) : display(cells[key], v)) : "");
-        }
+        for (let c = 0; c <= u.c2; c++) row.push(exportCellText(r, c));
         rows.push(row);
       }
     const url = URL.createObjectURL(new Blob([formatRows(rows, ",")], { type: "text/csv" }));
