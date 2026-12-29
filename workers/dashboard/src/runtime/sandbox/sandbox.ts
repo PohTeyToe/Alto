@@ -578,7 +578,8 @@ export function launch(
       if (identity) onIdentity?.(identity);
       if (trust) app = { ...app, trust };
       observe(trust, check.hash);
-      if (!keeps || !data.primaryPath) return;
+      // A moved build's record and its checked copy are saved together: a picture, which doesn't move the record, saves neither.
+      if (!keeps || !data.primaryPath || (check.read && !persist)) return;
       await saveApp(loadedApp.id, {
         hash: check.hash,
         problem: undefined,
