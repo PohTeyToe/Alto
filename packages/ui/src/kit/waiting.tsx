@@ -1,4 +1,4 @@
-import { alto, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { useEffect, useState } from "react";
 import type { Connection } from "./toasts";
 
@@ -17,7 +17,8 @@ export function useWhyStopped(worker: Pick<LiveWorker, "info">, connection: { de
     worker.info().then(
       () => alto.reportError("didnt-load", stream),
       (e: unknown) => {
-        alto.reportError("didnt-load", e);
+        // A file deleted while its page was open says so, and is no error.
+        if (!(e instanceof CloudError && e.code === "no-actor")) alto.reportError("didnt-load", e);
         if (live) setWhy(e instanceof Error ? e.message : String(e));
       },
     );
