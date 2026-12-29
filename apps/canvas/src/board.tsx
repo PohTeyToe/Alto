@@ -10,7 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from "react-dom";
 import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type PenItem, type Presence, type Settings, type Shape, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
-import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "../shared/geometry";
+import { R, align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "../shared/geometry";
 import { GenerateDialog, useAiBoard } from "./ai-board";
 import { drawn, Drawer, NOTHING, still, type Drawing } from "./draw";
 import { sendEvery } from "./glide";
@@ -24,6 +24,7 @@ import { StyleBar } from "./style-bar";
 import { templateItems } from "./templates";
 import { Toolbar } from "./tools";
 import { TopBar } from "./top-bar";
+import { useEvent } from "./use-event";
 import { hasWords, useBoardWords } from "./words";
 
 /** The board's commands, as the page sends them: the file's, or this browser's own. */
@@ -56,7 +57,6 @@ export type Changed = (ids: string[] | undefined, below: string[] | undefined) =
 
 const K_MIN = 0.05;
 const K_MAX = 8;
-const R = (n: number) => Math.round(n * 100) / 100;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 /** A turn kept between -180 and 180. */
 const upright = (deg: number) => R(((((deg + 180) % 360) + 360) % 360) - 180);
@@ -77,13 +77,6 @@ type Gesture =
   | { kind: "draw"; id: string; points: Pt[]; z: number }
   | { kind: "make"; id: string; start: Pt; from?: string; z: number }
   | { kind: "erase"; ids: Set<string> };
-
-/** A function that stays the same one, and calls the newest `fn`: for a listener put on once, and for what a memo is given. */
-function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) => T {
-  const latest = useRef(fn);
-  latest.current = fn;
-  return useCallback((...args: A) => latest.current(...args), []);
-}
 
 const NOBODY: readonly Other[] = [];
 

@@ -3,22 +3,16 @@
 import type { Toast } from "alto-ui/kit";
 import { lay } from "alto-ui/lay";
 import { rebase } from "alto-ui/rebase";
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Item, Patch, Settings } from "../shared/board";
-import type { ById, Pt } from "../shared/geometry";
+import { R, type ById, type Pt } from "../shared/geometry";
 import type { Changed, Send, Step } from "./board";
 import type { Drawing } from "./draw";
 import { resumeAt, type OnText, type Wordy } from "./items";
 import { newId, type Op } from "./ops";
+import { useEvent } from "./use-event";
 
-const R = (n: number) => Math.round(n * 100) / 100;
 export const hasWords = (item: Item): item is Wordy => item.kind === "shape" || item.kind === "note" || item.kind === "text";
-
-function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) => T {
-  const latest = useRef(fn);
-  latest.current = fn;
-  return useCallback((...args: A) => latest.current(...args), []);
-}
 
 export function useBoardWords({
   real,

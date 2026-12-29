@@ -10,6 +10,7 @@ import type { Send, Step, View } from "./board";
 import { Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";
 import { sawIn } from "./ops";
+import { useEvent } from "./use-event";
 
 const DEMO_PROMPTS = [
   { label: "System architecture", prompt: "A clean system architecture diagram for a collaborative web app with browser clients, edge workers, WebSockets, and SQLite storage" },
@@ -17,12 +18,6 @@ const DEMO_PROMPTS = [
   { label: "User flow", prompt: "A product onboarding user flow diagram from landing page to first project created, with decision diamonds and arrows" },
   { label: "Launch roadmap", prompt: "A 3-phase product launch roadmap with milestones, owners, and key risks on sticky notes" },
 ] as const;
-
-function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) => T {
-  const latest = useRef(fn);
-  latest.current = fn;
-  return useCallback((...args: A) => latest.current(...args), []);
-}
 
 type Making = { abort: AbortController; written: Item[]; step?: Step; drained?: () => void };
 

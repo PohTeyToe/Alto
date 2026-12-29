@@ -2,13 +2,12 @@
 // Here too is what keeps a step whole: lines that stay true to what they are joined to, copies with names of their
 // own, and places in the pile.
 import type { Item, LineItem, Patch } from "../shared/board";
-import { endsOf, type ById } from "../shared/geometry";
+import { R, endsOf, type ById } from "../shared/geometry";
 
 /** Items to add, then changes to make, then ids to remove. `was`: the words each new text in `change` was changed from, by the item's id, so what somebody else wrote since stays. */
 export type Op = { add?: Item[]; change?: Patch[]; was?: Record<string, string>; remove?: string[]; /** The words each item in `remove` had, by its id: one somebody else has written in since stays. */ saw?: Record<string, string> };
 
 export const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
-const R = (n: number) => Math.round(n * 100) / 100;
 
 /** The words in these items, by their ids. */
 export const sawIn = (items: readonly Item[]): Record<string, string> => Object.fromEntries(items.flatMap((item) => ("text" in item ? [[item.id, item.text]] : [])));
