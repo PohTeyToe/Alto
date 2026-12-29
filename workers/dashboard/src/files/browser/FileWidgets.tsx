@@ -7,7 +7,7 @@
 // out of the way, and each is back over its card once they have settled.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { accountNow, onAccount } from "../../account/session";
-import type { LiveFile } from "../../lib/live-files";
+import type { LiveFile } from "../livefile/records";
 import { NOT_DRAWN } from "../../runtime/sandbox/picture";
 import { showFileIn } from "../../runtime/sandbox/sandbox";
 

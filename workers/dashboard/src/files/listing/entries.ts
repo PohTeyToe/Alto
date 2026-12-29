@@ -3,7 +3,7 @@ import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/mode
 import type { LiveWorkerEntry, AppRef, HostFile } from "../../runtime/live-workers/hosts";
 import type { AppSummary } from "../../apps/records/model";
 import type { CloudFolder } from "./cloud-tree";
-import type { LiveFile } from "../../lib/live-files";
+import type { LiveFile } from "../livefile/records";
 import { fileName } from "../../lib/shown-name";
 import { type FileHost, DEVICE } from "../location";
 

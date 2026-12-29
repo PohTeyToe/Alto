@@ -10,7 +10,7 @@ const CLAIM_MS = 6_000;
  */
 export async function claimDrafts(user: AccountUser, ids: readonly string[]): Promise<number> {
   const post = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [...ids], tz: Intl.DateTimeFormat().resolvedOptions().timeZone } satisfies GuestClaim), signal: AbortSignal.timeout(CLAIM_MS) };
-  const lists = await import("../../lib/live-files");
+  const lists = await import("./local-drafts");
   try {
     let { moved, left } = await cloudJson<GuestClaimed>("/guest/claim", post);
     // Cut off midway: asked again, it goes on. What is left then is asked about, or done by the cloud itself.
@@ -26,13 +26,13 @@ export async function claimDrafts(user: AccountUser, ids: readonly string[]): Pr
 /** Deletes these drafts for good, signed in or not. */
 export async function deleteDrafts(ids: readonly string[]): Promise<void> {
   await cloudJson("/guest/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [...ids] } satisfies GuestDelete) });
-  await (await import("../../lib/live-files")).draftsLeft(ids);
+  await (await import("./local-drafts")).draftsLeft(ids);
 }
 
 /** The drafts open in this page go to the person who just signed in. One that gets no answer, or that the Discord gate refused, is asked about later with the others. */
 export async function claimOpen(user: AccountUser): Promise<void> {
   try {
-    const { openDrafts } = await import("../../lib/live-files");
+    const { openDrafts } = await import("./local-drafts");
     const ids = await openDrafts();
     if (ids.length) await claimDrafts(user, ids);
   } catch (e) {

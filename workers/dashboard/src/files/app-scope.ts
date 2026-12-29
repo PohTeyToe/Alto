@@ -15,7 +15,7 @@ import { chatNames } from "../runtime/live-workers/files";
 import { filesOfApp } from "./listing/cloud-tree";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
 import { loadFileTree } from "./listing/tree";
-import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "../lib/live-files";
+import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./livefile/records";
 import type { LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import { mayListFiles } from "../lib/public-apps";

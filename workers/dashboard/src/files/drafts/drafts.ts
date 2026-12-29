@@ -9,7 +9,7 @@ import { isBlank } from "../../runtime/live-workers/files";
 import { accountNow, guestOf, loadAccount } from "../../account/session";
 import type { TabFile } from "../../agents/sessions/file-agents";
 import { followEntry } from "../browser/drive-entry";
-import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "../../lib/live-files";
+import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "../livefile/records";
 import { cloudSignIn } from "../../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { classesOf, currentPick, saveFile, classMovedTo } from "../picker/picker";
