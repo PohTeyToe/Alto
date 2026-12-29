@@ -73,6 +73,7 @@
     "./kit/glass-filter": "./src/kit/glass-filter.ts",
     "./kit/mark-space": "./src/kit/mark-space.ts",
     "./kit/logos": "./src/kit/logos.ts",
+    "./kit/app-marks": "./src/kit/app-marks.ts",
     "./kit/came": "./src/kit/came.ts",
     "./kit/peek": "./src/kit/peek.ts",
     "./kit.css": "./src/kit/kit.css",

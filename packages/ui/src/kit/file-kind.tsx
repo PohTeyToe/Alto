@@ -4,7 +4,9 @@
 import { AndroidIcon, AudioWave01Icon, BinaryCodeIcon, BlendIcon, Book02Icon, BookOpen01Icon, Calendar03Icon, Camera01Icon, Clock01Icon, CloudIcon, Coffee01Icon, ContactIcon, CpuIcon, FlashIcon, FunctionIcon, GameController01Icon, HardDriveIcon, JavaIcon, Key01Icon, Legal01Icon, Mail01Icon, MapsIcon, MatrixIcon, MusicNote01Icon, Notebook01Icon, PlayIcon, Robot01Icon, Settings01Icon, SketchIcon, SourceCodeIcon, SquareLock01Icon, StarIcon, TestTube01Icon, Tick02Icon, WorkflowSquare01Icon, Wrench01Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import type { CSSProperties } from "react";
-import { AgentsMark, AstroMark, BabelMark, BashMark, BiomeMark, BootstrapMark, BrowserslistMark, BunMark, CMark, CanvasMark, ClaudeMark, CssMark, DatabaseMark, DockerMark, DrizzleMark, ElixirMark, EslintMark, FolderMark, FolderOpenMark, FontMark, GitMark, GoMark, GraphqlMark, HtmlMark, ImageMark, ImagesMark, JavascriptMark, JsonMark, KotlinMark, MarkdownMark, McpMark, MiseMark, NpmMark, NuxtMark, OxcMark, PagesMark, PnpmMark, PostcssMark, PrettierMark, PrismaMark, PythonMark, ReactMark, RegistryMark, RolldownMark, RubyMark, RustMark, SassMark, SlidesMark, StylelintMark, SvelteMark, SvgMark, SvgoMark, SwiftMark, TableMark, TailwindMark, TerraformMark, TextMark, TypescriptMark, VercelMark, ViteMark, VitestMark, VscodeMark, VueMark, WasmMark, WebpackMark, ZigMark, ZipMark } from "./file-marks";
+import { CanvasMark, ImagesMark, PagesMark, RegistryMark, SlidesMark } from "./app-marks";
+import { AgentsMark, AstroMark, BabelMark, BashMark, BiomeMark, BootstrapMark, BrowserslistMark, BunMark, CMark, ClaudeMark, CssMark, DatabaseMark, DockerMark, DrizzleMark, ElixirMark, EslintMark, FolderMark, FolderOpenMark, FontMark, GitMark, GoMark, GraphqlMark, HtmlMark, ImageMark, JavascriptMark, JsonMark, KotlinMark, MarkdownMark, McpMark, MiseMark, NpmMark, NuxtMark, OxcMark, PnpmMark, PostcssMark, PrettierMark, PrismaMark, PythonMark, ReactMark, RolldownMark, RubyMark, RustMark, SassMark, StylelintMark, SvelteMark, SvgMark, SvgoMark, SwiftMark, TableMark, TailwindMark, TerraformMark, TextMark, TypescriptMark, VercelMark, ViteMark, VitestMark, VscodeMark, VueMark, WasmMark, WebpackMark, ZigMark, ZipMark } from "./file-marks";
+import { filled } from "./filled";
 import { Icon, type LogoMark } from "./icons";
 import { AppleLogo, CloudflareLogo, FigmaLogo, GithubLogo, GitlabLogo, HuggingFaceLogo, MicrosoftLogo, NextjsLogo, NvidiaLogo } from "./logos";
 
@@ -43,11 +45,7 @@ interface Kind {
 const kind = (on: Kind["on"], color: string, shape: Kind["shape"] = "tile"): Kind => ({ on, color, shape });
 /** A mark of its own, or a brand's, whose own colors go before this one. */
 const mark = (on: LogoMark, color = "#57606a") => kind(on, color, "bare");
-/** An icon filled, not outlined: its `soft` parts light and under the rest, its `full` ones dark, by their place in it. The others are lines on them. */
-const solid = (icon: IconSvgElement, { soft = [], full = [] }: { soft?: number[]; full?: number[] }) => {
-  const parts = icon.map(([tag, drawn], i) => [tag, soft.includes(i) ? { ...drawn, className: "file-soft" } : full.includes(i) ? { ...drawn, fill: "currentColor" } : drawn] as const);
-  return [...soft.map((i) => parts[i]!), ...parts.filter((_, i) => !soft.includes(i))] as unknown as IconSvgElement;
-};
+const solid = (icon: IconSvgElement, parts: Parameters<typeof filled>[1]) => filled(icon, parts, { className: "file-soft" });
 const LOCKED = solid(SquareLock01Icon, { full: [0, 2] });
 const KEY = solid(Key01Icon, { full: [0] });
 const BOOK = solid(BookOpen01Icon, { soft: [0], full: [1] });
@@ -94,7 +92,7 @@ const NAMED: [RegExp, Kind][] = [
   [/^vite\.config\./, mark(ViteMark, "#8b3dff")],
   [/^vitest\.(config|workspace)\./, mark(VitestMark, "#5f9400")],
   [/^tailwind\.config\./, mark(TailwindMark, "#06a5c4")],
-  [/^next\.config\./, mark(NextjsLogo, "#3f3f46")],
+  [/^next\.config\./, mark(NextjsLogo, "#5b5b66")],
   [/^nuxt\.config\./, mark(NuxtMark, "#00b368")],
   [/^(angular\.json$|.+\.(component|module|directive)\.ts$)/, kind("Ng", "#dd0031", "shield")],
   [/^webpack\.config\./, mark(WebpackMark, "#2f8fd0")],
@@ -105,18 +103,23 @@ const NAMED: [RegExp, Kind][] = [
   [/^(prettier\.config\.|\.prettier)/, mark(PrettierMark, "#1a9c8c")],
   [/^biome\.jsonc?$/, mark(BiomeMark, "#3f7df0")],
   [/^(\.?ox(lint|fmt)(rc\.jsonc?|\.config\.m?ts))$/, mark(OxcMark, "#0d9bb5")],
-  [/^(\.stylelint|stylelint\.config\.)/, mark(StylelintMark, "#3f3f46")],
+  [/^(\.stylelint|stylelint\.config\.)/, mark(StylelintMark, "#5b5b66")],
   [/^(\.postcssrc|postcss\.config\.)/, mark(PostcssMark, "#d6402b")],
   [/^svgo\.config\./, mark(SvgoMark, "#2f7fd0")],
   [/^\.browserslistrc$/, mark(BrowserslistMark, "#d99a00")],
   [/^drizzle\.config\./, mark(DrizzleMark, "#5f9400")],
   [/^prisma\.config\./, mark(PrismaMark, "#0d8aa8")],
+  [/^svelte\.config\./, mark(SvelteMark, "#f03e00")],
+  [/^astro\.config\./, mark(AstroMark, "#9333ea")],
+  [/^vue\.config\./, mark(VueMark, "#2fa572")],
+  [/^\.(bash|zsh|profile)/, mark(BashMark, "#3f8f3a")],
+  [/^\.vimrc$/, kind(">_", "#475569", "wide")],
   [/^bootstrap\..*(js|css)$/, mark(BootstrapMark, "#6f42c1")],
   [/^\.?mcp\.json$/, mark(McpMark, "#0f8f8a")],
   [/^(jest|playwright|cypress)\.config\./, TEST],
   [/^turbo\.json$/, kind(solid(FlashIcon, { full: [0] }), "#e0366f", "bare")],
   [/^wrangler\.(toml|jsonc?)$/, mark(CloudflareLogo)],
-  [/^(vercel\.(json|toml|ts)|\.vercelignore)$/, mark(VercelMark, "#3f3f46")],
+  [/^(vercel\.(json|toml|ts)|\.vercelignore)$/, mark(VercelMark, "#5b5b66")],
   [/^(netlify\.toml|firebase\.json)$/, kind(CLOUD, "#0e8fa8", "bare")],
   [/^claude(\.local)?\.md$/i, mark(ClaudeMark, "#d97757")],
   [/^(agents(\.override)?|gemini)\.md$/i, mark(AgentsMark, "#64748b")],
@@ -141,7 +144,8 @@ const KINDS: [string, Kind][] = [
   ["ts mts cts", mark(TypescriptMark, "#3178c6")],
   ["jsx tsx", REACT],
   ["html htm xhtml", mark(HtmlMark, "#d9722e")],
-  ["css pcss", mark(CssMark, "#7446d8")],
+  ["css", mark(CssMark, "#7446d8")],
+  ["pcss", mark(PostcssMark, "#d6402b")],
   ["scss sass", mark(SassMark, "#c9538c")],
   ["less", kind("Le", "#2a5a9c", "leaf")],
   ["styl", kind("St", "#6b8e23", "leaf")],
@@ -227,7 +231,7 @@ const KINDS: [string, Kind][] = [
   // Data
   ["sql", mark(DatabaseMark, "#0369a1")],
   ["db sqlite sqlite3 mdb", mark(DatabaseMark, "#2f7f9e")],
-  ["csv tsv", mark(TableMark, "#16a34a")],
+  ["csv tsv ods numbers", mark(TableMark, "#16a34a")],
   ["parquet avro arrow orc", mark(DatabaseMark, "#7a5af8")],
   ["npy npz h5 hdf5 pkl", kind(MatrixIcon, "#4d77cf")],
   ["safetensors gguf onnx pt pth", mark(HuggingFaceLogo)],
@@ -236,8 +240,9 @@ const KINDS: [string, Kind][] = [
   ["md markdown mdx", mark(MarkdownMark, "#2563a8")],
   ["txt text rst adoc org", mark(TextMark, "#475569")],
   ["pdf", kind("PDF", "#dc2626", "page")],
-  ["doc docx odt rtf", kind("W", "#2b5fc0", "page")],
-  ["xls xlsx ods numbers", kind("X", "#1d8348", "page")],
+  ["doc docx", kind("W", "#2b5fc0", "page")],
+  ["odt rtf", mark(TextMark, "#2b5fc0")],
+  ["xls xlsx", kind("X", "#1d8348", "page")],
   ["ppt pptx odp", kind("P", "#d04423", "page")],
   ["tex bib cls", kind(FunctionIcon, "#0d7f7a", "page")],
   ["epub mobi", kind(solid(Book02Icon, { soft: [1] }), "#7a9b12", "bare")],

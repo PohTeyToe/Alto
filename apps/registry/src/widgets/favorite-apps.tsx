@@ -1,41 +1,29 @@
-// For Alto's Home and its Apps page. The icons are Alto's own.
+// For Alto's Home and its Apps page. The marks are the kit's (alto-ui/kit/app-marks).
 import { Add01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, type PointerEvent } from "react";
-import calendar from "../../../calendar/public/icon.svg";
-import pages from "../../../pages/public/icon.svg";
-import mail from "../../../mail/public/icon.svg";
-import stickies from "../../../stickies/public/icon.svg";
-import canvas from "../../../canvas/public/icon.svg";
-import browse from "../../../browse/public/icon.svg";
-import tictactoe from "../../../tictactoe/public/icon.svg";
-import slides from "../../../slides/public/icon.svg";
-import draw from "../../../draw/public/icon.svg";
-import riff from "../../../riff/public/icon.svg";
-import community from "../../../community/public/icon.svg";
-import artifacts from "../../../artifacts/public/icon.svg";
-import braindump from "../../../braindump/public/icon.svg";
-import explore from "../../../explore/public/icon.svg";
+import { Icon, type AnyIcon } from "alto-ui/kit";
+import { ArtifactsMark, BraindumpMark, CalendarMark, CanvasMark, ChatMark, CommunityMark, DrawMark, ImagesMark, LibraryMark, MailMark, PagesMark, RiffMark, SlidesMark, StickiesMark, TictactoeMark } from "alto-ui/kit/app-marks";
 import { useGiven } from "./given";
 import "./widget.css";
 import "./favorite-apps.css";
 
-export type App = { id: string; name: string; icon: string };
+export type App = { id: string; name: string; icon: AnyIcon };
 const APPS: App[] = [
-  { id: "calendar", name: "Calendar", icon: calendar },
-  { id: "pages", name: "Pages", icon: pages },
-  { id: "mail", name: "Mail", icon: mail },
-  { id: "stickies", name: "Stickies", icon: stickies },
-  { id: "canvas", name: "Canvas", icon: canvas },
-  { id: "browse", name: "Library", icon: browse },
-  { id: "tictactoe", name: "Tic-tac-toe", icon: tictactoe },
-  { id: "slides", name: "Slides", icon: slides },
-  { id: "draw", name: "Draw", icon: draw },
-  { id: "riff", name: "Riff", icon: riff },
-  { id: "community", name: "Community", icon: community },
-  { id: "artifacts", name: "Artifacts", icon: artifacts },
-  { id: "braindump", name: "Brain Dump", icon: braindump },
-  { id: "explore", name: "Explore", icon: explore },
+  { id: "calendar", name: "Calendar", icon: CalendarMark },
+  { id: "pages", name: "Pages", icon: PagesMark },
+  { id: "mail", name: "Mail", icon: MailMark },
+  { id: "stickies", name: "Stickies", icon: StickiesMark },
+  { id: "canvas", name: "Canvas", icon: CanvasMark },
+  { id: "browse", name: "Library", icon: LibraryMark },
+  { id: "tictactoe", name: "Tic-tac-toe", icon: TictactoeMark },
+  { id: "slides", name: "Slides", icon: SlidesMark },
+  { id: "draw", name: "Draw", icon: DrawMark },
+  { id: "riff", name: "Riff", icon: RiffMark },
+  { id: "community", name: "Community", icon: CommunityMark },
+  { id: "artifacts", name: "Artifacts", icon: ArtifactsMark },
+  { id: "braindump", name: "Brain Dump", icon: BraindumpMark },
+  { id: "images", name: "Images", icon: ImagesMark },
+  { id: "chat", name: "Chat", icon: ChatMark },
 ];
 const MOST = 8;
 /** How far from an icon the pointer still makes it grow, in pixels. */
@@ -73,9 +61,9 @@ export default function FavoriteApps({ apps = APPS, ids: given, onOpen, onChange
         <div className="favorite-apps-all">
           {apps.map((app) => (
             <button key={app.id} type="button" role="checkbox" aria-label={app.name} title={app.name} aria-checked={ids.includes(app.id)} disabled={ids.length >= MOST && !ids.includes(app.id)} onClick={() => turn(app.id)}>
-              <img src={app.icon} alt="" width={36} height={36} draggable={false} />
+              <Icon name={app.icon} size={36} />
               <i aria-hidden>
-                <HugeiconsIcon icon={Tick02Icon} size={12} />
+                <Icon name={Tick02Icon} size={12} />
               </i>
             </button>
           ))}
@@ -87,7 +75,7 @@ export default function FavoriteApps({ apps = APPS, ids: given, onOpen, onChange
       <div className="favorite-apps-row" onPointerMove={near} onPointerLeave={(e) => near(e, true)}>
         {ids.flatMap((id) => apps.find((app) => app.id === id) ?? []).map((app) => (
           <button key={app.id} type="button" data-opened={opened === app.id || undefined} onAnimationEnd={() => setOpened(undefined)} onClick={() => (setOpened(app.id), onOpen?.(app.id))}>
-            <img src={app.icon} alt="" width={48} height={48} draggable={false} />
+            <Icon name={app.icon} size={48} />
             <span>{app.name}</span>
           </button>
         ))}
@@ -95,7 +83,7 @@ export default function FavoriteApps({ apps = APPS, ids: given, onOpen, onChange
         {ids.length < MOST ? (
           <button type="button" data-add onClick={() => setChoosing(true)}>
             <i>
-              <HugeiconsIcon icon={Add01Icon} size={20} />
+              <Icon name={Add01Icon} size={20} />
             </i>
             <span>Add</span>
           </button>

@@ -78,7 +78,7 @@ written under it.
 | show what was made with what was asked for on top | `Layers`; a site in it, `SiteFrame`, and a brand's email, `Poster` |
 | show slides | `DeckCard`; three to five small cards of anything in a pile, `CardFan` |
 | give an empty place, or somebody without a picture, a face | `Critter` |
-| list what something is made with, or who it works with | `LogoList`, with the marks in `alto-ui/kit/logos`; for apps, their own `picture`s |
+| list what something is made with, or who it works with | `LogoList`, with the marks in `alto-ui/kit/logos`; for Alto's apps, `bare` with those in `alto-ui/kit/app-marks` |
 | scroll in a place of its own | `ScrollArea`; `ScrollFade` where no bar should show |
 | part two things that don't belong together | `Separator`, with a word such as "or" in it for a choice; space alone where that is enough |
 | name a control that isn't an `IconButton` | `Tip` around it, with its `shortcut` |
@@ -104,7 +104,7 @@ written under it.
 | let people comment, answer and react | `CommentThread`, and `CommentField` for a new one |
 | label a thing with words of a person's own | `Tags` |
 | pick an emoji for a page or a list | `EmojiPicker` in a `Pop` |
-| show things of one kind with several facts each | `DataTable`, with real logos where they are brands |
+| show things of one kind with several facts each | `DataTable`, with real logos where they are brands, and `iconSize` 20 for apps' marks |
 | let people write a small table | `EditTable` |
 | go around a long page | `Outline` |
 | mark a rated place on a map | `RatingPin` |

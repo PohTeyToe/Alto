@@ -1,20 +1,17 @@
-// For the Explore app (apps/explore). The icons are Alto's own.
+// For the Explore app (apps/explore). The marks are the kit's (alto-ui/kit/app-marks).
 import { useEffect, useState } from "react";
-import canvas from "../../../canvas/public/icon.svg";
-import pages from "../../../pages/public/icon.svg";
-import riff from "../../../riff/public/icon.svg";
-import stickies from "../../../stickies/public/icon.svg";
-import draw from "../../../draw/public/icon.svg";
+import { Icon, type AnyIcon } from "alto-ui/kit";
+import { CanvasMark, DrawMark, PagesMark, RiffMark, StickiesMark } from "alto-ui/kit/app-marks";
 import "./widget.css";
 import "./app-of-the-day.css";
 
-export type Pick = { id: string; name: string; line: string; about: string; icon: string };
+export type Pick = { id: string; name: string; line: string; about: string; icon: AnyIcon };
 const PICKS: Pick[] = [
-  { id: "canvas", name: "Canvas", line: "Think on a wall with no edges", about: "Boards for two, or for ten", icon: canvas },
-  { id: "pages", name: "Pages", line: "Write it down before it goes", about: "Pages you write together", icon: pages },
-  { id: "riff", name: "Riff", line: "Hum it, and keep it", about: "Small pieces of music", icon: riff },
-  { id: "stickies", name: "Stickies", line: "For what fits in one breath", about: "Notes, all in one place", icon: stickies },
-  { id: "draw", name: "Draw", line: "Let the pencil go first", about: "A sheet and a few pencils", icon: draw },
+  { id: "canvas", name: "Canvas", line: "Think on a wall with no edges", about: "Boards for two, or for ten", icon: CanvasMark },
+  { id: "pages", name: "Pages", line: "Write it down before it goes", about: "Pages you write together", icon: PagesMark },
+  { id: "riff", name: "Riff", line: "Talk, and see it take shape", about: "A map of what you say", icon: RiffMark },
+  { id: "stickies", name: "Stickies", line: "For what fits in one breath", about: "Notes, all in one place", icon: StickiesMark },
+  { id: "draw", name: "Draw", line: "Let the pencil go first", about: "A sheet and a few pencils", icon: DrawMark },
 ];
 
 export default function AppOfTheDay({ picks = PICKS, onOpen }: { picks?: Pick[]; onOpen?: (id: string) => void }) {
@@ -27,7 +24,7 @@ export default function AppOfTheDay({ picks = PICKS, onOpen }: { picks?: Pick[];
     <div key={app.id} className="widget is-card app-of-the-day">
       <button type="button" className="app-of-the-day-art" aria-label="Show another app" onClick={() => setAt((at + 1) % picks.length)}>
         {[0, 1, 2, 3].map((i) => (
-          <img key={i} src={app.icon} alt="" draggable={false} />
+          <Icon key={i} name={app.icon} size={i ? 62 : 132} />
         ))}
       </button>
       <p>
@@ -35,7 +32,7 @@ export default function AppOfTheDay({ picks = PICKS, onOpen }: { picks?: Pick[];
         <strong>{app.line}</strong>
       </p>
       <div className="app-of-the-day-foot">
-        <img src={app.icon} alt="" width={32} height={32} draggable={false} />
+        <Icon name={app.icon} size={32} />
         <span>
           <strong>{app.name}</strong>
           <small>{app.about}</small>

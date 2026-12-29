@@ -1,12 +1,16 @@
 /* FileTree, and the icon of a file's kind (KindIcon). In the kit's --kit-* tokens, so Alto's shell draws them too. */
 
-/* A file's kind, in its color: what it stands on light, and what is on it dark. */
+/* A file's kind, in its color: what it stands on pale, and what is on that strong, in the dark too. A mark with nothing
+   behind it is on the page itself, so there it is lighter in the dark. */
 .file-kind {
   position: relative;
   flex: none;
   width: 20px;
   height: 20px;
-  color: light-dark(color-mix(in oklab, var(--kind) 96%, #000), color-mix(in oklab, var(--kind) 66%, #fff));
+  color: light-dark(var(--kind), color-mix(in oklab, var(--kind) 72%, #fff));
+}
+.file-kind:has(.file-soft) {
+  color: color-mix(in oklab, var(--kind) 93%, #000);
 }
 .file-kind > svg {
   display: block;
@@ -14,8 +18,12 @@
   height: 100%;
 }
 .file-soft {
-  --soft: light-dark(color-mix(in srgb, var(--kind) 26%, var(--kit-surface)), color-mix(in srgb, var(--kind) 38%, var(--kit-surface)));
+  --soft: light-dark(color-mix(in oklab, var(--kind) 21%, #fff), color-mix(in oklab, var(--kind) 32%, #fff));
   fill: var(--soft);
+}
+/* A body with little on it, not a tile behind letters. */
+.file-soft.is-deep {
+  --soft: light-dark(color-mix(in oklab, var(--kind) 38%, #fff), color-mix(in oklab, var(--kind) 44%, #fff));
 }
 /* In an icon its line goes with it, as part of the shape. */
 .file-kind > span .file-soft {

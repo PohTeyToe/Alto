@@ -1,6 +1,7 @@
 // A folder's picture: one drawing, in the color and with the icon the person gave it, for Browse and Alto's Home. It is
-// drawn as the apps' icons are: soft shapes over each other, lighter at the back. Its host's Drive keeps the two by the names
-// below, so a name stays what it is once a folder has it; one not known here is as none.
+// drawn as the marks of files and apps are (kit/file-marks, kit/app-marks): flat and pale, with the color itself only in the
+// icon. Its host's Drive keeps the two by the names below, so a name stays what it is once a folder has it; one not known
+// here is as none.
 import {
   Airplane01Icon,
   ArchiveIcon,
@@ -35,6 +36,7 @@ import {
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
+import { filled } from "../kit/filled";
 
 /** How a folder looks, by the names below. Without a color it is blue, and without an icon it has none. */
 export interface FolderLook {
@@ -42,64 +44,61 @@ export interface FolderLook {
   icon?: string;
 }
 
-/** Its tones: the back's two, then the front's three, each from the top left. The front's middle one is the color as a swatch. */
+/** Its back is `light`, its front is `pale`, and its icon is `strong`, which is the color as a swatch. */
 export const FOLDER_COLORS = [
-  { value: "", label: "Blue", tones: ["#8FCBFF", "#4F9DF2", "#7CC4FF", "#3E97F0", "#1F6FD6"] },
-  { value: "teal", label: "Teal", tones: ["#8DE6E1", "#3CC3C6", "#6FDDDA", "#22B3BC", "#0B8296"] },
-  { value: "green", label: "Green", tones: ["#A5EBB4", "#55C878", "#86DF9C", "#38B867", "#178A4C"] },
-  { value: "yellow", label: "Yellow", tones: ["#FFE08F", "#F7BE3E", "#FFD766", "#F8B422", "#DE8A0C"] },
-  { value: "orange", label: "Orange", tones: ["#FFCB9E", "#FF9A54", "#FFB278", "#FB8436", "#DD5B14"] },
-  { value: "red", label: "Red", tones: ["#FFB3A8", "#FF7467", "#FF968A", "#F25548", "#C82D2E"] },
-  { value: "pink", label: "Pink", tones: ["#FFBADB", "#F87BB4", "#FF9BC9", "#EE5C9F", "#C5327A"] },
-  { value: "purple", label: "Purple", tones: ["#D3BCFF", "#A47CF5", "#BC9BFF", "#8E62EE", "#6638C6"] },
-  { value: "gray", label: "Gray", tones: ["#C9D0DA", "#99A4B3", "#B5BECB", "#8490A1", "#5C6879"] },
+  { value: "", label: "Blue", light: "#85B8F9", pale: "#B8D6FB", strong: "#3B8CF5" },
+  { value: "teal", label: "Teal", light: "#6FCBD0", pale: "#ABE1E4", strong: "#17ABB3" },
+  { value: "green", label: "Green", light: "#7ECE9D", pale: "#B4E3C6", strong: "#2FB061" },
+  { value: "yellow", label: "Yellow", light: "#FACF72", pale: "#FCE3AD", strong: "#F7B21B" },
+  { value: "orange", label: "Orange", light: "#FBAD7C", pale: "#FDCFB3", strong: "#F97B2C" },
+  { value: "red", label: "Red", light: "#F6948F", pale: "#FAC1BE", strong: "#F0524A" },
+  { value: "pink", label: "Pink", light: "#F399C3", pale: "#F8C4DC", strong: "#EC5A9E" },
+  { value: "purple", label: "Purple", light: "#B79CF4", pale: "#D5C5F9", strong: "#8B5FEE" },
+  { value: "gray", label: "Gray", light: "#AEB6C1", pale: "#D0D5DB", strong: "#7D899B" },
 ] as const;
 
 export const FOLDER_ICONS = [
-  { value: "work", label: "Work", icon: Briefcase01Icon },
-  { value: "home", label: "Home", icon: Home01Icon },
-  { value: "star", label: "Star", icon: StarIcon },
-  { value: "heart", label: "Heart", icon: FavouriteIcon },
-  { value: "bookmark", label: "Bookmark", icon: Bookmark01Icon },
-  { value: "idea", label: "Ideas", icon: BulbIcon },
-  { value: "launch", label: "Launch", icon: Rocket01Icon },
-  { value: "people", label: "People", icon: UserMultipleIcon },
-  { value: "mail", label: "Mail", icon: Mail01Icon },
-  { value: "calendar", label: "Calendar", icon: Calendar03Icon },
+  { value: "work", label: "Work", icon: filled(Briefcase01Icon, { soft: [0], full: [2, 3] }) },
+  { value: "home", label: "Home", icon: filled(Home01Icon, { full: [0] }) },
+  { value: "star", label: "Star", icon: filled(StarIcon, { full: [0] }) },
+  { value: "heart", label: "Heart", icon: filled(FavouriteIcon, { full: [0] }) },
+  { value: "bookmark", label: "Bookmark", icon: filled(Bookmark01Icon, { full: [0] }) },
+  { value: "idea", label: "Ideas", icon: filled(BulbIcon, { soft: [0] }) },
+  { value: "launch", label: "Launch", icon: filled(Rocket01Icon, { soft: [0], full: [1] }) },
+  { value: "people", label: "People", icon: filled(UserMultipleIcon, { soft: [2, 3], full: [0, 1] }) },
+  { value: "mail", label: "Mail", icon: filled(Mail01Icon, { soft: [1] }) },
+  { value: "calendar", label: "Calendar", icon: filled(Calendar03Icon, { soft: [1] }) },
   { value: "chart", label: "Reports", icon: ChartLineData01Icon },
-  { value: "money", label: "Money", icon: Wallet01Icon },
-  { value: "receipt", label: "Receipts", icon: Invoice01Icon },
+  { value: "money", label: "Money", icon: filled(Wallet01Icon, { soft: [1], full: [0, 2] }) },
+  { value: "receipt", label: "Receipts", icon: filled(Invoice01Icon, { soft: [0] }) },
   { value: "code", label: "Code", icon: SourceCodeIcon },
-  { value: "design", label: "Design", icon: PaintBrush01Icon },
-  { value: "archive", label: "Archive", icon: ArchiveIcon },
-  { value: "photo", label: "Pictures", icon: Image01Icon },
-  { value: "camera", label: "Camera", icon: Camera01Icon },
-  { value: "video", label: "Video", icon: Video01Icon },
-  { value: "music", label: "Music", icon: MusicNote01Icon },
-  { value: "game", label: "Games", icon: GameController03Icon },
-  { value: "book", label: "Books", icon: Book02Icon },
-  { value: "school", label: "School", icon: Mortarboard01Icon },
-  { value: "world", label: "World", icon: Globe02Icon },
-  { value: "travel", label: "Travel", icon: Airplane01Icon },
-  { value: "car", label: "Car", icon: Car01Icon },
-  { value: "food", label: "Food", icon: Restaurant01Icon },
-  { value: "shopping", label: "Shopping", icon: ShoppingBag01Icon },
-  { value: "gift", label: "Gifts", icon: GiftIcon },
-  { value: "fitness", label: "Fitness", icon: Dumbbell01Icon },
-  { value: "nature", label: "Nature", icon: Leaf01Icon },
+  { value: "design", label: "Design", icon: filled(PaintBrush01Icon, { full: [0] }) },
+  { value: "archive", label: "Archive", icon: filled(ArchiveIcon, { soft: [2], full: [0] }) },
+  { value: "photo", label: "Pictures", icon: filled(Image01Icon, { soft: [1], full: [0] }) },
+  { value: "camera", label: "Camera", icon: filled(Camera01Icon, { soft: [0], full: [1, 2] }) },
+  { value: "video", label: "Video", icon: filled(Video01Icon, { soft: [0], full: [1, 2] }) },
+  { value: "music", label: "Music", icon: filled(MusicNote01Icon, { full: [0, 1, 2] }) },
+  { value: "game", label: "Games", icon: filled(GameController03Icon, { soft: [0] }) },
+  { value: "book", label: "Books", icon: filled(Book02Icon, { soft: [1] }) },
+  { value: "school", label: "School", icon: filled(Mortarboard01Icon, { soft: [1], full: [0] }) },
+  { value: "world", label: "World", icon: filled(Globe02Icon, { soft: [0] }) },
+  { value: "travel", label: "Travel", icon: filled(Airplane01Icon, { full: [0] }) },
+  { value: "car", label: "Car", icon: filled(Car01Icon, { soft: [8], full: [7] }) },
+  { value: "food", label: "Food", icon: filled(Restaurant01Icon, { full: [1, 3] }) },
+  { value: "shopping", label: "Shopping", icon: filled(ShoppingBag01Icon, { soft: [0] }) },
+  { value: "gift", label: "Gifts", icon: filled(GiftIcon, { soft: [0], full: [1, 2, 3] }) },
+  { value: "fitness", label: "Fitness", icon: filled(Dumbbell01Icon, { full: [1, 2, 3] }) },
+  { value: "nature", label: "Nature", icon: filled(Leaf01Icon, { soft: [0] }) },
 ] as const;
 
 /** A Hugeicons icon as SVG's own words: it is given as React's. */
-const drawn = (icon: (typeof FOLDER_ICONS)[number]["icon"]) =>
+const drawn = (icon: IconSvgElement) =>
   icon
     .map(([tag, attrs]) => {
       const said = Object.entries(attrs).filter(([name]) => name !== "key");
       return `<${tag} ${said.map(([name, value]) => `${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${value}"`).join(" ")}/>`;
     })
     .join("");
-
-const fade = (id: string, tones: readonly string[]) =>
-  `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${tones.map((tone, i) => `<stop offset="${i / (tones.length - 1)}" stop-color="${tone}"/>`).join("")}</linearGradient>`;
 
 const pictures = new Map<string, string>();
 /** A location's picture: a drive, with an icon of where it is. Leave that out below about 32 pixels. */
@@ -109,12 +108,12 @@ export function drivePicture(icon?: IconSvgElement): string {
   const had = pictures.get(key);
   if (had) return had;
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs>${fade("t", ["#C3CDDB", "#93A0B4", "#76849A"])}${fade("b", ["#66748A", "#414C5E"])}</defs>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">` +
     // Its front, with a light on, under its top.
-    `<rect x="24" y="96" width="208" height="130" rx="34" fill="url(#b)"/>` +
-    `<rect x="24" y="30" width="208" height="150" rx="34" fill="url(#t)"/>` +
-    `<rect x="52" y="196" width="72" height="12" rx="6" fill="#fff" opacity="0.28"/><circle cx="198" cy="202" r="9" fill="#5FE39A"/>` +
-    (mark ? `<g transform="translate(74 51) scale(4.5)" color="#fff" fill="none">${mark}</g>` : "") +
+    `<rect x="24" y="96" width="208" height="130" rx="34" fill="#8390A6"/>` +
+    `<rect x="24" y="30" width="208" height="150" rx="34" fill="#CFD7E2"/>` +
+    `<rect x="52" y="196" width="72" height="12" rx="6" fill="#fff" opacity="0.55"/><circle cx="198" cy="202" r="9" fill="#3CCB7F"/>` +
+    (mark ? `<g transform="translate(74 51) scale(4.5)" color="#5C6B84" fill="none">${mark}</g>` : "") +
     `</svg>`;
   const picture = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   pictures.set(key, picture);
@@ -125,17 +124,17 @@ export function folderPicture({ color = "", icon = "" }: FolderLook = {}, part?:
   const key = `${color} ${icon} ${part ?? ""} ${small}`;
   const had = pictures.get(key);
   if (had) return had;
-  const { tones } = FOLDER_COLORS.find((c) => c.value === color) ?? FOLDER_COLORS[0];
+  const { light, pale, strong } = FOLDER_COLORS.find((c) => c.value === color) ?? FOLDER_COLORS[0];
   const mark = FOLDER_ICONS.find((i) => i.value === icon);
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs>${fade("b", tones.slice(0, 2))}${fade("f", tones.slice(2))}</defs>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">` +
     // The back with its tab, a sheet of paper, and the front over them.
     (part === "front"
       ? ""
-      : `<path d="M18 66Q18 34 50 34H88Q102 34 112 44L120 52Q130 62 144 62H206Q238 62 238 94V190H18Z" fill="url(#b)"/>` +
+      : `<path d="M18 66Q18 34 50 34H88Q102 34 112 44L120 52Q130 62 144 62H206Q238 62 238 94V190H18Z" fill="${light}"/>` +
         `<rect x="40" y="80" width="176" height="90" rx="18" fill="#fff" opacity="0.92"/>`) +
-    (part === "back" ? "" : `<rect x="18" y="102" width="220" height="124" rx="32" fill="url(#f)"/>`) +
-    (mark && part !== "back" ? `<g transform="${small ? "translate(62 98) scale(5.5)" : "translate(80 116) scale(4)"}" color="#fff" fill="none">${small ? drawn(mark.icon).replace(/stroke-width="[^"]*"/g, 'stroke-width="2.4"') : drawn(mark.icon)}</g>` : "") +
+    (part === "back" ? "" : `<rect x="18" y="102" width="220" height="124" rx="32" fill="${pale}"/>`) +
+    (mark && part !== "back" ? `<g transform="${small ? "translate(62 98) scale(5.5)" : "translate(80 116) scale(4)"}" color="${strong}" fill="none">${small ? drawn(mark.icon).replace(/stroke-width="[^"]*"/g, 'stroke-width="2.4"') : drawn(mark.icon)}</g>` : "") +
     `</svg>`;
   const picture = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   pictures.set(key, picture);

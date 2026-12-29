@@ -35,7 +35,7 @@ export function LookFields({ look, onChange }: { look: FolderLook; onChange: (lo
   return (
     <>
       <Choose label="Color" className="look-colors" value={look.color ?? ""} options={FOLDER_COLORS} onChange={(color) => onChange({ ...look, color })}>
-        {(c) => <span style={{ background: c.tones[3] }} />}
+        {(c) => <span style={{ background: c.strong }} />}
       </Choose>
       <Choose label="Icon" className="look-icons" value={look.icon ?? ""} options={ICONS} onChange={(icon) => onChange({ ...look, icon })}>
         {(i) => <Icon name={i.icon} size={18} />}

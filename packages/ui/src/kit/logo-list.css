@@ -34,12 +34,13 @@
   width: 26px;
   height: 26px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color, var(--ink)) 7%, transparent);
+  background: light-dark(color-mix(in srgb, var(--color, var(--ink)) 3.5%, transparent), color-mix(in srgb, var(--color, var(--ink)) 9%, transparent));
   color: var(--color, var(--ink));
 }
-/* An app's own icon, on nothing. */
-.logo-picture {
-  flex: none;
-  width: 26px;
-  height: 26px;
+.logo-list.is-bare :is(a, div) {
+  height: 44px;
+}
+.is-bare .logo-disc {
+  border-radius: 0;
+  background: none;
 }
