@@ -307,17 +307,6 @@
     animation: none;
   }
 }
-.panel-divider {
-  height: 1px;
-  background: var(--line);
-}
-/* Those that are off are names in a row. */
-.panel-part.is-off > .panel-name {
-  margin-bottom: 0;
-}
-.panel-part.is-off + .panel-part.is-off {
-  margin-top: -24px;
-}
 
 /* What is side by side: two, or one across in the last row. */
 .panel-two {
@@ -327,12 +316,6 @@
 }
 .panel-two > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
-}
-.panel-two.is-three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.panel-two.is-three > :last-child {
-  grid-column: auto;
 }
 .panel-named {
   min-width: 0;

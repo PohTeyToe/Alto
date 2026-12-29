@@ -198,3 +198,8 @@ button.pill[aria-disabled="true"] {
 .pill.is-words > svg {
   flex: none;
 }
+.pill.is-words > img {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}

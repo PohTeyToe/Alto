@@ -70,12 +70,6 @@
   padding: 0 2px 0 10px;
   color: var(--kit-ink-2);
 }
-.sidebar-label > button {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 100%;
-}
 /* Their own, for the shell, whose buttons are pills. */
 .sidebar :is(.sidebar-label, .sidebar-item) > button {
   border: 0;
@@ -83,6 +77,10 @@
   font: inherit;
 }
 .sidebar-label > button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
   margin-inline-end: auto;
   padding: 0;
   color: inherit;

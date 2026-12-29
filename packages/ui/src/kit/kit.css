@@ -289,13 +289,13 @@ canvas {
   color: var(--on-solid);
 }
 /* Where it sent, while the answer comes. */
-.send.is-stop,
-.send.is-stop:is(:hover, :focus-visible) {
+.send.is-stop {
   background: var(--danger-soft);
   color: var(--danger-ink);
 }
 .send.is-stop:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--danger-soft), var(--danger) 6%);
+  color: var(--danger-ink);
   opacity: 1;
 }
 .send.is-stop path {
