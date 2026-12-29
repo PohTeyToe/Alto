@@ -1,7 +1,7 @@
 import type { Access } from "../../backend/access";
 import { accountNow, onAccount } from "../../../account/session";
 import type { Role } from "../../../lib/live-workers/model";
-import type { LiveFile } from "../../../lib/live-files";
+import type { LiveFile } from "../../../files/livefile/records";
 import { tellRefused } from "../../../lib/guest";
 import { DAY_OVER } from "../../../../../../packages/protocol/src/guest-calls";
 import type { FramePost } from "../sandbox-frame";

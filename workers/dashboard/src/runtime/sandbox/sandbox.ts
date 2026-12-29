@@ -16,7 +16,7 @@ import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { liveWorkerHost } from "../live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
-import { getLiveFile, type LiveFile } from "../../lib/live-files";
+import { getLiveFile, type LiveFile } from "../../files/livefile/records";
 import { keepsFilesOnHosts } from "../../files/create";
 import { saveTab } from "../../files/drafts/drafts";
 import { noHosts } from "../../files/picker/picker";

@@ -1,7 +1,7 @@
 import { loadAccount } from "../../account/session";
 import { CLOUD } from "../../lib/live-workers/model";
 import { listOnHosts, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerList } from "./hosts";
-import { noteHostApps, rememberHome } from "../../lib/live-files";
+import { noteHostApps, rememberHome } from "../../files/livefile/hosts";
 import { withoutTryFiles } from "../../lib/try-list";
 import { type BackendApp, declares } from "../backend/app";
 import { cloudSide } from "../backend/cloud";

@@ -3,7 +3,7 @@ import type { InstalledApp } from "../../../apps/records/model";
 import { CloudError } from "../../../platform/cloud/request";
 import { loadAccount } from "../../../account/session";
 import { cloudWord } from "../../live-workers/hosts";
-import type { LiveFile } from "../../../lib/live-files";
+import type { LiveFile } from "../../../files/livefile/records";
 import { findOwnFile } from "../../../files/app-scope";
 import { modelAnswers } from "../../../apps/drafts/draft-writes";
 import { PROVIDER_REFUSALS } from "../../../../../cloud/integrations/connections/connections";
