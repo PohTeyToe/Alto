@@ -4,7 +4,7 @@ import type { Connection } from "./toasts";
 
 /**
  * Why a stream that stopped didn't open its file. The stream says only its status, so the file's own answer (info)
- * says why: deleted, not shared with them, its host away. Each stop is reported to Alto.
+ * says why: deleted, not shared with them, its host away. A stop is reported to Alto, but for a file that was deleted.
  */
 export function useWhyStopped(worker: Pick<LiveWorker, "info">, connection: { degraded: boolean; status?: string; message?: string }): string | undefined {
   const stopped = connection.degraded && connection.status === "stopped";
