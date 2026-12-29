@@ -36,7 +36,7 @@ import { appsElsewhere, holdsBack } from "../lib/did-moves";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { GrantList, useGrants } from "../runtime/permissions/GrantList";
 import { backendApp } from "../runtime/backend/app";
-import { mcpListing } from "../lib/backend";
+import { mcpListing } from "../runtime/live-workers/mcp";
 import type { McpListing } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import type { UpdateMode } from "../../../../packages/app-bundle/src/swbn/updates";
 import { heritageLine, type FramePermission } from "../../../../packages/app-bundle/src/swbn/manifest";
