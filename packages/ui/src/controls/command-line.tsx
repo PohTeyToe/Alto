@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Button } from "../button";
-import { cn } from "../cn";
+import { Button } from "./button";
+import { cn } from "./cn";
 import { copyText } from "../input/clipboard";
 
 /**

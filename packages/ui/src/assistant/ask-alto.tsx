@@ -7,7 +7,7 @@
 import { Cancel01Icon, Delete02Icon, HandGrabIcon, MinusSignIcon, PencilEdit02Icon, PictureInPictureOnIcon, SidebarRightIcon } from "@hugeicons/core-free-icons";
 import { memo, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useAppName } from "../files/app-name";
-import { agoShort } from "../input/ago";
+import { agoShort } from "../text/ago";
 import { escapes } from "../input/keys";
 import { AgentDots, cx, Glass, Icon, IconButton, Item, Line, Menu, PanelSize, Tip } from "../kit";
 import type { SignRow } from "../kit/sign-menu";

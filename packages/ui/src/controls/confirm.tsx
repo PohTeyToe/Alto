@@ -11,8 +11,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "./alert-dialog"
-import { Button } from "../button"
-import { cn } from "../cn"
+import { Button } from "./button"
+import { cn } from "./cn"
 
 // Asking before something can't be undone. An app frame has no allow-modals, so window.confirm answers false at once:
 // every ask is drawn in the page. confirm() is a dialog for any caller, React or not; ConfirmButton asks in place, on a

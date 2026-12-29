@@ -4,7 +4,7 @@ import { Add01Icon, Delete02Icon, Folder01Icon, PencilEdit02Icon } from "@hugeic
 import { alto, type AppFile } from "@alto-os/sdk";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AppName, useAppName } from "./app-name";
-import { errorText } from "../input/error-text";
+import { errorText } from "../text/error-text";
 import type { HerePerson } from "./here";
 import { Bar, Dialog, Icon, Item, Line, Menu, SharePill, Sub, TextField } from "../kit";
 

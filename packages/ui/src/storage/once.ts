@@ -2,7 +2,7 @@
 // file answers, and the file takes an id once (alto-ui/once-host, or an id of what is added). Statewire (0.38.5) keeps a
 // command that never left and would send it once connected again, though the page said it failed: that one is taken back.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { carriedOut, refusedAs } from "../input/error-text";
+import { carriedOut, refusedAs } from "../text/error-text";
 import { keep, kept } from "./kept";
 import { ONCE_MS } from "./once-host";
 

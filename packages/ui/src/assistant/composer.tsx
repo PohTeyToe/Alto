@@ -1,7 +1,7 @@
 import { Add01Icon, ArrowDownRight01Icon, ArrowUp02Icon, BrainIcon, CpuIcon, Mic01Icon, PreferenceHorizontalIcon, StopIcon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useAppName } from "../files/app-name";
-import { errorText } from "../input/error-text";
+import { errorText } from "../text/error-text";
 import { commitFirst, composing } from "../input/keys";
 import { ComposerFiles, Glass, Icon, IconButton, Item, keep, Line, Menu, StripeMeter, Sub, Tip } from "../kit";
 import { Float, menuKey, useAt, type SignRow } from "../kit/sign-menu";

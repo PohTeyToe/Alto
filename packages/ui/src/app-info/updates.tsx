@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ago } from "../input/ago";
+import { ago } from "../text/ago";
 import { Icon, Item, Menu, SkeletonReveal } from "../kit";
 import type { AppInfoProps } from "./index";
 import { channelName, CUSTOM, Fact, Facts, FactsSkeleton, Long, Part, When } from "./parts";

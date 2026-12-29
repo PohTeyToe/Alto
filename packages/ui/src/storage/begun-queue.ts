@@ -1,6 +1,6 @@
 // What a draft's page leaves in browser storage before its file has it, and the queue through which a draft's page sends.
 import { useState } from "react";
-import { brokeOver, carriedOut, refusedAs } from "../input/error-text";
+import { brokeOver, carriedOut, refusedAs } from "../text/error-text";
 import { shownInside } from "../files/here";
 import { since, type Thing, type Things } from "../text/since";
 import { UNSENT, unsentKey } from "./kept-names";

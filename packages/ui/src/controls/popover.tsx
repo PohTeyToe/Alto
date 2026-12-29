@@ -1,6 +1,6 @@
 import * as React from "react"
 import { MENU_MOTION } from "./classes"
-import { cn } from "../cn"
+import { cn } from "./cn"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
 /**

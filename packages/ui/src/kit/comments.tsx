@@ -1,7 +1,7 @@
 // A thread of comments, and the field one is written in. From Pages.
 import { ArrowUp02Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, SmileIcon, SparklesIcon, Tick02Icon, UndoIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { agoShort } from "../input/ago";
+import { agoShort } from "../text/ago";
 import { REACTIONS } from "../files/file-rules";
 import { commitFirst, composing, escapes } from "../input/keys";
 import { Avatar } from "./avatar";

@@ -2,8 +2,8 @@ import * as React from "react"
 import { RotateCcw } from "lucide-react"
 import { alto, type LiveWorker } from "@alto-os/sdk"
 
-import { Button } from "./button"
-import { cn } from "./cn"
+import { Button } from "./controls/button"
+import { cn } from "./controls/cn"
 import { useWhyStopped } from "./kit/waiting"
 
 // A LiveWorker file's page: whether the person may change it, and how its live connection is. Pages pass Statewire's

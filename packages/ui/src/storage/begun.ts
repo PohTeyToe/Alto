@@ -17,7 +17,7 @@
 // queue (Queue), so nothing done on it is lost or done out of turn. No other file's page has one.
 import { alto, CloudError, LiveWorker, type LiveFile } from "@alto-os/sdk";
 import { useEffect, useRef, useState } from "react";
-import { errorText } from "../input/error-text";
+import { errorText } from "../text/error-text";
 import type { Connection, Toast } from "../kit/toasts";
 import { allKey, device, leaveIn, leftOf, PARTS, tab, TELL_MS, unsentKeys, useQueue, type Sent } from "./begun-queue";
 import { BEGUN_CHANNEL } from "./kept-names";

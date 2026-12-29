@@ -5,7 +5,7 @@ import { createContext, useContext, useMemo, type ComponentProps, type MouseEven
 import ReactMarkdown, { type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Boundary } from "./boundary";
-import { cn } from "./cn";
+import { cn } from "./controls/cn";
 import { addressed, bounded, isQuick, tooMuch, unkerned } from "./markdown-limits";
 import { ownPicture } from "./own-picture";
 import { useWithin } from "./use-within";

@@ -1,7 +1,7 @@
 import { alto, CloudError, LiveWorker } from "@alto-os/sdk";
 import { useEffect, useRef, useState } from "react";
 import { markOf } from "./as-seen";
-import { carriedOut, errorText, refusedAs } from "../input/error-text";
+import { carriedOut, errorText, refusedAs } from "../text/error-text";
 import { shownInside } from "../files/here";
 import type { Toast } from "../kit/toasts";
 
