@@ -53,7 +53,7 @@ export class Heard<T> {
 
 /**
  * The MCP server of a LiveWorker that keeps its data in methods of its own and has no Statewire host for its page
- * (Markdown, PR Summaries, Riff): tools only, at the file's address + /mcp, served by @alto-os/sdk/statewire's statewireFile
+ * serves tools only, at the file's address + /mcp, served by @alto-os/sdk/statewire's statewireFile
  * as Baseline's host is. The manifest declares it (alto.mcp), and the class's
  * onMcp() hands the request here, to a handler built once, on its first request (env.alto is ready then):
  *
