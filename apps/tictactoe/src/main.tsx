@@ -5,7 +5,7 @@
 // the controls floating over it.
 import "./styles.css";
 import { ArrowReloadHorizontalIcon, TicTacToeIcon } from "@hugeicons/core-free-icons";
-import { alto, type LiveWorker } from "@alto-os/sdk";
+import type { LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
@@ -14,6 +14,7 @@ import { useCanWrite } from "alto-ui/live";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
+import { openAppFile } from "../../shared/open-file";
 import { again, play, type State } from "../shared/game";
 import type { Commands } from "../backend/src/host";
 
@@ -123,20 +124,4 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file Alto opened the app on, or the person's home file. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "TicTacToe" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open Tic-tac-toe from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open Tic-tac-toe from Alto's Home." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));
+void openAppFile("TicTacToe", "Open Tic-tac-toe from Alto's Home.").then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));

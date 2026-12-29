@@ -13,6 +13,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
+import { openAppFile } from "../../shared/open-file";
 import { apply, BLOCKS, diff, readEdit, type Block, type Edit } from "../shared/doc";
 import type { Commands, State } from "../backend/src/host";
 import { DocEditor } from "./base/doc-editor";
@@ -175,23 +176,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Docs" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open Docs from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open a document from Alto's Home, or make one with New file." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then(({ worker, problem }) =>
+void openAppFile("Docs", "Open a document from Alto's Home, or make one with New file.").then(({ worker, problem }) =>
   createRoot(document.getElementById("root")!).render(
     worker ? (
       <Doc worker={worker} />

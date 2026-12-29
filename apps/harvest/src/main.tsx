@@ -10,7 +10,7 @@
 // page syncs), and the page reads what it shows again; a line under the tabs says when the file can't be reached.
 // Drawn with alto-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, type LiveWorker } from "@alto-os/sdk";
+import type { LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Button, CommandLine } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
@@ -19,6 +19,7 @@ import { createRoot } from "react-dom/client";
 import { Offline, useCanWrite } from "alto-ui/live";
 import { useStatewire } from "statewire";
 import { useCliLogin } from "../../shared/cli-login";
+import { openAppFile } from "../../shared/open-file";
 import type { Dashboard, Item, Page, Source, State } from "../backend/src/model";
 import { ItemRow, type Asking } from "./item-row";
 import { FILTERS, Overview, savedView, saveView, ViewHeader, type View } from "./views";
@@ -53,7 +54,7 @@ function Harvest({ startProblem }: { startProblem?: string }) {
   /** Items whose triage is on its way: one at a time each, so a later choice never lands before an earlier one. */
   const sending = useRef(new Set<string>());
   const [, setSent] = useState(0);
-  // Without a file (start() failed) no items load, so no row asks.
+  // Without a file (opening failed) no items load, so no row asks.
   const canEdit = useCanWrite(worker);
 
   const counts = view === "overview" ? board?.counts : page?.counts;
@@ -269,20 +270,7 @@ function HowAgentsPost({ worker }: { worker: LiveWorker }) {
   );
 }
 
-async function start(): Promise<string | undefined> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor;
-    if (!id) id = (await alto.files.open({ kind: "Harvest" }))?.ids[0];
-  } catch (e) {
-    return `Open Harvest from Alto. (${errorText(e)})`;
-  }
-  if (!id) return "Open a Harvest file from Alto's Home.";
-  try {
-    worker = await alto.liveWorkers.open(id);
-  } catch (e) {
-    return errorText(e);
-  }
-}
-
-void start().then((problem) => createRoot(document.getElementById("root")!).render(<Harvest startProblem={problem} />));
+void openAppFile("Harvest", "Open a Harvest file from Alto's Home.").then((shown) => {
+  worker = shown.worker;
+  createRoot(document.getElementById("root")!).render(<Harvest startProblem={shown.problem} />);
+});

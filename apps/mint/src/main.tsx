@@ -10,6 +10,7 @@ import { errorText } from "alto-ui/error-text";
 import { useCopy } from "alto-ui/use-copy";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { openAppFile } from "../../shared/open-file";
 
 import type { Links, MintApp as App } from "../../../workers/cloud/apps/publishing/mint";
 import type { Deployment as Deployed, Promotion } from "../../../workers/cloud/apps/publishing/mint-core";
@@ -278,20 +279,4 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file Alto opened the app on, or the person's home file. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Mint" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open this app from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open this app from Alto's Home." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));
+void openAppFile("Mint").then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));

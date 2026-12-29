@@ -25,6 +25,7 @@ import {
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useCliLogin } from "../../shared/cli-login";
+import { openAppFile } from "../../shared/open-file";
 import type { TraceDocument, TraceSession } from "../upstream/src/protocol/pages";
 import { traceDocument, type StoredTrace } from "../upstream/tracehub/src/storage/traces";
 import type { HostSummary, Person, TraceListItem } from "../shared/api";
@@ -355,20 +356,4 @@ function Start({ problem }: { problem: string }) {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Host" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open TraceHub from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Each TraceHub host is a file in Alto, on a server: make one, or open one shared with you." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then((s) => createRoot(document.getElementById("root")!).render(s.worker ? <Host worker={s.worker} /> : <Start problem={s.problem ?? ""} />));
+void openAppFile("Host", "Each TraceHub host is a file in Alto, on a server: make one, or open one shared with you.").then((s) => createRoot(document.getElementById("root")!).render(s.worker ? <Host worker={s.worker} /> : <Start problem={s.problem ?? ""} />));

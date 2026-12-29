@@ -21,6 +21,7 @@ import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
+import { openAppFile } from "../../shared/open-file";
 import type { Commands, State } from "../backend/src/host";
 import { Editor, MAX_COLORED } from "./editor";
 import { FileMenu, nameOf, Rows, tree, type File } from "./files-tree";
@@ -380,20 +381,4 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "IDE" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open IDE from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open an IDE file from Alto's Home." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));
+void openAppFile("IDE", "Open an IDE file from Alto's Home.").then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));
