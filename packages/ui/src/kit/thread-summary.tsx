@@ -1,6 +1,6 @@
 // What a conversation came to, in a list: what it made, what it read, what it used. After Base's ThreadSummary.
 import { useId, type ReactNode } from "react";
-import { cx } from "./index";
+import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
 import "./thread-summary.css";
 

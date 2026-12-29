@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { cx } from "./index";
+import { cx } from "./cx";
 import { Icon } from "./icons";
 import { Fold } from "./fold";
 import "./waterfall.css";

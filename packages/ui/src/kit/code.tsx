@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { highlightFence } from "../highlight";
 import { CopyButton } from "./copy-button";
-import { cx } from "./index";
+import { cx } from "./cx";
 
 /** `language` as a fence names it: "tsx", "python", "sh". One without a grammar here, or not known yet, is plain. `bare`: only the code, where its place has a frame and a copy button of its own. */
 export function Code({ code, language = "", title, bare }: { code: string; language?: string; title?: string; bare?: boolean }) {
