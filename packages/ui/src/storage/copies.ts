@@ -15,50 +15,38 @@ export type Copy<T> = { at: number; value: T };
 
 /** The copies of the app `name` (its database is COPIES and that). `max`: at most so many, the oldest out first. */
 export function copies(name: string, max?: number) {
-  /** The open database, while no other page wants it changed. */
+  /** The open database, while no other page wants it gone. */
   let conn: IDBDatabase | undefined;
   let opening: Promise<void> | undefined;
-  /** An open waits on a page of an older build: until that ends, another open would only wait behind it. */
-  let stuck = false;
-  /** One open, at `version` or as the database is. It never waits on another page: where one holds an older version open (`onblocked`), there is none for now, and the one that comes once that page is gone is taken then. */
-  const once = (version?: number) =>
-    new Promise<IDBDatabase | undefined>((resolve) => {
+  /**
+   * Opened as it is, with no version asked for: a database is only ever made, never changed, so no open waits on another
+   * page that has it, whatever build that page is of, and neither does Alto's erase. A change to what is kept takes a new
+   * `name`, not a new version: an upgrade waits on every older page, and all that comes after waits behind it, unheard.
+   */
+  const open = async (): Promise<IDBDatabase | undefined> => {
+    if (conn) return conn;
+    opening ??= new Promise<void>((resolve) => {
       try {
-        const req = indexedDB.open(COPIES + name, version);
-        // A new database, or one a build of Pages made with a store of another name (on main for an hour of Dec 29, 2026).
-        req.onupgradeneeded = () => {
-          for (const old of [...req.result.objectStoreNames]) if (old !== STORE) req.result.deleteObjectStore(old);
-          if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
-        };
-        req.onblocked = () => ((stuck = true), resolve(undefined));
+        const req = indexedDB.open(COPIES + name);
+        // Only as it is made.
+        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
         req.onsuccess = () => {
-          stuck = false;
           const d = req.result;
-          // Another page wants it changed, or erased: it is let go at once, and opened again when next asked for.
+          // Another page wants it gone: it is let go at once, and opened again when next asked for.
           d.onversionchange = () => {
             d.close();
             if (conn === d) conn = undefined;
           };
           d.onclose = () => void (conn === d && (conn = undefined));
-          conn = d.objectStoreNames.contains(STORE) ? d : undefined;
-          if (!conn) d.close();
-          resolve(d);
+          if (d.objectStoreNames.contains(STORE)) conn = d;
+          else d.close();
+          resolve();
         };
-        req.onerror = () => ((stuck = false), resolve(undefined));
+        req.onerror = () => resolve();
       } catch {
-        resolve(undefined);
+        resolve();
       }
-    });
-  /**
-   * As it is, whatever its version: a database that has the store (Mail's, from any build) is never changed, so no page of
-   * an older build that still has it open is in the way. Only one without the store is opened again one version up.
-   */
-  const open = async (): Promise<IDBDatabase | undefined> => {
-    if (conn || stuck) return conn;
-    opening ??= (async () => {
-      const d = await once();
-      if (d && !conn) await once(d.version + 1);
-    })().finally(() => (opening = undefined));
+    }).finally(() => (opening = undefined));
     await opening;
     return conn;
   };

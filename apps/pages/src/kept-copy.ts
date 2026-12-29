@@ -11,7 +11,9 @@ import { copies, type Copy } from "alto-ui/copies";
 import { onPageAway } from "alto-ui/on-page-away";
 
 export type { Copy };
-const kept = copies("pages");
+// "pages2": a build that was on main for some hours of Dec 29, 2026, and in no release, made "pages" with another store.
+// What is in that one goes with the next sign-out, as every copy does.
+const kept = copies("pages2");
 /** How long after a change the copy is written: a page that is being typed on changes at every key. */
 const WAIT_MS = 2000;
 
