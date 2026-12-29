@@ -41,11 +41,11 @@ const desk: Place[] = [
 ];
 
 const walk: Place[] = [
-  { label: "On Home", description: "Open Saturday walk here to go straight to your three files in Library.", desktop: [406, 103, 110, 113], phone: [285, 104, 92, 111] },
-  { label: "Folder", picture: "walk-folder", description: "Right-click the folder or touch and hold it. Add to Home puts it on your desktop. Pin puts it in the sidebar.", desktop: [279, 265, 208, 29], phone: [76, 265, 208, 29] },
-  { label: "Files", picture: "walk-files", description: "Open the menu of Packing list.pages to share just that file. The route and timetable keep their own sharing settings.", desktop: [219, 151, 110, 112], phone: [9, 151, 123, 112] },
-  { label: "Editor", picture: "walk-invite", description: "Choose Editor so your friend can tick things off. Check the folder names under their handle before you invite them.", desktop: [476, 118, 78, 35], phone: [208, 131, 78, 37] },
-  { label: "Link access", picture: "walk-invite", description: "Only people added keeps others from joining through a link. Check People to see who’s already on the list.", desktop: [210, 311, 165, 34], phone: [70, 345, 163, 34] },
+  { label: "On Home", description: "Open Saturday walk here to go straight to your three files in Library.", desktop: [677, 102, 111, 121], phone: [286, 101, 91, 118] },
+  { label: "Folder", picture: "walk-folder", description: "Right-click the folder or touch and hold it. Add to Home puts it on your desktop. Pin puts it in the sidebar.", desktop: [430, 189, 212, 33], phone: [110, 423, 212, 33] },
+  { label: "Files", picture: "walk-files", description: "Open the menu of Packing list.pages to share just that file. The route and timetable keep their own sharing settings.", desktop: [310, 178, 233, 196], phone: [22, 226, 169, 150] },
+  { label: "Editor", picture: "walk-invite", description: "Choose Editor so your friend can tick things off. Check the folder names under their handle before you invite them.", desktop: [606, 134, 73, 32], phone: [209, 164, 74, 32] },
+  { label: "Link access", picture: "walk-invite", description: "Only people added keeps others from joining through a link. Check People to see who’s already on the list.", desktop: [340, 332, 142, 29], phone: [70, 382, 142, 29] },
 ];
 
 const skill: Place[] = [
@@ -86,7 +86,7 @@ function Highlight({ size, places, index, select, mobile }: {
 }
 
 // [width, height, phone height]. All phone captures are 390 pixels wide.
-const walkSize = [800, 486, 534] as const;
+const walkSize = [1056, 520, 600] as const;
 const sizes = {
   skill: [970, 608, 560], "skill-save": [970, 608, 560],
   walk: walkSize, "walk-folder": walkSize, "walk-files": walkSize, "walk-invite": walkSize,
