@@ -1276,8 +1276,10 @@ function call(name: string, args: Node[], run: Run): Value {
     }
     case "SUMIF":
     case "COUNTIF": {
+      if (args[0]?.k === "err") return args[0].v;
       const looked = areaOf(args[0]!);
       if (!looked) return new SheetError("#VALUE!", `${name} looks in a range, such as A2:A20: its first argument is one.`);
+      if (args[2]?.k === "err") return args[2].v;
       const given = args[2] && areaOf(args[2]);
       if (args[2] && !given) return new SheetError("#VALUE!", "SUMIF adds up a range, such as B2:B20: its third argument is one.");
       const added = given ? sumArea(looked, given) : looked;
