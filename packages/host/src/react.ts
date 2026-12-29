@@ -4,4 +4,4 @@
 //
 //   import { AltoApp } from "@alto-os/host/react";
 //   <AltoApp src="/apps/assistant.wbn" services={{ ai: aiGateway({ url: "/api/ai" }) }} permissions={{ ai: "granted" }} />
-export { AltoApp, type AltoAppProps } from "./AltoApp.tsx";
+export { AltoApp, type AltoAppProps } from "./alto-app.tsx";
