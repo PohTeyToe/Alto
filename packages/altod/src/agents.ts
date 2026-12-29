@@ -7,6 +7,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { buildName } from "./bundles.ts";
 import { hostKey } from "./dbat.ts";
 import { b64url, sha256 } from "./dpop.ts";
+import { readCapped, seeOther } from "./http.ts";
 import {
   AGENT_NAME,
   OriginError,
@@ -26,7 +27,7 @@ import {
   type SingleUserAuth,
 } from "./kit.ts";
 import type { Sessions } from "./session.ts";
-import { errorPage, escape, page, readCapped, sealer, seeOther, shell, type SignIn } from "./signin.ts";
+import { errorPage, escape, page, sealer, shell, type SignIn } from "./signin.ts";
 import type { Store } from "./store.ts";
 import { cleanText, shownName } from "../../protocol/src/shown-name.ts";
 

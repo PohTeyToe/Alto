@@ -1,0 +1,91 @@
+/** Any origin, no credentials: a shell anywhere may call; only its token and key make a call stand. */
+export function cors(): Record<string, string> {
+  return { "access-control-allow-origin": "*", "access-control-expose-headers": "*" };
+}
+
+/** A body up to `max` bytes as text, or undefined past it. */
+export async function readCapped(source: Request | Response, max: number): Promise<string | undefined> {
+  const bytes = await readBytes(source, max);
+  return bytes && new TextDecoder().decode(bytes);
+}
+
+export async function readBytes(source: Request | Response, max: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  const declared = Number(source.headers.get("content-length") ?? "0");
+  if (declared > max) {
+    void source.body?.cancel().catch(() => {});
+    return undefined;
+  }
+  if (!source.body) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  // Returning from a for-await loop would let a failed cancellation override the size refusal.
+  const reader = source.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      n += value.byteLength;
+      if (n > max) {
+        void reader.cancel().catch(() => {});
+        return undefined;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
+}
+
+/**
+ * The request as made to this host's own origin. Behind a proxy (tailscale serve, Caddy) altod sees plain http and
+ * whatever Host the proxy or the caller sent; the host is only ever its --origin, so nothing (the app tokens' issuer,
+ * the broker's own-shell check) takes its address from the request.
+ */
+export function atOrigin(request: Request, origin: string): Request {
+  const url = new URL(request.url);
+  if (url.origin === origin) return request;
+  const body = request.method === "GET" || request.method === "HEAD" ? null : request.body;
+  return new Request(`${origin}${url.pathname}${url.search}`, {
+    method: request.method,
+    headers: request.headers,
+    body,
+    signal: request.signal,
+    redirect: "manual",
+    ...(body ? { duplex: "half" } : {}),
+  } as RequestInit);
+}
+
+export function withCors(res: Response): Response {
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cors())) headers.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+export function preflight(request: Request, methods = "GET, HEAD, POST, PUT, PATCH, DELETE"): Response {
+  const asked = request.headers.get("access-control-request-headers") ?? "";
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": methods,
+      // Authorization isn't covered by "*": name what the request asks for.
+      ...(asked && asked.length <= 2048 ? { "access-control-allow-headers": asked } : {}),
+      ...(request.headers.get("access-control-request-private-network") === "true" ? { "access-control-allow-private-network": "true" } : {}),
+      "access-control-max-age": "600",
+      vary: "access-control-request-headers, access-control-request-private-network",
+    },
+  });
+}
+
+export function seeOther(location: string, cookies: string[]): Response {
+  const headers = new Headers({ location, "cache-control": "no-store", "referrer-policy": "no-referrer" });
+  for (const c of cookies) headers.append("set-cookie", c);
+  return new Response(null, { status: 303, headers });
+}

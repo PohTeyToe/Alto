@@ -3,6 +3,7 @@
 // shell. The kit carries the cloud's broker, sign-in and record (dbatRoute, DbatRecord, mintFor); this is altod's
 // side of them: its one owner, its key, its sign-in sessions, and the shells it lets in.
 import { checkedGet, type Lookup } from "./egress.ts";
+import { readBytes } from "./http.ts";
 import {
   APP_SANDBOXES,
   DbatRecord,
@@ -23,7 +24,7 @@ import {
   type DbatStoreLike,
 } from "./kit.ts";
 import type { Sessions } from "./session.ts";
-import { CLIENT_DOC_BYTES, MAX_CLIENT_FETCHES, readBytes } from "./signin.ts";
+import { CLIENT_DOC_BYTES, MAX_CLIENT_FETCHES } from "./signin.ts";
 import type { Store } from "./store.ts";
 
 /** Where Alto's dashboard runs its apps in development (sandboxOrigin): only for a host on this machine. */

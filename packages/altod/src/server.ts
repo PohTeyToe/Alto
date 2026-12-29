@@ -30,6 +30,7 @@ import {
   type BoxLimits,
   type FilesOptions,
 } from "./files.ts";
+import { atOrigin, cors, preflight, readBytes, withCors } from "./http.ts";
 import {
   APP_HEADER,
   BLOB_LIMITS,
@@ -56,7 +57,7 @@ import {
 } from "./kit.ts";
 import { createAppLog, printable, printableError } from "./log.ts";
 import { createSessions } from "./session.ts";
-import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
+import { createSignIn, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
 import { releaseLabel } from "../../app-bundle/src/swbn/release.ts";
 import {
@@ -873,47 +874,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       }
     },
   };
-}
-
-/**
- * The request as made to this host's own origin. Behind a proxy (tailscale serve, Caddy) altod sees plain http and
- * whatever Host the proxy or the caller sent; the host is only ever its --origin, so nothing (the app tokens' issuer,
- * the broker's own-shell check) takes its address from the request.
- */
-function atOrigin(request: Request, origin: string): Request {
-  const url = new URL(request.url);
-  if (url.origin === origin) return request;
-  const body = request.method === "GET" || request.method === "HEAD" ? null : request.body;
-  return new Request(`${origin}${url.pathname}${url.search}`, {
-    method: request.method,
-    headers: request.headers,
-    body,
-    signal: request.signal,
-    redirect: "manual",
-    ...(body ? { duplex: "half" } : {}),
-  } as RequestInit);
-}
-
-function withCors(res: Response): Response {
-  const headers = new Headers(res.headers);
-  for (const [k, v] of Object.entries(cors())) headers.set(k, v);
-  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
-}
-
-function preflight(request: Request, methods = "GET, HEAD, POST, PUT, PATCH, DELETE"): Response {
-  const asked = request.headers.get("access-control-request-headers") ?? "";
-  return new Response(null, {
-    status: 204,
-    headers: {
-      "access-control-allow-origin": "*",
-      "access-control-allow-methods": methods,
-      // Authorization isn't covered by "*": name what the request asks for.
-      ...(asked && asked.length <= 2048 ? { "access-control-allow-headers": asked } : {}),
-      ...(request.headers.get("access-control-request-private-network") === "true" ? { "access-control-allow-private-network": "true" } : {}),
-      "access-control-max-age": "600",
-      vary: "access-control-request-headers, access-control-request-private-network",
-    },
-  });
 }
 
 function statusPage(store: Store, origin: string, signedIn: boolean): Response {

@@ -5,6 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { validateHeaderValue } from "node:http";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import { b64url, clocksDiffer, dpopKey, sha256, type ReplayStore } from "./dpop.ts";
+import { cors, readCapped, seeOther } from "./http.ts";
 import { HOST_API, SIGN_IN_ENDED, cookieOf } from "./kit.ts";
 import { checkPassword, lockout } from "./password.ts";
 import type { Sessions } from "./session.ts";
@@ -440,51 +441,6 @@ export function sealer<T extends { expires: number }>(now: () => number) {
   };
 }
 
-/** Any origin, no credentials: a shell anywhere may call; only its token and key make a call stand. */
-export function cors(): Record<string, string> {
-  return { "access-control-allow-origin": "*", "access-control-expose-headers": "*" };
-}
-
-/** A body up to `max` bytes as text, or undefined past it. */
-export async function readCapped(source: Request | Response, max: number): Promise<string | undefined> {
-  const bytes = await readBytes(source, max);
-  return bytes && new TextDecoder().decode(bytes);
-}
-
-export async function readBytes(source: Request | Response, max: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  const declared = Number(source.headers.get("content-length") ?? "0");
-  if (declared > max) {
-    void source.body?.cancel().catch(() => {});
-    return undefined;
-  }
-  if (!source.body) return new Uint8Array();
-  const chunks: Uint8Array[] = [];
-  let n = 0;
-  // Returning from a for-await loop would let a failed cancellation override the size refusal.
-  const reader = source.body.getReader();
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      n += value.byteLength;
-      if (n > max) {
-        void reader.cancel().catch(() => {});
-        return undefined;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const out = new Uint8Array(n);
-  let at = 0;
-  for (const c of chunks) {
-    out.set(c, at);
-    at += c.byteLength;
-  }
-  return out;
-}
-
 export const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Where /login goes back to: a path on this host, never another site (`//x`, `/\\x`). */
@@ -497,12 +453,6 @@ function returnPath(raw: string | null): string {
   } catch {
     return "/";
   }
-}
-
-export function seeOther(location: string, cookies: string[]): Response {
-  const headers = new Headers({ location, "cache-control": "no-store", "referrer-policy": "no-referrer" });
-  for (const c of cookies) headers.append("set-cookie", c);
-  return new Response(null, { status: 303, headers });
 }
 
 export function page(status: number, body: string, formTarget?: string): Response {
