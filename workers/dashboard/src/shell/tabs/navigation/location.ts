@@ -1,7 +1,7 @@
 // An open file's URL in the shell: /apps/<file id>, then the page its app is on, so the address bar shows that page
 // (Bakeoff's run 3: /apps/<id>/runs/3) and a copied link, a reload or back and forward land on it. The app's root is the file's own URL, /apps/<id>, which also means "the file, on whatever page it
 // shows". A cloud file shows its own address instead (src/shell/tabs/navigation/addresses.ts). The query is the app's, except `side`,
-// the shell's own (src/lib/windows.ts).
+// the shell's own (src/shell/windows/windows.ts).
 //
 // The path comes from the app's page (alto:location) or from a URL anyone can write, so both ways it goes through the
 // sandbox's one check (workers/sandbox/src/app-path.ts), and Alto's own launch fragments stay out of the address bar.

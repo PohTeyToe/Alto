@@ -13,7 +13,7 @@ import { devLook, panelHandle } from "../components/looks";
 import { devIcon, type DevApp } from "../developer/dev-store";
 import { say } from "../lib/say";
 import { useKept } from "../lib/use-kept";
-import { closeSide } from "../lib/windows";
+import { closeSide } from "../shell/windows/windows";
 import { DevLogs, DevPreview, useDevApp, useDraftMenu, useLogs } from "./DevWorkspace";
 
 /** The least room in px that a drag leaves either of the two, where there is as much. */

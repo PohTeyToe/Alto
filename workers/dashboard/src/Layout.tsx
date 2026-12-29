@@ -13,7 +13,7 @@ import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { serviceWorkers } from "../../sandbox/src/service-worker";
 import { signInProblem } from "./account/sign-in/sign-in-problem";
 import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./shell/tabs/tabs";
-import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
+import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./shell/windows/windows";
 import { appManifest } from "./lib/hosted";
 import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./shell/panels/PagePanels";
 import { Menu, MenuItem, loadMenus } from "./components/Menu";
@@ -131,7 +131,7 @@ export function Layout() {
   const thisMac = onThisMac(location.pathname);
   // Home is the page, or behind Settings at one of its addresses: its wallpaper is behind the page.
   const onHome = location.pathname.replace(/\/+$/, "") === "" || paneAt(location.pathname) !== undefined;
-  // The windows (src/lib/windows.ts): the route is the main window; on a wide
+  // The windows (src/shell/windows/windows.ts): the route is the main window; on a wide
   // screen, a file an app opened shows beside it.
   const windows = useWindows();
   const tabs = useTabs();

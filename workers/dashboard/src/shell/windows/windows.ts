@@ -1,8 +1,8 @@
-import { tabAt } from "../shell/tabs/navigation/addresses";
+import { tabAt } from "../tabs/navigation/addresses";
 import { useSyncExternalStore } from "react";
 import * as wm from "./wm";
 
-// The shell's windows (src/lib/wm.ts is the core, shared
+// The shell's windows (src/shell/windows/wm.ts is the core, shared
 // with nomOS). A screen is a shell route: Home ("/") or an open file
 // ("/apps/<id>"). The main window is the route, so its stack is the
 // browser's history. The side window opens beside it on a wide screen when

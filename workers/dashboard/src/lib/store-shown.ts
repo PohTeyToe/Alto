@@ -6,7 +6,7 @@ import { CloudError } from "./cloud";
 import type { InstalledApp } from "./apps";
 import { storeRole } from "./store-role";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
-import { sideNow } from "./windows";
+import { sideNow } from "../shell/windows/windows";
 
 export interface StoreShown {
   /** The tab Explore is in. */

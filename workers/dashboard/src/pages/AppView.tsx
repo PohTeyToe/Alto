@@ -56,8 +56,8 @@ import {
   useTabs,
   type TabInfo,
 } from "../shell/tabs/tabs";
-import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../lib/windows";
-import { can } from "../lib/wm";
+import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../shell/windows/windows";
+import { can } from "../shell/windows/wm";
 import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../apps/updates/build-moves";
 import { holds } from "../apps/updates/release-app-tabs";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../apps/updates/updates";
@@ -398,7 +398,7 @@ function SideWindow({ id }: { id: string }) {
 }
 
 /** One open tab's content: an app's frame, or an app's start page.
- * `active`: shown. `side`: shown in the side window (src/lib/windows.ts), beside the active tab. `behind`: a file opening (src/lib/opening.ts), its
+ * `active`: shown. `side`: shown in the side window (src/shell/windows/windows.ts), beside the active tab. `behind`: a file opening (src/lib/opening.ts), its
  * pane laid out and painting under what shows. `reopens`: how often it was opened again before its frame went (AppHost). */
 type PaneProps = { id: string; active: boolean; side?: boolean; behind?: boolean; reopens?: number };
 
