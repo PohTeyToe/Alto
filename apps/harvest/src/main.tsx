@@ -74,7 +74,8 @@ function Harvest({ startProblem }: { startProblem?: string }) {
   /** A state's items of a source: most severe first for errors and perf, newest first for review. */
   const itemsPath = (s: Source, state: State, before?: number) => `/items?state=${state}&source=${s}${s === "review" ? "" : "&sort=severity"}${before !== undefined ? `&before=${before}` : ""}`;
 
-  async function load(s: Source, v: View) {
+  /** Reads the tab again, `count` pages of it. Only this clears `problem`: then all that shows is as it is now. */
+  async function load(s: Source, v: View, count = pages.current) {
     const n = ++loads.current;
     if (v === "overview") {
       const d = await call<Dashboard>(`/dashboard?source=${s}`);
@@ -82,11 +83,12 @@ function Harvest({ startProblem }: { startProblem?: string }) {
       setBoard(d);
     } else {
       let p = await call<Page>(itemsPath(s, v));
-      for (let n = 1; n < pages.current && p.next !== undefined; n++) {
+      for (let n = 1; n < count && p.next !== undefined; n++) {
         const more = await call<Page>(itemsPath(s, v, p.next));
         p = { ...more, items: [...p.items, ...more.items] };
       }
       if (n !== loads.current || shown.current.source !== s || shown.current.view !== v) return;
+      pages.current = count;
       setPage(p);
     }
     setReadFor(`${s} ${v}`);
@@ -120,12 +122,13 @@ function Harvest({ startProblem }: { startProblem?: string }) {
     // again, one more of them, against the list as it is now.
     const n = loads.current;
     try {
+      // The list may be behind: all of it again, with the older page.
+      if (problem) return await load(s, v, pages.current + 1);
       const more = await call<Page>(itemsPath(s, v, page.next));
       if (shown.current.source !== s || shown.current.view !== v) return;
       pages.current++;
       if (n !== loads.current) return await load(s, v);
       setPage({ ...more, items: [...page.items, ...more.items] });
-      setProblem(undefined);
     } catch (e) {
       setProblem(errorText(e));
     }
@@ -151,13 +154,16 @@ function Harvest({ startProblem }: { startProblem?: string }) {
     sending.current.add(item.id);
     setSent((x) => x + 1);
     try {
-      await call(`/items/${encodeURIComponent(item.id)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mark) });
+      try {
+        await call(`/items/${encodeURIComponent(item.id)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mark) });
+      } catch (e) {
+        return failedAs(item.id, errorText(e));
+      }
       failedAs(item.id);
       // The field closes only if it still holds what was sent: words typed since stay.
       setAsking((a) => (a?.id === item.id && a.to === to && a.note.trim() === (note ?? "") ? undefined : a));
-      await load(shown.current.source, shown.current.view);
-    } catch (e) {
-      failedAs(item.id, errorText(e));
+      // It is saved: a list that can't be read again is said above it.
+      await load(shown.current.source, shown.current.view).catch((e: unknown) => setProblem(errorText(e)));
     } finally {
       sending.current.delete(item.id);
       setSent((x) => x + 1);
