@@ -11,7 +11,7 @@ const root = import.meta.dirname;
  * Bakes the SHA-256 of each file the boot cache may serve (boot.html and /__alto/fonts/) and of the "no app here" page
  * (index.html and its scripts under /__alto/assets/, which a companion origin keeps), as the main sandbox build left
  * them in the output folder, into the worker as __ALTO_BOOT_DIGESTS__: it serves a cached copy
- * only if it still matches (sw.ts, serveBootFile). Run after `vite build -c workers/sandbox/vite.config.ts`.
+ * only if it still matches (serveBootFile). Run after `vite build -c workers/sandbox/vite.config.ts`.
  */
 function bootDigests(): Plugin {
   let outDir = "";
@@ -25,7 +25,7 @@ function bootDigests(): Plugin {
       }
     };
     walk(join(outDir, "__alto"));
-    // The "no app here" page: a companion origin's service worker keeps it for offline opens (sw.ts companionPage).
+    // The "no app here" page: a companion origin's service worker keeps it for offline opens (companionPage).
     out["/index.html"] = createHash("sha256").update(readFileSync(join(outDir, "index.html"))).digest("hex");
     delete out["/__alto/sw.js"];
     delete out["/__alto/boot-hash.txt"];
