@@ -94,9 +94,13 @@ export class Painter {
     if (this.#filled?.key === key) return { picture: this.#filled.canvas, key };
     const [canvas, ctx] = copyOf(this.#original, this.full);
     let upTo = "";
+    let more = false;
     for (const stroke of fills) {
       upTo += `,${stroke.id}`;
-      if (!this.#patches.has(upTo)) this.#patches.set(upTo, await this.#patch(ctx, stroke));
+      if (!this.#patches.has(upTo)) {
+        this.#patches.set(upTo, await this.#patch(ctx, stroke));
+        more = true;
+      }
       if (!wanted()) return undefined;
       const patch = this.#patches.get(upTo);
       if (patch) ctx.drawImage(patch.canvas, patch.x, patch.y);
@@ -106,10 +110,12 @@ export class Painter {
         ctx.globalCompositeOperation = "source-over";
       }
     }
+    // With a new one, what led elsewhere can't come back by a Redo: only what leads here is kept.
+    if (more) for (const led of this.#patches.keys()) if (led !== upTo && !upTo.startsWith(`${led},`)) this.#patches.delete(led);
     this.#filled = { key, canvas };
     return { picture: canvas, key };
   }
-  /** What goes over a stroke, worked out from as much around it as it is long. Null where there is nothing around it but see-through. */
+  /** What goes over a stroke, worked out from as much around it as it is long, and kept only where the stroke is. Null where there is nothing around it but see-through. */
   async #patch(ctx: CanvasRenderingContext2D, { points, size }: Stroke) {
     const { w, h } = this.full;
     const [xs, ys] = [points.filter((_, i) => i % 2 === 0), points.filter((_, i) => i % 2 === 1)];
@@ -117,8 +123,11 @@ export class Painter {
     const room = Math.max(48, r - l, b - t);
     const [x, y] = [Math.max(0, Math.floor(l - room)), Math.max(0, Math.floor(t - room))];
     const is = { w: Math.min(w, Math.ceil(r + room)) - x, h: Math.min(h, Math.ceil(b + room)) - y };
+    // Farther than 2 pixels from the brush it is see-through (pixels.ts fillIn).
+    const [left, top] = [Math.max(0, Math.floor(l - 2) - x), Math.max(0, Math.floor(t - 2) - y)];
+    const own = { w: Math.min(is.w, Math.ceil(r + 2) - x) - left, h: Math.min(is.h, Math.ceil(b + 2) - y) - top };
     // A stroke beside the picture.
-    if (is.w < 8 || is.h < 8) return null;
+    if (is.w < 8 || is.h < 8 || own.w < 1 || own.h < 1) return null;
     const { data } = ctx.getImageData(x, y, is.w, is.h);
     let clear = 0;
     for (let i = 3; i < data.length; i += 4) {
@@ -127,9 +136,9 @@ export class Painter {
     }
     if (clear > (is.w * is.h) / 2) return null;
     const answer = await work({ data, ...is }, { fill: { points: points.map((n, i) => n - (i % 2 ? y : x)), size } });
-    const [canvas, patch] = canvasOf(is);
-    patch.putImageData(new ImageData(answer.data, is.w, is.h), 0, 0);
-    return { canvas, x, y };
+    const [canvas, patch] = canvasOf(own);
+    patch.putImageData(new ImageData(answer.data, is.w, is.h), -left, -top, left, top, own.w, own.h);
+    return { canvas, x: x + left, y: y + top };
   }
 }
 
