@@ -1169,7 +1169,7 @@ function appAnswer(res: Response, method: string): Response {
   }
   let body = res.body;
   if (method === "HEAD" && body) {
-    // Hono drops the body without cancelling it, leaving the app's stream open in the box.
+    // No body follows a HEAD: cancelled here, the app's stream doesn't stay open in the box (Hono before 4.13.28 only dropped it).
     void body.cancel().catch(() => {});
     body = null;
     changed = true;
