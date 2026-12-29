@@ -13,8 +13,10 @@ block's words are inline Markdown (`shared/doc.ts` says how).
 
 - **Markdown paragraphs.** When you copy or download Markdown, Pages escapes
   markers at the start of any line in a paragraph. For example, `1. FC Köln`
-  becomes `1\. FC Köln` even after a line break. Import and multiline plain-text
-  paste remove the escape and keep each nonblank line as a separate paragraph.
+  becomes `1\. FC Köln` even after a line break. Pages also writes `--- | ---`
+  as `\--- | ---` so a line like `Name | Age` above it stays text.
+  Import and multiline plain-text paste remove the escape and keep each
+  nonblank line as a separate paragraph.
   They also read `2026\. 12. 29.` as `2026. 12. 29.`. To keep a literal
   backslash, write `2026\\. 12. 29.`.
 - **Markdown lists and quotes.** When you copy or download Markdown, Pages

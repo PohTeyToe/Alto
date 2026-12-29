@@ -234,11 +234,11 @@ function mediaLine(line: string): string | undefined {
 
 /** Escape the marker in "1. FC Köln", or a literal backslash already before it. Inline Markdown handles stars and backticks. */
 function paragraph(line: string, direction: "read" | "write"): string {
-  const words = line.replace(/^(\s*\d*)\\(?=[.)#>+_!$-])/, "$1");
+  const words = line.replace(/^(\s*\d*)\\(?=[.)#>+_!$|:-])/, "$1");
   if (direction === "read" && words === line) return line;
   const row = ROW.exec(words);
   const marker = row ? words !== line || !dated(row) : HEAD.test(words) || words.startsWith(">") || DIVIDER.test(words) ||
-    FENCE.test(words) || MATH_FENCE.test(words) || EQUATION.test(words) || MEDIA_LINE.test(words);
+    FENCE.test(words) || MATH_FENCE.test(words) || EQUATION.test(words) || MEDIA_LINE.test(words) || (words.includes("|") && ruled(words));
   if (!marker) return line;
   return direction === "read" ? words : line.replace(/^(\s*\d*)/, "$1\\");
 }
