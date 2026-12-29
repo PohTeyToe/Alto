@@ -2,7 +2,7 @@
 // (SHA-256, the same tree as RFC 6962's), its inclusion and consistency proofs, and signed tree heads as C2SP
 // tlog-checkpoint notes with an Ed25519 log signature (c2sp.org/tlog-checkpoint, c2sp.org/signed-note, type 0x01).
 // Nothing here is Alto's own: any CT or C2SP client checks what it makes. The log makes with it, a host checks with it.
-import { b64 } from "./b64";
+import { b64 } from "../../b64";
 
 export type Hash = Uint8Array;
 

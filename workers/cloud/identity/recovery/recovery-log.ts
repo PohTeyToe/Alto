@@ -17,15 +17,15 @@
 // Mint keeps the keys it holds. No route returns it, nothing logs it, and it signs only this log's heads. To rotate it:
 // a new object with a new key and a new origin (RECOVERY_LOG_ORIGIN), and the hosts' pin changed with it.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { checkMove, keysFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../../packages/app-bundle/src/swbn/identity";
-import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys";
-import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "./ai-keys";
-import { b64 } from "./b64";
+import { checkMove, keysFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../../../../packages/app-bundle/src/swbn/identity";
+import { fromBase64, toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
+import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "../../ai-keys";
+import { b64 } from "../../b64";
 import { consistencyProof, inclusionProof, leafHash, openCheckpoint, rootOf, signCheckpoint, unb64, verifyConsistency, verifyInclusion, vkeyOf, type Hash } from "./tlog";
-import { SET_TIMES } from "./identity/did/move-times";
-import { didFetcher } from "./identity/did/documents";
-import { log } from "./platform/log";
-import type { Env } from "./platform/config";
+import { SET_TIMES } from "../did/move-times";
+import { didFetcher } from "../did/documents";
+import { log } from "../../platform/log";
+import type { Env } from "../../platform/config";
 
 /** The log's name: its checkpoints' origin and its key's name. */
 export const RECOVERY_LOG_ORIGIN = "alto-os.com/recovery-log";

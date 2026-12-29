@@ -8,7 +8,7 @@ async function read(path) {
   return res.json();
 }
 
-/** The Alto Recovery Log's entries (workers/cloud/recovery-log.ts), oldest first. */
+/** The Alto Recovery Log's entries (workers/cloud/identity/recovery/recovery-log.ts), oldest first. */
 export const logEntries = async () => (await read("recovery-log/entries")).entries.map((leaf) => JSON.parse(leaf));
 
 /**

@@ -49,7 +49,7 @@ import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
 import { setAside } from "./did-alias";
 import { MOVE_HOLD_MS } from "./move-times";
-import { countedFrom, firstPartyMove, type KnownHead, type LoggedEntry } from "../../recovery-log";
+import { countedFrom, firstPartyMove, type KnownHead, type LoggedEntry } from "../recovery/recovery-log";
 import { didFetcher } from "./documents";
 import { log } from "../../platform/log";
 import type { Env } from "../../platform/config";

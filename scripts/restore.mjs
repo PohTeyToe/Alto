@@ -7,7 +7,7 @@
 //   node scripts/restore.mjs cancel <restore id>                 gives up one that broke off before the rewind
 // <file id>: cloud-<Class>-<key>. <time>: with its zone, 2026-12-20T17:30:00Z.
 //
-// It calls RestoreEntry (workers/cloud/restore.ts) through a remote service binding, with the Cloudflare login wrangler
+// It calls RestoreEntry (workers/cloud/identity/recovery/restore.ts) through a remote service binding, with the Cloudflare login wrangler
 // has. --local reaches a `wrangler dev` of the cloud Worker instead, where Cloudflare has no history to restore from.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";

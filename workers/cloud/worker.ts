@@ -74,8 +74,8 @@ export { Guest, GuestCount } from "./files/guests/guest";
 export { AgentSession } from "./agents/sessions/agent-session";
 export { AgentbaseHost, AgentTrace } from "./agents/sessions/agentbase";
 export { DidMoves } from "./identity/did/did-moves";
-export { RecoveryLog } from "./recovery-log";
-export { RestoreEntry } from "./restore";
+export { RecoveryLog } from "./identity/recovery/recovery-log";
+export { RestoreEntry } from "./identity/recovery/restore";
 
 /** People whose ended sessions one run of sweepSessions looks for. */
 const SWEEP_PEOPLE = 25;
