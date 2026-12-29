@@ -269,10 +269,16 @@ export function rememberPlace(did: string, { host, folder }: Place) {
   }
 }
 
-/** The apps the Files app's New can make a file of: those with LiveWorkers, by name. */
-export async function newableApps(): Promise<InstalledApp[]> {
-  const all = await Promise.all((await listApps()).filter((a) => !a.remote).map((a) => getApp(a.id)));
-  return all.filter((a): a is InstalledApp => !!a && classesOf(a).length > 0).sort((a, b) => a.name.localeCompare(b.name));
+/**
+ * The apps the Files app's New can make a file of, by name: the person's with LiveWorkers, the ones only their other devices
+ * have too, which Home shows as well (appsElsewhere). `now` hears the ones here first, where there are any.
+ */
+export async function newableApps(now: (apps: InstalledApp[]) => void): Promise<void> {
+  const makers = (apps: (InstalledApp | undefined)[]) => apps.filter((a): a is InstalledApp => !!a && classesOf(a).length > 0).sort((a, b) => a.name.localeCompare(b.name));
+  const here = makers(await Promise.all((await listApps()).filter((a) => !a.remote).map((a) => getApp(a.id))));
+  if (here.length) now(here);
+  const { appsElsewhere } = await import("../../apps/catalog/other-apps");
+  now(makers([...here, ...(await appsElsewhere().catch(() => []))]));
 }
 
 /** Whether New can make a file on a host here: signed in to the cloud, or to another host. */
