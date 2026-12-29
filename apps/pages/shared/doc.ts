@@ -24,7 +24,7 @@ import { revsAfter, unreadBlocks } from "alto-ui/agent-blocks";
 import { markOf, mayGo, type Unread } from "alto-ui/as-seen";
 import { REACTIONS, TABLE } from "alto-ui/file-rules";
 import { lay } from "alto-ui/lay";
-import { isOneLine } from "alto-ui/one-line";
+import { isOneLine, oneLine } from "alto-ui/one-line";
 import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
 import { rebase, stretch } from "alto-ui/rebase";
 
@@ -390,10 +390,11 @@ export function mediaOf(text: string): Media {
     // Said below.
   }
   const { id, name, type, size, w, h } = m ?? {};
-  if (typeof id !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(id) || typeof name !== "string" || !name || name.length > 200 || name.includes("\n") || typeof type !== "string" || !/^[\w.+-]+\/[\w.+-]+$/.test(type) || !Number.isSafeInteger(size) || (size as number) < 1 || (size as number) > MEDIA.bytes)
+  if (typeof id !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(id) || typeof name !== "string" || !name || name.length > 200 || typeof type !== "string" || !/^[\w.+-]+\/[\w.+-]+$/.test(type) || !Number.isSafeInteger(size) || (size as number) < 1 || (size as number) > MEDIA.bytes)
     throw new Error("A media block's text is as read gave it: only a person's upload makes one. It can be moved, copied and removed.");
   const side = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) < 100_000;
-  return { id, name, type, size: size as number, ...(side(w) && side(h) && { w, h }) };
+  // A name that came with a line break is put on one line, not refused: its picture would be gone from the page.
+  return { id, name: oneLine(name), type, size: size as number, ...(side(w) && side(h) && { w, h }) };
 }
 
 /** The most cells a grid holds, and how many of them side by side; and the letters of a cell's name. */
