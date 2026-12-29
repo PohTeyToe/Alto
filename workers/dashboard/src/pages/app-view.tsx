@@ -67,7 +67,7 @@ import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../runtime/permissions/permissions";
 import { fileOnLocalNetwork } from "../runtime/live-workers/saved-hosts";
 import { tabNavigation } from "../shell/tabs/navigation/navigation";
-import { ErrorBoundary, GONE, IfGone, errorText } from "../components/error-boundary";
+import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "../components/error-boundary";
 import { StartPane } from "../apps/start/start-pane";
 import { NewTabPane } from "../shell/tabs/new-tab-pane";
 import { stepTo } from "../apps/start/become";
@@ -80,6 +80,7 @@ import { PlaceGoneNotice, usePlaceGone } from "../apps/updates/place-gone-notice
 import { background } from "../lib/stale-chunks";
 import { OpenedBar } from "../apps/catalog/opened-bar";
 import { SaveBar } from "../files/drafts/save-bar";
+import { saveTab } from "../files/drafts/drafts";
 import { useBrought } from "../lib/brought";
 import { appLoading, appMessage, activeLook, appFrame, appPane, frameNotice } from "../components/looks";
 import { GuestDraft } from "../files/drafts/guest-draft";
@@ -997,7 +998,12 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     >
       {brought && !brought.brought!.quiet && <OpenedBar app={brought} verifiedId={identity?.id} />}
       {/* A draft made without an account says so itself (GuestDraft). */}
-      {app && liveFile && !liveFile.guest && !liveFile.unmade && !error && !access && <SaveBar id={id} />}
+      {app && liveFile && !liveFile.guest && !liveFile.unmade && !error && !access && (
+        // It goes alone: the draft goes on under it, and its notice saves in its place, as the key does.
+        <LazyPart name="save-bar" title="The Save bar" again={{ label: "Save", run: () => void saveTab(id) }} resetOn={active}>
+          <SaveBar id={id} />
+        </LazyPart>
+      )}
       {app === null ? (
         <div className={appMessage}>
           <p>This file is no longer here.</p>

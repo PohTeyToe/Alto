@@ -42,7 +42,7 @@ export const SHELL_APP = "alto-shell";
  */
 export const SHELL_CODES = ["uncaught", "recovered", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "chunk-gone", "shell-css", "open-failed", "move-failed", "remove-failed", "storage-move", "key-move", "service-worker", "storage-blocked", "entry-retry", "not-kept", "not-opened/none", "not-opened/unverified", "not-opened/other-build", "not-opened/unreadable", "not-opened/parent", "not-opened/unknown"] as const;
 /** The parts of the shell that fail alone (components/error-boundary.tsx LazyPart), each filed as "part/<name>". */
-const PARTS = ["question", "questions", "limit", "allow", "sidebar", "assistant", "more", "search", "draft", "explore-info", "drafts-left", "sign-in-problem", "voice-notice", "agent-bridge", "settings", "share", "folder", "rename", "wallpaper", "notices", "app-info", "app-code", "app-updates", "app-tools", "app-permissions", "menu", "usage", "publish", "new-app", "app-file", "picker", "fork", "help-video"] as const;
+const PARTS = ["question", "questions", "limit", "allow", "sidebar", "assistant", "more", "search", "draft", "explore-info", "drafts-left", "sign-in-problem", "voice-notice", "agent-bridge", "settings", "share", "folder", "rename", "wallpaper", "notices", "app-info", "app-code", "app-updates", "app-tools", "app-permissions", "menu", "usage", "publish", "new-app", "app-file", "picker", "fork", "help-video", "save-bar", "new-tab"] as const;
 export type PartName = (typeof PARTS)[number];
 export type ShellCode = (typeof SHELL_CODES)[number] | `part/${PartName}`;
 /**

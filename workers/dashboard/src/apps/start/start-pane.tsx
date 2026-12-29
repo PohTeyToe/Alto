@@ -536,10 +536,10 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const appPanels: PanelItem[] = !app
     ? []
     : [
-        { id: "info", label: "Info", tab: true, body: <LazyPart name="app-info" title="App info"><AppInfoPanel app={app} tree={infoFiles} onOpen={(f) => run(() => openHomeFile(f))} /></LazyPart> },
-        ...(takesUpdates(app) ? [{ id: "updates", label: "Updates", tab: true, body: <LazyPart name="app-updates" title="Updates"><AppUpdatesPanel app={app} /></LazyPart> } as const] : []),
-        ...(serves ? [{ id: "tools", label: "Tools", tab: true, body: <LazyPart name="app-tools" title="Tools"><AppToolsPanel app={app} tree={infoFiles} /></LazyPart> } as const] : []),
-        { id: "permissions", label: "Permissions", tab: true, body: <LazyPart name="app-permissions" title="Permissions"><AppPermissionsPanel app={app} /></LazyPart> },
+        { id: "info", label: "Info", tab: true, body: <LazyPart name="app-info" title="App info" onFail={panels.close}><AppInfoPanel app={app} tree={infoFiles} onOpen={(f) => run(() => openHomeFile(f))} /></LazyPart> },
+        ...(takesUpdates(app) ? [{ id: "updates", label: "Updates", tab: true, body: <LazyPart name="app-updates" title="Updates" onFail={panels.close}><AppUpdatesPanel app={app} /></LazyPart> } as const] : []),
+        ...(serves ? [{ id: "tools", label: "Tools", tab: true, body: <LazyPart name="app-tools" title="Tools" onFail={panels.close}><AppToolsPanel app={app} tree={infoFiles} /></LazyPart> } as const] : []),
+        { id: "permissions", label: "Permissions", tab: true, body: <LazyPart name="app-permissions" title="Permissions" onFail={panels.close}><AppPermissionsPanel app={app} /></LazyPart> },
         ...(where && !needsAccount
           ? [
               {

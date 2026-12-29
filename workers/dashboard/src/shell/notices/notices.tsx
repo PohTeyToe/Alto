@@ -111,7 +111,7 @@ export function NoticesHere({ close }: { close: () => void }) {
   const { notes, update } = useAll();
   useLookedAt(true, notes, update);
   return (
-    <LazyPart name="notices" title="The notifications">
+    <LazyPart name="notices" title="The notifications" onFail={close}>
       <NoticeList notes={notes} update={update} close={close} />
     </LazyPart>
   );

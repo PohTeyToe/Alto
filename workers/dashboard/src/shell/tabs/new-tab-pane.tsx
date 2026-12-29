@@ -18,6 +18,7 @@ import { canDictate, listen } from "alto-ui/listen";
 import { TagField, type TagBox } from "alto-ui/kit/tag-field";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Glass } from "alto-ui/kit/glass";
+import { LazyPart } from "../../components/error-boundary";
 import { FileName, extOf } from "../../components/file-name";
 import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
 import { FileCards } from "../../files/browser/file-cards";
@@ -416,6 +417,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
             {links.menu}
           </div>
         </div>
+        {/* What is under the line goes alone: the line stays, with what was typed. It is drawn again as that changes. */}
+        <LazyPart name="new-tab" title="The list" resetOn={`${use?.name} ${query}`}>
         {lists ? (
           // What the name finds, in the page's place: a row each, its kind at its end; the keys' row is lit.
           hits.length ? (
@@ -514,6 +517,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
             )}
           </>
         )}
+        </LazyPart>
       </div>
       </div>
       {/* The person, or a guest's Sign in, where the shell's own pages have it (layout.tsx). In the page, so a phone's sheet comes over it. */}
