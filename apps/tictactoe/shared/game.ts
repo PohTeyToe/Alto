@@ -1,4 +1,4 @@
-// What a game of tic-tac-toe is, for its host (../backend/src/host.ts) and its page (../src/main.tsx) alike. Plain, so the page
+// What a game of tic-tac-toe is, for its host and its page alike. Plain, so the page
 // takes it without the host's code. The person plays X, from the page; their agent plays O, through the file's tools.
 // X starts each game.
 import { asSeen, markOf } from "alto-ui/as-seen";

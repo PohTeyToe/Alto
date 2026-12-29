@@ -2,7 +2,7 @@
 // instance, served by @alto-os/sdk/statewire's statewireFile (ticTacToeHost). The game lives in the file's SQLite
 // (Store); the state is what the page shows, read from there when the host is built and kept in step by each command.
 //
-//   State     { cells, turn, winner, line, score }   (game.ts)
+//   State     { cells, turn, winner, line, score }
 //   Commands  play(cell)      the page's: the person's X
 //             move(cell)      an agent's O (the tool below)
 //             reset()         a new game, X first; the score stays
@@ -16,7 +16,7 @@
 // The person plays X from the page and their agent O, so an agent hears X's move (moved) and answers with move. Its
 // events live in the file's SQLite too (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker
 // restarts or upgrades. A command names its caller (`by`), so the MCP session that moved doesn't hear its own move back.
-// Hooks come from "react", which this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's
+// Hooks come from "react", which this package's build and `pnpm app:stub` read as tap's
 // react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
@@ -55,7 +55,7 @@ export class Store {
   }
 }
 
-/** The file as the host reads and writes it. TicTacToe (index.ts) gives it. */
+/** The file as the host reads and writes it. TicTacToe gives it. */
 interface GameFile {
   game: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */

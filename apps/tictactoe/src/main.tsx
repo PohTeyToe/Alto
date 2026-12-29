@@ -1,5 +1,5 @@
 // Tic-tac-toe's page: the person (X) against their agent (O), live. The game and its commands are the file's Statewire
-// host's (backend/src/host.ts), over cloudTransport; the agent's O shows the moment it plays. The person brings their
+// host's, over cloudTransport; the agent's O shows the moment it plays. The person brings their
 // agent in from Alto: tapping an agent pinned to Alto's top bar opens this file in its session, and it hears each move.
 // Nothing is kept here. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the board on the ground,
 // the controls floating over it.
