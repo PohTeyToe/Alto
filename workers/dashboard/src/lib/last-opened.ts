@@ -3,10 +3,10 @@
 // of sight, as a press's does (opening.ts), and only the cloud's word that it is this person's file there shows it: else
 // it goes. An app removed here, or a file this device no longer has, starts nothing.
 //
-// Kept on this device, one person's at a time, until they sign out (account/sign-in/sign-out.ts signOut).
+// Kept on this device, one person's at a time, while they are signed in (person-here.ts personStore).
 import { appWithBundleId } from "../apps/records/store";
 import { accountNow, appToken, loadAccount } from "../account/session";
-import { deviceStore } from "../platform/storage/device-store";
+import { personStore } from "./person-here";
 import { appHash } from "../apps/bundles/bytes";
 import { listLiveFiles, type LiveFile } from "../files/livefile/records";
 import { cancelPreload, keepOpening, preload } from "./opening";
@@ -20,10 +20,7 @@ interface At {
 /** The most that are kept: the ones opened last. */
 const MOST = 50;
 
-const last = deviceStore<{ user?: string; at: Readonly<Record<string, At>> }>("alto:last-opened", (kept) => {
-  const { user, at } = (kept ?? {}) as { user?: unknown; at?: unknown };
-  return typeof user === "string" && at && typeof at === "object" ? { user, at: at as Record<string, At> } : { at: {} };
-});
+const last = personStore<Readonly<Record<string, At>>>("alto:last-opened", (kept) => (kept && typeof kept === "object" && !Array.isArray(kept) ? (kept as Record<string, At>) : undefined));
 
 const person = () => {
   const account = accountNow();
@@ -34,25 +31,19 @@ const person = () => {
 export function noteOpened(key: string, at: At | undefined): void {
   const user = person();
   if (!user) return;
-  last.change((was) => {
-    const { [key]: had, ...rest } = was.user === user ? was.at : {};
-    if (had?.actor === at?.actor && had?.did === at?.did && was.user === user) return was;
-    return { user, at: Object.fromEntries([...Object.entries(rest), ...(at ? [[key, at] as const] : [])].slice(-MOST)) };
-  });
+  const { [key]: had, ...rest } = last.read() ?? {};
+  if (had?.actor === at?.actor && had?.did === at?.did) return;
+  last.keep(user, Object.fromEntries([...Object.entries(rest), ...(at ? [[key, at] as const] : [])].slice(-MOST)));
 }
-
-/** Signed out: nothing of the person's stays. */
-export const forgetOpened = (): void => last.change(() => ({ at: {} }));
 
 /** This device's file `key` opened the last time for who is signed in. */
 async function lastOpened(key: string): Promise<LiveFile | undefined> {
-  const kept = last.read();
-  const at = kept.user !== undefined && kept.user === person() ? kept.at[key] : undefined;
+  const at = person() === undefined ? undefined : last.read()?.[key];
   return at && (await listLiveFiles()).find((g) => g.actor === at.actor && g.did === at.did);
 }
 
 /** Whether somebody was signed in here the last time: who it is now, nobody knows yet. */
-export const wasSignedIn = (): boolean => last.read().user !== undefined;
+export const wasSignedIn = (): boolean => last.read() !== undefined;
 
 /**
  * Starts that file's frame out of sight, at `path` of its app, once it is known that the same person is signed in.
@@ -63,7 +54,7 @@ export function startAsLast(key: string, path?: string): { opens(actor: string |
   let started: { file: LiveFile; release: () => void } | undefined;
   void (async () => {
     // Every call to the file goes with its app's token, which the cloud gives to whoever is signed in: asked for beside that.
-    const at = last.read().at[key];
+    const at = last.read()?.[key];
     if (at) {
       void appToken(at.did).catch(() => {});
       // And names its build, which the cloud must hold.

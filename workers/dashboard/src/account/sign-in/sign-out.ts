@@ -1,6 +1,7 @@
 import { forgetKeys } from "../../platform/storage/kept";
 import { forgetLeftDrafts } from "../../files/drafts/drafts-left";
 import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson } from "./sign-in";
+import { forgetKept } from "../../lib/person-here";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
 import { loadAccount, onAccountChanged, accountNow, personNow, beginSignOut } from "../session";
 import { END_SIGN_IN } from "../../../../../packages/protocol/src/cloud-headers";
@@ -52,9 +53,8 @@ export function signOut() {
   const pushEnded = import("../../lib/push").then((m) => m.endPushForSignOut()).catch(() => {});
   // What the account alone has on Home goes with it (home-sync.ts).
   const left = import("../../shell/home/home-sync").then((m) => m.leaveHome()).catch(() => {});
-  const opened = import("../../lib/last-opened").then((m) => m.forgetOpened()).catch(() => {});
-  const files = import("../../files/listing/kept-files").then((m) => m.forgetFiles()).catch(() => {});
-  const face = import("../../lib/person-here").then((m) => m.forgetFace()).catch(() => {});
+  // Its code may not be here yet: it forgets as it comes (personStore).
+  const opened = import("../../lib/last-opened").catch(() => {});
   // And what was written to agents.
   try {
     localStorage.setItem(LEFT, JSON.stringify({ at: Date.now(), tries: 0 } satisfies Left));
@@ -67,8 +67,10 @@ export function signOut() {
   const words = written.catch(() => {});
   // The open apps' last words, while the sign-in they go with still counts.
   const apps = appsLeave();
-  void Promise.race([Promise.all([pushEnded, left, opened, files, face, words, apps]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))])
+  void Promise.race([Promise.all([pushEnded, left, opened, words, apps]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))])
     .then(endSignIn)
+    // It cleared as the sign-out began, in every tab; nothing of the time since stays either.
+    .finally(forgetKept)
     // An app that still hangs had its time.
     .then((to) => (to ? goWithoutFrames(() => location.assign(to)) : goWithoutFrames(() => form.submit(), () => location.assign("/"))));
 }

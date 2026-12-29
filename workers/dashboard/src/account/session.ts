@@ -233,6 +233,9 @@ export function useAccount(): Account {
   return useSyncExternalStore(onAccount, accountNow);
 }
 
+/** Whether a sign-out is under way, begun in this tab or another. */
+export const signOutUnderWay = (): boolean => signingOut !== undefined;
+
 export function beginSignOut() {
   holdForSignOut();
   accountChannel?.postMessage({ signingOut: true });
