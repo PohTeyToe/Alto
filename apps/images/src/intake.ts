@@ -1,10 +1,8 @@
 // A picture as somebody gives it, made ready to be kept: its own bytes where every browser can show them, and drawn anew
 // where not (a HEIC photo, a drawing) or where it has more pixels than Images works with.
-import { fitted, type Size } from "../shared/picture";
+import { fitted, KEPT, type Size } from "../shared/picture";
 import { canvasOf } from "./render";
 
-/** What every browser shows, and the file keeps as it came. */
-const KEPT = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 /** How large a drawing, which has no pixels of its own, is drawn on its longer side. */
 const DRAWING = 2048;
 
@@ -31,7 +29,7 @@ export async function takeIn(file: File): Promise<{ file: File; size: Size; resi
   const [canvas, ctx] = canvasOf(size);
   ctx.drawImage(drawn, 0, 0, size.w, size.h);
   // A photo stays a photo: as a PNG it would be many times as large.
-  const type = /png|svg|gif|webp|bmp/.test(file.type) || drawing ? "image/png" : "image/jpeg";
+  const type = /png|svg|gif|webp|avif|bmp/.test(file.type) || drawing ? "image/png" : "image/jpeg";
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.94));
   if (!blob) throw unreadable(file);
   const name = `${file.name.replace(/\.[^.]+$/, "") || "Picture"}.${type === "image/png" ? "png" : "jpg"}`;

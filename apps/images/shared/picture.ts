@@ -35,6 +35,8 @@ export function fitted({ w, h }: Size): Size {
   const by = Math.min(1, MAX_SIDE / Math.max(w, h), Math.sqrt(MAX_PIXELS / (w * h)));
   return { w: Math.max(1, Math.floor(w * by + 1e-6)), h: Math.max(1, Math.floor(h * by + 1e-6)) };
 }
+/** The kinds of picture every browser shows, which the file keeps as they came. */
+export const KEPT = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"];
 /** The most characters of a comment and of words on the picture. */
 export const MAX_TEXT = 2000;
 export const MAX_WORDS = 500;
