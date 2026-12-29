@@ -3,7 +3,7 @@ import { useState } from "react";
 import { brokeOver, carriedOut, refusedAs } from "../text/error-text";
 import { shownInside } from "../files/here";
 import { since, type Thing, type Things } from "../text/since";
-import { UNSENT, unsentKey } from "./kept-names";
+import { UNSENT, UNSENT_MS, unsentKey } from "./kept-names";
 
 /** One command of a page's to its file. */
 export interface Sent {
@@ -24,12 +24,11 @@ interface Left {
  * alone, for the way to a sign-in and back.
  */
 export const allKey = (file: string) => `left:${file}`;
-/** As long as a draft made without an account is kept that nobody opens. */
-const KEPT_MS = 24 * 3600_000;
+/** What a page left, unless it is too old to count (UNSENT_MS). */
 const leftIn = (storage: () => Storage, key: string): Left | undefined => {
   try {
     const kept = JSON.parse(storage().getItem(key) ?? "null") as Left | null;
-    return kept && Array.isArray(kept.sent) && Date.now() - kept.at < KEPT_MS ? kept : undefined;
+    return kept && Array.isArray(kept.sent) && Date.now() - kept.at < UNSENT_MS ? kept : undefined;
   } catch {
     return undefined;
   }

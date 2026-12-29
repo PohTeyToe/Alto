@@ -14,7 +14,7 @@
 //   page   -> parent  alto:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
-import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, unsentKey } from "../../../packages/ui/src/storage/kept-names";
+import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, UNSENT_MS, unsentKey } from "../../../packages/ui/src/storage/kept-names";
 import { SALT_RE } from "../../../packages/app-bundle/src/swbn/identity";
 import { originLabel } from "./config";
 import { copyOf, eraseCopy } from "./erase-copy";
@@ -53,7 +53,7 @@ addEventListener("message", (event) => {
   ).finally(() => (busy = false));
 });
 
-/** Those of `files` that a page kept something of here that its file doesn't have. What nothing reads any more (begun.ts KEPT_MS) isn't kept. */
+/** Those of `files` that a page kept something of here that its file doesn't have. What nothing reads any more (UNSENT_MS) isn't kept. */
 function unsentOf(files: unknown): string[] {
   if (!Array.isArray(files)) throw new Error("Which files?");
   const keys = Object.keys(localStorage);
@@ -67,8 +67,6 @@ function unsentOf(files: unknown): string[] {
   };
   return files.filter((file): file is string => typeof file === "string" && !!file && keys.some((key) => key.startsWith(unsentKey(file)) && kept(key)));
 }
-/** As long as a page reads what another left (packages/ui/src/storage/begun.ts KEPT_MS). */
-const UNSENT_MS = 24 * 3600_000;
 
 function eraseUnsent(file: unknown) {
   if (typeof file !== "string" || !file) throw new Error("Which file?");

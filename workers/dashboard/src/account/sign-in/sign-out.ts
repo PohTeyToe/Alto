@@ -7,6 +7,7 @@ import { loadAccount, onAccountChanged, accountNow, personNow, beginSignOut } fr
 import { END_SIGN_IN } from "../../../../../packages/protocol/src/cloud-headers";
 import { onAnyPrompt, refuseAll } from "../../runtime/permissions/prompt-kinds";
 import { appsLeave, goWithoutFrames } from "../../runtime/sandbox/leave-frame";
+import { say } from "../../shell/panels/say";
 
 /**
  * Signs out of Alto and of assistant-ui, in two steps. First a fetch (endSignIn), a logout of aui-auth's: the worker revokes
@@ -145,14 +146,57 @@ const forgetLeft = async (written?: Promise<void>) => {
   if ((apps.length || waits) && tries < LEFT_TRIES && Date.now() - left.at < LEFT_MS) localStorage.setItem(LEFT, JSON.stringify({ at: left.at, tries: waits ? left.tries : tries, apps, ...theirs } satisfies Left));
   else localStorage.removeItem(LEFT);
 };
-/** Signs out, as the person pressed: what open apps still save goes first. */
-export const signOutPressed = (): void => void import("./left-in-apps").then((m) => m.signOutOnceSaved()).catch(signOut);
+/**
+ * Signs out, as the person pressed: what open apps still save goes first. The part that looks for unsaved work is kept
+ * in the browser ahead of the press (keepAhead); where it still can't be had (no network, and never loaded here), nobody is
+ * signed out without that look: it is said, and the press does nothing more.
+ */
+export const signOutPressed = (): void =>
+  void import("./left-in-apps").then(
+    (m) => m.signOutOnceSaved().catch(signOut),
+    () => say("Alto can't sign you out right now: a part of it didn't load, so it can't check for unsaved work. Check your connection and try again.", true),
+  );
+
+/** The parts the press needs (the look for unsaved work, and the question's own), asked for once the page is quiet, for somebody signed in: there when the network isn't. */
+function keepAhead(): void {
+  let asked = false;
+  const ask = () => {
+    if (asked || accountNow().status !== "signed-in") return;
+    asked = true;
+    const load = () => void Promise.all([import("./left-in-apps"), import("../../runtime/permissions/permission-prompts")]).catch(() => (asked = false));
+    if (typeof requestIdleCallback === "function") requestIdleCallback(load, { timeout: 10_000 });
+    else setTimeout(load, 3_000);
+  };
+  ask();
+  onAccountChanged(ask);
+}
+
+/** Where the windows of this browser ask each other for unsaved work as one of them signs out (left-in-apps.ts owedElsewhere). */
+export const UNSAVED_ASK = "alto-sign-out-unsaved";
+/** This window, among them: its own question comes back to it on that channel, and isn't its to answer. */
+export const THIS_WINDOW = crypto.randomUUID();
+/** Held by every window of Alto while it is open: how many there are to hear from. */
+export const WINDOW_LOCK = "alto-window";
+/** Answers another window that signs out: whether an app open here has something that isn't saved. */
+function answerUnsaved(): void {
+  if (navigator.locks) void navigator.locks.request(WINDOW_LOCK, { mode: "shared" }, () => new Promise<never>(() => {})).catch(() => {});
+  if (typeof BroadcastChannel !== "function") return;
+  const others = new BroadcastChannel(UNSAVED_ASK);
+  others.onmessage = (e: MessageEvent<{ ask?: unknown; from?: unknown }>) => {
+    const ask = e.data?.ask;
+    if (typeof ask !== "string" || e.data.from === THIS_WINDOW) return;
+    // Where it can't be told, nothing is answered: the one that asks goes by what this window's pages kept as they were hidden.
+    void import("./left-in-apps").then((m) => m.owedHere()).then((unsaved) => others.postMessage({ answer: ask, unsaved }), () => {});
+  };
+}
 /** This page is on its way out of a sign-in. */
 let leaves = false;
 /** How long the tab where it was pressed has before the others do it: they stay as they are, for the same person to come back to, where it does. */
 const OTHERS_MS = 5_000;
 /** As a page starts, and as long as it is open: signs out whoever pressed Sign out, in any tab, once it is time. */
 export function watchSignOut(): void {
+  keepAhead();
+  answerUnsaved();
   const began = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const look = () => {

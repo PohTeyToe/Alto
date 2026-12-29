@@ -79,14 +79,15 @@ export const eraseUnsent = (app: Parameters<typeof eraseTarget>[0], file: string
 
 /**
  * Which of the live files `files` of `app` have something kept on this device by a page that their file doesn't have
- * (alto-ui/begun): asked of the app's erase page, with no app opened and nothing removed. None where it doesn't answer
- * (a sandbox from before it could, or no network).
+ * (alto-ui/begun): asked of the app's erase page, with no app opened and nothing removed. Undefined where it doesn't say
+ * (a sandbox from before it could, no network, no answer in time): not known, which is not none.
  */
-export async function unsentKept(app: Parameters<typeof eraseTarget>[0], files: readonly string[]): Promise<string[]> {
+export async function unsentKept(app: Parameters<typeof eraseTarget>[0], files: readonly string[]): Promise<string[] | undefined> {
   if (!files.length) return [];
-  const { url, key } = await eraseTarget(app, ERASE_PATH);
-  const said = await hiddenBootFrame(url, (post) => post({ type: "alto:unsent", id: app.bundleId, files: [...files], ...(key ? { key } : {}) }), ["alto:unsent-kept"], { timeoutMs: 3_000 }).done.catch(() => undefined);
-  return Array.isArray(said?.files) ? said.files.filter((f): f is string => typeof f === "string" && files.includes(f)) : [];
+  const said = await eraseTarget(app, ERASE_PATH)
+    .then(({ url, key }) => hiddenBootFrame(url, (post) => post({ type: "alto:unsent", id: app.bundleId, files: [...files], ...(key ? { key } : {}) }), ["alto:unsent-kept"], { timeoutMs: 3_000 }).done)
+    .catch(() => undefined);
+  return Array.isArray(said?.files) ? said.files.filter((f): f is string => typeof f === "string" && files.includes(f)) : undefined;
 }
 
 /** Erases what pages of `app` kept on this device for a person alone (alto-ui/own-kept), up to `before`, when they signed out. */

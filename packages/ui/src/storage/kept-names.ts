@@ -12,6 +12,8 @@ export const NOBODY = `${OWN}nobody `;
 export const COPIES = "copies:";
 /** Before what a page keeps until its file has it (`beginning`). */
 export const UNSENT = "unsent:";
+/** As long as that is kept when nobody opens the file: a page reads nothing older, and Alto names nothing older as unsaved. */
+export const UNSENT_MS = 24 * 3600_000;
 /** The same, of `file` alone. */
 export const unsentKey = (file: string): string => `${UNSENT}${file}:`;
 /** Where the pages of an app say that one is over. */

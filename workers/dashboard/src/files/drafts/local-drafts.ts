@@ -42,22 +42,28 @@ const keeping = (user: string) => (g: LiveFile) => g.of === user && (!!g.drafted
 
 /**
  * The files of `user` that have such things kept here now, by their page closed with something unsent: asked of each app's
- * erase page. For what a person is told as they sign out. One whose page is open in this window says so itself. Only what
+ * erase page, and those of which it couldn't be learnt (`unknown`: no answer, as with no network), which may have. For what a
+ * person is told as they sign out. One whose page is open in this window says so itself. Only what
  * a page would still read is named (the erase page's unsentOf: a day); older words go unnamed, as nothing shows them any more.
  */
-export async function unsentOf(user: string): Promise<LiveFile[]> {
+export async function unsentOf(user: string): Promise<{ kept: LiveFile[]; unknown: LiveFile[] }> {
   const open = (id: string) => !!document.querySelector(`.app-pane[data-app-id="${CSS.escape(id)}"] iframe`);
   const theirs = (await allLiveFiles()).filter((g) => keeping(user)(g) && !open(g.id));
-  if (!theirs.length) return [];
+  if (!theirs.length) return { kept: [], unknown: [] };
   const [{ unsentKept }, apps] = await Promise.all([import("../../runtime/sandbox/erase"), listApps()]);
-  const kept = await Promise.all(
+  const kept: string[] = [];
+  // Of an app that isn't here any more nothing is kept. One whose erase page doesn't say: not known.
+  const unknown: string[] = [];
+  await Promise.all(
     [...new Set(theirs.map((g) => g.app))].map(async (id) => {
       const app = apps.find((a) => a.id === id);
-      return app ? unsentKept(app, theirs.flatMap((g) => (g.app === id ? [g.id] : []))).catch(() => []) : [];
+      if (!app) return;
+      const files = theirs.flatMap((g) => (g.app === id ? [g.id] : []));
+      const said = await unsentKept(app, files).catch(() => undefined);
+      (said ? kept : unknown).push(...(said ?? files));
     }),
   );
-  const ids = kept.flat();
-  return theirs.filter((g) => ids.includes(g.id));
+  return { kept: theirs.filter((g) => kept.includes(g.id)), unknown: theirs.filter((g) => unknown.includes(g.id)) };
 }
 
 /**

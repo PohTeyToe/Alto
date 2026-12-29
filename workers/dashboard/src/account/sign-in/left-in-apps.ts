@@ -5,7 +5,8 @@ import { listApps } from "../../apps/records/store";
 import { lastWord, saysUnsaved, unsentIn } from "../../apps/updates/build-moves";
 import { liveFileTitle } from "../../files/livefile/names";
 import { personNow } from "../session";
-import { signOut } from "./sign-out";
+import { signOut, THIS_WINDOW, UNSAVED_ASK, WINDOW_LOCK } from "./sign-out";
+import { unsentOf, unsentOfLeaverGone } from "../../files/drafts/local-drafts";
 import { askSure } from "../../files/trash/delete-question";
 import { eraseOwn, openFrames } from "../../runtime/sandbox/erase";
 import { sayWhile } from "../../shell/panels/say";
@@ -20,7 +21,7 @@ const AT_ONCE = 3;
  */
 export async function forgetInApps(before: number, only?: readonly string[], user?: string): Promise<string[]> {
   const apps = (await listApps()).filter((app) => app.sandbox && (!only || only.includes(app.id)));
-  const missed: string[] = user ? await import("../../files/drafts/local-drafts").then((m) => m.unsentOfLeaverGone(user, before)).catch(() => apps.map((app) => app.id)) : [];
+  const missed: string[] = user ? await unsentOfLeaverGone(user, before).catch(() => apps.map((app) => app.id)) : [];
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
       for (let app = apps.shift(); app; app = apps.shift()) {
@@ -30,6 +31,35 @@ export async function forgetInApps(before: number, only?: readonly string[], use
     }),
   );
   return [...new Set(missed)];
+}
+
+const frames = () => [...openFrames().values()].flatMap((its) => [...its]);
+/** Whether an app open in this window has something no host has: what its page sent that wasn't taken yet, or what it holds back itself and says so. */
+export const owedHere = async (): Promise<boolean> => (await Promise.all([unsentIn(frames()), saysUnsaved(frames())])).some(Boolean);
+
+/** How long the other windows have to answer. One that is asleep says nothing: what its pages had, they kept as they were hidden (unsentOf finds it). */
+const OTHERS_MS = 1_500;
+/** Whether an app open in another window of this browser has: each is asked (sign-out.ts answerUnsaved). */
+async function owedElsewhere(): Promise<boolean> {
+  if (typeof BroadcastChannel !== "function" || !navigator.locks?.query) return false;
+  const others = ((await navigator.locks.query()).held ?? []).filter((lock) => lock.name === WINDOW_LOCK).length - 1;
+  if (others <= 0) return false;
+  const ask = crypto.randomUUID();
+  const channel = new BroadcastChannel(UNSAVED_ASK);
+  try {
+    return await new Promise<boolean>((done) => {
+      let heard = 0;
+      const timer = setTimeout(() => done(false), OTHERS_MS);
+      channel.onmessage = (e: MessageEvent<{ answer?: unknown; unsaved?: unknown }>) => {
+        if (e.data?.answer !== ask) return;
+        if (e.data.unsaved === true) return void (clearTimeout(timer), done(true));
+        if (++heard >= others) (clearTimeout(timer), done(false));
+      };
+      channel.postMessage({ ask, from: THIS_WINDOW });
+    });
+  } finally {
+    channel.close();
+  }
 }
 
 /** How long what is on its way may take before the person is asked. */
@@ -52,10 +82,9 @@ export async function signOutOnceSaved(): Promise<void> {
   try {
     // Apps that don't answer take some seconds of their own.
     noteSigningOut({ user, by: Date.now() + SAVE_MS + ANSWER_MS });
-    const frames = () => [...openFrames().values()].flatMap((its) => [...its]);
     await lastWord(frames());
-    // What a page sent that no host has yet, or what its app holds back itself and says so.
-    const owed = async () => (await Promise.all([unsentIn(frames()), saysUnsaved(frames())])).some(Boolean);
+    // In this window, or in another of this browser.
+    const owed = async () => (await Promise.all([owedHere(), owedElsewhere()])).some(Boolean);
     if (await owed()) {
       let stopped = false;
       const until = Date.now() + SAVE_MS;
@@ -74,14 +103,20 @@ export async function signOutOnceSaved(): Promise<void> {
       if (stopped) return noteSigningOut(undefined);
     }
     // And what a page that is closed left on this device of a file of theirs: it goes with the sign-out, so they hear of it first.
-    const kept = await import("../../files/drafts/local-drafts").then((m) => m.unsentOf(user)).catch(() => []);
-    if (kept.length) {
+    const { kept, unknown } = await unsentOf(user);
+    if (kept.length || unknown.length) {
       const apps = await listApps();
-      const names = kept.map((g) => `“${liveFileTitle(g, apps.find((a) => a.id === g.app))}”`);
-      const which = names.length === 1 ? names[0]! : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} more files`;
+      const named = (files: typeof kept) => {
+        const names = files.map((g) => `“${liveFileTitle(g, apps.find((a) => a.id === g.app))}”`);
+        return names.length === 1 ? names[0]! : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} more files`;
+      };
+      const it = (files: typeof kept) => (files.length === 1 ? "it" : "them");
       const by = Date.now() + ANSWER_MS;
       noteSigningOut({ user, by });
-      const go = await askSure({ title: "Sign out without saving?", text: `Your last changes to ${which} may not be saved: they are on this device only. If you sign out now, they're gone. To save them, cancel and open ${names.length === 1 ? "it" : "them"} while you're connected.`, by, action: "Sign out", goesOn: true });
+      // Known to have something, and not known (the check got no answer, as with no network): each said as what it is.
+      const has = kept.length ? `Your last changes to ${named(kept)} may not be saved: they are on this device only. If you sign out now, they're gone. To save them, cancel and open ${it(kept)} while you're connected.` : "";
+      const may = unknown.length ? `Alto couldn't check ${named(unknown)} for changes that are on this device only. If there are any and you sign out now, they're gone. To be sure, cancel, connect and open ${it(unknown)}.` : "";
+      const go = await askSure({ title: kept.length ? "Sign out without saving?" : "Sign out without checking?", text: [has, may].filter(Boolean).join(" "), by, action: "Sign out", goesOn: true });
       if (!go) return noteSigningOut(undefined);
     }
     signOut();
