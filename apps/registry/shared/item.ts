@@ -1,5 +1,5 @@
 // What a team's component is: what may be in one, and the shadcn item it installs as. Read by the host and the page.
-import { pathProblem, SANDBOX, type SandboxFile } from "../../../shared/sandbox/files";
+import { pathProblem, SANDBOX, type SandboxFile } from "../../shared/sandbox/files";
 
 export type { SandboxFile };
 /** A component as people write it. Its files are the code; one named example.tsx is what shows it, and isn't installed. */

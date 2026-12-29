@@ -5,7 +5,7 @@ import { findByName } from "alto-ui/find";
 import { AltoLogo } from "alto-ui/kit/logos";
 import { SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
 import { useCallback, useState } from "react";
-import type { Component } from "../backend/src/item";
+import type { Component } from "../shared/item";
 import type { RegistryAssistant } from "./assistant";
 import { ALL } from "./kit";
 

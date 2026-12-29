@@ -12,7 +12,7 @@ import type { useStatewire } from "statewire";
 import { SANDBOX } from "../../shared/sandbox/files";
 import { FileEditor } from "../../shared/sandbox/FileEditor";
 import type { Commands, State } from "../backend/src/host";
-import { draftOf, EXAMPLE, MAX, type Component, type Draft, type SandboxFile } from "../backend/src/item";
+import { draftOf, EXAMPLE, MAX, type Component, type Draft, type SandboxFile } from "../shared/item";
 import type { Desk } from "./assistant";
 import { View } from "./view";
 

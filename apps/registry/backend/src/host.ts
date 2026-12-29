@@ -8,7 +8,7 @@ import { asSeen, notDone } from "alto-ui/as-seen";
 import { Once } from "alto-ui/once-host";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
-import { draftOf, EXAMPLE, MAX, nameFor, sizeOf, type Component, type Draft } from "./item";
+import { draftOf, EXAMPLE, MAX, nameFor, sizeOf, type Component, type Draft } from "../../shared/item";
 
 export type State = { components: Component[] };
 export type Commands = {

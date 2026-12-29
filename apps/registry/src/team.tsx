@@ -13,7 +13,7 @@ import { useOnce } from "alto-ui/once";
 import { useEffect, useRef, useState } from "react";
 import { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
-import { EXAMPLE, type Component } from "../backend/src/item";
+import { EXAMPLE, type Component } from "../shared/item";
 import { Ask } from "./ask";
 import { assistantOf } from "./assistant";
 import { Bar } from "./bar";

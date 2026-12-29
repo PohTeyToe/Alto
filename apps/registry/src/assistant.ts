@@ -6,7 +6,7 @@ import type { LanguageModelTool } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, WHOLE, type Job, type Part, type Turn } from "alto-ui/assistant";
 import type { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
-import { draftOf, EXAMPLE, packagesOf, type Component, type Draft, type SandboxFile } from "../backend/src/item";
+import { draftOf, EXAMPLE, packagesOf, type Component, type Draft, type SandboxFile } from "../shared/item";
 import { HOME } from "./home";
 import { ALL } from "./kit";
 import { readKit, tokensOf } from "./kit-code";
