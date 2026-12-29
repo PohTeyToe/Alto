@@ -58,8 +58,8 @@ importers:
         specifier: 0.54.0
         version: 0.54.0(typescript@7.1.2)
       '@statewire/query':
-        specifier: 0.0.2
-        version: 0.0.2(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1)
+        specifier: 0.0.3
+        version: 0.0.3(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1)
       '@statewire/signature':
         specifier: 0.3.0
         version: 0.3.0
@@ -3951,8 +3951,8 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@statewire/query@0.0.2':
-    resolution: {integrity: sha512-SSeYmBPuqeQ+3YwBwP9fmC7sU4Hs4YMLGRXmPGyHplCwIyEYP0OGx6p7ykkLrr496zc/Y0tAde4pBJkGob1vBw==}
+  '@statewire/query@0.0.3':
+    resolution: {integrity: sha512-VVR3ff0zyous4ujFjhnXy4y9wcnrSH3jIr7q9z7DTWvdXugVwF7odEr5aa3ZV6F3srkQskMlIvltNcNFJrZuVA==}
     peerDependencies:
       react: ^18 || ^19
 
@@ -7721,7 +7721,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@statewire/query@0.0.2(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1)':
+  '@statewire/query@0.0.3(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1)':
     dependencies:
       '@assistant-ui/tap': 0.9.29(@types/react@19.3.4)(react@19.3.1)
       react: 19.3.1

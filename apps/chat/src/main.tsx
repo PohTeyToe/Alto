@@ -33,7 +33,7 @@ import { byDay, marked, MAX_TITLE, type Attached, type Head, type Linked, type L
 import type { Commands } from "../backend/src/host";
 import type { Place } from "./pick";
 import { markOf } from "alto-ui/as-seen";
-import { agents, askRefusedAgain, failed, useAgents, useHosts, useRemote, useRefused, useStartHosts, type Host, type Remote } from "./agents";
+import { agents, askRefusedAgain, failed, useAgents, useHosts, useRemote, useRefused, type Host, type Remote } from "./agents";
 import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
@@ -628,7 +628,6 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, []);
   // Experimental (agents.ts): the person's computers, and the one whose agent is watched. None for everybody else.
   const hosts = useHosts();
-  const startHosts = useStartHosts(hosts);
   const refused = useRefused();
   /** A new conversation on `host`, or in this browser without one, with what stood in the box the person was at: nothing is sent. */
   const startOn = (host: string | undefined, words?: string) => {
@@ -642,7 +641,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const watching = hosts.find((h) => h.id === watched?.host);
   /** The computer a new conversation would run on, in place of this browser. */
   const [place, setPlace] = useState<string>();
-  const placed = startHosts.find((h) => h.id === place && h.online);
+  const placed = hosts.find((h) => h.id === place && h.online);
   const told = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
   useEffect(() => void (open && setReading(undefined)), [open]);
   // What a page that closed was still sending is back in its box. The lock of one that is open is free once it is done.
@@ -812,7 +811,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, [state.chats, loading, answering, open, earlier]);
   const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
   const composer = canEdit && !reading && (
-    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={startHosts.length > 0 ? placesOf(startHosts, refused) : undefined} onPlace={fresh ? setPlace : startOn} host={fresh ? placed : undefined} onStarted={(thread) => (setPlace(undefined), placed && setWatched(placed.id, thread))} onTold={told} />
+    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={hosts.length > 0 ? placesOf(hosts, refused) : undefined} onPlace={fresh ? setPlace : startOn} host={fresh ? placed : undefined} onStarted={(thread) => (setPlace(undefined), placed && setWatched(placed.id, thread))} onTold={told} />
   );
   return (
     <>
@@ -823,7 +822,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {watching ? (
-            <Watch key={`${watching.id} ${watched?.thread}`} host={watching} thread={watched?.thread} hosts={startHosts.length > 0 ? startHosts : undefined} onElsewhere={startHosts.length > 0 ? startOn : undefined} onProblem={told} />
+            <Watch key={`${watching.id} ${watched?.thread}`} host={watching} thread={watched?.thread} hosts={hosts.length > 0 ? hosts : undefined} onElsewhere={hosts.length > 0 ? startOn : undefined} onProblem={told} />
           ) : reading ? (
             <>
               <Thread

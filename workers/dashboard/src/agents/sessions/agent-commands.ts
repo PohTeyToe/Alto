@@ -12,6 +12,7 @@ import { randomId } from "../../../../cloud/b64";
 import type { CommandAnswer } from "../../../../cloud/agents/sessions/agentbase";
 import { MESSAGE_MAX } from "../../../../cloud/agents/sessions/protocol";
 import { limited, type Asked } from "../../lib/answer-limit";
+import { readRefusal } from "../../platform/cloud/refusal";
 import { loadAccount } from "../../account/session";
 import { connection } from "../../lib/db.ts";
 import { deviceCode, deviceKey } from "../../account/identity/device-key";
@@ -222,12 +223,16 @@ export const nameRefused = (s: Sent & { own: { event: "open"; file: CommandFile 
 export const isOver = ({ answer }: Sent) => answer !== undefined && answer.state !== "waits";
 
 /** This browser's commands with what became of them; sends again what Alto doesn't have, and what waits. */
-export const lookAtCommands = (session: string, host: string): Promise<Sent[]> =>
+export const lookAtCommands = async (session: string, host: string): Promise<Sent[]> => (await commandsNow(session, host)).sent;
+
+/** The same, and whether the session has ended: Alto then has none of them any more, and no answer comes. */
+export const commandsNow = (session: string, host: string): Promise<{ sent: Sent[]; ended?: true }> =>
   locked(session, async (at) => {
     const chain = await read(at);
-    if (chain.sent.every(isOver)) return chain.sent;
+    if (chain.sent.every(isOver)) return { sent: chain.sent };
     const { res, body } = (await ask("read", session, { cache: "no-store" }).catch(() => undefined)) ?? {};
-    if (!res?.ok || !body) return chain.sent;
+    if (res?.status === 404 && readRefusal(404, body, "").code === "no-session") return { sent: chain.sent, ended: true };
+    if (!res?.ok || !body) return { sent: chain.sent };
     const { commands } = body as { commands: { command: string; answer?: CommandAnswer }[] };
     const known = new Map(commands.map((c) => [c.command, c.answer]));
     const sent = chain.sent.map((s) => (isOver(s) || !known.get(s.command) ? s : { ...s, answer: known.get(s.command)! }));
@@ -238,7 +243,7 @@ export const lookAtCommands = (session: string, host: string): Promise<Sent[]> =
     // one after a gap was sent before the gap was known
     const gap = now.findIndex(isGap);
     if (gap !== -1 && now.slice(gap).some((s) => !isOver(s))) await passGaps(at, session, host);
-    return now;
+    return { sent: now };
   });
 
 /** What became of commands just sent, once the computer answered each; undefined: it didn't within `ms`. */

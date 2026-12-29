@@ -133,8 +133,6 @@ export interface Source {
   threads?(host: string, tell: (now: Answer<{ threads: ThreadHead[] }>) => void): () => void;
   /** One of them; without `id`, the newest. */
   thread(host: string, tell: (now: Watched) => void, id?: string): () => void;
-  /** It starts none and takes no words yet: its computers are there to read. */
-  readOnly?: true;
   /** Alto asks the person in its own window, then the agent starts with their first message: the conversation's id. */
   start(host: string, how: { harness: string; model?: string; effort?: string; message: Sent }): Promise<{ thread: string }>;
   /** Done once the computer has it; the agent may read it only after its turn. */
@@ -176,13 +174,6 @@ export function useHosts(): Host[] {
   }, []);
   return hosts;
 }
-/** Those of them an agent can be started on from here. */
-export function useStartHosts(hosts: Host[]): Host[] {
-  const [starts, setStarts] = useState(false);
-  useEffect(() => void source?.then((s) => setStarts(!s.readOnly)), []);
-  return starts ? hosts : NONE;
-}
-const NONE: Host[] = [];
 /** What can be started on `host`: as it answers, and until then as it answered last time, in this browser. None while neither is there, or, with Alto's words for it, where Chat may not ask. */
 export function useAgents(host?: string): { all?: Agent[]; refused?: string } {
   const now = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => (host ? s.agents(host, tell) : () => {}), host ?? "");
@@ -377,11 +368,10 @@ export function failed(e: unknown, host: Host): string | undefined {
   if (code === "too-many-wait") return "The agent has 100 messages waiting already. Wait until it has read some.";
   if (code === "late") return "That took too long to reach the agent, so it wasn't handed on. Send it again.";
   if (code === "offline") return `${host.name} is offline. Open Alto on that computer, then send it again.`;
-  // Alto's own words, which say the way.
-  if (code === "not-paired") return (e as Error).message;
   if (code === "signed-out") return `That agent is signed out on ${host.name}. Sign in to it there, then send it again.`;
   if (code === "no-agent") return `That agent or model isn't on ${host.name} any more. Pick another.`;
   if (code === "ended") return "This conversation has ended, so nothing more can be sent to it.";
   if (code === "no-access") return "Chat can't reach your computers' agents any more.";
-  return "Chat couldn't do that. Try again.";
+  // Any other reason in Alto's own words, which say the way.
+  return (code && (e as Error).message) || "Chat couldn't do that. Try again.";
 }

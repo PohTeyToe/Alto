@@ -47,7 +47,7 @@
     "@lexical/markdown": "0.54.0",
     "@lexical/rich-text": "0.54.0",
     "@lexical/selection": "0.54.0",
-    "@statewire/query": "0.0.2",
+    "@statewire/query": "0.0.3",
     "@statewire/signature": "0.3.0",
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/react": "0.1.0-beta.26",

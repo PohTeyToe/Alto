@@ -13,7 +13,7 @@ import { shownName } from "../../lib/shown-name";
 import { plainly } from "../../lib/plainly";
 import { failed, say, saySent } from "../../lib/say";
 import { cantStart, isChoice, MESSAGE_MAX, PROVIDER_NAMES, WORDS_ID } from "../../../../cloud/agents/sessions/protocol";
-import { isOver, lookAtCommands, sendCommand, type Own, type Sent } from "../sessions/agent-commands";
+import { commandsNow, isOver, sendCommand, type Own, type Sent } from "../sessions/agent-commands";
 import { endSession, listHosts, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type HostSessionView } from "../sessions/session-client";
 import type { Asker } from "../../files/trash/delete-question";
 
@@ -70,7 +70,7 @@ async function writable(host: string): Promise<AgentbaseHostView> {
   return h;
 }
 /** How a person puts this browser on a computer's list, which only they can, there: never the code itself, which Alto's Agents page alone shows. */
-export const notPaired = (computer: string) => `This browser isn't on ${computer}'s list yet: open Agents in Alto, pick ${computer} and set up this browser there, which shows a code to type on that computer once.`;
+export const notPaired = (computer: string) => `This browser isn't on ${computer}'s list yet: in Alto's Settings, open Agents, pick ${computer} and set up this browser there, which shows a code to enter on that computer once.`;
 const NOT_PAIRED = (h: AgentbaseHostView) => new CallError("not-paired", notPaired(h.name));
 
 /** How long a start may take until its conversation is there: as long as the computer may wait for its person's yes. */
@@ -153,11 +153,12 @@ async function answered(session: string, host: string, sent: Sent, over: AbortSi
       const off = onSessionsChanged(() => (off(), done()));
       setTimeout(() => (off(), done()), LOOK_MS);
     });
-    const all = await lookAtCommands(session, host).catch(() => undefined);
-    const own = all?.find((s) => s.command === sent.command);
+    const all = await commandsNow(session, host).catch(() => undefined);
+    const own = all?.sent.find((s) => s.command === sent.command);
     // Not among this browser's any more: somebody else is signed in.
     if (all && !own) throw NO_ACCESS();
     now = own ?? now;
+    if (all?.ended && !isOver(now)) throw new CallError("ended", "This conversation ended before the computer answered, so it may not have got this.");
   }
 }
 
@@ -185,6 +186,7 @@ async function command(host: string, thread: unknown, own: Own, over: AbortSigna
   const now = await answered(s.id, host, sent, over);
   if (now.answer?.state !== "refused") return;
   const { code, text } = now.answer.why;
+  if (code === "begin-again") throw new CallError(code, `${h.name} lost its record of what you sent, so it takes nothing more until you start over with it: in Alto's Settings, open Agents, then this conversation, and press "Start over with it".`);
   throw new CallError(REFUSED[code] ?? code, `${h.name} didn't take it: ${text}.`);
 }
 
