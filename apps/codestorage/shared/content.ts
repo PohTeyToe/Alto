@@ -1,8 +1,7 @@
 // What a file's bytes are to a person: text or image. How two versions differ is alto-ui/diff's.
-
-/** Text git would show: valid UTF-8 with no NUL in its first 8 KB. */
 import { fromTable } from "alto-ui/from-table";
 
+/** Text git would show: valid UTF-8 with no NUL in its first 8 KB. */
 export function asText(bytes: Uint8Array): string | undefined {
   if (bytes.subarray(0, 8000).includes(0)) return undefined;
   try {
