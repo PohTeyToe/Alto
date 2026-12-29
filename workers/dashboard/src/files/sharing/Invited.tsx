@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { useArmed } from "../../components/useArmed";
 import { answerInvite, INVITE_ANSWERED, invites, type Invite } from "./invitations";
-import { dropLiveWorkersCache } from "../../runtime/live-workers/listing";
+import { dropLiveWorkersCache } from "../../runtime/live-workers/cache";
 import { ghostButton } from "../../components/Button";
 import { TakeOverDialog, useHandOverAsks } from "./HandOver";
 import type { HandOverAsk } from "./hand-over";

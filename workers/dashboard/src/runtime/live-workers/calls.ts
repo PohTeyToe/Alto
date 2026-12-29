@@ -7,7 +7,7 @@ import { SHELL_CALL_HEADER } from "../../../../../packages/protocol/src/cloud-he
 import type { FileApp } from "../backend/app";
 import { cloudSide, sendByDid } from "../backend/cloud";
 import { dropWarmedInfo } from "../backend/warm-info";
-import { dropLiveWorkersCache } from "./listing";
+import { dropLiveWorkersCache } from "./cache";
 
 /**
  * A JSON call the shell makes to one LiveWorker (`/actor/<id>/<call>`), on the host its id names. `accept`: what the

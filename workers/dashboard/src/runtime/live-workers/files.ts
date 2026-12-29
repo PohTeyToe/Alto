@@ -3,7 +3,7 @@ import { actorCall, refusal } from "./calls";
 import { createLiveWorker, type LiveWorkerEntry } from "./hosts";
 import { cloudSide } from "../backend/cloud";
 import { dropWarmedInfo } from "../backend/warm-info";
-import { dropLiveWorkersCache } from "./listing";
+import { dropLiveWorkersCache } from "./cache";
 
 /** The build the backend of `app`'s file `id` runs, as its host says; undefined when it doesn't. */
 export async function runningBuild(app: BackendApp, id: string): Promise<{ version: string; build?: number } | undefined> {
@@ -60,14 +60,8 @@ export async function isBlank(app: BackendApp, id: string): Promise<boolean | un
   }
 }
 
-/**
- * Home's own calls on a LiveWorker (Delete, Restore, Delete now), its Trash, opening it to the web (Alto's
- * prompt, App info, Files; src/files/sharing/open-web.ts) and giving it room (src/lib/storage.ts): never an app frame's.
- */
-export type ShellCall = "_delete" | "_restore";
-
 /** A shell call on one LiveWorker, on the host its id names. Throws the host's refusal, as a CloudError. */
-export async function liveWorkerCall(app: FileApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
+export async function liveWorkerCall(app: FileApp, id: string, call: "_delete" | "_restore", body?: unknown): Promise<void> {
   dropWarmedInfo(id);
   const res = await actorCall(app, id, call, "POST", body ?? {});
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));

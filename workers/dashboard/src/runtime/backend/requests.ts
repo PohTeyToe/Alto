@@ -8,7 +8,7 @@ import { buildOf } from "./app";
 import { backendUrl, pathOf, jsonError, sendToCloud, cloudSide } from "./cloud";
 import { allowBuildNetwork } from "./builds";
 import { dropWarmedInfo, takeWarmedInfo } from "./warm-info";
-import { dropLiveWorkersCache } from "../live-workers/listing";
+import { dropLiveWorkersCache } from "../live-workers/cache";
 import { shareCallOf, joinedByShell } from "../live-workers/sharing";
 import { liveWorkerOf } from "./access";
 import type { BackendFrame } from "./port";

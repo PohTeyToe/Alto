@@ -1,4 +1,3 @@
-import { dropCloudTreeCache } from "../../files/listing/cloud-cache";
 import { loadAccount } from "../../account/session";
 import { CLOUD } from "../../lib/live-workers/model";
 import { listOnHosts, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerList } from "./hosts";
@@ -6,24 +5,10 @@ import { noteHostApps, rememberHome } from "../../lib/live-files";
 import { withoutTryFiles } from "../../lib/try-list";
 import { type BackendApp, declares } from "../backend/app";
 import { cloudSide } from "../backend/cloud";
+import { cachedHostList } from "./cache";
 
-const LIVE_WORKERS_TTL_MS = 5_000;
 /** How long the cloud may take to say which files an app has: twice a host's own (host-client.ts), as a signed-in read is sent twice. */
 const CLOUD_LIST_MS = 20_000;
-/** Each host's own answer for an app, by host and app (the cloud's by person too): one that didn't answer isn't kept, and the others' are. */
-const cachedLiveWorkers = new Map<string, { at: number; entries: LiveWorkerEntry[] }>();
-const pendingLiveWorkers = new Map<string, Promise<LiveWorkerEntry[] | undefined>>();
-
-/** After the person's own change to one of the app's files: its list is read again, and a list in flight isn't kept. */
-export function dropLiveWorkersCache(did: string) {
-  dropCloudTreeCache();
-  for (const key of [...cachedLiveWorkers.keys(), ...pendingLiveWorkers.keys()]) {
-    if (key.endsWith(`\0${did}`)) {
-      cachedLiveWorkers.delete(key);
-      pendingLiveWorkers.delete(key);
-    }
-  }
-}
 
 /** One host's LiveWorkers of an app; undefined when it didn't answer, so what is there isn't known. */
 export interface HostList {
@@ -47,35 +32,15 @@ export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): H
     const acct = await loadAccount();
     // Whether the person is signed in couldn't be read: what is there isn't known either.
     if (acct.status !== "signed-in") return acct.status === "unavailable" && acct.unreachable ? undefined : [];
-    return kept(`${acct.user.id}\0${CLOUD}\0${app.did}`, async () => {
+    return cachedHostList(`${acct.user.id}\0${CLOUD}\0${app.did}`, async () => {
       const listed = await listOnHosts(app, cloudSide(app), [], AbortSignal.timeout(CLOUD_LIST_MS)).catch(() => undefined);
       return listed && "entries" in listed && !listed.missing.length ? said(CLOUD, listed.entries) : undefined;
     });
   };
   return [
     { host: CLOUD, entries: cloud().then((entries) => entries && withoutTryFiles(entries)) },
-    ...hosts.map((h) => ({ host: h.id, entries: kept(`${h.id}\0${app.did}`, () => h.list(app).then((entries) => said(h.id, entries), () => undefined)) })),
+    ...hosts.map((h) => ({ host: h.id, entries: cachedHostList(`${h.id}\0${app.did}`, () => h.list(app).then((entries) => said(h.id, entries), () => undefined)) })),
   ];
-}
-
-/** A host's answer for an app, from the last few seconds or one on its way, else asked now. */
-async function kept(key: string, ask: () => Promise<LiveWorkerEntry[] | undefined>): Promise<LiveWorkerEntry[] | undefined> {
-  const hit = cachedLiveWorkers.get(key);
-  if (hit && Date.now() - hit.at < LIVE_WORKERS_TTL_MS) return hit.entries.slice();
-  let run = pendingLiveWorkers.get(key);
-  if (!run) {
-    const mine: Promise<LiveWorkerEntry[] | undefined> = ask()
-      .then((entries) => {
-        // Only an answer nothing changed under: a drop while it ran forgot it.
-        if (entries && pendingLiveWorkers.get(key) === mine) cachedLiveWorkers.set(key, { at: Date.now(), entries });
-        return entries;
-      })
-      .finally(() => {
-        if (pendingLiveWorkers.get(key) === mine) pendingLiveWorkers.delete(key);
-      });
-    pendingLiveWorkers.set(key, (run = mine));
-  }
-  return (await run)?.slice();
 }
 
 /** The user's LiveWorkers of this app on every host, once each has answered or been given up on. `hosts`: the ones to ask besides the cloud. */
