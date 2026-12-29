@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { keys } from 'alto-ui/kit/tip';
 import { DropdownItem, DropdownMenu, DropdownRadioGroup, DropdownRadioItem, DropdownSub } from './dropdown-menu';
 import { DOC_BLOCK_ICONS, DOC_BLOCK_LABELS, DOC_TEXT_BLOCKS, type DocBlockType } from './doc-slash-menu';
 import { Icon } from './icon';
@@ -121,10 +122,10 @@ export function DocBlockHandle({ blockType = 'paragraph', blockTypes = DOC_TEXT_
           </DropdownItem>
         ) : null}
         <MenuSeparator />
-        <DropdownItem icon="arrow-up-02" shortcut="⌥↑" disabled={!onMoveUp} onSelect={onMoveUp}>
+        <DropdownItem icon="arrow-up-02" shortcut={keys('alt+up')} disabled={!onMoveUp} onSelect={onMoveUp}>
           Move up
         </DropdownItem>
-        <DropdownItem icon="arrow-down-02" shortcut="⌥↓" disabled={!onMoveDown} onSelect={onMoveDown}>
+        <DropdownItem icon="arrow-down-02" shortcut={keys('alt+down')} disabled={!onMoveDown} onSelect={onMoveDown}>
           Move down
         </DropdownItem>
         <MenuSeparator />

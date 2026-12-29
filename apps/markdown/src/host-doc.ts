@@ -1,6 +1,7 @@
 // A document on a host: its text lives in a LiveWorker (/text), with optimistic revision saves, conflict rebasing,
 // cross-window refresh, and moving a device-local copy into the file.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { keys } from "alto-ui/kit/tip";
 import { type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { rebase } from "alto-ui/rebase";
 import { isRetryable } from "alto-ui/retry";
@@ -10,7 +11,7 @@ import { channel, deleteDoc, loadDoc } from "./store";
 /** What the LiveWorker says it has: `text` with `rev`, and the last save of this page it took (none said: one from before it counted them). */
 export type Doc = { text: string; rev: number; took?: number };
 
-export const HELD = "Someone else edited this part too. ⌘S keeps your version.";
+export const HELD = `Someone else edited this part too. ${keys("mod+s")} keeps your version.`;
 
 export const MOVE_WORDS: MoveWords = {
   moving: "Moving your document from this device…",

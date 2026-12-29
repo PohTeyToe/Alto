@@ -3,6 +3,7 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
 import { commitFirst } from "alto-ui/keys";
+import { keys } from "alto-ui/kit/tip";
 import { ownKept, type Own } from "alto-ui/own-kept";
 import { ArrowUp, Bot, ChevronDown, Cpu, FlaskConical, FolderGit2, Gauge, Globe, Hammer, ScanSearch, ShieldCheck, SquareTerminal, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -232,7 +233,7 @@ function RunForm({ client, from }: { client: Client; from?: Run }) {
           <button
             type="submit"
             aria-label="Run"
-            title="Run (⌘↵)"
+            title={`Run (${keys("mod+enter")})`}
             disabled={!ready}
             className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-[background-color,color,transform] hover:bg-foreground/85 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 disabled:bg-foreground/[0.08] disabled:text-muted-foreground/60"
           >
