@@ -91,7 +91,7 @@ export interface InstalledApp {
   embeddable?: string[];
   /** The signed manifest's alto.embeddableFiles: other apps may show its files inside theirs, read-only (src/runtime/sandbox/embed-file.ts). */
   embeddableFiles?: true;
-  /** The signed manifest's alto.movesIn: this build moves in what its frame kept for a device file (src/lib/files.ts moveToHost). */
+  /** The signed manifest's alto.movesIn: this build moves in what its frame kept for a device file (src/files/move-to-host.ts moveToHost). */
   movesIn?: true;
   /** The signed manifest's alto.connections: what the app uses through Alto. */
   connections?: ConnectionsInfo;

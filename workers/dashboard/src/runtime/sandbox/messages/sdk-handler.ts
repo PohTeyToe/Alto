@@ -97,9 +97,9 @@ export async function cloudRequest(
     // Never drain removed files on `<head>` preflight: an app on an older SDK sends its own alto:hello after startup.
     if (preflight && removed.length) return { preflightSkipped: true };
     // A file on this device of an app with LiveWorkers moves to the person's host before the app learns which file it
-    // runs (files.ts moveToHost), so the app only ever opens file.actor. No host, or none that answers in time: it
+    // runs (files/move-to-host.ts moveToHost), so the app only ever opens file.actor. No host, or none that answers in time: it
     // stays here for this launch. An app a link brought waits for the first press (first-open.ts): launch moves it then.
-    // One that began in its page is made at the first change to it instead (files.ts makeBegun).
+    // One that began in its page is made at the first change to it instead (files/move-to-host.ts makeBegun).
     const alone = !!liveFile && liveFile.kind === "local" && !liveFile.actor && !liveFile.live && !liveFile.actors;
     const begins = alone && beginsInPage(current) && (!!liveFile.unmade || (await loadAccount()).status === "signed-out");
     if (liveFile && alone && !begins && !embed && !unpressed(current)) {

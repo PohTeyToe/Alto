@@ -49,7 +49,7 @@ export interface LiveFile {
   guest?: true;
   /** It was one, and is `of`'s now: what its pages kept here of it goes once somebody else signs in. */
   drafted?: true;
-  /** Of a file on this device: it began in its page, and is made at the first change to it (files.ts makeBegun). */
+  /** Of a file on this device: it began in its page, and is made at the first change to it (files/move-to-host.ts makeBegun). */
   unmade?: true;
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
@@ -444,7 +444,7 @@ export async function noteHostApps(host: string, listed: Iterable<string> | { di
 }
 
 /**
- * A file on this device moved to a host (files.ts moveToHost): from now on it is LiveWorker `actor`, under the same
+ * A file on this device moved to a host (files/move-to-host.ts moveToHost): from now on it is LiveWorker `actor`, under the same
  * id, so its app finds what its frame kept for it and moves that in. `guest`: a draft made without an account. Answers the file as it is now.
  */
 export async function moveLiveFileTo(id: string, actor: string, guest = false): Promise<LiveFile | undefined> {

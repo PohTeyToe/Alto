@@ -9,6 +9,10 @@ import { canMakeOnHosts, firstClass, classMovedTo } from "./picker/picker";
 import { noteDraft, startsAsDraft } from "./drafts/drafts";
 import { guestDraftOf } from "./drafts/guest-files";
 
+function withMoveLock<T>(id: string, move: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request(`alto:move-file:${id}`, move) : move();
+}
+
 /**
  * The first change to a file that began in its page: it is made now, under the same id here, and its page goes on with it.
  * Signed in, it is a file of the person's as New makes one; without an account, a draft of the guest's. Answers its
@@ -35,7 +39,7 @@ export async function makeBegun(app: InstalledApp, id: string): Promise<string> 
     return actor;
   };
   try {
-    const actor = await (navigator.locks ? navigator.locks.request(`alto:move-file:${id}`, make) : make());
+    const actor = await withMoveLock(id, make);
     tellRefused(id, undefined);
     return actor;
   } catch (e) {
@@ -83,5 +87,5 @@ export async function moveToHost(app: InstalledApp, id: string): Promise<string 
     }
     return (await moveLiveFileTo(id, actor))?.actor;
   };
-  return navigator.locks ? navigator.locks.request(`alto:move-file:${id}`, move) : move();
+  return withMoveLock(id, move);
 }

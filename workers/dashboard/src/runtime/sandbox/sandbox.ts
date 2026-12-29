@@ -302,7 +302,7 @@ export function launch(
   // A file on this device it began on moves to the person's host after that, as a first open's does before the page
   // loads. The frame starts again on it, so only where nobody sees: once its pane or the window is out of sight and
   // nothing in it waits to be saved. Else the next open moves it (alto:hello), or Share, which needs it there. One that
-  // began in its page is made in it, with no new start (files.ts makeBegun).
+  // began in its page is made in it, with no new start (files/move-to-host.ts makeBegun).
   const local = !embed && app.movesIn && liveFile?.kind === "local" && !liveFile.live && !(liveFile.unmade && beginsInPage(app)) ? liveFile.id : undefined;
   const moveIn = async (): Promise<string | undefined> => {
     if (!local || !onRestart || disposed) return undefined;

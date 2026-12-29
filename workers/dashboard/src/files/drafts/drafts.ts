@@ -138,7 +138,7 @@ export async function saveTab(id: string): Promise<void> {
     if (file.unmade) return say("Nothing to save yet");
     if (file.live) return say("Saved");
     if ((await loadAccount()).status !== "signed-out") return say("Saved on this device");
-    // Signing in moves only some apps' files (files.ts moveToHost).
+    // Signing in moves only some apps' files (files/move-to-host.ts moveToHost).
     return say(file.kind === "local" && classMovedTo(app) ? `Saved in this browser. ${cloudSignIn()} to keep it in your account.` : "Saved in this browser");
   }
   try {

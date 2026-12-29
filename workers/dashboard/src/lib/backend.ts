@@ -143,7 +143,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
   try {
     // Signed out: say so before uploading the bundle for nothing; signed in, mint the token and check the bundle in parallel.
     const path = url.pathname.slice(BASE.length);
-    // Of a guest's, only their drafts: a new one is made by files.ts makeBegun alone.
+    // Of a guest's, only their drafts: a new one is made by files/move-to-host.ts makeBegun alone.
     await checkSignedIn(path.startsWith("/actor/") ? app.did : undefined);
     // Nor does the shell's own look at who is on a file need the build (callByDid): it doesn't wait for one going up.
     const aboutFile = headers.has(SHELL_CALL_HEADER) && /^\/actor\/[^/]+\/_(?:info|members)$/.test(path);
