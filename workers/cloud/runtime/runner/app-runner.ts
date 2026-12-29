@@ -14,7 +14,7 @@ import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../../../packages/app-bun
 import { releaseLess, releaseOf, type Deployed, storedDeployed } from "../../apps/deployment/deploy";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
-import { ROLE_HEADER, isPlatformHeader } from "../../../../packages/protocol/src/cloud-headers";
+import { isPlatformHeader } from "../../../../packages/protocol/src/cloud-headers";
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../../../../packages/app-bundle/src/swbn/release";
 import { addedHosts, hostsText } from "../../../../packages/app-bundle/src/swbn/network";
 import { instanceName, type InstanceTarget } from "../../routing";
@@ -59,11 +59,29 @@ import { streamOf, zip, type ZipEntry } from "../../platform/zip";
 import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "../../apps/store/fork-copy";
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "../../identity/recovery/restore";
 import type { KeysRefusal } from "../../apps/store/app-store";
-import { AGENT_REFUSED } from "../../names";
 import type { AppPerson } from "../../identity/accounts/people";
 import { LIMITS, shellOrigins, type Env, type R2BucketLike } from "../../platform/config";
 import { TooBig, getPublic, feedFailure, listedKey, logFeedFailure, readFeeds } from "../../apps/store/bundles";
-import { appHeaders, isAgentCall, jsonBody, signedOut, withoutPlatformHeaders, type Call } from "../requests";
+import {
+  CALLER_TICKET_MS,
+  FILE_CALLS,
+  FILE_CALLS_AT_ONCE,
+  FILE_CALL_MS,
+  agentRefused,
+  appAnswer,
+  appHeaders,
+  bodyBytes,
+  fromRefused,
+  isAgentCall,
+  isMcpPath,
+  jsonBody,
+  signedOut,
+  storageFull,
+  withRole,
+  withoutPlatformHeaders,
+  type Call,
+  type CallerTicket,
+} from "../requests";
 import { didFetcher } from "../../identity/did/documents";
 import { inviteNoticeKey, type Invite, type Notice, type Profile } from "../../files/sharing/inbox";
 import { log } from "../../platform/log";
@@ -93,54 +111,12 @@ async function deleteAllUnder(bucket: R2BucketLike, prefix: string): Promise<voi
   }
 }
 
-/** The longest a request's env.alto.connections ticket lives, even while the request still runs (AppRunner #callerTicket). */
-const CALLER_TICKET_MS = 5 * 60_000;
-
-/** What a request runs as for env.alto's calls on the person's behalf (AppRunner #callerTicket). */
-interface CallerTicket {
-  user: string;
-  role: Role;
-  exp: number;
-  /** The file whose call this request is (Call.from): its own calls to other files go one deeper. */
-  from?: Call["from"];
-  /** An agent made it (isAgentCall): its grant on this file, or an agent session's relay, reaches no other file. */
-  agent?: true;
-  /** Its env.alto.files.fetch calls: how many it made, how many run now, and who waits for one to end. */
-  calls: number;
-  running: number;
-  waiting: (() => void)[];
-}
-
-/** One request's env.alto.files.fetch calls: in all, at once (the rest wait), and how long each waits for its answer. */
-const FILE_CALLS = 64;
-const FILE_CALLS_AT_ONCE = 6;
-const FILE_CALL_MS = 30_000;
-
 /** How long a file being deleted waits for its sign-ins to end at their providers. */
 const SIGN_OUT_MS = 15_000;
 
 /** What env.alto.webhookUrl() and signUrl() throw for a file its owner hasn't opened to the web (AppRunner #openWebGrant). */
 const NOT_OPEN =
   "not-allowed: the file's owner hasn't allowed connections from the open web to it. The app asks with alto.requestOpenWeb() on its page.";
-
-
-function agentRefused(): Response {
-  const r = fail("bad-token", "This token's grant is revoked or gone.", 401);
-  r.headers.set(AGENT_REFUSED, "1");
-  return r;
-}
-
-/**
- * A request's body as bytes for app code, capped at LIMITS.requestBytes (undefined above it, once the rest is read:
- * workers/cloud/platform/bodies.ts; null without a body). Never forward the stream itself: a Worker can't read its request once it has
- * answered, so a body the app leaves unread (Statewire's 423 to a stale /frames lease) fails the runtime's pump after
- * the response ("Can't read from request stream after response has been sent."). Read in full first, nothing is left
- * to pump.
- */
-async function bodyBytes(request: Request): Promise<BodyInit | null | undefined> {
-  if (request.body === null) return null;
-  return await readRequestCapped(request, LIMITS.requestBytes);
-}
 
 /** A LiveWorker reads its feeds on a request at most this often (in memory; the store's poll is the rest). */
 const FEED_MEMO_MS = 60_000;
@@ -267,65 +243,6 @@ type InviteRecords = Record<string, { role: GrantRole; at: number; expiresAt: nu
 
 /** What a file's grant store answers an agent's token request (AppRunner platformAgentRedeem, platformAgentRefresh). */
 type AgentTokens = { user: string; role: Role; via: OAuthVia; resource: string; refresh: string };
-
-/** The answer to a write over the storage quota (sealCtx) that the app didn't catch: the platform's code. Undefined for another error. */
-function storageFull(e: unknown): Response | undefined {
-  const message = e instanceof Error ? e.message : String(e);
-  if (message.startsWith("guest-fast: ")) return fail("guest-fast", message.slice("guest-fast: ".length), 429);
-  return message.startsWith("storage-full: ") ? fail("storage-full", message.slice("storage-full: ".length), 507) : undefined;
-}
-
-/** Whether a path inside a file is under its MCP server's segment, /mcp, in any case or percent-encoding. */
-function isMcpPath(path: string): boolean {
-  const first = path.split("/")[1] ?? "";
-  try {
-    return decodeURIComponent(first).toLowerCase() === "mcp";
-  } catch {
-    return false;
-  }
-}
-
-/** The most calls deep one file's call to another of its app goes (Call.from). */
-const FILE_CALL_DEPTH = 3;
-
-/**
- * Why a call from another file of the app (Call.from) is refused, or undefined: it reaches this file's fetch() alone,
- * never the platform's calls, its MCP server or a WebSocket, and goes at most FILE_CALL_DEPTH calls deep without
- * coming back to a file it already passed through (`self`, this file's LiveWorker id).
- */
-function fromRefused(from: NonNullable<Call["from"]>, self: string, target: InstanceTarget, request: Request): Response | undefined {
-  const { file, chain, depth } = from;
-  if (!parseLiveWorkerId(file) || !Array.isArray(chain) || !Number.isInteger(depth) || depth < 1 || chain.length !== depth - 1 || !chain.every((f) => parseLiveWorkerId(f))) {
-    return fail("bad-call", "Malformed call from a file.", 400);
-  }
-  if (target.call !== undefined || isMcpPath(target.path) || request.headers.get("upgrade")?.toLowerCase() === "websocket") {
-    return fail("file-fetch-only", "A file's call to another file reaches only its fetch(), without a WebSocket.", 403);
-  }
-  if (depth > FILE_CALL_DEPTH) return fail("file-depth", `A file's calls to other files go at most ${FILE_CALL_DEPTH} deep.`, 409);
-  if (file === self || chain.includes(self)) return fail("file-loop", "This call came back to a file it already passed through.", 409);
-}
-
-/**
- * The app's own answer as it leaves its facet: no x-alto-* header of its own. Those are the platform's to set (the
- * role, an agent's refusal, a reset the edge retries, the AI prompt), and the runner sets its own after this. A
- * WebSocket's 101 keeps its socket.
- */
-function appAnswer(res: Response): Response {
-  if (![...res.headers.keys()].some((k) => isPlatformHeader(k))) return res;
-  if (res.status !== 101) return withoutPlatformHeaders(res);
-  const headers = new Headers(res.headers);
-  for (const k of [...headers.keys()]) if (isPlatformHeader(k)) headers.delete(k);
-  return new Response(null, { status: 101, headers, webSocket: res.webSocket });
-}
-
-/** `res` with ROLE_HEADER saying `role`, never what the app set. A WebSocket's 101 passes as it is: a page can't read it. */
-function withRole(res: Response, role: Role | null): Response {
-  if (res.status === 101) return res;
-  const out = new Response(res.body, res);
-  out.headers.delete(ROLE_HEADER);
-  if (role) out.headers.set(ROLE_HEADER, role);
-  return out;
-}
 
 /** A call as #answer passes it on: its app mapped to the DID the file's data is kept under (did-alias.ts). */
 type KeptCall = Call & { app: StorageDid };
