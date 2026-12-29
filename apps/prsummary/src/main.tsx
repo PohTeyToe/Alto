@@ -109,8 +109,6 @@ function SummaryView({ s, onAgain, busy, unsaved, onSave }: { s: Saved; onAgain?
 function App({ store }: { store: Store }) {
   // Whether this person may keep and remove summaries: on a host, as their role says while the page is open.
   const canWrite = useCanWrite(store.worker);
-  // Alto has no GitHub for this app: Connect GitHub shows above the form.
-  const [connect, setConnect] = useState(false);
   const [saved, setSaved] = useState<Saved[]>([]);
   const [read, setRead] = useState(false);
   // What this browser kept from before the file moved to a host goes into it, into the person's own file only.
@@ -120,7 +118,10 @@ function App({ store }: { store: Store }) {
   const [shown, setShown] = useState<string>();
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState<string>();
-  const [problem, setProblem] = useState<string>();
+  // How the last try ended, when not with a summary: in words, or with no GitHub in Alto for this app ("connect": Connect
+  // GitHub shows above the form). One state, so the two never show together.
+  const [ended, setEnded] = useState<{ words: string } | "connect">();
+  const setProblem = (words: string | undefined) => setEnded(words === undefined ? undefined : { words });
   const [unsaved, setUnsaved] = useState<Unsaved>();
   const abort = useRef<AbortController>(undefined);
 
@@ -166,13 +167,11 @@ function App({ store }: { store: Store }) {
     // Through Alto's GitHub alone. With none to offer, Connect GitHub shows (and Alto's own notice).
     const read = async () => {
       try {
-        const pr = await fetchPr(ref, ALTO_TOKEN, signal);
-        setConnect(false);
-        return pr;
+        return await fetchPr(ref, ALTO_TOKEN, signal);
       } catch (e) {
         signal.throwIfAborted();
         if (!isUnavailable(e)) throw e;
-        setConnect(true);
+        setEnded("connect");
         return;
       }
     };
@@ -218,7 +217,7 @@ function App({ store }: { store: Store }) {
 
   const body: ReactNode = (
       <>
-        {connect && <ConnectGithub onCancel={() => setConnect(false)} />}
+        {ended === "connect" && <ConnectGithub onCancel={() => setEnded(undefined)} />}
         {canWrite ? (
           <form onSubmit={submit} className="mx-auto flex max-w-3xl gap-2" aria-label="Summarize a pull request">
             <input aria-label="Pull request" placeholder="https://github.com/owner/repo/pull/123" value={input} onChange={(e) => setInput(e.target.value)} className={INPUT} />
@@ -229,7 +228,7 @@ function App({ store }: { store: Store }) {
         ) : (
           <p className="mx-auto max-w-3xl text-[13.5px] text-muted-foreground">View only</p>
         )}
-        {problem && <p className="mx-auto mt-4 max-w-3xl rounded-md border border-rose-500/20 bg-rose-500/5 px-3 py-2 text-[13px] text-rose-700 dark:text-rose-300">{problem}</p>}
+        {ended && ended !== "connect" && <p className="mx-auto mt-4 max-w-3xl rounded-md border border-rose-500/20 bg-rose-500/5 px-3 py-2 text-[13px] text-rose-700 dark:text-rose-300">{ended.words}</p>}
         {busy && (
           <section className="mx-auto mt-6 max-w-3xl rounded-lg border border-border bg-card px-4 py-3" aria-label="Progress">
             <div className="flex items-center gap-3 text-[13.5px]">
