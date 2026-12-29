@@ -8,6 +8,9 @@ export function cors(): Record<string, string> {
   return { "access-control-allow-origin": "*", "access-control-expose-headers": "*" };
 }
 
+export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...cors(), ...headers } });
+export const fail = (status: number, error: string, message: string, extra: Record<string, unknown> = {}) => json({ error, message, ...extra }, status);
+
 /** A body up to `max` bytes as text, or undefined past it. */
 export async function readCapped(source: Request | Response, max: number): Promise<string | undefined> {
   const bytes = await readBytes(source, max);

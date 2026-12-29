@@ -30,7 +30,7 @@ import {
   type FilesOptions,
 } from "./files.ts";
 import { FileError } from "./file-database.ts";
-import { atOrigin, cors, preflight, readBytes, withCors } from "./http.ts";
+import { atOrigin, cors, fail, json, preflight, readBytes, withCors } from "./http.ts";
 import {
   APP_HEADER,
   BLOB_LIMITS,
@@ -342,9 +342,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (res.headers.get(REFUSAL_HEADER) === CAPACITY_REFUSAL) return { why: `all ${maxBoxes} box slots are in use (--max-boxes).`, busy: true };
     return { ...detail, why: message ?? `its box answered ${res.status}.` };
   }
-
-  const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...cors(), ...headers } });
-  const fail = (status: number, error: string, message: string, extra: Record<string, unknown> = {}) => json({ error, message, ...extra }, status);
 
   const entry = (f: FileRow) => ({
     id: f.id,
