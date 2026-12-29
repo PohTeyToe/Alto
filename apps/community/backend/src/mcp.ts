@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { tool, toolResult, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { sessionOf, type McpCommands } from "../../../shared/mcp";
-import { AGENT_RULES, HAPPENED, LIMITS, STREAM_SIZE, type Message, type Thread } from "../../shared/community";
+import { AGENT_RULES, happened, LIMITS, STREAM_SIZE, type Message, type Thread } from "../../shared/community";
 import { copyOf } from "./copy";
 import type { Commands, CommunityDeps } from "./host";
 import { reject } from "./validate";
@@ -35,7 +35,7 @@ export function useCommunityMcp({ file, state, reaches, agentOf, within, sibling
     author: m.authorKind === "system" ? "Community" : nameOf(m.author),
     authorId: m.author,
     ...(m.authorKind === "agent" ? { agent: true } : {}),
-    text: m.deleted ? "(deleted)" : m.authorKind === "system" ? `${nameOf(m.author)} ${HAPPENED[m.text] ?? m.text}.` : m.text,
+    text: m.deleted ? "(deleted)" : m.authorKind === "system" ? `${nameOf(m.author)} ${happened(m.text)}.` : m.text,
     at: m.at,
     ...(m.editedAt ? { editedAt: m.editedAt } : {}),
     ...(m.replyTo ? { replyTo: m.replyTo } : {}),

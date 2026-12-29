@@ -54,7 +54,7 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { getStateHost, readFilter, useOnConnect, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { sessionOf, type Heard } from "../../../shared/mcp";
-import { channelName, siblings as inOrder, STREAM_PROTOCOL, STREAM_SIZE, type Agent, type Channel, type Message, type Saw, type State, type Stream, type Thread } from "../../shared/community";
+import { channelName, siblings as inOrder, STREAM_PROTOCOL, STREAM_SIZE, type Agent, type Channel, type Message, type Rank, type Saw, type State, type Stream, type SystemLine, type Thread } from "../../shared/community";
 import type { CopyPart } from "../../shared/copy-format";
 import { adminCommands } from "./admin";
 import { channelCommands } from "./channels";
@@ -64,7 +64,6 @@ import { messageCommands } from "./messages";
 import { Store, type AccessEvent, type Person } from "./store";
 import { reject } from "./validate";
 
-export type { State };
 export type ChannelSettings = { topic?: string; adminsOnly?: boolean; slow?: number; tags?: string[] };
 export type Commands = {
   me(): { id: string; now: number };
@@ -151,12 +150,9 @@ export interface CommunityDeps {
   relast: (c: Channel) => void;
   siblings: (category: string | null) => Channel[];
   refresh: () => Promise<unknown>;
-  line: (user: string, what: "joined" | "left" | "removed", at: number) => void;
+  line: (user: string, what: Exclude<SystemLine, "imported">, at: number) => void;
   orderOf: (id: unknown, stream: string, what: string) => number;
 }
-
-/** What a caller is in the community: by their Alto role, and the file's admin list for an editor. */
-export type Rank = "owner" | "admin" | "member" | "guest";
 
 const CommunityHost = resource((file: CommunityFile) => {
   const [state] = useStatewireState<State>(() => file.store.state());
@@ -302,7 +298,7 @@ const CommunityHost = resource((file: CommunityFile) => {
       () => {},
     );
   /** A line in the welcome channel: someone joined, left or was removed. */
-  const line = (user: string, what: "joined" | "left" | "removed", at: number) => {
+  const line = (user: string, what: Exclude<SystemLine, "imported">, at: number) => {
     const c = state.channels.find((ch) => ch.id === state.community.welcome) ?? state.channels[0];
     if (!c) return;
     file.store.addMessage({ id: `${what}-${user.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16)}-${at}`, channel: c.id, authorKind: "system", author: user, text: what, at });

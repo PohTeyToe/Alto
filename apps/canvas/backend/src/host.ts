@@ -25,7 +25,6 @@ import { addItems, changeItems, FAR, itemOf, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, 
 import { brief, canvasMcpTools, ITEM, MCP_INSTRUCTIONS, tipOf } from "./mcp";
 import type { Store } from "./store";
 
-export type { State };
 export type Commands = {
   add(items: Item[]): { ids: string[] };
   /** `below`: the items with the first words of whoever wrote them, and somebody else's above them by now (alto-ui/shared-draft). */

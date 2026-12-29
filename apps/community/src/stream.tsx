@@ -6,7 +6,7 @@ import { type LiveWorker } from "@alto-os/sdk";
 import { Fold, ShimmerText } from "alto-ui/kit";
 import { useFoot } from "alto-ui/use-foot";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HAPPENED, type Agent, type Member, type Message, type State, type Thread } from "../shared/community";
+import { happened, type Agent, type Member, type Message, type State, type Thread } from "../shared/community";
 import { answering } from "./agents";
 import { Composer, type Pending, type Place } from "./composer";
 import { MessageFiles, type Upload } from "./files";
@@ -333,7 +333,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
                   )}
                   {m.authorKind === "system" ? (
                     <li data-n={m.n} data-id={m.id} className="system-line">
-                      <span>{`${nameOf(m.author)} ${HAPPENED[m.text] ?? m.text}.`}</span>
+                      <span>{`${nameOf(m.author)} ${happened(m.text)}.`}</span>
                       <time>{when(m.at)}</time>
                     </li>
                   ) : (
