@@ -3,7 +3,7 @@
 // folder of the person's own is dragged into another, or out to the top.
 import { lazy, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { byName, moveTargets } from "alto-ui/files";
-import { folderPicture } from "alto-ui/folder";
+import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { SidebarFolder, SidebarItem, SidebarNote } from "alto-ui/kit/sidebar";
 import { IconButton } from "../../components/button";
 import { LazyPart } from "../../components/error-boundary";
@@ -18,7 +18,7 @@ import { folderPin, setPinned, usePinned } from "../../lib/pinned";
 import { failed } from "../../lib/say";
 import { More } from "./row-more";
 
-const RenameDialog = lazy(() => import("../../components/rename-dialog").then((m) => ({ default: m.RenameDialog })));
+const FolderDialog = lazy(() => import("../../components/folder-dialog").then((m) => ({ default: m.FolderDialog })));
 
 /** How many files a folder shows until all are asked for. */
 const FILES = 30;
@@ -30,12 +30,12 @@ const TOP = "";
 export const folderKey = (d: Pick<HostFolder, "host" | "id">) => folderPin(d.host, d.id);
 
 /** A folder's picture, whose front tips toward you, on its lower edge, while the folder is open. */
-const FolderPicture = ({ color, open }: { color?: string; open: boolean }) => (
+const FolderPicture = ({ look, open }: { look: FolderLook; open: boolean }) => (
   <span className="grid *:[grid-area:1/1]">
-    <img src={folderPicture({ color }, "back")} alt="" width={16} height={16} draggable={false} />
+    <img src={folderPicture(look, "back")} alt="" width={16} height={16} draggable={false} />
     <img
       className={`origin-[50%_88%] motion-safe:[transition:transform_200ms_var(--kit-ease)] ${open ? "[transform:skewX(-18deg)_scaleY(0.74)]" : ""}`}
-      src={folderPicture({ color }, "front")}
+      src={folderPicture(look, "front", true)}
       alt=""
       width={16}
       height={16}
@@ -60,16 +60,16 @@ export function MoveTo({ folders, at = TOP, except, onPick }: { folders: readonl
   );
 }
 
-/** New folder and a folder's Rename: `ask` opens the dialog, for a folder or for a new one in `parent`, and `dialog` is where it is drawn. `made`: a folder was made in this one. */
-export function useFolderName(made: (parent: string) => void) {
+/** New folder and a folder's Edit: `ask` opens the dialog, for a folder or for a new one in `parent`, and `dialog` is where it is drawn. `made`: a folder was made in this one. */
+export function useFolderAsk(folders: readonly HostFolder[], made: (parent: string) => void) {
   const [asked, ask] = useState<{ folder?: HostFolder; parent: string }>();
-  const name = (name: string) =>
-    asked!.folder ? changeFolder({ op: "folder", id: asked!.folder.id, name }) : changeFolder({ op: "mkdir", name, parent: asked!.parent }).then(() => made(asked!.parent));
+  const save = (name: string, look: FolderLook) =>
+    asked!.folder ? changeFolder({ op: "folder", id: asked!.folder.id, name, ...look }) : changeFolder({ op: "mkdir", name, parent: asked!.parent, ...look }).then(() => made(asked!.parent));
   return {
     ask,
     dialog: asked && (
       <LazyPart onFail={() => ask(undefined)}>
-        <RenameDialog folder name={asked.folder?.name ?? ""} onClose={() => ask(undefined)} onRename={(to) => void name(to).catch(failed)} />
+        <FolderDialog folder={asked.folder} parent={folders.find((d) => d.host === CLOUD && d.id === asked.parent)?.name} onClose={() => ask(undefined)} onSave={save} />
       </LazyPart>
     ),
   };
@@ -88,11 +88,11 @@ interface Tree {
   row: (file: HomeFile, drag?: string) => ReactNode;
   onNewFile: (folder: string) => void;
   onNewFolder: (parent: string) => void;
-  onRename: (folder: HostFolder) => void;
+  onEdit: (folder: HostFolder) => void;
   onShow: (folder: HostFolder) => void;
 }
 
-export function FileTree({ files, folders, coming, sort, changed, open, onOpen, row, onNewFile, onNewFolder, onRename, onShow }: Tree) {
+export function FileTree({ files, folders, coming, sort, changed, open, onOpen, row, onNewFile, onNewFolder, onEdit, onShow }: Tree) {
   const pins = usePinned();
   /** What is in each folder, by its key, and at the top: also what is in one its host doesn't list, such as someone else's. */
   const inside = useMemo(() => {
@@ -153,7 +153,7 @@ export function FileTree({ files, folders, coming, sort, changed, open, onOpen, 
         key={key}
         id={key}
         label={d.name}
-        media={<FolderPicture color={d.color} open={open.includes(key)} />}
+        media={<FolderPicture look={d} open={open.includes(key)} />}
         open={open.includes(key)}
         over={over === key}
         onFold={() => onOpen(key, !open.includes(key))}
@@ -173,8 +173,8 @@ export function FileTree({ files, folders, coming, sort, changed, open, onOpen, 
               {own && (
                 <>
                   <MenuSeparator />
-                  <MenuItem icon="pencil-edit-02" onClick={() => onRename(d)}>
-                    Rename
+                  <MenuItem icon="pencil-edit-02" onClick={() => onEdit(d)}>
+                    Edit…
                   </MenuItem>
                   <MoveTo folders={folders} at={d.parent} except={d.id} onPick={(parent) => void changeFolder({ op: "folder", id: d.id, parent }).catch(failed)} />
                   <MenuSeparator />
@@ -242,9 +242,9 @@ function Files({ files, row }: { files: readonly HomeFile[]; row: (file: HomeFil
   return (
     <>
       {(all ? files : files.slice(0, FILES)).map(row)}
-      {files.length > FILES && (
-        <SidebarItem media={<Icon name="more-horizontal" />} unfolded={all} onClick={() => setAll(!all)}>
-          {all ? "Show less" : `Show ${files.length - FILES} more`}
+      {!all && files.length > FILES && (
+        <SidebarItem media={<Icon name="more-horizontal" />} onClick={() => setAll(true)}>
+          Show {files.length - FILES} more
         </SidebarItem>
       )}
     </>

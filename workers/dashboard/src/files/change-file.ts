@@ -1,5 +1,6 @@
 // What the shell's own pages do to a file from its menu (a start page's card, the sidebar's row): rename, move,
 // delete or share it, as the Files app does (files/library.ts).
+import type { FolderLook } from "alto-ui/folder";
 import { CLOUD } from "../lib/live-workers/model";
 import { createAnyFile } from "./picker/picker";
 import { driveChange } from "./listing/cloud-cache";
@@ -29,9 +30,9 @@ export const dropFolder = (id: string) =>
     if (!(e instanceof CloudError && e.code === "cancelled")) throw e;
   });
 
-/** One change to the person's folders in the cloud: a new one, or another name or place for one. Every list is read again. */
-export async function changeFolder(op: { op: "mkdir"; name: string; parent: string } | { op: "folder"; id: string; name?: string; parent?: string }) {
-  const { folder } = await driveChange(op);
+/** One change to the person's folders in the cloud: a new one, or another name, look or place for one. Every list is read again. */
+export async function changeFolder(op: ({ op: "mkdir"; name: string; parent: string } | { op: "folder"; id: string; name?: string; parent?: string }) & FolderLook) {
+  const { folder } = await driveChange({ ...op });
   notifyLiveFilesChanged();
   return folder;
 }

@@ -73,6 +73,8 @@
     "./kit/bg": "./src/kit/bg.tsx",
     "./kit/bg-choice": "./src/kit/bg-choice.tsx",
     "./kit/bg-colors": "./src/kit/bg-colors.ts",
+    "./kit/folder-look": "./src/kit/folder-look.tsx",
+    "./kit/folder-look.css": "./src/kit/folder-look.css",
     "./kit/fold": "./src/kit/fold.tsx",
     "./kit/like-button": "./src/kit/like-button.tsx",
     "./kit/like-button.css": "./src/kit/like-button.css",

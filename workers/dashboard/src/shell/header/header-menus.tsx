@@ -18,7 +18,6 @@ import { Avatar, initials } from "../../components/avatar";
 import { Menu, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../components/menu";
 import { useHelp, type HelpRow } from "../../components/help";
 import { Icon } from "../../components/icon";
-import { Notices } from "../notices/notices";
 import { Usage } from "../../account/usage/usage";
 import { myHandle } from "../../account/identity/profile";
 
@@ -33,7 +32,7 @@ export const GuestFigure = ({ size = 20 }: { size?: number }) => (
  * The person, in the bottom left corner of the shell's own pages (layout.tsx), across from the assistant's face and as
  * high; a new tab's page has it itself (shell/tabs/new-tab-pane.tsx). The first signed-in account's face or
  * letters and its name, or a guest's figure and the words Sign in, in a pill as the Pages app's faces and Share are (apps/pages/src/styles.css .pill.share), level with the face's middle. It opens Alto's menu over it,
- * which for a guest begins with Sign in. What is left of their usage (account/usage/usage.tsx) and their notifications (notices.tsx) are beside it. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button. `className`: its place, on itself, so that nothing of it is in the way while `away`.
+ * which for a guest begins with Sign in. What is left of their usage (account/usage/usage.tsx) is beside it. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button. `className`: its place, on itself, so that nothing of it is in the way while `away`.
  */
 export function AccountButton({ away, onHome, className }: { away: boolean; onHome: boolean; className: string }) {
   const { accounts, cloud } = useAccounts();
@@ -62,7 +61,6 @@ export function AccountButton({ away, onHome, className }: { away: boolean; onHo
         <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{guest ? "Sign in" : who}</span>
       </button>
       {!away && <Usage />}
-      {!away && <Notices />}
       {open && !away && <AltoMenu anchor={button.current} side="top" align="start" onClose={() => setOpen(false)} help={help.actions} />}
       {help.video}
     </div>

@@ -3,9 +3,10 @@
 // anywhere (files/create.ts newOf), a draft for an app whose files start as one.
 import { useId, useState } from "react";
 import { Button } from "../../components/button";
+import { ChoiceField, field, fieldLabel as label } from "../../components/choice-field";
 import { HostIcon } from "../../components/glyph";
 import { Icon } from "../../components/icon";
-import { Menu, MenuItem } from "../../components/menu";
+import { MenuItem } from "../../components/menu";
 import type { InstalledApp } from "../records/model";
 import { startsAsDraft } from "../../files/drafts/drafts";
 import type { NewFileAt } from "../../files/create";
@@ -14,17 +15,12 @@ import { CLOUD } from "../../lib/live-workers/model";
 import { lastPlace } from "../../files/picker/picker";
 import { DEVICE, hostInSentence, hostLabel } from "../../files/location";
 
-const label = "text-ui leading-ui text-kit-ink-2";
-/** The kit's field (packages/ui/src/kit/kit.css .field). Larger words for a finger, or an iPhone enlarges the page around it. */
-const field = "flex items-center gap-2 w-full h-8 min-w-0 m-0 py-0 px-[9px] border-0 rounded-[10px] bg-kit-surface text-kit-ink text-ui leading-ui [font-family:inherit] font-normal text-left outline-none [box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--fg)_12%,transparent)] pointer-coarse:text-[length:16px]";
-
 /** `hosts`: where it can be kept, the likeliest first; this device alone for an app that keeps none elsewhere. */
 export function NewFilePanel({ app, hosts, folders, busy, onMake }: { app: InstalledApp; hosts: string[]; folders: { id: string; path: string }[]; busy: boolean; onMake: (at: NewFileAt) => void }) {
   const group = useId();
   const [name, setName] = useState("");
   const [host, setHost] = useState(() => (app.placement === "server" ? hosts.find(isServerHost) : undefined) ?? hosts[0]!);
   const [picked, setFolder] = useState(() => lastPlace(app.bundleId)?.folder ?? "");
-  const [menu, setMenu] = useState<HTMLElement | null>(null);
   // The last one may be gone since.
   const folder = folders.find((f) => f.id === picked);
   // Only the cloud and this device name a file as it is made; another host names it after its app.
@@ -64,26 +60,16 @@ export function NewFilePanel({ app, hosts, folders, busy, onMake }: { app: Insta
         </p>
       )}
       {host === CLOUD && folders.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <span id={`${group}-folder`} className={label}>Folder</span>
-          <button type="button" className={`${field} cursor-pointer [&:is(:hover,:focus-visible,[aria-expanded='true'])]:bg-kit-hover`} aria-labelledby={`${group}-folder ${group}-at`} aria-haspopup="menu" aria-expanded={!!menu} onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
-            <Icon name="folder-01" size={16} />
-            <span id={`${group}-at`} className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{folder?.path ?? "Top of your files"}</span>
-            <Icon name="arrow-down-01" size={14} />
-          </button>
-          {menu && (
-            <Menu label="Folder" anchor={menu} align="start" onClose={() => setMenu(null)}>
-              <MenuItem checked={!folder} onClick={() => setFolder("")}>
-                Top of your files
-              </MenuItem>
-              {folders.map((f) => (
-                <MenuItem key={f.id} checked={f === folder} onClick={() => setFolder(f.id)}>
-                  {f.path}
-                </MenuItem>
-              ))}
-            </Menu>
-          )}
-        </div>
+        <ChoiceField label="Folder" media={<Icon name="folder-01" size={16} />} text={folder?.path ?? "Top of your files"}>
+          <MenuItem checked={!folder} onClick={() => setFolder("")}>
+            Top of your files
+          </MenuItem>
+          {folders.map((f) => (
+            <MenuItem key={f.id} checked={f === folder} onClick={() => setFolder(f.id)}>
+              {f.path}
+            </MenuItem>
+          ))}
+        </ChoiceField>
       )}
       {app.placement === "server" && !isServerHost(host) && (
         <p className={`m-0 ${label}`}>

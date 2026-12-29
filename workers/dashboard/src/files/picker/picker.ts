@@ -232,13 +232,6 @@ export async function saveFile(
   return { name: saved.name ?? name ?? app.name, folder: saved.folder ?? "" };
 }
 
-/** New folder in the dialog: a folder in the cloud in `parent` ("" the top), under a free name ("untitled folder 2"). */
-export async function newCloudFolder(name: string, parent: string): Promise<CloudFolder> {
-  const { folder } = await driveChange({ op: "mkdir", name, parent });
-  if (!folder) throw new CloudError("error", "The folder wasn't made.");
-  return folder;
-}
-
 /** Where in a host the dialog is: `folder` "" is its top. */
 export interface Place {
   host: string;

@@ -148,7 +148,7 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
     sessions.map((s) => ({ key: `session:${s.id}`, group: "Agents", name: s.name, meta: "An agent session.", does: "Open", icon: "robot-01", open: async () => ({ path: `/agents/${s.id}` }) })),
     // Trash is the Alto cloud's: its page (pages/trash.tsx).
     signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", open: async () => ({ path: "/trash" }) }] : [],
-    typed ? (loaded?.folders ?? []).map((d): Hit => ({ key: `folder:${d.host}:${d.id}`, group: "Folders", name: d.name, get meta() { return `A folder on ${place(d.host, d.parent)}.`; }, does: "Open", icon: { name: d.name, icon: folderPicture({ color: d.color }), appKey: d.id }, open: async () => tabOf(await openBrowse(browseAt(d.host, d.id))) })) : [],
+    typed ? (loaded?.folders ?? []).map((d): Hit => ({ key: `folder:${d.host}:${d.id}`, group: "Folders", name: d.name, get meta() { return `A folder on ${place(d.host, d.parent)}.`; }, does: "Open", icon: { name: d.name, icon: folderPicture(d, undefined, true), appKey: d.id }, open: async () => tabOf(await openBrowse(browseAt(d.host, d.id))) })) : [],
     files,
   ];
   // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match

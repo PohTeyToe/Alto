@@ -1,6 +1,6 @@
 import { Notification01Icon } from "@hugeicons/core-free-icons";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
-import { lazy, useEffect } from "react";
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAccount } from "../../account/session";
 import { sawUpdate } from "../../lib/pwa";
 import { useUpdate } from "../../apps/updates/update";
@@ -32,8 +32,8 @@ function useLookedAt(shown: boolean, waits: boolean) {
 
 /**
  * The notifications' button: the kit's icon button that has something new (alto-ui/kit/controls.css .ib.is-fresh), blue
- * with a dot, beside the person's name in the sidebar's foot (nav-sidebar.tsx) and in the pages' corner (header-menus.tsx
- * AccountButton). A press shows them in the corner over it (NoticesCorner), and the next puts them away.
+ * with a dot, at the right of Search wherever that is (layout.tsx searchButton). A press shows them under it (NoticesCorner), and
+ * the next puts them away.
  */
 export function Notices() {
   const { any, fresh } = useAll();
@@ -47,7 +47,8 @@ export function Notices() {
       trigger={
         <button
           type="button"
-          className={`notices-button ib border-0 p-0 outline-none ${fresh > 0 ? "is-on is-fresh" : "bg-transparent text-kit-ink-2 hover:text-kit-ink"}`}
+          // A finger has a little around it to press.
+          className={`notices-button ib relative pointer-coarse:before:absolute pointer-coarse:before:-inset-1 pointer-coarse:before:content-[''] border-0 p-0 outline-none ${fresh > 0 ? "is-on is-fresh" : "bg-transparent text-(color:--bar-icon)!"}`}
           aria-label={label}
           aria-expanded={open}
           data-open={open || undefined}
@@ -64,20 +65,33 @@ export function Notices() {
   );
 }
 
-/** The notifications loose in the page's bottom left corner, over the button that shows them. They stay as the person goes on in the page, until the button or Escape puts them away, or the last is dismissed. */
+/** The button that is in reach. */
+const button = () => [...document.querySelectorAll<HTMLElement>(".notices-button:not([inert] *)")].find((b) => b.checkVisibility({ visibilityProperty: true }));
+
+/** The notifications loose over the page, under the button that shows them. They stay as the person goes on in the page, until the button or Escape puts them away, or the last is dismissed. */
 export function NoticesCorner() {
   const { any, notes, update } = useAll();
   const open = useNoticesOpen() && any;
   useLookedAt(open, !!update);
+  /** Where the button is as they come, and there they stay, also once it goes: its sidebar shut, or an app over a phone's page. */
+  const [at, setAt] = useState<{ top: number; left: number }>();
+  const pile = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const its = open && button()?.getBoundingClientRect();
+    // Their end is at the button's, and all of them in the window.
+    if (its) setAt({ top: its.bottom + 8, left: Math.max(8, its.right - pile.current!.offsetWidth) });
+  }, [open]);
   if (!open) return null;
   const close = () => {
     closeNotices();
-    document.querySelector<HTMLElement>(".notices-button:not([inert] *)")?.focus({ preventScroll: true });
+    button()?.focus({ preventScroll: true });
   };
   return (
     <section
+      ref={pile}
       aria-label="Notifications"
-      className="notices fixed z-40 left-[calc(8px_+_var(--safe-left))] bottom-[calc(62px_+_var(--safe-bottom))] w-[min(340px,100vw_-_16px)] text-ink text-ui leading-ui motion-safe:[transition:opacity_150ms_var(--kit-ease),translate_150ms_var(--kit-ease)] motion-safe:starting:opacity-0 motion-safe:starting:translate-y-1"
+      style={at}
+      className="notices fixed z-40 w-[min(340px,100vw_-_16px)] text-ink text-ui leading-ui motion-safe:[transition:opacity_150ms_var(--kit-ease),translate_150ms_var(--kit-ease)] motion-safe:starting:opacity-0 motion-safe:starting:-translate-y-1"
       onKeyDown={(e) => e.key === "Escape" && close()}
     >
       <LazyPart>

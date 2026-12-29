@@ -23,7 +23,7 @@ import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { readTools, canSay, customLimitText, askFor, onSaid, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
 import { addsLocations, allAnswered, appsOf, ASKS, awaited, backTo, byTab, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, namesakes, ofKind, othersComing, filters, entrySearch, folderId, gathers, hostLabel, inOrder, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashSearch, trashUnread, unlisted, unlistedOf, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
-import { LookFields, LookPicture } from "./look";
+import { LookFields, LookPicture } from "alto-ui/kit/folder-look";
 import { Side, SideTabs } from "./side";
 import { Picture } from "alto-ui/app-info";
 import { BrowseContext, filterOn, kindOnly, KindTabs, COLUMNS, DRAG, dragged, NewItems, PAGE_SIZES, Pane, placeIcon, ShowItems, TableFoot, useBrowse, WIDE, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";

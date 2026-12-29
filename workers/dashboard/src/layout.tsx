@@ -37,7 +37,7 @@ import { AccountButton } from "./shell/header/header-menus";
 import { TipsBar } from "./components/help";
 import { SkeletonWait } from "./components/skeleton-reveal";
 import { AddMenu, useNewApp } from "./apps/new-app";
-import { NoticesCorner } from "./shell/notices/notices";
+import { Notices, NoticesCorner } from "./shell/notices/notices";
 import { OPEN_SETTINGS, SETTINGS_KEY, openSettings } from "./shell/settings/open";
 import type { SettingsPane } from "./shell/settings/panes";
 import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_FORK, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./shell/shell-actions";
@@ -108,7 +108,7 @@ const NATIVE_BAR = /\bAltoAgents\//.test(navigator.userAgent);
 
 /** The room the sidebar's toggle, Back, Forward and Home take before the tabs while the sidebar is shut, or on the page while the header is put away too, in px: the four, and 6 after them; and what Search takes among them then. */
 const NAV_ROOM = 178;
-const SEARCH_ROOM = 30;
+const SEARCH_ROOM = 60;
 
 /** The least a page keeps beside More: with less, More lies over it. */
 const PAGE_LEAST = 320;
@@ -431,7 +431,13 @@ export function Layout() {
   const navOnPage = barHides && !allTabs && !nav.open && !(appUnder || side);
   const navRoom = barHides ? NAV_ROOM + SEARCH_ROOM : NAV_ROOM;
   const navAway = barOut && !nav.peek && !navOnPage;
-  const searchButton = <IconButton icon="search-01" label="Search" tip="Search" shortcut="mod+k" aria-haspopup="dialog" onClick={() => setFinding(true)} />;
+  /** Search, and the notifications at its right wherever it is. */
+  const searchButton = (
+    <>
+      <IconButton icon="search-01" label="Search" tip="Search" shortcut="mod+k" aria-haspopup="dialog" onClick={() => setFinding(true)} />
+      <Notices />
+    </>
+  );
   /** There is one new tab at a time. While it is open the button is off, and the keys go to it. In front already, New has nowhere to go. */
   const newTab = () => {
     if (allTabs && tabs.includes(NEW_TAB_ID)) return zoom.current?.leave(NEW_TAB_ID);

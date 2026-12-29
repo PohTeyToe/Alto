@@ -131,7 +131,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     const ofFolder = (d: HostFolder): Thing => ({
       key: folderPin(d.host, d.id),
       name: d.name,
-      picture: <AppIcon name={d.name} icon={folderPicture({ color: d.color })} appKey={d.id} />,
+      picture: <AppIcon name={d.name} icon={folderPicture(d, undefined, true)} appKey={d.id} />,
       open: async () => {
         const tab = await openBrowse(browseAt(d.host, d.id));
         return tab ? { tab } : undefined;

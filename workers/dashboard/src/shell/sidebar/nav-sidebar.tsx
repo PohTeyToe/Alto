@@ -45,7 +45,6 @@ import { Button, IconButton } from "../../components/button";
 import { AltoMenu, GuestFigure } from "../header/header-menus";
 import { usePages } from "../header/header-nav";
 import { HistoryButtons } from "../header/history-buttons";
-import { Notices } from "../notices/notices";
 import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { useAppActs } from "../../apps/catalog/app-acts";
@@ -54,7 +53,7 @@ import { useHelp } from "../../components/help";
 import { Icon, IconSwap } from "../../components/icon";
 import { UnderPanel } from "../../components/panels";
 import { PinItem } from "../../components/pin-button";
-import { FileTree, folderKey, moveFile, MoveTo, useFolderName } from "./file-tree";
+import { FileTree, folderKey, moveFile, MoveTo, useFolderAsk } from "./file-tree";
 import { More } from "./row-more";
 import { AppPicture, FilePicture, IconPicture, PagePicture } from "./row-picture";
 import { Tooltip } from "../../components/tooltip";
@@ -157,7 +156,7 @@ export function NavToggle({ nav: { phone, open, onRest, sheet, toggle } }: { nav
 // A section's chevron shows while the section is folded, and while the pointer is on it or the keys are on its name.
 const quietChevrons = "can-hover:[&_.sidebar-section:not(:hover)>.sidebar-label>[aria-expanded=true]:not(:focus-visible)>svg]:opacity-0 [&_.sidebar-label>button>svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1),opacity_120ms_ease-out]";
 // The kit's sidebar (alto-ui/kit/sidebar.css) in the shell: its type, its hairline, and the shell's own icons and faces at the kit's sizes. A section's button that has its blue dot (a filter is set) shows without the pointer, so the dot is seen.
-const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-name>span]:overflow-visible! [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
+const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-name>span]:overflow-visible! [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-end_button:focus-visible]:outline-none! [&_.sidebar-end_button:focus-visible]:bg-kit-hover [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
 
 /** Whether the sidebar is there, open or floating, or on a phone the menu that is it, for a page that has the person in its corner: its foot has them then. */
 export const NavOpen = createContext(false);
@@ -308,7 +307,7 @@ const appOf = (app: AppSummary, file?: HomeFile): RowPreview => (on) => <AppPict
 const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () => <IconPicture colors={colors}>{icon}</IconPicture>;
 
 /**
- * What is in the panel, laid out as Agentbase's: Alto's name, which goes Home, and Search; New, a new tab, and under it the shell's other pages
+ * What is in the panel, laid out as Agentbase's: Alto's name, which goes Home, Search and the notifications; New, a new tab, and under it the shell's other pages
  * (header-nav.tsx), each lit while that is where the person is; then Pinned, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
  */
 function Places({ search, onHome, onNew, onPage }: { search: ReactNode; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
@@ -373,11 +372,10 @@ function Places({ search, onHome, onNew, onPage }: { search: ReactNode; onHome: 
         </>
       }
       foot={
-        // The person (a guest's Sign in without the arrows a name has, as the page's corner has it), and beside them what is left of their usage, their notifications, and on a Mac Alto for Mac, except in it.
+        // The person (a guest's Sign in without the arrows a name has, as the page's corner has it), and beside them what is left of their usage, and on a Mac Alto for Mac, except in it.
         <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0 [&>.sidebar-account:has(.guest-figure)>svg]:hidden">
           <Person onHome={onHome} />
           <Usage />
-          <Notices />
           <GetMac />
         </div>
       }
@@ -661,7 +659,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
   const [openFolders, setOpenFolders] = useKept<string[]>("alto:open-folders", []);
   const openFolder = (key: string, open: boolean) => setOpenFolders((was) => (was.includes(key) === open ? was : flip(was, key)));
   const allOpen = folders.length > 0 && folders.every((d) => openFolders.includes(folderKey(d)));
-  const naming = useFolderName((parent) => parent && openFolder(folderPin(CLOUD, parent), true));
+  const naming = useFolderAsk(folders, (parent) => parent && openFolder(folderPin(CLOUD, parent), true));
   const signedIn = useAccounts().cloud.status === "signed-in";
   const makeFile = (folder: string) => void newFileIn(folder).then(goFromHere(), failed);
 
@@ -835,13 +833,13 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
           {pinned.map((p) => {
             if ("app" in p) return appRow(p.app);
             if ("folder" in p) {
-              const { host, id, name, color } = p.folder;
+              const { host, id, name } = p.folder;
               const open = () => void openBrowse(browseAt(host, id)).then(goFromHere(), failed);
               return (
                 <SidebarItem
                   key={folderPin(host, id)}
-                  media={<img className="flex-none" src={folderPicture({ color })} alt="" width={16} height={16} draggable={false} />}
-                  preview={iconOf(undefined, <img src={folderPicture({ color })} alt="" width={56} height={56} draggable={false} />)}
+                  media={<img className="flex-none" src={folderPicture(p.folder, undefined, true)} alt="" width={16} height={16} draggable={false} />}
+                  preview={iconOf(undefined, <img src={folderPicture(p.folder)} alt="" width={56} height={56} draggable={false} />)}
                   onClick={open}
                   end={
                     <More name={name}>
@@ -882,7 +880,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
             row={(file, drag) => fileRow(file, false, drag)}
             onNewFile={makeFile}
             onNewFolder={(parent) => naming.ask({ parent })}
-            onRename={(folder) => naming.ask({ folder, parent: folder.parent })}
+            onEdit={(folder) => naming.ask({ folder, parent: folder.parent })}
             onShow={(d) => void openBrowse(browseAt(d.host, d.id)).then(goFromHere(), failed)}
           />
         </Section>
@@ -900,9 +898,9 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
         >
           {ready && own.length === 0 && <p className={hint}>Nothing matches.</p>}
           {ownShown.map(appRows)}
-          {own.length > APPS && (
-            <SidebarItem media={<Icon name="more-horizontal" />} onClick={() => setAppsView({ ...appsView, all: !appsView.all })}>
-              {appsView.all ? "Show less" : `Show ${own.length - APPS} more`}
+          {!appsView.all && own.length > APPS && (
+            <SidebarItem media={<Icon name="more-horizontal" />} onClick={() => setAppsView({ ...appsView, all: true })}>
+              Show {own.length - APPS} more
             </SidebarItem>
           )}
         </Section>

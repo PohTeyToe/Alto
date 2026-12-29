@@ -120,9 +120,9 @@ export function drivePicture(icon?: IconSvgElement): string {
   pictures.set(key, picture);
   return picture;
 }
-/** A folder's picture, as an image's address. Its icon shows from about 32 pixels up: leave it out of a smaller one. `part`: its front alone, or what is behind that, for one that opens. */
-export function folderPicture({ color = "", icon = "" }: FolderLook = {}, part?: "back" | "front"): string {
-  const key = `${color} ${icon} ${part ?? ""}`;
+/** A folder's picture, as an image's address. `part`: its front alone, or what is behind that, for one that opens. `small`: it is under about 32 pixels, where its icon fills the front, in heavier lines. */
+export function folderPicture({ color = "", icon = "" }: FolderLook = {}, part?: "back" | "front", small = false): string {
+  const key = `${color} ${icon} ${part ?? ""} ${small}`;
   const had = pictures.get(key);
   if (had) return had;
   const { tones } = FOLDER_COLORS.find((c) => c.value === color) ?? FOLDER_COLORS[0];
@@ -135,7 +135,7 @@ export function folderPicture({ color = "", icon = "" }: FolderLook = {}, part?:
       : `<path d="M18 66Q18 34 50 34H88Q102 34 112 44L120 52Q130 62 144 62H206Q238 62 238 94V190H18Z" fill="url(#b)"/>` +
         `<rect x="40" y="80" width="176" height="90" rx="18" fill="#fff" opacity="0.92"/>`) +
     (part === "back" ? "" : `<rect x="18" y="102" width="220" height="124" rx="32" fill="url(#f)"/>`) +
-    (mark && part !== "back" ? `<g transform="translate(80 116) scale(4)" color="#fff" fill="none">${drawn(mark.icon)}</g>` : "") +
+    (mark && part !== "back" ? `<g transform="${small ? "translate(62 98) scale(5.5)" : "translate(80 116) scale(4)"}" color="#fff" fill="none">${small ? drawn(mark.icon).replace(/stroke-width="[^"]*"/g, 'stroke-width="2.4"') : drawn(mark.icon)}</g>` : "") +
     `</svg>`;
   const picture = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   pictures.set(key, picture);

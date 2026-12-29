@@ -1,18 +1,19 @@
 // How a folder looks (alto-ui/folder): its color, and an icon on it or none, chosen under a picture of it.
 import { UnavailableIcon } from "@hugeicons/core-free-icons";
-import { FOLDER_COLORS, FOLDER_ICONS, folderPicture, type FolderLook } from "alto-ui/folder";
-import { Icon, Tip } from "alto-ui/kit";
-import { radioKeys } from "alto-ui/keys";
 import { useId, type ReactNode } from "react";
+import { FOLDER_COLORS, FOLDER_ICONS, folderPicture, type FolderLook } from "../folder";
+import { radioKeys } from "../keys";
+import { Icon } from "./icons";
+import { Tip } from "./overlays/tip";
 
 const ICONS = [{ value: "", label: "No icon", icon: UnavailableIcon }, ...FOLDER_ICONS];
 
-/** One of a few, each shown as what it is. A look this Browse doesn't know has none of them chosen. */
+/** One of a few, each shown as what it is. A look not known here has none of them chosen. */
 function Choose<T extends { value: string; label: string }>({ label, className, value, options, onChange, children }: { label: string; className: string; value: string; options: readonly T[]; onChange: (value: string) => void; children: (option: T) => ReactNode }) {
   const id = useId();
   const stop = Math.max(0, options.findIndex((o) => o.value === value));
   return (
-    <div className="panel-named">
+    <div className="look-named">
       <span id={id}>{label}</span>
       <div className={className} role="radiogroup" aria-labelledby={id} onKeyDown={(e) => radioKeys(e, (i) => onChange(options[i]!.value))}>
         {options.map((o, i) => (
