@@ -1,0 +1,30 @@
+/*
+ * A docs page's diagram (doc-pages.ts: `<!-- diagram:<name> -->`, a <figure class="diagram"> with the SVG inline), as
+ * the gallery and Explore's docs both show it. The SVG draws in the page's colours, light and dark: its words in --fg
+ * and --muted, its boxes in --surface, --bg and --border, its keys in --accent. The page sets those; the gallery's are
+ * its own tokens, and Explore maps its own onto them (explore.css .ex-prose .diagram).
+ */
+.diagram {
+  margin: 20px 0;
+}
+.diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.doc-block {
+  display: contents;
+}
+
+/* Keep long lines readable in both readers. Indent only the visual continuations,
+   so a single command still starts at the left edge after each real newline. */
+pre.doc-code, .ex-doc pre.hs-codeblock-pre {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  text-indent: 2ch hanging each-line;
+}
+pre.doc-code[data-language="sh"], .doc-terminal pre.hs-codeblock-pre {
+  word-break: keep-all;
+  text-wrap-style: balance;
+}
