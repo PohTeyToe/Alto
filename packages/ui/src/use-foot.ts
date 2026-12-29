@@ -124,8 +124,14 @@ export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { onKe
     foot.moved(node);
     kept.current?.();
   };
+  // The box may be drawn later than this is first called (a list that starts as a notice), or anew: it is followed from
+  // the render that has it, and the one before it is let go.
+  const followed = useRef<{ node: HTMLElement; end: () => void }>(undefined);
   useEffect(() => {
     const node = box.current;
+    if (node === (followed.current?.node ?? null)) return;
+    followed.current?.end();
+    followed.current = undefined;
     if (!node) return;
     anchor();
     const sizes = new ResizeObserver(keep);
@@ -136,11 +142,9 @@ export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { onKe
     watch();
     const others = new MutationObserver(watch);
     others.observe(node, { childList: true });
-    return () => {
-      sizes.disconnect();
-      others.disconnect();
-    };
-  }, []);
+    followed.current = { node, end: () => (sizes.disconnect(), others.disconnect()) };
+  });
+  useEffect(() => () => (followed.current?.end(), void (followed.current = undefined)), []);
   const settle = (is: boolean) => {
     foot.along = is;
     anchor();
