@@ -10,7 +10,7 @@
 // deletes it: its agent's log first, itself last, so whatever fails is tried again.
 // Its agents' sign-ins and refreshes are the token endpoint's (oauth-routes.ts runnerOf names this object for a
 // session's grants), and its MCP server is AppEntry's to reach, only with a token it checked (x-alto-session-call).
-import { appRunner, keptDid } from "../../did-alias";
+import { appRunner, keptDid } from "../../identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { AgentView } from "../../agents";
 import type { ClientKind, Via } from "../../identity/oauth/oauth";

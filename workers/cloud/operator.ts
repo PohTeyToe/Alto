@@ -26,7 +26,7 @@
 //
 // Never for someone on the team (isMember without the extra members), so a slip can't delete one's own.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./identity/did/did-alias";
 import { fail, json } from "./answers";
 import { log } from "./platform/log";
 import type { Env } from "./platform/config";

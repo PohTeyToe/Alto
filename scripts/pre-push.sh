@@ -4,7 +4,7 @@
 # whose links into the examples app name no page or file it has (apps/examples/scripts/api-coverage.ts --push),
 # whose Alto CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify) or no longer packs, or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
-# where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
+# where the cloud names an app's AppStore or AppRunner other than through workers/cloud/identity/did/did-alias.ts, or casts a DID from
 # a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside ForkFlow.tsx, or changes @alto-os/host's boot messages without a new version, or pastes a kit token's value into the shell's
 # tailwind.css, gives a toast a class toasts.css lacks, or sets the kit's dark tokens apart for a dark device and the
 # shell's dark (scripts/check-kit-tokens.mjs), or writes a Tailwind utility against a template's ${…} where Tailwind
@@ -91,12 +91,12 @@ while read -r _ local_sha remote_ref remote_sha; do
     echo "pre-push: dev port $port is in more than one app: $(echo "$ports" | grep ":$port\$" | cut -d: -f1 | sort -u | tr '\n' ' ')" >&2
     status=1
   done
-  # An app's store and files are named only through workers/cloud/did-alias.ts (appStore, appRunner), so a DID from
+  # An app's store and files are named only through workers/cloud/identity/did/did-alias.ts (appStore, appRunner), so a DID from
   # outside is always mapped to the one a moved app's data is kept under.
-  raw=$(search -nE 'AppStore\.getByName\(|getByName\(instanceName\(' 'workers/cloud/*.ts' ':!workers/cloud/did-alias.ts') || status=1
+  raw=$(search -nE 'AppStore\.getByName\(|getByName\(instanceName\(' 'workers/cloud/*.ts' ':!workers/cloud/identity/did/did-alias.ts') || status=1
   raw=$(printf '%s\n' "$raw" | grep -v 'getByName(STORE_CATALOG)')
   if [ -n "$raw" ]; then
-    echo "pre-push: name an app's AppStore or AppRunner through workers/cloud/did-alias.ts (appStore, appRunner):" >&2
+    echo "pre-push: name an app's AppStore or AppRunner through workers/cloud/identity/did/did-alias.ts (appStore, appRunner):" >&2
     echo "$raw" >&2
     status=1
   fi
@@ -180,9 +180,9 @@ while read -r _ local_sha remote_ref remote_sha; do
     if (early.length) { console.error(`pre-push: the host has not committed these apps\u0027 moves, and their manifests name the new DID already: ${early.join(", ")}. Land it once scripts/committed-apps.mjs has them.`); process.exit(1); }
   ' "$remote_sha" "$local_sha" || status=1
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
-  raw=$(search -nE 'keptDid\((app\)|([^)]*\.did|([^)]*[^)A-Za-z0-9_])?(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest))([^A-Za-z0-9_]|$))' 'workers/cloud/*.ts' ':!workers/cloud/did-alias.ts') || status=1
+  raw=$(search -nE 'keptDid\((app\)|([^)]*\.did|([^)]*[^)A-Za-z0-9_])?(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest))([^A-Za-z0-9_]|$))' 'workers/cloud/*.ts' ':!workers/cloud/identity/did/did-alias.ts') || status=1
   if [ -n "$raw" ]; then
-    echo "pre-push: keptDid is only for a DID read back from storage; map this one with storageDid (workers/cloud/did-alias.ts):" >&2
+    echo "pre-push: keptDid is only for a DID read back from storage; map this one with storageDid (workers/cloud/identity/did/did-alias.ts):" >&2
     echo "$raw" >&2
     status=1
   fi

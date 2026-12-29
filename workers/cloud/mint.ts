@@ -24,7 +24,7 @@
 // Reached from three doors, all in workers/cloud/worker.ts: a CLI on its device login (/api/cloud/cli/mint/…), the Mint app's
 // LiveWorker (env.alto.host.call("mint", …), only for the Mint app), and the public files (/mint/<store>/…: DID
 // documents, feeds, the store's catalog), which the dashboard worker passes on.
-import { appStore, movedTo, storageDid } from "./did-alias";
+import { appStore, movedTo, storageDid } from "./identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../../packages/app-bundle/src/swbn/integrity";
 import { resignedLayout } from "../../packages/app-bundle/src/swbn/sections";

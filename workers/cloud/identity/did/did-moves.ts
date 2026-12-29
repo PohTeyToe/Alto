@@ -47,7 +47,7 @@
 // One object for the host: moves are few, and the committed list is one read.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
-import { setAside } from "../../did-alias";
+import { setAside } from "./did-alias";
 import { MOVE_HOLD_MS } from "./move-times";
 import { countedFrom, firstPartyMove, type KnownHead, type LoggedEntry } from "../../recovery-log";
 import { didFetcher } from "./documents";

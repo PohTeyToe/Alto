@@ -145,7 +145,7 @@ export interface AgentsFile {
 
 /**
  * Every DID a session may keep `app`'s files under: a session names a file's app by the DID its data is kept under
- * (workers/cloud/did-alias.ts storageDid), which for an app that moved is the one it moved from first. So its own, each
+ * (workers/cloud/identity/did/did-alias.ts storageDid), which for an app that moved is the one it moved from first. So its own, each
  * it ran as before (a committed move it followed: movedFrom), and for a first-party app all it has had
  * (app-moves.ts firstPartyDids).
  */

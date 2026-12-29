@@ -1,5 +1,5 @@
 import type { CallBudget, Refusal } from "../ai";
-import { storageDid } from "../did-alias";
+import { storageDid } from "../identity/did/did-alias";
 import type { AiGrant } from "../roles";
 import { NO_KEY_MESSAGE, overLimitMessage, type InsteadAnswers } from "../../dashboard/src/lib/ai-spend";
 

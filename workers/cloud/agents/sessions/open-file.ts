@@ -1,7 +1,7 @@
 import { parseLiveWorkerId, type Role } from "../../../dashboard/src/lib/live-workers/model";
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { aliasFrom } from "./protocol";
-import { appStore, storageDid } from "../../did-alias";
+import { appStore, storageDid } from "../../identity/did/did-alias";
 import { fileAtAddress } from "../../drive";
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };

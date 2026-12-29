@@ -1,6 +1,6 @@
 // AppStore: the Durable Object that keeps the cloud's apps (one per DID): bundle records and code, each app's files,
 // its feed poll, server secrets, uploads in parts, the App Store feed and the catalog cache. Moved out of worker.ts as it was.
-import { appRunner, appStore, didBatch, keptDid, storageDid, setAside } from "./did-alias";
+import { appRunner, appStore, didBatch, keptDid, storageDid, setAside } from "./identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../packages/app-bundle/src/swbn/updates";

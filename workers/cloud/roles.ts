@@ -16,7 +16,7 @@
 // said for this app (AiAccount instead): each call carries that (AI_INSTEAD_HEADER). One the holder refuses for it
 // ("other-provider") is noted, for the shell to ask as the call fails, or once the app is next opened (insteadOf).
 // Alto's built-in AI, which only has Claude, asks the same way before it answers for another provider (builtInRefuses).
-import { appRunner, appStore, storageDid } from "./did-alias";
+import { appRunner, appStore, storageDid } from "./identity/did/did-alias";
 import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
 import { isPlatformHeader } from "../../packages/protocol/src/cloud-headers";

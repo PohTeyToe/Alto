@@ -26,7 +26,7 @@
 // which shares this one's lock and its last step.
 //
 // An app with a cloud backend needs nothing more here: once the move commits, Alto Cloud runs the new DID on the old
-// one's LiveWorkers, store and Drive entries (workers/cloud/did-alias.ts), before any device hears of it.
+// one's LiveWorkers, store and Drive entries (workers/cloud/identity/did/did-alias.ts), before any device hears of it.
 //
 // Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), one in use now (one that is
 // only open lets go for the moment of the carry: release-app-tabs.ts), and one with files on a host other than the Alto cloud (a saved host,

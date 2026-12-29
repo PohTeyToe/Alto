@@ -25,8 +25,8 @@
 // commit. What only reads an app's public builds may go by one up to OLD_MS old while a new read runs (`later`). What
 // writes, or asks who may do what, waits for that read: by an older one it could take a build from a DID that has moved,
 // or put data in a store nothing reads any more. Only when the read fails does it go by the last one, however old.
-import type { DidMove } from "./identity/did/did-moves";
-import { instanceName } from "./routing";
+import type { DidMove } from "./did-moves";
+import { instanceName } from "../../routing";
 
 declare const kept: unique symbol;
 /**

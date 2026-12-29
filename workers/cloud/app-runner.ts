@@ -2,7 +2,7 @@
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
 import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestMay, guestRequest, guestUnheard, type GuestAccount } from "./files/guest-account";
 import { pendingIndex, type Entry } from "./files/pending-index";
-import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./identity/did/did-alias";
 import { SESSION_ID } from "./agents/sessions/protocol";
 import { randomId, timingSafeEqual } from "./b64";
 import { firstSecret } from "./ai-keys";

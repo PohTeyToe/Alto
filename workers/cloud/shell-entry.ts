@@ -1,7 +1,7 @@
 // ShellEntry: the Worker entrypoint the shell (the dashboard) calls: the cloud's API for the person signed in there.
 // Moved out of worker.ts as it was.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { appRunner, appStore, didBatch, forAccount, keptDid, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
+import { appRunner, appStore, didBatch, forAccount, keptDid, movedTo, publicDid, storageDid, storeOf } from "./identity/did/did-alias";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./identity/auth/auth";
 import { labelForId, labelForUrl, parseDid } from "../../packages/app-bundle/src/swbn/identity";

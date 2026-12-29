@@ -22,7 +22,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { typedSegments } from "../dashboard/src/lib/address";
 import { cleanHandle } from "../dashboard/src/lib/handles";
-import { appRunner, storageDid, type StorageDid } from "./did-alias";
+import { appRunner, storageDid, type StorageDid } from "./identity/did/did-alias";
 import type { Deployed } from "./deploy";
 import { fileAt } from "./drive";
 import { instanceName } from "./routing";

@@ -3,7 +3,7 @@
 // comes in parts (?parts): a line for the person's folders, their agent sessions in Trash (which are no app's) and the
 // apps to wait for, then one for each app, as it is in.
 import { errorKind, twice } from "../agents/sessions/agentbase";
-import { appStore, didBatch, keptDid } from "../did-alias";
+import { appStore, didBatch, keptDid } from "../identity/did/did-alias";
 import type { AppStore } from "../app-store";
 import { ROOT, type DriveFile } from "../drive";
 import { addressPath } from "../../dashboard/src/lib/address";

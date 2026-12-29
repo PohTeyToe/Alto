@@ -1,6 +1,6 @@
 // AppEntry: the Worker entrypoint for an app's own origin and a file's address: who calls, and the way to its
 // LiveWorker (AppRunner). Moved out of worker.ts as it was.
-import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./identity/did/did-alias";
 import { randomId } from "./b64";
 import { NOT_OFFERED, isOffered } from "./offers";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";

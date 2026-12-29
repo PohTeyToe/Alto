@@ -18,7 +18,7 @@
 //
 // The privacy policy says when we look at people's content (workers/dashboard/explore/legal/privacy.md, "Security, and
 // who can read your files"): what an admin does here is held to that.
-import { appRunner, keptDid, publicDid, storageDid } from "./did-alias";
+import { appRunner, keptDid, publicDid, storageDid } from "./identity/did/did-alias";
 import { fileAtAddress, type Sql } from "./drive";
 import { fail, json } from "./answers";
 import { jsonBody } from "./runtime/requests";
